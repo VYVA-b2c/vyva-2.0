@@ -3,8 +3,9 @@
 ## Who and what
 
 **Karim**, founder of Moka Digiteck SL (Tarifa, Andalucía). Working solo with
-AI assistants — no separate development team. Replit is the backend and
-deployment environment.
+AI assistants — no separate development team. Supabase is the database;
+deployment is moving from Replit to Vercel (`.replit` and `vercel.json` both
+still present in the repo).
 
 **VYVA** is a voice-first AI companion for seniors 65+. Deployments in
 progress: Cruz Roja Alemana / DRK (Germany), Diputación de Zamora (Spain),
@@ -25,37 +26,47 @@ are cheap right now — take advantage while it lasts.
 
 ## Stack and environment
 
-Replit · Express · Drizzle ORM · PostgreSQL · React · TypeScript/Vite ·
-ElevenLabs (TTS) · OpenAI · Mem0
+Supabase Postgres · Express · Drizzle ORM · React · TypeScript/Vite ·
+ElevenLabs (TTS) · OpenAI · Mem0 · Vercel (deployment, in migration)
 
 **Repo:** `VYVA-b2c/vyva-2.0` on GitHub.
 
-**Database:** Replit-hosted Postgres. Development and Production both exist.
+**Database:** Supabase, project `vyva-b2c-v2` (`atrcywgzhbylcwxzgskt`),
+eu-west-1. Development and Production both exist.
 **Development only.** Production is never touched directly.
 
-### Environment gotcha — read this before debugging any DB failure
+`auth.users` is **empty** — Supabase Auth is not in use on the B2C side.
+Authentication runs on `public.users` and `public.profiles`, both TEXT.
+`auth.uid()` returns NULL in this database, so any RLS policy written against
+it denies every request.
 
-`.env` contains a stale `helium` placeholder for `DATABASE_URL`, and tests
-use an unreachable `127.0.0.1:1` placeholder. Real credentials are injected
-by Replit at runtime, inside the Replit workspace only.
+RLS is enabled on application tables and carries **zero policies** by design:
+migration `0120_backend_only_rls_cleanup` dropped every policy in `public`
+deliberately, so the anon and authenticated Supabase roles cannot read
+application data directly. Authorisation lives in Express. Do not add policies.
 
-Consequence: **anything requiring a live database connection must run from
-the Replit Shell tab**, not from an external agent shell. This has caused
-repeated false conclusions — migrations reported as "not applied" when they
-were, content reported as missing when it existed. If a DB operation fails
-with `ENOTFOUND helium` or a connection error to `127.0.0.1:1`, the
-environment is wrong, not the code.
+### Where the database connection comes from
 
-The Supabase project named "VYVA" holds no `cc_*` tables — Cognitive Compass
-data lives only in Replit Postgres.
+Production runs on Vercel. `DATABASE_URL` is a Vercel environment variable
+holding the Supabase connection string. `server/db.ts` also accepts
+`POSTGRES_URL`, `POSTGRES_PRISMA_URL` and `POSTGRES_URL_NON_POOLING` — the
+Vercel Postgres integration names — in that order.
 
-**The `cc_item_bank` content was loaded into Production, not Development.**
-Production holds 935 rows (per language: 120 stories, 60 similarities,
-3 phonemic, 4 semantic fluency). Development started with only duplicated
-fluency seeds. `scripts/copy-cc-item-bank-prod-to-dev.mjs` is the one
-sanctioned Production read: it reads Production read-only (`PROD_DATABASE_URL`
-Secret), writes only Development, dedupes fluency, and relabels uploaded rows
-to `ai_generated` / unreviewed. Dry run by default; `--apply` commits.
+For any shell work, including an agent shell: copy `.env.example` to `.env`
+and set `DATABASE_URL` to the Supabase pooler URL. `server/db.ts` says exactly
+this in its own startup error. Once that file exists, migrations and content
+checks can be verified from any shell.
+
+`.replit` is still in the repo and is legacy. The last migration commit on
+main was `replit-to-vercel-sites`. Do not route database work through Replit.
+
+`helium` is a dead hostname from the Replit era that still has explicit
+handling in `server/routes/auth.ts:403` and two test files. An
+`ENOTFOUND helium` error means `DATABASE_URL` is unset or stale — create or
+fix `.env`. It does not mean the shell is the wrong one.
+
+Never paste a connection string or service-role key into a chat window, a
+commit, or an issue.
 
 ### Known pre-existing test failures — not yours, don't chase them
 
@@ -149,7 +160,8 @@ Deliberate architectural split — don't "fix" it without asking.
 
 ### Where the code lives
 
-- Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`
+- Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
+  `0105` (scoring_config alignment). Series currently ends at `0120`.
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -164,16 +176,18 @@ Deliberate architectural split — don't "fix" it without asking.
 
 ## Open issues — ranked
 
-**1. Unapplied migrations, including the entire game layer.**
-`0027_cognitive_session_index` is not recorded as applied. That table is what
-all 13 games write to for the Cognitive Pattern Engine. Also unrecorded:
-`0011_spatial_navigator`, `0012_dual_task_walk`, `0013_face_name_match`,
-`0014_category_sort`, `0015_number_trails`, `0040_remember_later`,
-`0042_scent_memory`, `0043_listen_closely`, `0044_breath_garden`.
+**1. Resolved — the game layer exists. The tracking table was wrong again.**
+Verified 29 Nov 2026 against `vyva-b2c-v2`. All ten tables previously listed as
+possibly unapplied are physically present, `cognitive_session_index` included.
+The migration tracking table under-reports; verify object existence directly,
+never `db-sync.mjs` output.
 
-Verify from inside Replit whether these tables physically exist despite not
-being tracked — the tracking table has proven unreliable. If they don't
-exist, the games are writing into nothing.
+What is actually wrong with them is the user key, not their absence: 24 of these
+tables carry `user_id uuid` with no foreign key, and five `cognitive_*` tables
+are TEXT with no foreign key. Migration `0121_canonical_user_id_text` brings all
+29 onto `profiles(id)`. Until it lands, any member whose `profiles.id` is not
+UUID-shaped — three of the eight current rows — will hit a Postgres type error
+on Scent Memory, Listen Closely or Breath Garden.
 
 **2. Scoring — moved into one module (`cc_scoring_v2`), gaps remain.**
 Orientation, similarities, clock, fluency, digit span and questionnaires are now
