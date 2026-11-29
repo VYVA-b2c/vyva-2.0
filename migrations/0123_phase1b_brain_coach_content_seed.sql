@@ -48,7 +48,7 @@ select
   'face_name_match',
   b.level,
   jsonb_build_object(
-    'face_count', b.face_count,
+    'face_count', jsonb_build_object('min', b.face_count, 'max', b.face_count),
     'study_seconds', (select mode() within group (order by s.study_seconds) from public.face_name_sets s where s.face_count = b.face_count),
     'recall_modes', (select mode() within group (order by s.recall_modes) from public.face_name_sets s where s.face_count = b.face_count)
   )
