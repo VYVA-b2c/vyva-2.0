@@ -3,9 +3,8 @@
 ## Who and what
 
 **Karim**, founder of Moka Digiteck SL (Tarifa, Andalucía). Working solo with
-AI assistants — no separate development team. Supabase is the database;
-deployment is moving from Replit to Vercel (`.replit` and `vercel.json` both
-still present in the repo).
+AI assistants — no separate development team. Supabase is the database and
+Vercel is the deployment environment. Replit is out.
 
 **VYVA** is a voice-first AI companion for seniors 65+. Deployments in
 progress: Cruz Roja Alemana / DRK (Germany), Diputación de Zamora (Spain),
@@ -27,7 +26,7 @@ are cheap right now — take advantage while it lasts.
 ## Stack and environment
 
 Supabase Postgres · Express · Drizzle ORM · React · TypeScript/Vite ·
-ElevenLabs (TTS) · OpenAI · Mem0 · Vercel (deployment, in migration)
+ElevenLabs (TTS) · OpenAI · Mem0 · Vercel (deployment)
 
 **Repo:** `VYVA-b2c/vyva-2.0` on GitHub.
 
@@ -49,21 +48,19 @@ application data directly. Authorisation lives in Express. Do not add policies.
 
 Production runs on Vercel. `DATABASE_URL` is a Vercel environment variable
 holding the Supabase connection string. `server/db.ts` also accepts
-`POSTGRES_URL`, `POSTGRES_PRISMA_URL` and `POSTGRES_URL_NON_POOLING` — the
-Vercel Postgres integration names — in that order.
+`POSTGRES_URL`, `POSTGRES_PRISMA_URL` and `POSTGRES_URL_NON_POOLING` — the Vercel
+Postgres integration names — in that order.
 
-For any shell work, including an agent shell: copy `.env.example` to `.env`
-and set `DATABASE_URL` to the Supabase pooler URL. `server/db.ts` says exactly
-this in its own startup error. Once that file exists, migrations and content
+For any shell work, including an agent shell: copy `.env.example` to `.env` and
+set `DATABASE_URL` to the Supabase pooler URL. `server/db.ts` says exactly this
+in its own startup error. Once that file exists, migrations and content
 checks can be verified from any shell.
 
-`.replit` is still in the repo and is legacy. The last migration commit on
-main was `replit-to-vercel-sites`. Do not route database work through Replit.
-
-`helium` is a dead hostname from the Replit era that still has explicit
-handling in `server/routes/auth.ts:403` and two test files. An
-`ENOTFOUND helium` error means `DATABASE_URL` is unset or stale — create or
-fix `.env`. It does not mean the shell is the wrong one.
+Replit is out. Two dead leftovers from it are still in the tree and should be
+ignored rather than followed: the `.replit` file, and the hostname `helium`,
+which still has explicit handling in `server/routes/auth.ts:403` and two test
+files. An `ENOTFOUND helium` error means `DATABASE_URL` is unset or stale —
+create or fix `.env`. It does not mean the shell is the wrong one.
 
 Never paste a connection string or service-role key into a chat window, a
 commit, or an issue.
@@ -147,7 +144,7 @@ the admin "Skip admin review" checkbox, which defaults to on and stamps rows
 `source = 'human_written'`. Production still carries that false label; the
 Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
 (still active so the runner works). Export for review with
-`node scripts/export-cc-content-audit.mjs en` (Replit Shell, Development).
+`node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
 
 ### Key tables
 
