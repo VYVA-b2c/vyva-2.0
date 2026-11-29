@@ -161,7 +161,7 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0120`.
+  `0105` (scoring_config alignment). Series currently ends at `0121` (CC user IDs).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -176,18 +176,17 @@ Deliberate architectural split — don't "fix" it without asking.
 
 ## Open issues — ranked
 
-**1. Resolved — the game layer exists. The tracking table was wrong again.**
+**1. Resolved — the game layer exists; the tracking table under-reports.**
 Verified 29 Nov 2026 against `vyva-b2c-v2`. All ten tables previously listed as
 possibly unapplied are physically present, `cognitive_session_index` included.
-The migration tracking table under-reports; verify object existence directly,
-never `db-sync.mjs` output.
+Verify object existence directly; do not trust `db-sync.mjs` output.
 
-What is actually wrong with them is the user key, not their absence: 24 of these
-tables carry `user_id uuid` with no foreign key, and five `cognitive_*` tables
-are TEXT with no foreign key. Migration `0121_canonical_user_id_text` brings all
-29 onto `profiles(id)`. Until it lands, any member whose `profiles.id` is not
-UUID-shaped — three of the eight current rows — will hit a Postgres type error
-on Scent Memory, Listen Closely or Breath Garden.
+The remaining UUID mismatch is limited to 24 per-game `*_sessions` and
+`*_user_state` tables scheduled for phase 1 removal. The three surviving
+assessment tables — `cc_program_enrollments`, `cc_sessions` and
+`cc_user_consents` — were converted to `user_id text references
+profiles(id)` in migration `0121_cc_user_id_canonical`. The five
+`cognitive_*` tables are also deferred to phase 1.
 
 **2. Scoring — moved into one module (`cc_scoring_v2`), gaps remain.**
 Orientation, similarities, clock, fluency, digit span and questionnaires are now
