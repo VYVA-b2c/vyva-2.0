@@ -181,10 +181,10 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function requireUuidUser(req: Request, res: Response) {
+function requireMemberId(req: Request, res: Response) {
   const userId = req.user?.id;
-  if (!userId || !isUuid(userId)) {
-    res.status(400).json({ error: "Cognitive Assessment requires a UUID-backed user account." });
+  if (!userId) {
+    res.status(400).json({ error: "Cognitive Assessment requires an authenticated member account." });
     return null;
   }
   return userId;
@@ -1121,7 +1121,7 @@ function schemaMissingResponse(error: unknown, res: Response) {
 }
 
 router.get("/program", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   try {
@@ -1135,7 +1135,7 @@ router.get("/program", async (req: Request, res: Response) => {
 });
 
 router.post("/program/join", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const parsed = joinProgramSchema.safeParse(req.body ?? {});
@@ -1203,7 +1203,7 @@ router.post("/program/join", async (req: Request, res: Response) => {
 });
 
 router.post("/sessions", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const parsed = startSessionSchema.safeParse(req.body ?? {});
@@ -1250,7 +1250,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
 });
 
 router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const sessionId = routeParam(req.params.sessionId);
@@ -1271,7 +1271,7 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
 });
 
 router.post("/sessions/:sessionId/responses", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const sessionId = routeParam(req.params.sessionId);
@@ -1397,7 +1397,7 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
 });
 
 router.post("/sessions/:sessionId/complete", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const sessionId = routeParam(req.params.sessionId);
@@ -1433,7 +1433,7 @@ router.post("/sessions/:sessionId/complete", async (req: Request, res: Response)
 
 router.get("/latest-report", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  if (!userId || !isUuid(userId)) return res.json({ report: null });
+  if (!userId) return res.json({ report: null });
 
   try {
     const sessions = await loadCompletedSessions(userId, 2);
@@ -1458,7 +1458,7 @@ router.get("/latest-report", async (req: Request, res: Response) => {
 router.get("/reports/:sessionId", async (req: Request, res: Response) => {
   const userId = req.user?.id;
   const sessionId = routeParam(req.params.sessionId);
-  if (!userId || !isUuid(userId) || !sessionId || !isUuid(sessionId)) return res.json({ report: null });
+  if (!userId || !sessionId || !isUuid(sessionId)) return res.json({ report: null });
 
   try {
     const session = await loadSession(userId, sessionId);
@@ -1479,7 +1479,7 @@ router.get("/reports/:sessionId", async (req: Request, res: Response) => {
 
 router.get("/history", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  if (!userId || !isUuid(userId)) {
+  if (!userId) {
     return res.json({
       history: [],
       historyInsights: [],
