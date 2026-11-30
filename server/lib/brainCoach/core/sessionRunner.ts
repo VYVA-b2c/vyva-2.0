@@ -118,27 +118,28 @@ export class SessionRunner {
       activityKey: plan.activity.key,
       area: plan.activity.area,
       level: plan.level,
-      contentItemId: plan.contentItem.id,
-      contentVersion: plan.contentItem.contentVersion,
+      contentItemId: plan.contentItem?.id ?? null,
+      contentVersion: plan.contentItem?.contentVersion ?? null,
       rawResponse: null,
       accuracyPct: null,
       completed: false,
     });
     // A concurrent retry may have created the same step. Resolve from the row.
-    return created.contentItemId === plan.contentItem.id
+    return created.contentItemId === (plan.contentItem?.id ?? null)
       ? { session, step: created, plan }
       : this.resolveStoredStep(created);
   }
 
   private async resolveStoredStep(step: SessionStep): Promise<SessionStepResult> {
-    if (!step.contentItemId) throw new Error("Served session step is missing its content item");
-    const [item, activity, params] = await Promise.all([
-      this.storage.getContentItem(step.contentItemId),
+    const [item, activity, params, session] = await Promise.all([
+      step.contentItemId ? this.storage.getContentItem(step.contentItemId) : Promise.resolve(null),
       this.storage.getActivity(step.activityKey),
       this.storage.getLevelParams(step.activityKey, step.level),
+      this.storage.getSession(step.sessionId),
     ]);
-    if (!item || !activity) throw new Error("Stored session step references missing content or activity");
-    return { session: (await this.storage.getSession(step.sessionId))!, step, plan: { activity, level: step.level, params, contentItem: item } };
+    if (!activity || !session) throw new Error("Stored session step references missing session or activity");
+    if (!item && step.activityKey !== "breath_garden") throw new Error("Served session step is missing its content item");
+    return { session, step, plan: { activity, level: step.level, params, contentItem: item } };
   }
 
   private async requireOpenSession(id: string): Promise<SessionRecord> {
