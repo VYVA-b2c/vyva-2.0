@@ -38,6 +38,28 @@ describe("number_trails", () => {
     expect(score("number_trails", payload, { taps: ["1", "2", "5", "4", "5"] }).accuracyPct).toBe(40);
   });
 
+  it("puts speed in score and never in accuracy", () => {
+    const onPar = scoreStep({
+      activityKey: "number_trails", payload, assets: [], language: "es",
+      params: { par_time_seconds: 30 }, raw: { taps: ["1", "2", "3", "4", "5"], completion_time_ms: 25000 },
+    });
+    const slow = scoreStep({
+      activityKey: "number_trails", payload, assets: [], language: "es",
+      params: { par_time_seconds: 30 }, raw: { taps: ["1", "2", "3", "4", "5"], completion_time_ms: 90000 },
+    });
+    expect(onPar.accuracyPct).toBe(100);
+    expect(slow.accuracyPct).toBe(100);
+    expect(onPar.score).toBe(100);
+    expect(slow.score!).toBeLessThan(100);
+    // Slow but correct is never worse than half; the leveller reads accuracy.
+    expect(slow.score!).toBeGreaterThanOrEqual(50);
+  });
+
+  it("leaves score equal to accuracy when there is no par time to compare", () => {
+    const result = score("number_trails", payload, { taps: ["1", "2", "3", "4", "5"], completion_time_ms: 90000 });
+    expect(result.score).toBe(result.accuracyPct);
+  });
+
   it("takes the denominator from the served payload, not the response", () => {
     // A response claiming one tap out of a one-node trail is still 1 of 5.
     expect(score("number_trails", payload, { taps: ["1"], nodes_total: 1, accuracy_pct: 100 }).accuracyPct).toBe(20);

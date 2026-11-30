@@ -31,7 +31,8 @@ export interface BrainCoachStorage {
   getSessionStep(sessionId: string, stepIndex: number): Promise<SessionStep | null>;
   createSessionStep(input: Omit<SessionStep, "id" | "createdAt">): Promise<SessionStep>;
   recordSessionStep(input: {
-    sessionId: string; stepIndex: number; rawResponse: unknown; accuracyPct: number | null;
+    sessionId: string; stepIndex: number; rawResponse: unknown;
+    accuracyPct: number | null; score?: number | null;
   }): Promise<{ step: SessionStep; newlyCompleted: boolean }>;
   completeSession(sessionId: string): Promise<{ session: SessionRecord; newlyCompleted: boolean }>;
   abandonSession(sessionId: string): Promise<SessionRecord>;

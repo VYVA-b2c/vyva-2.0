@@ -100,7 +100,8 @@ export class SessionRunner {
         raw: rawResponse,
       });
       const saved = await this.storage.recordSessionStep({
-        sessionId, stepIndex, rawResponse, accuracyPct: scored.accuracyPct,
+        sessionId, stepIndex, rawResponse,
+        accuracyPct: scored.accuracyPct, score: scored.score,
       });
       recordedStep = saved.step;
     }
@@ -166,6 +167,7 @@ export class SessionRunner {
       contentVersion: plan.contentItem?.contentVersion ?? null,
       rawResponse: null,
       accuracyPct: null,
+      score: null,
       completed: false,
     });
     // A concurrent retry may have created the same step. Resolve from the row.

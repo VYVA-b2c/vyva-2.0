@@ -36,6 +36,7 @@ function step(row: Row): SessionStep {
     activityKey: row.activity_key as string, area: row.area as Area, level: row.level as number,
     contentItemId: row.content_item_id as string | null, contentVersion: row.content_version as string | null,
     rawResponse: row.raw_response ?? null, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct),
+    score: row.score == null ? null : Number(row.score),
     completed: row.completed as boolean, createdAt: asDate(row.created_at as Date | string)!,
   };
 }
@@ -198,13 +199,15 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     return existing;
   }
   async recordSessionStep(input: {
-    sessionId: string; stepIndex: number; rawResponse: unknown; accuracyPct: number | null;
+    sessionId: string; stepIndex: number; rawResponse: unknown;
+    accuracyPct: number | null; score?: number | null;
   }): Promise<{ step: SessionStep; newlyCompleted: boolean }> {
     const result = await this.pool.query(`
-      update public.bc_session_steps set raw_response=$3::jsonb, accuracy_pct=$4, completed=true
-      where session_id=$1 and step_index=$2 and completed=false
+      update public.bc_session_steps
+         set raw_response=$3::jsonb, accuracy_pct=$4, score=$5, completed=true
+       where session_id=$1 and step_index=$2 and completed=false
       returning *
-    `, [input.sessionId,input.stepIndex,JSON.stringify(input.rawResponse),input.accuracyPct]);
+    `, [input.sessionId,input.stepIndex,JSON.stringify(input.rawResponse),input.accuracyPct,input.score ?? null]);
     if (result.rows[0]) return { step: step(result.rows[0]), newlyCompleted: true };
     const existing = await this.getSessionStep(input.sessionId, input.stepIndex);
     if (!existing) throw new Error("Session step does not exist");

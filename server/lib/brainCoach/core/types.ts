@@ -74,6 +74,7 @@ export interface SessionStep {
   contentVersion: string | null;
   rawResponse: unknown | null;
   accuracyPct: number | null;
+  score: number | null;
   completed: boolean;
   createdAt: Date;
 }

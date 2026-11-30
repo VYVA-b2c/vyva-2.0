@@ -40,10 +40,21 @@ export const scoreNumberTrails: ActivityScorer = (input, raw) => {
 
   const accuracyPct = pct(reached, expected.length);
 
-  // `score` folds in speed against the level's par time when the client
-  // reports one, but it never touches accuracy and never feeds the leveller.
+  // Trail Making is a timed paradigm, so speed belongs in the record — but in
+  // `score`, never in `accuracyPct`, and the leveller reads only accuracy.
+  //
+  // Rule, stated as product-design rationale rather than a published norm: at
+  // or under the level's par time the score is the accuracy; over par it is
+  // reduced in proportion to the overrun, and never below half the accuracy.
+  // A member who is slow but correct still scores well.
   const elapsedMs = asFiniteNumber(response.completion_time_ms);
-  const score = elapsedMs !== null && elapsedMs > 0 ? Math.round(accuracyPct * 100) / 100 : accuracyPct;
+  const parSeconds = asFiniteNumber(input.params.par_time_seconds);
+  let score = accuracyPct;
+  if (elapsedMs !== null && elapsedMs > 0 && parSeconds !== null && parSeconds > 0) {
+    const ratio = (parSeconds * 1000) / elapsedMs;
+    const speedFactor = Math.min(1, Math.max(0.5, ratio));
+    score = Math.round(accuracyPct * speedFactor * 100) / 100;
+  }
 
   return { accuracyPct, score };
 };
