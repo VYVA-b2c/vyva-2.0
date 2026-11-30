@@ -1,6 +1,6 @@
 import type {
   Activity, ActivityRecency, Area, AreaLevel, ContentItem, ContentServe,
-  MemberContext, ProgramDefinition, ScorableStep, SessionMode, SessionRecord, SessionStep,
+  MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
 export interface BrainCoachStorage {
@@ -27,6 +27,6 @@ export interface BrainCoachStorage {
   }): Promise<{ step: SessionStep; newlyCompleted: boolean }>;
   completeSession(sessionId: string): Promise<{ session: SessionRecord; newlyCompleted: boolean }>;
   abandonSession(sessionId: string): Promise<SessionRecord>;
-  getLastScorableSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]>;
+  getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]>;
   setAreaLevel(profileId: string, area: Area, level: number): Promise<void>;
 }
