@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { brainCoachPrograms } from "../programs/definitions.js";
 import { InMemoryBrainCoachStorage } from "../__tests__/inMemoryStorage.js";
+import { accuracyFromRaw } from "./accuracy.js";
 import { Leveller } from "./leveller.js";
 import { SessionRunner } from "./sessionRunner.js";
 import { SlotFiller } from "./slotFiller.js";
@@ -122,6 +123,7 @@ describe("Brain Coach engine core", () => {
       await runner.recordStep(opened.session.id, 0, { correct: 9, attempted: 10 });
       await runner.completeSession(opened.session.id);
     }
+    expect(storage.sessionsCompletedByProgram.get(`mp-${member.profileId}-${oneSlot.key}`)).toBe(20);
     for (const [level, ids] of servedByLevel) {
       const poolSize = (await storage.listContentItems("remember_later", level, "es")).length;
       expect(ids.slice(0, poolSize).length).toBe(new Set(ids.slice(0, poolSize)).size);
@@ -159,9 +161,26 @@ describe("Brain Coach engine core", () => {
     storage.seedScorableSteps(member.profileId, "memory", [90, 90, 90, 90], new Date(now.getTime() - 10000));
     const first = await leveller.evaluate(member.profileId, ["memory"], now);
     expect(first[0]?.level).toBe(2);
+    storage.seedScorableSteps(member.profileId, "memory", [92, 90, 88, 90], new Date(now.getTime() + 100));
     const second = await leveller.evaluate(member.profileId, ["memory"], new Date(now.getTime() + 1000));
     expect(second[0]?.level).toBe(2);
     expect(second[0]?.reason).toBe("cooldown");
+  });
+
+  it("resumes the same server step for a retry with the same client result id", async () => {
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const first = await runner.startSession(member, memoryProgram, "screen", "resume-key");
+    const retry = await runner.startSession(member, memoryProgram, "screen", "resume-key");
+    expect(retry.session.id).toBe(first.session.id);
+    expect(retry.session.clientResultId).toBe("resume-key");
+    expect(retry.currentStep?.step.id).toBe(first.currentStep?.step.id);
+    expect(storage.sessions.size).toBe(1);
+  });
+
+  it("calculates generic accuracy as correct over attempted", () => {
+    expect(accuracyFromRaw({ correct: 9, attempted: 10 })).toBe(90);
+    expect(accuracyFromRaw({ unscorable: true })).toBeNull();
   });
 
   it("lowers one level after four 40% steps and clamps at level one", async () => {
