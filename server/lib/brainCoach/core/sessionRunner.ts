@@ -35,9 +35,9 @@ export class SessionRunner {
     clientResultId: string,
   ): Promise<SessionStartResult> {
     if (!clientResultId.trim()) throw new Error("clientResultId is required to deduplicate session retries");
-    if (program.needsScreen && !member.hasScreen) throw new Error(`Program ${program.key} requires a screen`);
     const registered = this.programs.find((candidate) => candidate.key === program.key);
     if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
+    if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
     const prior = await this.storage.getSessionByClientResult(member.profileId, clientResultId);
