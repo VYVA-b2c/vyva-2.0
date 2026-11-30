@@ -68,8 +68,10 @@ function setup(): InMemoryBrainCoachStorage {
     storage.addActivity(activity);
     for (let level = 1; level <= 5; level += 1) {
       storage.addLevelParams(activity.key, level, paramsFor(activity.key, level));
-      for (let index = 0; index < 3; index += 1) {
-        storage.addContent(makeItem(activity.key, level, index, activity.key === "listen_closely" ? null : "es"));
+      if (activity.key !== "breath_garden") {
+        for (let index = 0; index < 3; index += 1) {
+          storage.addContent(makeItem(activity.key, level, index, activity.key === "listen_closely" ? null : "es"));
+        }
       }
     }
   }
@@ -130,6 +132,17 @@ describe("Brain Coach engine core", () => {
       const poolSize = (await storage.listContentItems("remember_later", level, "es")).length;
       expect(ids.slice(0, poolSize).length).toBe(new Set(ids.slice(0, poolSize)).size);
     }
+  });
+
+  it("supports generated breathing content without a content item", async () => {
+    const storage = setup();
+    const program = brainCoachPrograms[1]!;
+    storage.setMemberProgram(member.profileId, program.key);
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [program]);
+    const start = await runner.startSession(member, program, "screen", "breath-generated");
+    expect(start.currentStep?.step.activityKey).toBe("breath_garden");
+    expect(start.currentStep?.step.contentItemId).toBeNull();
+    expect(start.currentStep?.plan.contentItem).toBeNull();
   });
 
   it("serves the language-independent soundscape from its level bucket", async () => {
