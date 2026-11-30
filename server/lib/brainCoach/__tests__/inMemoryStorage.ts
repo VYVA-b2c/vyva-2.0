@@ -26,7 +26,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   setLevel(profileId: string, area: Area, level: number, updatedAt: Date | null = null): void {
     this.areaLevels.set(`${profileId}:${area}`, { level, updatedAt });
   }
-  seedScorableSteps(profileId: string, area: Area, accuracies: number[], createdAt = new Date()): void {
+  seedCompletedAreaSteps(profileId: string, area: Area, accuracies: number[], createdAt = new Date()): void {
     const sessionId = `seed-session-${++this.sequence}`;
     this.sessions.set(sessionId, {
       id: sessionId, profileId, memberProgramId: "seed-program", programKey: "seed",
@@ -141,7 +141,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     this.sessions.set(sessionId, saved);
     return saved;
   }
-  async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]> {
+  async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<CompletedAreaStep[]> {
     return [...this.steps.values()]
       .filter((entry) => entry.completed
         && entry.area === area && this.sessions.get(entry.sessionId)?.profileId === profileId)
