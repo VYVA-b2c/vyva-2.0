@@ -5,36 +5,37 @@ import type {
   MemberContext, ProgramDefinition, ScorableStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
 
 function asDate(value: Date | string | null): Date | null {
   return value == null ? null : value instanceof Date ? value : new Date(value);
 }
 function activity(row: Row): Activity {
-  return { key: row.key, area: row.area, needsScreen: row.needs_screen, isActive: row.is_active };
+  return { key: row.key as string, area: row.area as Area, needsScreen: row.needs_screen as boolean, isActive: row.is_active as boolean };
 }
 function content(row: Row): ContentItem {
   return {
-    id: row.id, activityKey: row.activity_key, level: row.level, language: row.language,
-    payload: row.payload ?? {}, contentVersion: row.content_version, isActive: row.is_active,
+    id: row.id as string, activityKey: row.activity_key as string, level: row.level as number,
+    language: row.language as string | null, payload: (row.payload ?? {}) as JsonObject,
+    contentVersion: row.content_version as string, isActive: row.is_active as boolean,
   };
 }
 function session(row: Row): SessionRecord {
   return {
-    id: row.id, profileId: row.profile_id, memberProgramId: row.member_program_id,
-    programKey: row.program_key ?? row.metadata?.program_key ?? "",
-    mode: row.mode, language: row.language, source: row.source,
-    clientResultId: row.client_result_id, startedAt: asDate(row.started_at)!,
-    completedAt: asDate(row.completed_at), abandoned: row.abandoned,
+    id: row.id as string, profileId: row.profile_id as string, memberProgramId: row.member_program_id as string,
+    programKey: (row.program_key as string | undefined) ?? (row.metadata as { program_key?: string } | null)?.program_key ?? "",
+    mode: row.mode as SessionMode, language: row.language as string, source: row.source as "program",
+    clientResultId: row.client_result_id as string, startedAt: asDate(row.started_at as Date | string)!,
+    completedAt: asDate(row.completed_at as Date | string | null), abandoned: row.abandoned as boolean,
   };
 }
 function step(row: Row): SessionStep {
   return {
-    id: row.id, sessionId: row.session_id, stepIndex: row.step_index,
-    activityKey: row.activity_key, area: row.area, level: row.level,
-    contentItemId: row.content_item_id, contentVersion: row.content_version,
-    rawResponse: row.raw_response, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct),
-    completed: row.completed, createdAt: asDate(row.created_at)!,
+    id: row.id as string, sessionId: row.session_id as string, stepIndex: row.step_index as number,
+    activityKey: row.activity_key as string, area: row.area as Area, level: row.level as number,
+    contentItemId: row.content_item_id as string | null, contentVersion: row.content_version as string | null,
+    rawResponse: row.raw_response ?? null, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct),
+    completed: row.completed as boolean, createdAt: asDate(row.created_at as Date | string)!,
   };
 }
 const SESSION_SELECT = `select s.*, coalesce(mp.program_key, s.metadata->>'program_key') as program_key
@@ -55,13 +56,13 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   async getAreaLevel(profileId: string, area: Area): Promise<AreaLevel> {
     const result = await this.pool.query(`select level,updated_at from public.bc_member_area_levels where profile_id=$1 and area=$2`, [profileId, area]);
     return result.rows[0]
-      ? { level: result.rows[0].level, updatedAt: asDate(result.rows[0].updated_at) }
+      ? { level: result.rows[0].level as number, updatedAt: asDate(result.rows[0].updated_at as Date | string) }
       : { level: 1, updatedAt: null };
   }
   async getLevelParams(activityKey: string, level: number): Promise<JsonObject> {
     const result = await this.pool.query(`select params from public.bc_activity_levels where activity_key=$1 and level=$2`, [activityKey, level]);
     if (!result.rows[0]) throw new Error(`Missing level parameters for ${activityKey} level ${level}`);
-    return result.rows[0].params ?? {};
+    return (result.rows[0].params ?? {}) as JsonObject;
   }
   async getActivityRecency(profileId: string, activityKeys: string[]): Promise<ActivityRecency[]> {
     if (!activityKeys.length) return [];
@@ -72,7 +73,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       where s.profile_id=$1 and st.activity_key = any($2::text[])
       group by st.activity_key
     `, [profileId, activityKeys]);
-    return result.rows.map((row) => ({ activityKey: row.activity_key, lastServedAt: asDate(row.last_served_at) }));
+    return result.rows.map((row) => ({ activityKey: row.activity_key as string, lastServedAt: asDate(row.last_served_at as Date | string | null) }));
   }
   async listContentItems(activityKey: string, level: number, language: string): Promise<ContentItem[]> {
     const result = await this.pool.query(`
@@ -89,7 +90,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       where s.profile_id=$1 and st.activity_key=$2 and st.level=$3 and st.content_item_id is not null
       order by st.created_at
     `, [profileId, activityKey, level]);
-    return result.rows.map((row) => ({ contentItemId: row.content_item_id, servedAt: asDate(row.created_at)! }));
+    return result.rows.map((row) => ({ contentItemId: row.content_item_id as string, servedAt: asDate(row.created_at as Date | string)! }));
   }
   async getActiveMemberProgramId(profileId: string, programKey: string): Promise<string | null> {
     const result = await this.pool.query(`
@@ -97,7 +98,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       join public.bc_programs p on p.key=mp.program_key and p.is_active=true
       where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active'
     `, [profileId, programKey]);
-    return result.rows[0]?.id ?? null;
+    return (result.rows[0]?.id as string | undefined) ?? null;
   }
   async getSessionByClientResult(profileId: string, clientResultId: string): Promise<SessionRecord | null> {
     const result = await this.pool.query(`${SESSION_SELECT} where s.profile_id=$1 and s.client_result_id=$2`, [profileId, clientResultId]);
@@ -186,7 +187,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
             update public.bc_member_programs
             set sessions_completed=sessions_completed+1
             where id=$1
-          `, [changed.rows[0].member_program_id]);
+          `, [changed.rows[0].member_program_id as string]);
         }
       }
       await client.query("commit");
@@ -214,7 +215,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       order by st.created_at desc limit $3
     `, [profileId,area,limit]);
     return result.rows.map((row) => ({
-      area: row.area, accuracyPct: Number(row.accuracy_pct), createdAt: asDate(row.created_at)!,
+      area: row.area as Area, accuracyPct: Number(row.accuracy_pct), createdAt: asDate(row.created_at as Date | string)!,
     }));
   }
   async setAreaLevel(profileId: string, area: Area, level: number): Promise<void> {
@@ -225,5 +226,3 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     `, [profileId,area,level]);
   }
 }
-
-export { type Pool as PgPool };
