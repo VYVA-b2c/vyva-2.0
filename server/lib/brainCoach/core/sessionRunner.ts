@@ -51,6 +51,7 @@ export class SessionRunner {
 
     // The unique profile_id/client_result_id key also closes concurrent start retries.
     const session = await this.storage.createSession({ profile: member, memberProgramId, program: registered, mode, clientResultId });
+    if (session.programKey !== registered.key) throw new Error("clientResultId is already bound to another program");
     if (session.completedAt || session.abandoned) {
       throw new Error("This client_result_id belongs to a closed session");
     }
