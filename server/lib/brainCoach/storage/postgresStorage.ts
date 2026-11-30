@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import type { BrainCoachStorage } from "./interface.js";
 import type {
   Activity, ActivityRecency, Area, AreaLevel, ContentItem, ContentServe, JsonObject,
-  MemberContext, ProgramDefinition, ScorableStep, SessionMode, SessionRecord, SessionStep,
+  MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
 type Row = Record<string, unknown>;
@@ -207,15 +207,15 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     if (!saved) throw new Error("Session does not exist");
     return saved;
   }
-  async getLastScorableSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]> {
+  async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]> {
     const result = await this.pool.query(`
       select st.area, st.accuracy_pct, st.created_at
       from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id
-      where s.profile_id=$1 and st.area=$2 and st.completed=true and st.accuracy_pct is not null
+      where s.profile_id=$1 and st.area=$2 and st.completed=true
       order by st.created_at desc limit $3
     `, [profileId,area,limit]);
     return result.rows.map((row) => ({
-      area: row.area as Area, accuracyPct: Number(row.accuracy_pct), createdAt: asDate(row.created_at as Date | string)!,
+      area: row.area as Area, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct), createdAt: asDate(row.created_at as Date | string)!,
     }));
   }
   async setAreaLevel(profileId: string, area: Area, level: number): Promise<void> {
