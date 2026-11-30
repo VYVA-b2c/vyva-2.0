@@ -6,39 +6,44 @@ import type { ActivityScorer } from "./types.js";
  * tapped. Trail Making: the member joins the nodes in sequence.
  *
  * Response contract:
- *   { taps: ["1", "2", "4", ...], completion_time_ms?: number }
+ *   { taps: [0, 1, 3, ...], completion_time_ms?: number }
  *
- * `taps` is the labels tapped, in the order tapped. Accuracy is how far into
- * the expected sequence the member got without a misstep, over the number of
- * nodes served. A wrong tap ends the run — that is what the paradigm measures,
- * and counting later correct taps after an error would reward guessing.
+ * `taps` is the INDEX of each node tapped, in the order tapped — a position in
+ * the served `nodes` array, not the text on the node.
+ *
+ * It has to be the index, because what the member sees is not what the payload
+ * stores. `buildTrailLabels()` in the client derives the visible label from the
+ * level's `trail_type` and the node's position: numeric trails show 1, 2, 3,
+ * while `alternating` trails (Trail Making B, levels 3 to 5) show 1, A, 2, B,
+ * 3, C. The payload labels every node numerically regardless. Matching the
+ * text would therefore score every alternating trail at one correct tap out of
+ * fifteen or more, however well it was played, and the leveller would drive
+ * the member's focus level down for it.
+ *
+ * Accuracy is how far into the sequence the member got without a misstep, over
+ * the number of nodes served. A wrong tap ends the run — that is what the
+ * paradigm measures, and counting later correct taps would reward guessing.
  */
 export const scoreNumberTrails: ActivityScorer = (input, raw) => {
   const nodes = asArray(input.payload.nodes);
   if (!nodes?.length) return unscoreable("served payload has no nodes");
-
-  const expected: string[] = [];
-  for (const node of nodes) {
-    const label = asObject(node)?.label;
-    if (typeof label !== "string") return unscoreable("served node is missing its label");
-    expected.push(label);
-  }
 
   const response = asObject(raw);
   if (!response) return unscoreable("response is not an object");
   const taps = asArray(response.taps);
   if (!taps) return unscoreable("response has no taps array");
 
+  // The expected sequence is simply the served order, so the rendered label
+  // stays cosmetic and alternating trails need no special case.
   let reached = 0;
   for (const tap of taps) {
-    const label = typeof tap === "string" ? tap : asFiniteNumber(tap) !== null ? String(tap) : null;
-    if (label === null) break;
-    if (label !== expected[reached]) break;
+    const index = asFiniteNumber(tap);
+    if (index === null || index !== reached) break;
     reached += 1;
-    if (reached === expected.length) break;
+    if (reached === nodes.length) break;
   }
 
-  const accuracyPct = pct(reached, expected.length);
+  const accuracyPct = pct(reached, nodes.length);
 
   // Trail Making is a timed paradigm, so speed belongs in the record — but in
   // `score`, never in `accuracyPct`, and the leveller reads only accuracy.

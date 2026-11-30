@@ -26,7 +26,27 @@ describe("number_trails", () => {
   };
 
   it("scores a full correct sequence as 100", () => {
-    expect(score("number_trails", payload, { taps: ["1", "2", "3", "4", "5"] }).accuracyPct).toBe(100);
+    expect(score("number_trails", payload, { taps: [0, 1, 2, 3, 4] }).accuracyPct).toBe(100);
+  });
+
+  it("scores an alternating trail the same as a numeric one", () => {
+    // Levels 3 to 5 are trail_type 'alternating' (Trail Making B). The client
+    // renders 1, A, 2, B from the node's POSITION while the payload labels
+    // every node numerically. Scoring by index makes the rendered label
+    // cosmetic; scoring by label would give one correct tap out of five here.
+    const alternating: JsonObject = {
+      nodes: [1, 2, 3, 4, 5].map((n) => ({ x: 0.1 * n, y: 0.3, label: String(n) })),
+    };
+    expect(scoreStep({
+      activityKey: "number_trails", payload: alternating, assets: [], language: "es",
+      params: { trail_type: "alternating", node_count: { min: 5, max: 5 } },
+      raw: { taps: [0, 1, 2, 3, 4] },
+    }).accuracyPct).toBe(100);
+  });
+
+  it("ignores rendered labels sent in place of indices", () => {
+    const result = score("number_trails", payload, { taps: ["1", "A", "2", "B"] });
+    expect(result.accuracyPct).toBe(0);
   });
 
   it("scores an empty response as 0", () => {
@@ -35,17 +55,17 @@ describe("number_trails", () => {
 
   it("stops at the first misstep rather than rewarding later correct taps", () => {
     // Reaches 2, then errs. Credit is 2 of 5, not 4 of 5.
-    expect(score("number_trails", payload, { taps: ["1", "2", "5", "4", "5"] }).accuracyPct).toBe(40);
+    expect(score("number_trails", payload, { taps: [0, 1, 4, 3, 4] }).accuracyPct).toBe(40);
   });
 
   it("puts speed in score and never in accuracy", () => {
     const onPar = scoreStep({
       activityKey: "number_trails", payload, assets: [], language: "es",
-      params: { par_time_seconds: 30 }, raw: { taps: ["1", "2", "3", "4", "5"], completion_time_ms: 25000 },
+      params: { par_time_seconds: 30 }, raw: { taps: [0, 1, 2, 3, 4], completion_time_ms: 25000 },
     });
     const slow = scoreStep({
       activityKey: "number_trails", payload, assets: [], language: "es",
-      params: { par_time_seconds: 30 }, raw: { taps: ["1", "2", "3", "4", "5"], completion_time_ms: 90000 },
+      params: { par_time_seconds: 30 }, raw: { taps: [0, 1, 2, 3, 4], completion_time_ms: 90000 },
     });
     expect(onPar.accuracyPct).toBe(100);
     expect(slow.accuracyPct).toBe(100);
@@ -56,13 +76,13 @@ describe("number_trails", () => {
   });
 
   it("leaves score equal to accuracy when there is no par time to compare", () => {
-    const result = score("number_trails", payload, { taps: ["1", "2", "3", "4", "5"], completion_time_ms: 90000 });
+    const result = score("number_trails", payload, { taps: [0, 1, 2, 3, 4], completion_time_ms: 90000 });
     expect(result.score).toBe(result.accuracyPct);
   });
 
   it("takes the denominator from the served payload, not the response", () => {
     // A response claiming one tap out of a one-node trail is still 1 of 5.
-    expect(score("number_trails", payload, { taps: ["1"], nodes_total: 1, accuracy_pct: 100 }).accuracyPct).toBe(20);
+    expect(score("number_trails", payload, { taps: [0], nodes_total: 1, accuracy_pct: 100 }).accuracyPct).toBe(20);
   });
 });
 

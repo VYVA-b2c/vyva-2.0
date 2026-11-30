@@ -79,7 +79,7 @@ function paramsFor(key: string, level: number): JsonObject {
 function perfectResponse(key: string, payload: JsonObject): JsonObject {
   if (key === "number_trails") {
     const nodes = (payload.nodes ?? []) as Array<{ label: string }>;
-    return { taps: nodes.map((node) => node.label), completion_time_ms: 20000 };
+    return { taps: nodes.map((_node, index) => index), completion_time_ms: 20000 };
   }
   if (key === "face_name_match") {
     const ids = (payload.persona_ids ?? []) as string[];
