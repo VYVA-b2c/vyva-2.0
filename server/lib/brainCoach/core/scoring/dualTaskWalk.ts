@@ -60,7 +60,10 @@ export const scoreDualTaskWalk: ActivityScorer = (input, raw) => {
     );
     let hits = 0;
     let falseAlarms = 0;
-    for (const tap of taps) (wanted.has(tap) ? (hits += 1) : (falseAlarms += 1));
+    for (const tap of taps) {
+      if (wanted.has(tap)) hits += 1;
+      else falseAlarms += 1;
+    }
     parts.push(pct(Math.max(0, hits - falseAlarms), wanted.size));
   }
 

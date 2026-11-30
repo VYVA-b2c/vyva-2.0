@@ -52,19 +52,32 @@ export const scoreFaceNameMatch: ActivityScorer = (input, raw) => {
   const byName = nameIndex(input);
   if (!byName.size) return unscoreable("no served persona carries a usable name label");
 
-  const credited = new Set<string>();
+  // ONE SCORED ANSWER PER PROMPT: the first valid pick for a prompt is the
+  // answer and any later pick for that same prompt is discarded.
+  //
+  // Without this, crediting hits and ignoring misses means a client that sends
+  // every served persona as a choice for every prompt scores 100% while
+  // knowing nothing, and a client that records retries in its trace inflates
+  // itself by accident. Flagged by review on PR #1315.
+  const answered = new Map<string, string>();
   for (const entry of picks) {
     const pick = asObject(entry);
     if (!pick) continue;
     const promptName = typeof pick.prompt_name === "string" ? pick.prompt_name.trim().toLocaleLowerCase() : null;
     const chosen = typeof pick.chosen_persona_id === "string" ? pick.chosen_persona_id : null;
     if (!promptName || !chosen) continue;
-    const expected = byName.get(promptName);
     // A prompt naming someone who was not served, or a pick outside the served
-    // set, is discarded rather than counted either way.
-    if (!expected || !servedIds.includes(chosen)) continue;
-    if (expected === chosen) credited.add(expected);
+    // set, is discarded rather than counted either way — and does not consume
+    // the member's one answer for that prompt.
+    if (!byName.has(promptName) || !servedIds.includes(chosen)) continue;
+    if (answered.has(promptName)) continue;
+    answered.set(promptName, chosen);
   }
 
-  return { accuracyPct: pct(credited.size, servedIds.length), score: null };
+  let correct = 0;
+  for (const [promptName, chosen] of answered) {
+    if (byName.get(promptName) === chosen) correct += 1;
+  }
+
+  return { accuracyPct: pct(correct, servedIds.length), score: null };
 };

@@ -71,6 +71,27 @@ describe("face_name_match", () => {
     }, assets).accuracyPct).toBe(20);
   });
 
+  it("gives exhaustive guessing no advantage", () => {
+    // Every persona offered for every prompt: 25 picks, no knowledge.
+    const ids = payload.persona_ids as string[];
+    const everything = ids.flatMap((_, index) =>
+      ids.map((id) => ({ prompt_name: `Nombre${index}`, chosen_persona_id: id })));
+    const result = score("face_name_match", payload, { picks: everything }, assets);
+    // The first valid pick per prompt is the answer, so guessing scores like
+    // guessing: one in five right by luck of ordering, not five in five.
+    expect(result.accuracyPct).toBe(20);
+  });
+
+  it("takes the first valid pick per prompt and ignores retries", () => {
+    const result = score("face_name_match", payload, {
+      picks: [
+        { prompt_name: "Nombre0", chosen_persona_id: "p1" },
+        { prompt_name: "Nombre0", chosen_persona_id: "p0" },
+      ],
+    }, assets);
+    expect(result.accuracyPct).toBe(0);
+  });
+
   it("cannot be scored when the served personas have no assets", () => {
     const result = score("face_name_match", payload, { picks: [] }, []);
     expect(result.accuracyPct).toBeNull();
@@ -103,6 +124,64 @@ describe("remember_later", () => {
 
   it("scores an empty response as 0", () => {
     expect(score("remember_later", payload, {}).accuracyPct).toBe(0);
+  });
+
+  it("scores an event intention by its cue position and window", () => {
+    // Half the served intentions are this shape, not time-based.
+    const eventPayload: JsonObject = {
+      ...payload,
+      intentions: [{ type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 1 }],
+    };
+    expect(score("remember_later", eventPayload, {
+      intention_fires: [{ intention_index: 0, at_filler_index: 2 }],
+    }).accuracyPct).toBe(100);
+    // Acting before the cue appears is guessing, not remembering.
+    expect(score("remember_later", eventPayload, {
+      intention_fires: [{ intention_index: 0, at_filler_index: 0 }],
+    }).accuracyPct).toBe(0);
+    // Outside the window.
+    expect(score("remember_later", eventPayload, {
+      intention_fires: [{ intention_index: 0, at_filler_index: 3 }],
+    }).accuracyPct).toBe(0);
+  });
+
+  it("scores a mixed round over both kinds of intention", () => {
+    const mixed: JsonObject = {
+      ...payload,
+      intentions: [
+        { type: "time", target_delay_seconds: 40, tolerance_seconds: 5 },
+        { type: "event", cue_position_index: 1, response_window_items: 1 },
+      ],
+    };
+    expect(score("remember_later", mixed, {
+      intention_fires: [
+        { intention_index: 0, at_seconds: 41 },
+        { intention_index: 1, at_filler_index: 1 },
+      ],
+    }).accuracyPct).toBe(100);
+    expect(score("remember_later", mixed, {
+      intention_fires: [{ intention_index: 0, at_seconds: 41 }],
+    }).accuracyPct).toBe(50);
+  });
+
+  it("leaves an intention it cannot judge out of the denominator", () => {
+    // Never count our own coverage gap against the member.
+    const unknown: JsonObject = {
+      ...payload,
+      intentions: [
+        { type: "time", target_delay_seconds: 40, tolerance_seconds: 5 },
+        { type: "semaphore", whatever: true },
+      ],
+    };
+    expect(score("remember_later", unknown, {
+      intention_fires: [{ intention_index: 0, at_seconds: 40 }],
+    }).accuracyPct).toBe(100);
+  });
+
+  it("cannot be scored when no intention is judgeable at all", () => {
+    const result = score("remember_later", { ...payload, intentions: [{ type: "semaphore" }] }, {});
+    expect(result.accuracyPct).toBeNull();
+    expect(result.unscoreable).toBeTruthy();
   });
 
   it("keeps the ongoing task out of accuracy and in score", () => {

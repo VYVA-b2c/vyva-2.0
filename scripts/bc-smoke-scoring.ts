@@ -50,12 +50,17 @@ function correctResponse(activityKey: string, payload: JsonObject, assetNames: M
   }
   if (activityKey === "remember_later") {
     const filler = (payload.filler_stream ?? []) as Array<{ matches_rule?: boolean }>;
-    const intentions = (payload.intentions ?? []) as Array<{ target_delay_seconds?: number }>;
+    const intentions = (payload.intentions ?? []) as Array<{
+      target_delay_seconds?: number; cue_position_index?: number;
+    }>;
     return {
       ongoing_taps: filler.map((entry, index) => (entry.matches_rule ? index : -1)).filter((i) => i >= 0),
-      intention_fires: intentions.map((intention, index) => ({
-        intention_index: index, at_seconds: intention.target_delay_seconds ?? 0,
-      })),
+      // Half the served intentions are event-based and carry a cue position
+      // instead of a delay, so a correct answer has to cover both.
+      intention_fires: intentions.map((intention, index) =>
+        typeof intention.target_delay_seconds === "number"
+          ? { intention_index: index, at_seconds: intention.target_delay_seconds }
+          : { intention_index: index, at_filler_index: intention.cue_position_index ?? 0 }),
       completed: true,
     };
   }
@@ -171,10 +176,14 @@ try {
 
   // Session two: step 0 sends only a self-reported verdict.
   const second = await runSession("self-reported", 0);
-  if (second[0]!.accuracy_pct !== null) {
-    throw new Error(`FAIL: a self-reported response scored ${second[0]!.accuracy_pct}; it must not be trusted`);
+  // Either null (the body carried none of the activity's contract) or a real
+  // 0 (the contract was scoreable and answered nothing). Never the 100 it
+  // asked for, and never anything the leveller would read as success.
+  const claimed = second[0]!.accuracy_pct;
+  if (claimed !== null && claimed !== 0) {
+    throw new Error(`FAIL: a self-reported response scored ${claimed}; it must not be trusted`);
   }
-  console.log(`\nself-reported step scored: ${second[0]!.accuracy_pct} (must be null)`);
+  console.log(`\nself-reported step scored: ${claimed} (claimed 100)`);
 
   const checks: Record<string, string> = {
     recent_steps: `select st.step_index, st.activity_key, st.area, st.level,
