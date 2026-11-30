@@ -1,7 +1,8 @@
 import type { Pool, PoolClient } from "pg";
+import { normalizeContentLanguage } from "../../../../shared/brainCoachLanguage.js";
 import type { BrainCoachStorage } from "./interface.js";
 import type {
-  Activity, ActivityRecency, Area, AreaLevel, ContentItem, ContentServe, JsonObject,
+  Activity, ActivityRecency, Area, AreaLevel, ContentAsset, ContentItem, ContentServe, JsonObject,
   MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
@@ -44,6 +45,46 @@ const STEP_SELECT = `select * from public.bc_session_steps`;
 
 export class PostgresBrainCoachStorage implements BrainCoachStorage {
   constructor(private readonly pool: Pool) {}
+
+  async getMemberContext(profileId: string): Promise<MemberContext | null> {
+    // bc_member_state may have no row yet for a member; profiles carries the
+    // language. Absent state means the defaults in 1a: a screen, mixed mode.
+    const result = await this.pool.query(`
+      select p.id, p.language, p.language_preference,
+             coalesce(ms.has_screen, true) as has_screen
+        from public.profiles p
+        left join public.bc_member_state ms on ms.profile_id = p.id
+       where p.id = $1
+    `, [profileId]);
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      profileId: row.id as string,
+      // profiles.language is dirty ("en", "English", "Spanish"); normalise or
+      // the content query matches nothing. See shared/brainCoachLanguage.ts.
+      language: normalizeContentLanguage(
+        row.language_preference as string | null,
+        row.language as string | null,
+      ),
+      hasScreen: row.has_screen as boolean,
+    };
+  }
+
+  async listContentAssets(ids: readonly string[]): Promise<ContentAsset[]> {
+    if (!ids.length) return [];
+    const result = await this.pool.query(`
+      select id,activity_key,kind,attributes,labels,is_active
+        from public.bc_content_assets where id = any($1::uuid[])
+    `, [[...ids]]);
+    return result.rows.map((row: Row): ContentAsset => ({
+      id: row.id as string,
+      activityKey: row.activity_key as string,
+      kind: row.kind as string,
+      attributes: (row.attributes ?? {}) as JsonObject,
+      labels: (row.labels ?? {}) as Record<string, unknown>,
+      isActive: row.is_active as boolean,
+    }));
+  }
 
   async getActivity(key: string): Promise<Activity | null> {
     const result = await this.pool.query(`select key,area,needs_screen,is_active from public.bc_activities where key=$1`, [key]);

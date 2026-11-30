@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import { DOMAIN_TO_AREA, engineAreaForDomain } from "../../../../../shared/brainCoachAreas.js";
+import { normalizeContentLanguage } from "../../../../../shared/brainCoachLanguage.js";
+import type { ContentAsset, JsonObject } from "../types.js";
+import { scoreStep } from "./index.js";
+
+const ENGINE_AREAS = ["memory", "words", "focus", "thinking", "calm"];
+
+function personas(count: number): ContentAsset[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `p${index}`,
+    activityKey: "face_name_match",
+    kind: "persona",
+    attributes: {},
+    labels: { name_es: `Nombre${index}`, name_en: `Name${index}` },
+    isActive: true,
+  }));
+}
+
+const score = (activityKey: string, payload: JsonObject, raw: unknown, assets: ContentAsset[] = []) =>
+  scoreStep({ activityKey, payload, assets, language: "es", raw });
+
+describe("number_trails", () => {
+  const payload: JsonObject = {
+    nodes: [1, 2, 3, 4, 5].map((n) => ({ x: 0.1 * n, y: 0.2, label: String(n) })),
+  };
+
+  it("scores a full correct sequence as 100", () => {
+    expect(score("number_trails", payload, { taps: ["1", "2", "3", "4", "5"] }).accuracyPct).toBe(100);
+  });
+
+  it("scores an empty response as 0", () => {
+    expect(score("number_trails", payload, { taps: [] }).accuracyPct).toBe(0);
+  });
+
+  it("stops at the first misstep rather than rewarding later correct taps", () => {
+    // Reaches 2, then errs. Credit is 2 of 5, not 4 of 5.
+    expect(score("number_trails", payload, { taps: ["1", "2", "5", "4", "5"] }).accuracyPct).toBe(40);
+  });
+
+  it("takes the denominator from the served payload, not the response", () => {
+    // A response claiming one tap out of a one-node trail is still 1 of 5.
+    expect(score("number_trails", payload, { taps: ["1"], nodes_total: 1, accuracy_pct: 100 }).accuracyPct).toBe(20);
+  });
+});
+
+describe("face_name_match", () => {
+  const payload: JsonObject = { persona_ids: ["p0", "p1", "p2", "p3", "p4"] };
+  const assets = personas(5);
+
+  it("scores every name matched to the right persona as 100", () => {
+    const picks = payload.persona_ids as string[];
+    expect(score("face_name_match", payload, {
+      picks: picks.map((id, index) => ({ prompt_name: `Nombre${index}`, chosen_persona_id: id })),
+    }, assets).accuracyPct).toBe(100);
+  });
+
+  it("scores an empty picks list as 0", () => {
+    expect(score("face_name_match", payload, { picks: [] }, assets).accuracyPct).toBe(0);
+  });
+
+  it("resolves the name through the assets, so a mismatched pick does not count", () => {
+    expect(score("face_name_match", payload, {
+      picks: [{ prompt_name: "Nombre0", chosen_persona_id: "p1" }],
+    }, assets).accuracyPct).toBe(0);
+  });
+
+  it("discards a pick naming a persona that was not served", () => {
+    expect(score("face_name_match", payload, {
+      picks: [{ prompt_name: "Nombre0", chosen_persona_id: "p0" }, { prompt_name: "Intruder", chosen_persona_id: "p9" }],
+    }, assets).accuracyPct).toBe(20);
+  });
+
+  it("cannot be scored when the served personas have no assets", () => {
+    const result = score("face_name_match", payload, { picks: [] }, []);
+    expect(result.accuracyPct).toBeNull();
+    expect(result.unscoreable).toBeTruthy();
+  });
+});
+
+describe("remember_later", () => {
+  const payload: JsonObject = {
+    ongoing_task_rule: "shape_circle",
+    filler_stream: [
+      { type: "shape", value: "circle", matches_rule: true },
+      { type: "shape", value: "triangle", matches_rule: false },
+      { type: "shape", value: "circle", matches_rule: true },
+    ],
+    intentions: [{ type: "time", target_delay_seconds: 40, tolerance_seconds: 5 }],
+  };
+
+  it("scores an intention fired inside its window as 100", () => {
+    expect(score("remember_later", payload, {
+      ongoing_taps: [0, 2], intention_fires: [{ intention_index: 0, at_seconds: 42 }],
+    }).accuracyPct).toBe(100);
+  });
+
+  it("scores an intention fired outside its tolerance as 0", () => {
+    expect(score("remember_later", payload, {
+      ongoing_taps: [0, 2], intention_fires: [{ intention_index: 0, at_seconds: 60 }],
+    }).accuracyPct).toBe(0);
+  });
+
+  it("scores an empty response as 0", () => {
+    expect(score("remember_later", payload, {}).accuracyPct).toBe(0);
+  });
+
+  it("keeps the ongoing task out of accuracy and in score", () => {
+    const clean = score("remember_later", payload, {
+      ongoing_taps: [0, 2], intention_fires: [{ intention_index: 0, at_seconds: 40 }],
+    });
+    const withFalseAlarms = score("remember_later", payload, {
+      ongoing_taps: [0, 1, 2], intention_fires: [{ intention_index: 0, at_seconds: 40 }],
+    });
+    expect(clean.accuracyPct).toBe(withFalseAlarms.accuracyPct);
+    expect(withFalseAlarms.score!).toBeLessThan(clean.score!);
+  });
+});
+
+describe("scoreStep", () => {
+  it("never returns a client-reported accuracy", () => {
+    const payload: JsonObject = { nodes: [{ x: 0, y: 0, label: "1" }] };
+    // The legacy contract shape carries no trace, so there is nothing to
+    // verify: unscoreable, which the leveller skips. Not the claimed 100.
+    const claimed = score("number_trails", payload, { accuracy_pct: 100, correct: 10, attempted: 10 });
+    expect(claimed.accuracyPct).toBeNull();
+    expect(claimed.unscoreable).toBeTruthy();
+    // With the real contract present but answering nothing, it is a real 0.
+    const empty = score("number_trails", payload, { taps: [], accuracy_pct: 100 });
+    expect(empty.accuracyPct).toBe(0);
+  });
+
+  it("returns null for an activity with no server-side scorer", () => {
+    const result = score("category_sort", { card_ids: ["c1"] }, { accuracy_pct: 100 });
+    expect(result.accuracyPct).toBeNull();
+    expect(result.unscoreable).toContain("category_sort");
+  });
+
+  it("returns a null accuracy, not a claimed one, for unscored activities", () => {
+    const result = score("breath_garden", {}, { accuracy_pct: 100 });
+    expect(result.accuracyPct).toBeNull();
+    expect(result.unscoreable).toBeUndefined();
+  });
+
+  it("cannot score a step that was served no content item", () => {
+    expect(scoreStep({
+      activityKey: "number_trails", payload: null, assets: [], language: "es", raw: { taps: ["1"] },
+    }).accuracyPct).toBeNull();
+  });
+});
+
+describe("engineAreaForDomain", () => {
+  it("maps every known domain into one of the five engine areas", () => {
+    for (const domain of Object.keys(DOMAIN_TO_AREA)) {
+      const area = engineAreaForDomain(domain);
+      // arousal_regulation has no BrainCoachArea but is calm to the engine.
+      expect(area, `domain ${domain} has no engine area`).not.toBeNull();
+      expect(ENGINE_AREAS, `domain ${domain} mapped outside the five`).toContain(area);
+    }
+  });
+
+  it("maps divergent thinking to words, not thinking", () => {
+    expect(engineAreaForDomain("divergent_thinking")).toBe("words");
+  });
+
+  it("returns null for an unknown domain rather than guessing", () => {
+    expect(engineAreaForDomain("telepathy")).toBeNull();
+    expect(engineAreaForDomain(null)).toBeNull();
+  });
+});
+
+describe("normalizeContentLanguage", () => {
+  it("normalises the dirty values profiles actually holds", () => {
+    expect(normalizeContentLanguage("Spanish")).toBe("es");
+    expect(normalizeContentLanguage("English")).toBe("en");
+    expect(normalizeContentLanguage("en")).toBe("en");
+    expect(normalizeContentLanguage("de-DE")).toBe("de");
+  });
+
+  it("prefers the first value that resolves", () => {
+    expect(normalizeContentLanguage(null, "German")).toBe("de");
+    expect(normalizeContentLanguage("nonsense", "English")).toBe("en");
+  });
+
+  it("falls back to Spanish when nothing resolves", () => {
+    expect(normalizeContentLanguage(undefined, "")).toBe("es");
+  });
+});

@@ -1,9 +1,9 @@
 import type { BrainCoachStorage } from "../storage/interface.js";
 import type {
-  MemberContext, ProgramDefinition, SessionMode, SessionRecord,
+  JsonObject, MemberContext, ProgramDefinition, SessionMode, SessionRecord,
   SessionStep, SessionStepResult,
 } from "./types.js";
-import { accuracyFromRaw } from "./accuracy.js";
+import { scoreStep } from "./scoring/index.js";
 import { Leveller } from "./leveller.js";
 import { SlotFiller } from "./slotFiller.js";
 
@@ -15,6 +15,22 @@ export interface RecordStepResult {
   session: SessionRecord;
   recordedStep: SessionStep;
   nextStep: SessionStepResult | null;
+}
+
+/**
+ * Asset ids a payload references. Only `persona_ids` and `card_ids` exist
+ * today; a payload with neither resolves to no assets and its scorer works
+ * from the payload alone.
+ */
+function collectAssetIds(payload: JsonObject | undefined): string[] {
+  if (!payload) return [];
+  const ids = new Set<string>();
+  for (const key of ["persona_ids", "card_ids"]) {
+    const value = payload[key];
+    if (!Array.isArray(value)) continue;
+    for (const entry of value) if (typeof entry === "string") ids.add(entry);
+  }
+  return [...ids];
 }
 
 export class SessionRunner {
@@ -65,12 +81,28 @@ export class SessionRunner {
     if (!existing) throw new Error(`Session step ${stepIndex} does not exist`);
     let recordedStep = existing;
     if (!existing.completed) {
+      // Score against the content that was actually served, read back by
+      // content_item_id. Nothing in rawResponse decides the member's accuracy:
+      // the legacy contracts had clients post their own accuracy_pct and
+      // correct counts, which made the level a number the client chose.
+      const item = existing.contentItemId ? await this.storage.getContentItem(existing.contentItemId) : null;
+      const assetIds = collectAssetIds(item?.payload);
+      const assets = assetIds.length ? await this.storage.listContentAssets(assetIds) : [];
+      const scored = scoreStep({
+        activityKey: existing.activityKey,
+        payload: item?.payload ?? null,
+        assets,
+        language: item?.language ?? session.language,
+        raw: rawResponse,
+      });
       const saved = await this.storage.recordSessionStep({
-        sessionId, stepIndex, rawResponse, accuracyPct: accuracyFromRaw(rawResponse),
+        sessionId, stepIndex, rawResponse, accuracyPct: scored.accuracyPct,
       });
       recordedStep = saved.step;
     }
-    const member: MemberContext = {
+    // Read the member's real state. Assuming a screen silently offers
+    // screen-only activities to a member who has none on every later step.
+    const member: MemberContext = (await this.storage.getMemberContext(session.profileId)) ?? {
       profileId: session.profileId,
       language: session.language,
       hasScreen: true,

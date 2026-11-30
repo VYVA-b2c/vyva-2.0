@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { brainCoachPrograms } from "../programs/definitions.js";
 import { InMemoryBrainCoachStorage } from "../__tests__/inMemoryStorage.js";
-import { accuracyFromRaw } from "./accuracy.js";
 import { Leveller } from "./leveller.js";
 import { SessionRunner } from "./sessionRunner.js";
 import { SlotFiller } from "./slotFiller.js";
@@ -30,8 +29,18 @@ const activityRows: Activity[] = [
 
 function arrayPayload(key: string, count: number): JsonObject {
   if (key === "face_name_match") return { persona_ids: Array.from({ length: count }, (_, i) => `persona-${i}`) };
-  if (key === "remember_later") return { filler_stream: Array.from({ length: count }, (_, i) => ({ item: i })) };
-  if (key === "number_trails") return { nodes: Array.from({ length: count }, (_, i) => i) };
+  // These mirror the real payload shapes in bc_content_items. Simplified
+  // fixtures would let the scorers pass without ever scoring anything.
+  if (key === "remember_later") return {
+    ongoing_task_rule: "shape_circle",
+    filler_stream: Array.from({ length: count }, (_, i) => ({
+      type: "shape", value: i % 3 === 0 ? "circle" : "triangle", matches_rule: i % 3 === 0,
+    })),
+    intentions: [{ type: "time", target_delay_seconds: 43, tolerance_seconds: 8 }],
+  };
+  if (key === "number_trails") return {
+    nodes: Array.from({ length: count }, (_, i) => ({ x: (i % 5) / 5, y: Math.floor(i / 5) / 5, label: String(i + 1) })),
+  };
   if (key === "dual_task_walk") return {
     symbol_stream: Array.from({ length: count }, (_, i) => i),
     expected_answers: [], match_indices: [], start_number: 100,
@@ -55,6 +64,28 @@ function paramsFor(key: string, level: number): JsonObject {
   if (key === "listen_closely") Object.assign(params, { response_window_ms: 1630 });
   return params;
 }
+/**
+ * A fully correct response in each activity's real contract. Replaces the old
+ * `{ correct, attempted }`, which the engine no longer honours: a client does
+ * not get to report its own accuracy.
+ */
+function perfectResponse(key: string, payload: JsonObject): JsonObject {
+  if (key === "number_trails") {
+    const nodes = (payload.nodes ?? []) as Array<{ label: string }>;
+    return { taps: nodes.map((node) => node.label), completion_time_ms: 20000 };
+  }
+  if (key === "face_name_match") {
+    const ids = (payload.persona_ids ?? []) as string[];
+    return { picks: ids.map((id) => ({ prompt_name: `Name ${id}`, chosen_persona_id: id })) };
+  }
+  if (key === "remember_later") {
+    const filler = (payload.filler_stream ?? []) as Array<{ matches_rule?: boolean }>;
+    const taps = filler.map((entry, index) => (entry.matches_rule ? index : -1)).filter((index) => index >= 0);
+    return { ongoing_taps: taps, intention_fires: [{ intention_index: 0, at_seconds: 43 }] };
+  }
+  return {};
+}
+
 function makeItem(key: string, level: number, index: number, language: string | null = "es"): ContentItem {
   const [min] = bounds[key]![level - 1]!;
   return {
@@ -75,6 +106,16 @@ function setup(): InMemoryBrainCoachStorage {
       }
     }
   }
+  // face_name_match scores by resolving a prompted name to its persona through
+  // the content assets, so the personas its payloads reference must exist.
+  for (let index = 0; index < 8; index += 1) {
+    const id = `persona-${index}`;
+    storage.addContentAsset({
+      id, activityKey: "face_name_match", kind: "persona",
+      attributes: {}, labels: { name_es: `Name ${id}`, name_en: `Name ${id}` }, isActive: true,
+    });
+  }
+  storage.setMemberContext(member);
   storage.setMemberProgram(member.profileId, memoryProgram.key);
   return storage;
 }
@@ -101,7 +142,10 @@ describe("Brain Coach engine core", () => {
     let current = start.currentStep!;
     for (let index = 0; index < 3; index += 1) {
       seen.push(current.step.activityKey);
-      const recorded = await runner.recordStep(start.session.id, index, { correct: 1, attempted: 1 });
+      const recorded = await runner.recordStep(
+        start.session.id, index,
+        perfectResponse(current.step.activityKey, current.plan.contentItem?.payload ?? {}),
+      );
       if (recorded.nextStep) current = recorded.nextStep;
     }
     expect(seen).toHaveLength(3);
@@ -124,7 +168,10 @@ describe("Brain Coach engine core", () => {
       const list = servedByLevel.get(current.step.level) ?? [];
       list.push(current.step.contentItemId!);
       servedByLevel.set(current.step.level, list);
-      await runner.recordStep(opened.session.id, 0, { correct: 9, attempted: 10 });
+      await runner.recordStep(
+        opened.session.id, 0,
+        perfectResponse(current.step.activityKey, current.plan.contentItem?.payload ?? {}),
+      );
       await runner.completeSession(opened.session.id);
     }
     expect(storage.sessionsCompletedByProgram.get(`mp-${member.profileId}-${oneSlot.key}`)).toBe(20);
@@ -213,16 +260,38 @@ describe("Brain Coach engine core", () => {
     storage.seedScorableSteps(member.profileId, "memory", [90, 90, 90], new Date());
     const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [oneSlot]);
     const start = await runner.startSession(member, oneSlot, "screen", "abandon-with-work");
-    await runner.recordStep(start.session.id, 0, { correct: 9, attempted: 10 });
+    await runner.recordStep(
+      start.session.id, 0,
+      perfectResponse(start.currentStep!.step.activityKey, start.currentStep!.plan.contentItem?.payload ?? {}),
+    );
     const abandoned = await runner.abandonSession(start.session.id);
     expect(abandoned.abandoned).toBe(true);
     expect((await storage.getAreaLevel(member.profileId, "memory")).level).toBe(2);
     expect(storage.sessionsCompletedByProgram.get(start.session.memberProgramId) ?? 0).toBe(0);
   });
 
-  it("calculates generic accuracy as correct over attempted", () => {
-    expect(accuracyFromRaw({ correct: 9, attempted: 10 })).toBe(90);
-    expect(accuracyFromRaw({ unscorable: true })).toBeNull();
+  it("ignores a client that reports its own accuracy", async () => {
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const start = await runner.startSession(member, memoryProgram, "screen", "self-reported");
+    // The shape the legacy contracts used, plus an outright claim.
+    const recorded = await runner.recordStep(start.session.id, 0, {
+      accuracy_pct: 100, overall_accuracy_pct: 100, correct: 10, attempted: 10, nodes_correct: 10, nodes_total: 10,
+    });
+    // Either 0 (payload was scoreable, the response answered nothing) or null
+    // (the response did not carry this activity's contract at all). Never the
+    // number the client asked for.
+    expect(recorded.recordedStep.accuracyPct === null || recorded.recordedStep.accuracyPct === 0).toBe(true);
+  });
+
+  it("scores from the served content, not from counts the client sends", async () => {
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const start = await runner.startSession(member, memoryProgram, "screen", "served-content");
+    const step = start.currentStep!;
+    const payload = step.plan.contentItem!.payload;
+    const recorded = await runner.recordStep(start.session.id, 0, perfectResponse(step.step.activityKey, payload));
+    expect(recorded.recordedStep.accuracyPct).toBe(100);
   });
 
   it("lowers one level after four 40% steps and clamps at level one", async () => {
