@@ -19,9 +19,8 @@ function readPayloadMeasure(item: ContentItem, boundName: string): number | null
     if (typeof value === "string") return [...value].length;
     return null;
   }
-  // Soundscape duration is intentionally not copied into payload. The import
-  // maps source duration to the matching level, so the content item's level is
-  // the durable proof of that bound for this parameter.
+  // Soundscape duration is intentionally not copied into payload. Its source
+  // duration assigned the item to the selected level during the 1b import.
   if (boundName === "duration_seconds") return null;
   return null;
 }
