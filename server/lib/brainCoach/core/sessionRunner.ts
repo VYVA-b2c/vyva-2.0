@@ -1,0 +1,146 @@
+import type { BrainCoachStorage } from "../storage/interface.js";
+import type {
+  MemberContext, ProgramDefinition, SessionMode, SessionRecord,
+  SessionStep, SessionStepResult,
+} from "./types.js";
+import { accuracyFromRaw } from "./accuracy.js";
+import { Leveller } from "./leveller.js";
+import { SlotFiller } from "./slotFiller.js";
+
+export interface SessionStartResult {
+  session: SessionRecord;
+  currentStep: SessionStepResult | null;
+}
+export interface RecordStepResult {
+  session: SessionRecord;
+  recordedStep: SessionStep;
+  nextStep: SessionStepResult | null;
+}
+
+export class SessionRunner {
+  private readonly leveller: Leveller;
+
+  constructor(
+    private readonly storage: BrainCoachStorage,
+    private readonly slotFiller: SlotFiller,
+    private readonly programs: readonly ProgramDefinition[],
+  ) {
+    this.leveller = new Leveller(storage);
+  }
+
+  async startSession(
+    member: MemberContext,
+    program: ProgramDefinition,
+    mode: SessionMode,
+    clientResultId: string,
+  ): Promise<SessionStartResult> {
+    if (!clientResultId.trim()) throw new Error("clientResultId is required to deduplicate session retries");
+    if (program.needsScreen && !member.hasScreen) throw new Error(`Program ${program.key} requires a screen`);
+    const registered = this.programs.find((candidate) => candidate.key === program.key);
+    if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
+    const memberProgramId = await this.storage.getActiveMemberProgramId(member.profileId, registered.key);
+    if (!memberProgramId) throw new Error(`Member has no active ${registered.key} program`);
+
+    // The unique profile_id/client_result_id key makes a retry reuse this row.
+    const session = await this.storage.createSession({ profile: member, memberProgramId, program: registered, mode, clientResultId });
+    if (session.completedAt || session.abandoned) {
+      throw new Error("This client_result_id belongs to a closed session");
+    }
+    return { session, currentStep: await this.ensureCurrentStep(session, member, registered) };
+  }
+
+  async recordStep(sessionId: string, stepIndex: number, rawResponse: unknown): Promise<RecordStepResult> {
+    const session = await this.requireOpenSession(sessionId);
+    const program = this.requireProgram(session.programKey);
+    const existing = await this.storage.getSessionStep(sessionId, stepIndex);
+    if (!existing) throw new Error(`Session step ${stepIndex} does not exist`);
+    let recordedStep = existing;
+    if (!existing.completed) {
+      const saved = await this.storage.recordSessionStep({
+        sessionId, stepIndex, rawResponse, accuracyPct: accuracyFromRaw(rawResponse),
+      });
+      recordedStep = saved.step;
+    }
+    const member: MemberContext = {
+      profileId: session.profileId,
+      language: session.language,
+      hasScreen: true,
+    };
+    return {
+      session,
+      recordedStep,
+      nextStep: await this.ensureCurrentStep(session, member, program),
+    };
+  }
+
+  async completeSession(sessionId: string): Promise<SessionRecord> {
+    const session = await this.requireOpenSession(sessionId);
+    const program = this.requireProgram(session.programKey);
+    const steps = await this.storage.listSessionSteps(sessionId);
+    if (steps.length !== program.slots.length || steps.some((entry) => !entry.completed)) {
+      throw new Error("Cannot complete a session until every program slot is recorded");
+    }
+    const completed = await this.storage.completeSession(sessionId);
+    if (completed.newlyCompleted) {
+      await this.leveller.evaluate(session.profileId, steps.map((entry) => entry.area));
+    }
+    return completed.session;
+  }
+
+  async abandonSession(sessionId: string): Promise<SessionRecord> {
+    // Recorded steps remain in recency and future levelling evidence.
+    return this.storage.abandonSession(sessionId);
+  }
+
+  private async ensureCurrentStep(
+    session: SessionRecord,
+    member: MemberContext,
+    program: ProgramDefinition,
+  ): Promise<SessionStepResult | null> {
+    const steps = await this.storage.listSessionSteps(session.id);
+    const pending = steps.find((entry) => !entry.completed);
+    if (pending) return this.resolveStoredStep(pending);
+    const nextIndex = steps.length;
+    if (nextIndex >= program.slots.length) return null;
+    const plan = await this.slotFiller.nextStep(member, program, nextIndex, steps);
+    const created = await this.storage.createSessionStep({
+      sessionId: session.id,
+      stepIndex: nextIndex,
+      activityKey: plan.activity.key,
+      area: plan.activity.area,
+      level: plan.level,
+      contentItemId: plan.contentItem.id,
+      contentVersion: plan.contentItem.contentVersion,
+      rawResponse: null,
+      accuracyPct: null,
+      completed: false,
+    });
+    // A concurrent retry may have created the same step. Resolve from the row.
+    return created.contentItemId === plan.contentItem.id
+      ? { session, step: created, plan }
+      : this.resolveStoredStep(created);
+  }
+
+  private async resolveStoredStep(step: SessionStep): Promise<SessionStepResult> {
+    if (!step.contentItemId) throw new Error("Served session step is missing its content item");
+    const [item, activity, params] = await Promise.all([
+      this.storage.getContentItem(step.contentItemId),
+      this.storage.getActivity(step.activityKey),
+      this.storage.getLevelParams(step.activityKey, step.level),
+    ]);
+    if (!item || !activity) throw new Error("Stored session step references missing content or activity");
+    return { session: (await this.storage.getSession(step.sessionId))!, step, plan: { activity, level: step.level, params, contentItem: item } };
+  }
+
+  private async requireOpenSession(id: string): Promise<SessionRecord> {
+    const session = await this.storage.getSession(id);
+    if (!session) throw new Error("Session does not exist");
+    if (session.completedAt || session.abandoned) throw new Error("Session is closed");
+    return session;
+  }
+  private requireProgram(key: string): ProgramDefinition {
+    const program = this.programs.find((candidate) => candidate.key === key);
+    if (!program) throw new Error(`Program ${key} is not provisioned`);
+    return program;
+  }
+}
