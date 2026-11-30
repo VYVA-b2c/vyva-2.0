@@ -78,7 +78,7 @@ export interface StepPlan {
   activity: Activity;
   level: number;
   params: JsonObject;
-  contentItem: ContentItem;
+  contentItem: ContentItem | null;
 }
 
 export interface SessionStepResult {
