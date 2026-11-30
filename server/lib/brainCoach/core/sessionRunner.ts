@@ -100,14 +100,13 @@ export class SessionRunner {
     const session = await this.storage.getSession(sessionId);
     if (!session) throw new Error("Session does not exist");
     if (session.completedAt) throw new Error("Completed session cannot be abandoned");
-    const steps = await this.storage.listSessionSteps(sessionId);
-    const abandoned = await this.storage.abandonSession(sessionId);
     if (!session.abandoned) {
-      // Work already completed still counts toward levels and recency, while
-      // the storage implementation leaves sessions_completed unchanged.
+      const steps = await this.storage.listSessionSteps(sessionId);
+      // Evaluate before closing the row so a leveller error remains retryable.
+      // Work already done counts for levels; storage never increments course count here.
       await this.leveller.evaluate(session.profileId, steps.filter((entry) => entry.completed).map((entry) => entry.area));
     }
-    return abandoned;
+    return this.storage.abandonSession(sessionId);
   }
 
   private async ensureCurrentStep(
