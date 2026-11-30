@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - scripts/bc-smoke-session.ts
+          - scripts/bc-smoke-scoring.ts
 
 jobs:
   run:
