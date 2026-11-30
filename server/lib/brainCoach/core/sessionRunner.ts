@@ -97,8 +97,17 @@ export class SessionRunner {
   }
 
   async abandonSession(sessionId: string): Promise<SessionRecord> {
-    // Recorded steps remain in recency and future levelling evidence.
-    return this.storage.abandonSession(sessionId);
+    const session = await this.storage.getSession(sessionId);
+    if (!session) throw new Error("Session does not exist");
+    if (session.completedAt) throw new Error("Completed session cannot be abandoned");
+    const steps = await this.storage.listSessionSteps(sessionId);
+    const abandoned = await this.storage.abandonSession(sessionId);
+    if (!session.abandoned) {
+      // Work already completed still counts toward levels and recency, while
+      // the storage implementation leaves sessions_completed unchanged.
+      await this.leveller.evaluate(session.profileId, steps.filter((entry) => entry.completed).map((entry) => entry.area));
+    }
+    return abandoned;
   }
 
   private async ensureCurrentStep(
