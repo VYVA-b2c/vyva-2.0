@@ -26,7 +26,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   setLevel(profileId: string, area: Area, level: number, updatedAt: Date | null = null): void {
     this.areaLevels.set(`${profileId}:${area}`, { level, updatedAt });
   }
-  seedCompletedAreaSteps(profileId: string, area: Area, accuracies: number[], createdAt = new Date()): void {
+  seedScorableSteps(profileId: string, area: Area, accuracies: number[], createdAt = new Date()): void {
     const sessionId = `seed-session-${++this.sequence}`;
     this.sessions.set(sessionId, {
       id: sessionId, profileId, memberProgramId: "seed-program", programKey: "seed",
