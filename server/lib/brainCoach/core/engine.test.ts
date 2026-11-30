@@ -68,7 +68,9 @@ function setup(): InMemoryBrainCoachStorage {
     storage.addActivity(activity);
     for (let level = 1; level <= 5; level += 1) {
       storage.addLevelParams(activity.key, level, paramsFor(activity.key, level));
-      for (let index = 0; index < 3; index += 1) storage.addContent(makeItem(activity.key, level, index));
+      for (let index = 0; index < 3; index += 1) {
+        storage.addContent(makeItem(activity.key, level, index, activity.key === "listen_closely" ? null : "es"));
+      }
     }
   }
   storage.setMemberProgram(member.profileId, memoryProgram.key);
@@ -128,6 +130,16 @@ describe("Brain Coach engine core", () => {
       const poolSize = (await storage.listContentItems("remember_later", level, "es")).length;
       expect(ids.slice(0, poolSize).length).toBe(new Set(ids.slice(0, poolSize)).size);
     }
+  });
+
+  it("serves the language-independent soundscape from its level bucket", async () => {
+    const storage = setup();
+    storage.setLevel(member.profileId, "focus", 2);
+    const plan = await new SlotFiller(storage, () => 0).nextStep(
+      member, { ...memoryProgram, slots: [{ kind: "activity", activityKey: "listen_closely" }] }, 0, [],
+    );
+    expect(plan.level).toBe(2);
+    expect(plan.contentItem.language).toBeNull();
   });
 
   it("uses random tie-breaking instead of activity-key ordering", async () => {
