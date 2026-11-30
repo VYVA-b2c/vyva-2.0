@@ -1,7 +1,7 @@
 import type { BrainCoachStorage } from "../storage/interface.js";
 import type {
   Activity, ActivityRecency, Area, AreaLevel, ContentItem, ContentServe, JsonObject,
-  MemberContext, ProgramDefinition, ScorableStep, SessionMode, SessionRecord, SessionStep,
+  MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
 export class InMemoryBrainCoachStorage implements BrainCoachStorage {
@@ -13,6 +13,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   readonly areaLevels = new Map<string, AreaLevel>();
   readonly activePrograms = new Map<string, string>();
   private sequence = 0;
+  readonly sessionsCompletedByProgram = new Map<string, number>();
 
   addActivity(value: Activity): void { this.activities.set(value.key, value); }
   addLevelParams(activityKey: string, level: number, params: JsonObject): void {
@@ -130,6 +131,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     if (existing.completedAt || existing.abandoned) return { session: existing, newlyCompleted: false };
     const saved = { ...existing, completedAt: new Date() };
     this.sessions.set(sessionId, saved);
+    this.sessionsCompletedByProgram.set(existing.memberProgramId, (this.sessionsCompletedByProgram.get(existing.memberProgramId) ?? 0) + 1);
     return { session: saved, newlyCompleted: true };
   }
   async abandonSession(sessionId: string): Promise<SessionRecord> {
@@ -139,13 +141,13 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     this.sessions.set(sessionId, saved);
     return saved;
   }
-  async getLastScorableSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]> {
+  async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]> {
     return [...this.steps.values()]
-      .filter((entry) => entry.completed && entry.accuracyPct !== null
+      .filter((entry) => entry.completed
         && entry.area === area && this.sessions.get(entry.sessionId)?.profileId === profileId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit)
-      .map((entry) => ({ area: entry.area, accuracyPct: entry.accuracyPct!, createdAt: entry.createdAt }));
+      .map((entry) => ({ area: entry.area, accuracyPct: entry.accuracyPct, createdAt: entry.createdAt }));
   }
   async setAreaLevel(profileId: string, area: Area, level: number): Promise<void> {
     this.areaLevels.set(`${profileId}:${area}`, { level, updatedAt: new Date() });
