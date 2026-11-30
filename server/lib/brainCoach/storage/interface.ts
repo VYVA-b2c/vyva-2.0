@@ -27,6 +27,6 @@ export interface BrainCoachStorage {
   }): Promise<{ step: SessionStep; newlyCompleted: boolean }>;
   completeSession(sessionId: string): Promise<{ session: SessionRecord; newlyCompleted: boolean }>;
   abandonSession(sessionId: string): Promise<SessionRecord>;
-  getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]>;
+  getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<CompletedAreaStep[]>;
   setAreaLevel(profileId: string, area: Area, level: number): Promise<void>;
 }
