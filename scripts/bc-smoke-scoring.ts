@@ -59,6 +59,33 @@ function correctResponse(activityKey: string, payload: JsonObject, assetNames: M
       completed: true,
     };
   }
+  if (activityKey === "dual_task_walk") {
+    return {
+      serial_answers: (payload.expected_answers ?? []) as number[],
+      match_taps: (payload.match_indices ?? []) as number[],
+      completed: true,
+    };
+  }
+  if (activityKey === "listen_closely") {
+    const mode = typeof payload.mode === "string" ? payload.mode : "single";
+    if (mode === "count_compare") {
+      const counts: Record<string, number> = {};
+      for (const [charKey, timesKey] of [
+        ["target_sound_character", "target_event_times"],
+        ["second_target_sound_character", "second_target_event_times"],
+      ] as const) {
+        const character = payload[charKey];
+        const times = (payload[timesKey] ?? []) as number[];
+        if (typeof character === "string" && times.length) counts[character] = times.length;
+      }
+      return { counts, completed: true };
+    }
+    const all = [
+      ...((payload.target_event_times ?? []) as number[]),
+      ...((payload.second_target_event_times ?? []) as number[]),
+    ];
+    return { taps_ms: all, completed: true };
+  }
   return { completed: true };
 }
 

@@ -87,11 +87,15 @@ export class SessionRunner {
       // correct counts, which made the level a number the client chose.
       const item = existing.contentItemId ? await this.storage.getContentItem(existing.contentItemId) : null;
       const assetIds = collectAssetIds(item?.payload);
-      const assets = assetIds.length ? await this.storage.listContentAssets(assetIds) : [];
+      const [assets, params] = await Promise.all([
+        assetIds.length ? this.storage.listContentAssets(assetIds) : Promise.resolve([]),
+        this.storage.getLevelParams(existing.activityKey, existing.level),
+      ]);
       const scored = scoreStep({
         activityKey: existing.activityKey,
         payload: item?.payload ?? null,
         assets,
+        params,
         language: item?.language ?? session.language,
         raw: rawResponse,
       });

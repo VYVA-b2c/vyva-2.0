@@ -9,6 +9,13 @@ import type { ContentAsset, JsonObject } from "../types.js";
 export interface ScoreInput {
   payload: JsonObject;
   assets: readonly ContentAsset[];
+  /**
+   * The level's `bc_activity_levels.params`. Some thresholds legitimately live
+   * here rather than on the item — `response_window_ms` decides whether a tap
+   * counts as a hit in listen_closely — which is the payload/parameter split
+   * working as designed, not a leak.
+   */
+  params: JsonObject;
   language: string;
 }
 

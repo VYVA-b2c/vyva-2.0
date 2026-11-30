@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DOMAIN_TO_AREA, engineAreaForDomain } from "../../../../../shared/brainCoachAreas.js";
 import { normalizeContentLanguage } from "../../../../../shared/brainCoachLanguage.js";
 import type { ContentAsset, JsonObject } from "../types.js";
-import { scoreStep } from "./index.js";
+import { UNSCORED_ACTIVITIES, hasScorer, scoreStep } from "./index.js";
 
 const ENGINE_AREAS = ["memory", "words", "focus", "thinking", "calm"];
 
@@ -117,6 +117,101 @@ describe("remember_later", () => {
   });
 });
 
+describe("dual_task_walk", () => {
+  const payload: JsonObject = {
+    start_number: 114,
+    expected_answers: [107, 100, 93],
+    symbol_stream: ["●", "★", "★", "■", "■"],
+    match_indices: [2, 4],
+  };
+
+  it("scores both sub-tasks correct as 100", () => {
+    expect(score("dual_task_walk", payload, {
+      serial_answers: [107, 100, 93], match_taps: [2, 4],
+    }).accuracyPct).toBe(100);
+  });
+
+  it("averages the two sub-tasks equally", () => {
+    // Serial perfect, repeats missed entirely: 100 and 0.
+    expect(score("dual_task_walk", payload, {
+      serial_answers: [107, 100, 93], match_taps: [],
+    }).accuracyPct).toBe(50);
+  });
+
+  it("compares serial answers position by position", () => {
+    expect(score("dual_task_walk", payload, {
+      serial_answers: [100, 93, 86], match_taps: [2, 4],
+    }).accuracyPct).toBe(50);
+  });
+
+  it("penalises taps outside the served repeats", () => {
+    const clean = score("dual_task_walk", payload, { serial_answers: [107, 100, 93], match_taps: [2, 4] });
+    const noisy = score("dual_task_walk", payload, { serial_answers: [107, 100, 93], match_taps: [2, 4, 1, 3] });
+    expect(noisy.accuracyPct!).toBeLessThan(clean.accuracyPct!);
+  });
+});
+
+describe("listen_closely", () => {
+  const countCompare: JsonObject = {
+    mode: "count_compare",
+    target_sound_character: "drip",
+    target_event_times: [2542, 9043, 16064],
+    second_target_sound_character: "chime",
+    second_target_event_times: [3103, 8054, 13005, 17956],
+  };
+  const single: JsonObject = {
+    mode: "single",
+    target_sound_character: "drip",
+    target_event_times: [2000, 9000, 16000],
+  };
+
+  it("scores both counts right as 100", () => {
+    expect(score("listen_closely", countCompare, { counts: { drip: 3, chime: 4 } }).accuracyPct).toBe(100);
+  });
+
+  it("scores one count right as 50", () => {
+    expect(score("listen_closely", countCompare, { counts: { drip: 3, chime: 9 } }).accuracyPct).toBe(50);
+  });
+
+  it("takes the true counts from the payload, not the response", () => {
+    expect(score("listen_closely", countCompare, { counts: {}, accuracy_pct: 100 }).accuracyPct).toBe(0);
+  });
+
+  it("counts a tap inside the level window as a hit", () => {
+    const result = scoreStep({
+      activityKey: "listen_closely", payload: single, assets: [], language: "es",
+      params: { response_window_ms: 1500 }, raw: { taps_ms: [2100, 9200, 16400] },
+    });
+    expect(result.accuracyPct).toBe(100);
+  });
+
+  it("does not count a tap outside the window", () => {
+    const result = scoreStep({
+      activityKey: "listen_closely", payload: single, assets: [], language: "es",
+      params: { response_window_ms: 200 }, raw: { taps_ms: [5000, 12000, 19000] },
+    });
+    expect(result.accuracyPct).toBe(0);
+  });
+
+  it("cannot judge a single-mode tap without a response window", () => {
+    const result = scoreStep({
+      activityKey: "listen_closely", payload: single, assets: [], language: "es",
+      params: {}, raw: { taps_ms: [2100] },
+    });
+    expect(result.accuracyPct).toBeNull();
+    expect(result.unscoreable).toContain("response_window_ms");
+  });
+
+  it("will not let one tap claim two targets", () => {
+    const result = scoreStep({
+      activityKey: "listen_closely", payload: single, assets: [], language: "es",
+      params: { response_window_ms: 20000 }, raw: { taps_ms: [2000] },
+    });
+    // A window wide enough to cover every target still credits one hit.
+    expect(result.accuracyPct).toBeCloseTo(33.33, 1);
+  });
+});
+
 describe("scoreStep", () => {
   it("never returns a client-reported accuracy", () => {
     const payload: JsonObject = { nodes: [{ x: 0, y: 0, label: "1" }] };
@@ -134,6 +229,17 @@ describe("scoreStep", () => {
     const result = score("category_sort", { card_ids: ["c1"] }, { accuracy_pct: 100 });
     expect(result.accuracyPct).toBeNull();
     expect(result.unscoreable).toContain("category_sort");
+  });
+
+  it("covers every scored activity of the two runnable programs", () => {
+    // Memory and Focus has an area:focus slot and focus holds three
+    // activities, so a gap here means a null-accuracy step whenever the slot
+    // filler picks the one that was missed.
+    for (const key of ["face_name_match", "remember_later", "number_trails", "dual_task_walk", "listen_closely"]) {
+      expect(hasScorer(key), `${key} has no scorer`).toBe(true);
+    }
+    expect(hasScorer("breath_garden")).toBe(false);
+    expect(UNSCORED_ACTIVITIES.has("breath_garden")).toBe(true);
   });
 
   it("returns a null accuracy, not a claimed one, for unscored activities", () => {

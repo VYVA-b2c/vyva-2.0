@@ -42,11 +42,18 @@ function arrayPayload(key: string, count: number): JsonObject {
     nodes: Array.from({ length: count }, (_, i) => ({ x: (i % 5) / 5, y: Math.floor(i / 5) / 5, label: String(i + 1) })),
   };
   if (key === "dual_task_walk") return {
-    symbol_stream: Array.from({ length: count }, (_, i) => i),
-    expected_answers: [], match_indices: [], start_number: 100,
+    start_number: 100,
+    symbol_stream: Array.from({ length: count }, (_, i) => ["●", "★", "■", "▲"][i % 4]),
+    expected_answers: [93, 86, 79],
+    match_indices: [2, 4],
   };
   if (key === "category_sort") return { card_ids: Array.from({ length: count }, (_, i) => `card-${i}`), rules: [] };
-  if (key === "listen_closely") return { mode: "single", target_event_times: [], distractor_events: [] };
+  if (key === "listen_closely") return {
+    mode: "count_compare", distractor_events: [],
+    ambient_layer: { type: "soft_room", intensity: "low" },
+    target_sound_character: "drip",
+    target_event_times: Array.from({ length: 3 }, (_, i) => 2500 + i * 6500),
+  };
   return {};
 }
 function paramsFor(key: string, level: number): JsonObject {
@@ -82,6 +89,19 @@ function perfectResponse(key: string, payload: JsonObject): JsonObject {
     const filler = (payload.filler_stream ?? []) as Array<{ matches_rule?: boolean }>;
     const taps = filler.map((entry, index) => (entry.matches_rule ? index : -1)).filter((index) => index >= 0);
     return { ongoing_taps: taps, intention_fires: [{ intention_index: 0, at_seconds: 43 }] };
+  }
+  if (key === "dual_task_walk") {
+    return {
+      serial_answers: (payload.expected_answers ?? []) as number[],
+      match_taps: (payload.match_indices ?? []) as number[],
+    };
+  }
+  if (key === "listen_closely") {
+    const character = payload.target_sound_character;
+    const times = (payload.target_event_times ?? []) as number[];
+    return typeof character === "string"
+      ? { counts: { [character]: times.length } }
+      : { taps_ms: times };
   }
   return {};
 }
