@@ -25,10 +25,10 @@ export class Leveller {
     const changes: LevelChange[] = [];
     for (const area of new Set(areas)) {
       const [recent, current] = await Promise.all([
-        this.storage.getLastScorableSteps(profileId, area, LEVELLER_CONFIG.sampleSize),
+        this.storage.getLastCompletedSteps(profileId, area, LEVELLER_CONFIG.sampleSize),
         this.storage.getAreaLevel(profileId, area),
       ]);
-      if (recent.length < LEVELLER_CONFIG.sampleSize) {
+      if (recent.length < LEVELLER_CONFIG.sampleSize || recent.some((step) => step.accuracyPct === null)) {
         changes.push({
           area, previousLevel: current.level, level: current.level, meanAccuracyPct: this.mean(recent),
           changed: false, reason: "insufficient_data",
@@ -56,8 +56,9 @@ export class Leveller {
     return changes;
   }
 
-  private mean(steps: Array<{ accuracyPct: number }>): number {
-    if (!steps.length) return 0;
-    return steps.reduce((total, step) => total + step.accuracyPct, 0) / steps.length;
+  private mean(steps: Array<{ accuracyPct: number | null }>): number {
+    const scored = steps.flatMap((step) => step.accuracyPct === null ? [] : [step.accuracyPct]);
+    if (!scored.length) return 0;
+    return scored.reduce((total, accuracy) => total + accuracy, 0) / scored.length;
   }
 }
