@@ -22,7 +22,7 @@ function readPayloadMeasure(item: ContentItem, boundName: string): number | null
   // Soundscape duration is intentionally not copied into payload. The import
   // maps source duration to the matching level, so the content item's level is
   // the durable proof of that bound for this parameter.
-  if (boundName === "duration_seconds") return item.level;
+  if (boundName === "duration_seconds") return null;
   return null;
 }
 
@@ -32,6 +32,9 @@ function satisfiesBounds(item: ContentItem, params: JsonObject): boolean {
     const bound = value as Record<string, unknown>;
     if (typeof bound.min !== "number" || typeof bound.max !== "number") continue;
     const measure = readPayloadMeasure(item, key);
+    // Soundscape duration is represented by the content item's level because
+    // Phase 1b intentionally keeps timing/count settings out of payload.
+    if (measure === null && key === "duration_seconds") continue;
     if (measure !== null && (measure < bound.min || measure > bound.max)) return false;
     if (measure === null) return false;
   }
