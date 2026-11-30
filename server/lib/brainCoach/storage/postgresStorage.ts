@@ -1,7 +1,8 @@
 import type { Pool, PoolClient } from "pg";
+import { normalizeContentLanguage } from "../../../../shared/brainCoachLanguage.js";
 import type { BrainCoachStorage } from "./interface.js";
 import type {
-  Activity, ActivityRecency, Area, AreaLevel, ContentItem, ContentServe, JsonObject,
+  Activity, ActivityRecency, Area, AreaLevel, ContentAsset, ContentItem, ContentServe, JsonObject,
   MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
@@ -35,6 +36,7 @@ function step(row: Row): SessionStep {
     activityKey: row.activity_key as string, area: row.area as Area, level: row.level as number,
     contentItemId: row.content_item_id as string | null, contentVersion: row.content_version as string | null,
     rawResponse: row.raw_response ?? null, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct),
+    score: row.score == null ? null : Number(row.score),
     completed: row.completed as boolean, createdAt: asDate(row.created_at as Date | string)!,
   };
 }
@@ -44,6 +46,46 @@ const STEP_SELECT = `select * from public.bc_session_steps`;
 
 export class PostgresBrainCoachStorage implements BrainCoachStorage {
   constructor(private readonly pool: Pool) {}
+
+  async getMemberContext(profileId: string): Promise<MemberContext | null> {
+    // bc_member_state may have no row yet for a member; profiles carries the
+    // language. Absent state means the defaults in 1a: a screen, mixed mode.
+    const result = await this.pool.query(`
+      select p.id, p.language, p.language_preference,
+             coalesce(ms.has_screen, true) as has_screen
+        from public.profiles p
+        left join public.bc_member_state ms on ms.profile_id = p.id
+       where p.id = $1
+    `, [profileId]);
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      profileId: row.id as string,
+      // profiles.language is dirty ("en", "English", "Spanish"); normalise or
+      // the content query matches nothing. See shared/brainCoachLanguage.ts.
+      language: normalizeContentLanguage(
+        row.language_preference as string | null,
+        row.language as string | null,
+      ),
+      hasScreen: row.has_screen as boolean,
+    };
+  }
+
+  async listContentAssets(ids: readonly string[]): Promise<ContentAsset[]> {
+    if (!ids.length) return [];
+    const result = await this.pool.query(`
+      select id,activity_key,kind,attributes,labels,is_active
+        from public.bc_content_assets where id = any($1::uuid[])
+    `, [[...ids]]);
+    return result.rows.map((row: Row): ContentAsset => ({
+      id: row.id as string,
+      activityKey: row.activity_key as string,
+      kind: row.kind as string,
+      attributes: (row.attributes ?? {}) as JsonObject,
+      labels: (row.labels ?? {}) as Record<string, unknown>,
+      isActive: row.is_active as boolean,
+    }));
+  }
 
   async getActivity(key: string): Promise<Activity | null> {
     const result = await this.pool.query(`select key,area,needs_screen,is_active from public.bc_activities where key=$1`, [key]);
@@ -157,13 +199,15 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     return existing;
   }
   async recordSessionStep(input: {
-    sessionId: string; stepIndex: number; rawResponse: unknown; accuracyPct: number | null;
+    sessionId: string; stepIndex: number; rawResponse: unknown;
+    accuracyPct: number | null; score?: number | null;
   }): Promise<{ step: SessionStep; newlyCompleted: boolean }> {
     const result = await this.pool.query(`
-      update public.bc_session_steps set raw_response=$3::jsonb, accuracy_pct=$4, completed=true
-      where session_id=$1 and step_index=$2 and completed=false
+      update public.bc_session_steps
+         set raw_response=$3::jsonb, accuracy_pct=$4, score=$5, completed=true
+       where session_id=$1 and step_index=$2 and completed=false
       returning *
-    `, [input.sessionId,input.stepIndex,JSON.stringify(input.rawResponse),input.accuracyPct]);
+    `, [input.sessionId,input.stepIndex,JSON.stringify(input.rawResponse),input.accuracyPct,input.score ?? null]);
     if (result.rows[0]) return { step: step(result.rows[0]), newlyCompleted: true };
     const existing = await this.getSessionStep(input.sessionId, input.stepIndex);
     if (!existing) throw new Error("Session step does not exist");

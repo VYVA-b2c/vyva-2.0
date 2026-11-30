@@ -30,6 +30,15 @@ export interface Activity {
   isActive: boolean;
 }
 
+export interface ContentAsset {
+  id: string;
+  activityKey: string;
+  kind: string;
+  attributes: JsonObject;
+  labels: Record<string, unknown>;
+  isActive: boolean;
+}
+
 export interface ContentItem {
   id: string;
   activityKey: string;
@@ -65,6 +74,7 @@ export interface SessionStep {
   contentVersion: string | null;
   rawResponse: unknown | null;
   accuracyPct: number | null;
+  score: number | null;
   completed: boolean;
   createdAt: Date;
 }

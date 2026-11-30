@@ -1,10 +1,12 @@
 import type { BrainCoachStorage } from "../storage/interface.js";
 import type {
-  Activity, ActivityRecency, Area, AreaLevel, ContentItem, ContentServe, JsonObject,
+  Activity, ActivityRecency, Area, AreaLevel, ContentAsset, ContentItem, ContentServe, JsonObject,
   MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
 export class InMemoryBrainCoachStorage implements BrainCoachStorage {
+  readonly memberContexts = new Map<string, MemberContext>();
+  readonly contentAssets = new Map<string, ContentAsset>();
   readonly activities = new Map<string, Activity>();
   readonly levelParams = new Map<string, JsonObject>();
   readonly contentItems = new Map<string, ContentItem>();
@@ -14,6 +16,15 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   readonly activePrograms = new Map<string, string>();
   private sequence = 0;
   readonly sessionsCompletedByProgram = new Map<string, number>();
+
+  setMemberContext(value: MemberContext): void { this.memberContexts.set(value.profileId, value); }
+  addContentAsset(value: ContentAsset): void { this.contentAssets.set(value.id, value); }
+  async getMemberContext(profileId: string): Promise<MemberContext | null> {
+    return this.memberContexts.get(profileId) ?? null;
+  }
+  async listContentAssets(ids: readonly string[]): Promise<ContentAsset[]> {
+    return ids.map((id) => this.contentAssets.get(id)).filter((asset): asset is ContentAsset => Boolean(asset));
+  }
 
   addActivity(value: Activity): void { this.activities.set(value.key, value); }
   addLevelParams(activityKey: string, level: number, params: JsonObject): void {
