@@ -50,7 +50,11 @@ describe("address language and detection state", () => {
     fireEvent.click(screen.getByTestId("button-address-save"));
     await waitFor(() => expect(state.api).toHaveBeenCalledWith("/api/onboarding/section/address", expect.objectContaining({ body: JSON.stringify({ address_line_1: saved.address_line_1, address_line_2: "2A", city: "Tarifa", region: "Andalucia", postcode: "11380", country_code: "Spain" }) })));
     await waitFor(() => expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["/api/profile"] }));
-    expect(screen.getByTestId("route")).toHaveTextContent("/onboarding/complete/address");
+    // The navigation happens after the save and the invalidate, so asserting
+    // the route synchronously races it: on a loaded runner the route is still
+    // "/" when this line runs. Flaked twice in CI chunk 40 on 30 Nov, and
+    // reproduces locally about one run in five.
+    await waitFor(() => expect(screen.getByTestId("route")).toHaveTextContent("/onboarding/complete/address"));
   });
 
   it("preserves the existing address after lookup failure and explains that it can still be saved", async () => {
