@@ -38,10 +38,18 @@ export class SessionRunner {
     if (program.needsScreen && !member.hasScreen) throw new Error(`Program ${program.key} requires a screen`);
     const registered = this.programs.find((candidate) => candidate.key === program.key);
     if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
+    // Resume by idempotency key before checking active enrollment: a dropped
+    // connection must not strand the session if enrollment changed meanwhile.
+    const prior = await this.storage.getSessionByClientResult(member.profileId, clientResultId);
+    if (prior) {
+      if (prior.programKey !== registered.key) throw new Error("clientResultId is already bound to another program");
+      if (prior.completedAt || prior.abandoned) throw new Error("This client_result_id belongs to a closed session");
+      return { session: prior, currentStep: await this.ensureCurrentStep(prior, member, registered) };
+    }
     const memberProgramId = await this.storage.getActiveMemberProgramId(member.profileId, registered.key);
     if (!memberProgramId) throw new Error(`Member has no active ${registered.key} program`);
 
-    // The unique profile_id/client_result_id key makes a retry reuse this row.
+    // The unique profile_id/client_result_id key also closes concurrent start retries.
     const session = await this.storage.createSession({ profile: member, memberProgramId, program: registered, mode, clientResultId });
     if (session.completedAt || session.abandoned) {
       throw new Error("This client_result_id belongs to a closed session");
