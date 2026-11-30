@@ -7,6 +7,7 @@ export interface BrainCoachStorage {
   getActivity(key: string): Promise<Activity | null>;
   listActivitiesByArea(area: Area): Promise<Activity[]>;
   getAreaLevel(profileId: string, area: Area): Promise<AreaLevel>;
+  getLevelParams(activityKey: string, level: number): Promise<import('../core/types.js').JsonObject>;
   getActivityRecency(profileId: string, activityKeys: string[]): Promise<ActivityRecency[]>;
   listContentItems(activityKey: string, level: number, language: string): Promise<ContentItem[]>;
   listContentServes(profileId: string, activityKey: string, level: number): Promise<ContentServe[]>;
