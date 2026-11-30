@@ -207,7 +207,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     if (!saved) throw new Error("Session does not exist");
     return saved;
   }
-  async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<ScorableStep[]> {
+  async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<CompletedAreaStep[]> {
     const result = await this.pool.query(`
       select st.area, st.accuracy_pct, st.created_at
       from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id
