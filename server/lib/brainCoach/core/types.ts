@@ -97,8 +97,8 @@ export interface ContentServe {
   servedAt: Date;
 }
 
-export interface ScorableStep {
+export interface CompletedAreaStep {
   area: Area;
-  accuracyPct: number;
+  accuracyPct: number | null;
   createdAt: Date;
 }
