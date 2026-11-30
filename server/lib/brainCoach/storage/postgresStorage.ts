@@ -111,7 +111,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     const result = await this.pool.query(`
       insert into public.bc_sessions
         (profile_id,member_program_id,mode,channel,source,language,client_result_id,metadata)
-      values ($1,$2,$3,$4,'program',$5,$6,jsonb_build_object('program_key',$7))
+      values ($1,$2,$3,$4,'program',$5,$6,jsonb_build_object('program_key',$7::text))
       on conflict (profile_id,client_result_id) where client_result_id is not null do nothing
       returning *
     `, [input.profile.profileId, input.memberProgramId, input.mode,
