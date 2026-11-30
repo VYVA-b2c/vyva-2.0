@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import { brainCoachPrograms } from "../programs/definitions.js";
+import { InMemoryBrainCoachStorage } from "../__tests__/inMemoryStorage.js";
+import { Leveller } from "./leveller.js";
+import { SessionRunner } from "./sessionRunner.js";
+import { SlotFiller } from "./slotFiller.js";
+import type { Activity, ContentItem, JsonObject, MemberContext, ProgramDefinition } from "./types.js";
+
+const memoryProgram = brainCoachPrograms[0]!;
+const member: MemberContext = { profileId: "member-1", language: "es", hasScreen: true };
+const bounds: Record<string, Array<[number, number]>> = {
+  face_name_match: [[4,4],[5,5],[6,6],[7,7],[8,8]],
+  remember_later: [[18,24],[28,35],[40,55],[56,66],[67,78]],
+  number_trails: [[5,8],[10,12],[14,15],[18,18],[25,25]],
+  dual_task_walk: [[10,12],[14,16],[18,20],[22,25],[28,30]],
+  category_sort: [[12,14],[16,18],[20,22],[24,26],[28,30]],
+  listen_closely: [[18,18],[24,24],[30,30],[34,36],[38,38]],
+  breath_garden: [[0,0],[0,0],[0,0],[0,0],[0,0]],
+};
+const activityRows: Activity[] = [
+  { key: "face_name_match", area: "memory", needsScreen: true, isActive: true },
+  { key: "remember_later", area: "memory", needsScreen: true, isActive: true },
+  { key: "number_trails", area: "focus", needsScreen: true, isActive: true },
+  { key: "dual_task_walk", area: "focus", needsScreen: true, isActive: true },
+  { key: "category_sort", area: "thinking", needsScreen: true, isActive: true },
+  { key: "listen_closely", area: "focus", needsScreen: true, isActive: true },
+  { key: "breath_garden", area: "calm", needsScreen: true, isActive: true },
+];
+
+function arrayPayload(key: string, count: number): JsonObject {
+  if (key === "face_name_match") return { persona_ids: Array.from({ length: count }, (_, i) => `persona-${i}`) };
+  if (key === "remember_later") return { filler_stream: Array.from({ length: count }, (_, i) => ({ item: i })) };
+  if (key === "number_trails") return { nodes: Array.from({ length: count }, (_, i) => i) };
+  if (key === "dual_task_walk") return {
+    symbol_stream: Array.from({ length: count }, (_, i) => i),
+    expected_answers: [], match_indices: [], start_number: 100,
+  };
+  if (key === "category_sort") return { card_ids: Array.from({ length: count }, (_, i) => `card-${i}`), rules: [] };
+  if (key === "listen_closely") return { mode: "single", target_event_times: [], distractor_events: [] };
+  return {};
+}
+function paramsFor(key: string, level: number): JsonObject {
+  const [min, max] = bounds[key]![level - 1]!;
+  const boundKey = ({
+    face_name_match: "face_count", remember_later: "filler_item_count",
+    number_trails: "node_count", dual_task_walk: "symbol_count",
+    category_sort: "card_count", listen_closely: "duration_seconds",
+  } as Record<string, string>)[key];
+  const params: JsonObject = boundKey ? { [boundKey]: { min, max } } : {};
+  if (key === "face_name_match") Object.assign(params, { study_seconds: 45, recall_modes: ["name_to_face"] });
+  if (key === "remember_later") Object.assign(params, { round_duration_seconds: 35, filler_item_interval_ms: 1900, round_type: "event_based" });
+  if (key === "number_trails") Object.assign(params, { par_time_seconds: 30, trail_type: "numeric" });
+  if (key === "dual_task_walk") Object.assign(params, { round_duration_ms: 30000 });
+  if (key === "listen_closely") Object.assign(params, { response_window_ms: 1630 });
+  return params;
+}
+function makeItem(key: string, level: number, index: number, language: string | null = "es"): ContentItem {
+  const [min] = bounds[key]![level - 1]!;
+  return {
+    id: `${key}-l${level}-${index}`, activityKey: key, level, language,
+    payload: arrayPayload(key, min), contentVersion: "test", isActive: true,
+  };
+}
+function setup(): InMemoryBrainCoachStorage {
+  const storage = new InMemoryBrainCoachStorage();
+  for (const activity of activityRows) {
+    storage.addActivity(activity);
+    for (let level = 1; level <= 5; level += 1) {
+      storage.addLevelParams(activity.key, level, paramsFor(activity.key, level));
+      for (let index = 0; index < 3; index += 1) storage.addContent(makeItem(activity.key, level, index));
+    }
+  }
+  storage.setMemberProgram(member.profileId, memoryProgram.key);
+  return storage;
+}
+
+describe("Brain Coach engine core", () => {
+  it("resolves the member's area level and selects content inside its bounds", async () => {
+    const storage = setup();
+    storage.setLevel(member.profileId, "memory", 2);
+    const filler = new SlotFiller(storage, () => 0);
+    const plan = await filler.nextStep(member, memoryProgram, 0, []);
+    expect(plan.level).toBe(2);
+    expect(plan.activity.key).toBe("remember_later");
+    const payloadCount = (plan.contentItem.payload.filler_stream as unknown[]).length;
+    const range = plan.params.filler_item_count as { min: number; max: number };
+    expect(payloadCount).toBeGreaterThanOrEqual(range.min);
+    expect(payloadCount).toBeLessThanOrEqual(range.max);
+  });
+
+  it("never serves face_name_match twice in Memory and Focus", async () => {
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const start = await runner.startSession(member, memoryProgram, "screen", "duplicate-check");
+    const seen: string[] = [];
+    let current = start.currentStep!;
+    for (let index = 0; index < 3; index += 1) {
+      seen.push(current.step.activityKey);
+      const recorded = await runner.recordStep(start.session.id, index, { correct: 1, attempted: 1 });
+      if (recorded.nextStep) current = recorded.nextStep;
+    }
+    expect(seen).toHaveLength(3);
+    expect(new Set(seen).size).toBe(3);
+    expect(seen.filter((key) => key === "face_name_match")).toHaveLength(1);
+  });
+
+  it("does not repeat content before exhausting each activity and level pool", async () => {
+    const storage = setup();
+    const oneSlot: ProgramDefinition = {
+      ...memoryProgram, key: "one-memory-slot",
+      slots: [{ kind: "activity", activityKey: "remember_later" }],
+    };
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [oneSlot]);
+    storage.setMemberProgram(member.profileId, oneSlot.key);
+    const servedByLevel = new Map<number, string[]>();
+    for (let index = 0; index < 20; index += 1) {
+      const opened = await runner.startSession(member, oneSlot, "screen", `pool-${index}`);
+      const current = opened.currentStep!;
+      const list = servedByLevel.get(current.step.level) ?? [];
+      list.push(current.step.contentItemId!);
+      servedByLevel.set(current.step.level, list);
+      await runner.recordStep(opened.session.id, 0, { correct: 9, attempted: 10 });
+      await runner.completeSession(opened.session.id);
+    }
+    for (const [level, ids] of servedByLevel) {
+      const poolSize = (await storage.listContentItems("remember_later", level, "es")).length;
+      expect(ids.slice(0, poolSize).length).toBe(new Set(ids.slice(0, poolSize)).size);
+    }
+  });
+
+  it("uses random tie-breaking instead of activity-key ordering", async () => {
+    const storage = setup();
+    const focusProgram: ProgramDefinition = { ...memoryProgram, slots: [{ kind: "area", area: "focus" }] };
+    const first = await new SlotFiller(storage, () => 0).nextStep(member, focusProgram, 0, []);
+    const secondMember = { ...member, profileId: "member-2" };
+    const second = await new SlotFiller(storage, () => 0.999).nextStep(secondMember, focusProgram, 0, []);
+    expect(first.activity.key).not.toBe(second.activity.key);
+  });
+
+  it("never offers a screen-required activity to a member without a screen", async () => {
+    const storage = setup();
+    storage.addActivity({ key: "voice_memory", area: "memory", needsScreen: false, isActive: true });
+    storage.addLevelParams("voice_memory", 1, { filler_item_count: { min: 1, max: 1 } });
+    storage.addContent({
+      id: "voice_memory-item", activityKey: "voice_memory", level: 1, language: "es",
+      payload: { filler_stream: ["x"] }, contentVersion: "test", isActive: true,
+    });
+    const noScreen = { ...member, hasScreen: false };
+    const plan = await new SlotFiller(storage, () => 0).nextStep(
+      noScreen, { ...memoryProgram, slots: [{ kind: "area", area: "memory" }] }, 0, [],
+    );
+    expect(plan.activity.needsScreen).toBe(false);
+  });
+
+  it("raises a level once after four 90% steps and enforces the seven-day cooldown", async () => {
+    const storage = setup();
+    const leveller = new Leveller(storage);
+    const now = new Date("2026-11-30T12:00:00.000Z");
+    storage.seedScorableSteps(member.profileId, "memory", [90, 90, 90, 90], new Date(now.getTime() - 10000));
+    const first = await leveller.evaluate(member.profileId, ["memory"], now);
+    expect(first[0]?.level).toBe(2);
+    const second = await leveller.evaluate(member.profileId, ["memory"], new Date(now.getTime() + 1000));
+    expect(second[0]?.level).toBe(2);
+    expect(second[0]?.reason).toBe("cooldown");
+  });
+
+  it("lowers one level after four 40% steps and clamps at level one", async () => {
+    const storage = setup();
+    storage.setLevel(member.profileId, "focus", 2);
+    storage.seedScorableSteps(member.profileId, "focus", [40, 40, 40, 40], new Date("2026-11-01T00:00:00.000Z"));
+    const leveller = new Leveller(storage);
+    const down = await leveller.evaluate(member.profileId, ["focus"], new Date("2026-11-30T00:00:00.000Z"));
+    expect(down[0]?.level).toBe(1);
+    storage.seedScorableSteps(member.profileId, "focus", [40, 40, 40, 40], new Date("2026-11-30T00:00:00.000Z"));
+    const clamped = await leveller.evaluate(member.profileId, ["focus"], new Date("2026-12-08T00:00:00.000Z"));
+    expect(clamped[0]?.level).toBe(1);
+  });
+});
