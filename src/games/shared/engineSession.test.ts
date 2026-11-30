@@ -24,11 +24,11 @@ describe("newClientResultId", () => {
 });
 
 describe("trace builders", () => {
-  it("number_trails sends labels in order and nothing else", () => {
-    expect(trace.numberTrails([1, 2, 3], 24000)).toEqual({
-      taps: ["1", "2", "3"], completion_time_ms: 24000,
+  it("number_trails sends node indices, never the rendered labels", () => {
+    expect(trace.numberTrails([0, 1, 2], 24000)).toEqual({
+      taps: [0, 1, 2], completion_time_ms: 24000,
     });
-    expect(trace.numberTrails(["1"])).toEqual({ taps: ["1"] });
+    expect(trace.numberTrails([0])).toEqual({ taps: [0] });
   });
 
   it("face_name_match sends the prompt name, not a verdict", () => {

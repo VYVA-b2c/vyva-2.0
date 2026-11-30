@@ -37,7 +37,8 @@ function normalizeDatabaseUrl(value: string): string {
 function correctResponse(activityKey: string, payload: JsonObject, assetNames: Map<string, string>): JsonObject {
   if (activityKey === "number_trails") {
     const nodes = (payload.nodes ?? []) as Array<{ label?: string }>;
-    return { taps: nodes.map((node) => node.label), completion_time_ms: 25000, completed: true };
+    // Indices, not labels: see the numberTrails scorer on alternating trails.
+    return { taps: nodes.map((_node, index) => index), completion_time_ms: 25000, completed: true };
   }
   if (activityKey === "face_name_match") {
     const ids = (payload.persona_ids ?? []) as string[];

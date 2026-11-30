@@ -123,10 +123,16 @@ export function abandonEngineSession(sessionId: string): Promise<{ session: Engi
  * from the served content item, and sending it would only be ignored.
  */
 export const trace = {
-  /** Labels tapped, in order. A misstep ends the run server-side. */
-  numberTrails(taps: Array<string | number>, completionTimeMs?: number) {
+  /**
+   * Node INDICES tapped, in order — positions in the served `nodes` array,
+   * not the text on the node. The visible label is derived from the level's
+   * trail_type: an `alternating` trail shows 1, A, 2, B while the payload
+   * stores 1, 2, 3, 4. Sending the label would score every alternating trail
+   * as one correct tap. A misstep ends the run server-side.
+   */
+  numberTrails(tapIndices: number[], completionTimeMs?: number) {
     return {
-      taps: taps.map((tap) => String(tap)),
+      taps: tapIndices,
       ...(typeof completionTimeMs === "number" ? { completion_time_ms: completionTimeMs } : {}),
     };
   },
