@@ -18,6 +18,7 @@ export interface BrainCoachStorage {
     mode: SessionMode; clientResultId: string;
   }): Promise<SessionRecord>;
   getSession(sessionId: string): Promise<SessionRecord | null>;
+  getContentItem(id: string): Promise<ContentItem | null>;
   listSessionSteps(sessionId: string): Promise<SessionStep[]>;
   getSessionStep(sessionId: string, stepIndex: number): Promise<SessionStep | null>;
   createSessionStep(input: Omit<SessionStep, "id" | "createdAt">): Promise<SessionStep>;
