@@ -203,6 +203,23 @@ describe("Brain Coach engine core", () => {
     expect(storage.sessions.size).toBe(1);
   });
 
+  it("uses completed work from an abandoned session for levelling without advancing the course", async () => {
+    const storage = setup();
+    const oneSlot: ProgramDefinition = {
+      ...memoryProgram, key: "one-abandonable-slot",
+      slots: [{ kind: "activity", activityKey: "remember_later" }],
+    };
+    storage.setMemberProgram(member.profileId, oneSlot.key);
+    storage.seedScorableSteps(member.profileId, "memory", [90, 90, 90], new Date());
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [oneSlot]);
+    const start = await runner.startSession(member, oneSlot, "screen", "abandon-with-work");
+    await runner.recordStep(start.session.id, 0, { correct: 9, attempted: 10 });
+    const abandoned = await runner.abandonSession(start.session.id);
+    expect(abandoned.abandoned).toBe(true);
+    expect((await storage.getAreaLevel(member.profileId, "memory")).level).toBe(2);
+    expect(storage.sessionsCompletedByProgram.get(start.session.memberProgramId) ?? 0).toBe(0);
+  });
+
   it("calculates generic accuracy as correct over attempted", () => {
     expect(accuracyFromRaw({ correct: 9, attempted: 10 })).toBe(90);
     expect(accuracyFromRaw({ unscorable: true })).toBeNull();
