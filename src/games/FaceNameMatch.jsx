@@ -519,6 +519,14 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     ? Number(selectedSet?.study_seconds) || getFaceNameStudySeconds()
     : getFaceNameStudySeconds();
 
+  // Keep the pairing displayed to the member identical to the scorer's
+  // served-language label, including its English fallback. Legacy rounds
+  // retain their own language selection.
+  const personaName = (persona) => engineStep
+    ? [persona?.[`name_${selectedSet?.language ?? language}`], persona?.name_en]
+      .find((name) => typeof name === "string" && name.trim())?.trim() ?? ""
+    : getPersonaName(persona, language);
+
   const currentMode = recallModes[recallModeIndex] ?? "name_to_face";
   const currentPersona = recallQueue[recallIndex] ?? null;
   const currentTier = Number(selectedSet?.difficulty_tier ?? userState?.current_tier ?? 1);
@@ -623,6 +631,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     const payload = engineStep?.content?.payload;
     if (!payload) throw new Error("The engine returned no content for this step.");
     const servedIds = asArray(payload.persona_ids);
+    if (!servedIds.length) throw new Error("The engine returned no personas for this step.");
     const byId = new Map((engineStep.assets ?? []).map((asset) => [asset.id, asset]));
     const selectedPersonas = servedIds
       .map((id) => byId.get(id))
@@ -632,6 +641,9 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
         ...asset.labels,
         avatar_config: asset.attributes?.avatar_config ?? null,
       }));
+    if (selectedPersonas.some((persona) => !persona.avatar_config || typeof persona.avatar_config !== "object" || Array.isArray(persona.avatar_config))) {
+      throw new Error("The engine served an unresolved face configuration.");
+    }
     if (selectedPersonas.length !== servedIds.length) {
       throw new Error("The engine served personas it could not resolve to assets.");
     }
@@ -643,7 +655,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
         face_count: selectedPersonas.length,
         // The scorer reads the name off the asset by the served item's
         // language, so the prompt has to be drawn from the same key.
-        language: engineStep.content.language ?? faceLanguage,
+        language: engineStep.content.language ?? language,
         persona_ids: servedIds,
         recall_modes: asArray(engineStep.params?.recall_modes),
         study_seconds: engineStep.params?.study_seconds,
@@ -652,7 +664,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       distractorPersonas: [],
       note: "",
     };
-  }, [engineStep, faceLanguage]);
+  }, [engineStep, language]);
 
   const resolveSetData = useCallback(async (setRow) => {
     const setPersonaIds = asArray(setRow.persona_ids);
@@ -715,7 +727,13 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     // mixes in distractors, which on this path would put faces on screen the
     // server never served and cannot score.
     if (engineStep) {
-      const data = engineSetData();
+      let data;
+      try {
+        data = engineSetData();
+      } catch {
+        setScreen("unavailable");
+        return;
+      }
       setUserState(defaultUserState(userId));
       setSelectedSet(data.selectedSet);
       setPersonas(data.selectedPersonas);
@@ -963,7 +981,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     // and a name is picked. Both come down to "this name, that persona", and
     // the server decides whether they agree.
     pickTraceRef.current.push({
-      promptName: getPersonaName(currentPersona, selectedSet?.language ?? language),
+      promptName: personaName(currentPersona),
       chosenPersonaId: selectedId,
     });
     const nextLog = [...recallLog, { persona_id: currentPersona.id, mode: currentMode, correct }];
@@ -1015,6 +1033,19 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     }
     return shuffle([currentPersona, ...pool]);
   }, [currentMode, currentPersona, distractors, personas]);
+
+  if (screen === "unavailable") {
+    return (
+      <FaceNameScreen title={text.title} onExit={handleExit} backLabel={text.back} sceneKey="intro" sceneKind="intro" sceneLayout="people_preview">
+        <p role="alert" className="p-6 text-center text-lg text-vyva-text-2">
+          {t("brainCoach.runner.unavailable", "We could not start your session just now. Please try again in a moment.")}
+        </p>
+        <button type="button" onClick={handleExit} className="mx-auto rounded-full bg-vyva-purple px-6 py-3 font-bold text-white">
+          {t("brainCoach.runner.back", "Go back")}
+        </button>
+      </FaceNameScreen>
+    );
+  }
 
   if (screen === "loading") {
     return (
@@ -1100,7 +1131,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                   <div className="flex justify-center">
                     <FaceAvatar config={persona.avatar_config} size={108} />
                   </div>
-                  <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{getPersonaName(persona, language)}</p>
+                  <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{personaName(persona)}</p>
                 </div>
               ))}
             </div>
@@ -1136,7 +1167,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                 <section className="rounded-[24px] border bg-white p-4 text-center shadow-vyva-card" style={{ borderColor: BORDER }}>
                   <p className="text-[22px] font-bold text-vyva-text-2">{text.whichFace}</p>
                   <p className="mt-2 text-[39px] font-extrabold uppercase leading-none" style={{ color: PURPLE }}>
-                    {getPersonaName(currentPersona, language)}
+                    {personaName(currentPersona)}
                   </p>
                 </section>
 
@@ -1187,7 +1218,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                         className="min-h-[72px] rounded-[22px] border-[3px] bg-white px-6 text-center text-[27px] font-extrabold shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor, color: isCorrect ? GREEN : PURPLE }}
                       >
-                        {getPersonaName(persona, language)}
+                        {personaName(persona)}
                       </button>
                     );
                   })}
@@ -1259,7 +1290,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                     <div className="flex justify-center">
                       <FaceAvatar config={persona.avatar_config} size={52} />
                     </div>
-                    <p className="mt-2 text-[14px] font-black leading-tight text-vyva-text-1">{getPersonaName(persona, language)}</p>
+                    <p className="mt-2 text-[14px] font-black leading-tight text-vyva-text-1">{personaName(persona)}</p>
                     <p className="mt-1 text-[13px] font-bold" style={{ color: mastered ? GOLD : "#9CA3AF" }}>
                       {mastered ? text.correct : text.answerShown}
                     </p>
