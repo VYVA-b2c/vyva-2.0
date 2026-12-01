@@ -5,9 +5,8 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     key: "memory_and_focus",
     name: "Memory and Focus",
     slots: [
-      { kind: "area", area: "memory" },
-      { kind: "area", area: "focus" },
       { kind: "activity", activityKey: "face_name_match" },
+      { kind: "activity", activityKey: "number_trails" },
     ],
     sessionsWeek: 4,
     sessionTarget: 32,
