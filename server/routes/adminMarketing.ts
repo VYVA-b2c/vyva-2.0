@@ -1,3 +1,4 @@
+import { LinkedInCampaignAssociationError, publishLinkedInCampaignVariant } from "../services/linkedinCampaignPublication.js";
 import { Router, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import OpenAI from "openai";
@@ -3581,11 +3582,14 @@ adminMarketingRouter.post("/social-packages/content/:contentId/publish-linkedin"
     if (content.channel !== "linkedin") return res.status(409).json({ error: "Only LinkedIn variants can be published through this action." });
     if (content.status !== "approved") return res.status(409).json({ error: "Approve the LinkedIn copy before publishing." });
     const studio = socialStudioContentMetadata(content);
-    if (!studio.campaignId) return res.status(409).json({ error: "This LinkedIn variant is not linked to a Social Studio campaign." });
-    const bundle = await loadSocialPackageReadiness(String(studio.campaignId));
-    if (!bundle) return res.status(404).json({ error: "Social Studio campaign not found." });
-
-    const published = await publishLinkedInOrganizationPost({ commentary: socialStudioLinkedInText(content) });
+    const { linkedChannel, published } = await publishLinkedInCampaignVariant({
+      contentId: content.id,
+      legacyCampaignId: studio.campaignId,
+      loadLinks: () => db.select().from(marketingCampaignChannels)
+        .where(eq(marketingCampaignChannels.content_asset_id, content.id)).limit(2),
+      loadCampaign: loadSocialPackageReadiness,
+      publish: () => publishLinkedInOrganizationPost({ commentary: socialStudioLinkedInText(content) }),
+    });
     const now = new Date();
     const updatedMetadata = {
       ...asRecord(content.metadata),
@@ -3603,7 +3607,6 @@ adminMarketingRouter.post("/social-packages/content/:contentId/publish-linkedin"
       updated_by: actor(req),
       updated_at: now,
     }).where(eq(marketingContentAssets.id, content.id)).returning();
-    const linkedChannel = bundle.channelRows.find((item) => item.content_asset_id === content.id);
     if (linkedChannel) {
       await db.update(marketingCampaignChannels).set({
         status: "published",
@@ -3619,6 +3622,7 @@ adminMarketingRouter.post("/social-packages/content/:contentId/publish-linkedin"
     }
     return res.json({ ok: true, content: serializeContent(updated ?? content), postUrn: published.postUrn, publishedAt: published.publishedAt });
   } catch (error) {
+    if (error instanceof LinkedInCampaignAssociationError) return res.status(409).json({ error: error.message });
     console.error("[admin/marketing] LinkedIn social content publish failed", error);
     return res.status(500).json({ error: error instanceof Error ? error.message : "LinkedIn content could not be published." });
   }
