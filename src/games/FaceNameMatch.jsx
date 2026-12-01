@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { gameData } from "./shared/gameDataApi";
+import { trace } from "./shared/engineSession";
 import { useLanguage } from "../i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import FaceAvatar from "./FaceAvatar";
@@ -437,7 +438,7 @@ function pct(value) {
   return `${Math.round(value)}%`;
 }
 
-export default function FaceNameMatch({ userId, onExit }) {
+export default function FaceNameMatch({ userId, onExit, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const faceLanguage = normalizeFaceLanguage(language);
   const text = useMemo(() => ({
@@ -489,6 +490,11 @@ export default function FaceNameMatch({ userId, onExit }) {
   const [recallQueue, setRecallQueue] = useState([]);
   const [recallIndex, setRecallIndex] = useState(0);
   const [recallLog, setRecallLog] = useState([]);
+  // The engine trace: one entry per answer, in the order given. The server
+  // resolves each prompt name to its persona through the assets it served and
+  // keeps only the first answer per prompt, so this carries no verdict and
+  // nothing is gained by filtering it here.
+  const pickTraceRef = useRef([]);
   const [feedback, setFeedback] = useState(null);
   const [sessionResult, setSessionResult] = useState(null);
 
@@ -591,6 +597,54 @@ export default function FaceNameMatch({ userId, onExit }) {
     return practiceSet(faceLanguage, tier);
   }, [faceLanguage, userId]);
 
+  /**
+   * An engine step, shaped like the legacy set/persona pair so that everything
+   * downstream — getPersonaName, FaceAvatar, the recall queue — works
+   * unchanged. The assets arrive resolved from the server, so nothing here
+   * reads face_name_personas.
+   *
+   * The served personas are used exactly as served and there are no
+   * distractors: the level params carry face_count, recall_modes and
+   * study_seconds and no distractor count, so the options are the studied
+   * faces. That also matters for scoring — the server's denominator is the
+   * personas it served, and swapping one for a distractor would put a face on
+   * screen that it cannot score.
+   */
+  const engineSetData = useCallback(() => {
+    const payload = engineStep?.content?.payload;
+    if (!payload) throw new Error("The engine returned no content for this step.");
+    const servedIds = asArray(payload.persona_ids);
+    const byId = new Map((engineStep.assets ?? []).map((asset) => [asset.id, asset]));
+    const selectedPersonas = servedIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((asset) => ({
+        id: asset.id,
+        ...asset.labels,
+        avatar_config: asset.attributes?.avatar_config ?? null,
+      }));
+    if (selectedPersonas.length !== servedIds.length) {
+      throw new Error("The engine served personas it could not resolve to assets.");
+    }
+    return {
+      selectedSet: {
+        id: engineStep.content.id,
+        isPractice: false,
+        difficulty_tier: engineStep.level,
+        face_count: selectedPersonas.length,
+        // The scorer reads the name off the asset by the served item's
+        // language, so the prompt has to be drawn from the same key.
+        language: engineStep.content.language ?? faceLanguage,
+        persona_ids: servedIds,
+        recall_modes: asArray(engineStep.params?.recall_modes),
+        study_seconds: engineStep.params?.study_seconds,
+      },
+      selectedPersonas,
+      distractorPersonas: [],
+      note: "",
+    };
+  }, [engineStep, faceLanguage]);
+
   const resolveSetData = useCallback(async (setRow) => {
     const setPersonaIds = asArray(setRow.persona_ids);
     const { data, error } = await gameData
@@ -645,6 +699,24 @@ export default function FaceNameMatch({ userId, onExit }) {
     setRecallQueue([]);
     sessionSavedRef.current = false;
     startedAtRef.current = Date.now();
+    pickTraceRef.current = [];
+
+    // Engine path. The step is already chosen, so there is nothing to select
+    // and freshRound is deliberately skipped: it reshuffles the group and
+    // mixes in distractors, which on this path would put faces on screen the
+    // server never served and cannot score.
+    if (engineStep) {
+      const data = engineSetData();
+      setUserState(defaultUserState(userId));
+      setSelectedSet(data.selectedSet);
+      setPersonas(data.selectedPersonas);
+      setDistractors([]);
+      setLoadNote("");
+      setStudyCountdown(Number(data.selectedSet.study_seconds ?? getFaceNameStudySeconds()));
+      startedAtRef.current = Date.now();
+      setScreen(skipIntro ? "study" : "intro");
+      return;
+    }
 
     try {
       const state = await loadUserState();
@@ -669,7 +741,7 @@ export default function FaceNameMatch({ userId, onExit }) {
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
     }
-  }, [faceLanguage, loadSet, loadUserState, text.practiceNote, userId]);
+  }, [engineSetData, engineStep, faceLanguage, loadSet, loadUserState, text.practiceNote, userId]);
 
   useEffect(() => {
     void loadGame();
@@ -827,6 +899,19 @@ export default function FaceNameMatch({ userId, onExit }) {
 
   const completeSession = useCallback(async (nextLog) => {
     const result = computeFaceNameScore(nextLog, faceCount, recallModes);
+
+    if (engineStep) {
+      // The picks, never a verdict. The server holds the name-to-persona
+      // mapping on the assets it served, so this cannot assert a match.
+      await onEngineTrace?.(trace.faceNameMatch(pickTraceRef.current));
+      setSessionResult({
+        ...result,
+        personaOutcomes: getFaceNamePersonaOutcomes(nextLog, personas.map((persona) => persona.id)),
+      });
+      setScreen("result");
+      return;
+    }
+
     await saveSession(result, false);
     const nextState = await updateUserState(result);
     setSessionResult({
@@ -837,7 +922,7 @@ export default function FaceNameMatch({ userId, onExit }) {
       currentTier: Number(nextState.current_tier ?? currentTier),
     });
     setScreen("result");
-  }, [currentTier, faceCount, personas, recallModes, saveSession, updateUserState]);
+  }, [currentTier, engineStep, faceCount, onEngineTrace, personas, recallModes, saveSession, updateUserState]);
 
   const advanceAfterAnswer = useCallback((nextLog) => {
     const hasNextQuestion = recallIndex + 1 < recallQueue.length;
@@ -864,6 +949,14 @@ export default function FaceNameMatch({ userId, onExit }) {
   const handleRecallAnswer = (selectedId) => {
     if (!currentPersona || feedback) return;
     const correct = selectedId === currentPersona.id;
+    // The prompt is the pairing being tested either way: in name_to_face the
+    // name is shown and a face is picked, in face_to_name the face is shown
+    // and a name is picked. Both come down to "this name, that persona", and
+    // the server decides whether they agree.
+    pickTraceRef.current.push({
+      promptName: getPersonaName(currentPersona, selectedSet?.language ?? language),
+      chosenPersonaId: selectedId,
+    });
     const nextLog = [...recallLog, { persona_id: currentPersona.id, mode: currentMode, correct }];
     setRecallLog(nextLog);
     setFeedback({ selectedId, correctId: currentPersona.id, correct });
@@ -955,6 +1048,7 @@ export default function FaceNameMatch({ userId, onExit }) {
             <button
               type="button"
               onClick={beginStudy}
+              data-testid="button-face-name-start"
               className="mt-5 min-h-[72px] w-full rounded-full px-8 text-[27px] font-extrabold text-white shadow-vyva-card"
               style={{ background: PURPLE }}
             >
@@ -997,6 +1091,7 @@ export default function FaceNameMatch({ userId, onExit }) {
           <button
             type="button"
             onClick={beginRecall}
+            data-testid="button-face-name-recall"
             className="min-h-[72px] shrink-0 w-full rounded-full px-6 text-[24px] font-extrabold leading-tight text-white shadow-vyva-card"
             style={{ background: PURPLE }}
           >
@@ -1038,6 +1133,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                         type="button"
                         disabled={Boolean(feedback)}
                         onClick={() => handleRecallAnswer(persona.id)}
+                        data-testid={`option-face-name-${persona.id}`}
                         className="min-h-[136px] rounded-[22px] border-[3px] bg-white p-3 shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor }}
                       >
@@ -1069,6 +1165,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                         type="button"
                         disabled={Boolean(feedback)}
                         onClick={() => handleRecallAnswer(persona.id)}
+                        data-testid={`option-face-name-${persona.id}`}
                         className="min-h-[72px] rounded-[22px] border-[3px] bg-white px-6 text-center text-[27px] font-extrabold shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor, color: isCorrect ? GREEN : PURPLE }}
                       >
