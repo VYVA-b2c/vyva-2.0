@@ -26,6 +26,7 @@ import {
   getBrainCoachMilestoneLabel,
 } from "./shared/brainCoachProgression";
 import { normalizeGameLanguage } from "./shared/language";
+import { trace } from "./shared/engineSession";
 
 const BRAND = {
   purple: "#6B21A8",
@@ -503,7 +504,12 @@ export function normalizeRememberLaterRound(row) {
   const difficultyTier = clamp(Number(row?.difficulty_tier ?? 1), 1, MAX_TIER);
   const tuning = getRememberLaterRoundTuning(difficultyTier);
   const intervalMs = Math.max(Number(row?.filler_item_interval_ms ?? 1600), tuning.minIntervalMs);
-  const tunedFillerStream = tuneFillerStreamForTier(fillerStream, intentions, difficultyTier, intervalMs);
+  // An engine-served round is rendered exactly as served. The trace is
+  // indices into this array and the server scores against the payload it
+  // sent, so trimming or padding it here would silently misalign every tap.
+  const tunedFillerStream = row?.engine_served
+    ? fillerStream
+    : tuneFillerStreamForTier(fillerStream, intentions, difficultyTier, intervalMs);
   const streamDurationSeconds = Math.ceil((tunedFillerStream.length * intervalMs) / 1000);
   const timedIntentionSeconds = getLatestTimedIntentionSeconds(intentions);
   const durationSeconds = Math.max(
@@ -982,9 +988,11 @@ function useLatestRef(value) {
 export default function RememberLater({
   userId,
   onExit,
+  engineStep = null,
+  onEngineTrace = null,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
   countdownStepMs = COUNTDOWN_STEP_MS,
 }) {
   const { language, t } = useLanguage();
@@ -1011,6 +1019,14 @@ export default function RememberLater({
   const finalizingRef = useRef(false);
   const sessionSavedRef = useRef(false);
   const ongoingTappedRef = useRef(new Set());
+  // The engine trace, kept beside the legacy refs rather than derived from
+  // them. `ongoingTappedRef` holds only the taps this component judged
+  // correct, and on the engine path it cannot judge at all: `matches_rule` is
+  // redacted out of the served payload on purpose, because it is the answer.
+  // Reporting only the taps a client believes were right is how a client ends
+  // up grading itself.
+  const tapTraceRef = useRef([]);
+  const fireTraceRef = useRef([]);
   const ongoingFalseAlarmsRef = useRef(0);
   const pmFalseAlarmsRef = useRef(0);
   const intentionStatesRef = useRef([]);
@@ -1073,6 +1089,25 @@ export default function RememberLater({
   }, [userId]);
 
   const loadRound = useCallback(async (tier, excludedRoundIds = []) => {
+    // Engine path. The runner owns the session and the engine already chose
+    // the level and the content item, so there is no selection to make here
+    // and no exclusion list to honour.
+    if (engineStep) {
+      const payload = engineStep.content?.payload;
+      if (!payload) throw new Error("The engine returned no content for this step.");
+      return normalizeRememberLaterRound({
+        id: engineStep.content.id,
+        engine_served: true,
+        round_type: engineStep.params?.round_type ?? "event_based",
+        difficulty_tier: engineStep.level,
+        ongoing_task_rule: payload.ongoing_task_rule,
+        filler_stream: payload.filler_stream ?? [],
+        intentions: payload.intentions ?? [],
+        filler_item_interval_ms: engineStep.params?.filler_item_interval_ms,
+        language: engineStep.content.language ?? gameLanguage,
+      });
+    }
+
     if (!userId) {
       const localRounds = buildLocalRememberLaterRounds(tier);
       const todaySessions = getTodayLocalRememberLaterSessions();
@@ -1129,7 +1164,7 @@ export default function RememberLater({
     }
 
     return pickRememberLaterRound(availableRounds, todaySessionsResult.data ?? [], historyResult.data ?? [], Math.random, excludedRoundIds) ?? normalizeRememberLaterRound(FALLBACK_ROUND);
-  }, [userId]);
+  }, [engineStep, gameLanguage, userId]);
 
   const loadGame = useCallback(async () => {
     setScreen("loading");
@@ -1308,6 +1343,24 @@ export default function RememberLater({
       abandoned,
     });
 
+    if (engineStep) {
+      // The trace, never a verdict: filler indices tapped and when each
+      // intention press landed. The server reads these against the payload it
+      // served — it holds the redacted matches_rule and knows which intention
+      // is time-based and which is cued.
+      await onEngineTrace?.({
+        ...trace.rememberLater({
+          ongoingTaps: tapTraceRef.current,
+          fires: fireTraceRef.current,
+        }),
+        abandoned,
+      });
+      setSessionResult(result);
+      setSaving(false);
+      if (!abandoned) setScreen("result");
+      return result;
+    }
+
     await saveSession(result);
     if (!abandoned) await updateUserState(result);
     if (!abandoned) {
@@ -1321,7 +1374,7 @@ export default function RememberLater({
     setSaving(false);
     if (!abandoned) setScreen("result");
     return result;
-  }, [assessmentPractice, onAssessmentPracticeComplete, roundRef, saveSession, stopTimers, updateUserState]);
+  }, [assessmentPractice, engineStep, onAssessmentPracticeComplete, onEngineTrace, roundRef, saveSession, stopTimers, updateUserState]);
 
   const finishRoundRef = useLatestRef(finishRound);
 
@@ -1351,6 +1404,8 @@ export default function RememberLater({
     streamDoneRef.current = currentRound.filler_stream.length <= 1;
     durationDoneRef.current = false;
     ongoingTappedRef.current = new Set();
+    tapTraceRef.current = [];
+    fireTraceRef.current = [];
     ongoingFalseAlarmsRef.current = 0;
     pmFalseAlarmsRef.current = 0;
     seenItemCountRef.current = 1;
@@ -1503,6 +1558,9 @@ export default function RememberLater({
     const item = currentRound.filler_stream[currentIndex];
     if (!item) return;
 
+    // Every tap, judged or not. The server decides what it was worth.
+    tapTraceRef.current.push(currentIndex);
+
     if (item.matches_rule) {
       ongoingTappedRef.current.add(currentIndex);
     } else {
@@ -1514,6 +1572,18 @@ export default function RememberLater({
     if (screenRef.current !== "playing" || !roundRef.current || !roundStartRef.current) return;
     const elapsedSeconds = (Date.now() - roundStartRef.current) / 1000;
     let anyHit = false;
+
+    // One entry per press, carrying both coordinates: the server reads
+    // at_seconds for a time intention and at_filler_index for an event one,
+    // and which kind each intention is belongs to the served payload, not to
+    // this component's reading of it.
+    intentionStatesRef.current.forEach((state, index) => {
+      fireTraceRef.current.push({
+        intentionIndex: index,
+        atSeconds: Number(elapsedSeconds.toFixed(2)),
+        atFillerIndex: currentIndex,
+      });
+    });
 
     intentionStatesRef.current = intentionStatesRef.current.map((state) => {
       if (state.hit) return state;
@@ -1740,6 +1810,7 @@ export default function RememberLater({
             <button
               type="button"
               onClick={beginAfterIntro}
+              data-testid="button-rl-start"
               className="mt-6 inline-flex min-h-[78px] w-full items-center justify-center gap-3 rounded-full px-6 text-[26px] font-black text-white shadow-vyva-card"
               style={{ background: BRAND.purple }}
             >
@@ -1802,6 +1873,7 @@ export default function RememberLater({
                 <button
                   type="button"
                   onClick={handleOngoingTap}
+                  data-testid="button-rl-ongoing"
                   aria-label={matchButtonLabel}
                   className="group min-h-[86px] rounded-[24px] border px-4 py-3 text-left shadow-[0_12px_26px_rgba(80,52,109,0.08)] transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 active:translate-y-0"
                   style={{
@@ -1823,6 +1895,7 @@ export default function RememberLater({
                 <button
                   type="button"
                   onClick={handleIntentionTap}
+                  data-testid="button-rl-intention"
                   aria-label={starActionLabel}
                   className="group min-h-[86px] rounded-[24px] border px-4 py-3 text-left shadow-[0_12px_26px_rgba(80,52,109,0.08)] transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 active:translate-y-0"
                   style={{

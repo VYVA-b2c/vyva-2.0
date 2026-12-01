@@ -95,6 +95,15 @@ export interface SessionStepResult {
   session: SessionRecord;
   step: SessionStep;
   plan: StepPlan;
+  /**
+   * The assets the served payload references, resolved. A payload names them
+   * by id only — `face_name_match` is a bare list of five `persona_ids` — so
+   * without these a client is handed UUIDs and has nothing to render. The
+   * alternative, letting it look the personas up in the legacy
+   * `face_name_personas` table, would leave it straddling both paths and
+   * reading content the engine did not serve.
+   */
+  assets: readonly ContentAsset[];
 }
 
 export interface ActivityRecency {

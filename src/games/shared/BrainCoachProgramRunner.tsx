@@ -4,6 +4,7 @@ import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
 const NumberTrails = lazy(() => import("../NumberTrails"));
+const RememberLater = lazy(() => import("../RememberLater"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -28,6 +29,7 @@ type ActivityProps = {
 
 const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   number_trails: (props) => <NumberTrails {...props} />,
+  remember_later: (props) => <RememberLater {...props} />,
 };
 
 export default function BrainCoachProgramRunner({

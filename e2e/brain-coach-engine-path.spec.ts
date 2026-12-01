@@ -57,16 +57,47 @@ const trailStep = (trailType: "numeric" | "alternating", stepIndex = 0) => ({
     id: "22222222-2222-4222-8222-222222222222", content_version: "import-2026-11-29",
     language: null, payload: { nodes: nodesFor(trailType) },
   },
+  assets: [],
 });
 
-/** What the real slot filler puts in slot 0 of memory_and_focus. */
+/**
+ * What the real slot filler puts in slot 0 of memory_and_focus, shaped as the
+ * route actually serves it: `matches_rule` redacted out of every filler item,
+ * because it is the answer, and the cue already sitting at
+ * `cue_position_index` so indices line up without the client injecting it.
+ */
 const memoryStep = {
-  step_index: 0, activity_key: "remember_later", area: "memory", level: 2,
-  completed: false, params: { filler_count: 12 },
+  step_index: 0, activity_key: "remember_later", area: "memory", level: 1,
+  completed: false,
+  params: { round_type: "event_based", filler_item_interval_ms: 1900, round_duration_seconds: 35 },
   content: {
     id: "33333333-3333-4333-8333-333333333333", content_version: "import-2026-11-29",
-    language: null, payload: { intentions: [], fillers: [] },
+    language: null,
+    payload: {
+      ongoing_task_rule: "number_even",
+      intentions: [{ type: "event", cue_icon: "key", cue_position_index: 2, response_window_items: 4 }],
+      filler_stream: [
+        { type: "number", value: 4 },
+        { type: "number", value: 7 },
+        { type: "icon", value: "cue", icon: "cue", cue: true },
+        { type: "number", value: 2 },
+        { type: "number", value: 9 },
+        { type: "number", value: 6 },
+      ],
+    },
   },
+  assets: [],
+};
+
+/** An activity the runner still has no component for. */
+const unwiredStep = {
+  step_index: 0, activity_key: "listen_closely", area: "calm", level: 1,
+  completed: false, params: {},
+  content: {
+    id: "44444444-4444-4444-8444-444444444444", content_version: "import-2026-11-29",
+    language: null, payload: { target_sound_character: "drip", target_event_times: [1000] },
+  },
+  assets: [],
 };
 
 async function mockEngine(page: Page, firstStep: unknown) {
@@ -169,9 +200,43 @@ test("a wrong tap stays in the trace", async ({ page }) => {
   expect(body.taps).toEqual([0, 1, 4, 2, 3, 4]);
 });
 
+test("the memory slot plays and reports filler indices, not a verdict", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { recorded } = await mockEngine(page, memoryStep);
+
+  await page.goto(RUNNER);
+  await page.getByTestId("button-rl-start").click();
+
+  // The stream advances on its own, so tap the ongoing control a few times and
+  // press the reminder once; which of those counted is the server's business.
+  const ongoing = page.getByTestId("button-rl-ongoing");
+  await ongoing.waitFor({ timeout: 30_000 });
+  await ongoing.click();
+  await page.getByTestId("button-rl-intention").click();
+  await ongoing.click();
+
+  await expect.poll(() => recorded.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  const body = recorded[0]!.raw_response as Record<string, unknown>;
+
+  // Filler indices and intention presses. The served payload has no
+  // matches_rule, so this component could not grade itself even if it tried.
+  expect(Array.isArray(body.ongoing_taps)).toBe(true);
+  expect((body.ongoing_taps as number[]).length).toBeGreaterThan(0);
+  const fires = body.intention_fires as Array<Record<string, unknown>>;
+  expect(fires.length).toBeGreaterThan(0);
+  expect(fires[0]).toHaveProperty("intention_index");
+  // Both coordinates ride along: which one applies belongs to the payload.
+  expect(fires[0]).toHaveProperty("at_seconds");
+  expect(fires[0]).toHaveProperty("at_filler_index");
+
+  for (const key of Object.keys(body)) {
+    expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|hits|correct|matches_rule/i);
+  }
+});
+
 test("an unwired slot says so rather than rendering empty content", async ({ page }) => {
   test.setTimeout(60_000);
-  const { recorded, abandoned } = await mockEngine(page, memoryStep);
+  const { recorded, abandoned } = await mockEngine(page, unwiredStep);
 
   await page.goto(RUNNER);
 
