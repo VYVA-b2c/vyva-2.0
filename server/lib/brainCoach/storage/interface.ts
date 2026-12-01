@@ -19,7 +19,7 @@ export interface BrainCoachStorage {
   getActivityRecency(profileId: string, activityKeys: string[]): Promise<ActivityRecency[]>;
   listContentItems(activityKey: string, level: number, language: string): Promise<ContentItem[]>;
   listContentServes(profileId: string, activityKey: string, level: number): Promise<ContentServe[]>;
-  getActiveMemberProgramId(profileId: string, programKey: string): Promise<string | null>;
+  getActiveMemberProgramId(profileId: string, programKey: string, programVersion: string): Promise<string | null>;
   getSessionByClientResult(profileId: string, clientResultId: string): Promise<SessionRecord | null>;
   createSession(input: {
     profile: MemberContext; memberProgramId: string; program: ProgramDefinition;
