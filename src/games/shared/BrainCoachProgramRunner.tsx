@@ -4,7 +4,6 @@ import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
 const NumberTrails = lazy(() => import("../NumberTrails"));
-const RememberLater = lazy(() => import("../RememberLater"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -29,7 +28,17 @@ type ActivityProps = {
 
 const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   number_trails: (props) => <NumberTrails {...props} />,
-  remember_later: (props) => <RememberLater {...props} />,
+  // remember_later is deliberately NOT registered yet, though the component
+  // now takes these props and its trace is correct. Its content does not fit
+  // what the activity currently tells the member: of 400 items in
+  // Development, 240 carry a second intention the intro never renders and 80
+  // more carry a time target it never states, so 320 of 640 served intentions
+  // are timed and none of their targets reach the screen. The scorer counts
+  // every served intention, so a member who performs the one they were told
+  // about scores 50% on a dual round, and sustained 50% is what moves a level
+  // down. The copy is part of the instrument: how a time target should be
+  // shown to a member is a product decision, not a wiring detail, so the
+  // activity stays on its own page until that is settled.
 };
 
 export default function BrainCoachProgramRunner({

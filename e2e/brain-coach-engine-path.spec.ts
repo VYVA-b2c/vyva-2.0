@@ -200,38 +200,19 @@ test("a wrong tap stays in the trace", async ({ page }) => {
   expect(body.taps).toEqual([0, 1, 4, 2, 3, 4]);
 });
 
-test("the memory slot plays and reports filler indices, not a verdict", async ({ page }) => {
-  test.setTimeout(90_000);
+test("the memory slot is held back rather than measured on hidden instructions", async ({ page }) => {
+  test.setTimeout(60_000);
   const { recorded } = await mockEngine(page, memoryStep);
 
   await page.goto(RUNNER);
-  await page.getByTestId("button-rl-start").click();
 
-  // The stream advances on its own, so tap the ongoing control a few times and
-  // press the reminder once; which of those counted is the server's business.
-  const ongoing = page.getByTestId("button-rl-ongoing");
-  await ongoing.waitFor({ timeout: 30_000 });
-  await ongoing.click();
-  await page.getByTestId("button-rl-intention").click();
-  await ongoing.click();
-
-  await expect.poll(() => recorded.length, { timeout: 60_000 }).toBeGreaterThan(0);
-  const body = recorded[0]!.raw_response as Record<string, unknown>;
-
-  // Filler indices and intention presses. The served payload has no
-  // matches_rule, so this component could not grade itself even if it tried.
-  expect(Array.isArray(body.ongoing_taps)).toBe(true);
-  expect((body.ongoing_taps as number[]).length).toBeGreaterThan(0);
-  const fires = body.intention_fires as Array<Record<string, unknown>>;
-  expect(fires.length).toBeGreaterThan(0);
-  expect(fires[0]).toHaveProperty("intention_index");
-  // Both coordinates ride along: which one applies belongs to the payload.
-  expect(fires[0]).toHaveProperty("at_seconds");
-  expect(fires[0]).toHaveProperty("at_filler_index");
-
-  for (const key of Object.keys(body)) {
-    expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|hits|correct|matches_rule/i);
-  }
+  // RememberLater takes the engine props and its trace is right, but it is not
+  // registered: 320 of the 640 served intentions are timed and the intro never
+  // states a target, and the scorer counts every served intention. Letting it
+  // through would score a member 50% on a round where they did everything they
+  // were told, and sustained 50% moves a level down.
+  await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
+  expect(recorded).toHaveLength(0);
 });
 
 test("an unwired slot says so rather than rendering empty content", async ({ page }) => {
