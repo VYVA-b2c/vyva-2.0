@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
+import { requireActiveProfileId } from "../lib/profileAccess.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
 
 /**
@@ -18,8 +19,12 @@ const router = Router();
 const engine = createBrainCoachEngine(pool);
 const MEMBER_SELF_ENROLLABLE_PROGRAMS = new Set(["memory_and_focus"]);
 
-const profileIdOf = (req: Request): string =>
+const accountUserIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
+
+async function profileIdOf(req: Request, res: Response): Promise<string | null> {
+  return requireActiveProfileId(accountUserIdOf(req), res);
+}
 
 function isSessionMode(value: unknown): value is SessionMode {
   return value === "screen" || value === "voice";
@@ -94,8 +99,10 @@ function serializeStep(result: SessionStepResult | null) {
 
 /** 404 rather than 403: whether a session exists is not the caller's business. */
 async function ownedSession(req: Request, res: Response): Promise<SessionRecord | null> {
+  const profileId = await profileIdOf(req, res);
+  if (!profileId) return null;
   const session = await engine.storage.getSession(req.params.id!);
-  if (!session || session.profileId !== profileIdOf(req)) {
+  if (!session || session.profileId !== profileId) {
     res.status(404).json({ error: "Session not found" });
     return null;
   }
@@ -119,6 +126,8 @@ function fail(res: Response, error: unknown): void {
  */
 router.get("/enrollment", async (req: Request, res: Response) => {
   try {
+    const profileId = await profileIdOf(req, res);
+    if (!profileId) return;
     const result = await pool.query(`
       select mp.id, mp.program_key, mp.state, mp.sessions_completed, mp.started_at,
              p.name, p.sessions_week, p.session_target, p.minutes
@@ -127,7 +136,7 @@ router.get("/enrollment", async (req: Request, res: Response) => {
        where mp.profile_id = $1 and mp.state = 'active' and p.is_active = true
        order by mp.started_at desc
        limit 1
-    `, [profileIdOf(req)]);
+    `, [profileId]);
     const row = result.rows[0];
     return res.json({
       enrollment: row ? {
@@ -155,7 +164,8 @@ router.get("/enrollment", async (req: Request, res: Response) => {
  */
 router.post("/enrollment", async (req: Request, res: Response) => {
   try {
-    const profileId = profileIdOf(req);
+    const profileId = await profileIdOf(req, res);
+    if (!profileId) return;
     const { program_key: programKey } = req.body ?? {};
     if (typeof programKey !== "string" || !programKey.trim()) {
       return res.status(400).json({ error: "program_key is required" });
@@ -230,7 +240,8 @@ router.post("/enrollment", async (req: Request, res: Response) => {
  */
 router.post("/sessions", async (req: Request, res: Response) => {
   try {
-    const profileId = profileIdOf(req);
+    const profileId = await profileIdOf(req, res);
+    if (!profileId) return;
     const { program_key: programKey, mode, client_result_id: clientResultId } = req.body ?? {};
     if (typeof programKey !== "string" || !programKey.trim()) {
       return res.status(400).json({ error: "program_key is required" });
