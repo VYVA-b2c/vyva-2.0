@@ -28,7 +28,7 @@ it("uses the same English fallback as server scoring when a served-language name
   expect(await screen.findByText("Stephen")).toBeInTheDocument();
   expect(screen.queryByText("Siegfried")).not.toBeInTheDocument();
 });
-it.each([{ assets: [] }, { assets: step.assets.slice(0, 1) }])("offers a way out for missing assets instead of hanging or using legacy content: %j", async ({ assets }) => {
+it.each([{ assets: [] }, { assets: step.assets.slice(0, 1) }, { assets: step.assets.map((asset) => ({ ...asset, attributes: { avatar_config: null } })) }])("offers a way out for missing assets instead of hanging or using legacy content: %j", async ({ assets }) => {
   const onExit = vi.fn();
   render(<FaceNameMatch userId="synthetic" engineStep={{ ...step, assets }} onEngineTrace={vi.fn()} onExit={onExit} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("could not start");
