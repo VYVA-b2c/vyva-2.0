@@ -3,6 +3,7 @@ import type { ProgramDefinition } from "../core/types.js";
 export const brainCoachPrograms: readonly ProgramDefinition[] = [
   {
     key: "memory_and_focus",
+    version: "1.0.0",
     name: "Memory and Focus",
     slots: [
       { kind: "activity", activityKey: "face_name_match" },
@@ -16,6 +17,7 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
   },
   {
     key: "calm_and_clear",
+    version: "1.0.0",
     name: "Calm and Clear",
     slots: [
       { kind: "activity", activityKey: "breath_garden" },
