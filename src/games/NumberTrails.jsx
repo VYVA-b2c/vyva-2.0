@@ -503,10 +503,10 @@ export default function NumberTrails({
   userId,
   onExit,
   engineStep = null,
-  onEngineTrace,
+  onEngineTrace = null,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
 }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);

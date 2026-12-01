@@ -72,6 +72,7 @@ const memoryStep = {
 async function mockEngine(page: Page, firstStep: unknown) {
   const recorded: Array<Record<string, unknown>> = [];
   const completed: string[] = [];
+  const abandoned: string[] = [];
 
   await page.route("**/api/brain-coach/sessions", (route) =>
     fulfillJson(route, 200, { session, step: firstStep }));
@@ -92,6 +93,11 @@ async function mockEngine(page: Page, firstStep: unknown) {
     });
   });
 
+  await page.route(`**/api/brain-coach/sessions/${SESSION_ID}/abandon`, (route) => {
+    abandoned.push(SESSION_ID);
+    return fulfillJson(route, 200, { session: { ...session, abandoned: true } });
+  });
+
   await page.addInitScript((token) => localStorage.setItem("vyva_auth_token", token), futureToken);
   await page.addInitScript(() => localStorage.setItem("numberTrails:tutorialSeen:v1", "true"));
 
@@ -109,7 +115,7 @@ async function mockEngine(page: Page, firstStep: unknown) {
     return fulfillJson(route, 200, {});
   });
 
-  return { recorded, completed };
+  return { recorded, completed, abandoned };
 }
 
 const RUNNER = "/brain-coach/program/memory_and_focus";
@@ -165,7 +171,7 @@ test("a wrong tap stays in the trace", async ({ page }) => {
 
 test("an unwired slot says so rather than rendering empty content", async ({ page }) => {
   test.setTimeout(60_000);
-  const { recorded } = await mockEngine(page, memoryStep);
+  const { recorded, abandoned } = await mockEngine(page, memoryStep);
 
   await page.goto(RUNNER);
 
@@ -173,4 +179,10 @@ test("an unwired slot says so rather than rendering empty content", async ({ pag
   // The runner must not hand that step to a trail component.
   await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
   expect(recorded).toHaveLength(0);
+
+  // Leaving has to close the session. Both programs open on a slot this phase
+  // does not wire, so this is the ordinary way out of the runner, and a
+  // session nobody closes is a row that stays open for good.
+  await page.getByTestId("button-runner-exit").click();
+  await expect.poll(() => abandoned.length, { timeout: 15_000 }).toBe(1);
 });

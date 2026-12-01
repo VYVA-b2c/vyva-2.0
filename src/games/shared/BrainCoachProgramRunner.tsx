@@ -42,6 +42,13 @@ export default function BrainCoachProgramRunner({
   const { t } = useLanguage();
   const program = useEngineProgram(programKey, Boolean(userId));
 
+  // Every way out of here goes through the hook: an open session that nobody
+  // closes is a row that stays open for good, since `startSession` mints a new
+  // row for a new key rather than adopting an orphan. Today both programs open
+  // on a slot this phase does not wire, so this is the ordinary path and not
+  // the edge case.
+  const exit = () => { void program.leave().then(onExit, onExit); };
+
   const frame = (body: React.ReactNode, testId: string) => (
     <div className="min-h-screen bg-[#F8F4EF] flex items-center justify-center p-6" data-testid={testId}>
       <div className="max-w-md text-center space-y-4">{body}</div>
@@ -63,7 +70,7 @@ export default function BrainCoachProgramRunner({
         <p className="text-lg text-[#4A4A4A]">
           {t("brainCoach.runner.unavailable", "We could not start your session just now. Please try again in a moment.")}
         </p>
-        <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
+        <button type="button" onClick={exit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
           {t("brainCoach.runner.back", "Go back")}
         </button>
       </>,
@@ -77,7 +84,7 @@ export default function BrainCoachProgramRunner({
         <p className="text-xl text-[#2F2F2F]">
           {t("brainCoach.runner.done", "That is your session done. Nicely kept up.")}
         </p>
-        <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
+        <button type="button" onClick={exit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
           {t("brainCoach.runner.back", "Go back")}
         </button>
       </>,
@@ -92,7 +99,7 @@ export default function BrainCoachProgramRunner({
         <p className="text-lg text-[#4A4A4A]" data-testid="runner-unwired-activity">
           {t("brainCoach.runner.notReady", "This part of the session is not ready yet. You can still play it on its own page.")}
         </p>
-        <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
+        <button type="button" onClick={exit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
           {t("brainCoach.runner.back", "Go back")}
         </button>
       </>,
@@ -106,7 +113,7 @@ export default function BrainCoachProgramRunner({
         userId,
         engineStep: program.step,
         onEngineTrace: program.submit,
-        onExit: () => { void program.leave(); onExit(); },
+        onExit: exit,
       })}
     </Suspense>
   );

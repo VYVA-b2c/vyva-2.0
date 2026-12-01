@@ -36,7 +36,11 @@ export type EngineProgram = {
   error: Error | null;
   /** Hand back what the member did. Advances to the next step, or completes. */
   submit: (rawResponse: unknown) => Promise<void>;
-  /** Leaves the session abandoned, which still banks the completed steps. */
+  /**
+   * Leaves the session abandoned, which still banks the completed steps and
+   * runs the leveller on them. Idempotent, and a no-op once completed, so
+   * every exit route can call it.
+   */
   leave: () => Promise<void>;
 };
 
@@ -52,6 +56,27 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
   // resuming the first.
   const session = useRef<{ id: string | null; clientResultId: string | null }>({ id: null, clientResultId: null });
   const started = useRef(false);
+  // An open session has to be closed on the way out, by whichever route the
+  // member leaves. `startSession` mints a new row for a new key rather than
+  // adopting an orphan, so a session nobody closes is a row that stays open
+  // for good and never reaches the leveller.
+  const open = useRef(false);
+  const closing = useRef<Promise<void> | null>(null);
+
+  const close = useCallback(async () => {
+    if (!open.current || !session.current.id) return;
+    open.current = false;
+    const sessionId = session.current.id;
+    closing.current = (async () => {
+      try {
+        await abandonEngineSession(sessionId);
+      } catch (cause) {
+        // Leaving must not trap the member on the activity.
+        console.warn("Could not mark the Brain Coach session abandoned.", cause);
+      }
+    })();
+    await closing.current;
+  }, []);
 
   useEffect(() => {
     if (!enabled || started.current) return;
@@ -65,8 +90,14 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
           programKey,
           clientResultId: session.current.clientResultId,
         });
-        if (cancelled) return;
         session.current.id = result.session.id;
+        open.current = !result.session.completed_at && !result.session.abandoned;
+        // Unmounted while the start request was in flight: the row exists and
+        // nobody is going to play it.
+        if (cancelled) {
+          void close();
+          return;
+        }
         setStep(result.step);
         setStatus(result.step ? "playing" : "completed");
       } catch (cause) {
@@ -79,7 +110,11 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
     })();
 
     return () => { cancelled = true; };
-  }, [enabled, programKey]);
+  }, [close, enabled, programKey]);
+
+  // Closing the tab or navigating away with the browser's own controls never
+  // reaches an exit handler, so the last word on an open session is here.
+  useEffect(() => () => { void close(); }, [close]);
 
   const submit = useCallback(async (rawResponse: unknown) => {
     const sessionId = session.current.id;
@@ -94,6 +129,7 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
       // what runs the leveller.
       setTotal(step.step_index + 1);
       await completeEngineSession(sessionId);
+      open.current = false;
       setStep(null);
       setStatus("completed");
     } catch (cause) {
@@ -102,23 +138,12 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
     }
   }, [step]);
 
-  const leave = useCallback(async () => {
-    const sessionId = session.current.id;
-    if (!sessionId || status === "completed") return;
-    try {
-      await abandonEngineSession(sessionId);
-    } catch (cause) {
-      // Leaving must not trap the member on the activity.
-      console.warn("Could not mark the Brain Coach session abandoned.", cause);
-    }
-  }, [status]);
-
   return {
     status,
     step,
     position: { current: (step?.step_index ?? 0) + 1, total },
     error,
     submit,
-    leave,
+    leave: close,
   };
 }
