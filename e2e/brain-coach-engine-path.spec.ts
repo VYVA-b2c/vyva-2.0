@@ -89,6 +89,35 @@ const memoryStep = {
   assets: [],
 };
 
+/**
+ * A face_name_match step with its assets resolved, as the server now serves
+ * them: the payload names personas by id and the assets carry the avatar and
+ * the per-language names. Without the assets this step is five bare UUIDs.
+ */
+const FACE_PERSONAS = [
+  { id: "aaaaaaaa-0001-4000-8000-000000000001", name: "Sergio" },
+  { id: "aaaaaaaa-0002-4000-8000-000000000002", name: "Rosa" },
+  { id: "aaaaaaaa-0003-4000-8000-000000000003", name: "Antonio" },
+  { id: "aaaaaaaa-0004-4000-8000-000000000004", name: "Carmen" },
+] as const;
+
+const faceStep = {
+  step_index: 0, activity_key: "face_name_match", area: "memory", level: 1,
+  completed: false,
+  params: { face_count: { min: 4, max: 4 }, recall_modes: ["name_to_face"], study_seconds: 2 },
+  content: {
+    id: "55555555-5555-4555-8555-555555555555", content_version: "import-2026-11-29",
+    language: "es",
+    payload: { persona_ids: FACE_PERSONAS.map((persona) => persona.id) },
+  },
+  assets: FACE_PERSONAS.map((persona) => ({
+    id: persona.id,
+    kind: "persona",
+    attributes: { avatar_config: { faceShape: "oval", skinTone: "light", hairStyle: "short_straight", hairColor: "black", eyeShape: "almond", eyeColor: "brown", bgColor: "#E8D5F5" } },
+    labels: { name_es: persona.name, name_en: persona.name, name_de: persona.name },
+  })),
+};
+
 /** An activity the runner still has no component for. */
 const unwiredStep = {
   step_index: 0, activity_key: "listen_closely", area: "calm", level: 1,
@@ -213,6 +242,44 @@ test("the memory slot is held back rather than measured on hidden instructions",
   // were told, and sustained 50% moves a level down.
   await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
   expect(recorded).toHaveLength(0);
+});
+
+test("the face slot renders served assets and reports picks, not a verdict", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { recorded } = await mockEngine(page, faceStep);
+
+  await page.goto(RUNNER);
+  await page.getByTestId("button-face-name-start").click();
+
+  // Study phase, then recall. The options are the studied faces: the level
+  // params carry no distractor count, and a distractor would be a face the
+  // server never served and cannot score.
+  await page.getByTestId("button-face-name-recall").click({ timeout: 30_000 });
+
+  for (let answered = 0; answered < FACE_PERSONAS.length; answered += 1) {
+    const option = page.getByTestId(/^option-face-name-/).first();
+    await option.waitFor({ timeout: 20_000 });
+    await option.click();
+    await page.waitForTimeout(1400);
+  }
+
+  await expect.poll(() => recorded.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  const body = recorded[0]!.raw_response as Record<string, unknown>;
+  const picks = body.picks as Array<Record<string, unknown>>;
+
+  // A name and a chosen persona per answer. Whether they agree is the
+  // server's call: it holds the name-to-persona mapping on the assets.
+  expect(picks.length).toBe(FACE_PERSONAS.length);
+  const names = FACE_PERSONAS.map((persona) => persona.name);
+  const ids = FACE_PERSONAS.map((persona) => persona.id);
+  for (const pick of picks) {
+    expect(names).toContain(pick.prompt_name);
+    expect(ids).toContain(pick.chosen_persona_id);
+  }
+
+  for (const key of Object.keys(body)) {
+    expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|correct|n2f|f2n/i);
+  }
 });
 
 test("an unwired slot says so rather than rendering empty content", async ({ page }) => {
