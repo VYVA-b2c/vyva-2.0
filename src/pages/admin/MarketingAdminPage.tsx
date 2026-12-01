@@ -4700,10 +4700,6 @@ export default function MarketingAdminPage() {
     setContentPage(contentPageCount);
   }, [contentPage, contentPageCount]);
 
-  const visibleContentIdSet = useMemo(
-    () => new Set(visibleContent.map((item) => item.id)),
-    [visibleContent],
-  );
   const contentIdSet = useMemo(
     () => new Set(content.map((item) => item.id)),
     [content],
@@ -4724,16 +4720,15 @@ export default function MarketingAdminPage() {
           item.lovableExternalId,
           item.metadata,
         ]);
+        const linkedContent = item.contentAssetId ? contentById.get(item.contentAssetId) : undefined;
         const matchesSource =
           contentSourceFilter === "all" ||
-          (item.contentAssetId
-            ? visibleContentIdSet.has(item.contentAssetId)
-            : item.source === contentSourceFilter);
+          (linkedContent ? contentOriginKey(linkedContent) : item.source) === contentSourceFilter;
         const matchesChannel = channelFilter === "all"
-          || Boolean(item.contentAssetId && visibleContentIdSet.has(item.contentAssetId));
+          || linkedContent?.channel === channelFilter;
         return matchesText && matchesSource && matchesChannel;
       }),
-    [mediaAssets, search, channelFilter, contentSourceFilter, visibleContentIdSet],
+    [mediaAssets, search, channelFilter, contentSourceFilter, contentById],
   );
 
   const contactSourceOptions = useMemo(

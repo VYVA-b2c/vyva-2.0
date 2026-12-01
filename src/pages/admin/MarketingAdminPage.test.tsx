@@ -2742,6 +2742,27 @@ describe("MarketingAdminPage", () => {
     });
   });
 
+  it.each(["media-1", "media-only-file", "media-only-metadata"])("finds media by %s independently of its linked content search", async (search) => {
+    renderPage({}, { mediaAssets: [{ ...mediaAssets[0],
+      localUrl: "https://cdn.example.test/media-only-file.png",
+      metadata: { description: "media-only-metadata" },
+    }] });
+    await screen.findByTestId("marketing-dashboard-tab");
+    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.change(screen.getByTestId("select-marketing-channel-filter"), { target: { value: "linkedin" } });
+    fireEvent.change(screen.getByTestId("input-marketing-search"), { target: { value: search } });
+    expect(screen.getByTestId("marketing-media-preview-media-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-marketing-edit-content-content-2")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("select-marketing-content-source-filter"), { target: { value: "social_post" } });
+    expect(screen.getByTestId("marketing-media-preview-media-1")).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("select-marketing-channel-filter"), { target: { value: "whatsapp" } });
+    expect(screen.queryByTestId("marketing-media-preview-media-1")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("select-marketing-channel-filter"), { target: { value: "linkedin" } });
+    expect(screen.getByTestId("marketing-media-preview-media-1")).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("select-marketing-content-source-filter"), { target: { value: "vyva" } });
+    expect(screen.queryByTestId("marketing-media-preview-media-1")).not.toBeInTheDocument();
+  });
+
   it("edits and deletes imported media references", async () => {
     renderPage();
 
