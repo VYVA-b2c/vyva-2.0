@@ -19,6 +19,13 @@ const fulfillJson = (route: Route, status: number, body: unknown) =>
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 
+/** The component only reaches the engine path once it has a signed-in user. */
+const futureToken = [
+  "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0",
+  btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 * 60 })),
+  "signature",
+].join(".");
+
 /**
  * Both label shapes bc_content_items actually stores. An alternating trail
  * (Trail Making B) carries its letters in the payload — the component renders
@@ -63,10 +70,22 @@ async function mockEngine(page: Page, trailType: "numeric" | "alternating") {
       session: { id: SESSION_ID, program_key: "memory_and_focus", mode: "screen", language: "es", completed_at: new Date().toISOString(), abandoned: false },
     }));
 
-  // Anything else the page asks for while it boots.
-  await page.route("**/api/**", (route) => (route.request().url().includes("/api/brain-coach/")
-    ? route.fallback()
-    : fulfillJson(route, 200, {})));
+  await page.addInitScript((token) => localStorage.setItem("vyva_auth_token", token), futureToken);
+
+  // Anything else the page asks for while it boots. Without a signed-in user
+  // the component short-circuits to its offline practice trail and the engine
+  // path is never exercised.
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/api/brain-coach/")) return route.fallback();
+    if (url.pathname === "/api/auth/me") {
+      return fulfillJson(route, 200, {
+        id: "user-engine", email: "engine@example.com", phone: null,
+        language: "es", activeProfileId: "profile-engine", role: "user",
+      });
+    }
+    return fulfillJson(route, 200, {});
+  });
 
   return recorded;
 }
@@ -79,7 +98,7 @@ for (const trailType of ["numeric", "alternating"] as const) {
     const recorded = await mockEngine(page, trailType);
 
     // The tutorial gates the intro screen on a first visit.
-    await page.addInitScript(() => localStorage.setItem("numberTrails:tutorialSeen:v1", "1"));
+    await page.addInitScript(() => localStorage.setItem("numberTrails:tutorialSeen:v1", "true"));
     await page.goto("/executive-function/number-trails?engine=1");
     await page.getByTestId("button-trail-start").click();
 
