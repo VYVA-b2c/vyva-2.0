@@ -4744,10 +4744,6 @@ export default function MarketingAdminPage() {
     setContentPage(contentPageCount);
   }, [contentPage, contentPageCount]);
 
-  const visibleContentIdSet = useMemo(
-    () => new Set(visibleContent.map((item) => item.id)),
-    [visibleContent],
-  );
   const contentIdSet = useMemo(
     () => new Set(content.map((item) => item.id)),
     [content],
@@ -4768,16 +4764,20 @@ export default function MarketingAdminPage() {
           item.lovableExternalId,
           item.metadata,
         ]);
+        const linkedContent = item.contentAssetId ? contentById.get(item.contentAssetId) : undefined;
         const matchesSource =
           contentSourceFilter === "all" ||
-          (item.contentAssetId
-            ? visibleContentIdSet.has(item.contentAssetId)
-            : item.source === contentSourceFilter);
-        const matchesChannel = (channelFilter === "all" && audienceFilter === "all" && contentKindFilter === "all")
-          || Boolean(item.contentAssetId && visibleContentIdSet.has(item.contentAssetId));
-        return matchesText && matchesSource && matchesChannel;
+          (linkedContent ? contentOriginKey(linkedContent) : item.source) === contentSourceFilter;
+        const matchesChannel = channelFilter === "all"
+          || linkedContent?.channel === channelFilter;
+        const audience = linkedContent ? contentAudience(linkedContent) : "unknown";
+        const matchesAudience = audienceFilter === "all" || audience === audienceFilter
+          || (audience === "both" && (audienceFilter === "b2b" || audienceFilter === "b2c"));
+        const matchesKind = contentKindFilter === "all"
+          || Boolean(linkedContent && matchesContentKind(linkedContent, contentKindFilter));
+        return matchesText && matchesSource && matchesChannel && matchesAudience && matchesKind;
       }),
-    [mediaAssets, search, channelFilter, audienceFilter, contentKindFilter, contentSourceFilter, visibleContentIdSet],
+    [mediaAssets, search, channelFilter, audienceFilter, contentKindFilter, contentSourceFilter, contentById],
   );
 
   const contactSourceOptions = useMemo(

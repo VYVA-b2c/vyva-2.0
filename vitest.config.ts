@@ -18,6 +18,17 @@ const serverProjects = process.env.DATABASE_URL
     ]
   : [];
 
+const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
+  ? [{
+      extends: true,
+      test: {
+        name: "brain-coach-core",
+        environment: "node",
+        include: ["server/lib/brainCoach/core/**/*.test.ts"],
+      },
+    }]
+  : [];
+
 export default defineConfig({
   root: rootDir,
   plugins: [react()],
@@ -44,6 +55,7 @@ export default defineConfig({
         },
       },
       ...serverProjects,
+      ...databaseFreeBrainCoachProjects,
     ],
   },
   resolve: {

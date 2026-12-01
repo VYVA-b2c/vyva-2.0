@@ -1,0 +1,25 @@
+name: Run script against Development
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Script to run
+        required: true
+        type: choice
+        options:
+          - scripts/bc-smoke-session.ts
+          - scripts/bc-smoke-scoring.ts
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx tsx ${{ inputs.script }}
+        env:
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}

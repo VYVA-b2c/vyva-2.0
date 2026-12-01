@@ -89,8 +89,14 @@ const migrationTests = collectTests("migrations", (file) => /\.test\.ts$/.test(f
 const serverTests = process.env.DATABASE_URL
   ? collectTests("server", (file) => /\.test\.ts$/.test(file))
   : [];
+const databaseFreeBrainCoachTests = collectTests(
+  "server/lib/brainCoach/core",
+  (file) => /\.test\.ts$/.test(file),
+);
 
-const tests = [...clientTests, ...sharedTests, ...migrationTests, ...serverTests].sort();
+const tests = [...new Set([
+  ...clientTests, ...sharedTests, ...migrationTests, ...serverTests, ...databaseFreeBrainCoachTests,
+])].sort();
 const singletonTests = new Set([
   "src/pages/admin/MarketingAdminPage.test.tsx",
 ]);
