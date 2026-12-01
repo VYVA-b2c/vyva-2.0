@@ -1,15 +1,15 @@
 # Brain Coach programme and onboarding pilot
 
-**Status:** Product and engineering proposal  
+**Status:** Cross-product audit and fixed-slot pilot plan  
 **Snapshot reviewed:** B2C main `4701225d8735f2456c6fcc864d06cbcdea3c209c`; B2B main reviewed 1 Dec 2026  
 **Scope:** Brain Coach activities and programs across B2C and B2B  
 **Separate module:** Cognitive Compass assessment remains outside this model.
 
 ## Objective
 
-Use one versioned cognitive-program definition in both products. B2C enrolls the participant and runs the slots. B2B assigns that program within its broader care-programme workflow and reports participation and activity progression to staff.
+Target architecture: use one versioned cognitive-program contract across B2C and B2B, while keeping each product's onboarding, operational workflows, APIs, storage, and reports separate.
 
-The products may keep separate APIs and storage. They must agree on the program ID/version, slots, mode meaning, and outcome fields.
+That shared runtime does not exist today. The B2C pilot branch implements Memory & Focus v1.0.0. B2B's current cognitive practice path remains a separate engine, and its care programme remains the operational wrapper. B2B should adopt the same program ID/version only after an adapter can actually execute those slots and return compatible results.
 
 ## Shared program contract
 
@@ -40,16 +40,16 @@ Do not treat a report-delivery setting such as phone or WhatsApp as the activity
 
 1. Capture cognitive-support and accessibility preferences.
 2. Present available cognitive programs and explain duration/cadence.
-3. Enroll the participant in a program version and capture mode preference, schedule preference, pace, language, and program consent.
-4. Start a session. The engine selects each slot; the runner uses a supported mode and records the result.
+3. Offer explicit enrollment in an available program version and capture schedule, pace, language, and program consent. For the current pilot, the only supported interaction is screen/touch; do not imply voice or hybrid are available.
+4. Start a session. The runner executes the program's ordered slots and records the result.
 5. Present a simple session recap. Keep practice results separate from Cognitive Compass assessment results.
 
 ### B2B
 
 1. Staff select the cognitive program version inside the cognitive-engagement part of a care programme.
 2. Staff assign it to a person and set schedule, contact channel, responsible team, and required consent.
-3. The participant follows the same activity slots as B2C, using a supported mode.
-4. Staff review attendance, completion, activity-level scores, and progression over time. Do not present practice trends as a diagnosis or a composite clinical score.
+3. The intended participant experience follows the same versioned activity slots as B2C, using only modes supported by each activity. The current B2B runtime does not yet do this.
+4. Once the B2B adapter is in place, staff can review participation, completion, activity-level scores, and progression. Do not present practice trends as a diagnosis or a composite clinical score.
 
 Cognitive diagnosis/profile data remains distinct from activity results. It must not be required to participate in a practice program.
 
@@ -57,17 +57,17 @@ Cognitive diagnosis/profile data remains distinct from activity results. It must
 
 ### B2C
 
-- `CognitiveSection` stores `memory_difficulties`, `cognitive_diagnosis`, `session_length_mins`, `training_time`, `pace`, `variety`, and `communication_style`. It captures profile preferences, not program enrollment or an interaction-mode choice.
-- The engine already has programs, slots, activity levels, content, enrollments, sessions, and per-slot results.
-- `memory_and_focus` currently has two area-selected slots (memory, focus) and a fixed `face_name_match` slot; it is set to four sessions/week and seven minutes.
-- The engine accepts `screen` or `voice`, but the seeded activities currently require a screen and are not voice-capable.
-- The program runner currently wires `number_trails`. `remember_later` is intentionally held: some served content includes a prospective-memory target that the member-facing instruction does not state. Other slot activities do not yet have engine adapters. The runner itself warns that the programs open on unwired slots.
+- `CognitiveSection` stores cognitive-support and interaction preferences. The pilot branch adds an optional, explicit enrollment checkbox for Memory & Focus; profile preferences remain separate from program enrollment.
+- The engine has programs, slots, activity levels, content, enrollments, sessions, and per-slot results. The pilot branch pins program version `1.0.0` on enrollment and session records.
+- The pilot branch changes `memory_and_focus` to two explicit ordered slots: Face-Name Match, then Number Trails. The first release is screen/touch only, with four sessions per week and a seven-minute target.
+- The route can represent `screen` or `voice`, but this pilot's two activities require a screen. Voice and hybrid delivery are not enabled for this program.
+- The runner branch includes adapters for both pilot activities. Remember Later stays out of the pilot until its member instructions state every target that is scored. Migrations `0125` and `0126` are additive and have not been applied.
 
 ### B2B
 
 - The module is `cognitive_brain_coach`; its telecare reference programme is `memory_cognitive_engagement`. A care programme is the operational protocol; its campaign/assignment carries people, schedule, channels, response team, and person-specific settings.
-- Cognitive settings currently cover goal, themes, difficulty, assessment/reporting switches, trends, and a web-app flag. They do not identify the B2C slot-based program version.
-- The separate practice path reports participation and performance by Audio/Touch and activity, but it is feature-gated.
+- Cognitive settings cover goal, themes, difficulty, assessment/reporting switches, trends, and a web-app flag. They do not identify or execute the B2C slot-based program version.
+- The separate practice path reports participation and performance by Audio/Touch and activity, but it is feature-gated. It remains separate from Memory & Focus until a deliberate B2B adapter is implemented.
 - The Home Care cognitive-engagement pack is draft and unapproved. It records session completion and enjoyment and says family-facing material must not present outputs as a cognitive score. Align this wording with staff-only score and progression reporting before approval.
 
 ## First pilot proposal
@@ -79,16 +79,15 @@ Recommended initial sequence:
 1. Face-Name Match — memory slot.
 2. Number Trails — focus slot.
 
-Both use screen/touch in the first version. Number Trails already has an engine adapter; Face-Name Match still needs one. Keep Remember Later out until its member instructions state every target that is scored. Add voice and hybrid to the program only as each activity's interaction is implemented and reviewed.
+Both use screen/touch in the first version. The B2C pilot branch wires Face-Name Match and Number Trails as the two ordered slots. Keep Remember Later out until its member instructions state every target that is scored. Add voice and hybrid only as each activity's interaction is implemented and reviewed.
 
 This changes the current program's slot contents and count, but not the underlying slot-based design. The existing randomized Memory & Focus definition is not playable end to end today, so the first implementation should use this explicit two-slot sequence.
 
 ## Implementation order
 
-1. Confirm the pilot sequence and the minimum result fields staff should see.
-2. Add engine integration for the approved activities and ensure the session can complete and persist every slot.
-3. Connect B2C enrollment and profile preferences to the program runner. Only present currently supported modes.
-4. Add a program ID/version reference to the B2B cognitive-engagement assignment. Preserve campaign schedule, channel, consent, and staff ownership separately.
+1. B2C v1.0.0 is fixed to Face-Name Match followed by Number Trails; the branch adds the runner adapters, optional self-enrollment, and version persistence.
+2. Review and merge the B2C pilot branch, then apply its additive migrations in the planned environment.
+3. Design the B2B adapter that maps a person-specific cognitive-engagement assignment to a supported program version. Preserve campaign schedule, channel, consent, staff ownership, and care-programme protocol separately.
 5. Align the B2B pack, staff report, and family-facing copy with the agreed result visibility.
 6. Extend activities to voice/hybrid one activity at a time; update the supported-mode declaration only when the activity works in that mode.
 
@@ -97,6 +96,6 @@ This changes the current program's slot contents and count, but not the underlyi
 - A participant can enroll in the approved program version and complete every slot.
 - The runner never selects an activity/mode combination that it cannot render.
 - Each completed slot stores its activity, actual mode, completion, server-computed result, and progression.
-- B2B can assign the same program version to a person and staff can review participation and activity-level trends.
+- B2B can assign the same program version only after its runtime adapter is implemented, and staff can review participation and activity-level trends.
 - Cognitive Compass assessment records and scoring remain untouched.
 - Staff and participant copy describe practice results accurately and do not imply diagnosis.
