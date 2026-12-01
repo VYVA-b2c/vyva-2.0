@@ -25,6 +25,7 @@ function session(row: Row): SessionRecord {
   return {
     id: row.id as string, profileId: row.profile_id as string, memberProgramId: row.member_program_id as string,
     programKey: (row.program_key as string | undefined) ?? (row.metadata as { program_key?: string } | null)?.program_key ?? "",
+    programVersion: (row.program_version as string | undefined) ?? (row.metadata as { program_version?: string } | null)?.program_version ?? "1.0.0",
     mode: row.mode as SessionMode, language: row.language as string, source: row.source as "program",
     clientResultId: row.client_result_id as string, startedAt: asDate(row.started_at as Date | string)!,
     completedAt: asDate(row.completed_at as Date | string | null), abandoned: row.abandoned as boolean,
@@ -134,12 +135,12 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     `, [profileId, activityKey, level]);
     return result.rows.map((row) => ({ contentItemId: row.content_item_id as string, servedAt: asDate(row.created_at as Date | string)! }));
   }
-  async getActiveMemberProgramId(profileId: string, programKey: string): Promise<string | null> {
+  async getActiveMemberProgramId(profileId: string, programKey: string, programVersion: string): Promise<string | null> {
     const result = await this.pool.query(`
       select mp.id from public.bc_member_programs mp
-      join public.bc_programs p on p.key=mp.program_key and p.is_active=true
-      where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active'
-    `, [profileId, programKey]);
+      join public.bc_programs p on p.key=mp.program_key and p.is_active=true and p.version=mp.program_version
+      where mp.profile_id=$1 and mp.program_key=$2 and mp.program_version=$3 and p.version=$3 and mp.state='active'
+    `, [profileId, programKey, programVersion]);
     return (result.rows[0]?.id as string | undefined) ?? null;
   }
   async getSessionByClientResult(profileId: string, clientResultId: string): Promise<SessionRecord | null> {
@@ -152,14 +153,14 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   }): Promise<SessionRecord> {
     const result = await this.pool.query(`
       insert into public.bc_sessions
-        (profile_id,member_program_id,mode,channel,source,language,client_result_id,metadata)
-      values ($1,$2,$3,$4,'program',$5,$6,jsonb_build_object('program_key',$7::text))
+        (profile_id,member_program_id,program_version,mode,channel,source,language,client_result_id,metadata)
+      values ($1,$2,$3,$4,$5,'program',$6,$7,jsonb_build_object('program_key',$8::text,'program_version',$9::text))
       on conflict (profile_id,client_result_id) where client_result_id is not null do nothing
       returning *
     `, [input.profile.profileId, input.memberProgramId, input.mode,
-      input.mode === "voice" ? "phone" : "in_app", input.profile.language,
-      input.clientResultId, input.program.key]);
-    if (result.rows[0]) return session({ ...result.rows[0], program_key: input.program.key });
+      input.program.version, input.mode, input.mode === "voice" ? "phone" : "in_app",
+      input.profile.language, input.clientResultId, input.program.key, input.program.version]);
+    if (result.rows[0]) return session({ ...result.rows[0], program_key: input.program.key, program_version: input.program.version });
     const existing = await this.getSessionByClientResult(input.profile.profileId, input.clientResultId);
     if (!existing) throw new Error("Session deduplication conflict could not be resolved");
     return existing;
