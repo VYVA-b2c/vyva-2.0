@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Brain } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -28,6 +28,20 @@ export default function MindMemoryScreen() {
   const { size: readableTextSize } = useReadableTextSize();
   const { data: brainCoachProgress } = useQuery<BrainCoachProgress>({
     queryKey: ["/api/games/progress"],
+    retry: false,
+  });
+  const { data: activeProgramData } = useQuery<{
+    enrollment: {
+      id: string;
+      program_key: string;
+      name: string;
+      sessions_completed: number;
+      sessions_week: number;
+      session_target: number | null;
+      minutes: number;
+    } | null;
+  }>({
+    queryKey: ["/api/brain-coach/enrollment"],
     retry: false,
   });
   const mindPresentation = useScreenPresentation({
@@ -101,6 +115,17 @@ export default function MindMemoryScreen() {
           data-card-layout="canonical-health-hub-grid"
           aria-label={t("mindMemory.library.chooseSkill", "Choose a skill")}
         >
+          {activeProgramData?.enrollment ? (
+            <CanonicalMenuTile
+              testId="card-brain-coach-active-program"
+              onClick={() => navigate(`/brain-coach/program/${activeProgramData.enrollment!.program_key}`)}
+              title={activeProgramData.enrollment.name}
+              icon={Brain}
+              accent="bridge"
+              isDark={isDark}
+              status={<span className="sr-only">Active Brain Coach program</span>}
+            />
+          ) : null}
           {BRAIN_COACH_MODULES.map((module) => {
             const activityCount = getBrainCoachActivitiesForModule(module.id).length;
             const latestSession = latestCompletedSessionForModule(brainCoachProgress, module.id);
