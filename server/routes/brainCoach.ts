@@ -57,6 +57,7 @@ function serializeSession(session: SessionRecord) {
   return {
     id: session.id,
     program_key: session.programKey,
+    program_version: session.programVersion,
     mode: session.mode,
     language: session.language,
     client_result_id: session.clientResultId,
@@ -129,7 +130,7 @@ router.get("/enrollment", async (req: Request, res: Response) => {
     const profileId = await profileIdOf(req, res);
     if (!profileId) return;
     const result = await pool.query(`
-      select mp.id, mp.program_key, mp.state, mp.sessions_completed, mp.started_at,
+      select mp.id, mp.program_key, mp.program_version, mp.state, mp.sessions_completed, mp.started_at,
              p.name, p.sessions_week, p.session_target, p.minutes
         from public.bc_member_programs mp
         join public.bc_programs p on p.key = mp.program_key
@@ -142,6 +143,7 @@ router.get("/enrollment", async (req: Request, res: Response) => {
       enrollment: row ? {
         id: row.id,
         program_key: row.program_key,
+        program_version: row.program_version,
         state: row.state,
         sessions_completed: row.sessions_completed,
         started_at: row.started_at,
@@ -186,20 +188,20 @@ router.post("/enrollment", async (req: Request, res: Response) => {
     }
 
     const available = await pool.query(
-      "select 1 from public.bc_programs where key = $1 and is_active = true",
+      "select version from public.bc_programs where key = $1 and is_active = true",
       [program.key],
     );
-    if (!available.rowCount) return res.status(404).json({ error: "Program is not currently available" });
+    if (!available.rowCount || available.rows[0]?.version !== program.version) return res.status(404).json({ error: "Program version is not currently available" });
 
     const inserted = await pool.query(`
-      insert into public.bc_member_programs (profile_id, program_key, state)
-      values ($1, $2, 'active')
+      insert into public.bc_member_programs (profile_id, program_key, program_version, state)
+      values ($1, $2, $3, 'active')
       on conflict (profile_id) where state = 'active' do nothing
       returning id
-    `, [profileId, program.key]);
+    `, [profileId, program.key, program.version]);
 
     const current = await pool.query(`
-      select mp.id, mp.program_key, mp.state, mp.sessions_completed, mp.started_at,
+      select mp.id, mp.program_key, mp.program_version, mp.state, mp.sessions_completed, mp.started_at,
              p.name, p.sessions_week, p.session_target, p.minutes
         from public.bc_member_programs mp
         join public.bc_programs p on p.key = mp.program_key
@@ -209,14 +211,15 @@ router.post("/enrollment", async (req: Request, res: Response) => {
     `, [profileId]);
     const row = current.rows[0];
     if (!row) return res.status(404).json({ error: "Program is not currently available" });
-    if (row.program_key !== program.key) {
-      return res.status(409).json({ error: "Another Brain Coach program is already active" });
+    if (row.program_key !== program.key || row.program_version !== program.version) {
+      return res.status(409).json({ error: "Another Brain Coach program or version is already active" });
     }
 
     return res.status(inserted.rowCount ? 201 : 200).json({
       enrollment: {
         id: row.id,
         program_key: row.program_key,
+        program_version: row.program_version,
         state: row.state,
         sessions_completed: row.sessions_completed,
         started_at: row.started_at,
