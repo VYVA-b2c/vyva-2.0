@@ -65,7 +65,7 @@ Cognitive diagnosis/profile data remains distinct from activity results. It must
 
 ### B2B
 
-- The module is `cognitive_brain_coach`; its telecare reference programme is `memory_cognitive_engagement`. A care programme is the operational protocol; its campaign/assignment carries people, schedule, channels, response team, and person-specific settings.
+- The module is `cognitive_brain_coach`; its telecare reference programme is `memory_cognitive_engagement`. A care programme is the operational protocol; its campaign/assignment carries people, schedule, channels, response team, and person-specific settings. Its care-programme revision is separate from the cognitive program version: it does not identify which cognitive slots or activities a participant receives.
 - Cognitive settings cover goal, themes, difficulty, assessment/reporting switches, trends, and a web-app flag. They do not identify or execute the B2C slot-based program version.
 - The separate practice path reports participation and performance by Audio/Touch and activity, but it is feature-gated. It remains separate from Memory & Focus until a deliberate B2B adapter is implemented.
 - The Home Care cognitive-engagement pack is draft and unapproved. It records session completion and enjoyment and says family-facing material must not present outputs as a cognitive score. Align this wording with staff-only score and progression reporting before approval.
