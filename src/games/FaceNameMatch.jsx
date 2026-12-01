@@ -702,7 +702,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       setPersonas(data.selectedPersonas);
       setDistractors(data.distractorPersonas);
       setLoadNote(data.note === "practice" ? text.practiceNote : "");
-      setStudyCountdown(getFaceNameStudySeconds());
+      setStudyCountdown(Number(data.selectedSet.study_seconds ?? getFaceNameStudySeconds()));
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
     } catch {
@@ -717,7 +717,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       setPersonas(data.selectedPersonas);
       setDistractors(data.distractorPersonas);
       setLoadNote(text.practiceNote);
-      setStudyCountdown(getFaceNameStudySeconds());
+      setStudyCountdown(Number(data.selectedSet.study_seconds ?? getFaceNameStudySeconds()));
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
     }
@@ -744,7 +744,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   useEffect(() => {
     if (screen !== "study" || !selectedSet) return undefined;
 
-    const seconds = getFaceNameStudySeconds();
+    const seconds = Number(selectedSet?.study_seconds ?? getFaceNameStudySeconds());
     const startedAt = Date.now();
     const durationMs = seconds * 1000;
     setStudyCountdown(seconds);
@@ -1040,7 +1040,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   }
 
   if (screen === "study") {
-    const progress = Math.max(0, Math.min(100, (studyCountdown / getFaceNameStudySeconds()) * 100));
+    const progress = Math.max(0, Math.min(100, (studyCountdown / Number(selectedSet?.study_seconds ?? getFaceNameStudySeconds())) * 100));
     const pulse = studyCountdown <= 5;
     const studyGridCols = personas.length <= 4 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3";
 
