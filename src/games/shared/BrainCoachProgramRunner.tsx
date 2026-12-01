@@ -1,0 +1,113 @@
+import { lazy, Suspense } from "react";
+import { useLanguage } from "@/i18n";
+import { useEngineProgram } from "./useEngineProgram";
+import type { EngineStep } from "./engineSession";
+
+const NumberTrails = lazy(() => import("../NumberTrails"));
+
+/**
+ * Runs a Brain Coach program through the engine.
+ *
+ * The engine decides the activity, the level and the content item for each
+ * slot; this page only mounts whichever component can render the activity it
+ * is handed and passes the trace back. Components take an `engineStep` and
+ * report what the member did — they neither start nor finish the session.
+ *
+ * Phase 2b wires one activity. The rest of the slots are reachable only once
+ * their components take the same two props, and until then this says so rather
+ * than showing an empty activity: Memory and Focus opens on its memory slot,
+ * so the runner is not yet playable end to end.
+ */
+
+type ActivityProps = {
+  userId: string;
+  engineStep: EngineStep;
+  onEngineTrace: (rawResponse: unknown) => void | Promise<void>;
+  onExit: () => void;
+};
+
+const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
+  number_trails: (props) => <NumberTrails {...props} />,
+};
+
+export default function BrainCoachProgramRunner({
+  programKey,
+  userId,
+  onExit,
+}: {
+  programKey: string;
+  userId: string;
+  onExit: () => void;
+}) {
+  const { t } = useLanguage();
+  const program = useEngineProgram(programKey, Boolean(userId));
+
+  const frame = (body: React.ReactNode, testId: string) => (
+    <div className="min-h-screen bg-[#F8F4EF] flex items-center justify-center p-6" data-testid={testId}>
+      <div className="max-w-md text-center space-y-4">{body}</div>
+    </div>
+  );
+
+  if (program.status === "starting") {
+    return frame(
+      <p className="text-lg text-[#4A4A4A]">
+        {t("brainCoach.runner.preparing", "Getting your session ready…")}
+      </p>,
+      "runner-preparing",
+    );
+  }
+
+  if (program.status === "error") {
+    return frame(
+      <>
+        <p className="text-lg text-[#4A4A4A]">
+          {t("brainCoach.runner.unavailable", "We could not start your session just now. Please try again in a moment.")}
+        </p>
+        <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
+          {t("brainCoach.runner.back", "Go back")}
+        </button>
+      </>,
+      "runner-error",
+    );
+  }
+
+  if (program.status === "completed" || !program.step) {
+    return frame(
+      <>
+        <p className="text-xl text-[#2F2F2F]">
+          {t("brainCoach.runner.done", "That is your session done. Nicely kept up.")}
+        </p>
+        <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
+          {t("brainCoach.runner.back", "Go back")}
+        </button>
+      </>,
+      "runner-complete",
+    );
+  }
+
+  const render = WIRED[program.step.activity_key];
+  if (!render) {
+    return frame(
+      <>
+        <p className="text-lg text-[#4A4A4A]" data-testid="runner-unwired-activity">
+          {t("brainCoach.runner.notReady", "This part of the session is not ready yet. You can still play it on its own page.")}
+        </p>
+        <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
+          {t("brainCoach.runner.back", "Go back")}
+        </button>
+      </>,
+      "runner-unwired",
+    );
+  }
+
+  return (
+    <Suspense fallback={frame(<p className="text-lg text-[#4A4A4A]">{t("brainCoach.runner.preparing", "Getting your session ready…")}</p>, "runner-preparing")}>
+      {render({
+        userId,
+        engineStep: program.step,
+        onEngineTrace: program.submit,
+        onExit: () => { void program.leave(); onExit(); },
+      })}
+    </Suspense>
+  );
+}

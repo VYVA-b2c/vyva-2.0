@@ -4,9 +4,11 @@ import { apiFetch } from "@/lib/queryClient";
  * Client side of the Brain Coach engine, phase 2b.
  *
  * The engine path is opt-in and sits beside the legacy path, which is
- * untouched until 1c. A component asks `isEnginePath()` once and, when true,
- * takes its content from the engine step instead of its own
- * `gameData.table(...)` query, and submits a TRACE instead of a verdict.
+ * untouched until 1c. Opting in means going to the runner route, which owns
+ * the session: a program is a sequence of slots the server fills, so no single
+ * activity can start or finish one. A component on this path takes its content
+ * from the engine step it is handed instead of its own `gameData.table(...)`
+ * query, and hands back a TRACE instead of a verdict.
  *
  * The trace is the whole point. The legacy `response_fields` contracts had
  * each client post its own `accuracy_pct` and correct counts, which made a
@@ -47,19 +49,6 @@ export type EngineRecord = {
 };
 
 const BASE = "/api/brain-coach";
-
-/**
- * Opt in with `?engine=1`. A query flag rather than a build flag so the path
- * can be exercised against Development per visit without taking the legacy
- * path away from anyone. Removed in 1c, when the legacy path goes.
- */
-export function isEnginePath(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
-  try {
-    return new URLSearchParams(search).get("engine") === "1";
-  } catch {
-    return false;
-  }
-}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch(`${BASE}${path}`, init);
@@ -124,11 +113,12 @@ export function abandonEngineSession(sessionId: string): Promise<{ session: Engi
  */
 export const trace = {
   /**
-   * Node INDICES tapped, in order — positions in the served `nodes` array,
-   * not the text on the node. The visible label is derived from the level's
-   * trail_type: an `alternating` trail shows 1, A, 2, B while the payload
-   * stores 1, 2, 3, 4. Sending the label would score every alternating trail
-   * as one correct tap. A misstep ends the run server-side.
+   * Node INDICES tapped, in order, EVERY tap including the ones the board
+   * turned down — positions in the served `nodes` array, not the text on the
+   * node. Indices so that the scorer never has to agree with a client about
+   * how a node is rendered, and every tap because the server derives both how
+   * far the member got and how many slips it cost from this one array. Sending
+   * only the accepted taps reports a flawless run by omission.
    */
   numberTrails(tapIndices: number[], completionTimeMs?: number) {
     return {

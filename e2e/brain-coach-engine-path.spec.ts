@@ -3,15 +3,20 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 /**
  * The engine path, end to end at the HTTP boundary.
  *
- * Covers both label shapes in the content: a numeric trail and an alternating
- * one (Trail Making B), whose letters are stored in the payload rather than
- * derived. Either way the trace is node INDICES, so the label the member sees
- * never has to agree with how the server counts.
+ * The runner owns the session, so these drive the runner route rather than a
+ * game page. That is the seam that matters: a program is a sequence of slots
+ * the server fills, and Memory and Focus opens on its memory slot, so the step
+ * a component is handed is whatever the slot filler picked and not the
+ * activity the member tapped to get there.
  *
- * It pins the contract that matters most: the body carries the member's
- * actions and nothing resembling a result. The server scores from the content
- * item it served, and a client that reports its own accuracy is the hole phase
- * 2b exists to close.
+ * What is pinned here:
+ *  - the body carries the member's actions and nothing resembling a result;
+ *  - the trace is node INDICES, so the label the member sees never has to
+ *    agree with how the server counts;
+ *  - a wrong tap stays in the trace, because a tidied trace is a flawless run
+ *    the member did not play;
+ *  - the runner says so plainly when a slot's activity is not wired, instead
+ *    of handing a component content it cannot render.
  */
 
 const fulfillJson = (route: Route, status: number, body: unknown) =>
@@ -19,7 +24,7 @@ const fulfillJson = (route: Route, status: number, body: unknown) =>
 
 const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 
-/** The component only reaches the engine path once it has a signed-in user. */
+/** The runner only starts a session once it has a signed-in user. */
 const futureToken = [
   "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0",
   btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 * 60 })),
@@ -39,42 +44,59 @@ const NODE_LABELS = {
 const nodesFor = (trailType: "numeric" | "alternating") =>
   NODE_LABELS[trailType].map((label, index) => ({ label, x: 0.15 * (index + 1), y: 0.2 + (index % 2) * 0.4 }));
 
-async function mockEngine(page: Page, trailType: "numeric" | "alternating") {
+const session = {
+  id: SESSION_ID, program_key: "memory_and_focus", mode: "screen",
+  language: "es", completed_at: null, abandoned: false,
+};
+
+const trailStep = (trailType: "numeric" | "alternating", stepIndex = 0) => ({
+  step_index: stepIndex, activity_key: "number_trails", area: "focus", level: 3,
+  completed: false,
+  params: { trail_type: trailType, par_time_seconds: 80, node_count: { min: 5, max: 5 } },
+  content: {
+    id: "22222222-2222-4222-8222-222222222222", content_version: "import-2026-11-29",
+    language: null, payload: { nodes: nodesFor(trailType) },
+  },
+});
+
+/** What the real slot filler puts in slot 0 of memory_and_focus. */
+const memoryStep = {
+  step_index: 0, activity_key: "remember_later", area: "memory", level: 2,
+  completed: false, params: { filler_count: 12 },
+  content: {
+    id: "33333333-3333-4333-8333-333333333333", content_version: "import-2026-11-29",
+    language: null, payload: { intentions: [], fillers: [] },
+  },
+};
+
+async function mockEngine(page: Page, firstStep: unknown) {
   const recorded: Array<Record<string, unknown>> = [];
+  const completed: string[] = [];
 
   await page.route("**/api/brain-coach/sessions", (route) =>
-    fulfillJson(route, 200, {
-      session: {
-        id: SESSION_ID, program_key: "memory_and_focus", mode: "screen",
-        language: "es", completed_at: null, abandoned: false,
-      },
-      step: {
-        step_index: 0, activity_key: "number_trails", area: "focus", level: 3,
-        completed: false,
-        params: { trail_type: trailType, par_time_seconds: 80, node_count: { min: 5, max: 5 } },
-        content: { id: "22222222-2222-4222-8222-222222222222", content_version: "import-2026-11-29", language: null, payload: { nodes: nodesFor(trailType) } },
-      },
-    }));
+    fulfillJson(route, 200, { session, step: firstStep }));
 
-  await page.route(`**/api/brain-coach/sessions/${SESSION_ID}/steps/0`, async (route) => {
+  await page.route(`**/api/brain-coach/sessions/${SESSION_ID}/steps/*`, async (route) => {
     recorded.push(JSON.parse(route.request().postData() ?? "{}"));
     await fulfillJson(route, 200, {
-      session: { id: SESSION_ID, program_key: "memory_and_focus", mode: "screen", language: "es", completed_at: null, abandoned: false },
+      session,
       recorded_step: { step_index: 0, activity_key: "number_trails", accuracy_pct: 100, completed: true },
       next_step: null,
     });
   });
 
-  await page.route(`**/api/brain-coach/sessions/${SESSION_ID}/complete`, (route) =>
-    fulfillJson(route, 200, {
-      session: { id: SESSION_ID, program_key: "memory_and_focus", mode: "screen", language: "es", completed_at: new Date().toISOString(), abandoned: false },
-    }));
+  await page.route(`**/api/brain-coach/sessions/${SESSION_ID}/complete`, (route) => {
+    completed.push(SESSION_ID);
+    return fulfillJson(route, 200, {
+      session: { ...session, completed_at: new Date().toISOString() },
+    });
+  });
 
   await page.addInitScript((token) => localStorage.setItem("vyva_auth_token", token), futureToken);
+  await page.addInitScript(() => localStorage.setItem("numberTrails:tutorialSeen:v1", "true"));
 
   // Anything else the page asks for while it boots. Without a signed-in user
-  // the component short-circuits to its offline practice trail and the engine
-  // path is never exercised.
+  // the runner never starts a session.
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith("/api/brain-coach/")) return route.fallback();
@@ -87,23 +109,20 @@ async function mockEngine(page: Page, trailType: "numeric" | "alternating") {
     return fulfillJson(route, 200, {});
   });
 
-  return recorded;
+  return { recorded, completed };
 }
 
-
+const RUNNER = "/brain-coach/program/memory_and_focus";
 
 for (const trailType of ["numeric", "alternating"] as const) {
-  test(`number trails reports node indices on a ${trailType} trail`, async ({ page }) => {
+  test(`the trace is node indices on a ${trailType} trail`, async ({ page }) => {
     test.setTimeout(60_000);
-    const recorded = await mockEngine(page, trailType);
+    const { recorded, completed } = await mockEngine(page, trailStep(trailType));
 
-    // The tutorial gates the intro screen on a first visit.
-    await page.addInitScript(() => localStorage.setItem("numberTrails:tutorialSeen:v1", "true"));
-    await page.goto("/executive-function/number-trails?engine=1");
+    await page.goto(RUNNER);
     await page.getByTestId("button-trail-start").click();
 
-    const labels = NODE_LABELS[trailType];
-    for (const label of labels) {
+    for (const label of NODE_LABELS[trailType]) {
       await page.getByTestId(`node-trail-${label}`).click();
     }
 
@@ -116,7 +135,42 @@ for (const trailType of ["numeric", "alternating"] as const) {
 
     // Nothing resembling a result. The server scores from what it served.
     for (const key of Object.keys(body)) {
-      expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|correct|nodes_total/i);
+      expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|correct|nodes_total|errors/i);
     }
+
+    // The runner, not the component, closes the session — and only once the
+    // server stops offering steps.
+    await expect.poll(() => completed.length, { timeout: 15_000 }).toBe(1);
   });
 }
+
+test("a wrong tap stays in the trace", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { recorded } = await mockEngine(page, trailStep("numeric"));
+
+  await page.goto(RUNNER);
+  await page.getByTestId("button-trail-start").click();
+
+  // Tap 5 when 3 was next. The board turns it down and the member carries on,
+  // which is how Trail Making is administered — so the slip belongs in the
+  // trace, and the server is what decides it cost anything.
+  for (const label of ["1", "2", "5", "3", "4", "5"]) {
+    await page.getByTestId(`node-trail-${label}`).click();
+  }
+
+  await expect.poll(() => recorded.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const body = recorded[0]!.raw_response as Record<string, unknown>;
+  expect(body.taps).toEqual([0, 1, 4, 2, 3, 4]);
+});
+
+test("an unwired slot says so rather than rendering empty content", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { recorded } = await mockEngine(page, memoryStep);
+
+  await page.goto(RUNNER);
+
+  // Slot 0 of memory_and_focus is the memory area, which 2b does not wire.
+  // The runner must not hand that step to a trail component.
+  await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
+  expect(recorded).toHaveLength(0);
+});

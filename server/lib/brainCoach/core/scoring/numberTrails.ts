@@ -9,20 +9,25 @@ import type { ActivityScorer } from "./types.js";
  *   { taps: [0, 1, 3, ...], completion_time_ms?: number }
  *
  * `taps` is the INDEX of each node tapped, in the order tapped — a position in
- * the served `nodes` array, not the text on the node.
+ * the served `nodes` array, not the text on the node, and EVERY tap including
+ * the wrong ones. The index rather than the label so that a scorer never has
+ * to agree with a client about how a node is rendered: an `alternating` trail
+ * (Trail Making B) shows 1, A, 2, B, 3 and a numeric one shows 1, 2, 3, and
+ * both arrive here as 0, 1, 2.
  *
- * It has to be the index, because what the member sees is not what the payload
- * stores. `buildTrailLabels()` in the client derives the visible label from the
- * level's `trail_type` and the node's position: numeric trails show 1, 2, 3,
- * while `alternating` trails (Trail Making B, levels 3 to 5) show 1, A, 2, B,
- * 3, C. The payload labels every node numerically regardless. Matching the
- * text would therefore score every alternating trail at one correct tap out of
- * fifteen or more, however well it was played, and the leveller would drive
- * the member's focus level down for it.
+ * Scoring, after the paradigm rather than after the UI: in Trail Making the
+ * examiner points out a wrong move and the participant carries on from where
+ * they were, so an error costs time and is recorded, it does not end the
+ * trail. `accuracyPct` is therefore how far through the sequence the member
+ * got — a wrong tap is skipped, not fatal — and the errors are derived here
+ * from the same trace and spent on `score`.
  *
- * Accuracy is how far into the sequence the member got without a misstep, over
- * the number of nodes served. A wrong tap ends the run — that is what the
- * paradigm measures, and counting later correct taps would reward guessing.
+ * What this buys and what it does not: the expected sequence and the
+ * denominator come from the content item the server served, so a client cannot
+ * invent a shorter trail or claim nodes it was never given, which is the hole
+ * the old self-reported `accuracy_pct` left open. A client that simply omits
+ * its wrong taps still looks tidier than it played. Closing that needs the
+ * taps timestamped and checked against the step's clock, which is not in 2b.
  */
 export const scoreNumberTrails: ActivityScorer = (input, raw) => {
   const nodes = asArray(input.payload.nodes);
@@ -36,11 +41,17 @@ export const scoreNumberTrails: ActivityScorer = (input, raw) => {
   // The expected sequence is simply the served order, so the rendered label
   // stays cosmetic and alternating trails need no special case.
   let reached = 0;
+  let errors = 0;
   for (const tap of taps) {
-    const index = asFiniteNumber(tap);
-    if (index === null || index !== reached) break;
-    reached += 1;
     if (reached === nodes.length) break;
+    const index = asFiniteNumber(tap);
+    if (index === reached) {
+      reached += 1;
+      continue;
+    }
+    // Anything that is not the next node in the sequence — a wrong node, a
+    // repeat, an index outside the trail, a non-number.
+    errors += 1;
   }
 
   const accuracyPct = pct(reached, nodes.length);
@@ -49,17 +60,18 @@ export const scoreNumberTrails: ActivityScorer = (input, raw) => {
   // `score`, never in `accuracyPct`, and the leveller reads only accuracy.
   //
   // Rule, stated as product-design rationale rather than a published norm: at
-  // or under the level's par time the score is the accuracy; over par it is
-  // reduced in proportion to the overrun, and never below half the accuracy.
-  // A member who is slow but correct still scores well.
+  // or under the level's par time the score starts at the accuracy; over par
+  // it is reduced in proportion to the overrun, and never below half. Errors
+  // cost a tenth of the accuracy each, to the same floor. A member who is slow
+  // but correct still scores well.
   const elapsedMs = asFiniteNumber(response.completion_time_ms);
   const parSeconds = asFiniteNumber(input.params.par_time_seconds);
-  let score = accuracyPct;
+  let factor = 1;
   if (elapsedMs !== null && elapsedMs > 0 && parSeconds !== null && parSeconds > 0) {
-    const ratio = (parSeconds * 1000) / elapsedMs;
-    const speedFactor = Math.min(1, Math.max(0.5, ratio));
-    score = Math.round(accuracyPct * speedFactor * 100) / 100;
+    factor = Math.min(1, (parSeconds * 1000) / elapsedMs);
   }
+  factor = Math.max(0.5, factor - errors * 0.1);
+  const score = Math.round(accuracyPct * factor * 100) / 100;
 
   return { accuracyPct, score };
 };
