@@ -12,10 +12,13 @@ type MovementStepAnimationProps = {
   stepLabel: string;
   instruction: string;
   isGuiding?: boolean;
+  onPlaybackBlocked?: () => void;
+  onProgress?: (seconds: number) => void;
+  onEnded?: () => void;
   playbackMode?: "silent-loop" | "narrated-once";
 };
 
-function requestVideoPlayback(videoElement: HTMLVideoElement | null, playbackMode: "silent-loop" | "narrated-once") {
+function requestVideoPlayback(videoElement: HTMLVideoElement | null, playbackMode: "silent-loop" | "narrated-once", onBlocked?: () => void) {
   if (!videoElement) return;
   videoElement.muted = playbackMode === "silent-loop";
   videoElement.playsInline = true;
@@ -23,11 +26,11 @@ function requestVideoPlayback(videoElement: HTMLVideoElement | null, playbackMod
     const playResult = videoElement.play();
     if (playResult && typeof playResult.catch === "function") {
       playResult.catch(() => {
-        // The poster remains visible if the browser blocks autoplay.
+        onBlocked?.();
       });
     }
   } catch {
-    // Some test/browser environments expose play() but do not implement it.
+    onBlocked?.();
   }
 }
 
@@ -43,6 +46,7 @@ export default function MovementStepAnimation({
   instruction,
   isGuiding = false,
   playbackMode = "silent-loop",
+  onPlaybackBlocked, onProgress, onEnded,
 }: MovementStepAnimationProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const style = {
@@ -52,18 +56,13 @@ export default function MovementStepAnimation({
   } as CSSProperties;
 
   useEffect(() => {
-    if (!video) return;
-    requestVideoPlayback(videoRef.current, playbackMode);
-  }, [playbackMode, video]);
-
-  useEffect(() => {
-    if (playbackMode !== "narrated-once" || !videoRef.current) return;
-    if (isGuiding) {
-      requestVideoPlayback(videoRef.current, playbackMode);
+    if (!video || !videoRef.current) return;
+    if (playbackMode === "silent-loop" || isGuiding) {
+      requestVideoPlayback(videoRef.current, playbackMode, onPlaybackBlocked);
     } else {
       videoRef.current.pause();
     }
-  }, [isGuiding, playbackMode]);
+  }, [isGuiding, playbackMode, video, onPlaybackBlocked]);
 
   return (
     <div
@@ -80,20 +79,21 @@ export default function MovementStepAnimation({
         {video ? (
           <video
             ref={videoRef}
-            key={video}
             src={video}
             poster={image}
             aria-label={imageAlt}
             className="movement-guide-portrait-image movement-guide-step-video absolute inset-0 h-full w-full object-contain"
             data-testid="movement-exercise-step-video"
-            autoPlay
+            autoPlay={playbackMode === "silent-loop"}
             loop={playbackMode === "silent-loop"}
             muted={playbackMode === "silent-loop"}
             playsInline
             preload="metadata"
             disablePictureInPicture
             data-playback-mode={playbackMode}
-            onCanPlay={() => requestVideoPlayback(videoRef.current, playbackMode)}
+            onTimeUpdate={(event) => onProgress?.(event.currentTarget.currentTime)}
+            onEnded={onEnded}
+            onError={() => { if (playbackMode === "narrated-once") onPlaybackBlocked?.(); }}
           />
         ) : (
           <img

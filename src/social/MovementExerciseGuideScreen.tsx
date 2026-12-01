@@ -1,5 +1,5 @@
 import { ArrowLeft, Loader2, Pause, Play } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useLanguage } from "@/i18n";
@@ -366,7 +366,6 @@ function safeInternalReturnPath(value: unknown) {
 
 async function playNarratedMovementVideo() {
   if (typeof document === "undefined") return false;
-  if (typeof navigator !== "undefined" && navigator.userAgent.toLowerCase().includes("jsdom")) return true;
   let video = document.querySelector<HTMLVideoElement>('[data-testid="movement-exercise-step-video"][data-playback-mode="narrated-once"]');
   for (let attempt = 0; !video && attempt < 5; attempt += 1) {
     await new Promise((resolve) => window.requestAnimationFrame(resolve));
@@ -391,6 +390,8 @@ export default function MovementExerciseGuideScreen() {
   const movementLanguage = getMovementExerciseLanguage(language);
   const guideCopy = useMemo(() => getMovementGuideCopy(movementLanguage), [movementLanguage]);
   const sessionCopy = useMemo(() => getMovementSessionUiCopy(movementLanguage), [movementLanguage]);
+  const completedMediaMs = useRef(0);
+  const finishing = useRef(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [logStatus, setLogStatus] = useState<"idle" | "saving" | "error">("idle");
   const [runState, setRunState] = useState<GuideRunState>("starting");
@@ -451,7 +452,9 @@ export default function MovementExerciseGuideScreen() {
   const isCurrentStepNarrated = Boolean(currentNarratedStepVideo);
   const showStepInstructionIntro = completeGuide
     ? runState === "blocked" || (runState === "starting" && !isAudioStarting)
-    : elapsedInStepMs < MOVEMENT_STEP_INSTRUCTION_INTRO_MS;
+    : isCurrentStepNarrated
+      ? runState === "blocked" && elapsedInStepMs === 0
+      : elapsedInStepMs < MOVEMENT_STEP_INSTRUCTION_INTRO_MS;
   const routeState = location.state as { autoStartVoiceGuide?: unknown; returnTo?: unknown } | null;
   const hasAutoStartIntent = routeState?.autoStartVoiceGuide === true;
   const guideReturnPath = safeInternalReturnPath(routeState?.returnTo)
@@ -529,6 +532,8 @@ export default function MovementExerciseGuideScreen() {
   }, [stopVoice]);
 
   useEffect(() => {
+    completedMediaMs.current = 0;
+    finishing.current = false;
     setStepIndex(0);
     setElapsedInStepMs(0);
     setLogStatus("idle");
@@ -683,7 +688,8 @@ export default function MovementExerciseGuideScreen() {
   useEffect(() => subscribeWellnessVoiceTools(handleWellnessVoiceTool), [handleWellnessVoiceTool]);
 
   const finishAndLog = useCallback(async () => {
-    if (!exercise || !session || logStatus === "saving") return;
+    if (!exercise || !session || logStatus === "saving" || finishing.current) return;
+    finishing.current = true;
     setLogStatus("saving");
     setRunState("saving");
     try {
@@ -691,7 +697,7 @@ export default function MovementExerciseGuideScreen() {
         method: "POST",
         body: JSON.stringify({
           activity_type: session.logType,
-          duration_minutes: Math.max(1, Math.round(routineDurationMs / 60_000)),
+          duration_minutes: Math.max(1, Math.round((completedMediaMs.current || routineDurationMs) / 60_000)),
         }),
       });
       if (!response.ok) throw new Error("Failed to log movement exercise");
@@ -700,13 +706,29 @@ export default function MovementExerciseGuideScreen() {
       stopVoice();
       navigate(guideReturnPath, { state: { movementExerciseLoggedId: exercise.id } });
     } catch {
+      finishing.current = false;
       setLogStatus("error");
       setRunState("paused");
     }
   }, [exercise, guideReturnPath, logStatus, navigate, session, stopVoice, routineDurationMs]);
 
+  const handlePlaybackBlocked = useCallback(() => setRunState("blocked"), []);
+  const handleMediaProgress = useCallback((seconds: number) => {
+    if (isCurrentStepNarrated && runState === "guiding" && Number.isFinite(seconds)) {
+      setElapsedInStepMs(Math.max(0, seconds * 1000));
+    }
+  }, [isCurrentStepNarrated, runState]);
+  const handleMediaEnded = useCallback(() => {
+    if (!isCurrentStepNarrated || runState !== "guiding" || finishing.current) return;
+    const video = document.querySelector<HTMLVideoElement>('[data-testid="movement-exercise-step-video"]');
+    completedMediaMs.current += Number.isFinite(video?.duration) ? video!.duration * 1000 : elapsedInStepMs;
+    if (isLastStep) { void finishAndLog(); return; }
+    setStepIndex(stepIndex + 1);
+    setElapsedInStepMs(MOVEMENT_STEP_INSTRUCTION_INTRO_MS);
+  }, [elapsedInStepMs, finishAndLog, isCurrentStepNarrated, isLastStep, runState, stepIndex]);
+
   useEffect(() => {
-    if (!exercise || !session || !isVisualGuideRunning || logStatus === "saving") return undefined;
+    if (!exercise || !session || !isVisualGuideRunning || isCurrentStepNarrated || logStatus === "saving") return undefined;
     const timer = window.setInterval(() => {
       setElapsedInStepMs((currentElapsed) => {
         const nextElapsed = Math.min(stepDurationMs, currentElapsed + MOVEMENT_GUIDE_TICK_MS);
@@ -731,7 +753,7 @@ export default function MovementExerciseGuideScreen() {
       });
     }, MOVEMENT_GUIDE_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [exercise, finishAndLog, isVisualGuideRunning, logStatus, narratedVideoForStep, sendStepPrompt, session, startVyvaGuide, stepDurationMs, stepIndex, steps.length, stopVoice]);
+  }, [exercise, finishAndLog, isVisualGuideRunning, isCurrentStepNarrated, logStatus, narratedVideoForStep, sendStepPrompt, session, startVyvaGuide, stepDurationMs, stepIndex, steps.length, stopVoice]);
 
   if (!exercise || !session || !visual || !isMovementExerciseCardId(exerciseId)) {
     return (
@@ -874,13 +896,16 @@ export default function MovementExerciseGuideScreen() {
             image={currentStepImage}
             imageAlt={`${exercise.title}: ${currentSceneLabel}`}
             video={currentStepVideo}
+            onPlaybackBlocked={handlePlaybackBlocked}
+            onProgress={handleMediaProgress}
+            onEnded={handleMediaEnded}
             playbackMode={isCurrentStepNarrated ? "narrated-once" : "silent-loop"}
             accent={visual.accent}
             softBg={visual.softBg}
             border={visual.border}
             stepLabel={guideCopy.stepLabel(stepIndex + 1, totalSteps)}
             instruction={currentStep}
-            isGuiding={isVisualGuidePresent}
+            isGuiding={isCurrentStepNarrated ? isVisualGuideRunning : isVisualGuidePresent}
           />
         )}
 

@@ -80,6 +80,14 @@ afterEach(() => {
 });
 
 async function advanceMovementGuideStep() {
+  const video = screen.queryByTestId("movement-exercise-step-video") as HTMLVideoElement | null;
+  if (video?.dataset.playbackMode === "narrated-once") {
+    Object.defineProperty(video, "duration", { configurable: true, value: 150 });
+    fireEvent.timeUpdate(video, { target: { currentTime: 150 } });
+    fireEvent.ended(video);
+    await flushAsyncEffects();
+    return;
+  }
   await act(async () => {
     vi.advanceTimersByTime(MOVEMENT_GUIDE_STEP_MS);
     await Promise.resolve();
@@ -681,6 +689,7 @@ describe("RoomScreen movement room", () => {
       await Promise.resolve();
     });
 
+    fireEvent.timeUpdate(screen.getByTestId("movement-exercise-step-video"), { target: { currentTime: 10 } });
     expect(screen.getByTestId("movement-guide-countdown")).toHaveTextContent("1:02 left");
     expect(screen.getByTestId("movement-guide-step-countdown-progress")).toHaveStyle({ width: `${10_000 / 72_000 * 100}%` });
 
@@ -716,10 +725,13 @@ describe("RoomScreen movement room", () => {
     expect(video.muted).toBe(false);
     expect(voiceMock.startVoice).not.toHaveBeenCalled();
 
-    await act(async () => { vi.advanceTimersByTime(durationMs - 1_000); });
+    await act(async () => { vi.advanceTimersByTime(durationMs * 2); });
+    expect(screen.getByTestId("movement-guide-countdown")).toHaveTextContent(initialTimer);
+    fireEvent.timeUpdate(video, { target: { currentTime: (durationMs - 1_000) / 1000 } });
     expect(screen.getByTestId("movement-guide-countdown")).toHaveTextContent("0:01 left");
     expect(apiFetchMock.mock.calls.some(([url]) => url === "/api/activity/log")).toBe(false);
-    await act(async () => { vi.advanceTimersByTime(1_000); });
+    Object.defineProperty(video, "duration", { configurable: true, value: durationMs / 1000 });
+    fireEvent.ended(video);
     await flushAsyncEffects();
     expect(apiFetchMock).toHaveBeenCalledWith("/api/activity/log", expect.objectContaining({
       method: "POST",
@@ -753,7 +765,14 @@ describe("RoomScreen movement room", () => {
         fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
         await flushAsyncEffects();
         expect(apiFetchMock.mock.calls.some(([url]) => url === "/api/activity/log")).toBe(false);
-        await advanceMovementGuideVisualStep();
+        fireEvent.waiting(video);
+        await act(async () => { vi.advanceTimersByTime(300_000); });
+        expect(screen.getByTestId("movement-exercise-step-video")).toBe(video);
+        expect(apiFetchMock.mock.calls.some(([url]) => url === "/api/activity/log")).toBe(false);
+        Object.defineProperty(video, "duration", { configurable: true, value: 150 });
+        fireEvent.timeUpdate(video, { target: { currentTime: 150 } });
+        fireEvent.ended(video);
+        await flushAsyncEffects();
       }
 
       await flushAsyncEffects();
@@ -767,6 +786,49 @@ describe("RoomScreen movement room", () => {
       expect(screen.getByTestId("current-route")).toHaveTextContent("/social-rooms/experts/amara");
     },
   );
+
+  it("requires a retry when narrated playback is blocked and never logs elapsed waiting time", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("NotAllowedError"));
+    renderRoom("/social-rooms/morning-movement/exercises/ankle-mobility");
+    await flushAsyncEffects();
+    fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
+    await flushAsyncEffects();
+    expect(screen.getByTestId("button-movement-guide-pause")).toHaveTextContent("Start");
+    await act(async () => { vi.advanceTimersByTime(300_000); });
+    expect(apiFetchMock.mock.calls.some(([url]) => url === "/api/activity/log")).toBe(false);
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
+    await flushAsyncEffects();
+    expect(screen.getByTestId("movement-exercise-step-video")).toBeInTheDocument();
+    expect(screen.getByTestId("button-movement-guide-pause")).toHaveTextContent("Pause");
+  });
+
+  it("keeps the authorized video element across steps and offers retry if the next narration is blocked", async () => {
+    vi.useFakeTimers();
+    renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
+    await flushAsyncEffects();
+    fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
+    await flushAsyncEffects();
+    const firstVideo = screen.getByTestId("movement-exercise-step-video");
+    fireEvent.timeUpdate(firstVideo, { target: { currentTime: 0.1 } });
+    expect(screen.getByTestId("movement-exercise-step-video")).toBe(firstVideo);
+    await advanceMovementGuideStep();
+    expect(screen.getByTestId("movement-exercise-step-video")).toBe(firstVideo);
+    expect(firstVideo).toHaveAttribute("src", getNarratedMovementStepVideo("heel-raises", 1, "chair-hold", "en"));
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("NotAllowedError"));
+    await advanceMovementGuideStep();
+    await flushAsyncEffects();
+    expect(screen.getByTestId("button-movement-guide-pause")).toHaveTextContent("Start");
+    const blockedSource = screen.getByTestId("movement-exercise-step-video").getAttribute("src");
+    await act(async () => { vi.advanceTimersByTime(600_000); });
+    expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("src", blockedSource);
+    expect(apiFetchMock.mock.calls.some(([url]) => url === "/api/activity/log")).toBe(false);
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
+    await flushAsyncEffects();
+    expect(screen.getByTestId("button-movement-guide-pause")).toHaveTextContent("Pause");
+  });
 
   it("keeps guided step visuals video-backed and free of circle cues", async () => {
     vi.useFakeTimers();
