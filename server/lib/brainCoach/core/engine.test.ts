@@ -325,4 +325,44 @@ describe("Brain Coach engine core", () => {
     const clamped = await leveller.evaluate(member.profileId, ["focus"], new Date("2026-12-08T00:00:00.000Z"));
     expect(clamped[0]?.level).toBe(1);
   });
+
+  it("serves a step with its referenced assets resolved", async () => {
+    // A face_name_match payload is a bare list of persona ids, so without this
+    // a client is handed UUIDs and has nothing to render. Its only other route
+    // to a name would be the legacy face_name_personas table, which is content
+    // the engine did not serve.
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const start = await runner.startSession(member, memoryProgram, "screen", "assets-resolved");
+
+    let faceStep = start.currentStep!;
+    let index = 0;
+    while (faceStep.step.activityKey !== "face_name_match") {
+      const payload = faceStep.plan.contentItem!.payload;
+      const recorded = await runner.recordStep(start.session.id, index, perfectResponse(faceStep.step.activityKey, payload));
+      faceStep = recorded.nextStep!;
+      index += 1;
+    }
+
+    const ids = faceStep.plan.contentItem!.payload.persona_ids as string[];
+    expect(ids.length).toBeGreaterThan(0);
+    expect(faceStep.assets.map((asset) => asset.id).sort()).toEqual([...ids].sort());
+    // Resolved, not just counted: the name is what the activity renders.
+    expect(faceStep.assets[0]!.labels.name_es).toBeTruthy();
+    // Retrying the open session must resolve the stored step's assets too,
+    // not only the freshly planned step.
+    const resumed = await runner.startSession(member, memoryProgram, "screen", "assets-resolved");
+    expect(resumed.currentStep?.step.id).toBe(faceStep.step.id);
+    expect(resumed.currentStep?.assets).toEqual(faceStep.assets);
+  });
+
+  it("serves no assets for a payload that references none", async () => {
+    const storage = setup();
+    storage.setLevel(member.profileId, "memory", 2);
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const start = await runner.startSession(member, memoryProgram, "screen", "assets-empty");
+    // remember_later carries its whole round in the payload.
+    expect(start.currentStep!.step.activityKey).toBe("remember_later");
+    expect(start.currentStep!.assets).toEqual([]);
+  });
 });

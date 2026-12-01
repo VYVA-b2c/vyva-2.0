@@ -17,6 +17,13 @@ import { apiFetch } from "@/lib/queryClient";
  * so a client that sends its own score simply gets it thrown away.
  */
 
+export type EngineAsset = {
+  id: string;
+  kind: string;
+  attributes: Record<string, unknown>;
+  labels: Record<string, unknown>;
+};
+
 export type EngineStep = {
   step_index: number;
   activity_key: string;
@@ -30,6 +37,14 @@ export type EngineStep = {
     language: string | null;
     payload: Record<string, unknown>;
   } | null;
+  /**
+   * The assets the payload references, resolved by the server. A payload names
+   * them by id only — `face_name_match` is a bare list of `persona_ids` — so
+   * these are what an asset-backed activity actually renders. Looking them up
+   * in the legacy per-game tables instead would mean rendering content the
+   * engine did not serve.
+   */
+  assets: EngineAsset[];
 };
 
 export type EngineSession = {

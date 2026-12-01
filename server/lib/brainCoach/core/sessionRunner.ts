@@ -1,6 +1,6 @@
 import type { BrainCoachStorage } from "../storage/interface.js";
 import type {
-  JsonObject, MemberContext, ProgramDefinition, SessionMode, SessionRecord,
+  ContentAsset, JsonObject, MemberContext, ProgramDefinition, SessionMode, SessionRecord,
   SessionStep, SessionStepResult,
 } from "./types.js";
 import { scoreStep } from "./scoring/index.js";
@@ -172,7 +172,7 @@ export class SessionRunner {
     });
     // A concurrent retry may have created the same step. Resolve from the row.
     return created.contentItemId === (plan.contentItem?.id ?? null)
-      ? { session, step: created, plan }
+      ? { session, step: created, plan, assets: await this.resolveAssets(plan.contentItem?.payload) }
       : this.resolveStoredStep(created);
   }
 
@@ -185,7 +185,17 @@ export class SessionRunner {
     ]);
     if (!activity || !session) throw new Error("Stored session step references missing session or activity");
     if (!item && step.activityKey !== "breath_garden") throw new Error("Served session step is missing its content item");
-    return { session, step, plan: { activity, level: step.level, params, contentItem: item } };
+    return {
+      session, step,
+      plan: { activity, level: step.level, params, contentItem: item },
+      assets: await this.resolveAssets(item?.payload),
+    };
+  }
+
+  /** The assets a payload names by id, so a client has something to render. */
+  private async resolveAssets(payload: JsonObject | undefined): Promise<readonly ContentAsset[]> {
+    const ids = collectAssetIds(payload);
+    return ids.length ? this.storage.listContentAssets(ids) : [];
   }
 
   private async requireOpenSession(id: string): Promise<SessionRecord> {

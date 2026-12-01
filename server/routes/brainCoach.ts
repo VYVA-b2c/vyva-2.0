@@ -62,7 +62,7 @@ function serializeSession(session: SessionRecord) {
 
 function serializeStep(result: SessionStepResult | null) {
   if (!result) return null;
-  const { step, plan } = result;
+  const { step, plan, assets } = result;
   return {
     step_index: step.stepIndex,
     activity_key: step.activityKey,
@@ -78,6 +78,16 @@ function serializeStep(result: SessionStepResult | null) {
         payload: redactPayload(step.activityKey, plan.contentItem.payload),
       }
       : null,
+    // A payload names its assets by id, so these are what the client has to
+    // render. `labels` carries the name in every language the asset has, which
+    // is not a leak: the member is shown the pairing during the study phase,
+    // and the scorer still checks a pick against the pairing it served.
+    assets: assets.map((asset) => ({
+      id: asset.id,
+      kind: asset.kind,
+      attributes: asset.attributes,
+      labels: asset.labels,
+    })),
   };
 }
 
