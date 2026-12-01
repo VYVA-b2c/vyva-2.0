@@ -8,6 +8,7 @@ export type Slot =
 
 export interface ProgramDefinition {
   key: string;
+  version: string;
   name: string;
   slots: Slot[];
   sessionsWeek: number;
@@ -54,6 +55,7 @@ export interface SessionRecord {
   profileId: string;
   memberProgramId: string;
   programKey: string;
+  programVersion: string;
   mode: SessionMode;
   language: string;
   source: "program";
