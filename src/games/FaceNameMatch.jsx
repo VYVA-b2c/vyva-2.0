@@ -510,6 +510,15 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     return modes.length ? modes : getFaceNameRecallModes(Number(selectedSet?.difficulty_tier ?? 1));
   }, [selectedSet]);
 
+  // The engine sets the study period per level — 45 seconds at level 1, 35 at
+  // level 3 — while `getFaceNameStudySeconds()` is a flat 10. Cutting study
+  // time is not a cosmetic difference: less study means worse recall, and
+  // recall accuracy is what moves the member's level. The legacy path keeps
+  // its own default untouched.
+  const studySeconds = engineStep
+    ? Number(selectedSet?.study_seconds) || getFaceNameStudySeconds()
+    : getFaceNameStudySeconds();
+
   const currentMode = recallModes[recallModeIndex] ?? "name_to_face";
   const currentPersona = recallQueue[recallIndex] ?? null;
   const currentTier = Number(selectedSet?.difficulty_tier ?? userState?.current_tier ?? 1);
@@ -712,7 +721,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       setPersonas(data.selectedPersonas);
       setDistractors([]);
       setLoadNote("");
-      setStudyCountdown(Number(data.selectedSet.study_seconds ?? getFaceNameStudySeconds()));
+      setStudyCountdown(Number(data.selectedSet.study_seconds) || getFaceNameStudySeconds());
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
       return;
@@ -764,7 +773,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   useEffect(() => {
     if (screen !== "study" || !selectedSet) return undefined;
 
-    const seconds = getFaceNameStudySeconds();
+    const seconds = studySeconds;
     const startedAt = Date.now();
     const durationMs = seconds * 1000;
     setStudyCountdown(seconds);
@@ -776,7 +785,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
     }, 200);
 
     return () => window.clearInterval(studyTimerRef.current);
-  }, [beginRecall, currentTier, screen, selectedSet]);
+  }, [beginRecall, currentTier, screen, selectedSet, studySeconds]);
 
   const beginStudy = () => {
     startedAtRef.current = Date.now();
@@ -967,6 +976,15 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   const handleExit = async () => {
     window.clearInterval(studyTimerRef.current);
     window.clearTimeout(feedbackTimerRef.current);
+    // On the engine path the attempt belongs to the engine session, which the
+    // runner abandons on the way out. Writing face_name_sessions here too
+    // would persist a second record of the same attempt carrying this
+    // component's own accuracy and score, and a failed insert would keep the
+    // member on the activity.
+    if (engineStep) {
+      onExit?.();
+      return;
+    }
     if ((screen === "study" || screen === "recall") && !sessionSavedRef.current) {
       const result = computeFaceNameScore(recallLog, faceCount || personas.length, recallModes);
       await saveSession(result, true);
@@ -1061,7 +1079,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   }
 
   if (screen === "study") {
-    const progress = Math.max(0, Math.min(100, (studyCountdown / getFaceNameStudySeconds()) * 100));
+    const progress = Math.max(0, Math.min(100, (studyCountdown / studySeconds) * 100));
     const pulse = studyCountdown <= 5;
     const studyGridCols = personas.length <= 4 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3";
 
