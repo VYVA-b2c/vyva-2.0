@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { gameData } from "./shared/gameDataApi";
+import { trace } from "./shared/engineSession";
 import { useLanguage } from "../i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import FaceAvatar from "./FaceAvatar";
@@ -437,7 +438,7 @@ function pct(value) {
   return `${Math.round(value)}%`;
 }
 
-export default function FaceNameMatch({ userId, onExit }) {
+export default function FaceNameMatch({ userId, onExit, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const faceLanguage = normalizeFaceLanguage(language);
   const text = useMemo(() => ({
@@ -489,6 +490,11 @@ export default function FaceNameMatch({ userId, onExit }) {
   const [recallQueue, setRecallQueue] = useState([]);
   const [recallIndex, setRecallIndex] = useState(0);
   const [recallLog, setRecallLog] = useState([]);
+  // The engine trace: one entry per answer, in the order given. The server
+  // resolves each prompt name to its persona through the assets it served and
+  // keeps only the first answer per prompt, so this carries no verdict and
+  // nothing is gained by filtering it here.
+  const pickTraceRef = useRef([]);
   const [feedback, setFeedback] = useState(null);
   const [sessionResult, setSessionResult] = useState(null);
 
@@ -503,6 +509,23 @@ export default function FaceNameMatch({ userId, onExit }) {
     const modes = asArray(selectedSet?.recall_modes);
     return modes.length ? modes : getFaceNameRecallModes(Number(selectedSet?.difficulty_tier ?? 1));
   }, [selectedSet]);
+
+  // The engine sets the study period per level — 45 seconds at level 1, 35 at
+  // level 3 — while `getFaceNameStudySeconds()` is a flat 10. Cutting study
+  // time is not a cosmetic difference: less study means worse recall, and
+  // recall accuracy is what moves the member's level. The legacy path keeps
+  // its own default untouched.
+  const studySeconds = engineStep
+    ? Number(selectedSet?.study_seconds) || getFaceNameStudySeconds()
+    : getFaceNameStudySeconds();
+
+  // Keep the pairing displayed to the member identical to the scorer's
+  // served-language label, including its English fallback. Legacy rounds
+  // retain their own language selection.
+  const personaName = (persona) => engineStep
+    ? [persona?.[`name_${selectedSet?.language ?? language}`], persona?.name_en]
+      .find((name) => typeof name === "string" && name.trim())?.trim() ?? ""
+    : getPersonaName(persona, language);
 
   const currentMode = recallModes[recallModeIndex] ?? "name_to_face";
   const currentPersona = recallQueue[recallIndex] ?? null;
@@ -591,6 +614,58 @@ export default function FaceNameMatch({ userId, onExit }) {
     return practiceSet(faceLanguage, tier);
   }, [faceLanguage, userId]);
 
+  /**
+   * An engine step, shaped like the legacy set/persona pair so that everything
+   * downstream — getPersonaName, FaceAvatar, the recall queue — works
+   * unchanged. The assets arrive resolved from the server, so nothing here
+   * reads face_name_personas.
+   *
+   * The served personas are used exactly as served and there are no
+   * distractors: the level params carry face_count, recall_modes and
+   * study_seconds and no distractor count, so the options are the studied
+   * faces. That also matters for scoring — the server's denominator is the
+   * personas it served, and swapping one for a distractor would put a face on
+   * screen that it cannot score.
+   */
+  const engineSetData = useCallback(() => {
+    const payload = engineStep?.content?.payload;
+    if (!payload) throw new Error("The engine returned no content for this step.");
+    const servedIds = asArray(payload.persona_ids);
+    if (!servedIds.length) throw new Error("The engine returned no personas for this step.");
+    const byId = new Map((engineStep.assets ?? []).map((asset) => [asset.id, asset]));
+    const selectedPersonas = servedIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((asset) => ({
+        id: asset.id,
+        ...asset.labels,
+        avatar_config: asset.attributes?.avatar_config ?? null,
+      }));
+    if (selectedPersonas.some((persona) => !persona.avatar_config || typeof persona.avatar_config !== "object" || Array.isArray(persona.avatar_config))) {
+      throw new Error("The engine served an unresolved face configuration.");
+    }
+    if (selectedPersonas.length !== servedIds.length) {
+      throw new Error("The engine served personas it could not resolve to assets.");
+    }
+    return {
+      selectedSet: {
+        id: engineStep.content.id,
+        isPractice: false,
+        difficulty_tier: engineStep.level,
+        face_count: selectedPersonas.length,
+        // The scorer reads the name off the asset by the served item's
+        // language, so the prompt has to be drawn from the same key.
+        language: engineStep.content.language ?? language,
+        persona_ids: servedIds,
+        recall_modes: asArray(engineStep.params?.recall_modes),
+        study_seconds: engineStep.params?.study_seconds,
+      },
+      selectedPersonas,
+      distractorPersonas: [],
+      note: "",
+    };
+  }, [engineStep, language]);
+
   const resolveSetData = useCallback(async (setRow) => {
     const setPersonaIds = asArray(setRow.persona_ids);
     const { data, error } = await gameData
@@ -645,6 +720,30 @@ export default function FaceNameMatch({ userId, onExit }) {
     setRecallQueue([]);
     sessionSavedRef.current = false;
     startedAtRef.current = Date.now();
+    pickTraceRef.current = [];
+
+    // Engine path. The step is already chosen, so there is nothing to select
+    // and freshRound is deliberately skipped: it reshuffles the group and
+    // mixes in distractors, which on this path would put faces on screen the
+    // server never served and cannot score.
+    if (engineStep) {
+      let data;
+      try {
+        data = engineSetData();
+      } catch {
+        setScreen("unavailable");
+        return;
+      }
+      setUserState(defaultUserState(userId));
+      setSelectedSet(data.selectedSet);
+      setPersonas(data.selectedPersonas);
+      setDistractors([]);
+      setLoadNote("");
+      setStudyCountdown(Number(data.selectedSet.study_seconds) || getFaceNameStudySeconds());
+      startedAtRef.current = Date.now();
+      setScreen(skipIntro ? "study" : "intro");
+      return;
+    }
 
     try {
       const state = await loadUserState();
@@ -669,7 +768,7 @@ export default function FaceNameMatch({ userId, onExit }) {
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
     }
-  }, [faceLanguage, loadSet, loadUserState, text.practiceNote, userId]);
+  }, [engineSetData, engineStep, faceLanguage, loadSet, loadUserState, text.practiceNote, userId]);
 
   useEffect(() => {
     void loadGame();
@@ -692,7 +791,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   useEffect(() => {
     if (screen !== "study" || !selectedSet) return undefined;
 
-    const seconds = getFaceNameStudySeconds();
+    const seconds = studySeconds;
     const startedAt = Date.now();
     const durationMs = seconds * 1000;
     setStudyCountdown(seconds);
@@ -704,7 +803,7 @@ export default function FaceNameMatch({ userId, onExit }) {
     }, 200);
 
     return () => window.clearInterval(studyTimerRef.current);
-  }, [beginRecall, currentTier, screen, selectedSet]);
+  }, [beginRecall, currentTier, screen, selectedSet, studySeconds]);
 
   const beginStudy = () => {
     startedAtRef.current = Date.now();
@@ -827,6 +926,19 @@ export default function FaceNameMatch({ userId, onExit }) {
 
   const completeSession = useCallback(async (nextLog) => {
     const result = computeFaceNameScore(nextLog, faceCount, recallModes);
+
+    if (engineStep) {
+      // The picks, never a verdict. The server holds the name-to-persona
+      // mapping on the assets it served, so this cannot assert a match.
+      await onEngineTrace?.(trace.faceNameMatch(pickTraceRef.current));
+      setSessionResult({
+        ...result,
+        personaOutcomes: getFaceNamePersonaOutcomes(nextLog, personas.map((persona) => persona.id)),
+      });
+      setScreen("result");
+      return;
+    }
+
     await saveSession(result, false);
     const nextState = await updateUserState(result);
     setSessionResult({
@@ -837,7 +949,7 @@ export default function FaceNameMatch({ userId, onExit }) {
       currentTier: Number(nextState.current_tier ?? currentTier),
     });
     setScreen("result");
-  }, [currentTier, faceCount, personas, recallModes, saveSession, updateUserState]);
+  }, [currentTier, engineStep, faceCount, onEngineTrace, personas, recallModes, saveSession, updateUserState]);
 
   const advanceAfterAnswer = useCallback((nextLog) => {
     const hasNextQuestion = recallIndex + 1 < recallQueue.length;
@@ -864,6 +976,14 @@ export default function FaceNameMatch({ userId, onExit }) {
   const handleRecallAnswer = (selectedId) => {
     if (!currentPersona || feedback) return;
     const correct = selectedId === currentPersona.id;
+    // The prompt is the pairing being tested either way: in name_to_face the
+    // name is shown and a face is picked, in face_to_name the face is shown
+    // and a name is picked. Both come down to "this name, that persona", and
+    // the server decides whether they agree.
+    pickTraceRef.current.push({
+      promptName: personaName(currentPersona),
+      chosenPersonaId: selectedId,
+    });
     const nextLog = [...recallLog, { persona_id: currentPersona.id, mode: currentMode, correct }];
     setRecallLog(nextLog);
     setFeedback({ selectedId, correctId: currentPersona.id, correct });
@@ -874,6 +994,15 @@ export default function FaceNameMatch({ userId, onExit }) {
   const handleExit = async () => {
     window.clearInterval(studyTimerRef.current);
     window.clearTimeout(feedbackTimerRef.current);
+    // On the engine path the attempt belongs to the engine session, which the
+    // runner abandons on the way out. Writing face_name_sessions here too
+    // would persist a second record of the same attempt carrying this
+    // component's own accuracy and score, and a failed insert would keep the
+    // member on the activity.
+    if (engineStep) {
+      onExit?.();
+      return;
+    }
     if ((screen === "study" || screen === "recall") && !sessionSavedRef.current) {
       const result = computeFaceNameScore(recallLog, faceCount || personas.length, recallModes);
       await saveSession(result, true);
@@ -904,6 +1033,19 @@ export default function FaceNameMatch({ userId, onExit }) {
     }
     return shuffle([currentPersona, ...pool]);
   }, [currentMode, currentPersona, distractors, personas]);
+
+  if (screen === "unavailable") {
+    return (
+      <FaceNameScreen title={text.title} onExit={handleExit} backLabel={text.back} sceneKey="intro" sceneKind="intro" sceneLayout="people_preview">
+        <p role="alert" className="p-6 text-center text-lg text-vyva-text-2">
+          {t("brainCoach.runner.unavailable", "We could not start your session just now. Please try again in a moment.")}
+        </p>
+        <button type="button" onClick={handleExit} className="mx-auto rounded-full bg-vyva-purple px-6 py-3 font-bold text-white">
+          {t("brainCoach.runner.back", "Go back")}
+        </button>
+      </FaceNameScreen>
+    );
+  }
 
   if (screen === "loading") {
     return (
@@ -955,6 +1097,7 @@ export default function FaceNameMatch({ userId, onExit }) {
             <button
               type="button"
               onClick={beginStudy}
+              data-testid="button-face-name-start"
               className="mt-5 min-h-[72px] w-full rounded-full px-8 text-[27px] font-extrabold text-white shadow-vyva-card"
               style={{ background: PURPLE }}
             >
@@ -967,7 +1110,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   }
 
   if (screen === "study") {
-    const progress = Math.max(0, Math.min(100, (studyCountdown / getFaceNameStudySeconds()) * 100));
+    const progress = Math.max(0, Math.min(100, (studyCountdown / studySeconds) * 100));
     const pulse = studyCountdown <= 5;
     const studyGridCols = personas.length <= 4 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3";
 
@@ -988,7 +1131,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                   <div className="flex justify-center">
                     <FaceAvatar config={persona.avatar_config} size={108} />
                   </div>
-                  <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{getPersonaName(persona, language)}</p>
+                  <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{personaName(persona)}</p>
                 </div>
               ))}
             </div>
@@ -997,6 +1140,7 @@ export default function FaceNameMatch({ userId, onExit }) {
           <button
             type="button"
             onClick={beginRecall}
+            data-testid="button-face-name-recall"
             className="min-h-[72px] shrink-0 w-full rounded-full px-6 text-[24px] font-extrabold leading-tight text-white shadow-vyva-card"
             style={{ background: PURPLE }}
           >
@@ -1023,7 +1167,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                 <section className="rounded-[24px] border bg-white p-4 text-center shadow-vyva-card" style={{ borderColor: BORDER }}>
                   <p className="text-[22px] font-bold text-vyva-text-2">{text.whichFace}</p>
                   <p className="mt-2 text-[39px] font-extrabold uppercase leading-none" style={{ color: PURPLE }}>
-                    {getPersonaName(currentPersona, language)}
+                    {personaName(currentPersona)}
                   </p>
                 </section>
 
@@ -1038,6 +1182,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                         type="button"
                         disabled={Boolean(feedback)}
                         onClick={() => handleRecallAnswer(persona.id)}
+                        data-testid={`option-face-name-${persona.id}`}
                         className="min-h-[136px] rounded-[22px] border-[3px] bg-white p-3 shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor }}
                       >
@@ -1069,10 +1214,11 @@ export default function FaceNameMatch({ userId, onExit }) {
                         type="button"
                         disabled={Boolean(feedback)}
                         onClick={() => handleRecallAnswer(persona.id)}
+                        data-testid={`option-face-name-${persona.id}`}
                         className="min-h-[72px] rounded-[22px] border-[3px] bg-white px-6 text-center text-[27px] font-extrabold shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor, color: isCorrect ? GREEN : PURPLE }}
                       >
-                        {getPersonaName(persona, language)}
+                        {personaName(persona)}
                       </button>
                     );
                   })}
@@ -1144,7 +1290,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                     <div className="flex justify-center">
                       <FaceAvatar config={persona.avatar_config} size={52} />
                     </div>
-                    <p className="mt-2 text-[14px] font-black leading-tight text-vyva-text-1">{getPersonaName(persona, language)}</p>
+                    <p className="mt-2 text-[14px] font-black leading-tight text-vyva-text-1">{personaName(persona)}</p>
                     <p className="mt-1 text-[13px] font-bold" style={{ color: mastered ? GOLD : "#9CA3AF" }}>
                       {mastered ? text.correct : text.answerShown}
                     </p>
