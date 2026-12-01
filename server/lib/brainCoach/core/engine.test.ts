@@ -349,6 +349,11 @@ describe("Brain Coach engine core", () => {
     expect(faceStep.assets.map((asset) => asset.id).sort()).toEqual([...ids].sort());
     // Resolved, not just counted: the name is what the activity renders.
     expect(faceStep.assets[0]!.labels.name_es).toBeTruthy();
+    // Retrying the open session must resolve the stored step's assets too,
+    // not only the freshly planned step.
+    const resumed = await runner.startSession(member, memoryProgram, "screen", "assets-resolved");
+    expect(resumed.currentStep?.step.id).toBe(faceStep.step.id);
+    expect(resumed.currentStep?.assets).toEqual(faceStep.assets);
   });
 
   it("serves no assets for a payload that references none", async () => {
