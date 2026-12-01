@@ -505,9 +505,9 @@ export default function CognitiveSection() {
 
         <div className="rounded-2xl border border-purple-200 bg-purple-50/70 p-4">
           <div className="mb-3">
-            <Label htmlFor="join-memory-focus" className="text-[15px] font-extrabold text-gray-800">
+            <p className="text-[15px] font-extrabold text-gray-800">
               Optional: Memory &amp; Focus program
-            </Label>
+            </p>
             <p className="mt-1 text-sm leading-6 text-gray-700">
               Two screen-and-touch activities in about 7 minutes, up to 4 times a week. VYVA saves participation and scores to follow your progress. Your general session-length preference above does not change this pilot.
             </p>
