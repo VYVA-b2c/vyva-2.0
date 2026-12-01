@@ -72,16 +72,16 @@ Cognitive diagnosis/profile data remains distinct from activity results. It must
 
 ## First pilot proposal
 
-Use a bounded **Memory & Focus** pilot with a fixed, reviewed activity sequence rather than randomized area slots. Keep the existing general program definition unchanged until the pilot sequence is approved and runnable.
+Keep the **slot model**. For the first usable Memory & Focus version, make each slot point to a specific reviewed activity instead of selecting randomly from a broad area. This simplifies session execution, scoring and B2B reporting while preserving slots for later activity choices and modes.
 
-Candidate sequence for review:
+Recommended initial sequence:
 
 1. Face-Name Match — memory slot.
 2. Number Trails — focus slot.
 
-Both are screen/touch for the initial runnable slice. Voice and hybrid remain supported by the contract, but are only offered for activities once their voice interaction is implemented and reviewed. Keep Remember Later out of this pilot until its member instructions state every target that is scored.
+Both use screen/touch in the first version. Number Trails already has an engine adapter; Face-Name Match still needs one. Keep Remember Later out until its member instructions state every target that is scored. Add voice and hybrid to the program only as each activity's interaction is implemented and reviewed.
 
-This proposal requires product/content confirmation before changing the program definition. The existing randomized Memory & Focus program is not playable end to end today.
+This changes the current program's slot contents and count, but not the underlying slot-based design. The existing randomized Memory & Focus definition is not playable end to end today, so the first implementation should use this explicit two-slot sequence.
 
 ## Implementation order
 
