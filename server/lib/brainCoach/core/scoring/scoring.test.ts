@@ -30,12 +30,12 @@ describe("number_trails", () => {
   });
 
   it("scores an alternating trail the same as a numeric one", () => {
-    // Levels 3 to 5 are trail_type 'alternating' (Trail Making B). The client
-    // renders 1, A, 2, B from the node's POSITION while the payload labels
-    // every node numerically. Scoring by index makes the rendered label
-    // cosmetic; scoring by label would give one correct tap out of five here.
+    // Levels 3 to 5 are trail_type 'alternating' (Trail Making B), and that
+    // content carries its own letters in the payload. Scoring by index keeps
+    // the scorer out of the question entirely: whatever a client renders, and
+    // whichever of the two label shapes the item holds, the trace is 0..n-1.
     const alternating: JsonObject = {
-      nodes: [1, 2, 3, 4, 5].map((n) => ({ x: 0.1 * n, y: 0.3, label: String(n) })),
+      nodes: ["1", "A", "2", "B", "3"].map((label, n) => ({ x: 0.1 * (n + 1), y: 0.3, label })),
     };
     expect(scoreStep({
       activityKey: "number_trails", payload: alternating, assets: [], language: "es",
@@ -53,9 +53,35 @@ describe("number_trails", () => {
     expect(score("number_trails", payload, { taps: [] }).accuracyPct).toBe(0);
   });
 
-  it("stops at the first misstep rather than rewarding later correct taps", () => {
-    // Reaches 2, then errs. Credit is 2 of 5, not 4 of 5.
-    expect(score("number_trails", payload, { taps: [0, 1, 4, 3, 4] }).accuracyPct).toBe(40);
+  it("lets the member carry on after a wrong tap, as the paradigm does", () => {
+    // Tapped 5 when 3 was next, then recovered and finished. In Trail Making
+    // the examiner points out the slip and the participant continues, so this
+    // is a completed trail that cost time — not a 40% one.
+    const recovered = score("number_trails", payload, { taps: [0, 1, 4, 2, 3, 4] });
+    expect(recovered.accuracyPct).toBe(100);
+    // The error is derived from the same trace and spent on score alone.
+    expect(recovered.score).toBeLessThan(100);
+  });
+
+  it("credits only how far the member actually got", () => {
+    // Reaches 2 and never finds the third node. 2 of 5.
+    expect(score("number_trails", payload, { taps: [0, 1, 4, 4, 3] }).accuracyPct).toBe(40);
+  });
+
+  it("derives the error count from the trace rather than trusting a reported one", () => {
+    const clean = score("number_trails", payload, { taps: [0, 1, 2, 3, 4], errors: 9 });
+    const messy = score("number_trails", payload, { taps: [0, 4, 1, 4, 2, 3, 4], errors: 0 });
+    expect(clean.score).toBe(100);
+    expect(messy.accuracyPct).toBe(100);
+    expect(messy.score).toBeLessThan(clean.score!);
+  });
+
+  it("never lets errors or slowness drive score below half the accuracy", () => {
+    const awful = score("number_trails", payload, {
+      taps: [0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 1, 2, 3, 4], completion_time_ms: 600000,
+    });
+    expect(awful.accuracyPct).toBe(100);
+    expect(awful.score).toBe(50);
   });
 
   it("puts speed in score and never in accuracy", () => {

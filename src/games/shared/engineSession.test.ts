@@ -1,19 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEnginePath, newClientResultId, trace } from "./engineSession";
-
-describe("isEnginePath", () => {
-  it("is off unless explicitly opted in", () => {
-    expect(isEnginePath("")).toBe(false);
-    expect(isEnginePath("?engine=0")).toBe(false);
-    expect(isEnginePath("?engine=true")).toBe(false);
-    expect(isEnginePath("?other=1")).toBe(false);
-  });
-
-  it("is on for engine=1", () => {
-    expect(isEnginePath("?engine=1")).toBe(true);
-    expect(isEnginePath("?lang=es&engine=1")).toBe(true);
-  });
-});
+import { newClientResultId, trace } from "./engineSession";
 
 describe("newClientResultId", () => {
   it("is unique per attempt, so a retry resumes rather than duplicating", () => {
@@ -29,6 +15,12 @@ describe("trace builders", () => {
       taps: [0, 1, 2], completion_time_ms: 24000,
     });
     expect(trace.numberTrails([0])).toEqual({ taps: [0] });
+  });
+
+  it("number_trails passes wrong taps straight through", () => {
+    // The scorer derives the slip count from this array, so a builder that
+    // tidied it would hand back a flawless run the member did not play.
+    expect(trace.numberTrails([0, 4, 1, 2], 31000).taps).toEqual([0, 4, 1, 2]);
   });
 
   it("face_name_match sends the prompt name, not a verdict", () => {
