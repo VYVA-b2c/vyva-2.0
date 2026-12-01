@@ -118,6 +118,10 @@ type Queryable = {
 
 const router = Router();
 
+function routeParam(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
 const ASSESSMENT_TASK_TOTAL = 12;
 const languageSchema = z.enum(COGNITIVE_ASSESSMENT_LANGUAGES);
 const startSessionSchema = z.object({
@@ -133,7 +137,7 @@ const joinProgramSchema = z.object({
 });
 const saveResponseSchema = z.object({
   taskDefinitionId: z.string().min(1),
-  responseData: z.record(z.unknown()),
+  responseData: z.record(z.string(), z.unknown()),
   itemBankId: z.string().uuid().nullable().optional(),
   rotationFormId: z.string().uuid().nullable().optional(),
 });
@@ -177,10 +181,10 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function requireUuidUser(req: Request, res: Response) {
+function requireMemberId(req: Request, res: Response) {
   const userId = req.user?.id;
-  if (!userId || !isUuid(userId)) {
-    res.status(400).json({ error: "Cognitive Assessment requires a UUID-backed user account." });
+  if (!userId) {
+    res.status(400).json({ error: "Cognitive Assessment requires an authenticated member account." });
     return null;
   }
   return userId;
@@ -442,7 +446,7 @@ async function loadSessionForUser(userId: string, sessionId: string) {
       language
     from public.cc_sessions
     where id = $1::uuid
-      and user_id = $2::uuid
+      and user_id = $2
     limit 1
   `, [sessionId, userId]);
   return rows[0] ?? null;
@@ -742,7 +746,7 @@ async function loadCompletedSessions(userId: string, limit: number) {
       count(r.id)::text as response_count
     from public.cc_sessions s
     left join public.cc_task_responses r on r.session_id = s.id
-    where s.user_id = $1::uuid
+    where s.user_id = $1
       and s.completed_at is not null
       and s.abandoned = false
     group by s.id, s.started_at, s.completed_at, s.input_mode, s.language
@@ -763,7 +767,7 @@ async function loadSession(userId: string, sessionId: string) {
       count(r.id)::text as response_count
     from public.cc_sessions s
     left join public.cc_task_responses r on r.session_id = s.id
-    where s.user_id = $1::uuid
+    where s.user_id = $1
       and s.id = $2::uuid
       and s.completed_at is not null
       and s.abandoned = false
@@ -785,7 +789,7 @@ async function loadPreviousSession(userId: string, completedAt: Date | string | 
       count(r.id)::text as response_count
     from public.cc_sessions s
     left join public.cc_task_responses r on r.session_id = s.id
-    where s.user_id = $1::uuid
+    where s.user_id = $1
       and s.completed_at is not null
       and s.completed_at < $2::timestamptz
       and s.abandoned = false
@@ -944,7 +948,7 @@ async function loadProgramStatus(
         ) as latest_reminder_at
       from public.cc_program_enrollments e
       left join public.scheduled_interactions si on si.id = e.scheduled_interaction_id
-      where e.user_id = $1::uuid
+      where e.user_id = $1
       limit 1
     `, [userId]),
     database.query<ProgramSessionRow>(`
@@ -955,7 +959,7 @@ async function loadProgramStatus(
         count(r.id)::int as response_count
       from public.cc_sessions s
       left join public.cc_task_responses r on r.session_id = s.id
-      where s.user_id = $1::uuid
+      where s.user_id = $1
         and s.completed_at is null
         and s.abandoned = false
       group by s.id, s.started_at, s.completed_at
@@ -970,7 +974,7 @@ async function loadProgramStatus(
         count(r.id)::int as response_count
       from public.cc_sessions s
       left join public.cc_task_responses r on r.session_id = s.id
-      where s.user_id = $1::uuid
+      where s.user_id = $1
         and s.completed_at is not null
         and s.abandoned = false
       group by s.id, s.started_at, s.completed_at
@@ -980,7 +984,7 @@ async function loadProgramStatus(
     database.query<CountRow>(`
       select count(*)::int as count
       from public.cc_sessions
-      where user_id = $1::uuid
+      where user_id = $1
         and completed_at is not null
         and abandoned = false
     `, [userId]),
@@ -1117,7 +1121,7 @@ function schemaMissingResponse(error: unknown, res: Response) {
 }
 
 router.get("/program", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   try {
@@ -1131,7 +1135,7 @@ router.get("/program", async (req: Request, res: Response) => {
 });
 
 router.post("/program/join", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const parsed = joinProgramSchema.safeParse(req.body ?? {});
@@ -1145,7 +1149,7 @@ router.post("/program/join", async (req: Request, res: Response) => {
     const existing = await client.query<{ scheduled_interaction_id: string | null }>(`
       select scheduled_interaction_id::text
       from public.cc_program_enrollments
-      where user_id = $1::uuid
+      where user_id = $1
       limit 1
     `, [userId]);
     const scheduledInteractionId = await upsertProgramReminder({
@@ -1199,7 +1203,7 @@ router.post("/program/join", async (req: Request, res: Response) => {
 });
 
 router.post("/sessions", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
   const parsed = startSessionSchema.safeParse(req.body ?? {});
@@ -1246,10 +1250,10 @@ router.post("/sessions", async (req: Request, res: Response) => {
 });
 
 router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
-  const { sessionId } = req.params;
+  const sessionId = routeParam(req.params.sessionId);
   if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
 
   try {
@@ -1267,10 +1271,10 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
 });
 
 router.post("/sessions/:sessionId/responses", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
-  const { sessionId } = req.params;
+  const sessionId = routeParam(req.params.sessionId);
   if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
 
   const parsed = saveResponseSchema.safeParse(req.body ?? {});
@@ -1292,7 +1296,7 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
         language
       from public.cc_sessions
       where id = $1::uuid
-        and user_id = $2::uuid
+        and user_id = $2
       for update
     `, [sessionId, userId]);
     const session = sessionResult.rows[0];
@@ -1393,10 +1397,10 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
 });
 
 router.post("/sessions/:sessionId/complete", async (req: Request, res: Response) => {
-  const userId = requireUuidUser(req, res);
+  const userId = requireMemberId(req, res);
   if (!userId) return;
 
-  const { sessionId } = req.params;
+  const sessionId = routeParam(req.params.sessionId);
   if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
 
   try {
@@ -1404,7 +1408,7 @@ router.post("/sessions/:sessionId/complete", async (req: Request, res: Response)
       update public.cc_sessions
       set completed_at = coalesce(completed_at, now())
       where id = $1::uuid
-        and user_id = $2::uuid
+        and user_id = $2
         and abandoned = false
       returning id::text
     `, [sessionId, userId]);
@@ -1429,7 +1433,7 @@ router.post("/sessions/:sessionId/complete", async (req: Request, res: Response)
 
 router.get("/latest-report", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  if (!userId || !isUuid(userId)) return res.json({ report: null });
+  if (!userId) return res.json({ report: null });
 
   try {
     const sessions = await loadCompletedSessions(userId, 2);
@@ -1453,8 +1457,8 @@ router.get("/latest-report", async (req: Request, res: Response) => {
 
 router.get("/reports/:sessionId", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  const { sessionId } = req.params;
-  if (!userId || !isUuid(userId) || !sessionId || !isUuid(sessionId)) return res.json({ report: null });
+  const sessionId = routeParam(req.params.sessionId);
+  if (!userId || !sessionId || !isUuid(sessionId)) return res.json({ report: null });
 
   try {
     const session = await loadSession(userId, sessionId);
@@ -1475,7 +1479,7 @@ router.get("/reports/:sessionId", async (req: Request, res: Response) => {
 
 router.get("/history", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  if (!userId || !isUuid(userId)) {
+  if (!userId) {
     return res.json({
       history: [],
       historyInsights: [],

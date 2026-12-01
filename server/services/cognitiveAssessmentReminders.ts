@@ -463,7 +463,7 @@ export async function queueCognitiveAssessmentTestReminder(options: {
     join public.scheduled_interactions si on si.id = e.scheduled_interaction_id
     left join public.profiles p on p.id::text = e.user_id::text
     left join public.user_channel_preferences ucp on ucp.user_id = e.user_id::text
-    where e.user_id = $1::uuid
+    where e.user_id = $1
       and e.status = 'active'
       and si.interaction_type = 'BRAIN_COACH'
       and si.source_ref_id = 'cognitive_assessment'
@@ -543,7 +543,7 @@ export async function markCognitiveAssessmentReminderCompleted(options: {
       e.timezone
     from public.cc_program_enrollments e
     join public.scheduled_interactions si on si.id = e.scheduled_interaction_id
-    where e.user_id = $1::uuid
+    where e.user_id = $1
       and e.status = 'active'
       and si.interaction_type = 'BRAIN_COACH'
       and si.source_ref_id = 'cognitive_assessment'
@@ -567,7 +567,7 @@ export async function markCognitiveAssessmentReminderCompleted(options: {
         e.timezone
       from public.cc_program_enrollments e
       join public.scheduled_interactions si on si.id = e.scheduled_interaction_id
-      where e.user_id = $1::uuid
+      where e.user_id = $1
         and e.status = 'active'
         and si.interaction_type = 'BRAIN_COACH'
         and si.source_ref_id = 'cognitive_assessment'
