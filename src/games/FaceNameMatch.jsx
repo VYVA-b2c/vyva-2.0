@@ -142,7 +142,7 @@ function normalizeFaceLanguage(language) {
   return "es";
 }
 
-function getPersonaName(persona, displayLanguage) {
+function getPersonaName(persona, language) {
   const key = `name_${normalizeFaceLanguage(language)}`;
   return persona?.[key] ?? persona?.name_es ?? persona?.name_en ?? persona?.name_de ?? "";
 }
