@@ -31,8 +31,8 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     this.levelParams.set(`${activityKey}:${level}`, params);
   }
   addContent(value: ContentItem): void { this.contentItems.set(value.id, value); }
-  setMemberProgram(profileId: string, programKey: string, id = `mp-${profileId}-${programKey}`): void {
-    this.activePrograms.set(`${profileId}:${programKey}`, id);
+  setMemberProgram(profileId: string, programKey: string, id = `mp-${profileId}-${programKey}`, programVersion = "1.0.0"): void {
+    this.activePrograms.set(`${profileId}:${programKey}:${programVersion}`, id);
   }
   setLevel(profileId: string, area: Area, level: number, updatedAt: Date | null = null): void {
     this.areaLevels.set(`${profileId}:${area}`, { level, updatedAt });
@@ -40,7 +40,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   seedScorableSteps(profileId: string, area: Area, accuracies: number[], createdAt = new Date()): void {
     const sessionId = `seed-session-${++this.sequence}`;
     this.sessions.set(sessionId, {
-      id: sessionId, profileId, memberProgramId: "seed-program", programKey: "seed",
+      id: sessionId, profileId, memberProgramId: "seed-program", programKey: "seed", programVersion: "1.0.0",
       mode: "screen", language: "es", source: "program", clientResultId: sessionId,
       startedAt: createdAt, completedAt: createdAt, abandoned: false,
     });
@@ -87,8 +87,8 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     }
     return result.sort((a, b) => a.servedAt.getTime() - b.servedAt.getTime());
   }
-  async getActiveMemberProgramId(profileId: string, programKey: string): Promise<string | null> {
-    return this.activePrograms.get(`${profileId}:${programKey}`) ?? null;
+  async getActiveMemberProgramId(profileId: string, programKey: string, programVersion: string): Promise<string | null> {
+    return this.activePrograms.get(`${profileId}:${programKey}:${programVersion}`) ?? null;
   }
   async getSessionByClientResult(profileId: string, clientResultId: string): Promise<SessionRecord | null> {
     return [...this.sessions.values()].find((entry) => entry.profileId === profileId && entry.clientResultId === clientResultId) ?? null;
@@ -102,7 +102,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     const id = `session-${++this.sequence}`;
     const value: SessionRecord = {
       id, profileId: input.profile.profileId, memberProgramId: input.memberProgramId,
-      programKey: input.program.key, mode: input.mode, language: input.profile.language,
+      programKey: input.program.key, programVersion: input.program.version, mode: input.mode, language: input.profile.language,
       source: "program", clientResultId: input.clientResultId, startedAt: new Date(),
       completedAt: null, abandoned: false,
     };
