@@ -24,7 +24,7 @@ const bulkUploadBodySchema = z.object({
 });
 
 const testReminderBodySchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.string().min(1),
 });
 
 const BULK_UPLOAD_COLUMNS: Record<BulkUploadInsertTable, readonly string[]> = {

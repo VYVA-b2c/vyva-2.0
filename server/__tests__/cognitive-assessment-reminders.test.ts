@@ -22,7 +22,7 @@ class FakeDatabase {
     if (sql.includes("si.next_run_at = $2::timestamptz") && sql.includes("for update of si")) {
       return { rows: (this.lockedDueRows.length ? this.lockedDueRows : this.dueRows) as T[] };
     }
-    if (sql.includes("where e.user_id = $1::uuid") && sql.includes("left join public.profiles")) {
+    if (sql.includes("where e.user_id = $1") && sql.includes("left join public.profiles")) {
       return { rows: this.testReminderRows as T[] };
     }
     if (sql.includes("left join public.profiles")) {

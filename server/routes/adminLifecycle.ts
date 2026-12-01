@@ -1,3 +1,4 @@
+import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { randomUUID } from "crypto";
@@ -418,11 +419,11 @@ const adminChannelPreferenceDefaults = {
   preferred_checkin_channel: "voice_outbound",
   preferred_reminder_channel: "whatsapp_outbound",
   support_mode: "ai_powered",
-  voice_available_from: "08:00",
-  voice_available_until: "21:00",
+  voice_available_from: DEFAULT_CONTACT_POLICY.quietHoursEnd,
+  voice_available_until: DEFAULT_CONTACT_POLICY.quietHoursStart,
   whatsapp_available_from: "07:00",
   whatsapp_available_until: "22:00",
-  max_outbound_calls_per_day: 1,
+  max_outbound_calls_per_day: null,
   max_whatsapp_messages_per_day: 5,
 };
 
@@ -4673,7 +4674,9 @@ adminLifecycleRouter.post("/signup-share", async (req: Request, res: Response) =
   const intro = parsed.data.message || copy.defaultIntro;
   const buildBody = (setupUrl: string) => `${intro}\n\n${copy.startHere}: ${setupUrl}`;
   const buildSetupUrl = (prefill: SignupInvitePrefill) => buildSignupInviteUrl(baseUrl, language, { ...prefill, setupFor });
-  const sharedBy = req.user?.email ?? req.user?.id ?? null;
+  const sharedBy = typeof req.user?.email === "string"
+    ? req.user.email
+    : typeof req.user?.id === "string" ? req.user.id : null;
   const rows: Array<typeof communicationsLog.$inferInsert> = [];
 
   for (const emailRecipient of emailRecipients) {
@@ -4856,7 +4859,7 @@ adminLifecycleRouter.patch("/admin-users/:userId/role", async (req: Request, res
   const [existing] = await db
     .select({ id: profiles.id, email: profiles.email, role: profiles.role })
     .from(profiles)
-    .where(eq(profiles.id, req.params.userId))
+    .where(eq(profiles.id, Array.isArray(req.params.userId) ? req.params.userId[0] ?? "" : req.params.userId ?? ""))
     .limit(1);
 
   if (!existing) return res.status(404).json({ error: "User not found" });

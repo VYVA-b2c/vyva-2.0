@@ -3,8 +3,8 @@
 ## Who and what
 
 **Karim**, founder of Moka Digiteck SL (Tarifa, Andalucía). Working solo with
-AI assistants — no separate development team. Replit is the backend and
-deployment environment.
+AI assistants — no separate development team. Supabase is the database and
+Vercel is the deployment environment. Replit is out.
 
 **VYVA** is a voice-first AI companion for seniors 65+. Deployments in
 progress: Cruz Roja Alemana / DRK (Germany), Diputación de Zamora (Spain),
@@ -25,37 +25,45 @@ are cheap right now — take advantage while it lasts.
 
 ## Stack and environment
 
-Replit · Express · Drizzle ORM · PostgreSQL · React · TypeScript/Vite ·
-ElevenLabs (TTS) · OpenAI · Mem0
+Supabase Postgres · Express · Drizzle ORM · React · TypeScript/Vite ·
+ElevenLabs (TTS) · OpenAI · Mem0 · Vercel (deployment)
 
 **Repo:** `VYVA-b2c/vyva-2.0` on GitHub.
 
-**Database:** Replit-hosted Postgres. Development and Production both exist.
+**Database:** Supabase, project `vyva-b2c-v2` (`atrcywgzhbylcwxzgskt`),
+eu-west-1. Development and Production both exist.
 **Development only.** Production is never touched directly.
 
-### Environment gotcha — read this before debugging any DB failure
+`auth.users` is **empty** — Supabase Auth is not in use on the B2C side.
+Authentication runs on `public.users` and `public.profiles`, both TEXT.
+`auth.uid()` returns NULL in this database, so any RLS policy written against
+it denies every request.
 
-`.env` contains a stale `helium` placeholder for `DATABASE_URL`, and tests
-use an unreachable `127.0.0.1:1` placeholder. Real credentials are injected
-by Replit at runtime, inside the Replit workspace only.
+RLS is enabled on application tables and carries **zero policies** by design:
+migration `0120_backend_only_rls_cleanup` dropped every policy in `public`
+deliberately, so the anon and authenticated Supabase roles cannot read
+application data directly. Authorisation lives in Express. Do not add policies.
 
-Consequence: **anything requiring a live database connection must run from
-the Replit Shell tab**, not from an external agent shell. This has caused
-repeated false conclusions — migrations reported as "not applied" when they
-were, content reported as missing when it existed. If a DB operation fails
-with `ENOTFOUND helium` or a connection error to `127.0.0.1:1`, the
-environment is wrong, not the code.
+### Where the database connection comes from
 
-The Supabase project named "VYVA" holds no `cc_*` tables — Cognitive Compass
-data lives only in Replit Postgres.
+Production runs on Vercel. `DATABASE_URL` is a Vercel environment variable
+holding the Supabase connection string. `server/db.ts` also accepts
+`POSTGRES_URL`, `POSTGRES_PRISMA_URL` and `POSTGRES_URL_NON_POOLING` — the Vercel
+Postgres integration names — in that order.
 
-**The `cc_item_bank` content was loaded into Production, not Development.**
-Production holds 935 rows (per language: 120 stories, 60 similarities,
-3 phonemic, 4 semantic fluency). Development started with only duplicated
-fluency seeds. `scripts/copy-cc-item-bank-prod-to-dev.mjs` is the one
-sanctioned Production read: it reads Production read-only (`PROD_DATABASE_URL`
-Secret), writes only Development, dedupes fluency, and relabels uploaded rows
-to `ai_generated` / unreviewed. Dry run by default; `--apply` commits.
+For any shell work, including an agent shell: copy `.env.example` to `.env` and
+set `DATABASE_URL` to the Supabase pooler URL. `server/db.ts` says exactly this
+in its own startup error. Once that file exists, migrations and content
+checks can be verified from any shell.
+
+Replit is out. Two dead leftovers from it are still in the tree and should be
+ignored rather than followed: the `.replit` file, and the hostname `helium`,
+which still has explicit handling in `server/routes/auth.ts:403` and two test
+files. An `ENOTFOUND helium` error means `DATABASE_URL` is unset or stale —
+create or fix `.env`. It does not mean the shell is the wrong one.
+
+Never paste a connection string or service-role key into a chat window, a
+commit, or an issue.
 
 ### Known pre-existing test failures — not yours, don't chase them
 
@@ -136,7 +144,7 @@ the admin "Skip admin review" checkbox, which defaults to on and stamps rows
 `source = 'human_written'`. Production still carries that false label; the
 Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
 (still active so the runner works). Export for review with
-`node scripts/export-cc-content-audit.mjs en` (Replit Shell, Development).
+`node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
 
 ### Key tables
 
@@ -149,7 +157,8 @@ Deliberate architectural split — don't "fix" it without asking.
 
 ### Where the code lives
 
-- Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`
+- Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
+  `0105` (scoring_config alignment). Series currently ends at `0121` (CC user IDs).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -164,16 +173,17 @@ Deliberate architectural split — don't "fix" it without asking.
 
 ## Open issues — ranked
 
-**1. Unapplied migrations, including the entire game layer.**
-`0027_cognitive_session_index` is not recorded as applied. That table is what
-all 13 games write to for the Cognitive Pattern Engine. Also unrecorded:
-`0011_spatial_navigator`, `0012_dual_task_walk`, `0013_face_name_match`,
-`0014_category_sort`, `0015_number_trails`, `0040_remember_later`,
-`0042_scent_memory`, `0043_listen_closely`, `0044_breath_garden`.
+**1. Resolved — the game layer exists; the tracking table under-reports.**
+Verified 29 Nov 2026 against `vyva-b2c-v2`. All ten tables previously listed as
+possibly unapplied are physically present, `cognitive_session_index` included.
+Verify object existence directly; do not trust `db-sync.mjs` output.
 
-Verify from inside Replit whether these tables physically exist despite not
-being tracked — the tracking table has proven unreliable. If they don't
-exist, the games are writing into nothing.
+The remaining UUID mismatch is limited to 24 per-game `*_sessions` and
+`*_user_state` tables scheduled for phase 1 removal. The three surviving
+assessment tables — `cc_program_enrollments`, `cc_sessions` and
+`cc_user_consents` — were converted to `user_id text references
+profiles(id)` in migration `0121_cc_user_id_canonical`. The five
+`cognitive_*` tables are also deferred to phase 1.
 
 **2. Scoring — moved into one module (`cc_scoring_v2`), gaps remain.**
 Orientation, similarities, clock, fluency, digit span and questionnaires are now
@@ -234,14 +244,16 @@ dictation plumbing.
 
 ## Hard rules
 
-**UID discipline — non-negotiable.** A real bug was caught this way (Scent
-Memory, migration 0042, TEXT where UUID was required).
+**UID discipline — non-negotiable.**
 
-- Every `user_id` is `UUID REFERENCES auth.users(id) ON DELETE CASCADE`
-- Every RLS policy uses `auth.uid() = user_id` — never `auth.uid()::text`
-- Never reference `profiles.id` as a foreign key. Known drift: `profiles.id`
-  is TEXT while `auth.users.id` is UUID
-- Run a UID audit before any merge touching a table with a `user_id`
+- The canonical user identity is `public.profiles(id)` (TEXT). Every login path resolves to it.
+- New tables: `user_id text not null references public.profiles(id) on delete cascade`.
+- Never reference `auth.users(id)` in Replit Postgres. The `auth` schema is Supabase-only and is not
+  guaranteed to exist here. Tables still on the old rule: 0070, 0071, 0075 (pending review).
+- Never mix UUID and TEXT user ids in one join; cast explicitly (`user_id::text`) where a legacy UUID
+  column has to meet `profiles.id`.
+- Access control lives in Express (`requireUser` + domain access checks), not in RLS, for this database.
+- Run a UID audit before any merge touching a table with a `user_id`.
 
 **Migrations.** Additive only. Never edit an applied migration — write a new
 one. Development first, always. Never run against Production. Note that

@@ -1,3 +1,6 @@
+import {parseDays} from "../../shared/dayOfWeek.js";
+import { isInQuietHours, widerQuietHours } from "../../shared/contactPolicy.js";
+import { getContactPolicyForUser } from "../lib/contactPolicyStore.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq } from "drizzle-orm";
@@ -38,7 +41,7 @@ const scheduleBodySchema = z.object({
   status: statusSchema.optional(),
   frequency_type: frequencyTypeSchema.optional(),
   frequency_value: z.record(z.unknown()).optional().default({}),
-  days_of_week: z.array(z.string()).optional().default([]),
+  days_of_week: z.array(z.string()).optional(),
   times_of_day: z.array(z.string()).optional().default([]),
   timezone: z.string().trim().min(1).max(100).optional().default("Europe/Madrid"),
   preferred_language: z.string().trim().min(2).max(12).optional().default("es"),
@@ -88,12 +91,7 @@ function normalizeTimes(values: string[]): string[] {
   return Array.from(new Set(result)).sort();
 }
 
-function normalizeDays(values: string[]): string[] {
-  const result = values
-    .map((value) => value.trim().slice(0, 3).toUpperCase())
-    .filter((value): value is typeof DAYS[number] => DAYS.includes(value as typeof DAYS[number]));
-  return Array.from(new Set(result));
-}
+function normalizeDays(values:string[]):string[]{return parseDays(values).days;}
 
 function minutes(value: string): number {
   const [hour, minute] = value.split(":").map(Number);
@@ -160,15 +158,6 @@ function zonedDateTimeToUtc(local: ZoneDateParts, hour: number, minute: number, 
   return new Date(guess.getTime() - offset);
 }
 
-function timeInQuietHours(time: string, quietStart: string, quietEnd: string): boolean {
-  const t = minutes(time);
-  const start = minutes(quietStart);
-  const end = minutes(quietEnd);
-  if (start === end) return false;
-  if (start < end) return t >= start && t < end;
-  return t >= start || t < end;
-}
-
 function isUrgent(value: unknown): boolean {
   return Boolean(value && typeof value === "object" && (value as Record<string, unknown>).urgent === true);
 }
@@ -177,7 +166,7 @@ function dayKeyFromLocalParts(local: ZoneDateParts): typeof DAYS[number] {
   return DAYS[(new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay() + 6) % 7];
 }
 
-function computeNextRunAt(input: {
+export function computeNextRunAt(input: {
   status: string;
   is_paused?: boolean;
   pause_until?: Date | null;
@@ -190,7 +179,9 @@ function computeNextRunAt(input: {
   if (input.is_paused) return null;
   if (input.pause_until && input.pause_until.getTime() > Date.now()) return null;
   const times = input.times_of_day.length ? input.times_of_day : ["10:00"];
-  const allowedDays = input.frequency_type === "WEEKLY" || input.frequency_type === "CUSTOM"
+  const restrictedDaily = input.frequency_type === "DAILY" && input.days_of_week.length > 0 && normalizeDays(input.days_of_week).length < 7;
+  if(restrictedDaily) console.warn("[schedule] DAILY with restricted days treated as CUSTOM");
+  const allowedDays = restrictedDaily || input.frequency_type === "WEEKLY" || input.frequency_type === "CUSTOM"
     ? new Set(normalizeDays(input.days_of_week))
     : null;
   const now = new Date();
@@ -316,8 +307,9 @@ async function createDefaultSchedules(userId: string) {
   const existingKeys = new Set(existing.filter((row) => row.status !== "CANCELLED").map((row) => `${row.interaction_type}:${row.source_ref_id ?? ""}`));
   const language = normalizeAppLanguage(profile?.language_preference ?? profile?.language, "es");
   const timezone = profile?.timezone || "Europe/Madrid";
-  const quietStart = "21:00";
-  const quietEnd = "08:00";
+  const { policy } = await getContactPolicyForUser(userId);
+  const quietStart = policy.quietHoursStart;
+  const quietEnd = policy.quietHoursEnd;
   const toCreate: Array<typeof scheduledInteractions.$inferInsert> = [];
 
   if (!existingKeys.has("CHECK_IN:")) {
@@ -400,15 +392,18 @@ async function syncMedicationTimes(schedule: typeof scheduledInteractions.$infer
     .where(and(eq(userMedications.id, schedule.source_ref_id), eq(userMedications.user_id, schedule.user_id)));
 }
 
-function buildSchedulePatch(data: z.infer<typeof scheduleBodySchema>, existing?: typeof scheduledInteractions.$inferSelect) {
+async function buildSchedulePatch(userId: string, data: Partial<z.infer<typeof scheduleBodySchema>>, existing?: typeof scheduledInteractions.$inferSelect) {
   const times = data.times_of_day !== undefined ? normalizeTimes(data.times_of_day) : existing?.times_of_day ?? [];
   if (data.times_of_day !== undefined && data.times_of_day.length > 0 && times.length === 0) {
     throw new Error("Usa horarios como 09:00 o 18:30.");
   }
-  const quietStart = normalizeTime(data.quiet_hours_start ?? existing?.quiet_hours_start ?? "21:00") ?? "21:00";
-  const quietEnd = normalizeTime(data.quiet_hours_end ?? existing?.quiet_hours_end ?? "08:00") ?? "08:00";
+  const { policy } = await getContactPolicyForUser(userId);
+  const requestedStart = normalizeTime(data.quiet_hours_start ?? existing?.quiet_hours_start ?? policy.quietHoursStart);
+  const requestedEnd = normalizeTime(data.quiet_hours_end ?? existing?.quiet_hours_end ?? policy.quietHoursEnd);
+  if (!requestedStart || !requestedEnd) throw new Error("Usa horarios como 09:00 o 18:30.");
+  const {quietHoursStart:quietStart,quietHoursEnd:quietEnd} = widerQuietHours(policy,requestedStart,requestedEnd);
   const urgent = isUrgent(data.frequency_value ?? existing?.frequency_value);
-  const quietConflict = !urgent && times.some((time) => timeInQuietHours(time, quietStart, quietEnd));
+  const quietConflict = !urgent && times.some((time) => isInQuietHours(time, {quietHoursStart:quietStart,quietHoursEnd:quietEnd}));
   if (quietConflict) {
     throw new Error("Ese horario cae dentro de las horas de descanso. Elige otra hora o cambia las horas tranquilas.");
   }
@@ -419,6 +414,7 @@ function buildSchedulePatch(data: z.infer<typeof scheduleBodySchema>, existing?:
   const isPaused = status === "PAUSED" || Boolean(pauseUntil && pauseUntil.getTime() > Date.now()) || (data.status === undefined && existing?.is_paused === true);
   const frequencyType = data.frequency_type ?? existing?.frequency_type ?? "DAILY";
   const days = data.days_of_week !== undefined ? normalizeDays(data.days_of_week) : existing?.days_of_week ?? [];
+  if ((data.days_of_week !== undefined && data.days_of_week.length > 0 && !days.length) || (["WEEKLY","CUSTOM"].includes(frequencyType) && !days.length)) throw new Error(`No entendí los días: ${parseDays(data.days_of_week ?? []).unknown.join(", ")}. Usa, por ejemplo, lunes, miércoles y viernes.`);
   const nextRunAt = computeNextRunAt({
     status,
     is_paused: isPaused,
@@ -446,7 +442,7 @@ function buildSchedulePatch(data: z.infer<typeof scheduleBodySchema>, existing?:
 async function requireSchedule(req: Request, res: Response) {
   const [schedule] = await db.select()
     .from(scheduledInteractions)
-    .where(eq(scheduledInteractions.id, req.params.scheduleId))
+    .where(eq(scheduledInteractions.id, String(req.params.scheduleId)))
     .limit(1);
   if (!schedule) {
     res.status(404).json({ error: "No encontramos ese horario." });
@@ -461,7 +457,7 @@ async function requireSchedule(req: Request, res: Response) {
 }
 
 router.get("/users/:userId/schedules", requireUser, async (req: Request, res: Response) => {
-  const targetUserId = await resolveTargetUserId(req, req.params.userId);
+  const targetUserId = await resolveTargetUserId(req, String(req.params.userId));
   if (!targetUserId) return res.status(401).json({ error: "Inicia sesion para ver tus horarios." });
   const access = await resolveAccess(req, targetUserId);
   if (!access.canView) return res.status(403).json({ error: "No tienes permiso para ver estos horarios." });
@@ -475,7 +471,7 @@ router.get("/users/:userId/schedules", requireUser, async (req: Request, res: Re
 });
 
 router.post("/users/:userId/schedules", requireUser, async (req: Request, res: Response) => {
-  const targetUserId = await resolveTargetUserId(req, req.params.userId);
+  const targetUserId = await resolveTargetUserId(req, String(req.params.userId));
   if (!targetUserId) return res.status(401).json({ error: "Inicia sesion para crear horarios." });
   const access = await resolveAccess(req, targetUserId);
   if (!access.canView || !(await canCreateForTarget(access))) {
@@ -488,7 +484,7 @@ router.post("/users/:userId/schedules", requireUser, async (req: Request, res: R
   }
 
   try {
-    const patch = buildSchedulePatch(parsed.data);
+    const patch = await buildSchedulePatch(targetUserId, parsed.data);
     const [schedule] = await db.insert(scheduledInteractions)
       .values({
         ...patch,
@@ -519,7 +515,7 @@ router.patch("/schedules/:scheduleId", requireUser, async (req: Request, res: Re
   if (!parsed.success) return res.status(400).json({ error: "Revisa los datos del horario." });
 
   try {
-    const patch = buildSchedulePatch(parsed.data, schedule);
+    const patch = await buildSchedulePatch(schedule.user_id, parsed.data, schedule);
     const [updated] = await db.update(scheduledInteractions)
       .set({ ...patch, updated_by: req.user!.id })
       .where(eq(scheduledInteractions.id, schedule.id))
@@ -580,6 +576,7 @@ router.post("/schedules/:scheduleId/resume", requireUser, async (req: Request, r
   if (!canEditSchedule(access, schedule)) {
     return res.status(403).json({ error: "Necesitas permiso de la persona para reactivar este horario." });
   }
+
   const nextRunAt = computeNextRunAt({
     status: "ACTIVE",
     is_paused: false,
@@ -606,7 +603,7 @@ router.post("/schedules/:scheduleId/resume", requireUser, async (req: Request, r
 });
 
 router.get("/users/:userId/interaction-logs", requireUser, async (req: Request, res: Response) => {
-  const targetUserId = await resolveTargetUserId(req, req.params.userId);
+  const targetUserId = await resolveTargetUserId(req, String(req.params.userId));
   if (!targetUserId) return res.status(401).json({ error: "Inicia sesion para ver el historial." });
   const access = await resolveAccess(req, targetUserId);
   if (!access.canView) return res.status(403).json({ error: "No tienes permiso para ver este historial." });
@@ -619,7 +616,7 @@ router.get("/users/:userId/interaction-logs", requireUser, async (req: Request, 
 });
 
 router.get("/users/:userId/consent-audit-logs", requireUser, async (req: Request, res: Response) => {
-  const targetUserId = await resolveTargetUserId(req, req.params.userId);
+  const targetUserId = await resolveTargetUserId(req, String(req.params.userId));
   if (!targetUserId) return res.status(401).json({ error: "Inicia sesion para ver cambios de permisos." });
   const access = await resolveAccess(req, targetUserId);
   if (!access.canView) return res.status(403).json({ error: "No tienes permiso para ver estos cambios." });

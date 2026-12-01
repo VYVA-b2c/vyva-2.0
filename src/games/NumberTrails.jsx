@@ -11,6 +11,7 @@ import {
   getBrainCoachSupportiveProgressCopy,
 } from "./shared/brainCoachProgression";
 import { normalizeGameLanguage } from "./shared/language";
+import { trace } from "./shared/engineSession";
 
 const BRAND = {
   purple: "#6B21A8",
@@ -446,6 +447,7 @@ function TrailCanvas({
           <button
             key={node.label}
             type="button"
+            data-testid={`node-trail-${node.label}`}
             disabled={!onNodeTap}
             onClick={() => onNodeTap?.(node)}
             aria-pressed={completed}
@@ -500,9 +502,11 @@ function TrailCanvas({
 export default function NumberTrails({
   userId,
   onExit,
+  engineStep = null,
+  onEngineTrace = null,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
 }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
@@ -570,6 +574,10 @@ export default function NumberTrails({
   const idleTimerRef = useRef(null);
   const timeoutsRef = useRef([]);
   const sessionSavedRef = useRef(false);
+  // Every tap the member made, as an index into the served nodes, in order and
+  // including the ones the board rejected. The engine scorer needs the wrong
+  // ones: a trace of only the accepted taps is a flawless run by omission.
+  const tapIndicesRef = useRef([]);
   const finalizingRef = useRef(false);
   const errorsRef = useRef(0);
   const latestRef = useRef({
@@ -640,6 +648,7 @@ export default function NumberTrails({
     setDrawnLines([]);
     setErrors(0);
     errorsRef.current = 0;
+    tapIndicesRef.current = [];
     setElapsedMs(0);
     setGamePhase("waiting");
     setFlashLabel(null);
@@ -681,6 +690,25 @@ export default function NumberTrails({
 
   const loadConfig = useCallback(async (state) => {
     if (!userId) return withFallbackTier(state?.current_tier, gameLanguage);
+
+    // Engine path. The runner owns the session and hands this component the
+    // one step it can render; the engine chose the level and the content item,
+    // so there is nothing here to select. The legacy path below is untouched
+    // and stays until 1c.
+    if (engineStep) {
+      if (!engineStep.content) throw new Error("The engine returned no content for this step.");
+      // Shaped like a legacy config row so normalizeConfig and everything
+      // downstream of it works unchanged.
+      return normalizeConfig({
+        id: engineStep.content.id,
+        nodes: engineStep.content.payload?.nodes ?? [],
+        trail_type: engineStep.params?.trail_type ?? "numeric",
+        par_time_seconds: engineStep.params?.par_time_seconds ?? 30,
+        difficulty_tier: engineStep.level,
+        language: engineStep.content.language ?? gameLanguage,
+        is_active: true,
+      });
+    }
 
     const tier = Number(state?.current_tier ?? 1);
     const start = startOfLocalDay();
@@ -756,7 +784,7 @@ export default function NumberTrails({
     }
 
     return withFallbackTier(tier, gameLanguage);
-  }, [gameLanguage, userId]);
+  }, [engineStep, gameLanguage, userId]);
 
   const loadGame = useCallback(async (overrideState = null) => {
     resetRoundState();
@@ -789,6 +817,21 @@ export default function NumberTrails({
   const saveSession = useCallback(async (result) => {
     if (!userId || !config || sessionSavedRef.current) return null;
     sessionSavedRef.current = true;
+
+    // Engine path: send the TRACE, never a verdict. The server scores it
+    // against the content item it served and ignores anything
+    // accuracy-shaped in the body, so there is no point sending one.
+    if (engineStep) {
+      // Every tap as played, wrong ones included. The server derives how far
+      // the member got and how many slips it cost from this one array, against
+      // the content item it served — nothing accuracy-shaped is sent, because
+      // a verdict from the client is the hole the engine exists to close.
+      await onEngineTrace?.({
+        ...trace.numberTrails(tapIndicesRef.current, result.completion_time_ms ?? undefined),
+        abandoned: Boolean(result.abandoned),
+      });
+      return null;
+    }
 
     const payload = {
       user_id: userId,
@@ -843,7 +886,7 @@ export default function NumberTrails({
     });
 
     return saved.error ? null : savedSession;
-  }, [config, gameLanguage, nodes.length, userId]);
+  }, [config, engineStep, gameLanguage, nodes.length, onEngineTrace, userId]);
 
   const updateUserState = useCallback(async (result) => {
     if (!userId || result.abandoned) return userState;
@@ -1078,6 +1121,7 @@ export default function NumberTrails({
     setDrawnLines([]);
     setErrors(0);
     errorsRef.current = 0;
+    tapIndicesRef.current = [];
     setElapsedMs(0);
     setGamePhase("waiting");
     setFlashLabel(null);
@@ -1130,6 +1174,10 @@ export default function NumberTrails({
     resetIdleTimer();
     if (!startTimeRef.current) startTimer();
     setGamePhase("playing");
+
+    // Record the tap before judging it. The engine scores the sequence of
+    // positions, so a tap the board turns down still has to appear in it.
+    tapIndicesRef.current.push(nodes.findIndex((candidate) => candidate.label === node.label));
 
     if (node.label !== expectedNode.label) {
       errorsRef.current += 1;
@@ -1251,6 +1299,7 @@ export default function NumberTrails({
 
             <button
               type="button"
+              data-testid="button-trail-start"
               onClick={handleStartTrail}
               className="mt-6 flex min-h-[72px] w-full items-center justify-center gap-3 rounded-full px-6 text-[24px] font-extrabold text-white shadow-vyva-hero active:scale-[0.99]"
               style={{ background: BRAND.purple }}

@@ -96,6 +96,7 @@ const MemoryGameRunner = lazy(() => import("./games/memory/MemoryGameRunner"));
 const DualTaskWalk = lazy(() => import("./games/DualTaskWalk"));
 const CategorySort = lazy(() => import("./games/CategorySort"));
 const NumberTrails = lazy(() => import("./games/NumberTrails"));
+const BrainCoachProgramRunner = lazy(() => import("./games/shared/BrainCoachProgramRunner"));
 const RememberLater = lazy(() => import("./games/RememberLater"));
 const CuriousMinds = lazy(() => import("./games/CuriousMinds"));
 const ScentMemory = lazy(() => import("./games/ScentMemory"));
@@ -381,6 +382,28 @@ function SectionRouter() {
         {t("onboarding.sectionFallback.back")}
       </button>
     </div>
+  );
+}
+
+/**
+ * The engine path. A program is a sequence of slots the server fills, so the
+ * session is owned here rather than by any one activity: the runner mounts
+ * whichever component can render the step it is handed. The per-activity
+ * routes below are the legacy path and stay untouched until 1c.
+ */
+function BrainCoachProgramRoute() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { programKey } = useParams<{ programKey: string }>();
+
+  if (!programKey) return <Navigate to="/mind-memory" replace />;
+
+  return (
+    <BrainCoachProgramRunner
+      programKey={programKey}
+      userId={user?.id ?? ""}
+      onExit={() => navigate("/mind-memory")}
+    />
   );
 }
 
@@ -1486,6 +1509,7 @@ const App = () => (
                   <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
                   <Route path="/brain-coach/think" element={<AppShell><ExecutiveFunctionPage /></AppShell>} />
                   <Route path="/brain-coach/calm" element={<AppShell><SensesPage /></AppShell>} />
+                  <Route path="/brain-coach/program/:programKey" element={<AppShell><BrainCoachProgramRoute /></AppShell>} />
                   <Route path="/brain-coach/activity/:activityId" element={<BrainCoachActivityRoute />} />
                   <Route path="/mind-memory/cognitive-assessment" element={<AppShell><CognitiveAssessmentHubPage /></AppShell>} />
                   <Route path="/mind-memory/cognitive-assessment/start" element={<AppShell><CognitiveAssessmentRunnerPage /></AppShell>} />
