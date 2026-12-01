@@ -104,7 +104,7 @@ const FACE_PERSONAS = [
 const faceStep = {
   step_index: 0, activity_key: "face_name_match", area: "memory", level: 1,
   completed: false,
-  params: { face_count: { min: 4, max: 4 }, recall_modes: ["name_to_face"], study_seconds: 2 },
+  params: { face_count: { min: 4, max: 4 }, recall_modes: ["name_to_face"], study_seconds: 30 },
   content: {
     id: "55555555-5555-4555-8555-555555555555", content_version: "import-2026-11-29",
     language: "es",
@@ -280,6 +280,24 @@ test("the face slot renders served assets and reports picks, not a verdict", asy
   for (const key of Object.keys(body)) {
     expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|correct|n2f|f2n/i);
   }
+});
+
+test("the face slot studies for the served duration, not the flat default", async ({ page }) => {
+  test.setTimeout(90_000);
+  await mockEngine(page, faceStep);
+
+  await page.goto(RUNNER);
+  await page.getByTestId("button-face-name-start").click();
+
+  // The engine sets study time per level — 45 seconds at level 1 — while the
+  // legacy helper is a flat 10. Cutting it is not cosmetic: less study means
+  // worse recall, and recall accuracy is what moves the member's level. This
+  // step serves 30, so after 14 seconds the member must still be studying.
+  const recall = page.getByTestId("button-face-name-recall");
+  await recall.waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(14_000);
+  await expect(recall).toBeVisible();
+  await expect(page.getByTestId(/^option-face-name-/).first()).toHaveCount(0);
 });
 
 test("an unwired slot says so rather than rendering empty content", async ({ page }) => {
