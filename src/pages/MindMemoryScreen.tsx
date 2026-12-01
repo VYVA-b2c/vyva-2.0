@@ -34,6 +34,7 @@ export default function MindMemoryScreen() {
     enrollment: {
       id: string;
       program_key: string;
+      program_version: string;
       name: string;
       sessions_completed: number;
       sessions_week: number;
