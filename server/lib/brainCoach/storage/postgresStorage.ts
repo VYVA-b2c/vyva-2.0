@@ -157,8 +157,8 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       values ($1,$2,$3,$4,$5,'program',$6,$7,jsonb_build_object('program_key',$8::text,'program_version',$9::text))
       on conflict (profile_id,client_result_id) where client_result_id is not null do nothing
       returning *
-    `, [input.profile.profileId, input.memberProgramId, input.mode,
-      input.program.version, input.mode, input.mode === "voice" ? "phone" : "in_app",
+    `, [input.profile.profileId, input.memberProgramId, input.program.version, input.mode,
+      input.mode === "voice" ? "phone" : "in_app",
       input.profile.language, input.clientResultId, input.program.key, input.program.version]);
     if (result.rows[0]) return session({ ...result.rows[0], program_key: input.program.key, program_version: input.program.version });
     const existing = await this.getSessionByClientResult(input.profile.profileId, input.clientResultId);
