@@ -16,6 +16,7 @@ export interface ProgramDefinition {
   minutes: number;
   signatureActivityKey: string;
   needsScreen: boolean;
+  supportedModes: readonly SessionMode[];
 }
 
 export interface MemberContext {
