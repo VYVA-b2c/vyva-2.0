@@ -141,26 +141,33 @@ function setup(): InMemoryBrainCoachStorage {
 }
 
 describe("Brain Coach engine core", () => {
-  it("resolves the member's area level and selects content inside its bounds", async () => {
+  it("uses the first fixed slot and selects Face-Name content inside its bounds", async () => {
     const storage = setup();
     storage.setLevel(member.profileId, "memory", 2);
     const filler = new SlotFiller(storage, () => 0);
     const plan = await filler.nextStep(member, memoryProgram, 0, []);
     expect(plan.level).toBe(2);
-    expect(plan.activity.key).toBe("remember_later");
-    const payloadCount = (plan.contentItem.payload.filler_stream as unknown[]).length;
-    const range = plan.params.filler_item_count as { min: number; max: number };
+    expect(plan.activity.key).toBe("face_name_match");
+    const payloadCount = ((plan.contentItem?.payload.persona_ids ?? []) as unknown[]).length;
+    const range = plan.params.face_count as { min: number; max: number };
     expect(payloadCount).toBeGreaterThanOrEqual(range.min);
     expect(payloadCount).toBeLessThanOrEqual(range.max);
   });
 
-  it("never serves face_name_match twice in Memory and Focus", async () => {
+  it("rejects a session mode the program does not support", async () => {
     const storage = setup();
     const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
-    const start = await runner.startSession(member, memoryProgram, "screen", "duplicate-check");
+    await expect(runner.startSession(member, memoryProgram, "voice", "voice-disabled"))
+      .rejects.toThrow("does not support voice mode");
+  });
+
+  it("runs the two Memory and Focus v1 slots in the defined order", async () => {
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    const start = await runner.startSession(member, memoryProgram, "screen", "ordered-slots");
     const seen: string[] = [];
     let current = start.currentStep!;
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < 2; index += 1) {
       seen.push(current.step.activityKey);
       const recorded = await runner.recordStep(
         start.session.id, index,
@@ -168,9 +175,8 @@ describe("Brain Coach engine core", () => {
       );
       if (recorded.nextStep) current = recorded.nextStep;
     }
-    expect(seen).toHaveLength(3);
-    expect(new Set(seen).size).toBe(3);
-    expect(seen.filter((key) => key === "face_name_match")).toHaveLength(1);
+    expect(seen).toEqual(["face_name_match", "number_trails"]);
+    expect(new Set(seen).size).toBe(2);
   });
 
   it("does not repeat content before exhausting each activity and level pool", async () => {
@@ -358,10 +364,14 @@ describe("Brain Coach engine core", () => {
 
   it("serves no assets for a payload that references none", async () => {
     const storage = setup();
-    storage.setLevel(member.profileId, "memory", 2);
-    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
-    const start = await runner.startSession(member, memoryProgram, "screen", "assets-empty");
-    // remember_later carries its whole round in the payload.
+    const program: ProgramDefinition = {
+      ...memoryProgram,
+      key: "remember-later-only",
+      slots: [{ kind: "activity", activityKey: "remember_later" }],
+    };
+    storage.setMemberProgram(member.profileId, program.key);
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [program]);
+    const start = await runner.startSession(member, program, "screen", "assets-empty");
     expect(start.currentStep!.step.activityKey).toBe("remember_later");
     expect(start.currentStep!.assets).toEqual([]);
   });

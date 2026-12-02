@@ -12,8 +12,8 @@ import {
  * Owns one engine session for one program.
  *
  * This is the piece that cannot live in a game component. A program is a
- * sequence of slots — Memory and Focus is `area:memory`, `area:focus`,
- * `face_name_match` — and the server decides which activity fills each one, so
+ * sequence of slots — Memory and Focus v1 is `face_name_match`, then
+ * `number_trails` — and the server decides which activity fills each slot, so
  * the first step of a session is whatever the slot filler picked and not
  * whichever activity the member tapped to get here. `SessionRunner` also
  * refuses to complete a session until every slot is recorded, and the leveller

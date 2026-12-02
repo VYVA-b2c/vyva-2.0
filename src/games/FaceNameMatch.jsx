@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { gameData } from "./shared/gameDataApi";
+import { trace } from "./shared/engineSession";
 import { useLanguage } from "../i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import FaceAvatar from "./FaceAvatar";
@@ -437,7 +438,7 @@ function pct(value) {
   return `${Math.round(value)}%`;
 }
 
-export default function FaceNameMatch({ userId, onExit }) {
+export default function FaceNameMatch({ userId, onExit, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const faceLanguage = normalizeFaceLanguage(language);
   const text = useMemo(() => ({
@@ -491,6 +492,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   const [recallLog, setRecallLog] = useState([]);
   const [feedback, setFeedback] = useState(null);
   const [sessionResult, setSessionResult] = useState(null);
+  const engineMode = Boolean(engineStep && typeof onEngineTrace === "function");
 
   const studyTimerRef = useRef(null);
   const feedbackTimerRef = useRef(null);
@@ -500,14 +502,16 @@ export default function FaceNameMatch({ userId, onExit }) {
   const practiceStateRef = useRef(null);
 
   const recallModes = useMemo(() => {
+    if (engineMode) return ["name_to_face"];
     const modes = asArray(selectedSet?.recall_modes);
     return modes.length ? modes : getFaceNameRecallModes(Number(selectedSet?.difficulty_tier ?? 1));
-  }, [selectedSet]);
+  }, [engineMode, selectedSet]);
 
   const currentMode = recallModes[recallModeIndex] ?? "name_to_face";
   const currentPersona = recallQueue[recallIndex] ?? null;
   const currentTier = Number(selectedSet?.difficulty_tier ?? userState?.current_tier ?? 1);
   const faceCount = Number(selectedSet?.face_count ?? personas.length);
+  const displayLanguage = engineMode ? (selectedSet?.language ?? language) : language;
   const totalQuestions = recallModes.length * Math.max(1, faceCount);
   const questionNumber = recallModeIndex * Math.max(1, faceCount) + recallIndex + 1;
 
@@ -618,6 +622,48 @@ export default function FaceNameMatch({ userId, onExit }) {
     };
   }, [faceLanguage]);
 
+  const loadEngineSet = useCallback(() => {
+    const content = engineStep?.content;
+    const personaIds = Array.isArray(content?.payload?.persona_ids)
+      ? content.payload.persona_ids.filter((id) => typeof id === "string")
+      : [];
+    const assetsById = new Map((engineStep?.assets ?? []).map((asset) => [asset.id, asset]));
+    const selectedPersonas = personaIds.map((id) => {
+      const asset = assetsById.get(id);
+      if (!asset || asset.kind !== "persona") return null;
+      const attributes = asset.attributes ?? {};
+      const labels = asset.labels ?? {};
+      return {
+        id,
+        avatar_config: attributes.avatar_config ?? {},
+        name_es: labels.name_es ?? "",
+        name_de: labels.name_de ?? "",
+        name_en: labels.name_en ?? "",
+      };
+    }).filter(Boolean);
+
+    if (!content || personaIds.length === 0 || selectedPersonas.length !== personaIds.length) {
+      throw new Error("The engine did not provide all face and name assets for this activity.");
+    }
+
+    const studySeconds = Number(engineStep.params?.study_seconds);
+    return {
+      selectedSet: {
+        id: content.id,
+        persona_ids: personaIds,
+        face_count: personaIds.length,
+        difficulty_tier: engineStep.level,
+        recall_modes: ["name_to_face"],
+        study_seconds: Number.isFinite(studySeconds) && studySeconds > 0 ? studySeconds : getFaceNameStudySeconds(),
+        language: normalizeFaceLanguage(content.language ?? faceLanguage),
+        is_active: true,
+      },
+      selectedPersonas,
+      distractorPersonas: [],
+      note: "",
+    };
+  }, [engineStep, faceLanguage]);
+
   const loadGame = useCallback(async (skipIntro = false) => {
     const freshRound = (data) => {
       const selected = selectFreshFaceNameGroup(
@@ -647,17 +693,23 @@ export default function FaceNameMatch({ userId, onExit }) {
     startedAtRef.current = Date.now();
 
     try {
-      const state = await loadUserState();
-      const data = freshRound(await loadSet(state));
+      const state = engineMode
+        ? { current_tier: engineStep.level }
+        : await loadUserState();
+      const data = freshRound(engineMode ? loadEngineSet() : await loadSet(state));
       setUserState(state);
       setSelectedSet(data.selectedSet);
       setPersonas(data.selectedPersonas);
       setDistractors(data.distractorPersonas);
       setLoadNote(data.note === "practice" ? text.practiceNote : "");
-      setStudyCountdown(getFaceNameStudySeconds());
+      setStudyCountdown(Number(data.selectedSet.study_seconds ?? getFaceNameStudySeconds()));
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
     } catch {
+      if (engineMode) {
+        setScreen("engine_error");
+        return;
+      }
       const fallbackState = defaultUserState(userId);
       const data = freshRound(practiceSet(faceLanguage, fallbackState.current_tier));
       setUserState(fallbackState);
@@ -665,11 +717,11 @@ export default function FaceNameMatch({ userId, onExit }) {
       setPersonas(data.selectedPersonas);
       setDistractors(data.distractorPersonas);
       setLoadNote(text.practiceNote);
-      setStudyCountdown(getFaceNameStudySeconds());
+      setStudyCountdown(Number(data.selectedSet.study_seconds ?? getFaceNameStudySeconds()));
       startedAtRef.current = Date.now();
       setScreen(skipIntro ? "study" : "intro");
     }
-  }, [faceLanguage, loadSet, loadUserState, text.practiceNote, userId]);
+  }, [engineMode, engineStep, faceLanguage, loadEngineSet, loadSet, loadUserState, text.practiceNote, userId]);
 
   useEffect(() => {
     void loadGame();
@@ -692,7 +744,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   useEffect(() => {
     if (screen !== "study" || !selectedSet) return undefined;
 
-    const seconds = getFaceNameStudySeconds();
+    const seconds = Number(selectedSet?.study_seconds ?? getFaceNameStudySeconds());
     const startedAt = Date.now();
     const durationMs = seconds * 1000;
     setStudyCountdown(seconds);
@@ -826,6 +878,17 @@ export default function FaceNameMatch({ userId, onExit }) {
   }, [userId, userState]);
 
   const completeSession = useCallback(async (nextLog) => {
+    if (engineMode) {
+      const personasById = new Map(personas.map((persona) => [persona.id, persona]));
+      const picks = nextLog.map((entry) => ({
+        promptName: getPersonaName(personasById.get(entry.persona_id), displayLanguage),
+        chosenPersonaId: entry.chosen_persona_id,
+      }));
+      sessionSavedRef.current = true;
+      setScreen("loading");
+      await onEngineTrace(trace.faceNameMatch(picks));
+      return;
+    }
     const result = computeFaceNameScore(nextLog, faceCount, recallModes);
     await saveSession(result, false);
     const nextState = await updateUserState(result);
@@ -837,7 +900,7 @@ export default function FaceNameMatch({ userId, onExit }) {
       currentTier: Number(nextState.current_tier ?? currentTier),
     });
     setScreen("result");
-  }, [currentTier, faceCount, personas, recallModes, saveSession, updateUserState]);
+  }, [currentTier, displayLanguage, engineMode, faceCount, onEngineTrace, personas, recallModes, saveSession, updateUserState]);
 
   const advanceAfterAnswer = useCallback((nextLog) => {
     const hasNextQuestion = recallIndex + 1 < recallQueue.length;
@@ -864,7 +927,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   const handleRecallAnswer = (selectedId) => {
     if (!currentPersona || feedback) return;
     const correct = selectedId === currentPersona.id;
-    const nextLog = [...recallLog, { persona_id: currentPersona.id, mode: currentMode, correct }];
+    const nextLog = [...recallLog, { persona_id: currentPersona.id, chosen_persona_id: selectedId, mode: currentMode, correct }];
     setRecallLog(nextLog);
     setFeedback({ selectedId, correctId: currentPersona.id, correct });
     window.clearTimeout(feedbackTimerRef.current);
@@ -874,7 +937,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   const handleExit = async () => {
     window.clearInterval(studyTimerRef.current);
     window.clearTimeout(feedbackTimerRef.current);
-    if ((screen === "study" || screen === "recall") && !sessionSavedRef.current) {
+    if (!engineMode && (screen === "study" || screen === "recall") && !sessionSavedRef.current) {
       const result = computeFaceNameScore(recallLog, faceCount || personas.length, recallModes);
       await saveSession(result, true);
     }
@@ -904,6 +967,16 @@ export default function FaceNameMatch({ userId, onExit }) {
     }
     return shuffle([currentPersona, ...pool]);
   }, [currentMode, currentPersona, distractors, personas]);
+
+  if (screen === "engine_error") {
+    return (
+      <FaceNameScreen title={text.title} onExit={handleExit} backLabel={text.back} state="error">
+        <p role="alert" className="px-5 py-8 text-lg text-vyva-text-2">
+          {t("brainCoach.runner.unavailable", "This activity could not be loaded. Please go back.")}
+        </p>
+      </FaceNameScreen>
+    );
+  }
 
   if (screen === "loading") {
     return (
@@ -967,7 +1040,7 @@ export default function FaceNameMatch({ userId, onExit }) {
   }
 
   if (screen === "study") {
-    const progress = Math.max(0, Math.min(100, (studyCountdown / getFaceNameStudySeconds()) * 100));
+    const progress = Math.max(0, Math.min(100, (studyCountdown / Number(selectedSet?.study_seconds ?? getFaceNameStudySeconds())) * 100));
     const pulse = studyCountdown <= 5;
     const studyGridCols = personas.length <= 4 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3";
 
@@ -988,7 +1061,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                   <div className="flex justify-center">
                     <FaceAvatar config={persona.avatar_config} size={108} />
                   </div>
-                  <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{getPersonaName(persona, language)}</p>
+                  <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{getPersonaName(persona, displayLanguage)}</p>
                 </div>
               ))}
             </div>
@@ -1023,7 +1096,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                 <section className="rounded-[24px] border bg-white p-4 text-center shadow-vyva-card" style={{ borderColor: BORDER }}>
                   <p className="text-[22px] font-bold text-vyva-text-2">{text.whichFace}</p>
                   <p className="mt-2 text-[39px] font-extrabold uppercase leading-none" style={{ color: PURPLE }}>
-                    {getPersonaName(currentPersona, language)}
+                    {getPersonaName(currentPersona, displayLanguage)}
                   </p>
                 </section>
 
@@ -1072,7 +1145,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                         className="min-h-[72px] rounded-[22px] border-[3px] bg-white px-6 text-center text-[27px] font-extrabold shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor, color: isCorrect ? GREEN : PURPLE }}
                       >
-                        {getPersonaName(persona, language)}
+                        {getPersonaName(persona, displayLanguage)}
                       </button>
                     );
                   })}
@@ -1144,7 +1217,7 @@ export default function FaceNameMatch({ userId, onExit }) {
                     <div className="flex justify-center">
                       <FaceAvatar config={persona.avatar_config} size={52} />
                     </div>
-                    <p className="mt-2 text-[14px] font-black leading-tight text-vyva-text-1">{getPersonaName(persona, language)}</p>
+                    <p className="mt-2 text-[14px] font-black leading-tight text-vyva-text-1">{getPersonaName(persona, displayLanguage)}</p>
                     <p className="mt-1 text-[13px] font-bold" style={{ color: mastered ? GOLD : "#9CA3AF" }}>
                       {mastered ? text.correct : text.answerShown}
                     </p>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
+import { requireActiveProfileId } from "../lib/profileAccess.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
 
 /**
@@ -16,9 +17,14 @@ import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "
  */
 const router = Router();
 const engine = createBrainCoachEngine(pool);
+const MEMBER_SELF_ENROLLABLE_PROGRAMS = new Set(["memory_and_focus"]);
 
-const profileIdOf = (req: Request): string =>
+const accountUserIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
+
+async function profileIdOf(req: Request, res: Response): Promise<string | null> {
+  return requireActiveProfileId(accountUserIdOf(req), res);
+}
 
 function isSessionMode(value: unknown): value is SessionMode {
   return value === "screen" || value === "voice";
@@ -51,6 +57,7 @@ function serializeSession(session: SessionRecord) {
   return {
     id: session.id,
     program_key: session.programKey,
+    program_version: session.programVersion,
     mode: session.mode,
     language: session.language,
     client_result_id: session.clientResultId,
@@ -93,8 +100,10 @@ function serializeStep(result: SessionStepResult | null) {
 
 /** 404 rather than 403: whether a session exists is not the caller's business. */
 async function ownedSession(req: Request, res: Response): Promise<SessionRecord | null> {
+  const profileId = await profileIdOf(req, res);
+  if (!profileId) return null;
   const session = await engine.storage.getSession(req.params.id!);
-  if (!session || session.profileId !== profileIdOf(req)) {
+  if (!session || session.profileId !== profileId) {
     res.status(404).json({ error: "Session not found" });
     return null;
   }
@@ -106,10 +115,125 @@ function fail(res: Response, error: unknown): void {
   // The engine throws on caller mistakes (closed session, no enrollment, a
   // client_result_id bound elsewhere) and on genuine faults. Treat the known
   // caller mistakes as 409 so a client can tell them apart from a 500.
-  const conflict = /already bound|closed session|no active|requires a screen|not provisioned|until every program slot/i.test(message);
+  const conflict = /already bound|closed session|no active|requires a screen|does not support|not provisioned|until every program slot/i.test(message);
   if (!conflict) console.error("[brainCoach]", error);
   res.status(conflict ? 409 : 500).json({ error: conflict ? message : "Brain Coach request failed" });
 }
+
+/**
+ * The signed-in member's active program. The only program exposed to a member
+ * through self-enrollment is one present in both the engine definition and the
+ * active database catalogue.
+ */
+router.get("/enrollment", async (req: Request, res: Response) => {
+  try {
+    const profileId = await profileIdOf(req, res);
+    if (!profileId) return;
+    const result = await pool.query(`
+      select mp.id, mp.program_key, mp.program_version, mp.state, mp.sessions_completed, mp.started_at,
+             p.name, p.sessions_week, p.session_target, p.minutes
+        from public.bc_member_programs mp
+        join public.bc_programs p on p.key = mp.program_key
+       where mp.profile_id = $1 and mp.state = 'active' and p.is_active = true
+       order by mp.started_at desc
+       limit 1
+    `, [profileId]);
+    const row = result.rows[0];
+    return res.json({
+      enrollment: row ? {
+        id: row.id,
+        program_key: row.program_key,
+        program_version: row.program_version,
+        state: row.state,
+        sessions_completed: row.sessions_completed,
+        started_at: row.started_at,
+        name: row.name,
+        sessions_week: row.sessions_week,
+        session_target: row.session_target,
+        minutes: row.minutes,
+      } : null,
+    });
+  } catch (error) {
+    console.error("[brainCoach/enrollment]", error);
+    return res.status(500).json({ error: "Could not load Brain Coach enrollment" });
+  }
+});
+
+/**
+ * Explicit self-enrollment. The active-row index makes concurrent retries
+ * safe; a second active programme is reported as a conflict rather than
+ * silently replacing the member's current programme.
+ */
+router.post("/enrollment", async (req: Request, res: Response) => {
+  try {
+    const profileId = await profileIdOf(req, res);
+    if (!profileId) return;
+    const { program_key: programKey } = req.body ?? {};
+    if (typeof programKey !== "string" || !programKey.trim()) {
+      return res.status(400).json({ error: "program_key is required" });
+    }
+
+    const normalizedProgramKey = programKey.trim();
+    if (!MEMBER_SELF_ENROLLABLE_PROGRAMS.has(normalizedProgramKey)) {
+      return res.status(404).json({ error: "Program not found" });
+    }
+    const program = engine.programs.find((candidate) => candidate.key === normalizedProgramKey);
+    if (!program) return res.status(404).json({ error: "Program not found" });
+    if (program.needsScreen) {
+      const member = await engine.storage.getMemberContext(profileId);
+      if (!member) return res.status(404).json({ error: "Member not found" });
+      if (!member.hasScreen) {
+        return res.status(409).json({ error: "This program currently requires a screen and touch controls" });
+      }
+    }
+
+    const available = await pool.query(
+      "select version from public.bc_programs where key = $1 and is_active = true",
+      [program.key],
+    );
+    if (!available.rowCount || available.rows[0]?.version !== program.version) return res.status(404).json({ error: "Program version is not currently available" });
+
+    const inserted = await pool.query(`
+      insert into public.bc_member_programs (profile_id, program_key, program_version, state)
+      values ($1, $2, $3, 'active')
+      on conflict (profile_id) where state = 'active' do nothing
+      returning id
+    `, [profileId, program.key, program.version]);
+
+    const current = await pool.query(`
+      select mp.id, mp.program_key, mp.program_version, mp.state, mp.sessions_completed, mp.started_at,
+             p.name, p.sessions_week, p.session_target, p.minutes
+        from public.bc_member_programs mp
+        join public.bc_programs p on p.key = mp.program_key
+       where mp.profile_id = $1 and mp.state = 'active'
+       order by mp.started_at desc
+       limit 1
+    `, [profileId]);
+    const row = current.rows[0];
+    if (!row) return res.status(404).json({ error: "Program is not currently available" });
+    if (row.program_key !== program.key || row.program_version !== program.version) {
+      return res.status(409).json({ error: "Another Brain Coach program or version is already active" });
+    }
+
+    return res.status(inserted.rowCount ? 201 : 200).json({
+      enrollment: {
+        id: row.id,
+        program_key: row.program_key,
+        program_version: row.program_version,
+        state: row.state,
+        sessions_completed: row.sessions_completed,
+        started_at: row.started_at,
+        name: row.name,
+        sessions_week: row.sessions_week,
+        session_target: row.session_target,
+        minutes: row.minutes,
+      },
+    });
+  } catch (error) {
+    console.error("[brainCoach/enrollment]", error);
+    return res.status(500).json({ error: "Could not enroll in Brain Coach program" });
+  }
+});
 
 /**
  * Start, or resume. A retry carrying the same `client_result_id` returns the
@@ -119,7 +243,8 @@ function fail(res: Response, error: unknown): void {
  */
 router.post("/sessions", async (req: Request, res: Response) => {
   try {
-    const profileId = profileIdOf(req);
+    const profileId = await profileIdOf(req, res);
+    if (!profileId) return;
     const { program_key: programKey, mode, client_result_id: clientResultId } = req.body ?? {};
     if (typeof programKey !== "string" || !programKey.trim()) {
       return res.status(400).json({ error: "program_key is required" });

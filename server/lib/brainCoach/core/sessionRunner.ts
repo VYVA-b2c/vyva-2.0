@@ -51,23 +51,24 @@ export class SessionRunner {
     clientResultId: string,
   ): Promise<SessionStartResult> {
     if (!clientResultId.trim()) throw new Error("clientResultId is required to deduplicate session retries");
-    const registered = this.programs.find((candidate) => candidate.key === program.key);
+    const registered = this.programs.find((candidate) => candidate.key === program.key && candidate.version === program.version);
     if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
     if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
+    if (!registered.supportedModes.includes(mode)) throw new Error(`Program ${registered.key} does not support ${mode} mode`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
     const prior = await this.storage.getSessionByClientResult(member.profileId, clientResultId);
     if (prior) {
-      if (prior.programKey !== registered.key) throw new Error("clientResultId is already bound to another program");
+      if (prior.programKey !== registered.key || prior.programVersion !== registered.version) throw new Error("clientResultId is already bound to another program version");
       if (prior.completedAt || prior.abandoned) throw new Error("This client_result_id belongs to a closed session");
       return { session: prior, currentStep: await this.ensureCurrentStep(prior, member, registered) };
     }
-    const memberProgramId = await this.storage.getActiveMemberProgramId(member.profileId, registered.key);
+    const memberProgramId = await this.storage.getActiveMemberProgramId(member.profileId, registered.key, registered.version);
     if (!memberProgramId) throw new Error(`Member has no active ${registered.key} program`);
 
     // The unique profile_id/client_result_id key also closes concurrent start retries.
     const session = await this.storage.createSession({ profile: member, memberProgramId, program: registered, mode, clientResultId });
-    if (session.programKey !== registered.key) throw new Error("clientResultId is already bound to another program");
+    if (session.programKey !== registered.key || session.programVersion !== registered.version) throw new Error("clientResultId is already bound to another program version");
     if (session.completedAt || session.abandoned) {
       throw new Error("This client_result_id belongs to a closed session");
     }
@@ -76,7 +77,7 @@ export class SessionRunner {
 
   async recordStep(sessionId: string, stepIndex: number, rawResponse: unknown): Promise<RecordStepResult> {
     const session = await this.requireOpenSession(sessionId);
-    const program = this.requireProgram(session.programKey);
+    const program = this.requireProgram(session.programKey, session.programVersion);
     const existing = await this.storage.getSessionStep(sessionId, stepIndex);
     if (!existing) throw new Error(`Session step ${stepIndex} does not exist`);
     let recordedStep = existing;
@@ -121,7 +122,7 @@ export class SessionRunner {
 
   async completeSession(sessionId: string): Promise<SessionRecord> {
     const session = await this.requireOpenSession(sessionId);
-    const program = this.requireProgram(session.programKey);
+    const program = this.requireProgram(session.programKey, session.programVersion);
     const steps = await this.storage.listSessionSteps(sessionId);
     if (steps.length !== program.slots.length || steps.some((entry) => !entry.completed)) {
       throw new Error("Cannot complete a session until every program slot is recorded");
@@ -204,9 +205,9 @@ export class SessionRunner {
     if (session.completedAt || session.abandoned) throw new Error("Session is closed");
     return session;
   }
-  private requireProgram(key: string): ProgramDefinition {
-    const program = this.programs.find((candidate) => candidate.key === key);
-    if (!program) throw new Error(`Program ${key} is not provisioned`);
+  private requireProgram(key: string, version: string): ProgramDefinition {
+    const program = this.programs.find((candidate) => candidate.key === key && candidate.version === version);
+    if (!program) throw new Error(`Program ${key}@${version} is not provisioned`);
     return program;
   }
 }

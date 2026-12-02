@@ -95,6 +95,7 @@ export default function CognitiveSection() {
     communication_style: "standard",
   });
   const [saving, setSaving] = useState(false);
+  const [joinMemoryFocus, setJoinMemoryFocus] = useState(false);
   const [speakItOpen, setSpeakItOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<ProfileVoiceDraft | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
@@ -322,20 +323,42 @@ export default function CognitiveSection() {
     if (saving) return;
     cancelAutoSave();
     setSaving(true);
-    let res: Response | undefined;
+    let profileResponse: Response | undefined;
+    let enrollmentResponse: Response | undefined;
+    let profileSaved = false;
     try {
-      res = await apiFetch("/api/onboarding/section/cognitive", {
+      profileResponse = await apiFetch("/api/onboarding/section/cognitive", {
         method: "POST",
         body: JSON.stringify(form),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!profileResponse.ok) throw new Error(`HTTP ${profileResponse.status}`);
+      profileSaved = true;
       await queryClient.invalidateQueries({ queryKey: ["/api/onboarding/state"] });
       setAutoSaveStatus("saved");
+
+      if (joinMemoryFocus) {
+        enrollmentResponse = await apiFetch("/api/brain-coach/enrollment", {
+          method: "POST",
+          body: JSON.stringify({ program_key: "memory_and_focus" }),
+        });
+        if (!enrollmentResponse.ok) throw new Error(`HTTP ${enrollmentResponse.status}`);
+        await queryClient.invalidateQueries({ queryKey: ["/api/brain-coach/enrollment"] });
+      }
+
       setVoiceGuidance({ voiceStatus: "idle", draftStatus: "saved" });
       navigate("/onboarding/complete/cognitive");
     } catch (err) {
-      const msg = await friendlyError(err, res && !res.ok ? res : undefined);
-      toast({ title: "Could not save cognitive profile", description: msg, variant: "destructive" });
+      const failedResponse = enrollmentResponse && !enrollmentResponse.ok
+        ? enrollmentResponse
+        : profileResponse && !profileResponse.ok
+          ? profileResponse
+          : undefined;
+      const msg = await friendlyError(err, failedResponse);
+      toast({
+        title: profileSaved ? "Profile saved, but program enrollment failed" : "Could not save cognitive profile",
+        description: msg,
+        variant: "destructive",
+      });
     } finally {
       setSaving(false);
     }
@@ -478,6 +501,30 @@ export default function CognitiveSection() {
               />
             )}
           </div>
+        </div>
+
+        <div className="rounded-2xl border border-purple-200 bg-purple-50/70 p-4">
+          <div className="mb-3">
+            <p className="text-[15px] font-extrabold text-gray-800">
+              Optional: Memory &amp; Focus program
+            </p>
+            <p className="mt-1 text-sm leading-6 text-gray-700">
+              Two screen-and-touch activities in about 7 minutes, up to 4 times a week. VYVA saves participation and scores to follow your progress. Your general session-length preference above does not change this pilot.
+            </p>
+          </div>
+          <label htmlFor="join-memory-focus" className="flex cursor-pointer items-start gap-3 rounded-xl bg-white/80 p-3">
+            <input
+              id="join-memory-focus"
+              type="checkbox"
+              checked={joinMemoryFocus}
+              onChange={(event) => setJoinMemoryFocus(event.target.checked)}
+              data-testid="checkbox-join-memory-focus"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-purple-700"
+            />
+            <span className="text-sm font-bold leading-6 text-gray-800">
+              Join Memory &amp; Focus. This program is currently available on screen with touch controls; voice and hybrid delivery are not enabled for it yet.
+            </span>
+          </label>
         </div>
 
         <div className="flex flex-col gap-2 pt-2">

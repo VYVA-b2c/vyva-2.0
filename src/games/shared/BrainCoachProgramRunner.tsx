@@ -4,6 +4,7 @@ import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
 const NumberTrails = lazy(() => import("../NumberTrails"));
+const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -13,10 +14,9 @@ const NumberTrails = lazy(() => import("../NumberTrails"));
  * is handed and passes the trace back. Components take an `engineStep` and
  * report what the member did — they neither start nor finish the session.
  *
- * Phase 2b wires one activity. The rest of the slots are reachable only once
- * their components take the same two props, and until then this says so rather
- * than showing an empty activity: Memory and Focus opens on its memory slot,
- * so the runner is not yet playable end to end.
+ * Memory and Focus uses explicit activity slots so every step has a supported
+ * renderer. Calm and Clear still requires its own activity adapters before it
+ * can be run end to end.
  */
 
 type ActivityProps = {
@@ -27,6 +27,7 @@ type ActivityProps = {
 };
 
 const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
+  face_name_match: (props) => <FaceNameMatch {...props} />,
   number_trails: (props) => <NumberTrails {...props} />,
   // remember_later is deliberately NOT registered yet, though the component
   // now takes these props and its trace is correct. Its content does not fit
@@ -55,9 +56,8 @@ export default function BrainCoachProgramRunner({
 
   // Every way out of here goes through the hook: an open session that nobody
   // closes is a row that stays open for good, since `startSession` mints a new
-  // row for a new key rather than adopting an orphan. Today both programs open
-  // on a slot this phase does not wire, so this is the ordinary path and not
-  // the edge case.
+  // row for a new key rather than adopting an orphan. The active program's slots
+  // must only resolve to activities registered in WIRED.
   const exit = () => { void program.leave().then(onExit, onExit); };
 
   const frame = (body: React.ReactNode, testId: string) => (

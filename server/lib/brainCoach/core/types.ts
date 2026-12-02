@@ -8,6 +8,7 @@ export type Slot =
 
 export interface ProgramDefinition {
   key: string;
+  version: string;
   name: string;
   slots: Slot[];
   sessionsWeek: number;
@@ -15,6 +16,7 @@ export interface ProgramDefinition {
   minutes: number;
   signatureActivityKey: string;
   needsScreen: boolean;
+  supportedModes: readonly SessionMode[];
 }
 
 export interface MemberContext {
@@ -54,6 +56,7 @@ export interface SessionRecord {
   profileId: string;
   memberProgramId: string;
   programKey: string;
+  programVersion: string;
   mode: SessionMode;
   language: string;
   source: "program";

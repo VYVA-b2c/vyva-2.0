@@ -50,6 +50,7 @@ export type EngineStep = {
 export type EngineSession = {
   id: string;
   program_key: string;
+  program_version: string;
   mode: "screen" | "voice";
   language: string;
   completed_at: string | null;
