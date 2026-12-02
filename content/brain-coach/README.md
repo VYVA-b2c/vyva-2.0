@@ -30,8 +30,8 @@ AI-generated content lands `is_active = FALSE` and requires human review before 
 
 | Asset | Activity | Items | Language | Storage | Status |
 |---|---|---|---|---|---|
-| Riddles | Riddles (no activity key assigned) | **232** | es | No verified private canonical location; copy remains reachable through closed PR #1326's retained ref | `generated` |
-| Spatial Navigator maps | Spatial Navigator | **600** (200 per language) | de, en, es | `schema/` in this repository — **relocation to private storage pending** | `generated` |
+| Riddles | Riddles (no activity key assigned) | **232** | es | Private Drive archive copy; historical copy still reachable through closed PR #1326 ref | `generated` |
+| Spatial Navigator maps | Spatial Navigator | **600** (200 per language) | de, en, es | Private Drive text archive; public copy remains in `schema/` pending relocation | `generated` |
 | Curious Minds hooks + prompts | Curious Minds | **91** (50 + 41) | es | Development: `curious_minds_hooks`, `curious_minds_prompts` | **`active`** |
 | Curious Minds hooks + prompts | Curious Minds | **91** (50 + 41) | de | Development: `curious_minds_hooks`, `curious_minds_prompts` | `loaded` |
 | Scent Memory prompts | Scent Memory | **150** | en | `public/content/scent-memory.en.json` | `generated` |
@@ -63,7 +63,7 @@ Content that carries an answer, a solution or a scoring key should therefore liv
 
 232 items across levels 1–5 (19 / 45 / 64 / 64 / 40) spanning 77 topics. Each item holds the question, its answer with accepted variants, a hint and a topic.
 
-**Storage status:** no verified private canonical copy is established. The closed PR #1326 remains publicly retrievable through GitHub's retained PR ref; a GitHub Support purge request is needed and has not yet been filed. The accepted-answer variants are the scoring key for the activity.
+**Private archive:** Google Drive folder `VYVA Cognitive Content - Private Source` contains a text archive. The closed PR #1326 remains publicly retrievable through GitHub's retained ref; a GitHub Support purge request is needed and has not yet been filed. The accepted-answer variants are the scoring key for the activity.
 
 Not loaded, and **there is no riddles table in the database at all.** The activity is parked behind the voice input path, because matching a spoken answer against the accepted variants is what makes it work; on a tap-only path it degrades into multiple choice. Loading needs a table and a migration first.
 
@@ -71,7 +71,7 @@ Not loaded, and **there is no riddles table in the database at all.** The activi
 
 One `INSERT` of 600 rows: 20 unique maps per tier × 10 tiers × 3 languages, 200 rows per language. Routes are contiguous, non-repeating and avoid blocked cells.
 
-**Currently in this repository under `schema/`, where it has been since before this inventory existed.** The rows carry the route solutions, so this asset belongs in private storage; relocating it is outstanding work, recorded here so it is not forgotten.
+**Archived** in the private Drive folder as text. The public copy remains in this repository under `schema/`, where it has been since before this inventory existed; it contains the route solutions and still needs relocation from the public repo.
 
 Not loaded. `spatial_nav_maps` has 0 rows. Blocker beyond storage: the seed is built for **10 tiers** while the engine's level tables use **5 levels**, so the rows need reshaping before any load.
 
