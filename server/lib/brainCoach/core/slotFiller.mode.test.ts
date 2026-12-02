@@ -89,4 +89,34 @@ describe("Brain Coach slot delivery modes", () => {
       member, voiceProgram, 0, [], "voice",
     )).rejects.toThrow("not runnable in voice mode");
   });
+
+  it("does not offer a screen-dependent voice activity without a screen", async () => {
+    const activity: Activity = {
+      key: "riddles",
+      area: "words",
+      needsScreen: true,
+      screenCapable: true,
+      voiceCapable: true,
+      isActive: true,
+    };
+    const { storage } = fixture(activity);
+    await expect(new SlotFiller(storage).nextStep(
+      { ...member, hasScreen: false }, program("voice", "voice"), 0, [], "voice",
+    )).rejects.toThrow("not runnable in voice mode");
+  });
+
+  it("does not offer a voice-only activity in a screen slot", async () => {
+    const activity: Activity = {
+      key: "riddles",
+      area: "words",
+      needsScreen: false,
+      screenCapable: false,
+      voiceCapable: true,
+      isActive: true,
+    };
+    const { storage } = fixture(activity);
+    await expect(new SlotFiller(storage).nextStep(
+      member, program("screen", "screen"), 0, [], "screen",
+    )).rejects.toThrow("not runnable in screen mode");
+  });
 });
