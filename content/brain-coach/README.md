@@ -53,7 +53,7 @@ Two separate exposures, often confused:
 1. **Web publication.** `public/` is Vite's public directory. It is copied into `dist/`, which Express serves (`server/index.ts`), so anything in it is fetchable at a URL — including by the browser of the member being asked the question.
 2. **Repository visibility.** This repository is public, so *every* committed file is readable regardless of whether it is web-served. Keeping an answer key out of `public/` protects nothing here.
 
-Content that carries an answer, a solution or a scoring key therefore lives in private storage and is referenced from this file by name.
+Content that carries an answer, a solution or a scoring key should therefore live in verified private storage and be referenced from this file by name.
 
 ---
 
@@ -63,7 +63,7 @@ Content that carries an answer, a solution or a scoring key therefore lives in p
 
 232 items across levels 1–5 (19 / 45 / 64 / 64 / 40) spanning 77 topics. Each item holds the question, its answer with accepted variants, a hint and a topic.
 
-**Storage status:** no verified private canonical copy is established. The closed PR #1326 remains publicly retrievable through GitHub's retained PR ref; GitHub Support purge is still outstanding. The accepted-answer variants are the scoring key for the activity.
+**Storage status:** no verified private canonical copy is established. The closed PR #1326 remains publicly retrievable through GitHub's retained PR ref; a GitHub Support purge request is needed and has not yet been filed. The accepted-answer variants are the scoring key for the activity.
 
 Not loaded, and **there is no riddles table in the database at all.** The activity is parked behind the voice input path, because matching a spoken answer against the accepted variants is what makes it work; on a tap-only path it degrades into multiple choice. Loading needs a table and a migration first.
 
