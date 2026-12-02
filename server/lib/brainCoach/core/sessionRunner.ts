@@ -53,7 +53,10 @@ export class SessionRunner {
     if (!clientResultId.trim()) throw new Error("clientResultId is required to deduplicate session retries");
     const registered = this.programs.find((candidate) => candidate.key === program.key);
     if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
-    if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
+    const supportedModes = registered.supportedModes ?? (registered.needsScreen ? ["screen"] : ["screen", "voice"]);
+    if (!supportedModes.includes(mode)) throw new Error(`Program ${registered.key} does not support ${mode} mode`);
+    if (registered.needsScreen && !member.hasScreen && mode !== "voice") throw new Error(`Program ${registered.key} requires a screen`);
+    if (mode === "hybrid" && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen for hybrid mode`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
     const prior = await this.storage.getSessionByClientResult(member.profileId, clientResultId);
@@ -156,13 +159,14 @@ export class SessionRunner {
     if (pending) return this.resolveStoredStep(pending);
     const nextIndex = steps.length;
     if (nextIndex >= program.slots.length) return null;
-    const plan = await this.slotFiller.nextStep(member, program, nextIndex, steps);
+    const plan = await this.slotFiller.nextStep(member, program, nextIndex, steps, session.mode);
     const created = await this.storage.createSessionStep({
       sessionId: session.id,
       stepIndex: nextIndex,
       activityKey: plan.activity.key,
       area: plan.activity.area,
       level: plan.level,
+      mode: plan.mode ?? (session.mode === "voice" ? "voice" : "screen"),
       contentItemId: plan.contentItem?.id ?? null,
       contentVersion: plan.contentItem?.contentVersion ?? null,
       rawResponse: null,
@@ -187,7 +191,7 @@ export class SessionRunner {
     if (!item && step.activityKey !== "breath_garden") throw new Error("Served session step is missing its content item");
     return {
       session, step,
-      plan: { activity, level: step.level, params, contentItem: item },
+      plan: { activity, mode: step.mode ?? (session.mode === "voice" ? "voice" : "screen"), level: step.level, params, contentItem: item },
       assets: await this.resolveAssets(item?.payload),
     };
   }
