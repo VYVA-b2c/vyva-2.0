@@ -54,6 +54,7 @@ export class SessionRunner {
     const registered = this.programs.find((candidate) => candidate.key === program.key && candidate.version === program.version);
     if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
     if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
+    if (!registered.supportedModes.includes(mode)) throw new Error(`Program ${registered.key} does not support ${mode} mode`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
     const prior = await this.storage.getSessionByClientResult(member.profileId, clientResultId);
