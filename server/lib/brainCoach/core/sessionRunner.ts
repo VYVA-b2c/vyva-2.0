@@ -55,7 +55,7 @@ export class SessionRunner {
     if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
     const supportedModes = registered.supportedModes ?? (registered.needsScreen ? ["screen"] : ["screen", "voice"]);
     if (!supportedModes.includes(mode)) throw new Error(`Program ${registered.key} does not support ${mode} mode`);
-    if (registered.needsScreen && !member.hasScreen && mode !== "voice") throw new Error(`Program ${registered.key} requires a screen`);
+    if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
     if (mode === "hybrid" && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen for hybrid mode`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
