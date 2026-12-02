@@ -1,15 +1,18 @@
 export type Area = "memory" | "words" | "focus" | "thinking" | "calm";
-export type SessionMode = "screen" | "voice";
+export type DeliveryMode = "screen" | "voice";
+export type SessionMode = DeliveryMode | "hybrid";
 export type JsonObject = Record<string, unknown>;
 
 export type Slot =
-  | { kind: "area"; area: Area; maxLevel?: number }
-  | { kind: "activity"; activityKey: string };
+  | { kind: "area"; area: Area; maxLevel?: number; mode?: DeliveryMode }
+  | { kind: "activity"; activityKey: string; mode?: DeliveryMode };
 
 export interface ProgramDefinition {
   key: string;
   name: string;
   slots: Slot[];
+  /** Modes a member may choose for this program. Hybrid requires a mode on every slot. */
+  supportedModes?: readonly SessionMode[];
   sessionsWeek: number;
   sessionTarget: number;
   minutes: number;
@@ -27,6 +30,8 @@ export interface Activity {
   key: string;
   area: Area;
   needsScreen: boolean;
+  screenCapable?: boolean;
+  voiceCapable?: boolean;
   isActive: boolean;
 }
 
@@ -70,6 +75,8 @@ export interface SessionStep {
   activityKey: string;
   area: Area;
   level: number;
+  /** Actual mode used for this slot; hybrid is stored on the parent session only. */
+  mode?: DeliveryMode;
   contentItemId: string | null;
   contentVersion: string | null;
   rawResponse: unknown | null;
@@ -86,6 +93,7 @@ export interface AreaLevel {
 
 export interface StepPlan {
   activity: Activity;
+  mode?: DeliveryMode;
   level: number;
   params: JsonObject;
   contentItem: ContentItem | null;
