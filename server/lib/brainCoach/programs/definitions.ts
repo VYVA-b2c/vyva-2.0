@@ -14,6 +14,7 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     minutes: 7,
     signatureActivityKey: "face_name_match",
     needsScreen: true,
+    supportedModes: ["screen"],
   },
   {
     key: "calm_and_clear",
@@ -29,5 +30,6 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     minutes: 5,
     signatureActivityKey: "breath_garden",
     needsScreen: true,
+    supportedModes: ["screen"],
   },
 ] as const;
