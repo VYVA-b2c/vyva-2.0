@@ -120,7 +120,7 @@ export class SlotFiller {
   ): Promise<Activity> {
     const isRunnable = (activity: Activity | null): activity is Activity => {
       if (!activity || !activity.isActive) return false;
-      if (mode === "voice") return activity.voiceCapable === true;
+      if (mode === "voice") return activity.voiceCapable === true && (member.hasScreen || !activity.needsScreen);
       return activity.screenCapable !== false && (member.hasScreen || !activity.needsScreen);
     };
 
