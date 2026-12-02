@@ -87,7 +87,7 @@ export class SlotFiller {
     // Breath garden creates the breathing pattern itself and intentionally has
     // no content_items row; all other runnable activities require reviewed content.
     if (activity.key === "breath_garden" && eligible.length === 0) {
-      return { activity, level, params, contentItem: null };
+      return { activity, mode: deliveryMode, level, params, contentItem: null };
     }
     if (eligible.length === 0) {
       throw new Error(`No active content satisfies ${activity.key} level ${level}`);
