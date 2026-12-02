@@ -1,0 +1,3584 @@
+[
+  {
+    "level": 1,
+    "riddle": "Visito muchas flores y regreso a casa con los bolsillos invisibles llenos. ¿Qué soy?",
+    "answer": "abeja",
+    "accepted_answers": [
+      "abeja",
+      "la abeja",
+      "una abeja",
+      "abeja melífera",
+      "abeja obrera",
+      "insecto de la colmena"
+    ],
+    "hint": "Mi casa forma parte de una colmena.",
+    "topic": "animales"
+  },
+  {
+    "level": 1,
+    "riddle": "Me visto de flores blancas y rosadas cuando el campo todavía siente el invierno. ¿Qué soy?",
+    "answer": "almendro",
+    "accepted_answers": [
+      "almendro",
+      "el almendro",
+      "un almendro",
+      "árbol de almendras",
+      "almendro en flor",
+      "árbol del almendro"
+    ],
+    "hint": "Después de las flores, mis ramas producen almendras.",
+    "topic": "estaciones"
+  },
+  {
+    "level": 1,
+    "riddle": "Llevo noticias a muchas puertas, aunque ninguna está dirigida a mí. ¿Qué soy?",
+    "answer": "cartero",
+    "accepted_answers": [
+      "cartero",
+      "el cartero",
+      "la cartera",
+      "cartera de Correos",
+      "repartidor de cartas",
+      "empleado de Correos",
+      "cartero postal"
+    ],
+    "hint": "Suelo llevar cartas dentro de una bolsa o un carro.",
+    "topic": "correo"
+  },
+  {
+    "level": 1,
+    "riddle": "Cada noche paseo mi mirada sobre el mar sin moverme de la costa. ¿Qué soy?",
+    "answer": "faro",
+    "accepted_answers": [
+      "faro",
+      "el faro",
+      "un faro",
+      "faro marítimo",
+      "faro de la costa",
+      "señal marítima",
+      "luz del faro"
+    ],
+    "hint": "Los barcos pueden ver mi luz desde lejos.",
+    "topic": "mar"
+  },
+  {
+    "level": 1,
+    "riddle": "Golpeo los cristales como pequeñas piedras, pero me derrito en la mano. ¿Qué soy?",
+    "answer": "granizo",
+    "accepted_answers": [
+      "granizo",
+      "el granizo",
+      "piedras de granizo",
+      "bolas de granizo",
+      "pedrisco",
+      "granizada"
+    ],
+    "hint": "Caigo de las nubes durante algunas tormentas.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 1,
+    "riddle": "Puedo arrugarte la cara sin tocarte, con solo una gota de mi zumo. ¿Qué soy?",
+    "answer": "limón",
+    "accepted_answers": [
+      "limón",
+      "el limón",
+      "un limón",
+      "limón amarillo",
+      "fruto del limonero",
+      "cítrico amarillo"
+    ],
+    "hint": "Soy un cítrico amarillo de sabor ácido.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 1,
+    "riddle": "Cuando termino de decir cuánto mide algo, vuelvo a enrollarme. ¿Qué soy?",
+    "answer": "metro",
+    "accepted_answers": [
+      "metro",
+      "el metro",
+      "metro de medir",
+      "cinta métrica",
+      "flexómetro",
+      "cinta de medir",
+      "metro enrollable"
+    ],
+    "hint": "Me llevan muchos sastres, carpinteros y albañiles.",
+    "topic": "oficios"
+  },
+  {
+    "level": 1,
+    "riddle": "Los barcos vienen a visitarme, pero yo nunca subo a bordo. ¿Qué soy?",
+    "answer": "muelle",
+    "accepted_answers": [
+      "muelle",
+      "el muelle",
+      "un muelle",
+      "muelle del puerto",
+      "embarcadero",
+      "pantalán",
+      "muelle portuario"
+    ],
+    "hint": "Me adentro en el agua desde el puerto.",
+    "topic": "viajes"
+  },
+  {
+    "level": 1,
+    "riddle": "No cierro nunca, ni siquiera cuando estás dormido. ¿Qué soy?",
+    "answer": "oreja",
+    "accepted_answers": [
+      "oreja",
+      "la oreja",
+      "una oreja",
+      "oído",
+      "oreja del cuerpo",
+      "pabellón auricular"
+    ],
+    "hint": "Hay una a cada lado de la cara.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 1,
+    "riddle": "Permanezco en silencio mientras los músicos encuentran una canción dentro de mí. ¿Qué soy?",
+    "answer": "partitura",
+    "accepted_answers": [
+      "partitura",
+      "la partitura",
+      "una partitura",
+      "partitura musical",
+      "hoja de música",
+      "música escrita",
+      "papel pautado"
+    ],
+    "hint": "Los músicos pasan mis hojas sin dejar de tocar.",
+    "topic": "música"
+  },
+  {
+    "level": 1,
+    "riddle": "Sé que llegas a casa antes de que la llave toque la puerta y te recibo moviendo la cola. ¿Qué soy?",
+    "answer": "perro",
+    "accepted_answers": [
+      "perro",
+      "el perro",
+      "un perro",
+      "can",
+      "mascota canina",
+      "perrito"
+    ],
+    "hint": "A veces anuncio una visita con ladridos.",
+    "topic": "animales"
+  },
+  {
+    "level": 1,
+    "riddle": "Paso la jornada dando vueltas y dejo la pared de otro color. ¿Qué soy?",
+    "answer": "rodillo",
+    "accepted_answers": [
+      "rodillo",
+      "el rodillo",
+      "un rodillo",
+      "rodillo de pintar",
+      "rodillo de pintura",
+      "rodillo de pintor",
+      "mini rodillo"
+    ],
+    "hint": "Suelo trabajar cerca de una bandeja con pintura.",
+    "topic": "oficios"
+  },
+  {
+    "level": 1,
+    "riddle": "Recorro el paisaje acostado y siempre llevo agua conmigo. ¿Qué soy?",
+    "answer": "río",
+    "accepted_answers": [
+      "río",
+      "el río",
+      "un río",
+      "curso de agua",
+      "corriente de agua",
+      "cauce del río"
+    ],
+    "hint": "Los puentes permiten cruzar por encima de mí.",
+    "topic": "paisaje"
+  },
+  {
+    "level": 1,
+    "riddle": "Llego en verano con abrigo verde y corazón rojo. ¿Qué soy?",
+    "answer": "sandía",
+    "accepted_answers": [
+      "sandía",
+      "la sandía",
+      "una sandía",
+      "melón de agua",
+      "patilla",
+      "sandía roja",
+      "fruto de la sandía"
+    ],
+    "hint": "Es una fruta grande que suele venderse entera o partida.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 1,
+    "riddle": "El zapato me conoce por la parte que más se gasta detrás. ¿Qué soy?",
+    "answer": "talón",
+    "accepted_answers": [
+      "talón",
+      "el talón",
+      "un talón",
+      "talón del pie",
+      "parte trasera del pie",
+      "los talones"
+    ],
+    "hint": "Estoy justo debajo del tobillo.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 1,
+    "riddle": "Cruzo el campo despacio y dejo largas líneas paralelas detrás de mí. ¿Qué soy?",
+    "answer": "tractor",
+    "accepted_answers": [
+      "tractor",
+      "el tractor",
+      "un tractor",
+      "tractor agrícola",
+      "tractor de campo",
+      "tractor de labranza",
+      "máquina agrícola"
+    ],
+    "hint": "Suelo tener ruedas traseras muy grandes.",
+    "topic": "campo"
+  },
+  {
+    "level": 1,
+    "riddle": "Paso casi todo el año esperando para sentarme a la mesa en diciembre. ¿Qué soy?",
+    "answer": "turrón",
+    "accepted_answers": [
+      "turrón",
+      "el turrón",
+      "un turrón",
+      "turrón navideño",
+      "turrón de Alicante",
+      "turrón de Jijona",
+      "tableta de turrón"
+    ],
+    "hint": "Alicante y Jijona dan nombre a dos variedades muy conocidas.",
+    "topic": "calendario"
+  },
+  {
+    "level": 1,
+    "riddle": "Paso por la calle sin que nadie me vea, pero todas las hojas saben que he llegado. ¿Qué soy?",
+    "answer": "viento",
+    "accepted_answers": [
+      "viento",
+      "el viento",
+      "aire",
+      "corriente de aire",
+      "brisa",
+      "vendaval"
+    ],
+    "hint": "Puedo soplar con suavidad o con mucha fuerza.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 1,
+    "riddle": "Hablo cuando me sujetan bajo la barbilla y me acarician con un arco. ¿Qué soy?",
+    "answer": "violín",
+    "accepted_answers": [
+      "violín",
+      "el violín",
+      "un violín",
+      "violín clásico",
+      "violín de cuatro cuerdas",
+      "instrumento de cuerda"
+    ],
+    "hint": "Normalmente tengo cuatro cuerdas.",
+    "topic": "música"
+  },
+  {
+    "level": 2,
+    "riddle": "Espero seco mientras alguien entra en el agua. Después salgo de la habitación más húmedo que esa persona. ¿Qué soy?",
+    "answer": "albornoz",
+    "accepted_answers": [
+      "albornoz",
+      "el albornoz",
+      "un albornoz",
+      "bata de baño",
+      "bata de rizo",
+      "salida de baño",
+      "bata de ducha"
+    ],
+    "hint": "Tiene mangas y suele cerrarse con un cinturón de tela.",
+    "topic": "hogar"
+  },
+  {
+    "level": 2,
+    "riddle": "Soy pesada, estoy hecha de metal y bajo desde el barco hasta el fondo del mar. ¿Qué soy?",
+    "answer": "ancla",
+    "accepted_answers": [
+      "ancla",
+      "el ancla",
+      "un ancla",
+      "ancla de barco",
+      "ancla de la embarcación",
+      "hierro de fondeo"
+    ],
+    "hint": "Permanezco abajo mientras la embarcación se queda en el mismo lugar.",
+    "topic": "mar"
+  },
+  {
+    "level": 2,
+    "riddle": "Puedo llegar como semilla a un dulce y volver después de la comida dentro de una copa. ¿Qué soy?",
+    "answer": "anís",
+    "accepted_answers": [
+      "anís",
+      "el anís",
+      "matalahúva",
+      "anís verde",
+      "semilla de anís",
+      "licor de anís",
+      "anís dulce"
+    ],
+    "hint": "Su aroma aparece tanto en repostería como en algunas bebidas.",
+    "topic": "especias"
+  },
+  {
+    "level": 2,
+    "riddle": "Vengo vestido de papel y me desnudo antes de caer en una taza. Una vez dentro, desaparezco por completo. ¿Qué soy?",
+    "answer": "azucarillo",
+    "accepted_answers": [
+      "azucarillo",
+      "el azucarillo",
+      "paquetito de azúcar",
+      "azúcar envasado",
+      "porción de azúcar",
+      "azúcar individual"
+    ],
+    "hint": "Es frecuente junto a las bebidas calientes en bares y cafeterías.",
+    "topic": "café"
+  },
+  {
+    "level": 2,
+    "riddle": "Tengo un lugar fijo en la plaza. Muchos se sientan conmigo, pero ninguno me lleva cuando se marcha. ¿Qué soy?",
+    "answer": "banco",
+    "accepted_answers": [
+      "banco",
+      "el banco",
+      "un banco",
+      "banco de la plaza",
+      "banco del parque",
+      "asiento público"
+    ],
+    "hint": "Las palomas suelen caminar cerca de quienes me ocupan.",
+    "topic": "pueblo"
+  },
+  {
+    "level": 2,
+    "riddle": "Durante el invierno permanezco escondido bajo una mesa. Todos se reúnen a mi alrededor, aunque nadie viene a mirarme. ¿Qué soy?",
+    "answer": "brasero",
+    "accepted_answers": [
+      "brasero",
+      "el brasero",
+      "un brasero",
+      "brasero eléctrico",
+      "brasero de picón",
+      "calentador bajo la mesa"
+    ],
+    "hint": "Tradicionalmente mantiene templadas las piernas bajo una tela larga.",
+    "topic": "hogar"
+  },
+  {
+    "level": 2,
+    "riddle": "Aunque el camino dé muchas vueltas, una de mis puntas insiste en mirar siempre hacia el mismo lado. ¿Qué soy?",
+    "answer": "brújula",
+    "accepted_answers": [
+      "brújula",
+      "la brújula",
+      "una brújula",
+      "brújula magnética",
+      "compás magnético",
+      "aguja imantada"
+    ],
+    "hint": "Suelo acompañar a un mapa durante una ruta.",
+    "topic": "viajes"
+  },
+  {
+    "level": 2,
+    "riddle": "Mi bandeja visita todas las mesas, pero yo nunca me siento como cliente. ¿Qué soy?",
+    "answer": "camarero",
+    "accepted_answers": [
+      "camarero",
+      "camarera",
+      "mesero",
+      "mesera",
+      "mozo",
+      "moza",
+      "personal de sala"
+    ],
+    "hint": "Cruza muchas veces el espacio entre la cocina y las mesas ocupadas.",
+    "topic": "bar"
+  },
+  {
+    "level": 2,
+    "riddle": "Enrollada y marrón, dejo en los postres un aroma mucho mayor que mi tamaño. ¿Qué soy?",
+    "answer": "canela",
+    "accepted_answers": [
+      "canela",
+      "la canela",
+      "canela en rama",
+      "rama de canela",
+      "canela molida",
+      "casia"
+    ],
+    "hint": "Puede usarse entera o convertida en un polvo fino.",
+    "topic": "especias"
+  },
+  {
+    "level": 2,
+    "riddle": "Voy al mercado vacía y regreso llena, aunque nunca elijo lo que traigo. ¿Qué soy?",
+    "answer": "cesta",
+    "accepted_answers": [
+      "cesta",
+      "la cesta",
+      "una cesta",
+      "cesto",
+      "canasta",
+      "capazo",
+      "cesta de la compra"
+    ],
+    "hint": "Puedo estar hecha de mimbre y colgar de un brazo.",
+    "topic": "mercado"
+  },
+  {
+    "level": 2,
+    "riddle": "Estoy en medio del brazo y dejo que se doble. ¿Qué soy?",
+    "answer": "codo",
+    "accepted_answers": [
+      "codo",
+      "el codo",
+      "un codo",
+      "articulación del codo",
+      "la articulación del brazo"
+    ],
+    "hint": "A veces se apoya sobre la mesa.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 2,
+    "riddle": "Mi casa tiene galerías bajo tierra. Cuando todo parece tranquilo, salgo dando unos pocos saltos. ¿Qué soy?",
+    "answer": "conejo",
+    "accepted_answers": [
+      "conejo",
+      "el conejo",
+      "un conejo",
+      "conejo de monte",
+      "conejo silvestre",
+      "gazapo",
+      "conejillo"
+    ],
+    "hint": "Puede vivir en grupos cerca de los límites del campo.",
+    "topic": "animales"
+  },
+  {
+    "level": 2,
+    "riddle": "Caigo en muchos colores y nadie abre el paraguas. Primero me celebran y después quedo por el suelo. ¿Qué soy?",
+    "answer": "confeti",
+    "accepted_answers": [
+      "confeti",
+      "el confeti",
+      "confetis",
+      "papelitos",
+      "papeles de colores",
+      "confeti de papel"
+    ],
+    "hint": "Es frecuente verme durante el carnaval.",
+    "topic": "fiestas"
+  },
+  {
+    "level": 2,
+    "riddle": "En la mesa, dos vecinos solo se aceptan cuando sus puntos están de acuerdo. ¿Qué soy?",
+    "answer": "dominó",
+    "accepted_answers": [
+      "dominó",
+      "el dominó",
+      "juego de dominó",
+      "partida de dominó",
+      "fichas de dominó",
+      "dominó clásico"
+    ],
+    "hint": "Sus piezas son rectangulares y están divididas en dos mitades.",
+    "topic": "juegos"
+  },
+  {
+    "level": 2,
+    "riddle": "Cuando desconfío de una visita, escondo la cara y me convierto en una bola que nadie quiere tocar. ¿Qué soy?",
+    "answer": "erizo",
+    "accepted_answers": [
+      "erizo",
+      "el erizo",
+      "un erizo",
+      "erizo común",
+      "erizo terrestre",
+      "erizo de tierra"
+    ],
+    "hint": "A veces cruzo caminos rurales al anochecer.",
+    "topic": "animales"
+  },
+  {
+    "level": 2,
+    "riddle": "Estoy de pie junto a la acera y doy luz a la calle por la noche. ¿Qué soy?",
+    "answer": "farola",
+    "accepted_answers": [
+      "farola",
+      "la farola",
+      "una farola",
+      "farol de calle",
+      "lámpara de calle",
+      "luz de la calle",
+      "alumbrado público"
+    ],
+    "hint": "Suelo encenderme cuando empieza a oscurecer.",
+    "topic": "calle"
+  },
+  {
+    "level": 2,
+    "riddle": "Recibo un soplo y lo devuelvo convertido en música. Tengo varios agujeros puestos en fila. ¿Qué soy?",
+    "answer": "flauta",
+    "accepted_answers": [
+      "flauta",
+      "la flauta",
+      "una flauta",
+      "flauta dulce",
+      "flauta travesera",
+      "instrumento de viento"
+    ],
+    "hint": "Puedo estar hecha de madera o de metal.",
+    "topic": "música"
+  },
+  {
+    "level": 2,
+    "riddle": "Doy agua y suelo estar en una plaza, un parque o una calle. ¿Qué soy?",
+    "answer": "fuente",
+    "accepted_answers": [
+      "fuente",
+      "la fuente",
+      "una fuente",
+      "fuente pública",
+      "fuente de la plaza",
+      "fuente de agua",
+      "surtidor"
+    ],
+    "hint": "En algunos pueblos ocupo el centro de la plaza.",
+    "topic": "pueblo"
+  },
+  {
+    "level": 2,
+    "riddle": "Pinto de rojo o rosa una barandilla sin usar pintura. Un trozo de mí puede empezar otra vida en tierra nueva. ¿Qué soy?",
+    "answer": "geranio",
+    "accepted_answers": [
+      "geranio",
+      "el geranio",
+      "un geranio",
+      "pelargonio",
+      "malvón",
+      "geranio común",
+      "geranio de balcón"
+    ],
+    "hint": "Forma grupos de flores y soporta bien los lugares soleados.",
+    "topic": "plantas"
+  },
+  {
+    "level": 2,
+    "riddle": "Rechazo el suelo como cama. Me muevo mientras quien descansa sobre mí permanece en el mismo sitio. ¿Qué soy?",
+    "answer": "hamaca",
+    "accepted_answers": [
+      "hamaca",
+      "la hamaca",
+      "una hamaca",
+      "chinchorro",
+      "hamaca colgante",
+      "cama colgante",
+      "red de descanso"
+    ],
+    "hint": "Quedo suspendida entre dos apoyos separados.",
+    "topic": "descanso"
+  },
+  {
+    "level": 2,
+    "riddle": "Cada zapato copia mi figura, pero yo nunca salgo a caminar. ¿Qué soy?",
+    "answer": "horma",
+    "accepted_answers": [
+      "horma",
+      "la horma",
+      "una horma",
+      "molde de zapato",
+      "molde de calzado",
+      "horma de madera",
+      "forma de zapato"
+    ],
+    "hint": "El zapatero conserva varias de distintos tamaños.",
+    "topic": "calzado"
+  },
+  {
+    "level": 2,
+    "riddle": "Antes de que el pueblo despierte, dejo botellas llenas y retiro las vacías sin entrar en las casas. ¿Qué soy?",
+    "answer": "lechero",
+    "accepted_answers": [
+      "lechero",
+      "lechera",
+      "el lechero",
+      "la lechera",
+      "repartidor de leche",
+      "vendedor de leche",
+      "lechero a domicilio"
+    ],
+    "hint": "Fue un reparto cotidiano antes de extenderse los grandes comercios.",
+    "topic": "lácteos"
+  },
+  {
+    "level": 2,
+    "riddle": "Una mañana de diciembre, los niños cantan y miles de papeles escuchan en silencio. ¿Qué soy?",
+    "answer": "lotería",
+    "accepted_answers": [
+      "lotería",
+      "la lotería",
+      "sorteo",
+      "lotería de Navidad",
+      "sorteo navideño",
+      "lotería navideña",
+      "sorteo de diciembre"
+    ],
+    "hint": "Los números van saliendo mientras muchas personas siguen la emisión.",
+    "topic": "calendario"
+  },
+  {
+    "level": 2,
+    "riddle": "Cruzo la hierba oscura llevando una luz pequeña que nunca da calor. ¿Qué soy?",
+    "answer": "luciérnaga",
+    "accepted_answers": [
+      "luciérnaga",
+      "la luciérnaga",
+      "una luciérnaga",
+      "gusano de luz",
+      "cocuyo",
+      "lampírido",
+      "lucecilla"
+    ],
+    "hint": "Se distingue mejor durante las noches de verano en zonas rurales.",
+    "topic": "insectos"
+  },
+  {
+    "level": 2,
+    "riddle": "Entro amarillo y duro en el calor. Salgo rojo, dulce y preparado para cortarme en bloques. ¿Qué soy?",
+    "answer": "membrillo",
+    "accepted_answers": [
+      "membrillo",
+      "el membrillo",
+      "dulce de membrillo",
+      "carne de membrillo",
+      "pasta de membrillo",
+      "ate de membrillo",
+      "codonyat"
+    ],
+    "hint": "Esta preparación de otoño se sirve en porciones.",
+    "topic": "conservas"
+  },
+  {
+    "level": 2,
+    "riddle": "Empiezo entre flores y termino dorada dentro de un tarro. ¿Qué soy?",
+    "answer": "miel",
+    "accepted_answers": [
+      "miel",
+      "la miel",
+      "miel de abeja",
+      "miel de flores",
+      "miel natural",
+      "un tarro de miel"
+    ],
+    "hint": "En el mercado suelo compartir estante con las mermeladas.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 2,
+    "riddle": "Bajo las hojas de los pinos escondo mi color naranja. Quien me encuentra en otoño se lleva también mi olor a bosque. ¿Qué soy?",
+    "answer": "níscalo",
+    "accepted_answers": [
+      "níscalo",
+      "el níscalo",
+      "rovellón",
+      "rebollón",
+      "robellón",
+      "mízcalo",
+      "guíscano"
+    ],
+    "hint": "Los aficionados me buscan al pie de los pinares.",
+    "topic": "campo"
+  },
+  {
+    "level": 2,
+    "riddle": "Paso el día llegando a la playa y marchándome antes de quedarme en la arena. ¿Qué soy?",
+    "answer": "ola",
+    "accepted_answers": [
+      "ola",
+      "la ola",
+      "una ola",
+      "ola del mar",
+      "ola marina",
+      "rompiente"
+    ],
+    "hint": "El viento puede hacerme crecer antes de alcanzar la costa.",
+    "topic": "mar"
+  },
+  {
+    "level": 2,
+    "riddle": "Me hacen con harina, me cuecen y cada mañana llego a la panadería. ¿Qué soy?",
+    "answer": "pan",
+    "accepted_answers": [
+      "pan",
+      "el pan",
+      "una barra de pan",
+      "barra de pan",
+      "hogaza",
+      "pan de barra",
+      "una hogaza"
+    ],
+    "hint": "Puedo acompañar la comida o llevar algo dentro.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 2,
+    "riddle": "Sin acercarme a una llama, llevo color rojo y a veces olor a humo hasta la comida. ¿Qué soy?",
+    "answer": "pimentón",
+    "accepted_answers": [
+      "pimentón",
+      "el pimentón",
+      "paprika",
+      "pimentón rojo",
+      "pimentón dulce",
+      "pimentón ahumado",
+      "pimentón de la Vera"
+    ],
+    "hint": "Una pequeña cantidad colorea guisos y embutidos.",
+    "topic": "especias"
+  },
+  {
+    "level": 2,
+    "riddle": "Guardo un pequeño círculo de cielo a ras del suelo. El agua fresca espera mucho más abajo. ¿Qué soy?",
+    "answer": "pozo",
+    "accepted_answers": [
+      "pozo",
+      "el pozo",
+      "un pozo",
+      "pozo de agua",
+      "pozo tradicional",
+      "pozo artesiano"
+    ],
+    "hint": "A menudo me rodea un borde de piedra en patios o campos.",
+    "topic": "agua"
+  },
+  {
+    "level": 2,
+    "riddle": "Bajo y subo sin que me lo pidas. En cada parpadeo cierro y abro la misma ventana. ¿Qué soy?",
+    "answer": "párpado",
+    "accepted_answers": [
+      "párpado",
+      "el párpado",
+      "los párpados",
+      "párpado del ojo",
+      "la tapa del ojo"
+    ],
+    "hint": "Las pestañas crecen en mi borde.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 2,
+    "riddle": "Llego durante la noche sin hacer ruido. Por la mañana dejo la hierba cubierta de gotas brillantes. ¿Qué soy?",
+    "answer": "rocío",
+    "accepted_answers": [
+      "rocío",
+      "el rocío",
+      "gotas de rocío",
+      "agua del rocío",
+      "relente",
+      "sereno"
+    ],
+    "hint": "Se nota más después de una noche despejada.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 2,
+    "riddle": "Uno el muslo con la parte baja de la pierna y me doblo al caminar. ¿Qué soy?",
+    "answer": "rodilla",
+    "accepted_answers": [
+      "rodilla",
+      "la rodilla",
+      "una rodilla",
+      "articulación de la rodilla",
+      "la articulación de la pierna"
+    ],
+    "hint": "El pantalón se dobla sobre mí al sentarse.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 2,
+    "riddle": "Soy un dulce redondo, llevo fruta confitada y aparezco en enero. ¿Qué soy?",
+    "answer": "roscón",
+    "accepted_answers": [
+      "roscón",
+      "el roscón",
+      "un roscón",
+      "roscón de Reyes",
+      "el roscón de Reyes",
+      "pastel de Reyes",
+      "torta de Reyes"
+    ],
+    "hint": "Se comparte cerca del día de Reyes.",
+    "topic": "calendario"
+  },
+  {
+    "level": 2,
+    "riddle": "Llego limpia y doblada. Me marcho guardando las pequeñas manchas de una conversación. ¿Qué soy?",
+    "answer": "servilleta",
+    "accepted_answers": [
+      "servilleta",
+      "la servilleta",
+      "servilleta de papel",
+      "servilleta de tela",
+      "paño de mesa",
+      "guardanapo"
+    ],
+    "hint": "Suele esperar junto a los cubiertos antes de que alguien se siente.",
+    "topic": "bar"
+  },
+  {
+    "level": 2,
+    "riddle": "Después de comer, hago que la tarde parezca un poco más corta sin tocar las horas. ¿Qué soy?",
+    "answer": "siesta",
+    "accepted_answers": [
+      "siesta",
+      "la siesta",
+      "una siesta",
+      "cabezada",
+      "cabezadita",
+      "sueñecito",
+      "descanso después de comer"
+    ],
+    "hint": "Suele buscar un lugar tranquilo a primera hora de la tarde.",
+    "topic": "descanso"
+  },
+  {
+    "level": 2,
+    "riddle": "Soy de papel y viajo con un nombre y una dirección por fuera. Salgo cerrado y suelo llegar abierto. ¿Qué soy?",
+    "answer": "sobre",
+    "accepted_answers": [
+      "sobre",
+      "el sobre",
+      "un sobre",
+      "sobre de carta",
+      "sobre postal",
+      "sobre de papel",
+      "el sobre de la carta"
+    ],
+    "hint": "Después del viaje puedo conservar un matasellos en una esquina.",
+    "topic": "correo"
+  },
+  {
+    "level": 2,
+    "riddle": "Al inclinarse quien me lleva, mi ala ancha llega antes que el resto. ¿Qué soy?",
+    "answer": "sombrero",
+    "accepted_answers": [
+      "sombrero",
+      "el sombrero",
+      "un sombrero",
+      "sombrero de ala",
+      "sombrero ancho",
+      "chapeo",
+      "sombrero tradicional"
+    ],
+    "hint": "Con mucho sol puedo dejar una sombra amplia alrededor.",
+    "topic": "ropa"
+  },
+  {
+    "level": 2,
+    "riddle": "Aconsejo lo que no he cocinado y lo huelo antes de que otra persona lo beba. ¿Qué soy?",
+    "answer": "sumiller",
+    "accepted_answers": [
+      "sumiller",
+      "el sumiller",
+      "la sumiller",
+      "sommelier",
+      "catador",
+      "experto en vinos",
+      "encargado de vinos"
+    ],
+    "hint": "Trabaja en algunos restaurantes junto a una lista de botellas.",
+    "topic": "vino"
+  },
+  {
+    "level": 2,
+    "riddle": "Encierro un poco de verano y puedo abrirlo en pleno invierno con un giro corto. ¿Qué soy?",
+    "answer": "tarro",
+    "accepted_answers": [
+      "tarro",
+      "el tarro",
+      "un tarro",
+      "frasco",
+      "bote",
+      "tarro de cristal",
+      "recipiente de cristal"
+    ],
+    "hint": "Suelo tener la boca ancha y una tapa que gira.",
+    "topic": "conservas"
+  },
+  {
+    "level": 2,
+    "riddle": "Trabajo bajo la tierra y dejo pequeños montones donde nadie me los ha pedido. ¿Qué soy?",
+    "answer": "topo",
+    "accepted_answers": [
+      "topo",
+      "el topo",
+      "un topo",
+      "topo común",
+      "topo europeo",
+      "animal subterráneo",
+      "talpa"
+    ],
+    "hint": "Es difícil verme fuera de los túneles que recorro.",
+    "topic": "campo"
+  },
+  {
+    "level": 2,
+    "riddle": "Crezco en racimos y puedo ser verde, roja o morada. ¿Qué soy?",
+    "answer": "uva",
+    "accepted_answers": [
+      "uva",
+      "la uva",
+      "una uva",
+      "uvas",
+      "las uvas",
+      "grano de uva",
+      "fruto de la vid"
+    ],
+    "hint": "Los viñedos se llenan de mí antes de la vendimia.",
+    "topic": "campo"
+  },
+  {
+    "level": 2,
+    "riddle": "Doy nombre a una hora antes de comer, aunque las horas nunca me hayan conocido. ¿Qué soy?",
+    "answer": "vermú",
+    "accepted_answers": [
+      "vermú",
+      "vermut",
+      "el vermú",
+      "vermout",
+      "aperitivo",
+      "hora del vermú",
+      "vino aromatizado"
+    ],
+    "hint": "Suele compartirse al mediodía con algo de picar.",
+    "topic": "bar"
+  },
+  {
+    "level": 2,
+    "riddle": "Recibo muchos golpes en el taller, pero siempre es otro quien termina cambiando de forma. ¿Qué soy?",
+    "answer": "yunque",
+    "accepted_answers": [
+      "yunque",
+      "el yunque",
+      "un yunque",
+      "yunque de herrero",
+      "yunque de forja",
+      "bloque de forja"
+    ],
+    "hint": "Quien trabaja conmigo suele tener fuego cerca.",
+    "topic": "oficios"
+  },
+  {
+    "level": 3,
+    "riddle": "Nazco verde y puedo acabar negra. Llevo un hueso pequeño bajo la carne. ¿Qué soy?",
+    "answer": "aceituna",
+    "accepted_answers": [
+      "aceituna",
+      "la aceituna",
+      "una aceituna",
+      "aceitunas",
+      "oliva",
+      "la oliva"
+    ],
+    "hint": "Es frecuente verla en un aperitivo.",
+    "topic": "mercado"
+  },
+  {
+    "level": 3,
+    "riddle": "Una compuerta pequeña me separa de una corriente mayor. Los campos me acompañan durante kilómetros sin que yo me ensanche. ¿Qué soy?",
+    "answer": "acequia",
+    "accepted_answers": [
+      "acequia",
+      "canal de riego",
+      "reguera",
+      "cacera",
+      "cequia",
+      "canalillo de riego"
+    ],
+    "hint": "Muchas siguen recorriendo huertas tradicionales.",
+    "topic": "agua"
+  },
+  {
+    "level": 3,
+    "riddle": "Acompaño cada calle sin elegir su destino. Mi altura se mantiene un paso por encima de las ruedas. ¿Qué soy?",
+    "answer": "acera",
+    "accepted_answers": [
+      "acera",
+      "la acera",
+      "una acera",
+      "vereda",
+      "banqueta",
+      "pavimento peatonal",
+      "acera de la calle"
+    ],
+    "hint": "Las puertas de muchos comercios se abren hacia mí.",
+    "topic": "calle"
+  },
+  {
+    "level": 3,
+    "riddle": "Tengo muchos pliegues entre dos lados duros. Respiro entre las manos y mi voz acompaña bailes. ¿Qué soy?",
+    "answer": "acordeón",
+    "accepted_answers": [
+      "acordeón",
+      "el acordeón",
+      "un acordeón",
+      "acordeones",
+      "los acordeones"
+    ],
+    "hint": "Quien lo toca suele apoyarlo contra el pecho.",
+    "topic": "música"
+  },
+  {
+    "level": 3,
+    "riddle": "Soy uno entre muchos iguales bajo los pasos. La lluvia me vuelve más oscuro, pero no más blando. ¿Qué soy?",
+    "answer": "adoquín",
+    "accepted_answers": [
+      "adoquín",
+      "un adoquín",
+      "adoquín de piedra",
+      "piedra del pavimento",
+      "bloque de pavimento",
+      "piedra de la calle"
+    ],
+    "hint": "Todavía cubro muchas calles de los barrios antiguos.",
+    "topic": "calle"
+  },
+  {
+    "level": 3,
+    "riddle": "Mis pies mantienen un ritmo constante. Entre mis manos mojadas, un bulto crece sin que nadie lo levante. ¿Qué soy?",
+    "answer": "alfarero",
+    "accepted_answers": [
+      "alfarero",
+      "alfarera",
+      "ceramista",
+      "artesano del barro",
+      "artesana del barro",
+      "trabajador de la arcilla"
+    ],
+    "hint": "El suelo de mi taller suele acabar cubierto de arcilla seca.",
+    "topic": "oficios"
+  },
+  {
+    "level": 3,
+    "riddle": "Mis provisiones quedan escondidas en varios lugares que luego puedo olvidar. Para ir de uno a otro, avanzo por las ramas sin bajar al suelo. ¿Qué soy?",
+    "answer": "ardilla",
+    "accepted_answers": [
+      "ardilla",
+      "la ardilla",
+      "ardilla roja",
+      "ardilla común",
+      "esquirol",
+      "esquío",
+      "esguil"
+    ],
+    "hint": "Puede verse en parques arbolados y pinares.",
+    "topic": "animales"
+  },
+  {
+    "level": 3,
+    "riddle": "Todos los viajeros miran en la misma dirección, pero ninguno elige la ruta. Los bultos grandes avanzan bajo sus pies. ¿Qué soy?",
+    "answer": "autocar",
+    "accepted_answers": [
+      "autocar",
+      "el autocar",
+      "un autocar",
+      "autobús",
+      "bus",
+      "ómnibus",
+      "vehículo de excursión"
+    ],
+    "hint": "Es frecuente en excursiones de grupo y recorridos largos por carretera.",
+    "topic": "viajes"
+  },
+  {
+    "level": 3,
+    "riddle": "Antes de llegar al plato, fui tres hilos rojos. Crecí escondido en el centro de una flor morada. ¿Qué soy?",
+    "answer": "azafrán",
+    "accepted_answers": [
+      "azafrán",
+      "el azafrán",
+      "hebras de azafrán",
+      "azafrán en hebra",
+      "especia de azafrán",
+      "oro rojo"
+    ],
+    "hint": "Unas pocas hebras bastan para dar color a todo un plato.",
+    "topic": "campo"
+  },
+  {
+    "level": 3,
+    "riddle": "Soy redonda y plana cuando nadie me lleva. Sobre una cabeza suelo descansar un poco inclinada. ¿Qué soy?",
+    "answer": "boina",
+    "accepted_answers": [
+      "boina",
+      "una boina",
+      "boina de lana",
+      "boina vasca",
+      "txapela",
+      "chapela"
+    ],
+    "hint": "Tradicionalmente se fabrica con lana o fieltro.",
+    "topic": "ropa"
+  },
+  {
+    "level": 3,
+    "riddle": "Soy de barro y tengo dos bocas desiguales. En verano mi barriga suda. ¿Qué soy?",
+    "answer": "botijo",
+    "accepted_answers": [
+      "botijo",
+      "el botijo",
+      "un botijo",
+      "botijos",
+      "los botijos"
+    ],
+    "hint": "Mantiene fresca el agua sin necesitar electricidad.",
+    "topic": "hogar"
+  },
+  {
+    "level": 3,
+    "riddle": "Paso el día balanceándome sin abandonar mi sitio. Mi color sigue visible cuando la costa queda lejos. ¿Qué soy?",
+    "answer": "boya",
+    "accepted_answers": [
+      "boya",
+      "la boya",
+      "una boya",
+      "baliza flotante",
+      "señal flotante",
+      "boya marina",
+      "boya de señalización"
+    ],
+    "hint": "Una sujeción bajo la superficie me mantiene en mi puesto.",
+    "topic": "mar"
+  },
+  {
+    "level": 3,
+    "riddle": "Permanezco en fila con muchas compañeras, todas mirando al mismo lugar. Cuando se apagan las luces, quien me ocupa deja de prestarme atención. ¿Qué soy?",
+    "answer": "butaca",
+    "accepted_answers": [
+      "butaca",
+      "una butaca",
+      "butaca de cine",
+      "butaca de teatro",
+      "asiento del cine",
+      "asiento del teatro"
+    ],
+    "hint": "El número de una entrada indica cuál corresponde a cada persona.",
+    "topic": "ocio"
+  },
+  {
+    "level": 3,
+    "riddle": "Mis ojos miran al frente, a diferencia de los de muchas aves. Empiezo mi actividad cuando la granja queda en silencio. ¿Qué soy?",
+    "answer": "búho",
+    "accepted_answers": [
+      "búho",
+      "el búho",
+      "un búho",
+      "búho real",
+      "gran duque",
+      "lechuza",
+      "rapaz nocturna"
+    ],
+    "hint": "Mi llamada puede oírse desde las ramas después del anochecer.",
+    "topic": "animales"
+  },
+  {
+    "level": 3,
+    "riddle": "Mi visita ocurre cuando los regalos todavía están esperando. Avanzo mientras las familias permanecen a ambos lados del recorrido. ¿Qué soy?",
+    "answer": "cabalgata",
+    "accepted_answers": [
+      "cabalgata",
+      "la cabalgata",
+      "cabalgata de Reyes",
+      "desfile de Reyes",
+      "comitiva de Reyes",
+      "cortejo festivo"
+    ],
+    "hint": "Se celebra al aire libre durante los primeros días de enero.",
+    "topic": "fiestas"
+  },
+  {
+    "level": 3,
+    "riddle": "Me alzo sobre los tejados sin ser una montaña. Varias veces al día, mi voz sale de dentro sin pasar por una boca. ¿Qué soy?",
+    "answer": "campanario",
+    "accepted_answers": [
+      "campanario",
+      "un campanario",
+      "torre de campanas",
+      "torre campanario",
+      "campanil",
+      "espadaña"
+    ],
+    "hint": "Normalmente formo parte de una iglesia.",
+    "topic": "pueblo"
+  },
+  {
+    "level": 3,
+    "riddle": "Mi claridad es pequeña y el humo oscurece lo que tengo encima. Un hilo bebe de un depósito mientras yo permanezco seco. ¿Qué soy?",
+    "answer": "candil",
+    "accepted_answers": [
+      "candil",
+      "lámpara de aceite",
+      "lucerna",
+      "quinqué",
+      "candil de aceite",
+      "luz de aceite"
+    ],
+    "hint": "Era frecuente en casas rurales antes de la electricidad.",
+    "topic": "luz"
+  },
+  {
+    "level": 3,
+    "riddle": "Avanzo despacio mientras todos miran desde la acera. Flores y luces esconden mis ruedas. ¿Qué soy?",
+    "answer": "carroza",
+    "accepted_answers": [
+      "carroza",
+      "una carroza",
+      "carroza de desfile",
+      "carroza de cabalgata",
+      "carro alegórico",
+      "plataforma decorada"
+    ],
+    "hint": "Suelo aparecer en desfiles, fiestas y cabalgatas.",
+    "topic": "fiestas"
+  },
+  {
+    "level": 3,
+    "riddle": "Vivo encerrada en una bola de espinas. Mi piel es lisa, dura y marrón. ¿Qué soy?",
+    "answer": "castaña",
+    "accepted_answers": [
+      "castaña",
+      "la castaña",
+      "una castaña",
+      "castañas",
+      "las castañas"
+    ],
+    "hint": "Se recoge y se asa en otoño.",
+    "topic": "estaciones"
+  },
+  {
+    "level": 3,
+    "riddle": "Siempre salgo con una compañera igual. Nuestra conversación ocurre a golpes dentro de las manos. ¿Qué soy?",
+    "answer": "castañuelas",
+    "accepted_answers": [
+      "castañuelas",
+      "las castañuelas",
+      "un par de castañuelas",
+      "palillos",
+      "castañetas",
+      "castañuelas españolas"
+    ],
+    "hint": "Su sonido seco acompaña algunos bailes tradicionales.",
+    "topic": "música"
+  },
+  {
+    "level": 3,
+    "riddle": "Mi voz señala el camino de otro. Solo hablo cuando se mueve el cuello que me lleva. ¿Qué soy?",
+    "answer": "cencerro",
+    "accepted_answers": [
+      "cencerro",
+      "el cencerro",
+      "un cencerro",
+      "esquila",
+      "campano",
+      "cencerra",
+      "collar sonoro del ganado"
+    ],
+    "hint": "Ayudo a localizar rebaños que se mueven por terreno abierto.",
+    "topic": "campo"
+  },
+  {
+    "level": 3,
+    "riddle": "Salgo vestido, pero dejo los dos brazos al aire. Mis botones se encuentran en el centro mientras se ve la prenda de debajo. ¿Qué soy?",
+    "answer": "chaleco",
+    "accepted_answers": [
+      "chaleco",
+      "el chaleco",
+      "un chaleco",
+      "chaleco de vestir",
+      "chaleco sin mangas",
+      "jersey sin mangas",
+      "prenda de entretiempo"
+    ],
+    "hint": "Es frecuente tanto en ropa de trabajo como en indumentaria campestre.",
+    "topic": "ropa"
+  },
+  {
+    "level": 3,
+    "riddle": "Mi casa puede pesar más que yo y descansa en lo más alto del pueblo. Mis largas patas mantienen el cuerpo lejos del suelo mojado. ¿Qué soy?",
+    "answer": "cigüeña",
+    "accepted_answers": [
+      "cigüeña",
+      "una cigüeña",
+      "cigüeña blanca",
+      "cigüeña común",
+      "ave zancuda",
+      "cigüeña europea"
+    ],
+    "hint": "Muchas regresan cada año al mismo nido.",
+    "topic": "animales"
+  },
+  {
+    "level": 3,
+    "riddle": "Recibo los golpes por un extremo. El otro va dejando un camino estrecho en la piedra. ¿Qué soy?",
+    "answer": "cincel",
+    "accepted_answers": [
+      "cincel",
+      "un cincel",
+      "cincel de piedra",
+      "cortafríos",
+      "buril",
+      "herramienta de cantero"
+    ],
+    "hint": "Los escultores suelen usarme junto a un martillo.",
+    "topic": "oficios"
+  },
+  {
+    "level": 3,
+    "riddle": "Salgo del aceite con un abrigo dorado. Dentro, lo que quedó de otra comida puede regresar suave y cremoso. ¿Qué soy?",
+    "answer": "croqueta",
+    "accepted_answers": [
+      "croqueta",
+      "la croqueta",
+      "una croqueta",
+      "croquetas",
+      "croqueta casera",
+      "croquetilla",
+      "croquetón"
+    ],
+    "hint": "Suele servirse en pequeñas unidades como aperitivo.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 3,
+    "riddle": "Sin entrar en la carretera, sigo todas sus curvas. Después de la lluvia, recibo lo que abandona el asfalto. ¿Qué soy?",
+    "answer": "cuneta",
+    "accepted_answers": [
+      "cuneta",
+      "la cuneta",
+      "una cuneta",
+      "zanja lateral",
+      "desagüe lateral",
+      "cuneta de carretera",
+      "canal de desagüe"
+    ],
+    "hint": "Ocupo la parte más baja del borde exterior.",
+    "topic": "caminos"
+  },
+  {
+    "level": 3,
+    "riddle": "Soy pequeño, de metal y estoy cubierto de hoyuelos. Suelo aparecer junto a hilo y botones. ¿Qué soy?",
+    "answer": "dedal",
+    "accepted_answers": [
+      "dedal",
+      "el dedal",
+      "un dedal",
+      "dedales",
+      "los dedales"
+    ],
+    "hint": "Se coloca en la punta de un dedo al coser.",
+    "topic": "hogar"
+  },
+  {
+    "level": 3,
+    "riddle": "Me acerco a quienes cruzan el mar sin que me inviten. Necesito volver a la superficie aunque mi hogar esté debajo. ¿Qué soy?",
+    "answer": "delfín",
+    "accepted_answers": [
+      "delfín",
+      "el delfín",
+      "un delfín",
+      "delfín común",
+      "tonina",
+      "arroaz",
+      "cetáceo"
+    ],
+    "hint": "A menudo aparezco en grupo durante travesías cercanas a la costa.",
+    "topic": "animales"
+  },
+  {
+    "level": 3,
+    "riddle": "Vivo dentro de una cabeza, pero no pienso. Cada uno de mis hermanos lleva su propia piel. ¿Qué soy?",
+    "answer": "diente de ajo",
+    "accepted_answers": [
+      "diente de ajo",
+      "un diente de ajo",
+      "el diente de ajo",
+      "gajo de ajo",
+      "ajo"
+    ],
+    "hint": "Da un sabor intenso a muchos guisos.",
+    "topic": "cocina"
+  },
+  {
+    "level": 3,
+    "riddle": "Conservo mis hojas verdes cuando el frío desnuda otros árboles. Bajo mis ramas caen pequeños frutos marrones con sombrero. ¿Qué soy?",
+    "answer": "encina",
+    "accepted_answers": [
+      "encina",
+      "la encina",
+      "una encina",
+      "carrasca",
+      "chaparro",
+      "encina común",
+      "encina carrasca"
+    ],
+    "hint": "Es uno de los árboles más presentes en las dehesas.",
+    "topic": "campo"
+  },
+  {
+    "level": 3,
+    "riddle": "La noche me dibuja sobre la hierba y los cristales. Parezco azúcar, pero estoy helada. ¿Qué soy?",
+    "answer": "escarcha",
+    "accepted_answers": [
+      "escarcha",
+      "capa de escarcha",
+      "hielo fino",
+      "helada",
+      "helada blanca",
+      "cristales de hielo"
+    ],
+    "hint": "En invierno puedo cubrir el parabrisas de un coche.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 3,
+    "riddle": "Mi centro permanece encendido mientras el metal entra frío. A mi alrededor, cada golpe tiene una intención. ¿Qué soy?",
+    "answer": "fragua",
+    "accepted_answers": [
+      "fragua",
+      "la fragua",
+      "una fragua",
+      "forja",
+      "taller de forja",
+      "fuego de herrería"
+    ],
+    "hint": "Era habitual en antiguos talleres de herrería.",
+    "topic": "oficios"
+  },
+  {
+    "level": 3,
+    "riddle": "Paso la noche en remojo antes de volver a la olla. Soy redondo y beige, pero nadie juega conmigo. ¿Qué soy?",
+    "answer": "garbanzo",
+    "accepted_answers": [
+      "garbanzo",
+      "el garbanzo",
+      "un garbanzo",
+      "garbanzos",
+      "garbanza",
+      "legumbre del cocido"
+    ],
+    "hint": "Es frecuente en platos de cuchara durante los meses fríos.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 3,
+    "riddle": "Tengo la cola abierta como unas tijeras. Regreso a los tejados con el buen tiempo. ¿Qué soy?",
+    "answer": "golondrina",
+    "accepted_answers": [
+      "golondrina",
+      "la golondrina",
+      "una golondrina",
+      "golondrinas",
+      "las golondrinas"
+    ],
+    "hint": "Suele construir su nido con barro.",
+    "topic": "animales"
+  },
+  {
+    "level": 3,
+    "riddle": "Tras mi recorrido quedan pequeñas virutas. En la madera, mi camino se hunde en vez de extenderse. ¿Qué soy?",
+    "answer": "gubia",
+    "accepted_answers": [
+      "gubia",
+      "la gubia",
+      "una gubia",
+      "gubia de madera",
+      "gubia de talla",
+      "herramienta de talla"
+    ],
+    "hint": "Se encuentra en talleres dedicados a figuras y relieves.",
+    "topic": "oficios"
+  },
+  {
+    "level": 3,
+    "riddle": "Puedo vestir de verde o de morado. Bajo la piel guardo una pulpa rojiza llena de semillas diminutas. ¿Qué soy?",
+    "answer": "higo",
+    "accepted_answers": [
+      "higo",
+      "un higo",
+      "higo fresco",
+      "fruto de la higuera",
+      "breva",
+      "higo morado"
+    ],
+    "hint": "Suele llegar al mercado al final del verano.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 3,
+    "riddle": "Mis bordes de piedra conservan el desgaste de manos que ya no vienen. Un tejado protege mi larga pila, donde nadie se baña. ¿Qué soy?",
+    "answer": "lavadero",
+    "accepted_answers": [
+      "lavadero",
+      "el lavadero",
+      "lavadero público",
+      "lavadero municipal",
+      "lavadero de piedra",
+      "lavadero antiguo",
+      "pilón de lavar"
+    ],
+    "hint": "En algunos pueblos se conserva como parte del patrimonio local.",
+    "topic": "pueblo"
+  },
+  {
+    "level": 3,
+    "riddle": "Encima del agua puedo quedarme quieta en el aire. Mi cuerpo largo cambia de dirección con movimientos muy rápidos. ¿Qué soy?",
+    "answer": "libélula",
+    "accepted_answers": [
+      "libélula",
+      "la libélula",
+      "una libélula",
+      "anisóptero",
+      "libélula común",
+      "insecto libélula"
+    ],
+    "hint": "Es frecuente cerca de charcas y zonas con juncos.",
+    "topic": "insectos"
+  },
+  {
+    "level": 3,
+    "riddle": "Los charcos tardan mucho en aparecer bajo mis gotas. Desde lejos, vuelvo borrosos los tejados sin ocultarlos. ¿Qué soy?",
+    "answer": "llovizna",
+    "accepted_answers": [
+      "llovizna",
+      "lluvia fina",
+      "sirimiri",
+      "chirimiri",
+      "orvallo",
+      "calabobos"
+    ],
+    "hint": "La ropa se humedece poco a poco al caminar bajo ella.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 3,
+    "riddle": "La sonrisa me empuja hacia arriba. El aire frío me da color antes que al resto de la cara. ¿Qué soy?",
+    "answer": "mejilla",
+    "accepted_answers": [
+      "mejilla",
+      "la mejilla",
+      "una mejilla",
+      "cachete",
+      "carrillo",
+      "lado de la cara"
+    ],
+    "hint": "A veces aparece en mí un hoyuelo.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 3,
+    "riddle": "Por fuera soy oscuro y permanezco cerrado. Vivo sujeto en grandes grupos donde el mar golpea la roca. ¿Qué soy?",
+    "answer": "mejillón",
+    "accepted_answers": [
+      "mejillón",
+      "un mejillón",
+      "mejillón de roca",
+      "mejillón gallego",
+      "clóchina",
+      "chorito"
+    ],
+    "hint": "A menudo se sirve al vapor dentro de su concha.",
+    "topic": "mar"
+  },
+  {
+    "level": 3,
+    "riddle": "De izquierda a derecha recorro siempre la misma distancia. Mi golpe regular ayuda a otras personas a mantener el mismo paso. ¿Qué soy?",
+    "answer": "metrónomo",
+    "accepted_answers": [
+      "metrónomo",
+      "el metrónomo",
+      "un metrónomo",
+      "metrónomo musical",
+      "marcador de compás",
+      "marcador de tempo",
+      "marcador rítmico"
+    ],
+    "hint": "Aparezco en salas de ensayo y durante las horas de práctica.",
+    "topic": "medida"
+  },
+  {
+    "level": 3,
+    "riddle": "Llego tan cansada como quien me lleva, aunque no tengo pies. Toda mi carga viaja detrás de su mirada. ¿Qué soy?",
+    "answer": "mochila",
+    "accepted_answers": [
+      "mochila",
+      "la mochila",
+      "una mochila",
+      "macuto",
+      "morral",
+      "zurrón",
+      "bolsa de espalda"
+    ],
+    "hint": "Dos tiras reparten mi peso por la parte alta del cuerpo.",
+    "topic": "viajes"
+  },
+  {
+    "level": 3,
+    "riddle": "Entre quien ofrece y quien elige, paso el día sin tomar partido. Los objetos descansan un momento sobre mí antes de cambiar de lado. ¿Qué soy?",
+    "answer": "mostrador",
+    "accepted_answers": [
+      "mostrador",
+      "el mostrador",
+      "un mostrador",
+      "mostrador de tienda",
+      "mostrador de venta",
+      "tablero de atención"
+    ],
+    "hint": "Es habitual en comercios y puestos de mercado.",
+    "topic": "comercio"
+  },
+  {
+    "level": 3,
+    "riddle": "Durante el día convierto el techo en suelo. Por la noche cruzo el cielo sin llevar plumas. ¿Qué soy?",
+    "answer": "murciélago",
+    "accepted_answers": [
+      "murciélago",
+      "un murciélago",
+      "murciélago común",
+      "quiróptero",
+      "morcego",
+      "ratón volador"
+    ],
+    "hint": "Puedo descansar en cuevas, desvanes y edificios abandonados.",
+    "topic": "animales"
+  },
+  {
+    "level": 3,
+    "riddle": "Tomo prestada una cara sin quitársela a nadie. En febrero salgo a la calle rodeada de otras distintas. ¿Qué soy?",
+    "answer": "máscara",
+    "accepted_answers": [
+      "máscara",
+      "una máscara",
+      "careta",
+      "antifaz",
+      "máscara de carnaval",
+      "careta de carnaval"
+    ],
+    "hint": "El resto del año puedo esperar guardada junto a los disfraces.",
+    "topic": "fiestas"
+  },
+  {
+    "level": 3,
+    "riddle": "El frío suele pintar mi punta antes que el resto de la cara. Cuando alguien se ríe mucho, me arrugo sin haber envejecido. ¿Qué soy?",
+    "answer": "nariz",
+    "accepted_answers": [
+      "nariz",
+      "la nariz",
+      "narices",
+      "napia",
+      "apéndice nasal",
+      "órgano nasal"
+    ],
+    "hint": "Una bufanda puede ocultarme junto con media cara.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 3,
+    "riddle": "Me tiendo sobre el camino como una sábana. El sol de la mañana suele recogerme. ¿Qué soy?",
+    "answer": "niebla",
+    "accepted_answers": [
+      "niebla",
+      "bruma",
+      "neblina",
+      "banco de niebla",
+      "niebla baja",
+      "bruma matinal"
+    ],
+    "hint": "Es más frecuente al amanecer en valles y zonas húmedas.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 3,
+    "riddle": "Redondo y quieto, guardo un camino entero en una sola hebra. Cuando dos varillas empiezan a trabajar, yo menguo y una tela crece. ¿Qué soy?",
+    "answer": "ovillo",
+    "accepted_answers": [
+      "ovillo",
+      "el ovillo",
+      "un ovillo",
+      "ovillo de lana",
+      "ovillo de hilo",
+      "bola de lana",
+      "madeja"
+    ],
+    "hint": "Se encuentra en mercerías y entre materiales de labor.",
+    "topic": "tejido"
+  },
+  {
+    "level": 3,
+    "riddle": "Tengo varillas, pero no soy una rueda. Salgo a la calle cuando el cielo amenaza. ¿Qué soy?",
+    "answer": "paraguas",
+    "accepted_answers": [
+      "paraguas",
+      "el paraguas",
+      "un paraguas",
+      "los paraguas"
+    ],
+    "hint": "Suele esperar plegado cerca de la puerta.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 3,
+    "riddle": "No vengo de un golpe, aunque dejo una marca. El sol puede traerme a la cara sin tocarla. ¿Qué soy?",
+    "answer": "peca",
+    "accepted_answers": [
+      "peca",
+      "una peca",
+      "peca solar",
+      "manchita",
+      "mancha de sol",
+      "efélide"
+    ],
+    "hint": "A menudo aparecen varias juntas en la misma zona de la piel.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 3,
+    "riddle": "Avanzo despacio aunque el camino esté libre. A lo largo del recorrido, el silencio y la música se van turnando. ¿Qué soy?",
+    "answer": "procesión",
+    "accepted_answers": [
+      "procesión",
+      "la procesión",
+      "procesión religiosa",
+      "cortejo religioso",
+      "comitiva religiosa",
+      "marcha procesional",
+      "desfile devocional"
+    ],
+    "hint": "En fechas solemnes, muchas personas esperan mi llegada en las calles.",
+    "topic": "fiestas"
+  },
+  {
+    "level": 3,
+    "riddle": "Rectángulos poco profundos reciben agua y esperan. Después de varios días de sol, el fondo queda blanco. ¿Qué soy?",
+    "answer": "salina",
+    "accepted_answers": [
+      "salina",
+      "la salina",
+      "una salina",
+      "salinas",
+      "estanque salinero",
+      "campo salinero",
+      "explotación salinera"
+    ],
+    "hint": "Suelen ocupar terrenos bajos cerca de la costa.",
+    "topic": "costa"
+  },
+  {
+    "level": 3,
+    "riddle": "Soy pequeño y tengo dientes alrededor. En mi cara cabe un paisaje entero. ¿Qué soy?",
+    "answer": "sello",
+    "accepted_answers": [
+      "sello",
+      "el sello",
+      "un sello",
+      "sello postal",
+      "sello de correos"
+    ],
+    "hint": "Se compra en Correos antes de enviar una carta.",
+    "topic": "correo"
+  },
+  {
+    "level": 3,
+    "riddle": "Mientras dura la cocción, tengo la espalda caliente y la cara mojada. Al levantarme, las gotas corren hacia mi borde. ¿Qué soy?",
+    "answer": "tapadera",
+    "accepted_answers": [
+      "tapadera",
+      "la tapadera",
+      "una tapadera",
+      "tapa",
+      "cubierta",
+      "tapadera de recipiente",
+      "tapa de cocina"
+    ],
+    "hint": "Una pieza central permite levantarme sin tocar los bordes.",
+    "topic": "cocina"
+  },
+  {
+    "level": 3,
+    "riddle": "Decenas de hilos esperan tensos y paralelos. Otro viajero los cruza una y otra vez hasta convertirlos en una sola superficie. ¿Qué soy?",
+    "answer": "telar",
+    "accepted_answers": [
+      "telar",
+      "el telar",
+      "un telar",
+      "telar manual",
+      "telar de madera",
+      "bastidor de tejer",
+      "telar tradicional"
+    ],
+    "hint": "Puede trabajar con lana, lino o algodón.",
+    "topic": "tejido"
+  },
+  {
+    "level": 3,
+    "riddle": "Tengo un solo ojo y suelo sostenerme sobre tres patas. Por la noche mantengo la cara dirigida hacia arriba. ¿Qué soy?",
+    "answer": "telescopio",
+    "accepted_answers": [
+      "telescopio",
+      "un telescopio",
+      "telescopio astronómico",
+      "anteojo astronómico",
+      "visor astronómico",
+      "telescopio con trípode"
+    ],
+    "hint": "En los observatorios hay parientes míos mucho más grandes.",
+    "topic": "cielo"
+  },
+  {
+    "level": 3,
+    "riddle": "Vivo donde termina la cubierta. Un pequeño giro mío cambia el viaje de algo mucho mayor. ¿Qué soy?",
+    "answer": "timón",
+    "accepted_answers": [
+      "timón",
+      "el timón",
+      "timón del barco",
+      "timón de popa",
+      "gobernalle",
+      "sistema de gobierno del barco"
+    ],
+    "hint": "Quien me controla permanece a bordo durante la travesía.",
+    "topic": "mar"
+  },
+  {
+    "level": 3,
+    "riddle": "El nivel oscuro de mi interior baja sin que nadie me vuelque. Una mano me visita muchas veces, pero siempre se marcha enseguida. ¿Qué soy?",
+    "answer": "tintero",
+    "accepted_answers": [
+      "tintero",
+      "el tintero",
+      "un tintero",
+      "frasco de tinta",
+      "depósito de tinta",
+      "recipiente de tinta",
+      "tintero de escritorio"
+    ],
+    "hint": "Tuve un lugar habitual en los antiguos escritorios.",
+    "topic": "escritura"
+  },
+  {
+    "level": 3,
+    "riddle": "Tumbado durante meses, permanezco en una habitación fresca. Aunque estoy hecho de madera, lo que guardo mejora con el tiempo. ¿Qué soy?",
+    "answer": "tonel",
+    "accepted_answers": [
+      "tonel",
+      "el tonel",
+      "un tonel",
+      "barrica",
+      "barril",
+      "cuba",
+      "tonel de vino"
+    ],
+    "hint": "Suele descansar en filas dentro de estancias frescas y poco iluminadas.",
+    "topic": "vino"
+  },
+  {
+    "level": 3,
+    "riddle": "El día se oscurece mucho antes de la tarde. Mi llegada hace temblar los cristales y vacía las plazas. ¿Qué soy?",
+    "answer": "tormenta",
+    "accepted_answers": [
+      "tormenta",
+      "tempestad",
+      "temporal",
+      "borrasca",
+      "tronada",
+      "tormenta fuerte"
+    ],
+    "hint": "A menudo obliga a cambiar los planes al aire libre.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 3,
+    "riddle": "Tengo ventanas y asientos, pero ningún motor. Viajo unido a otros como yo, todos en la misma fila. ¿Qué soy?",
+    "answer": "vagón",
+    "accepted_answers": [
+      "vagón",
+      "vagón de tren",
+      "coche de pasajeros",
+      "coche ferroviario",
+      "coche del tren",
+      "carro ferroviario"
+    ],
+    "hint": "Desde mis ventanas se ve pasar la estación.",
+    "topic": "viajes"
+  },
+  {
+    "level": 3,
+    "riddle": "Vivo en alto y tengo cuerpo de flecha. Cambio de rumbo cuando gira el viento. ¿Qué soy?",
+    "answer": "veleta",
+    "accepted_answers": [
+      "veleta",
+      "la veleta",
+      "una veleta",
+      "veletas",
+      "las veletas"
+    ],
+    "hint": "Puede verse en tejados, torres y campanarios.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 3,
+    "riddle": "Vivo bajo tierra y visto de naranja. En la cocina puedo acabar rallada. ¿Qué soy?",
+    "answer": "zanahoria",
+    "accepted_answers": [
+      "zanahoria",
+      "la zanahoria",
+      "una zanahoria",
+      "zanahorias",
+      "las zanahorias"
+    ],
+    "hint": "Es una hortaliza de raíz.",
+    "topic": "cocina"
+  },
+  {
+    "level": 4,
+    "riddle": "Pido explicaciones a quienes cruzan una línea que no se ve. Lo que llevan puede quedar expuesto aunque el viaje aún no haya terminado. ¿Qué soy?",
+    "answer": "aduana",
+    "accepted_answers": [
+      "aduana",
+      "la aduana",
+      "una aduana",
+      "control aduanero",
+      "control fronterizo",
+      "puesto aduanero",
+      "oficina aduanera"
+    ],
+    "hint": "Puedo encontrarme en aeropuertos, puertos y pasos fronterizos.",
+    "topic": "viajes"
+  },
+  {
+    "level": 4,
+    "riddle": "Cada comensal me desviste a su ritmo. El bocado más buscado espera cerca del centro, más tierno que todo lo apartado. ¿Qué soy?",
+    "answer": "alcachofa",
+    "accepted_answers": [
+      "alcachofa",
+      "la alcachofa",
+      "una alcachofa",
+      "alcaucil",
+      "alcachofera",
+      "corazón de alcachofa"
+    ],
+    "hint": "Aparezco en muchos mercados durante la primavera.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 4,
+    "riddle": "Nací de cuerda por debajo y de tela por encima. En las fiestas del pueblo bailo sin conocer los pasos. ¿Qué soy?",
+    "answer": "alpargata",
+    "accepted_answers": [
+      "alpargata",
+      "la alpargata",
+      "una alpargata",
+      "esparteña",
+      "espardenya",
+      "alpargata de esparto",
+      "alpargata de lona"
+    ],
+    "hint": "Se lleva sobre todo con tiempo cálido y ropa informal.",
+    "topic": "ropa"
+  },
+  {
+    "level": 4,
+    "riddle": "Subo por fuera del edificio mientras sus habitaciones permanecen vacías. Muchas personas trabajan sobre mis pisos, pero nadie vive en ellos. ¿Qué soy?",
+    "answer": "andamio",
+    "accepted_answers": [
+      "andamio",
+      "el andamio",
+      "un andamio",
+      "andamiaje",
+      "estructura tubular",
+      "plataforma de obra",
+      "estructura provisional"
+    ],
+    "hint": "Desaparezco cuando la fachada queda terminada.",
+    "topic": "construcción"
+  },
+  {
+    "level": 4,
+    "riddle": "Espero junto a la vía, pero nunca tomo el tren. Unas llegadas me llenan y otras me dejan vacío. ¿Qué soy?",
+    "answer": "andén",
+    "accepted_answers": [
+      "andén",
+      "el andén",
+      "un andén",
+      "andén de la estación",
+      "andén del tren",
+      "plataforma de la estación"
+    ],
+    "hint": "Una línea cerca de mi borde indica hasta dónde acercarse.",
+    "topic": "ferrocarril"
+  },
+  {
+    "level": 4,
+    "riddle": "Vivo entre plantas, pero nunca veo tierra. Subo y bajo visitas durante todo el día sin acompañarlas fuera. ¿Qué soy?",
+    "answer": "ascensor",
+    "accepted_answers": [
+      "ascensor",
+      "el ascensor",
+      "un ascensor",
+      "elevador",
+      "ascensor del edificio",
+      "ascensor de pasajeros"
+    ],
+    "hint": "Mis botones muestran los distintos pisos de un edificio.",
+    "topic": "transporte"
+  },
+  {
+    "level": 4,
+    "riddle": "Durante el concierto miro al músico y sostengo hojas que no puedo leer. Al terminar, me pliego hasta quedar casi plano. ¿Qué soy?",
+    "answer": "atril",
+    "accepted_answers": [
+      "atril",
+      "el atril",
+      "un atril",
+      "atril musical",
+      "soporte musical",
+      "soporte plegable"
+    ],
+    "hint": "También aparezco durante ensayos y clases de música.",
+    "topic": "música"
+  },
+  {
+    "level": 4,
+    "riddle": "Paso semanas vestido de sal. Antes de unirme a la fiesta, necesito más de un baño. ¿Qué soy?",
+    "answer": "bacalao",
+    "accepted_answers": [
+      "bacalao",
+      "el bacalao",
+      "bacalao salado",
+      "bacalao en salazón",
+      "abadejo",
+      "bacallà"
+    ],
+    "hint": "Tiene un lugar tradicional en comidas de fechas sin carne.",
+    "topic": "alimentos"
+  },
+  {
+    "level": 4,
+    "riddle": "En una caja pequeña conviven figuras, números y símbolos. Antes de cada disputa, destruyen su orden y forman grupos nuevos. ¿Qué soy?",
+    "answer": "baraja",
+    "accepted_answers": [
+      "baraja",
+      "la baraja",
+      "una baraja",
+      "mazo",
+      "baraja española",
+      "juego de naipes",
+      "mazo de cartas"
+    ],
+    "hint": "Después de usarme, vuelvo a reunirme en un paquete que cabe en el bolsillo.",
+    "topic": "juegos"
+  },
+  {
+    "level": 4,
+    "riddle": "Entrego cosas que no son mías y exijo que regresen. Trabajo en silencio, rodeado de voces que nadie puede oír. ¿Qué soy?",
+    "answer": "bibliotecario",
+    "accepted_answers": [
+      "bibliotecario",
+      "bibliotecaria",
+      "encargado de biblioteca",
+      "encargada de biblioteca",
+      "personal de biblioteca",
+      "responsable de biblioteca"
+    ],
+    "hint": "Lo prestado puede salir del edificio durante un plazo limitado.",
+    "topic": "libros"
+  },
+  {
+    "level": 4,
+    "riddle": "Guardaba más plantas que un jardín, pero nadie venía a buscar un ramo. Mis recetas se leían, aunque nunca acababan en un plato. ¿Qué soy?",
+    "answer": "botica",
+    "accepted_answers": [
+      "botica",
+      "la botica",
+      "farmacia",
+      "farmacia antigua",
+      "apoteca",
+      "oficina de farmacia"
+    ],
+    "hint": "En sus estantes antiguos había frascos, hierbas y polvos.",
+    "topic": "remedios"
+  },
+  {
+    "level": 4,
+    "riddle": "Trabajo bajo presión antes de que la casa despierte. Cuando empiezo a murmurar, alguien viene a retirarme del fuego. ¿Qué soy?",
+    "answer": "cafetera italiana",
+    "accepted_answers": [
+      "cafetera italiana",
+      "la cafetera italiana",
+      "cafetera",
+      "cafetera moka",
+      "moka",
+      "cafetera de rosca"
+    ],
+    "hint": "Mi jornada suele empezar poco antes del desayuno.",
+    "topic": "café"
+  },
+  {
+    "level": 4,
+    "riddle": "Vivo encima del fuego y me alimento de lo que no se ve. Si trabajo bien, el resto de la casa no sabe qué se cocina. ¿Qué soy?",
+    "answer": "campana extractora",
+    "accepted_answers": [
+      "campana extractora",
+      "la campana extractora",
+      "campana de cocina",
+      "la campana",
+      "extractor de humos",
+      "extractor de cocina"
+    ],
+    "hint": "Tengo botones muy cerca de los fogones.",
+    "topic": "cocina"
+  },
+  {
+    "level": 4,
+    "riddle": "Camino apoyada en una sola rueda y descanso sobre dos patas. Solo avanzo cuando alguien me levanta por detrás. ¿Qué soy?",
+    "answer": "carretilla",
+    "accepted_answers": [
+      "carretilla",
+      "la carretilla",
+      "una carretilla",
+      "carretilla de mano",
+      "carretilla de obra",
+      "carretilla de jardín"
+    ],
+    "hint": "Es habitual verme en jardines, huertos y pequeñas obras.",
+    "topic": "jardín"
+  },
+  {
+    "level": 4,
+    "riddle": "Hablo antes que la boca cuando algo sorprende. La lluvia me alcanza antes de llegar al ojo. ¿Qué soy?",
+    "answer": "ceja",
+    "accepted_answers": [
+      "ceja",
+      "la ceja",
+      "una ceja",
+      "las cejas",
+      "arco de la ceja",
+      "arco superciliar"
+    ],
+    "hint": "Puedo levantarme sin que la cabeza cambie de posición.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 4,
+    "riddle": "Envuelvo sin esconder. Cada vez que me tocan hago ruido, aunque lo que llevo dentro permanezca en silencio. ¿Qué soy?",
+    "answer": "celofán",
+    "accepted_answers": [
+      "celofán",
+      "el celofán",
+      "papel celofán",
+      "lámina transparente",
+      "envoltorio transparente",
+      "hoja de celofán",
+      "papel cristal"
+    ],
+    "hint": "Es frecuente en floristerías y tiendas de regalos.",
+    "topic": "embalaje"
+  },
+  {
+    "level": 4,
+    "riddle": "Antes de recibir visitas me dan golpes para que presente buen aspecto. Después todos se apoyan en mí como si no hubiera ocurrido nada. ¿Qué soy?",
+    "answer": "cojín",
+    "accepted_answers": [
+      "cojín",
+      "el cojín",
+      "un cojín",
+      "almohadón",
+      "cojín del sofá",
+      "cojín de respaldo",
+      "almohadón del sillón"
+    ],
+    "hint": "Suelo compartir sitio con un sofá o un sillón.",
+    "topic": "descanso"
+  },
+  {
+    "level": 4,
+    "riddle": "Soy un dibujo que ninguna mano ha trazado. Cambio de compañeros con las estaciones, pero nunca abandono la oscuridad. ¿Qué soy?",
+    "answer": "constelación",
+    "accepted_answers": [
+      "constelación",
+      "la constelación",
+      "una constelación",
+      "figura celeste",
+      "grupo estelar",
+      "dibujo celeste"
+    ],
+    "hint": "Me distingo mejor lejos de las luces urbanas.",
+    "topic": "cielo"
+  },
+  {
+    "level": 4,
+    "riddle": "Una hoja plana gana una boca y una punta cuando la retuercen. Después puede llevar pequeñas cosas sin necesitar una tapa. ¿Qué soy?",
+    "answer": "cucurucho",
+    "accepted_answers": [
+      "cucurucho",
+      "el cucurucho",
+      "un cucurucho",
+      "cono de papel",
+      "cornete de papel",
+      "cucurucho de papel",
+      "cono"
+    ],
+    "hint": "Puede aparecer en ferias y puestos callejeros.",
+    "topic": "papel"
+  },
+  {
+    "level": 4,
+    "riddle": "Me atan antes de empezar y recibo las manchas destinadas a otra persona. Al terminar, me dejan colgado. ¿Qué soy?",
+    "answer": "delantal",
+    "accepted_answers": [
+      "delantal",
+      "el delantal",
+      "un delantal",
+      "mandil",
+      "mandilón",
+      "delantal de cocina",
+      "delantal de faena"
+    ],
+    "hint": "A menudo espero detrás de la puerta de la cocina.",
+    "topic": "hogar"
+  },
+  {
+    "level": 4,
+    "riddle": "Recibo a muchos juntos por una entrada ancha. Para salir, los obligo a pasar en fila por una puerta estrecha. ¿Qué soy?",
+    "answer": "embudo",
+    "accepted_answers": [
+      "embudo",
+      "el embudo",
+      "un embudo",
+      "embudo de cocina",
+      "embudo para líquidos",
+      "cono de trasvase"
+    ],
+    "hint": "Resulto útil cuando un recipiente tiene la boca pequeña.",
+    "topic": "utensilios"
+  },
+  {
+    "level": 4,
+    "riddle": "Vigilo un campo sin mirar a nadie. Sé que hago bien mi trabajo cuando ningún visitante baja del cielo. ¿Qué soy?",
+    "answer": "espantapájaros",
+    "accepted_answers": [
+      "espantapájaros",
+      "el espantapájaros",
+      "un espantapájaros",
+      "espantajo",
+      "muñeco del campo",
+      "muñeco espantapájaros"
+    ],
+    "hint": "Mi puesto de vigilancia está entre surcos y cultivos.",
+    "topic": "campo"
+  },
+  {
+    "level": 4,
+    "riddle": "Recibo golpes sin devolver ninguno. Quien camina por mi espalda acaba rodeado de agua por tres lados. ¿Qué soy?",
+    "answer": "espigón",
+    "accepted_answers": [
+      "espigón",
+      "el espigón",
+      "un espigón",
+      "rompeolas",
+      "escollera",
+      "dique",
+      "brazo portuario"
+    ],
+    "hint": "A menudo comienzo en la costa y entro en el agua cerca de un puerto.",
+    "topic": "mar"
+  },
+  {
+    "level": 4,
+    "riddle": "Entro ligera en el agua y salgo cargada. Si me aprietan, cuento todo lo que había guardado. ¿Qué soy?",
+    "answer": "esponja",
+    "accepted_answers": [
+      "esponja",
+      "la esponja",
+      "una esponja",
+      "esponja de baño",
+      "esponja de cocina",
+      "estropajo de esponja"
+    ],
+    "hint": "Puedo esperar junto a la bañera o cerca del fregadero.",
+    "topic": "limpieza"
+  },
+  {
+    "level": 4,
+    "riddle": "Guardo aire para hablar cuando la boca descansa. En ciertas fiestas, una bolsa bajo el brazo no lleva comida. ¿Qué soy?",
+    "answer": "gaita",
+    "accepted_answers": [
+      "gaita",
+      "la gaita",
+      "una gaita",
+      "cornamusa",
+      "gaita gallega",
+      "gaita asturiana"
+    ],
+    "hint": "Se escucha en muchas celebraciones del norte peninsular.",
+    "topic": "música"
+  },
+  {
+    "level": 4,
+    "riddle": "Las paredes me prestan la altura que no tengo. Cuando el jardín pierde su vestido, yo sigo cubriendo las piedras de verde. ¿Qué soy?",
+    "answer": "hiedra",
+    "accepted_answers": [
+      "hiedra",
+      "la hiedra",
+      "yedra",
+      "hedra",
+      "hiedra común",
+      "hiedra trepadora",
+      "enredadera"
+    ],
+    "hint": "Es frecuente en fachadas y tapias antiguas.",
+    "topic": "plantas"
+  },
+  {
+    "level": 4,
+    "riddle": "Trabajo la tierra de noche sin que nadie me contrate. De pequeño llevo rayas que desaparecen al crecer. ¿Qué soy?",
+    "answer": "jabalí",
+    "accepted_answers": [
+      "jabalí",
+      "el jabalí",
+      "un jabalí",
+      "cerdo salvaje",
+      "puerco salvaje",
+      "cochino de monte"
+    ],
+    "hint": "Suelo refugiarme entre matorrales y zonas arboladas.",
+    "topic": "animales"
+  },
+  {
+    "level": 4,
+    "riddle": "Alineado con muchos iguales, paso la vida tumbado y aun así ayudo al edificio a mantenerse en pie. Antes de llegar a la pared, fui cocido sin ser comida. ¿Qué soy?",
+    "answer": "ladrillo",
+    "accepted_answers": [
+      "ladrillo",
+      "el ladrillo",
+      "un ladrillo",
+      "ladrillo cerámico",
+      "bloque de arcilla",
+      "pieza cerámica",
+      "ladrillo de construcción"
+    ],
+    "hint": "Llego desde la fábrica apilado en grandes grupos.",
+    "topic": "construcción"
+  },
+  {
+    "level": 4,
+    "riddle": "Paso la mañana inmóvil sobre una piedra templada. Si el peligro me alcanza, una parte de mí continúa moviéndose sola. ¿Qué soy?",
+    "answer": "lagartija",
+    "accepted_answers": [
+      "lagartija",
+      "la lagartija",
+      "una lagartija",
+      "lagarto pequeño",
+      "sargantana",
+      "lagartija ibérica"
+    ],
+    "hint": "Es frecuente verme cerca de paredes soleadas en el campo.",
+    "topic": "animales"
+  },
+  {
+    "level": 4,
+    "riddle": "Oculta en una mezcla, consigo que todo a mi alrededor ocupe más espacio. Un calor fuerte termina mi trabajo antes de que empiece la comida. ¿Qué soy?",
+    "answer": "levadura",
+    "accepted_answers": [
+      "levadura",
+      "la levadura",
+      "fermento",
+      "levadura fresca",
+      "levadura seca",
+      "levadura prensada",
+      "fermento biológico"
+    ],
+    "hint": "Puede conservarse seca o refrigerada hasta el momento de activarla.",
+    "topic": "panadería"
+  },
+  {
+    "level": 4,
+    "riddle": "Una luz roja me indicaba cuándo mi voz pertenecía a todos. Entraba en miles de casas sin llamar, aunque casi nadie conocía mi cara. ¿Qué soy?",
+    "answer": "locutor",
+    "accepted_answers": [
+      "locutor",
+      "locutora",
+      "presentador radiofónico",
+      "presentadora radiofónica",
+      "anunciador",
+      "voz radiofónica",
+      "comunicador radiofónico"
+    ],
+    "hint": "Muchos oyentes reconocían mi voz antes que mi rostro.",
+    "topic": "radio"
+  },
+  {
+    "level": 4,
+    "riddle": "Lo diminuto presume de haber crecido cuando me acerco. Viajo a pocos centímetros de lo que examino, sostenida por una sola mano. ¿Qué soy?",
+    "answer": "lupa",
+    "accepted_answers": [
+      "lupa",
+      "la lupa",
+      "una lupa",
+      "lente de aumento",
+      "cristal de aumento",
+      "vidrio de aumento",
+      "lupa de mano"
+    ],
+    "hint": "Resulto útil con mapas y letras muy pequeñas.",
+    "topic": "vista"
+  },
+  {
+    "level": 4,
+    "riddle": "Tengo el vientre lleno de tierra y un agujero por debajo. Lo que crece en mí recibe el sol que yo nunca veo. ¿Qué soy?",
+    "answer": "maceta",
+    "accepted_answers": [
+      "maceta",
+      "la maceta",
+      "una maceta",
+      "tiesto",
+      "macetero",
+      "maceta para plantas",
+      "tiesto de barro"
+    ],
+    "hint": "En los viveros hay muchas como yo esperando vacías.",
+    "topic": "jardín"
+  },
+  {
+    "level": 4,
+    "riddle": "Paso gran parte del tiempo dormida y enroscada. Cuando me estiran, llevo un río estrecho hasta la otra punta del jardín. ¿Qué soy?",
+    "answer": "manguera",
+    "accepted_answers": [
+      "manguera",
+      "la manguera",
+      "una manguera",
+      "manguera de jardín",
+      "manguera de riego",
+      "goma de riego",
+      "tubo de riego"
+    ],
+    "hint": "Un grifo pone en marcha mi recorrido.",
+    "topic": "jardín"
+  },
+  {
+    "level": 4,
+    "riddle": "Subo por encima de la cabeza antes de caer por la espalda. En los días solemnes, mi color puede hablar sin palabras. ¿Qué soy?",
+    "answer": "mantilla",
+    "accepted_answers": [
+      "mantilla",
+      "la mantilla",
+      "una mantilla",
+      "velo español",
+      "mantilla española",
+      "mantilla negra"
+    ],
+    "hint": "Aparezco en algunas ceremonias y actos públicos tradicionales.",
+    "topic": "ropa"
+  },
+  {
+    "level": 4,
+    "riddle": "Dos parejas se sientan frente a frente, pero la conversación más útil ocurre sin voz. Un gesto pequeño puede valer más que un discurso. ¿Qué soy?",
+    "answer": "mus",
+    "accepted_answers": [
+      "mus",
+      "el mus",
+      "juego del mus",
+      "partida de mus",
+      "mus vasco",
+      "mus corrido"
+    ],
+    "hint": "Es tradicional en bares y tabernas de muchas zonas de España.",
+    "topic": "juegos"
+  },
+  {
+    "level": 4,
+    "riddle": "Conservo la señal de una unión que ya no existe. Estoy en el centro sin mandar sobre nada. ¿Qué soy?",
+    "answer": "ombligo",
+    "accepted_answers": [
+      "ombligo",
+      "el ombligo",
+      "un ombligo",
+      "botón del vientre",
+      "marca umbilical",
+      "cicatriz umbilical"
+    ],
+    "hint": "Un traje de baño puede dejarme a la vista.",
+    "topic": "cuerpo"
+  },
+  {
+    "level": 4,
+    "riddle": "Varias casas envían viajeros a una misma carretera. Nadie gana por marcharse lejos: cada uno debe volver tras completar la vuelta. ¿Qué soy?",
+    "answer": "parchís",
+    "accepted_answers": [
+      "parchís",
+      "el parchís",
+      "juego del parchís",
+      "ludo",
+      "parqués",
+      "parxís",
+      "parcheesi"
+    ],
+    "hint": "Un cubo con puntos decide cuántos lugares avanza cada participante.",
+    "topic": "juegos"
+  },
+  {
+    "level": 4,
+    "riddle": "Colecciono marcas de lugares que no veo. Cerrado, parezco un pequeño cuaderno que nadie usa para escribir. ¿Qué soy?",
+    "answer": "pasaporte",
+    "accepted_answers": [
+      "pasaporte",
+      "el pasaporte",
+      "un pasaporte",
+      "documento de viaje",
+      "documento internacional",
+      "pasaporte español"
+    ],
+    "hint": "Puedo esperar meses en un cajón antes de acompañar una salida al extranjero.",
+    "topic": "viajes"
+  },
+  {
+    "level": 4,
+    "riddle": "Quien entra trae más de lo que desea y agradece salir habiendo perdido una parte. El sillón gira, pero la persona no ha viajado. ¿Qué soy?",
+    "answer": "peluquería",
+    "accepted_answers": [
+      "peluquería",
+      "la peluquería",
+      "salón de peluquería",
+      "salón de belleza",
+      "barbería",
+      "peluquería de señoras",
+      "peluquería de caballeros"
+    ],
+    "hint": "La visita suele dejar pequeños restos que se barren del suelo.",
+    "topic": "comercio"
+  },
+  {
+    "level": 4,
+    "riddle": "Me encargan un traje entero y lo sostengo toda la noche. Por la mañana lo devuelvo sin haberlo estrenado. ¿Qué soy?",
+    "answer": "percha",
+    "accepted_answers": [
+      "percha",
+      "la percha",
+      "una percha",
+      "colgador",
+      "percha de ropa",
+      "percha del armario",
+      "gancho para la ropa"
+    ],
+    "hint": "Mi domicilio habitual está dentro de un armario.",
+    "topic": "hogar"
+  },
+  {
+    "level": 4,
+    "riddle": "Cada mañana me levantan sin despertarme. Por la noche me bajan, aunque no he subido a ningún sitio. ¿Qué soy?",
+    "answer": "persiana",
+    "accepted_answers": [
+      "persiana",
+      "la persiana",
+      "persiana enrollable",
+      "persiana de la ventana",
+      "persiana del dormitorio"
+    ],
+    "hint": "Durante el día suelo quedar escondida sobre una ventana.",
+    "topic": "hogar"
+  },
+  {
+    "level": 4,
+    "riddle": "Muerdo una prenda y paso horas colgada de ella. Cuando el viento insiste, aprieto todavía más. ¿Qué soy?",
+    "answer": "pinza de la ropa",
+    "accepted_answers": [
+      "pinza de la ropa",
+      "pinza para la ropa",
+      "pinza de tender",
+      "pinza del tendedero",
+      "pinza",
+      "broche de ropa"
+    ],
+    "hint": "Muchas compañeras mías esperan juntas en el mismo recipiente.",
+    "topic": "colada"
+  },
+  {
+    "level": 4,
+    "riddle": "Paso la jornada colgada sin que nadie venga a rescatarme. Solo cuando dejo de moverme, los demás deciden si pueden seguir trabajando. ¿Qué soy?",
+    "answer": "plomada",
+    "accepted_answers": [
+      "plomada",
+      "la plomada",
+      "una plomada",
+      "plomo de albañil",
+      "plomada de construcción",
+      "peso de plomada"
+    ],
+    "hint": "Desde hace siglos acompaño algunos trabajos de construcción.",
+    "topic": "oficios"
+  },
+  {
+    "level": 4,
+    "riddle": "Para elevar a otro, hago que el esfuerzo descienda. Giro en el mismo sitio mientras la carga cambia de altura. ¿Qué soy?",
+    "answer": "polea",
+    "accepted_answers": [
+      "polea",
+      "la polea",
+      "una polea",
+      "roldana",
+      "garrucha",
+      "carrucha",
+      "motón"
+    ],
+    "hint": "Puede verse en almacenes y sobre algunos escenarios.",
+    "topic": "mecanismo"
+  },
+  {
+    "level": 4,
+    "riddle": "Permanezco de pie, pero solo avanzo girando hacia un lado. Un vehículo puede esperarme aunque la calle esté libre. ¿Qué soy?",
+    "answer": "portón",
+    "accepted_answers": [
+      "portón",
+      "el portón",
+      "un portón",
+      "portalón",
+      "cancela grande",
+      "puerta grande",
+      "portón de garaje"
+    ],
+    "hint": "Puedo separar un patio o un garaje de la calle.",
+    "topic": "pueblo"
+  },
+  {
+    "level": 4,
+    "riddle": "Bajo mi tapa cabían secretos, migas y notas. Cada septiembre, otra persona heredaba mi sitio sin llegar a poseerme. ¿Qué soy?",
+    "answer": "pupitre",
+    "accepted_answers": [
+      "pupitre",
+      "el pupitre",
+      "un pupitre",
+      "pupitre escolar",
+      "mesa escolar",
+      "mesa de clase",
+      "escritorio escolar"
+    ],
+    "hint": "Los modelos antiguos solían ser de madera y tener una tapa abatible.",
+    "topic": "escuela"
+  },
+  {
+    "level": 4,
+    "riddle": "Espero agachado mientras otro me trae lo que nadie quiere. Me llenan para vaciarme lejos de allí. ¿Qué soy?",
+    "answer": "recogedor",
+    "accepted_answers": [
+      "recogedor",
+      "el recogedor",
+      "un recogedor",
+      "recogedor de basura",
+      "pala de recoger",
+      "pala para barrer"
+    ],
+    "hint": "Casi siempre trabajo con un compañero de mango largo.",
+    "topic": "limpieza"
+  },
+  {
+    "level": 4,
+    "riddle": "Mi puerta se abre a desconocidos que llegan cansados. Cuanto más alto vivo, menos vecinos tengo y más importa mi techo. ¿Qué soy?",
+    "answer": "refugio",
+    "accepted_answers": [
+      "refugio",
+      "el refugio",
+      "refugio montañero",
+      "refugio alpino",
+      "albergue de montaña",
+      "cabaña de montaña",
+      "abrigo de montaña"
+    ],
+    "hint": "Aparezco señalado en algunos mapas de recorridos elevados.",
+    "topic": "montaña"
+  },
+  {
+    "level": 4,
+    "riddle": "Dejo pasar las miradas, pero detengo el resto de la visita. En las calles antiguas, algunas flores se asoman entre mis cuadros. ¿Qué soy?",
+    "answer": "reja",
+    "accepted_answers": [
+      "reja",
+      "la reja",
+      "una reja",
+      "enrejado",
+      "rejería",
+      "barrotes",
+      "reja de ventana"
+    ],
+    "hint": "Todavía soy frecuente en plantas bajas de edificios antiguos.",
+    "topic": "calle"
+  },
+  {
+    "level": 4,
+    "riddle": "No tengo cámara, pero retrato el campo durante un instante. Mi compañero tarda algo más en hacerse notar. ¿Qué soy?",
+    "answer": "relámpago",
+    "accepted_answers": [
+      "relámpago",
+      "el relámpago",
+      "un relámpago",
+      "rayo",
+      "destello eléctrico",
+      "relampagueo"
+    ],
+    "hint": "Aparezco justo antes de que el cielo haga ruido.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 4,
+    "riddle": "Me retuerzo para entrar en un asunto cerrado. Después tiro de otro hasta que todos celebran su salida. ¿Qué soy?",
+    "answer": "sacacorchos",
+    "accepted_answers": [
+      "sacacorchos",
+      "el sacacorchos",
+      "un sacacorchos",
+      "abridor de corchos",
+      "descorchador",
+      "abridor de vino"
+    ],
+    "hint": "Suelo compartir cajón con el abridor de botellas.",
+    "topic": "bebidas"
+  },
+  {
+    "level": 4,
+    "riddle": "Las casas quedan atrás y yo me vuelvo cada vez más estrecho. Las pisadas me mantienen abierto, pero una temporada sin visitas casi me borra. ¿Qué soy?",
+    "answer": "sendero",
+    "accepted_answers": [
+      "sendero",
+      "el sendero",
+      "senda",
+      "trocha",
+      "corriol",
+      "camino estrecho",
+      "sendero de montaña"
+    ],
+    "hint": "En algunos recorridos me señalan con pequeñas marcas pintadas.",
+    "topic": "montaña"
+  },
+  {
+    "level": 4,
+    "riddle": "Como una sola vez después de la cosecha. Durante el resto del año voy perdiendo peso sin hacer ejercicio. ¿Qué soy?",
+    "answer": "silo",
+    "accepted_answers": [
+      "silo",
+      "el silo",
+      "un silo",
+      "granero vertical",
+      "depósito de cereal",
+      "almacén de grano"
+    ],
+    "hint": "Puedo alzarme solo junto a otros edificios agrícolas.",
+    "topic": "campo"
+  },
+  {
+    "level": 4,
+    "riddle": "Pueden acortarme sin hacerme ningún corte. Cada vuelta apretada me roba alcance, aunque mis dos extremos siguen existiendo. ¿Qué soy?",
+    "answer": "soga",
+    "accepted_answers": [
+      "soga",
+      "la soga",
+      "una soga",
+      "cuerda",
+      "maroma",
+      "cordel",
+      "cuerda gruesa"
+    ],
+    "hint": "Es habitual para sujetar cargas o animales en el campo.",
+    "topic": "cuerda"
+  },
+  {
+    "level": 4,
+    "riddle": "Bebo de un depósito que nunca acerco a la boca. Mi aliento azul hace ceder al metal más terco. ¿Qué soy?",
+    "answer": "soplete",
+    "accepted_answers": [
+      "soplete",
+      "el soplete",
+      "un soplete",
+      "soplete de gas",
+      "soplete de soldadura",
+      "antorcha de gas"
+    ],
+    "hint": "En algunos talleres trabajan conmigo usando cristales protectores.",
+    "topic": "oficios"
+  },
+  {
+    "level": 4,
+    "riddle": "Desde lo alto, recibo primero lo que cae del cielo. Me apoyo sobre otras iguales, pero cada una mantiene su propia espalda. ¿Qué soy?",
+    "answer": "teja",
+    "accepted_answers": [
+      "teja",
+      "la teja",
+      "una teja",
+      "teja árabe",
+      "teja curva",
+      "teja moruna",
+      "pieza de cubierta"
+    ],
+    "hint": "Desde arriba se distinguen muchas juntas en los tejados antiguos.",
+    "topic": "construcción"
+  },
+  {
+    "level": 4,
+    "riddle": "Me cargan con ropa empapada y esperan que, sin moverme, cada vez pese menos. Cuando termino, me dejan completamente vacío. ¿Qué soy?",
+    "answer": "tendedero",
+    "accepted_answers": [
+      "tendedero",
+      "el tendedero",
+      "un tendedero",
+      "tendal",
+      "tendedero de ropa",
+      "tendedero plegable",
+      "cuerda de tender"
+    ],
+    "hint": "Puedo ocupar un patio, una azotea o una parte del balcón.",
+    "topic": "colada"
+  },
+  {
+    "level": 4,
+    "riddle": "Mis viajeros terminan exactamente donde empezaron, aunque hayan dado muchas vueltas. Algunos montan animales que suben y bajan sin avanzar. ¿Qué soy?",
+    "answer": "tiovivo",
+    "accepted_answers": [
+      "tiovivo",
+      "el tiovivo",
+      "un tiovivo",
+      "carrusel",
+      "calesita",
+      "caballitos",
+      "caballitos de feria"
+    ],
+    "hint": "Aparezco en recintos con luces, puestos y atracciones.",
+    "topic": "feria"
+  },
+  {
+    "level": 4,
+    "riddle": "Retroceder es la única forma que conozco de hacer avanzar a otro. Mi cuerpo tiene dos ramas, aunque nunca creció de un tronco. ¿Qué soy?",
+    "answer": "tirachinas",
+    "accepted_answers": [
+      "tirachinas",
+      "el tirachinas",
+      "tirador",
+      "tirador de goma",
+      "honda",
+      "gomera",
+      "resortera"
+    ],
+    "hint": "Durante años viajó en muchos bolsillos infantiles por el campo.",
+    "topic": "infancia"
+  },
+  {
+    "level": 4,
+    "riddle": "Cada idea que dejo visible me hace más corta. Al terminar la mañana, queda polvo donde antes hubo palabras. ¿Qué soy?",
+    "answer": "tiza",
+    "accepted_answers": [
+      "tiza",
+      "la tiza",
+      "una tiza",
+      "gis",
+      "clarión",
+      "yeso escolar",
+      "barrita de tiza"
+    ],
+    "hint": "Suele esperar en una repisa dentro del aula.",
+    "topic": "escuela"
+  },
+  {
+    "level": 4,
+    "riddle": "Nací de muchas patatas separadas y termino siendo una sola pieza. A mitad del camino me obligan a dar la vuelta en el aire. ¿Qué soy?",
+    "answer": "tortilla de patatas",
+    "accepted_answers": [
+      "tortilla de patatas",
+      "tortilla de patata",
+      "tortilla española",
+      "la tortilla",
+      "una tortilla de patatas",
+      "tortilla de papas"
+    ],
+    "hint": "Puede servirse en porciones o dentro de un bocadillo.",
+    "topic": "cocina"
+  },
+  {
+    "level": 4,
+    "riddle": "Recibo dos pálidos cada mañana. Los devuelvo morenos y, cuando termino, los hago saltar. ¿Qué soy?",
+    "answer": "tostadora",
+    "accepted_answers": [
+      "tostadora",
+      "la tostadora",
+      "una tostadora",
+      "tostador de pan",
+      "tostadora de pan",
+      "tostador eléctrico"
+    ],
+    "hint": "Las migas suelen delatar el lugar donde trabajo.",
+    "topic": "cocina"
+  },
+  {
+    "level": 4,
+    "riddle": "El suelo es mi lugar de trabajo, pero nunca llego a tocarlo. Mi siguiente apoyo solo aparece después de que suelto el anterior. ¿Qué soy?",
+    "answer": "trapecista",
+    "accepted_answers": [
+      "trapecista",
+      "el trapecista",
+      "la trapecista",
+      "acróbata aéreo",
+      "acróbata aérea",
+      "artista aéreo",
+      "volatinero"
+    ],
+    "hint": "Dentro de una carpa, el techo queda mucho más cerca de mí que el suelo.",
+    "topic": "circo"
+  },
+  {
+    "level": 5,
+    "riddle": "Tengo muchas costillas y ningún hueso. Cuando me abren delante de una cara, el aire empieza a moverse. ¿Qué soy?",
+    "answer": "abanico",
+    "accepted_answers": [
+      "abanico",
+      "el abanico",
+      "un abanico",
+      "abanico de mano",
+      "abanico plegable",
+      "un abanico español"
+    ],
+    "hint": "En verano puedo viajar dentro de un bolso.",
+    "topic": "verano"
+  },
+  {
+    "level": 5,
+    "riddle": "Una melodía aguda anuncia mi llegada antes de que me vean. Vengo para que las cosas sin filo se marchen mordiendo mejor. ¿Qué soy?",
+    "answer": "afilador",
+    "accepted_answers": [
+      "afilador",
+      "el afilador",
+      "un afilador",
+      "amolador",
+      "afilacuchillos",
+      "afilador ambulante",
+      "esmolador"
+    ],
+    "hint": "Durante años recorrí las calles sobre dos ruedas.",
+    "topic": "oficios"
+  },
+  {
+    "level": 5,
+    "riddle": "Abro un camino que se cierra detrás de mí. Voy siempre delante de un hilo que no sabe avanzar solo. ¿Qué soy?",
+    "answer": "aguja",
+    "accepted_answers": [
+      "aguja",
+      "la aguja",
+      "una aguja",
+      "aguja de coser",
+      "aguja de costura",
+      "una aguja con hilo"
+    ],
+    "hint": "Es fácil encontrarme cerca de un carrete.",
+    "topic": "costura"
+  },
+  {
+    "level": 5,
+    "riddle": "Prometo un bocado que no pienso entregar. Quien acepta la invitación acaba viajando hacia arriba. ¿Qué soy?",
+    "answer": "anzuelo",
+    "accepted_answers": [
+      "anzuelo",
+      "el anzuelo",
+      "un anzuelo",
+      "gancho de pesca",
+      "anzuelo de pesca",
+      "hamo"
+    ],
+    "hint": "Trabajo al final de un hilo muy fino, casi siempre bajo el agua.",
+    "topic": "pesca"
+  },
+  {
+    "level": 5,
+    "riddle": "Me alimento de cartas, aunque nunca leo ninguna. Tengo una boca en la calle y guardo todo en silencio. ¿Qué soy?",
+    "answer": "buzón",
+    "accepted_answers": [
+      "buzón",
+      "el buzón",
+      "un buzón",
+      "buzón de correos",
+      "buzón postal",
+      "caja de correos",
+      "buzón de cartas"
+    ],
+    "hint": "Algunos son amarillos y otros están en los portales.",
+    "topic": "correo"
+  },
+  {
+    "level": 5,
+    "riddle": "Tengo todos los días contados, pero ninguno me pertenece. Cuando termina el último, me cambian por otro. ¿Qué soy?",
+    "answer": "calendario",
+    "accepted_answers": [
+      "calendario",
+      "el calendario",
+      "un calendario",
+      "almanaque",
+      "calendario de pared",
+      "calendario anual",
+      "taco de calendario"
+    ],
+    "hint": "Suele empezar el año mostrando enero.",
+    "topic": "estaciones"
+  },
+  {
+    "level": 5,
+    "riddle": "Resuelvo mis disputas chocando contra mis iguales. Un dedo inicia la carrera y quien gana suele volver con más compañía. ¿Qué soy?",
+    "answer": "canica",
+    "accepted_answers": [
+      "canica",
+      "la canica",
+      "una canica",
+      "bola de cristal",
+      "boliche",
+      "bolindre",
+      "bolita"
+    ],
+    "hint": "El terreno de juego puede ser un pequeño círculo sobre tierra.",
+    "topic": "juegos"
+  },
+  {
+    "level": 5,
+    "riddle": "Viajo sin salir de casa y dejo una firma brillante detrás de mí. Si algo me asusta, me encierro sin buscar una puerta. ¿Qué soy?",
+    "answer": "caracol",
+    "accepted_answers": [
+      "caracol",
+      "el caracol",
+      "un caracol",
+      "caracol de jardín",
+      "caracol terrestre",
+      "los caracoles"
+    ],
+    "hint": "Es más fácil encontrarme después de la lluvia.",
+    "topic": "animales"
+  },
+  {
+    "level": 5,
+    "riddle": "Me desnudas antes de cocinarme. Cuanta más ropa me quitas, más lágrimas te saco. ¿Qué soy?",
+    "answer": "cebolla",
+    "accepted_answers": [
+      "cebolla",
+      "la cebolla",
+      "una cebolla",
+      "cabeza de cebolla",
+      "una cabeza de cebolla",
+      "cebolla común"
+    ],
+    "hint": "Suele entrar pronto en un sofrito.",
+    "topic": "cocina"
+  },
+  {
+    "level": 5,
+    "riddle": "Tengo la cabeza fuera de casa y los pies junto al fuego. Cuando llega el frío, empiezo a respirar. ¿Qué soy?",
+    "answer": "chimenea",
+    "accepted_answers": [
+      "chimenea",
+      "la chimenea",
+      "una chimenea",
+      "tiro de la chimenea",
+      "conducto de humos",
+      "cañón de chimenea"
+    ],
+    "hint": "En los pueblos todavía sobresalgo de muchos tejados.",
+    "topic": "calefacción"
+  },
+  {
+    "level": 5,
+    "riddle": "Dejo escapar casi todo lo que recibo y conservo solamente lo que pesa. En la cocina, perder tanto significa haber cumplido. ¿Qué soy?",
+    "answer": "colador",
+    "accepted_answers": [
+      "colador",
+      "el colador",
+      "un colador",
+      "escurridor",
+      "escurridor de pasta",
+      "colador de cocina",
+      "cedazo"
+    ],
+    "hint": "A menudo termina su tarea sobre el fregadero.",
+    "topic": "cocina"
+  },
+  {
+    "level": 5,
+    "riddle": "Dos filas enfrentadas solo se unen cuando un pequeño negociador avanza entre ellas. Si vuelve sobre sus pasos, el acuerdo se deshace. ¿Qué soy?",
+    "answer": "cremallera",
+    "accepted_answers": [
+      "cremallera",
+      "la cremallera",
+      "cierre",
+      "zíper",
+      "zip",
+      "cierre dentado",
+      "cierre de cremallera"
+    ],
+    "hint": "Puede encontrarse en prendas, bolsas y estuches.",
+    "topic": "ropa"
+  },
+  {
+    "level": 5,
+    "riddle": "No conozco a nadie, pero acepto o rechazo su visita. Después de un pitido, una compra puede seguir adelante o quedarse quieta. ¿Qué soy?",
+    "answer": "datáfono",
+    "accepted_answers": [
+      "datáfono",
+      "el datáfono",
+      "TPV",
+      "terminal de pago",
+      "terminal bancaria",
+      "lector de tarjetas",
+      "aparato de cobro"
+    ],
+    "hint": "Suelo permanecer junto al lugar donde se pagan las compras.",
+    "topic": "comercio"
+  },
+  {
+    "level": 5,
+    "riddle": "Mi éxito dura pocos segundos. Cumplo mi tarea y la primera recompensa que recibo es que me hagan callar. ¿Qué soy?",
+    "answer": "despertador",
+    "accepted_answers": [
+      "despertador",
+      "el despertador",
+      "un despertador",
+      "alarma",
+      "alarma de mañana",
+      "despertador digital",
+      "despertador de mesilla"
+    ],
+    "hint": "A menudo permanezco cerca de la cama.",
+    "topic": "tiempo"
+  },
+  {
+    "level": 5,
+    "riddle": "Me golpean antes de que los demás se pongan de acuerdo. Mi queja es breve, pero todo el grupo cambia su voz después de oírme. ¿Qué soy?",
+    "answer": "diapasón",
+    "accepted_answers": [
+      "diapasón",
+      "el diapasón",
+      "un diapasón",
+      "horquilla de afinación",
+      "afinador de horquilla",
+      "diapasón metálico",
+      "horquilla sonora"
+    ],
+    "hint": "Los músicos pueden consultarme antes de empezar.",
+    "topic": "sonido"
+  },
+  {
+    "level": 5,
+    "riddle": "Durante un segundo consigo que toda una familia obedezca y permanezca inmóvil. Después les entrego una tarde entera que cabe en un cajón. ¿Qué soy?",
+    "answer": "fotógrafo",
+    "accepted_answers": [
+      "fotógrafo",
+      "fotógrafa",
+      "retratista",
+      "profesional de la fotografía",
+      "reportero gráfico",
+      "reportera gráfica"
+    ],
+    "hint": "Puede trabajar en celebraciones, estudios y espacios públicos.",
+    "topic": "imagen"
+  },
+  {
+    "level": 5,
+    "riddle": "La grada me aplaude cuando consigo que los demás no terminen su trabajo. El rectángulo que vigilo debe seguir vacío. ¿Qué soy?",
+    "answer": "guardameta",
+    "accepted_answers": [
+      "guardameta",
+      "el guardameta",
+      "la guardameta",
+      "portero",
+      "portera",
+      "arquero",
+      "cancerbero"
+    ],
+    "hint": "Permanece cerca de una de las líneas finales durante casi todo el encuentro.",
+    "topic": "deporte"
+  },
+  {
+    "level": 5,
+    "riddle": "Como sin boca y devuelvo la comida cambiada. Cuanto más caliente estoy, menos crudo queda lo que guardo. ¿Qué soy?",
+    "answer": "horno",
+    "accepted_answers": [
+      "horno",
+      "el horno",
+      "un horno",
+      "horno de cocina",
+      "horno doméstico",
+      "horno eléctrico",
+      "horno de gas"
+    ],
+    "hint": "El pan y los asados pasan un tiempo dentro de mí.",
+    "topic": "cocina"
+  },
+  {
+    "level": 5,
+    "riddle": "Llego después de ti, pero puedo contar por dónde fuiste antes de que regreses. ¿Qué soy?",
+    "answer": "huella",
+    "accepted_answers": [
+      "huella",
+      "la huella",
+      "una huella",
+      "pisada",
+      "marca del pie",
+      "rastro",
+      "huella del zapato"
+    ],
+    "hint": "Se distingue mejor sobre barro, arena o nieve.",
+    "topic": "caminos"
+  },
+  {
+    "level": 5,
+    "riddle": "Pierdo cuerpo cada vez que dejo unas manos como nuevas. El agua parece ayudarme, pero poco a poco me hace desaparecer. ¿Qué soy?",
+    "answer": "jabón",
+    "accepted_answers": [
+      "jabón",
+      "el jabón",
+      "una pastilla de jabón",
+      "jabón en pastilla",
+      "pastilla de jabón",
+      "jabón de manos"
+    ],
+    "hint": "Suele esperar cerca de un grifo.",
+    "topic": "aseo"
+  },
+  {
+    "level": 5,
+    "riddle": "Piso racimos sin tener pies y los devuelvo convertidos en una corriente. En otoño todos se manchan a mi alrededor, pero yo no voy a ninguna parte. ¿Qué soy?",
+    "answer": "lagar",
+    "accepted_answers": [
+      "lagar",
+      "el lagar",
+      "lagar de vino",
+      "prensa vinícola",
+      "prensa de mosto",
+      "jaraíz",
+      "lagareta"
+    ],
+    "hint": "Los ejemplares antiguos suelen estar hechos de piedra o madera.",
+    "topic": "vino"
+  },
+  {
+    "level": 5,
+    "riddle": "Entro en casa antes que tú, aunque he viajado en tu bolsillo. Doy una vuelta y consigo que la puerta no se mueva. ¿Qué soy?",
+    "answer": "llave",
+    "accepted_answers": [
+      "llave",
+      "la llave",
+      "una llave",
+      "llave de casa",
+      "llave de la puerta",
+      "las llaves",
+      "juego de llaves"
+    ],
+    "hint": "Suele viajar en un aro junto a otras compañeras.",
+    "topic": "hogar"
+  },
+  {
+    "level": 5,
+    "riddle": "Al amanecer organizo una subasta cuyos protagonistas llegan mojados y callados. Cuando abren los comercios, mi jornada casi ha terminado. ¿Qué soy?",
+    "answer": "lonja",
+    "accepted_answers": [
+      "lonja",
+      "la lonja",
+      "lonja pesquera",
+      "lonja de pescado",
+      "mercado pesquero",
+      "mercado mayorista",
+      "rula"
+    ],
+    "hint": "Suelo trabajar cerca del puerto antes de que compre el público.",
+    "topic": "comercio"
+  },
+  {
+    "level": 5,
+    "riddle": "Espero exactamente donde el lector abandonó la historia. Puedo pasar días allí sin saber cuándo continuará. ¿Qué soy?",
+    "answer": "marcapáginas",
+    "accepted_answers": [
+      "marcapáginas",
+      "el marcapáginas",
+      "punto de lectura",
+      "señalador",
+      "separador de páginas",
+      "marcador de páginas",
+      "señal de lectura"
+    ],
+    "hint": "Soy delgado y a veces sobresalgo de un volumen cerrado.",
+    "topic": "libros"
+  },
+  {
+    "level": 5,
+    "riddle": "Paso el día lleno de metal sin comprar nada. Me abren cuando otra persona tiene que pagar. ¿Qué soy?",
+    "answer": "monedero",
+    "accepted_answers": [
+      "monedero",
+      "el monedero",
+      "un monedero",
+      "portamonedas",
+      "bolsa de monedas",
+      "bolsita de cambio",
+      "monedero de bolsillo"
+    ],
+    "hint": "Suelo viajar dentro de un bolso o un bolsillo.",
+    "topic": "mercado"
+  },
+  {
+    "level": 5,
+    "riddle": "Intento que ayer dure un poco más. La única luz que tengo funciona solamente cuando alguien interrumpe mi trabajo. ¿Qué soy?",
+    "answer": "nevera",
+    "accepted_answers": [
+      "nevera",
+      "la nevera",
+      "frigorífico",
+      "refrigerador",
+      "frigo",
+      "heladera",
+      "refrigerador doméstico"
+    ],
+    "hint": "Suele emitir un sonido suave durante todo el día en la cocina.",
+    "topic": "hogar"
+  },
+  {
+    "level": 5,
+    "riddle": "Escucho promesas ajenas sin tomar partido. Mi presencia consigue que unas palabras pesen más después de que todos se marchen. ¿Qué soy?",
+    "answer": "notario",
+    "accepted_answers": [
+      "notario",
+      "notaria",
+      "fedatario",
+      "fedataria",
+      "fedatario público",
+      "escribano",
+      "profesional notarial"
+    ],
+    "hint": "Interviene cuando un acuerdo necesita dejar constancia formal.",
+    "topic": "oficios"
+  },
+  {
+    "level": 5,
+    "riddle": "Cobro en plena carretera a quien quiere abandonarme enseguida. Después de pagar no recibe nada, salvo permiso para continuar. ¿Qué soy?",
+    "answer": "peaje",
+    "accepted_answers": [
+      "peaje",
+      "el peaje",
+      "un peaje",
+      "puesto de peaje",
+      "estación de peaje",
+      "cabina de peaje",
+      "portazgo"
+    ],
+    "hint": "Varias filas de vehículos pueden reunirse ante mis barreras.",
+    "topic": "viajes"
+  },
+  {
+    "level": 5,
+    "riddle": "Empiezo mi jornada cuando quien me lleva termina la suya. Al amanecer me despiden aunque haya trabajado toda la noche. ¿Qué soy?",
+    "answer": "pijama",
+    "accepted_answers": [
+      "pijama",
+      "el pijama",
+      "un pijama",
+      "piyama",
+      "traje de dormir",
+      "ropa de dormir",
+      "ropa nocturna"
+    ],
+    "hint": "Suelo esperar doblado cerca del dormitorio.",
+    "topic": "noche"
+  },
+  {
+    "level": 5,
+    "riddle": "A menudo me escriben cuando todo lo demás ya está terminado. Sin embargo, el lector me encuentra antes que a lo escrito primero. ¿Qué soy?",
+    "answer": "prólogo",
+    "accepted_answers": [
+      "prólogo",
+      "el prólogo",
+      "un prólogo",
+      "prefacio",
+      "preámbulo",
+      "introducción",
+      "nota preliminar"
+    ],
+    "hint": "Ocupo algunas de las primeras páginas de una obra.",
+    "topic": "libros"
+  },
+  {
+    "level": 5,
+    "riddle": "Soy un camino con estaciones numeradas, pero el viaje se hace saltando y una piedra llega antes que la persona. ¿Qué soy?",
+    "answer": "rayuela",
+    "accepted_answers": [
+      "rayuela",
+      "la rayuela",
+      "sambori",
+      "xarranca",
+      "truque",
+      "tejo",
+      "castro"
+    ],
+    "hint": "Se dibuja en el suelo de patios y zonas de juego.",
+    "topic": "juegos"
+  },
+  {
+    "level": 5,
+    "riddle": "Obligo a girar incluso a quien desea seguir recto. Todos me rodean, pero nadie viene a visitarme. ¿Qué soy?",
+    "answer": "rotonda",
+    "accepted_answers": [
+      "rotonda",
+      "la rotonda",
+      "una rotonda",
+      "glorieta",
+      "redonda",
+      "redondel",
+      "rotonda de tráfico"
+    ],
+    "hint": "Ocupo el encuentro de varias carreteras.",
+    "topic": "carreteras"
+  },
+  {
+    "level": 5,
+    "riddle": "Me cortan después de criar racimos. Ya seco, todavía doy calor aunque no vuelva a producir nada. ¿Qué soy?",
+    "answer": "sarmiento",
+    "accepted_answers": [
+      "sarmiento",
+      "el sarmiento",
+      "sarmiento de vid",
+      "rama de vid",
+      "vara de vid",
+      "sarment"
+    ],
+    "hint": "La poda deja muchos como yo entre las hileras de cultivo.",
+    "topic": "viñedo"
+  },
+  {
+    "level": 5,
+    "riddle": "No tengo autoridad, pero una sola mirada mía detiene una calle. Después cambio de color y todos reciben una orden distinta. ¿Qué soy?",
+    "answer": "semáforo",
+    "accepted_answers": [
+      "semáforo",
+      "el semáforo",
+      "un semáforo",
+      "semáforo de tráfico",
+      "señal luminosa",
+      "luces del semáforo"
+    ],
+    "hint": "Suele esperar en cruces y pasos de peatones.",
+    "topic": "transporte"
+  },
+  {
+    "level": 5,
+    "riddle": "Una sola nota mía puede detener a todo un equipo. Sin el aliento ajeno, no doy ninguna orden. ¿Qué soy?",
+    "answer": "silbato",
+    "accepted_answers": [
+      "silbato",
+      "el silbato",
+      "un silbato",
+      "pito",
+      "chifle",
+      "pito de árbitro",
+      "silbato deportivo"
+    ],
+    "hint": "Aparezco en algunos deportes y trabajos de transporte.",
+    "topic": "sonido"
+  },
+  {
+    "level": 5,
+    "riddle": "Paso años encerrado y, cuando por fin salgo, lo hago disparado entre brindis. ¿Qué soy?",
+    "answer": "tapón de corcho",
+    "accepted_answers": [
+      "tapón de corcho",
+      "el tapón de corcho",
+      "corcho",
+      "el corcho",
+      "tapón",
+      "tapón de botella",
+      "corcho de la botella"
+    ],
+    "hint": "Mi salida suele anunciar que van a llenarse unas copas.",
+    "topic": "celebraciones"
+  },
+  {
+    "level": 5,
+    "riddle": "Me cobraban por cada palabra, así que aprendí a hablar sin rodeos. Mi llegada hacía que muchos dejaran lo que estaban haciendo. ¿Qué soy?",
+    "answer": "telegrama",
+    "accepted_answers": [
+      "telegrama",
+      "el telegrama",
+      "un telegrama",
+      "cablegrama",
+      "despacho telegráfico",
+      "mensaje telegráfico",
+      "cable"
+    ],
+    "hint": "Fui una vía rápida antes de que el teléfono estuviera extendido.",
+    "topic": "correo"
+  },
+  {
+    "level": 5,
+    "riddle": "Nunca siento frío ni calor, pero paso la vida subiendo o bajando por culpa de ambos. Los demás leen mi estado como una cifra. ¿Qué soy?",
+    "answer": "termómetro",
+    "accepted_answers": [
+      "termómetro",
+      "el termómetro",
+      "un termómetro",
+      "medidor de temperatura",
+      "indicador de temperatura",
+      "termómetro ambiental",
+      "termómetro exterior"
+    ],
+    "hint": "Puedo permanecer en un balcón o en una estación meteorológica.",
+    "topic": "medida"
+  },
+  {
+    "level": 5,
+    "riddle": "Cuando estoy despierta, me voy haciendo pequeña. Lloro por un costado mientras alumbro la habitación. ¿Qué soy?",
+    "answer": "vela",
+    "accepted_answers": [
+      "vela",
+      "la vela",
+      "una vela",
+      "vela de cera",
+      "candela",
+      "cirio"
+    ],
+    "hint": "Puede aparecer en una mesa cuando se va la electricidad.",
+    "topic": "iluminación"
+  },
+  {
+    "level": 5,
+    "riddle": "Dejo entrar al sol vestido con colores que no llevaba fuera. La pared permanece quieta mientras la escena cambia con las horas. ¿Qué soy?",
+    "answer": "vidriera",
+    "accepted_answers": [
+      "vidriera",
+      "la vidriera",
+      "una vidriera",
+      "vitral",
+      "cristalera artística",
+      "cristalera de colores",
+      "vidriera de colores"
+    ],
+    "hint": "Es frecuente en edificios antiguos destinados a actos solemnes.",
+    "topic": "cristal"
+  }
+]
