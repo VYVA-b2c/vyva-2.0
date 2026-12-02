@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
+import { redactBrainCoachPayload } from "../lib/brainCoach/core/contentRedaction.js";
 
 /**
  * HTTP surface over the Brain Coach engine. Phase 2a deliberately shipped no
@@ -32,20 +33,6 @@ function isSessionMode(value: unknown): value is SessionMode {
  * determined client can read — but there is no reason to post the answers to
  * the browser and then grade them.
  */
-function redactPayload(activityKey: string, payload: JsonObject | null | undefined): JsonObject | null {
-  if (!payload) return null;
-  if (activityKey !== "remember_later") return payload;
-  const filler = payload.filler_stream;
-  if (!Array.isArray(filler)) return payload;
-  return {
-    ...payload,
-    filler_stream: filler.map((entry) => {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
-      const { matches_rule: _omitted, ...rest } = entry as Record<string, unknown>;
-      return rest;
-    }),
-  };
-}
 
 function serializeSession(session: SessionRecord) {
   return {
@@ -76,7 +63,7 @@ function serializeStep(result: SessionStepResult | null) {
         id: plan.contentItem.id,
         content_version: plan.contentItem.contentVersion,
         language: plan.contentItem.language,
-        payload: redactPayload(step.activityKey, plan.contentItem.payload),
+        payload: redactBrainCoachPayload(step.activityKey, plan.contentItem.payload),
       }
       : null,
     // A payload names its assets by id, so these are what the client has to
@@ -153,6 +140,7 @@ router.get("/sessions/:id", async (req: Request, res: Response) => {
       steps: steps.map((step) => ({
         step_index: step.stepIndex,
         activity_key: step.activityKey,
+        mode: step.mode ?? "screen",
         area: step.area,
         level: step.level,
         completed: step.completed,
