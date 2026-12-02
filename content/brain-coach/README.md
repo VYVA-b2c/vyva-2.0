@@ -4,7 +4,7 @@ Inventory and status for generated Brain Coach content. **Inventory only: this f
 
 Generated content has accumulated across loose files and database tables with no single record of what exists, what reached the database, and what is actually served to a member. This file is that record.
 
-**This repository is public.** Anything committed here is readable by anyone, so content that carries an answer, a solution or a scoring key is kept in private storage and referenced here by name only.
+**This repository is public.** Anything committed here is readable by anyone. Content with answers or scoring keys must stay in verified private storage. The riddles do not yet have a verified private canonical location; a copy remains retrievable through the retained head ref for closed PR #1326.
 
 **Database figures come from a read-only audit of Development (`vyva-b2c-v2`) on 2026-12-02.** A snapshot, not a live view — re-audit before relying on it.
 
@@ -30,7 +30,7 @@ AI-generated content lands `is_active = FALSE` and requires human review before 
 
 | Asset | Activity | Items | Language | Storage | Status |
 |---|---|---|---|---|---|
-| Riddles | Riddles (no activity key assigned) | **232** | es | Private storage — not in this repository | `generated` |
+| Riddles | Riddles (no activity key assigned) | **232** | es | No verified private canonical location; copy remains reachable through closed PR #1326's retained ref | `generated` |
 | Spatial Navigator maps | Spatial Navigator | **600** (200 per language) | de, en, es | `schema/` in this repository — **relocation to private storage pending** | `generated` |
 | Curious Minds hooks + prompts | Curious Minds | **91** (50 + 41) | es | Development: `curious_minds_hooks`, `curious_minds_prompts` | **`active`** |
 | Curious Minds hooks + prompts | Curious Minds | **91** (50 + 41) | de | Development: `curious_minds_hooks`, `curious_minds_prompts` | `loaded` |
@@ -63,7 +63,7 @@ Content that carries an answer, a solution or a scoring key therefore lives in p
 
 232 items across levels 1–5 (19 / 45 / 64 / 64 / 40) spanning 77 topics. Each item holds the question, its answer with accepted variants, a hint and a topic.
 
-**Held in private storage, and must stay there:** the accepted-answer variants are the scoring key for the activity.
+**Storage status:** no verified private canonical copy is established. The closed PR #1326 remains publicly retrievable through GitHub's retained PR ref; GitHub Support purge is still outstanding. The accepted-answer variants are the scoring key for the activity.
 
 Not loaded, and **there is no riddles table in the database at all.** The activity is parked behind the voice input path, because matching a spoken answer against the accepted variants is what makes it work; on a tap-only path it degrades into multiple choice. Loading needs a table and a migration first.
 
