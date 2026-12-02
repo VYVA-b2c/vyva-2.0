@@ -107,7 +107,7 @@ function fail(res: Response, error: unknown): void {
   // The engine throws on caller mistakes (closed session, no enrollment, a
   // client_result_id bound elsewhere) and on genuine faults. Treat the known
   // caller mistakes as 409 so a client can tell them apart from a 500.
-  const conflict = /already bound|closed session|no active|requires a screen|not provisioned|until every program slot/i.test(message);
+  const conflict = /already bound|closed session|no active|requires a screen|requires (?:screen|voice) mode|explicit mode for every slot|does not support .* mode|not runnable in .* mode|not provisioned|until every program slot/i.test(message);
   if (!conflict) console.error("[brainCoach]", error);
   res.status(conflict ? 409 : 500).json({ error: conflict ? message : "Brain Coach request failed" });
 }
