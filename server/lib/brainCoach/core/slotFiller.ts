@@ -1,6 +1,6 @@
 import type { BrainCoachStorage } from "../storage/interface.js";
 import type {
-  Activity, ContentItem, JsonObject, MemberContext, ProgramDefinition, SessionStep, Slot, StepPlan,
+  Activity, ContentItem, DeliveryMode, JsonObject, MemberContext, ProgramDefinition, SessionMode, SessionStep, Slot, StepPlan,
 } from "./types.js";
 
 const parameterPayloadPaths: Record<string, string> = {
@@ -69,12 +69,14 @@ export class SlotFiller {
     program: ProgramDefinition,
     slotIndex: number,
     sessionSoFar: readonly SessionStep[],
+    sessionMode: SessionMode = "screen",
   ): Promise<StepPlan> {
     const slot = program.slots[slotIndex];
     if (!slot) throw new RangeError(`Program ${program.key} has no slot at index ${slotIndex}`);
 
     const used = new Set(sessionSoFar.map((step) => step.activityKey));
-    const activity = await this.resolveActivity(member, program, slot, slotIndex, used);
+    const deliveryMode = this.modeForSlot(slot, sessionMode);
+    const activity = await this.resolveActivity(member, program, slot, slotIndex, used, deliveryMode);
     const activityLevel = await this.storage.getAreaLevel(member.profileId, activity.area);
     const level = Math.max(1, Math.min(5, Math.min(activityLevel.level, slot.kind === "area" ? slot.maxLevel ?? 5 : 5)));
     const levelRows = await this.storage.listContentItems(activity.key, level, member.language);
@@ -85,7 +87,7 @@ export class SlotFiller {
     // Breath garden creates the breathing pattern itself and intentionally has
     // no content_items row; all other runnable activities require reviewed content.
     if (activity.key === "breath_garden" && eligible.length === 0) {
-      return { activity, level, params, contentItem: null };
+      return { activity, mode: deliveryMode, level, params, contentItem: null };
     }
     if (eligible.length === 0) {
       throw new Error(`No active content satisfies ${activity.key} level ${level}`);
@@ -105,7 +107,7 @@ export class SlotFiller {
       const oldest = Math.min(...eligible.map((item) => servedAt.get(item.id) ?? Number.POSITIVE_INFINITY));
       contentItem = choose(eligible.filter((item) => servedAt.get(item.id) === oldest), this.random);
     }
-    return { activity, level, params, contentItem };
+    return { activity, mode: deliveryMode, level, params, contentItem };
   }
 
   private async resolveActivity(
@@ -114,13 +116,17 @@ export class SlotFiller {
     slot: Slot,
     slotIndex: number,
     used: Set<string>,
+    mode: DeliveryMode,
   ): Promise<Activity> {
-    const isRunnable = (activity: Activity | null): activity is Activity =>
-      !!activity && activity.isActive && (member.hasScreen || !activity.needsScreen);
+    const isRunnable = (activity: Activity | null): activity is Activity => {
+      if (!activity || !activity.isActive) return false;
+      if (mode === "voice") return activity.voiceCapable === true && (member.hasScreen || !activity.needsScreen);
+      return activity.screenCapable !== false && (member.hasScreen || !activity.needsScreen);
+    };
 
     if (slot.kind === "activity") {
       const activity = await this.storage.getActivity(slot.activityKey);
-      if (!isRunnable(activity)) throw new Error(`Activity ${slot.activityKey} is not runnable for this member`);
+      if (!isRunnable(activity)) throw new Error(`Activity ${slot.activityKey} is not runnable in ${mode} mode for this member`);
       if (used.has(activity.key)) throw new Error(`Activity ${activity.key} was already used in this session`);
       return activity;
     }
@@ -141,6 +147,17 @@ export class SlotFiller {
     );
     const recency = new Map(lastServed.map((row) => [row.activityKey, row.lastServedAt]));
     return chooseLeastRecentActivity(candidates, recency, this.random);
+  }
+
+  private modeForSlot(slot: Slot, sessionMode: SessionMode): DeliveryMode {
+    if (sessionMode === "hybrid") {
+      if (!slot.mode) throw new Error("Hybrid programs require an explicit mode for every slot");
+      return slot.mode;
+    }
+    if (slot.mode && slot.mode !== sessionMode) {
+      throw new Error(`Program slot requires ${slot.mode} mode`);
+    }
+    return slot.mode ?? sessionMode;
   }
 
   private async getLevelParams(activityKey: string, level: number): Promise<JsonObject> {

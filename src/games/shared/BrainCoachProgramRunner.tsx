@@ -45,13 +45,15 @@ export default function BrainCoachProgramRunner({
   programKey,
   userId,
   onExit,
+  mode = "screen",
 }: {
   programKey: string;
   userId: string;
   onExit: () => void;
+  mode?: "screen" | "voice" | "hybrid";
 }) {
   const { t } = useLanguage();
-  const program = useEngineProgram(programKey, Boolean(userId));
+  const program = useEngineProgram(programKey, Boolean(userId), mode);
 
   // Every way out of here goes through the hook: an open session that nobody
   // closes is a row that stays open for good, since `startSession` mints a new
