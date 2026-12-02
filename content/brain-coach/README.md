@@ -50,7 +50,8 @@ The archive files were copied from their repository sources without editing and 
 This GitHub repository is public. Moving a file out of the current tree or closing a PR does not erase Git history or GitHub's retained pull-request refs.
 
 - PR #1326 was closed unmerged, but its retained head ref still exposes the earlier riddle blob. A GitHub Support purge request is still needed.
-- PR #1328 proposes removing the Spatial Navigator seed from the current tree; it does not purge historical copies.
+- PR #1328 was merged on 2026-12-02 to remove the Spatial Navigator seed from the current tree; historical copies may persist.
+- Seven Curious Minds draft JSON/SQL files contain answer fields. PR #1329 proposes removing them from the current tree and changing the manual importer to read a local file; until that merges, those drafts remain publicly accessible in the repository. Their Git history will still be public after deletion.
 - Do not add answer keys, accepted-answer lists or route solutions to this public repository.
 - Removing old migration files is not a safe history-cleanup strategy; determine separately whether any public seed needs a GitHub history purge while preserving the database migration record.
 
