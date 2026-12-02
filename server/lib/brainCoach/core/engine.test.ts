@@ -154,6 +154,13 @@ describe("Brain Coach engine core", () => {
     expect(payloadCount).toBeLessThanOrEqual(range.max);
   });
 
+  it("rejects a session mode the program does not support", async () => {
+    const storage = setup();
+    const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
+    await expect(runner.startSession(member, memoryProgram, "voice", "voice-disabled"))
+      .rejects.toThrow("does not support voice mode");
+  });
+
   it("runs the two Memory and Focus v1 slots in the defined order", async () => {
     const storage = setup();
     const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [memoryProgram]);
