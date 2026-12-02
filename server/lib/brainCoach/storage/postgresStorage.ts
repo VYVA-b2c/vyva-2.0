@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { normalizeContentLanguage } from "../../../../shared/brainCoachLanguage.js";
 import type { BrainCoachStorage } from "./interface.js";
 import type {
-  Activity, ActivityRecency, Area, AreaLevel, ContentAsset, ContentItem, ContentServe, JsonObject,
+  Activity, ActivityRecency, Area, AreaLevel, ContentAsset, ContentItem, ContentServe, DeliveryMode, JsonObject,
   MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
 } from "../core/types.js";
 
@@ -12,7 +12,14 @@ function asDate(value: Date | string | null): Date | null {
   return value == null ? null : value instanceof Date ? value : new Date(value);
 }
 function activity(row: Row): Activity {
-  return { key: row.key as string, area: row.area as Area, needsScreen: row.needs_screen as boolean, isActive: row.is_active as boolean };
+  return {
+    key: row.key as string,
+    area: row.area as Area,
+    needsScreen: row.needs_screen as boolean,
+    screenCapable: row.screen_capable as boolean,
+    voiceCapable: row.voice_capable as boolean,
+    isActive: row.is_active as boolean,
+  };
 }
 function content(row: Row): ContentItem {
   return {
@@ -34,6 +41,7 @@ function step(row: Row): SessionStep {
   return {
     id: row.id as string, sessionId: row.session_id as string, stepIndex: row.step_index as number,
     activityKey: row.activity_key as string, area: row.area as Area, level: row.level as number,
+    mode: row.delivery_mode as DeliveryMode,
     contentItemId: row.content_item_id as string | null, contentVersion: row.content_version as string | null,
     rawResponse: row.raw_response ?? null, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct),
     score: row.score == null ? null : Number(row.score),
@@ -88,11 +96,11 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   }
 
   async getActivity(key: string): Promise<Activity | null> {
-    const result = await this.pool.query(`select key,area,needs_screen,is_active from public.bc_activities where key=$1`, [key]);
+    const result = await this.pool.query(`select key,area,needs_screen,screen_capable,voice_capable,is_active from public.bc_activities where key=$1`, [key]);
     return result.rows[0] ? activity(result.rows[0]) : null;
   }
   async listActivitiesByArea(area: Area): Promise<Activity[]> {
-    const result = await this.pool.query(`select key,area,needs_screen,is_active from public.bc_activities where area=$1 and is_active=true`, [area]);
+    const result = await this.pool.query(`select key,area,needs_screen,screen_capable,voice_capable,is_active from public.bc_activities where area=$1 and is_active=true`, [area]);
     return result.rows.map(activity);
   }
   async getAreaLevel(profileId: string, area: Area): Promise<AreaLevel> {
@@ -186,12 +194,12 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   async createSessionStep(input: Omit<SessionStep, "id" | "createdAt">): Promise<SessionStep> {
     const result = await this.pool.query(`
       insert into public.bc_session_steps
-        (session_id,step_index,activity_key,area,level,content_item_id,content_version,
+        (session_id,step_index,activity_key,area,level,delivery_mode,content_item_id,content_version,
          raw_response,accuracy_pct,completed)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       on conflict (session_id,step_index) do nothing
       returning *
-    `, [input.sessionId,input.stepIndex,input.activityKey,input.area,input.level,
+    `, [input.sessionId,input.stepIndex,input.activityKey,input.area,input.level,input.mode ?? "screen",
       input.contentItemId,input.contentVersion,input.rawResponse,input.accuracyPct,input.completed]);
     if (result.rows[0]) return step(result.rows[0]);
     const existing = await this.getSessionStep(input.sessionId, input.stepIndex);
