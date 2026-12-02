@@ -21,7 +21,7 @@ const profileIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
 
 function isSessionMode(value: unknown): value is SessionMode {
-  return value === "screen" || value === "voice";
+  return value === "screen" || value === "voice" || value === "hybrid";
 }
 
 /**
@@ -66,6 +66,7 @@ function serializeStep(result: SessionStepResult | null) {
   return {
     step_index: step.stepIndex,
     activity_key: step.activityKey,
+    mode: plan.mode ?? step.mode ?? "screen",
     area: step.area,
     level: step.level,
     params: plan.params,
@@ -124,7 +125,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
     if (typeof programKey !== "string" || !programKey.trim()) {
       return res.status(400).json({ error: "program_key is required" });
     }
-    if (!isSessionMode(mode)) return res.status(400).json({ error: "mode must be screen or voice" });
+    if (!isSessionMode(mode)) return res.status(400).json({ error: "mode must be screen, voice or hybrid" });
     if (typeof clientResultId !== "string" || !clientResultId.trim()) {
       return res.status(400).json({ error: "client_result_id is required" });
     }
