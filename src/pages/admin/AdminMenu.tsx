@@ -49,6 +49,7 @@ const adminItems: AdminItem[] = [
   { label: "Content index", path: "/admin/content-index", description: "Readiness across content", icon: LibraryBig },
   { label: "Learning library", path: "/admin/learning-library", description: "Daily lessons and interests", icon: BookOpen },
   { label: "Content review", path: "/admin/content-review", description: "Curious Minds and Scent drafts", icon: Sparkles },
+  { label: "Brain Coach voice", path: "/admin/brain-coach", description: "Live sessions, trends and actions", icon: Brain },
   { label: "Cognitive assessment", path: "/admin/cognitive-assessment", description: "Cognitive Compass upload", icon: Brain },
   { label: "What's On", path: "/admin/curated-activities", description: "Upload and review activities", icon: CalendarCheck },
   { label: "Room prompts", path: "/admin/room-prompts", description: "Daily room topics", icon: MessageSquare },

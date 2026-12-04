@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
+import { ingestMemberEvent, validateMemberEvent } from "../lib/brainCoach/dashboard/events.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
 
 /**
@@ -191,6 +192,54 @@ router.post("/sessions/:id/steps/:index", async (req: Request, res: Response) =>
       },
       next_step: serializeStep(recorded.nextStep),
     });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/**
+ * Stage evidence from the voice client (listening, answering, disconnect,
+ * reconnect, transcription failure) for the operations dashboard. Idempotent
+ * on `client_event_id`; carries no transcript or answer content.
+ */
+router.post("/sessions/:id/events", async (req: Request, res: Response) => {
+  try {
+    const session = await ownedSession(req, res);
+    if (!session) return undefined;
+    const ev = validateMemberEvent(req.body);
+    if ("error" in ev) return res.status(400).json({ error: ev.error });
+    const outcome = await ingestMemberEvent(pool, profileIdOf(req), session.id, ev);
+    if (outcome === "not_found") return res.status(404).json({ error: "Session not found" });
+    if (outcome === "closed") return res.status(409).json({ error: "Session is closed" });
+    return res.status(202).json({ accepted: true, duplicate: outcome === "duplicate" });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/**
+ * A response that could not be confirmed. The member client may report that it
+ * is awaiting review, was skipped, or hit a technical failure; it can never
+ * report `confirmed` — the server scores. Idempotent per (step, detail_key).
+ */
+router.post("/sessions/:id/steps/:index/details", async (req: Request, res: Response) => {
+  try {
+    const session = await ownedSession(req, res);
+    if (!session) return undefined;
+    const b = req.body ?? {};
+    const status = b.status;
+    if (!["pending_review", "skipped", "technical_failure"].includes(status)) return res.status(400).json({ error: "status must be pending_review, skipped or technical_failure" });
+    const detailKey = typeof b.detail_key === "string" ? b.detail_key.trim() : "";
+    if (!/^[a-z0-9_]{1,40}$/.test(detailKey)) return res.status(400).json({ error: "detail_key is invalid" });
+    const max = Number(b.max_points);
+    if (!(max > 0 && max <= 20)) return res.status(400).json({ error: "max_points must be between 0 and 20" });
+    const step = await engine.storage.getSessionStep(session.id, Number(req.params.index));
+    if (!step) return res.status(404).json({ error: "Step not found" });
+    const kind = ["independent_first", "repeat", "assisted"].includes(b.attempt_kind) ? b.attempt_kind : "independent_first";
+    const reason = typeof b.failure_reason === "string" ? b.failure_reason.slice(0, 60).replace(/[^\w ._-]/g, "") : null;
+    await pool.query(`select public.bc_record_step_detail($1::uuid, $2, $3, 0, $4, $5, $6, $7, $8)`,
+      [step.id, detailKey, status, max, b.hint_used === true, kind, session.mode, reason]);
+    return res.status(202).json({ accepted: true });
   } catch (error) {
     return fail(res, error);
   }

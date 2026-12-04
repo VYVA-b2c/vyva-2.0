@@ -144,6 +144,7 @@ import checkinsRouter, { analyzeCheckinHandler, checkinHistoryHandler, sharedChe
 import { createSeniorHomeFinderShareHandler, sharedSeniorHomeFinderReportHandler } from "./routes/seniorHomeFinderShare.js";
 import gamesRouter from "./routes/games.js";
 import brainCoachRouter from "./routes/brainCoach.js";
+import adminBrainCoachDashboardRouter from "./routes/adminBrainCoachDashboard.js";
 import cognitiveAssessmentRouter from "./routes/cognitiveAssessment.js";
 import learningRouter from "./routes/learning.js";
 import { learningImageHandler } from "./routes/learningImages.js";
@@ -298,6 +299,7 @@ app.use("/api/admin/concierge/inbound-replies", authMiddleware, requireAdminUser
 app.use("/api/admin/providers", authMiddleware, requireAdminUser, adminProviderDirectoryRouter);
 app.use("/api/admin/curious-minds", authMiddleware, requireAdminUser, adminCuriousMindsRouter);
 app.use("/api/admin/cognitive-assessment", authMiddleware, requireAdminUser, adminCognitiveAssessmentRouter);
+app.use("/api/admin/brain-coach-dashboard", authMiddleware, requireAdminUser, adminBrainCoachDashboardRouter);
 app.use("/api/admin/learning", authMiddleware, requireAdminUser, adminLearningRouter);
 app.use("/api/admin/content-index", authMiddleware, requireAdminUser, adminContentIndexRouter);
 app.use("/api/admin/marketing", authMiddleware, requireAdminUser, adminMarketingRouter);
