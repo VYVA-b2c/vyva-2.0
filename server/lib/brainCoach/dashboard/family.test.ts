@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { buildFamilyDay, buildFamilyOverview, dayKey, safeTz, type FSession, type FStep } from "./family";
+
+const now = new Date("2026-12-04T12:00:00Z");
+const at = (daysAgo: number, hour: number) => new Date(Date.UTC(2026, 11, 4 - daysAgo, hour));
+let n = 0;
+const mk = (daysAgo: number, hour: number, activity = "reverse_digits", pts = 1, max = 2, finished = true) => {
+  const id = `s${n++}`;
+  const s: FSession = { id, startedAt: at(daysAgo, hour), completedAt: finished ? at(daysAgo, hour + 1) : null, abandoned: !finished, mode: "voice", synthetic: false };
+  const st: FStep = { sessionId: id, stepIndex: 0, activityKey: activity, level: 1, seconds: 300, completed: finished, confirmedPts: pts, confirmedMax: max, awaiting: 0 };
+  return { s, st };
+};
+const run = (rows: ReturnType<typeof mk>[], days = 30) => buildFamilyOverview(rows.map((r) => r.s), rows.map((r) => r.st), { now, days, tz: "UTC" });
+
+describe("family overview", () => {
+  it("counts days, sessions and minutes, and builds a full calendar", () => {
+    const o = run([mk(0, 9), mk(0, 11), mk(2, 9)]);
+    expect(o.calendar).toHaveLength(30);
+    expect(o.total).toMatchObject({ sessions: 3, activeDays: 2, minutes: 15, completed: 3 });
+  });
+  it("streak ends today, or yesterday while today is still open", () => {
+    expect(run([mk(0, 9), mk(1, 9), mk(2, 9)]).streakDays).toBe(3);
+    expect(run([mk(1, 9), mk(2, 9)]).streakDays).toBe(2);
+    expect(run([mk(0, 9), mk(2, 9)]).streakDays).toBe(1);
+  });
+  it("says 'building' until each half has enough sessions, then labels the change", () => {
+    expect(run([mk(1, 9), mk(2, 9)]).trends.find((t) => t.area === "memory")!.trend).toBe("building");
+    const early = [20, 21, 22].map((d) => mk(d, 9, "reverse_digits", 1, 2));
+    const late = [1, 2, 3].map((d) => mk(d, 9, "reverse_digits", 2, 2));
+    expect(run([...early, ...late]).trends.find((t) => t.area === "memory")!.trend).toBe("higher");
+    expect(run([...late.map((r) => mk(1, 9, "reverse_digits", 1, 2)), ...early]).trends.find((t) => t.area === "memory")).toBeTruthy();
+  });
+  it("never treats work awaiting review as an ability signal (zero confirmed points are excluded)", () => {
+    const rows = [1, 2, 3, 20, 21, 22].map((d) => mk(d, 9, "reverse_digits", 0, 0));
+    expect(run(rows).trends.find((t) => t.area === "memory")!.trend).toBe("building");
+  });
+  it("is empty and honest when there is nothing", () => {
+    const o = run([]);
+    expect(o.hasAny).toBe(false); expect(o.highlights).toEqual([]); expect(o.total.sessions).toBe(0);
+  });
+  it("exposes no response content, only aggregate fields", () => {
+    const json = JSON.stringify(run([mk(0, 9)]));
+    for (const banned of ["transcript", "answer", "raw_response", "profile_id"]) expect(json).not.toContain(banned);
+  });
+  it("buckets days in the viewer's time zone and rejects a bad one", () => {
+    expect(dayKey(new Date("2026-12-04T23:30:00Z"), "Europe/Madrid")).toBe("2026-12-05");
+    expect(safeTz("Not/AZone")).toBe("UTC");
+  });
+  it("day detail lists that day's sessions with activities only", () => {
+    const r = mk(0, 9, "curious_minds", 0, 0);
+    const d = buildFamilyDay("2026-12-04", [r.s], [r.st], "UTC");
+    expect(d.sessions[0]!.activities[0]).toMatchObject({ label: "Curious Minds", areaLabel: "Growth" });
+  });
+});

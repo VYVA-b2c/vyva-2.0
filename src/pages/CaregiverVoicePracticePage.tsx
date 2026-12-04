@@ -1,0 +1,216 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, CalendarDays, Clock, Mic, Sparkles, X } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { apiFetch } from "@/lib/queryClient";
+
+type Area = "memory" | "focus" | "logic" | "growth";
+interface Overview {
+  generatedAt: string; days: number; synthetic: boolean; hasAny: boolean; streakDays: number; lastSessionAt: string | null; note: string;
+  total: { sessions: number; activeDays: number; minutes: number; voice: number; completed: number };
+  calendar: { date: string; sessions: number; minutes: number }[];
+  weeks: { start: string; sessions: number; activeDays: number; minutes: number }[];
+  areas: { area: Area; label: string; sessions: number; minutes: number; activities: { key: string; label: string; sessions: number }[] }[];
+  timeOfDay: { morning: number; afternoon: number; evening: number };
+  trends: { area: Area; label: string; trend: "building" | "similar" | "higher" | "lower"; earlySessions: number; lateSessions: number }[];
+  highlights: { id: string; text: string }[];
+}
+interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; areaLabel: string | null; level: number; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
+
+const TZ = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+const AREA_COLOUR: Record<Area, string> = { memory: "#7130C7", focus: "#2E7D9A", logic: "#C7822A", growth: "#3F8F5F" };
+const AREA_HINT: Record<Area, string> = { memory: "Remembering stories, numbers and words", focus: "Paying attention and keeping track", logic: "Puzzles, patterns and reasoning", growth: "Curiosity and conversation" };
+const TREND_TEXT = {
+  building: "Still building a picture. A few more sessions are needed.",
+  similar: "Similar to the weeks before.",
+  higher: "A little higher than the weeks before.",
+  lower: "A little lower than the weeks before. Day-to-day changes are normal, so look at the bigger picture.",
+} as const;
+
+const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ""}`.trim() : `${m} min`);
+const dayName = (iso: string, o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, o);
+
+async function getJson<T>(url: string): Promise<T> {
+  const r = await apiFetch(url, { headers: { Accept: "application/json" } });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(r.status === 403 ? "You don't have access to this person's Brain Coach practice. They can turn it on in their sharing settings." : e.error ?? "Could not load"); }
+  return r.json();
+}
+
+function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-3xl border border-[#eadff5] bg-white p-5 shadow-sm">
+      <h2 className="font-serif text-xl text-[#32183E]">{title}</h2>
+      {subtitle ? <p className="mt-1 text-sm text-[#6b5a75]">{subtitle}</p> : null}
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+function Stat({ icon: Icon, value, label, sub }: { icon: typeof Mic; value: string; label: string; sub?: string }) {
+  return (
+    <div className="rounded-3xl bg-[#F4EFFB] p-4">
+      <Icon className="h-5 w-5 text-[#7130C7]" aria-hidden />
+      <p className="mt-2 font-serif text-3xl text-[#24132F]">{value}</p>
+      <p className="text-sm font-semibold text-[#32183E]">{label}</p>
+      {sub ? <p className="text-xs text-[#6b5a75]">{sub}</p> : null}
+    </div>
+  );
+}
+
+function CalendarHeat({ days, selected, onPick }: { days: Overview["calendar"]; selected: string | null; onPick: (d: string) => void }) {
+  const max = Math.max(1, ...days.map((d) => d.minutes));
+  const shade = (m: number, s: number) => (s === 0 ? "#F1ECF6" : `rgba(113,48,199,${0.25 + 0.75 * Math.min(m / max, 1)})`);
+  const firstDow = (new Date(`${days[0]!.date}T12:00:00`).getDay() + 6) % 7; // Monday first
+  const cells: (Overview["calendar"][number] | null)[] = [...Array(firstDow).fill(null), ...days];
+  return (
+    <div>
+      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] text-[#6b5a75]" aria-hidden>{["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
+      <div className="mt-1 grid grid-cols-7 gap-1.5">
+        {cells.map((c, i) => c ? (
+          <button key={c.date} type="button" onClick={() => onPick(c.date)} aria-pressed={selected === c.date}
+            aria-label={`${dayName(c.date)}: ${c.sessions ? `${c.sessions} ${c.sessions === 1 ? "session" : "sessions"}, ${dur(c.minutes)}` : "no practice"}`}
+            style={{ background: shade(c.minutes, c.sessions) }}
+            className={`aspect-square rounded-lg text-[11px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] focus-visible:ring-offset-2 ${c.sessions ? "text-white" : "text-[#8b7a95]"} ${selected === c.date ? "ring-2 ring-[#24132F]" : ""}`}>
+            {new Date(`${c.date}T12:00:00`).getDate()}
+          </button>) : <span key={i} />)}
+      </div>
+      <p className="mt-3 flex items-center gap-2 text-xs text-[#6b5a75]">
+        <span className="inline-block h-3 w-3 rounded bg-[#F1ECF6]" aria-hidden /> No practice
+        <span className="ml-2 inline-block h-3 w-3 rounded" style={{ background: "rgba(113,48,199,0.3)" }} aria-hidden /> A little
+        <span className="ml-2 inline-block h-3 w-3 rounded" style={{ background: "rgba(113,48,199,1)" }} aria-hidden /> More time. Tap a day for details.
+      </p>
+    </div>
+  );
+}
+
+function WeeklyBars({ weeks }: { weeks: Overview["weeks"] }) {
+  const max = Math.max(1, ...weeks.map((w) => w.activeDays));
+  return (
+    <div>
+      <div className="flex h-44 items-end gap-2" role="img" aria-label={`Days practised each week: ${weeks.map((w) => `week of ${dayName(w.start, { day: "numeric", month: "short" })}, ${w.activeDays} days`).join("; ")}`}>
+        {weeks.map((w) => (
+          <div key={w.start} className="flex flex-1 flex-col items-center justify-end gap-1">
+            <span className="text-xs font-semibold text-[#32183E]">{w.activeDays}</span>
+            <div className="w-full rounded-t-xl bg-[#7130C7]" style={{ height: `${Math.max(Math.round((w.activeDays / max) * 120), w.activeDays ? 8 : 3)}px`, opacity: w.activeDays ? 1 : 0.2 }} />
+            <span className="text-[10px] text-[#6b5a75]">{dayName(w.start, { day: "numeric", month: "short" })}</span>
+          </div>))}
+      </div>
+      <p className="mt-2 text-xs text-[#6b5a75]">Number of days practised in each week (out of 7).</p>
+      <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-[#7130C7]">View as table</summary>
+        <table className="mt-2 w-full text-left text-sm"><thead><tr className="text-xs text-[#6b5a75]"><th scope="col">Week of</th><th scope="col">Days</th><th scope="col">Sessions</th><th scope="col">Time</th></tr></thead>
+          <tbody>{weeks.map((w) => <tr key={w.start}><th scope="row" className="font-normal">{dayName(w.start, { day: "numeric", month: "short" })}</th><td>{w.activeDays}</td><td>{w.sessions}</td><td>{dur(w.minutes)}</td></tr>)}</tbody></table>
+      </details>
+    </div>
+  );
+}
+
+function AreaList({ o }: { o: Overview }) {
+  const [open, setOpen] = useState<Area | null>(null);
+  const total = Math.max(1, o.areas.reduce((a, x) => a + x.sessions, 0));
+  return (
+    <ul className="space-y-3">
+      {o.areas.map((a) => {
+        const t = o.trends.find((x) => x.area === a.area)!; const isOpen = open === a.area; const pct = Math.round((a.sessions / total) * 100);
+        return (
+          <li key={a.area} className="rounded-2xl border border-[#eadff5]">
+            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.area)} className="w-full rounded-2xl p-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]">
+              <div className="flex items-baseline justify-between"><span className="font-semibold text-[#32183E]">{a.label}</span><span className="text-sm text-[#6b5a75]">{a.sessions ? `${a.sessions} sessions · ${dur(a.minutes)}` : "Not practised"}</span></div>
+              <p className="text-xs text-[#6b5a75]">{AREA_HINT[a.area]}</p>
+              <div className="mt-2 h-3 rounded-full bg-[#F1ECF6]"><div className="h-3 rounded-full" style={{ width: `${pct}%`, background: AREA_COLOUR[a.area] }} /></div>
+              <p className="mt-1 text-xs text-[#6b5a75]">{pct}% of sessions</p>
+            </button>
+            {isOpen ? (
+              <div className="border-t border-[#eadff5] p-3 text-sm">
+                <p className="text-[#32183E]">{a.sessions ? TREND_TEXT[t.trend] : "No sessions in this period."}</p>
+                {a.activities.length ? <ul className="mt-2 list-disc pl-5 text-[#6b5a75]">{a.activities.map((x) => <li key={x.key}>{x.label}: {x.sessions} {x.sessions === 1 ? "session" : "sessions"}</li>)}</ul> : null}
+              </div>) : null}
+          </li>);
+      })}
+    </ul>
+  );
+}
+
+function TimeOfDay({ t }: { t: Overview["timeOfDay"] }) {
+  const total = Math.max(1, t.morning + t.afternoon + t.evening);
+  const rows = [["Morning", t.morning, "before noon"], ["Afternoon", t.afternoon, "12 to 6 pm"], ["Evening", t.evening, "after 6 pm"]] as const;
+  return (
+    <ul className="space-y-2">
+      {rows.map(([l, n, h]) => (
+        <li key={l}><div className="flex justify-between text-sm"><span className="font-semibold text-[#32183E]">{l} <span className="font-normal text-[#6b5a75]">({h})</span></span><span className="text-[#6b5a75]">{n} {n === 1 ? "session" : "sessions"}</span></div>
+          <div className="mt-1 h-3 rounded-full bg-[#F1ECF6]"><div className="h-3 rounded-full bg-[#7130C7]" style={{ width: `${(n / total) * 100}%` }} /></div></li>))}
+    </ul>
+  );
+}
+
+function DayPanel({ profileId, date, onClose }: { profileId: string; date: string; onClose: () => void }) {
+  const q = useQuery({ queryKey: ["voice-day", profileId, date], queryFn: () => getJson<DayDetail>(`/api/caregiver/brain-coach/${encodeURIComponent(profileId)}/voice-practice/day/${date}?tz=${encodeURIComponent(TZ)}`) });
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="day-h" className="rounded-3xl border-2 border-[#7130C7] bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between"><h2 id="day-h" className="font-serif text-xl text-[#32183E]">{dayName(date)}</h2>
+        <button type="button" onClick={onClose} aria-label="Close day details" className="rounded-full p-1 text-[#6b5a75] hover:bg-[#F4EFFB] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><X className="h-5 w-5" /></button></div>
+      {q.isLoading ? <p className="mt-3 text-sm">Loading…</p> : q.isError ? <p role="alert" className="mt-3 text-sm text-red-800">{(q.error as Error).message}</p> : q.data && q.data.sessions.length === 0 ? <p className="mt-3 text-sm text-[#6b5a75]">No practice on this day. That's perfectly fine; rest days happen.</p> : (
+        <ul className="mt-3 space-y-3">
+          {q.data?.sessions.map((s) => {
+            const isOpen = open === s.id;
+            return (
+              <li key={s.id} className="rounded-2xl bg-[#F7F3F9] p-3">
+                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)} className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]">
+                  <p className="font-semibold text-[#32183E]">{new Date(s.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {s.mode === "voice" ? "By voice" : "On screen"} · {dur(s.minutes)}</p>
+                  <p className="text-sm text-[#6b5a75]">{s.finished ? "Finished" : "Stopped early"} · {s.activities.length} {s.activities.length === 1 ? "activity" : "activities"}{s.synthetic ? " · demonstration data" : ""}</p>
+                </button>
+                {isOpen ? <ul className="mt-2 space-y-1 border-t border-[#eadff5] pt-2 text-sm">
+                  {s.activities.map((a, i) => <li key={i} className="flex justify-between gap-2"><span><span className="font-semibold text-[#32183E]">{a.label}</span> <span className="text-[#6b5a75]">· {a.areaLabel} · level {a.level}</span></span><span className="text-[#6b5a75]">{a.done ? dur(Math.max(a.minutes, 1)) : "Not finished"}{a.awaitingCheck ? " · being checked" : ""}</span></li>)}
+                </ul> : null}
+              </li>);
+          })}
+        </ul>)}
+    </section>
+  );
+}
+
+export default function CaregiverVoicePracticePage() {
+  const { profileId = "me" } = useParams();
+  const navigate = useNavigate();
+  const [days, setDays] = useState<14 | 30 | 90>(30);
+  const [day, setDay] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["voice-overview", profileId, days], queryFn: () => getJson<Overview>(`/api/caregiver/brain-coach/${encodeURIComponent(profileId)}/voice-practice?days=${days}&tz=${encodeURIComponent(TZ)}`), staleTime: 30_000 });
+  const o = q.data;
+  const headline = useMemo(() => !o ? "" : o.total.sessions === 0 ? `No practice in the last ${o.days} days.` : `Practised on ${o.total.activeDays} of the last ${o.days} days.`, [o]);
+
+  return (
+    <main className="min-h-screen bg-[#F7F3F9] px-4 py-6 text-[#32183E] sm:px-6">
+      <div className="mx-auto max-w-3xl space-y-4">
+        <button type="button" onClick={() => navigate("/caregiver")} className="inline-flex items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-[#7130C7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><ArrowLeft className="h-4 w-4" aria-hidden /> Back to dashboard</button>
+        <header>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7130C7]">Brain Coach</p>
+          <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Practice at a glance</h1>
+          {o ? <p className="mt-2 text-lg" aria-live="polite">{headline}</p> : null}
+          <div role="group" aria-label="Time period" className="mt-3 inline-flex rounded-full bg-white p-1 shadow-sm">
+            {([14, 30, 90] as const).map((d) => <button key={d} type="button" aria-pressed={days === d} onClick={() => { setDays(d); setDay(null); }} className={`rounded-full px-4 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] ${days === d ? "bg-[#7130C7] text-white" : "text-[#32183E]"}`}>{d === 14 ? "2 weeks" : d === 30 ? "Month" : "3 months"}</button>)}
+          </div>
+        </header>
+
+        {q.isLoading ? <p>Loading…</p> : q.isError ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{(q.error as Error).message}</p> : o && !o.hasAny ? (
+          <Card title="No voice practice yet"><p className="text-[#6b5a75]">Once they start a Brain Coach voice session, their practice will appear here. There is nothing wrong; it simply hasn't started.</p></Card>
+        ) : o ? (
+          <>
+            {o.synthetic ? <p role="note" className="rounded-2xl border border-fuchsia-300 bg-fuchsia-50 p-3 text-sm font-semibold text-fuchsia-900">This is demonstration data, not a real person's practice.</p> : null}
+            <div className="grid grid-cols-3 gap-3">
+              <Stat icon={CalendarDays} value={`${o.total.activeDays}`} label="days practised" sub={`of ${o.days}`} />
+              <Stat icon={Mic} value={`${o.total.sessions}`} label="sessions" sub={`${o.total.completed} finished`} />
+              <Stat icon={Clock} value={o.total.minutes >= 60 ? `${Math.floor(o.total.minutes / 60)}h ${o.total.minutes % 60}m` : `${o.total.minutes}m`} label="time spent" />
+            </div>
+            {o.highlights.length ? <ul className="flex flex-wrap gap-2" aria-label="Highlights">{o.highlights.map((h) => <li key={h.id} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold shadow-sm"><Sparkles className="h-4 w-4 text-[#7130C7]" aria-hidden />{h.text}</li>)}</ul> : null}
+
+            <Card title="Every day at a glance" subtitle="Darker means more time spent. Tap a day to see what happened."><CalendarHeat days={o.calendar} selected={day} onPick={(d) => setDay(day === d ? null : d)} /></Card>
+            {day ? <DayPanel profileId={profileId} date={day} onClose={() => setDay(null)} /> : null}
+            <Card title="Week by week" subtitle="Is practice becoming a habit?"><WeeklyBars weeks={o.weeks} /></Card>
+            <Card title="What they practise" subtitle="Tap an area to see the activities and how it is going."><AreaList o={o} /></Card>
+            <Card title="When they practise" subtitle="Sessions by time of day."><TimeOfDay t={o.timeOfDay} /></Card>
+            <p className="px-1 text-xs text-[#6b5a75]">{o.note} Changes from one day to the next are normal. Look at the bigger picture over several weeks.</p>
+          </>) : null}
+      </div>
+    </main>
+  );
+}

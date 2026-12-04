@@ -300,6 +300,7 @@ const AdminModulesPage = lazy(() => import("./pages/admin/AdminModulesPage"));
 const ProxyPendingPage = lazy(() => import("./pages/admin/ProxyPendingPage"));
 const LifecycleAdminPage = lazy(() => import("./pages/admin/LifecycleAdminPage"));
 const AdminActivityPage = lazy(() => import("./pages/admin/AdminActivityPage"));
+const CaregiverVoicePracticePage = lazy(() => import("./pages/CaregiverVoicePracticePage"));
 const BrainCoachDashboardPage = lazy(() => import("./pages/admin/BrainCoachDashboardPage"));
 const BrainCoachSnapshotPage = lazy(() => import("./pages/admin/BrainCoachSnapshotPage"));
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
@@ -1492,6 +1493,7 @@ const App = () => (
                   <Route path="/companions" element={<AppShell><CompanionsScreen /></AppShell>} />
                   <Route path="/caregiver" element={<ServiceGateRoute service="caregiverDashboard"><CaregiverDashboardPage /></ServiceGateRoute>} />
                   <Route path="/caregiver-dashboard" element={<ServiceGateRoute service="caregiverDashboard"><CaregiverDashboardPage /></ServiceGateRoute>} />
+                  <Route path="/caregiver/brain-coach/:profileId" element={<ServiceGateRoute service="caregiverDashboard"><CaregiverVoicePracticePage /></ServiceGateRoute>} />
                   <Route path="/social-rooms" element={<AppShell><SocialHub /></AppShell>} />
                   <Route path="/social-rooms/morning-movement/exercises/:exerciseId" element={<AppShell><MovementExerciseGuideScreen /></AppShell>} />
                   <Route path="/social-rooms/morning-movement" element={<AppShell><MovementLibraryScreen /></AppShell>} />

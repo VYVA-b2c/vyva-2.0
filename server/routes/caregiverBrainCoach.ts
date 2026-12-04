@@ -3,6 +3,8 @@ import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { requireUser } from "../middleware/auth.js";
+import { pool } from "../db.js";
+import { buildFamilyDay, buildFamilyOverview, loadFamilyFacts, safeTz } from "../lib/brainCoach/dashboard/family.js";
 import { getActiveProfileContext, requireActiveProfileId } from "../lib/profileAccess.js";
 import { buildBrainCoachCaregiverSummary } from "../lib/brainCoachCaregiverSummary.js";
 import {
@@ -647,6 +649,45 @@ router.post("/:profileId/plan-preview", requireUser, async (req: Request, res: R
   } catch (error) {
     console.error("[caregiver-brain-coach] plan preview failed:", error);
     return res.status(500).json({ error: "Brain Coach plan preview could not be built." });
+  }
+});
+
+/** Family view of voice practice. Same access rule as the summary: the senior grants `view_summary`. */
+async function voiceAccess(req: Request, res: Response) {
+  const profileId = await resolveProfileParam(req, res, req.params.profileId);
+  if (!profileId) return null;
+  const access = await resolveBrainCoachAccess({
+    actorUserId: req.user!.id, targetUserId: profileId, requiredPermission: "view_summary",
+    actorEmail: typeof req.user!.email === "string" ? req.user!.email : null,
+    actorRequestRole: typeof req.user!.role === "string" ? req.user!.role : null,
+  });
+  if (!access) { res.status(403).json({ error: "Brain Coach caregiver access is not enabled." }); return null; }
+  return profileId;
+}
+
+router.get("/:profileId/voice-practice", requireUser, async (req: Request, res: Response) => {
+  try {
+    const profileId = await voiceAccess(req, res); if (!profileId) return;
+    const days = [14, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+    const tz = safeTz(req.query.tz); const now = new Date();
+    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - days * 86_400_000));
+    return res.json(buildFamilyOverview(sessions, steps, { now, days, tz }));
+  } catch (error) {
+    console.error("[caregiver-brain-coach] voice practice failed:", error);
+    return res.status(500).json({ error: "Voice practice could not be loaded." });
+  }
+});
+
+router.get("/:profileId/voice-practice/day/:date", requireUser, async (req: Request, res: Response) => {
+  try {
+    const profileId = await voiceAccess(req, res); if (!profileId) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) return res.status(400).json({ error: "Invalid date." });
+    const tz = safeTz(req.query.tz);
+    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(Date.parse(`${req.params.date}T00:00:00Z`) - 2 * 86_400_000));
+    return res.json(buildFamilyDay(req.params.date, sessions, steps, tz));
+  } catch (error) {
+    console.error("[caregiver-brain-coach] voice practice day failed:", error);
+    return res.status(500).json({ error: "This day could not be loaded." });
   }
 });
 
