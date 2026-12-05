@@ -668,9 +668,9 @@ async function voiceAccess(req: Request, res: Response) {
 router.get("/:profileId/voice-practice", requireUser, async (req: Request, res: Response) => {
   try {
     const profileId = await voiceAccess(req, res); if (!profileId) return;
-    const days = [14, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+    const days = [14, 28, 84].includes(Number(req.query.days)) ? Number(req.query.days) : 28;
     const tz = safeTz(req.query.tz); const now = new Date();
-    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - days * 86_400_000));
+    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - days * 2 * 86_400_000));
     return res.json(buildFamilyOverview(sessions, steps, { now, days, tz }));
   } catch (error) {
     console.error("[caregiver-brain-coach] voice practice failed:", error);

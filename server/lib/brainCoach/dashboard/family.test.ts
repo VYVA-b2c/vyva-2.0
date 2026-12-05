@@ -34,6 +34,13 @@ describe("family overview", () => {
     const rows = [1, 2, 3, 20, 21, 22].map((d) => mk(d, 9, "reverse_digits", 0, 0));
     expect(run(rows).trends.find((t) => t.area === "memory")!.trend).toBe("building");
   });
+  it("compares with the equal window just before, and gives a weekly series per area", () => {
+    const o = run([mk(0, 9), mk(1, 9), mk(20, 9), mk(21, 9), mk(40, 9), mk(41, 9), mk(42, 9)], 28);
+    expect(o.previous).toMatchObject({ sessions: 3, activeDays: 3 });
+    expect(o.total.sessions).toBe(4);
+    expect(o.areas.find((a) => a.area === "memory")!.weekly).toHaveLength(4);
+    expect(o.areas.find((a) => a.area === "memory")!.weekly.reduce((a, b) => a + b, 0)).toBe(4);
+  });
   it("is empty and honest when there is nothing", () => {
     const o = run([]);
     expect(o.hasAny).toBe(false); expect(o.highlights).toEqual([]); expect(o.total.sessions).toBe(0);

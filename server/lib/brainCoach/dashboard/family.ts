@@ -57,7 +57,11 @@ export function buildFamilyOverview(sessions: FSession[], steps: FStep[], opts: 
   const areas = VOICE_CATEGORIES.map((c) => {
     const rows = st.filter((s) => categoryOf(s.activityKey) === c);
     const sess = new Set(rows.map((r) => r.sessionId)).size;
-    return { area: c, label: CATEGORY_LABEL[c], sessions: sess, minutes: minutes(rows.reduce((a, r) => a + r.seconds, 0)), activities: [...new Set(rows.map((r) => r.activityKey))].map((k) => ({ key: k, label: activityLabel(k), sessions: new Set(rows.filter((r) => r.activityKey === k).map((r) => r.sessionId)).size })) };
+    return { area: c, label: CATEGORY_LABEL[c], sessions: sess, minutes: minutes(rows.reduce((a, r) => a + r.seconds, 0)), weekly: Array.from({ length: Math.ceil(days / 7) }, (_, w) => {
+      const lo = now.getTime() - (Math.ceil(days / 7) - w) * 7 * DAY; const hi = lo + 7 * DAY;
+      return new Set(rows.filter((r) => { const t = inWin.find((x) => x.id === r.sessionId)?.startedAt.getTime() ?? 0; return t >= lo && t < hi; }).map((r) => r.sessionId)).size;
+    }),
+    activities: [...new Set(rows.map((r) => r.activityKey))].map((k) => ({ key: k, label: activityLabel(k), sessions: new Set(rows.filter((r) => r.activityKey === k).map((r) => r.sessionId)).size })) };
   });
   const areaTotal = areas.reduce((a, x) => a + x.sessions, 0);
 
@@ -79,6 +83,14 @@ export function buildFamilyOverview(sessions: FSession[], steps: FStep[], opts: 
     return { area: a.area, label: CATEGORY_LABEL[a.area as VoiceCategory], trend: label, earlySessions: early.n, lateSessions: late.n };
   });
 
+  // same-length window just before this one, for a plain "compared with before" line
+  const prevFrom = from - days * DAY;
+  const prevWin = sessions.filter((s) => s.startedAt.getTime() >= prevFrom && s.startedAt.getTime() < from);
+  const previous = {
+    sessions: prevWin.length,
+    activeDays: new Set(prevWin.map((s) => dayKey(s.startedAt, tz))).size,
+    minutes: minutes(steps.filter((x) => prevWin.some((s) => s.id === x.sessionId)).reduce((a, x) => a + x.seconds, 0)),
+  };
   const total = { sessions: inWin.length, activeDays: calendar.filter((d) => d.sessions > 0).length, minutes: minutes([...secBySession.values()].reduce((a, b) => a + b, 0)), voice: inWin.filter((s) => s.mode === "voice").length, completed: inWin.filter((s) => s.completedAt).length };
   const last = inWin.map((s) => s.startedAt.getTime()).sort((a, b) => b - a)[0] ?? null;
 
@@ -93,7 +105,7 @@ export function buildFamilyOverview(sessions: FSession[], steps: FStep[], opts: 
   return {
     generatedAt: now.toISOString(), days, tz, synthetic: inWin.length > 0 && inWin.every((s) => s.synthetic),
     total, streakDays: streak, lastSessionAt: last ? new Date(last).toISOString() : null,
-    calendar, weeks, areas, timeOfDay: tod, trends, highlights,
+    previous, calendar, weeks, areas, timeOfDay: tod, trends, highlights,
     hasAny: sessions.length > 0,
     note: "Practice and tracking signals only. Not a diagnosis; they are meant to support a conversation, not replace one with a healthcare professional.",
   };
