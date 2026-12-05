@@ -1,3 +1,4 @@
+import { BrainCoachVoiceSession } from "@/lib/brainCoachVoiceSession";
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Conversation } from "@elevenlabs/client";
 import type { Conversation as ElevenConversation, DisconnectionDetails, PartialOptions } from "@elevenlabs/client";
@@ -1191,7 +1192,11 @@ function useVyvaVoiceController() {
     setIsSpeaking(false);
   }, []);
 
+  const brainCoachPracticeRef = useRef<BrainCoachVoiceSession | null>(null);
   const teardown = useCallback(() => {
+    const practice = brainCoachPracticeRef.current;
+    brainCoachPracticeRef.current = null;
+    if (practice) void practice.abandon(true).catch(() => {});
     sessionGenerationRef.current += 1;
     const conversation = conversationRef.current;
     conversationRef.current = null;
@@ -1211,6 +1216,12 @@ function useVyvaVoiceController() {
     setIsUserSpeaking(false);
     setIsMicMuted(true);
   }, [setVoicePreparing]);
+
+  useEffect(() => {
+    const exit = () => { void brainCoachPracticeRef.current?.abandon(true).catch(() => {}); };
+    window.addEventListener("pagehide",exit);
+    return () => window.removeEventListener("pagehide",exit);
+  }, []);
 
   useEffect(() => () => {
     teardown();
@@ -1654,6 +1665,13 @@ function useVyvaVoiceController() {
         dynamicString(resolvedDynamicVariables, "routing_domain")
         || dynamicString(resolvedDynamicVariables, "transfer_domain")
         || inferVoiceContextDomain(options);
+      const isBrainCoachPractice = resolvedDomain === "brain_coach" && !skipMicrophone;
+      if (!isBrainCoachPractice && brainCoachPracticeRef.current) {
+        void brainCoachPracticeRef.current.abandon().catch(() => {});
+        brainCoachPracticeRef.current = null;
+      }
+      if (isBrainCoachPractice) brainCoachPracticeRef.current ??= new BrainCoachVoiceSession();
+      const brainCoachPractice = isBrainCoachPractice ? brainCoachPracticeRef.current : null;
       if (resolvedDomain === "onboarding_profile") {
         setOnboardingVoiceLiveDiagnostic(onboardingLiveDiagnosticFromVariables(
           "starting",
@@ -1758,6 +1776,32 @@ function useVyvaVoiceController() {
           },
           clientTools: {
             ...(sessionOptions.clientTools ?? {}),
+            ...(brainCoachPractice ? {
+              start_brain_coach_session: async (parameters: unknown) => {
+                if (!isCurrentSession()) return JSON.stringify({ok:false,reason:"stale_voice_session"});
+                const params=toolParameters(parameters);
+                if (typeof params.program_key !== "string") return JSON.stringify({ok:false,reason:"program_key_required"});
+                try { return JSON.stringify({ok:true,...await brainCoachPractice.start(params.program_key)}); }
+                catch { return JSON.stringify({ok:false,reason:"voice_practice_unavailable"}); }
+              },
+              submit_brain_coach_answer: async (parameters: unknown) => {
+                if (!isCurrentSession()) return JSON.stringify({ok:false,reason:"stale_voice_session"});
+                const params=toolParameters(parameters);
+                if (typeof params.step_index !== "number") return JSON.stringify({ok:false,reason:"step_index_required"});
+                try { return JSON.stringify({ok:true,...await brainCoachPractice.submit(params.step_index,params)}); }
+                catch { return JSON.stringify({ok:false,reason:"voice_answer_not_recorded"}); }
+              },
+              report_brain_coach_transcription_failed: async () => {
+                if (!isCurrentSession()) return JSON.stringify({ok:false});
+                await brainCoachPractice.stage("transcription_failed"); return JSON.stringify({ok:true});
+              },
+              abandon_brain_coach_session: async () => {
+                if (!isCurrentSession()) return JSON.stringify({ok:false});
+                try { await brainCoachPractice.abandon(); return JSON.stringify({ok:true}); }
+                catch { return JSON.stringify({ok:false,reason:"voice_session_unavailable"}); }
+              },
+            } : {}),
+
             ...Object.fromEntries(([
               "start_number_memory_round",
               "get_next_number_memory_digit",
@@ -1986,6 +2030,7 @@ function useVyvaVoiceController() {
           },
           onConnect: () => {
             if (!isCurrentSession()) return;
+            void brainCoachPractice?.stage("reconnected").catch(() => {});
 
             updateVoiceDiagnostic("elevenlabs_session", "passed", "Voice session connected");
             setVoiceStatus("connected");
@@ -2057,6 +2102,7 @@ function useVyvaVoiceController() {
           },
           onDisconnect: (details) => {
             if (!isCurrentSession()) return;
+            void brainCoachPractice?.stage("disconnected").catch(() => {});
 
             const message = formatDisconnectDetails(details);
             conversationRef.current = null;
@@ -2154,6 +2200,7 @@ function useVyvaVoiceController() {
           },
           onModeChange: ({ mode }) => {
             if (!isCurrentSession()) return;
+            if (mode === "listening") void brainCoachPractice?.stage("listening").catch(() => {});
             setIsSpeaking(mode === "speaking");
           },
           onInterruption: () => {

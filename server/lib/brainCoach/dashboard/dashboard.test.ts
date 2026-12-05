@@ -7,10 +7,8 @@ import { snapshotPayload } from "./service";
 const now = new Date("2026-12-01T10:00:00Z");
 const fakePool = (script: Array<{ rows: any[]; rowCount?: number }>) => {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
-  return {
-    calls,
-    query: async (sql: string, params?: unknown[]) => { calls.push({ sql, params }); const r = script.shift() ?? { rows: [] }; return { rowCount: r.rowCount ?? r.rows.length, ...r }; },
-  } as any;
+  const connection = { query: async (sql: string, params?: unknown[]) => { if (["begin","commit","rollback"].includes(sql)) return {rows:[],rowCount:0}; calls.push({ sql, params }); const r = script.shift() ?? { rows: [] }; return { rowCount: r.rowCount ?? r.rows.length, ...r }; }, release() {} };
+  return { calls, ...connection, connect: async () => connection } as any;
 };
 
 describe("validateMemberEvent", () => {
@@ -51,6 +49,11 @@ describe("ingestMemberEvent", () => {
     const pool = fakePool([{ rows: [{ completed_at: null, abandoned: false }] }, { rows: [{ x: 1 }] }]);
     expect(await ingestMemberEvent(pool, "m", "s1", ev)).toBe("duplicate");
     expect(pool.calls.some((c: any) => c.sql.includes("bc_emit_event"))).toBe(false);
+  });
+  it("returns duplicate after a session closes", async () => {
+    const pool = fakePool([{rows:[{completed_at:now,abandoned:false}]},{rows:[{x:1}]}]);
+    expect(await ingestMemberEvent(pool,"m","s1",ev)).toBe("duplicate");
+    expect(pool.calls.some((c:any)=>c.sql.includes("bc_emit_event"))).toBe(false);
   });
   it("emits once when new", async () => {
     const pool = fakePool([{ rows: [{ completed_at: null, abandoned: false }] }, { rows: [] }, { rows: [] }]);

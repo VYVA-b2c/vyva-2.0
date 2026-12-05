@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
+import { VoiceSessions, VoiceSessionError } from "../lib/brainCoach/voiceSessions.js";
 import { ingestMemberEvent, validateMemberEvent } from "../lib/brainCoach/dashboard/events.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
 
@@ -17,6 +18,7 @@ import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "
  */
 const router = Router();
 const engine = createBrainCoachEngine(pool);
+const voiceSessions = new VoiceSessions(pool);
 
 const profileIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
@@ -103,12 +105,13 @@ async function ownedSession(req: Request, res: Response): Promise<SessionRecord 
 }
 
 function fail(res: Response, error: unknown): void {
+  if (error instanceof VoiceSessionError) { res.status(error.status).json({error:error.message}); return; }
   const message = error instanceof Error ? error.message : "Brain Coach request failed";
   // The engine throws on caller mistakes (closed session, no enrollment, a
   // client_result_id bound elsewhere) and on genuine faults. Treat the known
   // caller mistakes as 409 so a client can tell them apart from a 500.
   const conflict = /already bound|closed session|no active|requires a screen|not provisioned|until every program slot/i.test(message);
-  if (!conflict) console.error("[brainCoach]", error);
+  if (!conflict) console.error("[brainCoach] request failed");
   res.status(conflict ? 409 : 500).json({ error: conflict ? message : "Brain Coach request failed" });
 }
 
@@ -129,6 +132,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
     if (typeof clientResultId !== "string" || !clientResultId.trim()) {
       return res.status(400).json({ error: "client_result_id is required" });
     }
+    if (mode === "voice") return res.json(await voiceSessions.start(profileId,req.body));
     const program = engine.programs.find((candidate) => candidate.key === programKey);
     if (!program) return res.status(404).json({ error: "Program not found" });
 
@@ -174,10 +178,11 @@ router.post("/sessions/:id/steps/:index", async (req: Request, res: Response) =>
   try {
     const session = await ownedSession(req, res);
     if (!session) return undefined;
-    const stepIndex = Number.parseInt(req.params.index!, 10);
+    const stepIndex = /^\d+$/.test(req.params.index!) ? Number(req.params.index) : NaN;
     if (!Number.isInteger(stepIndex) || stepIndex < 0) {
       return res.status(400).json({ error: "step index must be a non-negative integer" });
     }
+    if (session.mode === "voice") return res.json(await voiceSessions.record(profileIdOf(req),session.id,stepIndex,req.body,false));
     const rawResponse = (req.body ?? {}).raw_response;
     if (rawResponse === undefined) return res.status(400).json({ error: "raw_response is required" });
 
@@ -226,6 +231,7 @@ router.post("/sessions/:id/steps/:index/details", async (req: Request, res: Resp
   try {
     const session = await ownedSession(req, res);
     if (!session) return undefined;
+    if (session.mode === "voice") return res.json(await voiceSessions.record(profileIdOf(req),session.id,/^\d+$/.test(req.params.index!) ? Number(req.params.index) : NaN,req.body,true));
     const b = req.body ?? {};
     const status = b.status;
     if (!["pending_review", "skipped", "technical_failure"].includes(status)) return res.status(400).json({ error: "status must be pending_review, skipped or technical_failure" });
@@ -249,6 +255,7 @@ router.post("/sessions/:id/complete", async (req: Request, res: Response) => {
   try {
     const session = await ownedSession(req, res);
     if (!session) return undefined;
+    if (session.mode === "voice") return res.json(await voiceSessions.close(profileIdOf(req),session.id,true));
     const completed = await engine.sessionRunner.completeSession(session.id);
     return res.json({ session: serializeSession(completed) });
   } catch (error) {
@@ -260,6 +267,7 @@ router.post("/sessions/:id/abandon", async (req: Request, res: Response) => {
   try {
     const session = await ownedSession(req, res);
     if (!session) return undefined;
+    if (session.mode === "voice") return res.json(await voiceSessions.close(profileIdOf(req),session.id,false));
     const abandoned = await engine.sessionRunner.abandonSession(session.id);
     return res.json({ session: serializeSession(abandoned) });
   } catch (error) {

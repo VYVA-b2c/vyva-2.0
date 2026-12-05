@@ -24,3 +24,48 @@ useLiveFeed (poll 10 s, backoff, stops after 8 failures, pauses when tab hidden)
   - *Copy live view link* only copies the filter URL. The recipient sees data under their own permissions.
   - *Share snapshot* stores an aggregate-only payload (14 days default, 30 max, revocable, signed-in only). A query string on a snapshot GET returns 400.
   - External sharing is not enabled.
+
+
+## Member voice practice session API
+
+Voice practice is an opt-in tool-driven branch of the existing session API;
+screen programs continue using the screen runner. Start with
+POST /api/brain-coach/sessions and mode voice, program_key (an active
+voice-only enrolled program), device_type (ios/android/web/phone/other),
+and a stable client_result_id. Only explicit voice activity slots are supported.
+A released question must be linked from an active bc_content_items row via
+payload.editorial_item_id, with matching activity, level, version and language;
+its bc_activities row must also be active and voice-capable. The editorial
+prototype bank itself has no is_active flag. No inactive prototypes are served.
+
+For the returned step, POST /sessions/:id/steps/:index with
+{"raw_response":{"answer":"123"}} (digits, a short phrase, an integer count,
+or null to skip); for story questions use
+{"raw_response":{"answers":{"role-id":"short answer","other-role":null}}}.
+POST the same raw_response to /sessions/:id/steps/:index/details. The first
+request stages only server-derived detail outcomes; the second rechecks them,
+writes details atomically, refreshes the score and returns next_step. Neither
+raw answers nor transcripts/audio are stored in session raw_response. The
+database's existing editorial scorer is authoritative. Unknown results become
+pending_review; null answers are skipped. The step/details retry is first
+committed outcome wins. No client points, max_points, or status accepted.
+The returned prompt/question ids are the only editorial content shown;
+answer keys are never returned.
+
+Send the five member stages to /sessions/:id/events, using a distinct
+8–64-character URL-safe client_event_id for each event and the same payload
+for retries. Session row locking and the unique event key prevent duplicate
+writes, including replay after completion. Finish /complete after all details
+are recorded, or /abandon on stop, page exit, five minutes of inactivity, or
+60 seconds disconnected (unload delivery is best effort).
+
+The browser hook registers four Brain Coach ElevenLabs client tools:
+start_brain_coach_session(program_key), submit_brain_coach_answer(step_index,
+answer OR answers), report_brain_coach_transcription_failed(), and
+abandon_brain_coach_session(). Register these names/arguments on the Development
+agent and instruct it to start only after explicit agreement, read only the
+returned question, submit short answer fields (never a transcript), report
+unclear recognition without submitting an answer, and stop on done:true.
+The existing legacy Number Memory bridge is not changed. The new path requires
+released questions and an active voice enrollment; no editorial prototypes
+or programs are activated by this change.
