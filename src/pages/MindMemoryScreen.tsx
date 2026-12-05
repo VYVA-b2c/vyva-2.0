@@ -1,3 +1,4 @@
+import { useAppLanguage } from "@/i18n";
 import { useState } from "react";
 import { StudioCoachLookup } from "@/components/brain/StudioCoachLookup";
 import { apiFetch } from "@/lib/queryClient";
@@ -25,12 +26,13 @@ import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import { brainCoachSessionBadge, latestCompletedSessionForModule } from "@/games/brainCoachModuleProgress";
 
 export default function MindMemoryScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { language, profileId } = useAppLanguage();
   const [voiceTarget, setVoiceTarget] = useState<HTMLDivElement | null>(null);
   const studioPreview = import.meta.env.VITE_BC_STUDIO_DEVELOPMENT === "1" &&
-    (i18n.resolvedLanguage ?? i18n.language ?? "en").split("-")[0] === "en";
+    language === "en";
   const { data: studioStatus, isPending: studioPending } = useQuery<{ enabled: boolean; profileId?: string }>({
-    queryKey: ["/api/brain-coach/studio-coach/status"],
+    queryKey: ["/api/brain-coach/studio-coach/status", profileId],
     enabled: studioPreview,
     staleTime: 0,
     retry: false,

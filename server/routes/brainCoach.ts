@@ -245,11 +245,12 @@ router.post("/studio-coach", async (req: Request, res: Response) => {
     const profileId = await requireActiveProfileId(accountId,res);
     if (!profileId) return;
     const key=process.env.BC_STUDIO_PRODUCT_TOKEN!;
-    if (voice) return res.json({...await openStudioVoice(process.env,req.body.sdp),binding:voiceBinding(key,accountId,profileId)});
+    const runtimeIdentity=req.get("x-vercel-oidc-token");
+    if (voice) return res.json({...await openStudioVoice(process.env,req.body.sdp,runtimeIdentity),binding:voiceBinding(key,accountId,profileId)});
     if (output==="facts" && !matchesVoiceBinding(req.body.binding,key,accountId,profileId)) return res.sendStatus(403);
     const facts = await memberCoachFacts(pool,profileId,intent);
     if (output==="facts") return res.json(facts);
-    return res.json(await askStudioCoach(process.env,intent,facts,output));
+    return res.json(await askStudioCoach(process.env,intent,facts,output,runtimeIdentity));
   } catch {
     return res.status(503).json({error:"Brain Coach is temporarily unavailable"});
   }

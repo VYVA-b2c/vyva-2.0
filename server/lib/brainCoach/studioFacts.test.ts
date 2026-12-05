@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import { memberCoachFacts } from "./studioFacts.js";
-import { developmentCoachEnabled, matchesVoiceBinding, voiceBinding } from "./studioClient.js";
+import { askStudioCoach, developmentCoachEnabled, matchesVoiceBinding, voiceBinding } from "./studioClient.js";
 
 describe("member-scoped Studio coach",()=>{
   it("binds the resolved profile to both the enrollment and session",async()=>{
@@ -13,6 +13,16 @@ describe("member-scoped Studio coach",()=>{
     expect(params).toEqual(["fictional-profile","result"]);
     expect(result).toMatchObject({programme:"Memory and Focus",score:0,accuracyPercent:0});
   });
+  it("forwards the preview request identity to the protected Studio service",async()=>{
+    const mock=vi.spyOn(globalThis,"fetch").mockResolvedValue(Response.json({agent:"vyva-brain-coach",message:"Saved result"}));
+    try {
+      await askStudioCoach({VERCEL_ENV:"preview",BC_STUDIO_PRODUCT_TOKEN:"product-token"},"result",{state:"completed"},"text","request-identity");
+      expect(mock.mock.calls[0][1].headers).toMatchObject({
+        Authorization:"Bearer product-token","x-vercel-trusted-oidc-idp-token":"request-identity",
+      });
+    } finally { mock.mockRestore(); }
+  });
+
   it("requires a development deployment and an explicitly enabled test account",()=>{
     const env={DATABASE_URL:"postgresql://test@db.atrcywgzhbylcwxzgskt.supabase.co/test",VERCEL_ENV:"preview",BC_STUDIO_TEST_SCOPES:"fictional-account",BC_STUDIO_PRODUCT_TOKEN:"test"};
     expect(developmentCoachEnabled(env,"fictional-account")).toBe(true);

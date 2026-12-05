@@ -17,11 +17,13 @@ export function developmentCoachEnabled(env: NodeJS.ProcessEnv, scope: string) {
   return development && !!env.BC_STUDIO_PRODUCT_TOKEN && (env.BC_STUDIO_TEST_SCOPES || '').split(',').some(id => id.trim() === scope && !!scope);
 }
 
-async function callStudio(env: NodeJS.ProcessEnv, body: object) {
+async function callStudio(env: NodeJS.ProcessEnv, body: object, runtimeIdentity?: string | null) {
   const headers: Record<string,string> = {
     Authorization: 'Bearer ' + env.BC_STUDIO_PRODUCT_TOKEN, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Vyva-Product': 'b2c',
   };
-  if (env.VERCEL_OIDC_TOKEN) headers['x-vercel-trusted-oidc-idp-token'] = env.VERCEL_OIDC_TOKEN;
+  // Vercel supplies its short-lived identity on the incoming function request.
+  const identity = (env.VERCEL_ENV === 'preview' ? runtimeIdentity : undefined) || env.VERCEL_OIDC_TOKEN;
+  if (identity) headers['x-vercel-trusted-oidc-idp-token'] = identity;
   const response = await fetch(studioOrigin + '/api/vyva-product-coach', {
     method:'POST', headers, body:JSON.stringify(body), redirect:'error', signal:AbortSignal.timeout(45000),
   });
@@ -32,14 +34,14 @@ async function callStudio(env: NodeJS.ProcessEnv, body: object) {
   return data as Record<string, unknown>;
 }
 
-export async function askStudioCoach(env: NodeJS.ProcessEnv, intent: StudioIntent, facts: CoachFacts, output: StudioOutput) {
-  const reply=await callStudio(env,{intent,facts,output});
+export async function askStudioCoach(env: NodeJS.ProcessEnv, intent: StudioIntent, facts: CoachFacts, output: StudioOutput, runtimeIdentity?: string | null) {
+  const reply=await callStudio(env,{intent,facts,output},runtimeIdentity);
   if (typeof reply.message !== 'string' || (output === 'audio' && typeof reply.audio !== 'string')) throw new Error('Coach reply unavailable');
   return reply;
 }
-export async function openStudioVoice(env: NodeJS.ProcessEnv, sdp:string) {
+export async function openStudioVoice(env: NodeJS.ProcessEnv, sdp:string, runtimeIdentity?: string | null) {
   if (!sdp.startsWith('v=0') || sdp.length>30000) throw new Error('Invalid offer');
-  const reply=await callStudio(env,{intent:'voice',sdp});
+  const reply=await callStudio(env,{intent:'voice',sdp},runtimeIdentity);
   if (typeof reply.sdp!=='string' || !reply.sdp.startsWith('v=0')) throw new Error('Voice session unavailable');
   return reply;
 }
