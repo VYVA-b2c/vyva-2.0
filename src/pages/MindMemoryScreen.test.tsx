@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MindMemoryScreen from "./MindMemoryScreen";
 import { HOME_MASTER_THEME_STORAGE_KEY } from "@/hooks/useHomeMasterTheme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { setAccountLanguage } from "@/i18n";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 
 const guardPathMock = vi.hoisted(() => vi.fn());
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => fallback ?? _key,
   }),
@@ -90,6 +92,28 @@ describe("MindMemoryScreen", () => {
     expect(screen.queryByText("Attention and response")).not.toBeInTheDocument();
     expect(screen.queryByText("Planning and rules")).not.toBeInTheDocument();
     expect(screen.queryByText("Calm and sensory awareness")).not.toBeInTheDocument();
+  });
+
+  it("uses one voice button and retrieves the eligible development member’s result", async () => {
+    vi.stubEnv("VITE_BC_STUDIO_DEVELOPMENT", "1");
+    setAccountLanguage("en");
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).endsWith("/studio-coach/status"))
+        return Response.json({ enabled: true, profileId: "qa-profile" });
+      expect(String(url)).toBe("/api/brain-coach/studio-coach");
+      expect(JSON.parse(String(init?.body))).toEqual({ intent: "result", output: "text" });
+      return Response.json({ message: "Your recorded score was two." });
+    });
+    try {
+      renderMindMemory();
+      await screen.findByRole("button", { name: "Talk to VYVA Brain Coach" });
+      expect(screen.getAllByTestId("button-mind-memory-voice")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "How did I do?" }));
+      expect(await screen.findByText("Your recorded score was two.")).toBeInTheDocument();
+    } finally {
+      request.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("uses the canonical dark surfaces when the saved theme is dark", () => {
