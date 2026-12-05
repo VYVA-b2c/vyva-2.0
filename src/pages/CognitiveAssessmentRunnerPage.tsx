@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Brain, CheckCircle2, ChevronRight, Clock3, Loader2, PlayCircle, Plus, Timer } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAbandonCognitiveAssessment } from "@/hooks/useAbandonCognitiveAssessment";
 import { apiFetch } from "@/lib/queryClient";
 import { useLanguage } from "@/i18n";
 import type {
@@ -1578,6 +1579,9 @@ export default function CognitiveAssessmentRunnerPage() {
   const [formState, setFormState] = useState<FormState>({});
   const [stepTransition, setStepTransition] = useState<StepTransition | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Holds the abandonment hook so `completeMutation.onSuccess`, declared
+  // above it, can mark the check-in finished before navigating away.
+  const abandonRef = useRef<ReturnType<typeof useAbandonCognitiveAssessment> | null>(null);
 
   const sessionQuery = useQuery<CognitiveAssessmentLoadSessionResponse>({
     queryKey: [`/api/cognitive-assessment/sessions/${sessionId ?? ""}`],
@@ -1677,6 +1681,10 @@ export default function CognitiveAssessmentRunnerPage() {
       return parseJsonResponse<CognitiveAssessmentCompleteSessionResponse>(response);
     },
     onSuccess: (data) => {
+      // Before the navigate below, which unmounts this page: tell the
+      // abandonment hook the check-in finished, so its unmount cleanup does
+      // not report a completed session as abandoned.
+      abandonRef.current?.markComplete();
       if (typeof window !== "undefined") window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
       queryClient.invalidateQueries({ queryKey: ["/api/cognitive-assessment/latest-report"] });
       queryClient.invalidateQueries({ queryKey: ["/api/cognitive-assessment/history"] });
@@ -1684,6 +1692,20 @@ export default function CognitiveAssessmentRunnerPage() {
       navigate(data.reportUrl, { replace: true });
     },
   });
+
+  // Records which task a member was on if they leave before finishing. There
+  // is no leave button in this runner, so the signals are this component
+  // unmounting and the page hiding; the hook owns both. `isComplete` covers
+  // the in-flight completion too: once the last answer is submitted the member
+  // is finishing, not leaving, and reporting an abandonment then would make
+  // the completion update — which filters on `abandoned = false` — find no
+  // row and hand the member a 404 at the finish line.
+  const abandon = useAbandonCognitiveAssessment({
+    sessionId: session?.sessionId ?? null,
+    currentTaskId: task?.id ?? null,
+    isComplete: Boolean(session?.completedAt) || completeMutation.isPending || completeMutation.isSuccess,
+  });
+  abandonRef.current = abandon;
 
   const isSaving = saveMutation.isPending || completeMutation.isPending;
   const startError = error || (sessionQuery.isError ? "Assessment session could not be loaded." : null);

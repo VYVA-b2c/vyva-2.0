@@ -33,6 +33,7 @@ import {
 } from "../lib/cognitiveAssessmentReadiness.js";
 import {
   COGNITIVE_ASSESSMENT_LANGUAGES,
+  type CognitiveAssessmentAbandonSessionResponse,
   type CognitiveAssessmentCompleteSessionResponse,
   type CognitiveAssessmentLanguage,
   type CognitiveAssessmentLoadSessionResponse,
@@ -140,6 +141,9 @@ const saveResponseSchema = z.object({
   responseData: z.record(z.string(), z.unknown()),
   itemBankId: z.string().uuid().nullable().optional(),
   rotationFormId: z.string().uuid().nullable().optional(),
+});
+const abandonSessionSchema = z.object({
+  taskDefinitionId: z.string().min(1).nullable().optional(),
 });
 
 const TASK_LABELS: Record<string, string> = {
@@ -448,6 +452,40 @@ async function loadSessionForUser(userId: string, sessionId: string) {
     where id = $1::uuid
       and user_id = $2
     limit 1
+  `, [sessionId, userId]);
+  return rows[0] ?? null;
+}
+
+/**
+ * Clears an abandonment because the member came back.
+ *
+ * Abandonment is detected from the page hiding or the runner unmounting, and
+ * neither is proof that a member gave up: a reload, a backgrounded tab on a
+ * phone, or stepping out of the runner and back all hide the page while the
+ * member is still working. The runner also restores its session id from
+ * `sessionStorage`, which survives a reload, so without this a member who
+ * reloads mid-check-in would carry on answering every remaining task and then
+ * be refused at `/complete`, which requires `abandoned = false`. Fifteen
+ * minutes of work, an error at the end, and no way to finish.
+ *
+ * So the flag means "they stopped and did not come back", and resuming is what
+ * settles that. `abandon_task_id` is cleared with it: after a resume the task
+ * worth recording is the one they were on when they stopped for good, not the
+ * one they happened to be on during an earlier interruption.
+ *
+ * Returns the row only when it changed something, so the caller can tell a
+ * resume from an ordinary load.
+ */
+async function reactivateIfAbandoned(userId: string, sessionId: string) {
+  const { rows } = await pool.query<{ id: string }>(`
+    update public.cc_sessions
+    set abandoned = false,
+        abandon_task_id = null
+    where id = $1::uuid
+      and user_id = $2
+      and completed_at is null
+      and abandoned = true
+    returning id::text
   `, [sessionId, userId]);
   return rows[0] ?? null;
 }
@@ -1168,7 +1206,7 @@ router.post("/program/join", async (req: Request, res: Response) => {
       insert into public.cc_program_enrollments
         (user_id, status, start_date, frequency, reminder_time, timezone, scheduled_interaction_id, joined_at, updated_at)
       values
-        ($1::uuid, 'active', $2::date, $3, $4::time, $5, $6::uuid, now(), now())
+        ($1, 'active', $2::date, $3, $4::time, $5, $6::uuid, now(), now())
       on conflict (user_id) do update set
         status = 'active',
         start_date = excluded.start_date,
@@ -1230,7 +1268,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
       insert into public.cc_sessions
         (user_id, input_mode, language, week_of_year, year)
       values
-        ($1::uuid, 'wizard', $2, $3, $4)
+        ($1, 'wizard', $2, $3, $4)
       returning
         id::text,
         started_at,
@@ -1257,6 +1295,13 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
   if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
 
   try {
+    // Loading an unfinished check-in IS the member resuming it, so this is
+    // where an earlier abandonment is cleared. It runs before the read so the
+    // session the runner receives is never one it would be refused at the end.
+    const resumed = await reactivateIfAbandoned(userId, sessionId);
+    if (resumed) {
+      console.info("[cognitive-assessment] Resumed a session previously marked abandoned:", sessionId);
+    }
     const session = await loadSessionForUser(userId, sessionId);
     const response: CognitiveAssessmentLoadSessionResponse = {
       session: session ? await buildRunnerSession(session) : null,
@@ -1308,6 +1353,20 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       await client.query("rollback");
       return res.status(409).json({ error: "This assessment has already been completed." });
     }
+
+    // Saving an answer is the member working, so it clears an abandonment the
+    // same way loading the session does. The load path covers the ordinary
+    // resume; this covers a client that answers without re-reading the session
+    // first, which would otherwise accumulate answers into a session that
+    // `/complete` then refuses. Inside the transaction that already holds the
+    // row, so it cannot race the save.
+    await client.query(`
+      update public.cc_sessions
+      set abandoned = false,
+          abandon_task_id = null
+      where id = $1::uuid
+        and abandoned = true
+    `, [sessionId]);
 
     const taskResult = await client.query<{ id: string }>(`
       select id
@@ -1428,6 +1487,94 @@ router.post("/sessions/:sessionId/complete", async (req: Request, res: Response)
     if (handled) return handled;
     console.error("[cognitive-assessment] Complete session failed:", error);
     return res.status(500).json({ error: "Assessment session could not be completed." });
+  }
+});
+
+/**
+ * Records that a member left a check-in before finishing, and which task they
+ * were on when they did.
+ *
+ * `cc_sessions.abandoned` is already read in seven places — the active-session
+ * lookup, the trend queries and the completion update all filter on
+ * `abandoned = false` — but nothing has ever written it. So an unfinished
+ * session has stayed indistinguishable from one still in progress, and
+ * `abandon_task_id` has never held a value. The read side needs no change;
+ * this is the missing write.
+ *
+ * Three properties the caller depends on:
+ *
+ *   Idempotent. The runner fires this from more than one exit route, and a
+ *   member who navigates away triggers both the explicit path and the
+ *   unmount. `coalesce(abandon_task_id, …)` keeps the FIRST task recorded,
+ *   because that is where the member actually stopped; a later call reports
+ *   success without moving it.
+ *
+ *   It can never undo a completion. `completed_at is null` is in the where
+ *   clause, so a finished check-in cannot be marked abandoned by a late
+ *   beacon arriving after the member reached the report.
+ *
+ *   An unrecognised task id never costs us the abandonment. The id is matched
+ *   against the active task definitions inside the statement; if it does not
+ *   resolve, the session is still marked abandoned and only the task is left
+ *   null. Rejecting the whole call over a stale task id would throw away the
+ *   fact we care most about.
+ *
+ * The flag it sets is PROVISIONAL. The signals behind it — the page hiding,
+ * the runner unmounting — are also what a reload and a backgrounded tab look
+ * like, so `reactivateIfAbandoned` clears it the moment the member comes back.
+ * Read that function before changing this one: on its own, this endpoint would
+ * doom any check-in the member reloaded.
+ */
+router.post("/sessions/:sessionId/abandon", async (req: Request, res: Response) => {
+  const userId = requireMemberId(req, res);
+  if (!userId) return;
+
+  const sessionId = routeParam(req.params.sessionId);
+  if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
+
+  const parsed = abandonSessionSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid assessment abandon request.", details: parsed.error.flatten() });
+  }
+  const taskDefinitionId = parsed.data.taskDefinitionId ?? null;
+
+  try {
+    const { rows } = await pool.query<{ id: string; abandon_task_id: string | null }>(`
+      update public.cc_sessions
+      set abandoned = true,
+          abandon_task_id = coalesce(
+            abandon_task_id,
+            (
+              select td.id
+              from public.cc_task_definitions td
+              where td.id = $3
+                and td.is_active = true
+            )
+          )
+      where id = $1::uuid
+        and user_id = $2
+        and completed_at is null
+      returning id::text, abandon_task_id
+    `, [sessionId, userId, taskDefinitionId]);
+
+    if (!rows[0]) {
+      // Either the session is not this member's, or it is already complete.
+      // Both are a 404 to the caller: the runner has nothing different to do,
+      // and distinguishing them would tell a caller whether a session id it
+      // does not own exists.
+      return res.status(404).json({ error: "Assessment session not found." });
+    }
+
+    const response: CognitiveAssessmentAbandonSessionResponse = {
+      sessionId: rows[0].id,
+      abandonTaskId: rows[0].abandon_task_id,
+    };
+    return res.json(response);
+  } catch (error) {
+    const handled = schemaMissingResponse(error, res);
+    if (handled) return handled;
+    console.error("[cognitive-assessment] Abandon session failed:", error);
+    return res.status(500).json({ error: "Assessment session could not be updated." });
   }
 });
 
