@@ -31,8 +31,11 @@ ElevenLabs (TTS) · OpenAI · Mem0 · Vercel (deployment)
 **Repo:** `VYVA-b2c/vyva-2.0` on GitHub.
 
 **Database:** Supabase, project `vyva-b2c-v2` (`atrcywgzhbylcwxzgskt`),
-eu-west-1. Development and Production both exist.
-**Development only.** Production is never touched directly.
+eu-west-1. **One database only** (decided 5 Dec 2026): no separate
+Development/Production split while there are no live users. Seeds, smoke tests
+and migrations run against it; synthetic rows are flagged (`is_synthetic`,
+`dev-synthetic-*` profile ids) and kept. **Revisit before the first real family
+signs up:** split into a separate Development project then.
 
 `auth.users` is **empty** — Supabase Auth is not in use on the B2C side.
 Authentication runs on `public.users` and `public.profiles`, both TEXT.
@@ -138,7 +141,7 @@ these over older brief documents.
 | Orientation forms | 4 |
 | Static tasks | 1 config each |
 
-935 rows in Production `cc_item_bank`, all `is_active = true`, **none
+935 rows in `cc_item_bank` (audit predates the single-database decision; Production/Development copies below may no longer be distinct, verify before relying on it), all `is_active = true`, **none
 reviewed**. Stories and similarities were LLM-generated and bulk-uploaded with
 the admin "Skip admin review" checkbox, which defaults to on and stamps rows
 `source = 'human_written'`. Production still carries that false label; the
@@ -256,7 +259,7 @@ dictation plumbing.
 - Run a UID audit before any merge touching a table with a `user_id`.
 
 **Migrations.** Additive only. Never edit an applied migration — write a new
-one. Development first, always. Never run against Production. Note that
+one. Single database: apply directly, verify the result. Note that
 `db-sync.mjs` can silently skip migrations when the tracking table believes
 it is current — verify constraints directly rather than trusting its output.
 
