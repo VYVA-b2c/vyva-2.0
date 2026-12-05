@@ -44,7 +44,11 @@ export type EngineProgram = {
   leave: () => Promise<void>;
 };
 
-export function useEngineProgram(programKey: string, enabled = true): EngineProgram {
+export function useEngineProgram(
+  programKey: string,
+  enabled = true,
+  mode: "screen" | "voice" | "hybrid" = "screen",
+): EngineProgram {
   const [status, setStatus] = useState<EngineProgramStatus>("starting");
   const [step, setStep] = useState<EngineStep | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -88,6 +92,7 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
         session.current.clientResultId ??= newClientResultId(programKey);
         const result = await startEngineSession({
           programKey,
+          mode,
           clientResultId: session.current.clientResultId,
         });
         session.current.id = result.session.id;
@@ -110,7 +115,7 @@ export function useEngineProgram(programKey: string, enabled = true): EngineProg
     })();
 
     return () => { cancelled = true; };
-  }, [close, enabled, programKey]);
+  }, [close, enabled, mode, programKey]);
 
   // Closing the tab or navigating away with the browser's own controls never
   // reaches an exit handler, so the last word on an open session is here.

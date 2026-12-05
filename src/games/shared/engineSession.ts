@@ -27,6 +27,7 @@ export type EngineAsset = {
 export type EngineStep = {
   step_index: number;
   activity_key: string;
+  mode?: "screen" | "voice";
   area: string;
   level: number;
   params: Record<string, unknown>;
@@ -50,7 +51,7 @@ export type EngineStep = {
 export type EngineSession = {
   id: string;
   program_key: string;
-  mode: "screen" | "voice";
+  mode: "screen" | "voice" | "hybrid";
   language: string;
   completed_at: string | null;
   abandoned: boolean;
@@ -91,7 +92,7 @@ export function newClientResultId(programKey: string): string {
 }
 
 export function startEngineSession(input: {
-  programKey: string; mode?: "screen" | "voice"; clientResultId: string;
+  programKey: string; mode?: "screen" | "voice" | "hybrid"; clientResultId: string;
 }): Promise<EngineStart> {
   return call<EngineStart>("/sessions", {
     method: "POST",
