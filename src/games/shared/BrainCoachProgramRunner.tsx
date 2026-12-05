@@ -27,7 +27,12 @@ type ActivityProps = {
   onExit: () => void;
 };
 
-const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
+/**
+ * Exported so `engineContract.test.tsx` can iterate the real registry rather
+ * than a copy of it. A copy would drift, and the point of that test is that
+ * wiring a new activity here fails until its engine contract is covered.
+ */
+export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   number_trails: (props) => <NumberTrails {...props} />,
   face_name_match: (props) => <FaceNameMatch {...props} />,
   // remember_later is deliberately NOT registered yet, though the component
