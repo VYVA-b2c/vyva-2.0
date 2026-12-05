@@ -1,0 +1,404 @@
+import { Suspense } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { WIRED } from "./BrainCoachProgramRunner";
+
+/**
+ * The engine contract, enforced against every activity in the runner's `WIRED`
+ * map.
+ *
+ * One bug has recurred six times in this layer, in six different disguises:
+ * the server serves a value and the client quietly substitutes its own, or
+ * serves content and the client adds to it, or records what the member did and
+ * the client filters it before sending.
+ *
+ *   #1319  four findings, all of this shape
+ *   #1322  `getFaceNameStudySeconds()` overrode the served 45s with its own
+ *          10, so a member got a quarter of the study time the engine chose
+ *   #1322  `handleExit` wrote a `face_name_sessions` row with a
+ *          client-computed accuracy while on the engine path
+ *   #1322  `freshRound` injected distractors the engine never served
+ *   —      Remember Later recorded zero taps, because it gated on
+ *          `matches_rule`, which the engine redacts
+ *   —      Remember Later rendered an untuned filler stream, misaligning every
+ *          index in the trace it sent back
+ *
+ * Each was found by review, one at a time, after it shipped. This holds the
+ * invariant mechanically instead:
+ *
+ *   1. an activity on the engine path touches no legacy table, read or write;
+ *   2. it renders the values the engine served, not its own defaults;
+ *   3. it renders nothing the engine did not serve;
+ *   4. the trace it posts carries no verdict — no accuracy, no score, no
+ *      counts of what was right.
+ *
+ * The registry is imported, not copied, and an activity wired without a
+ * fixture here fails. Wiring a new activity therefore costs a contract
+ * fixture, which is the only way this keeps holding once nobody remembers why
+ * it exists.
+ */
+
+// Any access to the legacy per-game tables, or to the legacy session recorder,
+// throws. On the engine path neither should be reached at all: the runner owns
+// the session and the engine owns the content.
+const legacy = vi.hoisted(() => ({
+  table: vi.fn((name: string) => {
+    throw new Error(`Legacy table access on the engine path: ${name}`);
+  }),
+  recordCognitiveSession: vi.fn(() => {
+    throw new Error("Legacy session write on the engine path");
+  }),
+}));
+
+vi.mock("../shared/gameDataApi", () => ({ gameData: { table: legacy.table } }));
+vi.mock("./gameDataApi", () => ({ gameData: { table: legacy.table } }));
+vi.mock("../shared/brainCoachSessions", () => ({ recordCognitiveSession: legacy.recordCognitiveSession }));
+vi.mock("./brainCoachSessions", () => ({ recordCognitiveSession: legacy.recordCognitiveSession }));
+// Both spellings: components in this tree import the hook as `@/i18n` and as
+// a relative path, and a mock registered under only one of them leaves the
+// other on the real module, which then warns about a missing i18next instance
+// and hands `t` an undefined fallback.
+const i18n = vi.hoisted(() => ({
+  // t() is called both with and without a fallback in this tree. Returning the
+  // fallback alone hands the no-fallback callers undefined, and NumberTrails
+  // then crashes formatting it.
+  useLanguage: () => ({ language: "en", t: (key: string, fallback?: string) => fallback ?? key }),
+  setLanguage: vi.fn(),
+  default: {},
+}));
+vi.mock("@/i18n", () => i18n);
+vi.mock("../../i18n", () => i18n);
+
+/**
+ * A key the client must never put in a trace. The server scores from the
+ * content item it served; a verdict from the client is the hole the engine
+ * exists to close, and one that arrives is ignored — so its presence means the
+ * component still believes it is the one marking the work.
+ *
+ * `completion_time_ms`, `abandoned`, `taps` and the other event fields are
+ * facts about what happened, not judgements of it, and are expected.
+ */
+// `correct` is matched anywhere in the key, not anchored: the first version
+// used `^correct$` and sailed past `is_correct`, which is precisely the field
+// the legacy face_name contract posted. No field a trace legitimately carries
+// contains the word.
+// A denominator from the client is a verdict too: the server's rule is that
+// the denominator and the expected answer both come from the served payload,
+// so a `_total` arriving in a trace means the component counted the work.
+const VERDICT = /accuracy|score|verdict|grade|correct|_pct$|_total$|^points$|^errors$|^completed$/i;
+
+function verdictKeys(value: unknown, path = ""): string[] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => verdictKeys(item, `${path}[${index}]`));
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([key, child]) => [
+      ...(VERDICT.test(key) ? [`${path}${path ? "." : ""}${key}`] : []),
+      ...verdictKeys(child, `${path}${path ? "." : ""}${key}`),
+    ]);
+  }
+  return [];
+}
+
+/**
+ * A phase is a point in the activity where something must be true ON SCREEN.
+ *
+ * The first version asserted after driving the whole round, so it inspected
+ * the result screen and nothing else — which meant it passed with the very
+ * regression it was written for. Reintroducing #1322's study-duration bug
+ * (ignoring the served 37 and using the local 10) left all ten tests green,
+ * because the fixture skipped study before looking. An assertion has to run in
+ * the phase where the served value is visible.
+ */
+type Phase = {
+  name: string;
+  /** The interaction that reaches this phase. Omitted for the first. */
+  enter?: () => Promise<void>;
+  /** Text that must be on screen here, because the engine served it. */
+  shows?: (string | RegExp)[];
+  /** Text that must not be: a local default, or content never served. */
+  absent?: (string | RegExp)[];
+  /**
+   * The COMPLETE set of elements whose test id starts with `prefix`. Catches
+   * added content — the distractor `freshRound` invented — which a "shows"
+   * list cannot, because it only says what must be present.
+   */
+  exactly?: { prefix: string; ids: string[] };
+  /** Anything the activity needs asserted that text matching cannot express. */
+  check?: () => Promise<void>;
+};
+
+type Fixture = {
+  /** What the engine serves. Values are deliberately unlike any local default. */
+  step: Record<string, unknown>;
+  /** Runs before mount, for state the activity reads at construction. */
+  before?: () => void;
+  phases: Phase[];
+};
+
+/** Test ids present for a prefix, in document order. */
+function idsWithPrefix(prefix: string): string[] {
+  return [...document.querySelectorAll(`[data-testid^="${prefix}"]`)]
+    .map((element) => element.getAttribute("data-testid") ?? "")
+    .map((id) => id.slice(prefix.length));
+}
+
+/**
+ * The countdown the study screen shows, as a number.
+ *
+ * Asserted as a number rather than the literal "37s" because the timer starts
+ * ticking as soon as the screen appears. What matters is that it came from the
+ * served value and not from `getFaceNameStudySeconds()`, which returns 10.
+ */
+async function studySecondsOnScreen(): Promise<number> {
+  const match = await screen.findByText(/^\d+s$/);
+  return Number(match.textContent?.replace("s", ""));
+}
+
+const FIXTURES: Record<string, Fixture> = {
+  face_name_match: {
+    step: {
+      step_index: 0,
+      activity_key: "face_name_match",
+      area: "memory",
+      level: 1,
+      // 37 is not 10, which is what getFaceNameStudySeconds() returns and what
+      // #1322 showed the member instead of the served duration.
+      params: { study_seconds: 37, recall_modes: ["name_to_face"] },
+      completed: false,
+      content: { id: "fixture", content_version: "v1", language: "en", payload: { persona_ids: ["p1", "p2"] } },
+      assets: [
+        { id: "p1", kind: "persona", labels: { name_en: "Wilhelmina" }, attributes: { avatar_config: {} } },
+        { id: "p2", kind: "persona", labels: { name_en: "Bartholomew" }, attributes: { avatar_config: {} } },
+      ],
+    },
+    phases: [
+      {
+        name: "study",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-face-name-start")); },
+        shows: ["Wilhelmina", "Bartholomew"],
+        check: async () => {
+          const seconds = await studySecondsOnScreen();
+          expect(
+            seconds,
+            `the study countdown started at ${seconds}s. The engine served 37; getFaceNameStudySeconds() returns 10, and #1322 shipped that instead.`,
+          ).toBeGreaterThan(20);
+        },
+      },
+      {
+        name: "recall",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-face-name-recall")); },
+        // Exactly the studied personas as options. An invented distractor is
+        // the #1322 freshRound bug, and it would be gone from the screen by
+        // the time the round finished.
+        exactly: { prefix: "option-face-name-", ids: ["p1", "p2"] },
+      },
+      {
+        name: "answered",
+        enter: async () => {
+          for (const id of ["p1", "p2"]) {
+            const option = await screen.findByTestId(`option-face-name-${id}`);
+            await act(async () => { fireEvent.click(option); });
+            // Each answer shows feedback for 800ms (1200ms when wrong) before
+            // advancing, so the next round only exists once that has run.
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+          }
+        },
+      },
+    ],
+  },
+
+  number_trails: {
+    step: {
+      step_index: 0,
+      activity_key: "number_trails",
+      area: "focus",
+      level: 2,
+      params: { trail_type: "numeric", par_time_seconds: 41 },
+      completed: false,
+      content: {
+        id: "fixture",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          nodes: [
+            { label: "1", x: 0.1, y: 0.1 },
+            { label: "2", x: 0.5, y: 0.2 },
+            { label: "3", x: 0.8, y: 0.6 },
+          ],
+        },
+      },
+      assets: [],
+    },
+    // The intro's start button opens the tutorial on a first visit, so the
+    // flag is seeded rather than clicking through a screen with no test ids.
+    before: () => { window.localStorage.setItem("numberTrails:tutorialSeen:v1", "true"); },
+    phases: [
+      {
+        name: "playing",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-trail-start")); },
+        // Exactly the three served nodes. A locally generated trail of the
+        // component's preferred length is what the practice fallback produced,
+        // and the trace's indices would then mean something else entirely.
+        exactly: { prefix: "node-trail-", ids: ["1", "2", "3"] },
+      },
+      {
+        name: "finished",
+        enter: async () => {
+          for (const label of ["1", "2", "3"]) {
+            const node = await screen.findByTestId(`node-trail-${label}`);
+            await act(async () => { fireEvent.click(node); });
+          }
+        },
+      },
+    ],
+  },
+};
+
+beforeEach(() => {
+  // The activities run countdowns and feedback delays that a phase has to
+  // jump. `shouldAdvanceTime` keeps Testing Library's own polling alive while
+  // the component's timers are under our control.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+  window.localStorage.clear();
+  legacy.table.mockClear();
+  legacy.recordCognitiveSession.mockClear();
+});
+
+describe("the runner's registry is fully covered", () => {
+  it("has a contract fixture for every wired activity", () => {
+    const wired = Object.keys(WIRED).sort();
+    const covered = Object.keys(FIXTURES).sort();
+    expect(
+      wired,
+      `Every activity in WIRED needs a fixture in this file. Wiring one without a contract fixture is how the engine-substitution bug reached main six times.\n\n  wired:   ${wired.join(", ") || "(none)"}\n  covered: ${covered.join(", ") || "(none)"}`,
+    ).toEqual(covered);
+  });
+
+  it("covers the activities that have been wired so far", () => {
+    // A guard against the pair above passing because both are empty.
+    expect(Object.keys(WIRED).length).toBeGreaterThan(0);
+  });
+});
+
+describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
+  const fixture = FIXTURES[activity];
+
+  const mount = (traces: unknown[]) => {
+    const render_ = WIRED[activity];
+    expect(render_, `${activity} is in FIXTURES but not in WIRED — remove the fixture or wire the activity`).toBeTypeOf("function");
+    // Every WIRED entry is a React.lazy import, so it suspends on first
+    // render and needs the same boundary the runner gives it.
+    return render(
+      <Suspense fallback={<div>loading</div>}>
+        {render_({
+          userId: "synthetic-contract-test",
+          engineStep: fixture.step as never,
+          onEngineTrace: (raw: unknown) => { traces.push(raw); },
+          onExit: vi.fn(),
+        })}
+      </Suspense>,
+    );
+  };
+
+  /** Mounts and waits for the lazy chunk to resolve. */
+  const start = async (traces: unknown[]) => {
+    fixture.before?.();
+    const view = mount(traces);
+    await waitFor(() => expect(screen.queryByText("loading")).toBeNull());
+    return view;
+  };
+
+  /** Walks the phases, asserting each one IN that phase rather than after. */
+  const walk = async (traces: unknown[]) => {
+    await start(traces);
+    for (const phase of fixture.phases) {
+      const where = `${activity} / ${phase.name}`;
+      if (phase.enter) await phase.enter();
+
+      for (const shown of phase.shows ?? []) {
+        expect(await screen.findByText(shown), `${where}: the engine served this and it is not on screen: ${shown}`).toBeInTheDocument();
+      }
+      for (const hidden of phase.absent ?? []) {
+        expect(screen.queryByText(hidden), `${where}: on screen but never served: ${hidden}`).toBeNull();
+      }
+      if (phase.exactly) {
+        const { prefix, ids } = phase.exactly;
+        await waitFor(() => expect(idsWithPrefix(prefix).length, `${where}: nothing rendered for ${prefix}*`).toBeGreaterThan(0));
+        expect(
+          idsWithPrefix(prefix).sort(),
+          `${where}: the rendered ${prefix}* set is not exactly what the engine served. Extra entries mean the component invented content; missing ones mean it dropped served content.`,
+        ).toEqual([...ids].sort());
+      }
+      await phase.check?.();
+    }
+  };
+
+  it("touches no legacy table and writes no legacy session row", async () => {
+    const traces: unknown[] = [];
+    await walk(traces);
+
+    // The mocks throw, so a reached call surfaces as a rejection rather than a
+    // silent zero. Assert on the spies too, for the case where a component
+    // swallows the error.
+    expect(legacy.table).not.toHaveBeenCalled();
+    expect(legacy.recordCognitiveSession).not.toHaveBeenCalled();
+  });
+
+  it("renders what the engine served, in the phase where it is visible", async () => {
+    // The assertions live in the phases; walking them IS the test. A phase
+    // with nothing to assert would make this vacuous, so every fixture must
+    // assert something somewhere.
+    const asserting = fixture.phases.filter((phase) => phase.shows?.length || phase.absent?.length || phase.exactly || phase.check);
+    expect(
+      asserting.length,
+      `${activity} has no phase that asserts anything about what is on screen, so this test would pass whatever the component rendered`,
+    ).toBeGreaterThan(0);
+
+    await walk([]);
+  });
+
+  it("posts a trace carrying no verdict", async () => {
+    const traces: unknown[] = [];
+    await walk(traces);
+
+    await waitFor(() => expect(traces.length, `${activity} posted no trace, so the contract is unverified`).toBeGreaterThan(0));
+
+    for (const trace of traces) {
+      expect(
+        verdictKeys(trace),
+        `${activity} put a verdict in its trace. The server scores from the content it served and throws this away; sending it means the component still thinks it marks the work.`,
+      ).toEqual([]);
+    }
+  });
+});
+
+describe("the verdict detector itself", () => {
+  // If this regex stops matching, every test above passes for the wrong
+  // reason — the exact failure mode of the typecheck no-op.
+  it("catches the fields the legacy contracts posted", () => {
+    expect(verdictKeys({ accuracy_pct: 80 })).toEqual(["accuracy_pct"]);
+    expect(verdictKeys({ score: 1 })).toEqual(["score"]);
+    expect(verdictKeys({ nodes_correct: 3, nodes_total: 4 })).toEqual(["nodes_correct", "nodes_total"]);
+    expect(verdictKeys({ speed_pct: 50 })).toEqual(["speed_pct"]);
+    expect(verdictKeys({ completed: true })).toEqual(["completed"]);
+    expect(verdictKeys({ picks: [{ is_correct: true }] })).toEqual(["picks[0].is_correct"]);
+    expect(verdictKeys({ outer: { combined_accuracy_pct: 9 } })).toEqual(["outer.combined_accuracy_pct"]);
+  });
+
+  it("leaves the event fields a trace is supposed to carry", () => {
+    expect(verdictKeys({
+      taps: [0, 1, 2],
+      completion_time_ms: 4200,
+      abandoned: false,
+      picks: [{ prompt_name: "Wilhelmina", chosen_persona_id: "p1" }],
+      ongoing_taps: [1],
+      intention_fires: [{ intention_index: 0, at_seconds: 12 }],
+      counts: { bell: 3 },
+      taps_ms: [100],
+    })).toEqual([]);
+  });
+});
