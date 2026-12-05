@@ -20,6 +20,13 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Before `npm ci`, because it needs no dependencies and this is the one
+      # failure that cannot be undone after the fact: publishing an answer key
+      # to a public repository leaves the blob reachable until GitHub Support
+      # purges it. Failing in seconds beats failing after the pipeline.
+      - name: Check for answer-bearing content
+        run: npm run check:content-exposure
+
       - name: Install dependencies
         run: npm ci
 
