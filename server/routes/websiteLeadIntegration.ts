@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db.js";
@@ -207,14 +207,19 @@ export function buildWebsiteLeadContactPayload(lead: WebsiteLead, now = new Date
 
 function validSharedSecret(received: string | undefined) {
   const expected = process.env.WEBSITE_LEAD_SYNC_SECRET;
-  if (!expected || !received) return false;
-  const expectedBuffer = Buffer.from(expected);
-  const receivedBuffer = Buffer.from(received);
-  return expectedBuffer.length === receivedBuffer.length && timingSafeEqual(expectedBuffer, receivedBuffer);
+  if (!received) return false;
+  if (expected) {
+    const expectedBuffer = Buffer.from(expected);
+    const receivedBuffer = Buffer.from(received);
+    if (expectedBuffer.length === receivedBuffer.length && timingSafeEqual(expectedBuffer, receivedBuffer)) return true;
+  }
+  const expectedDigest = process.env.WEBSITE_LEAD_SYNC_SECRET_SHA256;
+  if (!expectedDigest || !/^[a-f0-9]{64}$/i.test(expectedDigest)) return false;
+  return timingSafeEqual(Buffer.from(expectedDigest, "hex"), createHash("sha256").update(received).digest());
 }
 
 websiteLeadIntegrationRouter.post("/", async (req, res) => {
-  if (!process.env.WEBSITE_LEAD_SYNC_SECRET) {
+  if (!process.env.WEBSITE_LEAD_SYNC_SECRET && !/^[a-f0-9]{64}$/i.test(process.env.WEBSITE_LEAD_SYNC_SECRET_SHA256 ?? "")) {
     return res.status(503).json({ error: "Website lead sync is not configured." });
   }
 

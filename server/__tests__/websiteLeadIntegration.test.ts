@@ -1,4 +1,5 @@
 import express from "express";
+import { createHash } from "crypto";
 import request from "supertest";
 import { getTableName } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,6 +104,7 @@ describe("website lead integration router", () => {
     dbMock.reset();
     dbMock.setTableName(getTableName);
     vi.stubEnv("WEBSITE_LEAD_SYNC_SECRET", "sync-secret");
+    vi.stubEnv("WEBSITE_LEAD_SYNC_SECRET_SHA256", "");
   });
 
   it("requires the shared website lead sync secret", async () => {
@@ -111,6 +113,25 @@ describe("website lead integration router", () => {
       .send({ lead })
       .expect(401);
 
+    expect(table("marketing_contacts")).toHaveLength(0);
+  });
+
+  it("accepts the existing website secret using its SHA-256 verifier", async () => {
+    vi.stubEnv("WEBSITE_LEAD_SYNC_SECRET", "");
+    vi.stubEnv("WEBSITE_LEAD_SYNC_SECRET_SHA256", createHash("sha256").update("existing-website-secret").digest("hex"));
+    await request(buildApp()).post("/api/integrations/website-leads")
+      .set("x-vyva-website-lead-secret", "existing-website-secret").send({ lead }).expect(200);
+    expect(table("marketing_contacts")).toHaveLength(1);
+  });
+
+  it("rejects the verifier itself and incorrect secrets", async () => {
+    vi.stubEnv("WEBSITE_LEAD_SYNC_SECRET", "");
+    const digest = createHash("sha256").update("existing-website-secret").digest("hex");
+    vi.stubEnv("WEBSITE_LEAD_SYNC_SECRET_SHA256", digest);
+    for (const supplied of [digest, "wrong-secret"]) {
+      await request(buildApp()).post("/api/integrations/website-leads")
+        .set("x-vyva-website-lead-secret", supplied).send({ lead }).expect(401);
+    }
     expect(table("marketing_contacts")).toHaveLength(0);
   });
 
