@@ -1,0 +1,83 @@
+import { Router } from "express";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "../db.js";
+import { communicationsLog, marketingContacts, marketingContentAssets } from "../../shared/schema.js";
+import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, whatsappToken } from "../services/marketingWhatsapp.js";
+
+export const marketingWhatsappRouter = Router();
+
+async function review(id: string) {
+  const [asset] = await db.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, id)).limit(1);
+  if (!asset || asset.channel !== "whatsapp") throw new Error("WhatsApp draft not found.");
+  const metadata = record(asset.metadata);
+  if (metadata.draftKind !== "website_first_welcome" || !metadata.contactId || !metadata.sourceTemplateId) throw new Error("Open a personalised website enquiry draft to review its recipient. Reusable templates cannot be sent directly.");
+  const [contact] = await db.select().from(marketingContacts).where(eq(marketingContacts.id, metadata.contactId)).limit(1);
+  const [base] = await db.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, metadata.sourceTemplateId)).limit(1);
+  if (!contact || !base) throw new Error("The source template or contact is missing.");
+  if (contact.consent_status === "opted_out") throw new Error("This contact has opted out.");
+  const recipient = normalizePhone(contact.whatsapp_number || contact.phone_number);
+  if (!recipient) throw new Error("A valid international phone number is required.");
+  const mapping = record(record(base.metadata).metaWhatsappTemplate);
+  if (mapping.accountId && mapping.accountId !== WHATSAPP_SENDER.accountId) throw new Error("Template account mismatch.");
+  if (mapping.whatsappBusinessAccountId !== WHATSAPP_SENDER.accountId || mapping.phoneNumberId !== WHATSAPP_SENDER.phoneNumberId || !/^\d+$/.test(mapping.templateId || "")) throw new Error("This template is not linked to the VYVA Meta WhatsApp number.");
+  const [sender, templates] = await Promise.all([
+    metaWhatsappGet(`${WHATSAPP_SENDER.phoneNumberId}?fields=id,display_phone_number,verified_name`),
+    metaWhatsappGet(`${WHATSAPP_SENDER.accountId}/message_templates?fields=id,name,language,status,components&name=${encodeURIComponent(mapping.templateName)}&limit=100`),
+  ]);
+  if (normalizePhone(sender.display_phone_number) !== WHATSAPP_SENDER.phone) throw new Error("Meta returned a different sender number.");
+  const template = templates.data?.find((item: any) => item.id === mapping.templateId && item.name === mapping.templateName && item.language === mapping.templateLanguage);
+  if (!template || template.status !== "APPROVED") throw new Error("This Meta template is not approved for sending yet.");
+  const components = template.components || [];
+  if (components.some((part: any) => part.type !== "BODY")) throw new Error("Only the reviewed text-only welcome template can be used here.");
+  const body = components.find((part: any) => part.type === "BODY")?.text;
+  if (typeof body !== "string" || normalizedCopy(body) !== normalizedCopy(base.body || "")) throw new Error("The admin template differs from Meta. Update it before sending.");
+  const firstName = contact.full_name.trim().split(/\s+/)[0];
+  const message = renderWelcome(body, firstName);
+  if (normalizedCopy(message) !== normalizedCopy(asset.body || "")) throw new Error("This draft differs from the approved template or current contact name. Edit it to match before sending.");
+  if (!["draft", "review", "approved"].includes(asset.status) || metadata.manualWhatsappAttempt) throw new Error("This draft already has a send attempt. Check its delivery record before taking further action.");
+  const result = { draftId: id, contactId: contact.id, name: contact.full_name, recipient, sender: WHATSAPP_SENDER.phone, senderName: sender.verified_name, templateId: template.id, templateName: template.name, language: template.language, firstName, message };
+  return { ...result, reviewHash: reviewHash(result) };
+}
+
+marketingWhatsappRouter.get("/:contentId/whatsapp-review", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try { return res.json({ ok: true, review: await review(req.params.contentId) }); }
+  catch (error) { return res.status(409).json({ error: error instanceof Error ? error.message : "Unable to review WhatsApp draft." }); }
+});
+
+const sendSchema = z.object({ reviewHash: z.string().regex(/^[a-f0-9]{64}$/), confirmSend: z.literal(true), consentEvidence: z.string().trim().min(10).max(1000) }).strict();
+marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
+  const parsed = sendSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Confirm the reviewed message and record permission to contact this recipient." });
+  let communicationId: string | null = null;
+  try {
+    const preview = await review(req.params.contentId);
+    if (preview.reviewHash !== parsed.data.reviewHash) return res.status(409).json({ error: "The draft or recipient changed. Review it again." });
+    // Claim once before contacting Meta. Never queue this item for the general dispatcher.
+    communicationId = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`manual-whatsapp:${preview.draftId}`}))`);
+      const [asset] = await tx.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, preview.draftId)).for("update");
+      if (!asset || record(asset.metadata).manualWhatsappAttempt || normalizedCopy(asset.body || "") !== normalizedCopy(preview.message)) throw new Error("The draft changed or already has a send attempt. Review again.");
+      const [log] = await tx.insert(communicationsLog).values({ channel: "whatsapp", recipient: preview.recipient, purpose: "marketing_manual_meta_whatsapp", status: "manual_pending", body: preview.message, metadata: { draftId: asset.id, provider: "meta", initiatedBy: req.user?.email || req.user?.id, consentEvidence: parsed.data.consentEvidence, templateId: preview.templateId } }).returning();
+      await tx.update(marketingContentAssets).set({ metadata: { ...record(asset.metadata), manualWhatsappAttempt: { communicationId: log.id, status: "pending", at: new Date().toISOString() } }, updated_at: new Date() }).where(eq(marketingContentAssets.id, asset.id));
+      return log.id;
+    });
+    const response = await fetch(`https://graph.facebook.com/v24.0/${WHATSAPP_SENDER.phoneNumberId}/messages`, {
+      method: "POST", headers: { Authorization: `Bearer ${whatsappToken()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: preview.recipient.slice(1), type: "template", template: { name: preview.templateName, language: { code: preview.language }, components: [{ type: "body", parameters: [{ type: "text", text: preview.firstName }] }] } }), signal: AbortSignal.timeout(15000),
+    });
+    const result = record(await response.json());
+    const messageId = result.messages?.[0]?.id;
+    if (!response.ok || typeof messageId !== "string") throw new Error("Meta did not confirm acceptance. Check the delivery record; do not retry automatically.");
+    await db.update(communicationsLog).set({ status: "accepted", provider_message_id: messageId }).where(eq(communicationsLog.id, communicationId));
+    await db.update(marketingContentAssets).set({ metadata: sql`jsonb_set(${marketingContentAssets.metadata}, '{manualWhatsappAttempt,status}', '"accepted"'::jsonb)`, updated_at: new Date() }).where(eq(marketingContentAssets.id, preview.draftId));
+    return res.json({ ok: true, status: "accepted", communicationId, messageId });
+  } catch (error) {
+    if (communicationId) {
+      await db.update(communicationsLog).set({ status: "manual_unknown" }).where(eq(communicationsLog.id, communicationId));
+      await db.update(marketingContentAssets).set({ metadata: sql`jsonb_set(${marketingContentAssets.metadata}, '{manualWhatsappAttempt,status}', '"unknown"'::jsonb)`, updated_at: new Date() }).where(eq(marketingContentAssets.id, req.params.contentId));
+    }
+    return res.status(409).json({ error: error instanceof Error ? error.message : "WhatsApp send could not be confirmed.", communicationId });
+  }
+});
