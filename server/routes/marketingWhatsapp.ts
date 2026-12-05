@@ -11,7 +11,7 @@ async function review(id: string) {
   const [asset] = await db.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, id)).limit(1);
   if (!asset || asset.channel !== "whatsapp") throw new Error("WhatsApp draft not found.");
   const metadata = record(asset.metadata);
-  if (metadata.draftKind !== "website_first_welcome" || !metadata.contactId || !metadata.sourceTemplateId) throw new Error("Open a personalised website enquiry draft to review its recipient. Reusable templates cannot be sent directly.");
+  if (metadata.draftKind !== "website_first_welcome" || typeof metadata.contactId !== "string" || typeof metadata.sourceTemplateId !== "string") throw new Error("Open a personalised website enquiry draft to review its recipient. Reusable templates cannot be sent directly.");
   const [contact] = await db.select().from(marketingContacts).where(eq(marketingContacts.id, metadata.contactId)).limit(1);
   const [base] = await db.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, metadata.sourceTemplateId)).limit(1);
   if (!contact || !base) throw new Error("The source template or contact is missing.");
@@ -20,17 +20,18 @@ async function review(id: string) {
   if (!recipient) throw new Error("A valid international phone number is required.");
   const mapping = record(record(base.metadata).metaWhatsappTemplate);
   if (mapping.accountId && mapping.accountId !== WHATSAPP_SENDER.accountId) throw new Error("Template account mismatch.");
-  if (mapping.whatsappBusinessAccountId !== WHATSAPP_SENDER.accountId || mapping.phoneNumberId !== WHATSAPP_SENDER.phoneNumberId || !/^\d+$/.test(mapping.templateId || "")) throw new Error("This template is not linked to the VYVA Meta WhatsApp number.");
+  if (mapping.whatsappBusinessAccountId !== WHATSAPP_SENDER.accountId || mapping.phoneNumberId !== WHATSAPP_SENDER.phoneNumberId || typeof mapping.templateId !== "string" || !/^\d+$/.test(mapping.templateId) || typeof mapping.templateName !== "string") throw new Error("This template is not linked to the VYVA Meta WhatsApp number.");
   const [sender, templates] = await Promise.all([
     metaWhatsappGet(`${WHATSAPP_SENDER.phoneNumberId}?fields=id,display_phone_number,verified_name`),
     metaWhatsappGet(`${WHATSAPP_SENDER.accountId}/message_templates?fields=id,name,language,status,components&name=${encodeURIComponent(mapping.templateName)}&limit=100`),
   ]);
   if (normalizePhone(sender.display_phone_number) !== WHATSAPP_SENDER.phone) throw new Error("Meta returned a different sender number.");
-  const template = templates.data?.find((item: any) => item.id === mapping.templateId && item.name === mapping.templateName && item.language === mapping.templateLanguage);
+  const template = (Array.isArray(templates.data) ? templates.data : []).map(record).find(item => item.id === mapping.templateId && item.name === mapping.templateName && item.language === mapping.templateLanguage);
   if (!template || template.status !== "APPROVED") throw new Error("This Meta template is not approved for sending yet.");
-  const components = template.components || [];
-  if (components.some((part: any) => part.type !== "BODY")) throw new Error("Only the reviewed text-only welcome template can be used here.");
-  const body = components.find((part: any) => part.type === "BODY")?.text;
+  if (typeof template.id !== "string" || typeof template.name !== "string" || typeof template.language !== "string") throw new Error("Meta returned an invalid template.");
+  const components = (Array.isArray(template.components) ? template.components : []).map(record);
+  if (components.some(part => part.type !== "BODY")) throw new Error("Only the reviewed text-only welcome template can be used here.");
+  const body = components.find(part => part.type === "BODY")?.text;
   if (typeof body !== "string" || normalizedCopy(body) !== normalizedCopy(base.body || "")) throw new Error("The admin template differs from Meta. Update it before sending.");
   const firstName = contact.full_name.trim().split(/\s+/)[0];
   const message = renderWelcome(body, firstName);
@@ -68,7 +69,7 @@ marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
       body: JSON.stringify({ messaging_product: "whatsapp", to: preview.recipient.slice(1), type: "template", template: { name: preview.templateName, language: { code: preview.language }, components: [{ type: "body", parameters: [{ type: "text", text: preview.firstName }] }] } }), signal: AbortSignal.timeout(15000),
     });
     const result = record(await response.json());
-    const messageId = result.messages?.[0]?.id;
+    const messageId = record(Array.isArray(result.messages) ? result.messages[0] : null).id;
     if (!response.ok || typeof messageId !== "string") throw new Error("Meta did not confirm acceptance. Check the delivery record; do not retry automatically.");
     await db.update(communicationsLog).set({ status: "accepted", provider_message_id: messageId }).where(eq(communicationsLog.id, communicationId));
     await db.update(marketingContentAssets).set({ metadata: sql`jsonb_set(${marketingContentAssets.metadata}, '{manualWhatsappAttempt,status}', '"accepted"'::jsonb)`, updated_at: new Date() }).where(eq(marketingContentAssets.id, preview.draftId));

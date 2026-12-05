@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 
 export const WHATSAPP_SENDER = { phone: "+34608471713", phoneNumberId: "1471614236036859", accountId: "1135360339384854" };
 export function whatsappToken() { return process.env.META_WHATSAPP_ACCESS_TOKEN?.trim() || ""; }
-export function record(value: unknown): Record<string, any> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+export function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 export function normalizePhone(value: unknown) {
   const phone = typeof value === "string" ? value.replace(/[\s().-]/g, "") : "";

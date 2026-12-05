@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- In-memory Drizzle query-builder mock; no production provider calls. */
 import express from "express";
 import request from "supertest";
 import { getTableName } from "drizzle-orm";
