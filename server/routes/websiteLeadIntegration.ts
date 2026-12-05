@@ -92,6 +92,17 @@ function allLeadText(lead: WebsiteLead) {
 }
 
 function inferAudienceType(lead: WebsiteLead) {
+  const selections = [
+    contextText(lead, "Request path"),
+    contextText(lead, "Request type"),
+    contextText(lead, "Selected form type"),
+    optionalText(lead.selected_form_type),
+  ].filter(Boolean).map((value) => value!.toLowerCase().trim());
+  const individual = selections.some((value) => /^(self|parent|family|for me|for my parent|for a loved one|individual vyva setup|family vyva setup)$/.test(value));
+  const business = selections.some((value) => /^(business|organization|organisation|for my business|for my organisation|for my organization)$/.test(value));
+  if (individual && business) return "both";
+  if (individual) return "b2c";
+  if (business) return "b2b";
   const text = allLeadText(lead);
   if (text.match(/\b(organisation|organization|business|b2b|provider|partner|care-home|care home|hospital|clinic|nhs|healthcare|insurance|government|ngo|municipality)\b/)) {
     return "b2b";

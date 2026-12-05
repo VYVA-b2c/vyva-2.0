@@ -135,6 +135,13 @@ describe("website lead integration router", () => {
     expect(table("marketing_contacts")).toHaveLength(0);
   });
 
+  it.each(["For me", "For my parent", "For a loved one"])("keeps explicit %s enquiries B2C despite an organisation label", async (selection) => {
+    await request(buildApp()).post("/api/integrations/website-leads")
+      .set("x-vyva-website-lead-secret", "sync-secret")
+      .send({lead:{...lead,organization:"Individual VYVA setup",cta_source:"try_now_for_me",source:"try_now_website",page_path:"/fr",lead_context:{"Request type":selection}}}).expect(200);
+    expect(table("marketing_contacts")[0].audience_type).toBe("b2c");
+  });
+
   it("upserts a website lead into marketing contacts with tags and metadata", async () => {
     const response = await request(buildApp())
       .post("/api/integrations/website-leads")
