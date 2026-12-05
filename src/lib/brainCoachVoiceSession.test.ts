@@ -18,7 +18,7 @@ describe("Brain Coach voice bridge",()=>{
     expect(events[0]?.body).toEqual(events[1]?.body);
     expect(events[2]?.body.type).toBe("answering");
     expect(calls.filter(c=>c.path.includes("/steps/")).map(c=>c.body)).toEqual([{raw_response:{answer:"123"}},{raw_response:{answer:"123"}}]);
-    expect(calls.at(-1)?.path).toBe("/test-session/complete");
+    expect(calls[calls.length-1]?.path).toBe("/test-session/complete");
     await bridge.abandon();
   });
   it("reports all explicit stages and abandons on disconnect timeout",async()=>{

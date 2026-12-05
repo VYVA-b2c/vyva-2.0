@@ -33,7 +33,7 @@ export function shapeVoiceAnswer(step:Step, params:Record<string,unknown>):Raw {
     if(!value||typeof value!=="object"||Array.isArray(value))throw Error("raw_answers_required");
     const source=value as Record<string,unknown>;
     const keys=step.content.payload.questions.map(q=>q.id);
-    if(Object.keys(source).length!==keys.length||keys.some(key=>!Object.hasOwn(source,key)||!rawAnswer(source[key])))throw Error("raw_answers_required");
+    if(Object.keys(source).length!==keys.length||keys.some(key=>!Object.prototype.hasOwnProperty.call(source,key)||!rawAnswer(source[key])))throw Error("raw_answers_required");
     return {answers:Object.fromEntries(keys.map(key=>[key,source[key] as string|number|null]))};
   }
   const answer=params.answer;
@@ -107,6 +107,7 @@ export class BrainCoachVoiceSession {
     });
   }
   private async complete(){
+    try { await this.flushEvents(); } catch { /* telemetry is best effort */ }
     await this.post(this.path("/complete"),{});
     this.finished=true;this.clear();this.pendingEvents=[];
   }
@@ -128,6 +129,7 @@ export class BrainCoachVoiceSession {
           this.id=result.session.id;this.finished=!!result.session.completed_at||!!result.session.abandoned;
         }
         if(this.id&&!this.finished){
+          try { await this.flushEvents(); } catch { /* best effort */ }
           await this.post(this.path("/abandon"),{},keepalive);this.finished=true;
         }
       } finally {

@@ -51,7 +51,7 @@ describe("voice API",()=>{
   });
   it("records details once, with server points and one final refresh",async()=>{
     const detail={detail_key:"response",status:"confirmed",points:1,max_points:1};
-    const f=fake([[session],[{...step,raw_response:{voice_details:[detail]}}],[q],[{points:1}],[{id:"d",status:"confirmed"}],[],[{...step,completed:true}]]);
+    const f=fake([[session],[{...step,raw_response:{voice_details:[detail]}}],[q],[{points:1}],[{id:"d",status:"confirmed"}],[],[],[{...step,completed:true}]]);
     const result=await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:"739"}},true);
     expect(result.next_step).toBeNull();
     expect(f.calls.filter(c=>c.sql.includes("bc_refresh_step_from_details"))).toHaveLength(1);

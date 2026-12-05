@@ -44,7 +44,7 @@ function answerValue(value: unknown): Answer {
   return invalid("Expected a short raw answer or null");
 }
 
-export function parseVoiceAnswer(body: unknown, question: Pick<Row, "scorer_key" | "questions">): { answer: Answer } | { answers: Record<string, Answer> } {
+export function parseVoiceAnswer(body: unknown, question: Row): { answer: Answer } | { answers: Record<string, Answer> } {
   if (!object(body) || Object.keys(body).length !== 1 || !object(body.raw_response)) return invalid("Send only raw_response");
   const raw = body.raw_response;
   if (Object.keys(raw).length !== 1) return invalid("Send raw answers only");
@@ -52,6 +52,7 @@ export function parseVoiceAnswer(body: unknown, question: Pick<Row, "scorer_key"
     if (!object(raw.answers)) return invalid("Expected answers keyed by the served question ids");
     const keys: string[] = (question.questions ?? []).map((q: Row) => String(q.id));
     if (!keys.length || keys.length !== Object.keys(raw.answers).length || keys.some(k => !Object.hasOwn(raw.answers as object, k))) return invalid("Answer each served question once, using null to skip");
+    if (keys.length>20 || keys.some(k=>!(/^[a-zA-Z0-9_-]{1,60}$/).test(k))) return conflict("Released question has invalid role ids");
     return { answers: Object.fromEntries(keys.map(k => [k, answerValue((raw.answers as Record<string, unknown>)[k])])) };
   }
   if (!Object.hasOwn(raw, "answer")) return invalid("Expected answer");
@@ -70,7 +71,7 @@ export const ACTIVE_VOICE_QUESTION_SQL =
   "join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id' and i.activity_key=c.activity_key and i.version=c.content_version and i.engine_level=c.level " +
   "where c.is_active = true and a.is_active = true and a.voice_capable = true and a.needs_screen = false " +
   "and i.delivery_mode='voice' and i.locale=$1 and c.language in ($1,split_part($1,'-',1)) " +
-  "and ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase') and i.max_points=1) or i.scorer_key='role_responses') ";
+  "and ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase') and i.max_points=1) or (i.scorer_key='role_responses' and i.scorer_version=3)) ";
 
 function publicStep(q: Row, index: number) {
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
@@ -178,7 +179,11 @@ export class VoiceSessions {
       if (st.completed) {
         // A lost response after commit can be replayed, even after completion.
         // Never re-grade or mutate a committed step.
-        if (!object(body) || Object.keys(body).length!==1 || !object(body.raw_response) || Object.keys(body.raw_response).length!==1 || (!Object.hasOwn(body.raw_response,"answer") && !Object.hasOwn(body.raw_response,"answers"))) return invalid("Send only raw answers");
+        if (!object(body) || Object.keys(body).length!==1 || !object(body.raw_response) || Object.keys(body.raw_response).length!==1) return invalid("Send only raw answers");
+        const raw=body.raw_response;
+        if (Object.hasOwn(raw,"answer")) answerValue(raw.answer);
+        else if (object(raw.answers) && Object.keys(raw.answers).length<=20) Object.values(raw.answers).forEach(answerValue);
+        else return invalid("Send only raw answers");
         return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true},next_step:finalize?await this.current(c,s):null };
       }
       if (isClosed(s)) return conflict("Session is closed");
@@ -196,6 +201,7 @@ export class VoiceSessions {
       // One atomic batch: the existing refresh emits a single scored event
       // with the final denominator, rather than a partial event for each detail.
       const written = await c.query("insert into public.bc_step_details(step_id,session_id,detail_key,status,points,max_points,response_mode) select $1,$2,d.detail_key,d.status,d.points,d.max_points,'voice' from jsonb_to_recordset($3::jsonb) as d(detail_key text,status text,points numeric,max_points numeric) on conflict(step_id,detail_key) do nothing returning id,detail_key,status",[st.id,id,JSON.stringify(details)]);
+      await c.query("update public.bc_session_steps set duration_seconds=greatest(0,floor(extract(epoch from (clock_timestamp()-created_at)))::integer) where id=$1",[st.id]);
       await c.query("select public.bc_refresh_step_from_details($1::uuid)",[st.id]);
       for (const d of written.rows) if (d.status === "pending_review") await c.query("select public.bc_emit_event($1,$2::uuid,'awaiting_review',$3,$4,$5,clock_timestamp())",["detail:"+d.id+":awaiting",id,index,st.activity_key,st.level]);
       return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true},next_step:await this.current(c,s) };
