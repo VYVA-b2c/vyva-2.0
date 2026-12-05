@@ -124,6 +124,24 @@ Each is grounded in a published paradigm — Number Trails is Trail Making,
 Category Sort is Wisconsin Card Sorting, Face-Name Match comes from Harvard
 Aging Brain Study work on associative binding.
 
+**Two paths per game.** Each game still runs standalone on its own page, with
+its own state and its own per-game tables — the legacy path, unchanged. The
+engine path is additive: the engine picks the activity, level and content item
+per slot, and the component only renders what it is handed and reports what the
+member did.
+
+- Programs/runner: `src/games/shared/BrainCoachProgramRunner.tsx` — its
+  exported `WIRED` map is the registry of activities reachable through the
+  engine. Two are wired (`number_trails`, `face_name_match`); the rest open on
+  their own pages until they take the same two props.
+- Session hook: `src/games/shared/useEngineProgram.ts`. Every exit goes
+  through `leave()` — an unclosed session row stays open for good, because
+  `startSession` mints a new row rather than adopting an orphan.
+- Engine schema and seeds: migrations `0122`–`0124`.
+- Contract: `src/games/shared/engineContract.test.tsx` — see the hard rule
+  below. `remember_later` is deliberately unwired pending the time-target copy
+  decision; the reason is recorded in `WIRED` itself.
+
 ### 2. Cognitive Compass — the assessment
 
 A recurring check-in that **measures**. Nobody plays it for fun. 12 tasks,
@@ -178,7 +196,8 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0121` (CC user IDs).
+  `0105` (scoring_config alignment). Series currently ends at `0124`
+  (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -214,14 +233,11 @@ similarities match against the flawed example lists (unmatched answers held for
 review); no review queue reads `needs_review` yet; a PHQ-2 `threshold_met` flag
 is stored but nothing acts on it.
 
-**3. No abandonment write path.** `cc_sessions.abandon_task_id` exists and
-nothing writes to it. Cheap fix. Do it before real users arrive.
-
-**4. Content unreviewed and unpaired.** All rows active without review;
+**3. Content unreviewed and unpaired.** All rows active without review;
 `item_family_id` is always null so cross-language equivalence can't be
 checked. Item selection ignores difficulty tier and prior exposure.
 
-**5. Premature trend display.** Confirmed: "above/below usual range" shows
+**4. Premature trend display.** Confirmed: "above/below usual range" shows
 after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
 "Baseline ready" shows after one session.
 
@@ -231,6 +247,20 @@ after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
   contains `REMINDER_QUEUED`, `REMINDER_SKIPPED`, `TEST_REMINDER_QUEUED`
   alongside the original five outcomes. Earlier audits reporting it missing
   were run from a shell with no database access.
+
+- **The abandonment write path exists** (#1333). `POST
+  /sessions/:sessionId/abandon` sets `abandoned` and `coalesce`s
+  `abandon_task_id`, never over a completed row;
+  `src/hooks/useAbandonCognitiveAssessment.ts` reports it on `pagehide` and on
+  unmount with `keepalive`. A reload also fires `pagehide` and
+  `sessionStorage` survives it, so `reactivateIfAbandoned` clears the flag
+  before the session read on load and again inside the `/responses`
+  transaction — otherwise a member who reloaded would be refused at
+  `/complete`, which filters `abandoned = false`. Covered by
+  `server/routes/cognitiveAssessmentAbandon.test.ts`, which asserts that
+  ordering. **Still unverified:** the SQL semantics against the database
+  itself. The route tests mock the pool, so they prove the statements issued,
+  not what Postgres does with them.
 
 ---
 
@@ -314,6 +344,27 @@ content reached the tree three times (#1256, #1326, #1329), so it is now
 enforced by `npm run check:content-exposure`, which CI runs before anything
 else. If it fires, move the content to private storage or to the `bc_editorial`
 schema in Development — do not widen its allowlist to get green.
+
+**The engine serves; the client renders.** On the engine path an activity
+renders the values the engine served, adds nothing the engine did not serve,
+touches no legacy per-game table, and puts no verdict in its trace — the
+server scores from the content item it served and discards anything the client
+sends. This bug has shipped six times in six disguises (#1319 ×4, #1322's
+study-duration override and its injected distractors, Remember Later's
+`matches_rule` gate), so it is enforced by
+`src/games/shared/engineContract.test.tsx`, which imports the runner's `WIRED`
+registry rather than copying it. **Wiring a new activity requires a contract
+fixture there, or the suite fails.** A fixture declares phases: assert in the
+phase where the served value is on screen, never after driving the round, and
+prove a new assertion catches something by making it fail before trusting it.
+
+**A guard is not verified until it has failed on purpose.** Three checks
+shipped in a row claiming coverage they did not have — the content gate could
+not read YAML or CSV (#1334), the typecheck ratchet failed open and reported
+every file improved when tsc crashed (#1335), and the contract test passed
+with the exact regression it was written for (#1336). All three were verified
+by running the check and seeing it green, which proves nothing. Before
+claiming a gate works, break the thing it guards and watch it go red.
 
 ---
 
