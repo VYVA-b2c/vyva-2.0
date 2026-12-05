@@ -29,10 +29,17 @@ function rawAnswer(value:unknown):value is string|number|null {
 export function shapeVoiceAnswer(step:Step, params:Record<string,unknown>):Raw {
   const kind=step.content.payload.answer_kind;
   if(kind==="questions"){
-    const value=params.answers;
-    if(!value||typeof value!=="object"||Array.isArray(value))throw Error("raw_answers_required");
-    const source=value as Record<string,unknown>;
+    let value=params.answers;
+    if(typeof value==="string"){
+      try { value=JSON.parse(value); } catch { throw Error("raw_answers_required"); }
+    }
     const keys=step.content.payload.questions.map(q=>q.id);
+    if(Array.isArray(value)){
+      if(value.length!==keys.length||value.some(answer=>!rawAnswer(answer)))throw Error("raw_answers_required");
+      return {answers:Object.fromEntries(keys.map((key,index)=>[key,value[index] as string|number|null]))};
+    }
+    if(!value||typeof value!=="object")throw Error("raw_answers_required");
+    const source=value as Record<string,unknown>;
     if(Object.keys(source).length!==keys.length||keys.some(key=>!Object.prototype.hasOwnProperty.call(source,key)||!rawAnswer(source[key])))throw Error("raw_answers_required");
     return {answers:Object.fromEntries(keys.map(key=>[key,source[key] as string|number|null]))};
   }

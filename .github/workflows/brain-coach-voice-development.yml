@@ -10,8 +10,15 @@ on:
       - 'src/lib/brainCoachVoiceSession*'
       - 'src/hooks/useVyvaVoice.ts'
       - 'scripts/bc-smoke-voice-dashboard.ts'
+      - 'scripts/bc-verify-active-voice-pilot.ts'
       - '.github/workflows/brain-coach-voice-development.yml'
   workflow_dispatch:
+    inputs:
+      persistent_pilot:
+        description: 'Persist one synthetic session against the approved Development pilot'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -40,4 +47,11 @@ jobs:
         run: npx tsx scripts/bc-smoke-voice-dashboard.ts
         env:
           NODE_ENV: development
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      - name: Persistent controlled-pilot verification
+        if: github.event_name == 'workflow_dispatch' && inputs.persistent_pilot
+        run: npx tsx scripts/bc-verify-active-voice-pilot.ts
+        env:
+          NODE_ENV: development
+          PERSISTENT_VOICE_PILOT: 'true'
           DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}

@@ -36,4 +36,9 @@ describe("Brain Coach voice bridge",()=>{
     expect(()=>shapeVoiceAnswer(step,{answer:"I think 123"})).toThrow();
     expect(()=>shapeVoiceAnswer(step,{answer:"1".repeat(81)})).toThrow();
   });
+  it("maps ordered story answers to the exact returned question ids",()=>{
+    const story={step_index:1,content:{payload:{prompt:"Synthetic story",answer_kind:"questions",questions:[{id:"who",question:"Who?"},{id:"where",question:"Where?"}]}}};
+    expect(shapeVoiceAnswer(story,{answers:["Liz",null]})).toEqual({answers:{who:"Liz",where:null}});
+    expect(shapeVoiceAnswer(story,{answers:'{"who":"Liz","where":null}'})).toEqual({answers:{who:"Liz",where:null}});
+  });
 });
