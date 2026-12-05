@@ -81,6 +81,26 @@ placeholder and resolve when run with a real connection.
 If client tests fail en masse with missing `node_modules/tsx/dist/cli.mjs`,
 run `npm ci` — dependencies drift after merging main.
 
+### Typecheck
+
+`npm run typecheck` is real now. It used to be `tsc --noEmit` with no project
+argument, which resolves to the root `tsconfig.json` — a solution file with
+`files: []` — and therefore checked **nothing** and exited 0 in silence. Every
+"typecheck passed" on #1315 through #1333 was that silence. `server/` and
+`shared/` had no config of their own either.
+
+It now runs `tsconfig.app.json` and `tsconfig.server.json` through a per-file
+ratchet against `typecheck-baseline.json`: **2,108 pre-existing errors across
+300 files**, half of them in `server/lib/socialGameRounds.ts` (629) and
+`shared/schema.ts` (434). A file may not gain errors, and a file with none must
+stay at none. Takes about 90 seconds.
+
+- `npm run typecheck:summary` — the worst files and commonest codes
+- `npm run typecheck:raw` — unfiltered tsc output
+- `npm run typecheck -- --update` — rewrite the baseline. Only to record a
+  genuine reduction. Updating it to get a red build green defeats the check;
+  the baseline is debt that predates the ratchet, not debt added after it.
+
 ---
 
 ## Two separate systems — do not conflate them
