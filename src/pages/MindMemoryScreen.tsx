@@ -1,3 +1,5 @@
+import { StudioCoachLookup } from "@/components/brain/StudioCoachLookup";
+import { apiFetch } from "@/lib/queryClient";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
@@ -95,6 +97,11 @@ export default function MindMemoryScreen() {
           </div>
         </header>
 
+        {import.meta.env.VITE_BC_STUDIO_DEVELOPMENT === "1" && <StudioCoachLookup lookup={async (intent,output) => {
+          const res = await apiFetch("/api/brain-coach/studio-coach",{method:"POST",body:JSON.stringify({intent,output})});
+          if (!res.ok) throw new Error("Coach unavailable");
+          return res.json();
+        }}/>}
         <section
           className={`mt-7 ${MENU_GRID_CLASS}`}
           data-testid="mind-memory-cards"
