@@ -307,6 +307,14 @@ requires human review before activation. Read RLS policies filter on
 `is_active = TRUE`. The admin review surface already exists — extend it
 rather than building a second one.
 
+**Answer keys never enter this repository.** It is public, and a deletion does
+not undo publishing: GitHub keeps the blob and the pull-request ref until
+Support purges them. This rule was already written down when answer-bearing
+content reached the tree three times (#1256, #1326, #1329), so it is now
+enforced by `npm run check:content-exposure`, which CI runs before anything
+else. If it fires, move the content to private storage or to the `bc_editorial`
+schema in Development — do not widen its allowlist to get green.
+
 ---
 
 ## Design decisions already locked
