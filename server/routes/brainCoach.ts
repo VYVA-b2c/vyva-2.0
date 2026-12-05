@@ -221,6 +221,18 @@ router.post("/sessions/:id/abandon", async (req: Request, res: Response) => {
   }
 });
 
+router.get("/studio-coach/status", async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const accountId = profileIdOf(req);
+  if (!developmentCoachEnabled(process.env, accountId)) return res.json({ enabled: false });
+  try {
+    const profileId = await requireActiveProfileId(accountId,res);
+    if (profileId) return res.json({ enabled: true, profileId });
+  } catch {
+    return res.status(503).json({ error: "Brain Coach is temporarily unavailable" });
+  }
+});
+
 router.post("/studio-coach", async (req: Request, res: Response) => {
   res.setHeader("Cache-Control", "private, no-store");
   const accountId = profileIdOf(req);

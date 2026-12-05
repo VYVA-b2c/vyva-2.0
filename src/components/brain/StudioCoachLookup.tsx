@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { Hand, Mic } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createStudioVoice } from '@/lib/studioCoachVoice';
 import { apiFetch } from '@/lib/queryClient';
@@ -5,7 +7,7 @@ import { apiFetch } from '@/lib/queryClient';
 type Intent = 'programme' | 'result';
 type Output = 'text' | 'audio';
 type Reply = { message:string; audio?:string };
-export function StudioCoachLookup({lookup}:{lookup:(intent:Intent,output:Output)=>Promise<Reply>}) {
+export function StudioCoachLookup({lookup,voiceTarget}:{voiceTarget:HTMLElement;lookup:(intent:Intent,output:Output)=>Promise<Reply>}) {
   const voice = useRef<ReturnType<typeof createStudioVoice>|null>(null);
   const [speaking,setSpeaking] = useState(false);
   useEffect(()=>()=>{voice.current?.close();},[]);
@@ -40,7 +42,13 @@ export function StudioCoachLookup({lookup}:{lookup:(intent:Intent,output:Output)
   }
   return <section aria-label="VYVA Brain Coach" lang="en-GB">
     <h2>VYVA Brain Coach</h2>
-    <button type="button" disabled={busy} onClick={()=>void talk()}>{speaking ? "End voice session" : "Talk to Brain Coach"}</button>
+    {createPortal(
+      <button type="button" data-testid="button-mind-memory-voice" aria-pressed={speaking}
+        aria-label={speaking ? "End voice session" : "Talk to VYVA Brain Coach"} disabled={busy} onClick={()=>void talk()}
+        className="vyva-tap grid h-10 !min-h-10 w-10 shrink-0 place-items-center rounded-full bg-vyva-purple text-white ring-2 ring-white/80">
+        {speaking ? <Hand size={18} aria-hidden="true"/> : <Mic size={18} aria-hidden="true"/>}
+      </button>, voiceTarget
+    )}
     <label><input type="checkbox" checked={spoken} disabled={busy} onChange={event=>setSpoken(event.target.checked)} /> Read the reply aloud</label>
     <div><button type="button" disabled={busy||speaking} onClick={()=>void ask('programme')}>What’s next?</button>{' '}
       <button type="button" disabled={busy||speaking} onClick={()=>void ask('result')}>How did I do?</button></div>

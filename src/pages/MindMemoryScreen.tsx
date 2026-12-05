@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StudioCoachLookup } from "@/components/brain/StudioCoachLookup";
 import { apiFetch } from "@/lib/queryClient";
 import { ArrowLeft } from "lucide-react";
@@ -24,7 +25,22 @@ import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import { brainCoachSessionBadge, latestCompletedSessionForModule } from "@/games/brainCoachModuleProgress";
 
 export default function MindMemoryScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [voiceTarget, setVoiceTarget] = useState<HTMLDivElement | null>(null);
+  const studioPreview = import.meta.env.VITE_BC_STUDIO_DEVELOPMENT === "1" &&
+    (i18n.resolvedLanguage ?? i18n.language ?? "en").split("-")[0] === "en";
+  const { data: studioStatus, isPending: studioPending } = useQuery<{ enabled: boolean; profileId?: string }>({
+    queryKey: ["/api/brain-coach/studio-coach/status"],
+    enabled: studioPreview,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const response = await apiFetch("/api/brain-coach/studio-coach/status");
+      if (!response.ok) return { enabled: false };
+      return response.json();
+    },
+  });
+  const sharedCoach = studioPreview && studioStatus?.enabled === true;
   const navigate = useNavigate();
   const { isDark } = useHomeMasterTheme();
   const { size: readableTextSize } = useReadableTextSize();
@@ -83,8 +99,8 @@ export default function MindMemoryScreen() {
             {t("home.master.cards.mindMemoryShortTitle", "Brain Power")}
           </h1>
 
-          <div className="relative flex justify-end">
-            <CanonicalVoiceButton
+          <div ref={setVoiceTarget} className="relative flex justify-end">
+            {!sharedCoach && !(studioPreview && studioPending) && <CanonicalVoiceButton
               label={t("mindMemory.heroAction", "Talk to VYVA")}
               contextHint={t(
                 "mindMemory.voiceContext",
@@ -93,11 +109,11 @@ export default function MindMemoryScreen() {
               agentSlug="brain-coach"
               dynamicVariables={{ app_entrypoint: "mind_memory_canonical_topbar" }}
               testId="button-mind-memory-voice"
-            />
+            />}
           </div>
         </header>
 
-        {import.meta.env.VITE_BC_STUDIO_DEVELOPMENT === "1" && <StudioCoachLookup lookup={async (intent,output) => {
+        {sharedCoach && voiceTarget && <StudioCoachLookup key={studioStatus?.profileId} voiceTarget={voiceTarget} lookup={async (intent,output) => {
           const res = await apiFetch("/api/brain-coach/studio-coach",{method:"POST",body:JSON.stringify({intent,output})});
           if (!res.ok) throw new Error("Coach unavailable");
           return res.json();
