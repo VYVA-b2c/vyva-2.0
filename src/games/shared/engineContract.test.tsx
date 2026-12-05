@@ -98,21 +98,60 @@ function verdictKeys(value: unknown, path = ""): string[] {
   return [];
 }
 
+/**
+ * A phase is a point in the activity where something must be true ON SCREEN.
+ *
+ * The first version asserted after driving the whole round, so it inspected
+ * the result screen and nothing else — which meant it passed with the very
+ * regression it was written for. Reintroducing #1322's study-duration bug
+ * (ignoring the served 37 and using the local 10) left all ten tests green,
+ * because the fixture skipped study before looking. An assertion has to run in
+ * the phase where the served value is visible.
+ */
+type Phase = {
+  name: string;
+  /** The interaction that reaches this phase. Omitted for the first. */
+  enter?: () => Promise<void>;
+  /** Text that must be on screen here, because the engine served it. */
+  shows?: (string | RegExp)[];
+  /** Text that must not be: a local default, or content never served. */
+  absent?: (string | RegExp)[];
+  /**
+   * The COMPLETE set of elements whose test id starts with `prefix`. Catches
+   * added content — the distractor `freshRound` invented — which a "shows"
+   * list cannot, because it only says what must be present.
+   */
+  exactly?: { prefix: string; ids: string[] };
+  /** Anything the activity needs asserted that text matching cannot express. */
+  check?: () => Promise<void>;
+};
+
 type Fixture = {
   /** What the engine serves. Values are deliberately unlike any local default. */
   step: Record<string, unknown>;
-  /** Shown because the engine served it. */
-  servedShows: (string | RegExp)[];
-  /**
-   * Must NOT be shown: either a local default the component could fall back
-   * to, or content the engine did not serve.
-   */
-  neverShows: (string | RegExp)[];
   /** Runs before mount, for state the activity reads at construction. */
   before?: () => void;
-  /** Drives the activity far enough to post a trace. */
-  play?: (helpers: { traces: unknown[] }) => Promise<void>;
+  phases: Phase[];
 };
+
+/** Test ids present for a prefix, in document order. */
+function idsWithPrefix(prefix: string): string[] {
+  return [...document.querySelectorAll(`[data-testid^="${prefix}"]`)]
+    .map((element) => element.getAttribute("data-testid") ?? "")
+    .map((id) => id.slice(prefix.length));
+}
+
+/**
+ * The countdown the study screen shows, as a number.
+ *
+ * Asserted as a number rather than the literal "37s" because the timer starts
+ * ticking as soon as the screen appears. What matters is that it came from the
+ * served value and not from `getFaceNameStudySeconds()`, which returns 10.
+ */
+async function studySecondsOnScreen(): Promise<number> {
+  const match = await screen.findByText(/^\d+s$/);
+  return Number(match.textContent?.replace("s", ""));
+}
 
 const FIXTURES: Record<string, Fixture> = {
   face_name_match: {
@@ -131,25 +170,40 @@ const FIXTURES: Record<string, Fixture> = {
         { id: "p2", kind: "persona", labels: { name_en: "Bartholomew" }, attributes: { avatar_config: {} } },
       ],
     },
-    servedShows: ["Wilhelmina", "Bartholomew"],
-    // A third persona would mean the component invented a distractor, as
-    // freshRound did.
-    neverShows: [/Rosalind/],
-    play: async () => {
-      fireEvent.click(await screen.findByTestId("button-face-name-start"));
-      await screen.findByText("Wilhelmina");
-      // The ready button calls beginRecall directly, so the study countdown
-      // does not have to be waited out or faked.
-      fireEvent.click(await screen.findByTestId("button-face-name-recall"));
-      // One round per studied persona, answered in served order. Each answer
-      // shows feedback for 800ms (1200ms when wrong) before advancing, so the
-      // round after it only exists once that timer has run.
-      for (const id of ["p1", "p2"]) {
-        const option = await screen.findByTestId(`option-face-name-${id}`);
-        await act(async () => { fireEvent.click(option); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-      }
-    },
+    phases: [
+      {
+        name: "study",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-face-name-start")); },
+        shows: ["Wilhelmina", "Bartholomew"],
+        check: async () => {
+          const seconds = await studySecondsOnScreen();
+          expect(
+            seconds,
+            `the study countdown started at ${seconds}s. The engine served 37; getFaceNameStudySeconds() returns 10, and #1322 shipped that instead.`,
+          ).toBeGreaterThan(20);
+        },
+      },
+      {
+        name: "recall",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-face-name-recall")); },
+        // Exactly the studied personas as options. An invented distractor is
+        // the #1322 freshRound bug, and it would be gone from the screen by
+        // the time the round finished.
+        exactly: { prefix: "option-face-name-", ids: ["p1", "p2"] },
+      },
+      {
+        name: "answered",
+        enter: async () => {
+          for (const id of ["p1", "p2"]) {
+            const option = await screen.findByTestId(`option-face-name-${id}`);
+            await act(async () => { fireEvent.click(option); });
+            // Each answer shows feedback for 800ms (1200ms when wrong) before
+            // advancing, so the next round only exists once that has run.
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+          }
+        },
+      },
+    ],
   },
 
   number_trails: {
@@ -174,27 +228,35 @@ const FIXTURES: Record<string, Fixture> = {
       },
       assets: [],
     },
-    // The served nodes, and only the served nodes: three, not a locally
-    // generated trail of the component's preferred length.
-    servedShows: [],
-    neverShows: [],
     // The intro's start button opens the tutorial on a first visit, so the
     // flag is seeded rather than clicking through a screen with no test ids.
     before: () => { window.localStorage.setItem("numberTrails:tutorialSeen:v1", "true"); },
-    play: async () => {
-      fireEvent.click(await screen.findByTestId("button-trail-start"));
-      for (const label of ["1", "2", "3"]) {
-        const node = await screen.findByTestId(`node-trail-${label}`);
-        await act(async () => { fireEvent.click(node); });
-      }
-    },
+    phases: [
+      {
+        name: "playing",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-trail-start")); },
+        // Exactly the three served nodes. A locally generated trail of the
+        // component's preferred length is what the practice fallback produced,
+        // and the trace's indices would then mean something else entirely.
+        exactly: { prefix: "node-trail-", ids: ["1", "2", "3"] },
+      },
+      {
+        name: "finished",
+        enter: async () => {
+          for (const label of ["1", "2", "3"]) {
+            const node = await screen.findByTestId(`node-trail-${label}`);
+            await act(async () => { fireEvent.click(node); });
+          }
+        },
+      },
+    ],
   },
 };
 
-// `shouldAdvanceTime` keeps real time moving so Testing Library's polling
-// still resolves, while `advanceTimersByTimeAsync` can jump a component's own
-// feedback delays instead of the suite waiting them out.
 beforeEach(() => {
+  // The activities run countdowns and feedback delays that a phase has to
+  // jump. `shouldAdvanceTime` keeps Testing Library's own polling alive while
+  // the component's timers are under our control.
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 
@@ -250,10 +312,34 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
     return view;
   };
 
+  /** Walks the phases, asserting each one IN that phase rather than after. */
+  const walk = async (traces: unknown[]) => {
+    await start(traces);
+    for (const phase of fixture.phases) {
+      const where = `${activity} / ${phase.name}`;
+      if (phase.enter) await phase.enter();
+
+      for (const shown of phase.shows ?? []) {
+        expect(await screen.findByText(shown), `${where}: the engine served this and it is not on screen: ${shown}`).toBeInTheDocument();
+      }
+      for (const hidden of phase.absent ?? []) {
+        expect(screen.queryByText(hidden), `${where}: on screen but never served: ${hidden}`).toBeNull();
+      }
+      if (phase.exactly) {
+        const { prefix, ids } = phase.exactly;
+        await waitFor(() => expect(idsWithPrefix(prefix).length, `${where}: nothing rendered for ${prefix}*`).toBeGreaterThan(0));
+        expect(
+          idsWithPrefix(prefix).sort(),
+          `${where}: the rendered ${prefix}* set is not exactly what the engine served. Extra entries mean the component invented content; missing ones mean it dropped served content.`,
+        ).toEqual([...ids].sort());
+      }
+      await phase.check?.();
+    }
+  };
+
   it("touches no legacy table and writes no legacy session row", async () => {
     const traces: unknown[] = [];
-    await start(traces);
-    if (fixture.play) await fixture.play({ traces });
+    await walk(traces);
 
     // The mocks throw, so a reached call surfaces as a rejection rather than a
     // silent zero. Assert on the spies too, for the case where a component
@@ -262,24 +348,22 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
     expect(legacy.recordCognitiveSession).not.toHaveBeenCalled();
   });
 
-  it("renders what the engine served and not its own defaults", async () => {
-    const traces: unknown[] = [];
-    await start(traces);
-    if (fixture.play) await fixture.play({ traces });
+  it("renders what the engine served, in the phase where it is visible", async () => {
+    // The assertions live in the phases; walking them IS the test. A phase
+    // with nothing to assert would make this vacuous, so every fixture must
+    // assert something somewhere.
+    const asserting = fixture.phases.filter((phase) => phase.shows?.length || phase.absent?.length || phase.exactly || phase.check);
+    expect(
+      asserting.length,
+      `${activity} has no phase that asserts anything about what is on screen, so this test would pass whatever the component rendered`,
+    ).toBeGreaterThan(0);
 
-    for (const shown of fixture.servedShows) {
-      expect(await screen.findByText(shown), `served value missing from the screen: ${shown}`).toBeInTheDocument();
-    }
-    for (const hidden of fixture.neverShows) {
-      expect(screen.queryByText(hidden), `the component showed something the engine did not serve: ${hidden}`).toBeNull();
-    }
+    await walk([]);
   });
 
   it("posts a trace carrying no verdict", async () => {
     const traces: unknown[] = [];
-    await start(traces);
-    if (!fixture.play) return;
-    await fixture.play({ traces });
+    await walk(traces);
 
     await waitFor(() => expect(traces.length, `${activity} posted no trace, so the contract is unverified`).toBeGreaterThan(0));
 
