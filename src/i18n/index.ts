@@ -19,6 +19,7 @@ import { healthDeviceTranslations } from "./healthDevices";
 import { medicationUiDictionary } from "./medicationUi";
 import { serviceGateTranslations } from "./serviceGate";
 import { sharedControls } from "./sharedControls";
+import { voicePracticeTranslations } from "./voicePractice";
 
 type TranslationValue = string | number | boolean | null | undefined | TranslationTree;
 type TranslationTree = { [key: string]: TranslationValue };
@@ -92,6 +93,7 @@ const supportedCodes = LANGUAGES.map((language) => language.code);
 for (const language of supportedCodes) {
   dictionaries[language] = deepMerge(dictionaries[language], medicationUiDictionary(language));
   dictionaries[language] = deepMerge(dictionaries[language], { serviceGate: serviceGateTranslations[language] });
+  if (voicePracticeTranslations[language]) dictionaries[language] = deepMerge(dictionaries[language], { voicePractice: voicePracticeTranslations[language] });
   dictionaries[language] = deepMerge(dictionaries[language], {
     canonicalControls: sharedControls[language],
     meds: { refillAlert: sharedControls[language], master: { heroAction: sharedControls[language].talk } },

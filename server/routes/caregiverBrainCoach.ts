@@ -671,7 +671,9 @@ router.get("/:profileId/voice-practice", requireUser, async (req: Request, res: 
     const days = [14, 28, 84].includes(Number(req.query.days)) ? Number(req.query.days) : 28;
     const tz = safeTz(req.query.tz); const now = new Date();
     const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - Math.max(days * 2, 84) * 86_400_000));
-    return res.json({ ...buildFamilyOverview(sessions, steps, { now, days, tz }), progress: buildProgress(sessions, steps, now) });
+    const who = await pool.query("select preferred_name, full_name from public.profiles where id = $1", [profileId]);
+    const raw = String(who.rows[0]?.preferred_name || who.rows[0]?.full_name || "").trim().split(/\s+/)[0] ?? "";
+    return res.json({ ...buildFamilyOverview(sessions, steps, { now, days, tz }), progress: buildProgress(sessions, steps, now), person: { firstName: raw || null } });
   } catch (error) {
     console.error("[caregiver-brain-coach] voice practice failed:", error);
     return res.status(500).json({ error: "Voice practice could not be loaded." });

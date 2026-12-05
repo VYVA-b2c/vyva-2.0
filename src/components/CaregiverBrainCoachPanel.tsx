@@ -409,7 +409,7 @@ export function CaregiverBrainCoachPanel() {
         className="mt-3 rounded-full border border-[#2F6F5E] px-4 py-2 font-body text-[14px] font-bold text-[#2F6F5E] hover:bg-[#F0F7F4]"
         data-testid="caregiver-brain-coach-voice-practice-link"
       >
-        {t("reports.brainCoach.voicePracticeLink", "See practice day by day")}
+        {t("voicePractice.link", "See practice day by day")}
       </button>
 
       {summary?.performance && (summary.performance.areas.length > 0 || summary.performance.relaxationMinutes > 0) ? (

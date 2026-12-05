@@ -94,13 +94,13 @@ export function buildFamilyOverview(sessions: FSession[], steps: FStep[], opts: 
   const total = { sessions: inWin.length, activeDays: calendar.filter((d) => d.sessions > 0).length, minutes: minutes([...secBySession.values()].reduce((a, b) => a + b, 0)), voice: inWin.filter((s) => s.mode === "voice").length, completed: inWin.filter((s) => s.completedAt).length };
   const last = inWin.map((s) => s.startedAt.getTime()).sort((a, b) => b - a)[0] ?? null;
 
-  const highlights: { id: string; text: string }[] = [];
-  if (streak >= 2) highlights.push({ id: "streak", text: `${streak} days in a row` });
+  const highlights: { id: "streak" | "tod" | "area" | "finish"; n?: number; of?: number; part?: "morning" | "afternoon" | "evening"; area?: VoiceCategory }[] = [];
+  if (streak >= 2) highlights.push({ id: "streak", n: streak });
   const best = (Object.entries(tod) as [string, number][]).sort((a, b) => b[1] - a[1])[0];
-  if (best && best[1] >= 3 && best[1] / Math.max(total.sessions, 1) >= 0.5) highlights.push({ id: "tod", text: `Most sessions happen in the ${best[0]}` });
+  if (best && best[1] >= 3 && best[1] / Math.max(total.sessions, 1) >= 0.5) highlights.push({ id: "tod", part: best[0] as "morning" | "afternoon" | "evening" });
   const top = [...areas].sort((a, b) => b.sessions - a.sessions)[0];
-  if (top && top.sessions >= 3 && areaTotal > 0) highlights.push({ id: "area", text: `${top.label} is the most practised area` });
-  if (total.sessions >= 3 && total.completed / total.sessions >= 0.8) highlights.push({ id: "finish", text: `${total.completed} of ${total.sessions} sessions were finished` });
+  if (top && top.sessions >= 3 && areaTotal > 0) highlights.push({ id: "area", area: top.area });
+  if (total.sessions >= 3 && total.completed / total.sessions >= 0.8) highlights.push({ id: "finish", n: total.completed, of: total.sessions });
 
   return {
     generatedAt: now.toISOString(), days, tz, synthetic: inWin.length > 0 && inWin.every((s) => s.synthetic),
@@ -135,7 +135,7 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
     const groups = new Map<string, FStep[]>();
     for (const r of inArea) { const k = `${r.activityKey}|${r.level}|${r.language ?? ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
     const best = [...groups.entries()].map(([k, g]) => ({ k, g, n: new Set(g.map((x) => x.sessionId)).size })).sort((a, b) => b.n - a.n)[0];
-    const empty = { area, label: CATEGORY_LABEL[area], activity: null as string | null, level: null as number | null, status: "building" as "ready" | "building", sessions: best?.n ?? 0, weeksWithData: 0, points: [] as { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[], band: null as { low: number; high: number } | null, position: null as Position | null };
+    const empty = { area, label: CATEGORY_LABEL[area], activity: null as string | null, activityKey: null as string | null, level: null as number | null, status: "building" as "ready" | "building", sessions: best?.n ?? 0, weeksWithData: 0, points: [] as { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[], band: null as { low: number; high: number } | null, position: null as Position | null };
     const weekStart = (w: number) => new Date(from + w * 7 * DAY).toISOString().slice(0, 10);
     if (!best) return { ...empty, points: Array.from({ length: PROGRESS_WEEKS }, (_, w) => ({ weekStart: weekStart(w), sessions: 0, pct: null, smooth: null })) };
     const pts = Array.from({ length: PROGRESS_WEEKS }, () => ({ p: 0, m: 0, sess: new Set<string>() }));
@@ -146,7 +146,7 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
     const weeksWithData = raw.filter((v) => v !== null).length;
     const points = pts.map((b, w) => ({ weekStart: weekStart(w), sessions: b.sess.size, pct: raw[w] ?? null, smooth: smooth[w] ?? null }));
     const [activity, level] = best.k.split("|");
-    const base = { ...empty, activity: activityLabel(activity!), level: Number(level), sessions: best.n, weeksWithData, points };
+    const base = { ...empty, activity: activityLabel(activity!), activityKey: activity!, level: Number(level), sessions: best.n, weeksWithData, points };
     if (weeksWithData < PROGRESS_MIN_WEEKS || best.n < PROGRESS_MIN_SESSIONS) return base;
     // usual range = their own earlier weeks; the latest four weeks are compared against it, so a recent dip cannot widen its own range
     const RECENT = 4;
