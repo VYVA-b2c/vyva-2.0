@@ -1,3 +1,7 @@
+import { useAppLanguage } from "@/i18n";
+import { useState } from "react";
+import { StudioCoachLookup } from "@/components/brain/StudioCoachLookup";
+import { apiFetch } from "@/lib/queryClient";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
@@ -23,6 +27,21 @@ import { brainCoachSessionBadge, latestCompletedSessionForModule } from "@/games
 
 export default function MindMemoryScreen() {
   const { t } = useTranslation();
+  const { language, profileId } = useAppLanguage();
+  const [voiceTarget, setVoiceTarget] = useState<HTMLDivElement | null>(null);
+  const coachLanguageEnabled = language === "en";
+  const { data: studioStatus } = useQuery<{ enabled: boolean; profileId?: string }>({
+    queryKey: ["/api/brain-coach/studio-coach/status", profileId],
+    enabled: coachLanguageEnabled,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const response = await apiFetch("/api/brain-coach/studio-coach/status");
+      if (!response.ok) return { enabled: false };
+      return response.json();
+    },
+  });
+  const sharedCoach = coachLanguageEnabled && studioStatus?.enabled === true && !!studioStatus.profileId;
   const navigate = useNavigate();
   const { isDark } = useHomeMasterTheme();
   const { size: readableTextSize } = useReadableTextSize();
@@ -81,8 +100,8 @@ export default function MindMemoryScreen() {
             {t("home.master.cards.mindMemoryShortTitle", "Brain Power")}
           </h1>
 
-          <div className="relative flex justify-end">
-            <CanonicalVoiceButton
+          <div ref={setVoiceTarget} className="relative flex justify-end">
+            {!sharedCoach && <CanonicalVoiceButton
               label={t("mindMemory.heroAction", "Talk to VYVA")}
               contextHint={t(
                 "mindMemory.voiceContext",
@@ -91,10 +110,15 @@ export default function MindMemoryScreen() {
               agentSlug="brain-coach"
               dynamicVariables={{ app_entrypoint: "mind_memory_canonical_topbar" }}
               testId="button-mind-memory-voice"
-            />
+            />}
           </div>
         </header>
 
+        {sharedCoach && voiceTarget && <StudioCoachLookup key={studioStatus.profileId} profileId={studioStatus.profileId!} voiceTarget={voiceTarget} lookup={async (intent,output) => {
+          const res = await apiFetch("/api/brain-coach/studio-coach",{method:"POST",body:JSON.stringify({intent,output,profileId:studioStatus.profileId})});
+          if (!res.ok) throw new Error("Coach unavailable");
+          return res.json();
+        }}/>}
         <section
           className={`mt-7 ${MENU_GRID_CLASS}`}
           data-testid="mind-memory-cards"
