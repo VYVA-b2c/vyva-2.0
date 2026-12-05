@@ -58,7 +58,9 @@
     "test": "node scripts/run-vitest.mjs",
     "test:concierge-whatsapp": "cross-env DATABASE_URL=postgresql://127.0.0.1:1/test VITEST_CHUNK_TIMEOUT_MS=900000 node scripts/run-vitest.mjs --project=server --no-file-parallelism server/services/conciergeWhatsappAdapter.test.ts server/services/conciergeActionAdapters.test.ts server/services/conciergeChannelReadiness.test.ts server/services/communicationDispatcher.whatsapp.test.ts server/services/communicationDispatcher.resend.test.ts",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node scripts/typecheck-ratchet.mjs",
+    "typecheck:summary": "node scripts/typecheck-ratchet.mjs --summary",
+    "typecheck:raw": "tsc --noEmit -p tsconfig.app.json --pretty false && tsc --noEmit -p tsconfig.server.json --pretty false",
     "care-register:import": "tsx scripts/import-care-register.ts",
     "audit:i18n": "tsx scripts/audit-ui-localization.ts"
   },
