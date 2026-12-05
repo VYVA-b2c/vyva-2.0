@@ -58,10 +58,22 @@ export const SIGNALS = [
 
 const DATA = /\.(json|jsonl|ndjson|csv|tsv|ya?ml)$/i;
 const SQL = /\.sql$/i;
+const YAML = /\.ya?ml$/i;
+const SEPARATED = /\.(csv|tsv)$/i;
 const PROSE = /\.(md|mdx|txt)$/i;
 
+/**
+ * One matcher per format, because a format this scans but cannot read is worse
+ * than one it does not scan at all: `isScanned` said yes for YAML, CSV and TSV
+ * while every one of them passed a bank straight through a green check.
+ *
+ * JSON quotes its keys. YAML does not. CSV and TSV put their keys in a header
+ * row with no colon anywhere. A single pattern cannot see all three.
+ */
 const KEYED = new RegExp(`(?:"|')(${SIGNALS.join("|")})(?:"|')\\s*:`, "gi");
+const YAML_KEY = new RegExp(`^[ \\t-]*(?:"|')?(${SIGNALS.join("|")})(?:"|')?[ \\t]*:`, "gim");
 const BARE = new RegExp(`(?<![\\w.])(${SIGNALS.join("|")})(?![\\w])`, "gi");
+const SIGNAL_SET = new Set(SIGNALS.map((signal) => signal.toLowerCase()));
 
 /**
  * Where in a .sql file a signal counts: the COLUMN LIST of a statement that
@@ -125,19 +137,48 @@ export function findSignals(path, text) {
   const found = new Map();
   if (SCHEMA_META.some((prefix) => prefix.test(path))) return found;
 
+  const add = (key, line) => {
+    const at = found.get(key.toLowerCase());
+    if (at) at.count += 1;
+    else found.set(key.toLowerCase(), { count: 1, firstLine: line });
+  };
+
+  // CSV and TSV carry their keys in the header row and nowhere else, with no
+  // colon to anchor on. Matching the body as well would match the answers
+  // themselves as if they were field names.
+  if (SEPARATED.test(path)) {
+    const header = text.split("\n", 1)[0] ?? "";
+    const separator = /\.tsv$/i.test(path) ? "\t" : ",";
+    for (const field of header.split(separator)) {
+      const name = field.trim().replace(/^["']|["']$/g, "").toLowerCase();
+      if (SIGNAL_SET.has(name)) add(name, 1);
+    }
+    return found;
+  }
+
   const isSql = SQL.test(path);
   const ranges = isSql ? sqlColumnListRanges(text) : null;
   const inData = (index) => !ranges || ranges.some(([from, to]) => index >= from && index < to);
 
-  const pattern = isSql ? BARE : KEYED;
-  for (const match of text.matchAll(pattern)) {
-    if (isSql && !inData(match.index)) continue;
-    const key = match[1].toLowerCase();
-    const at = found.get(key);
-    if (at) {
-      at.count += 1;
-    } else {
-      found.set(key, { count: 1, firstLine: text.slice(0, match.index).split("\n").length });
+  const patterns = isSql ? [BARE] : YAML.test(path) ? [YAML_KEY] : [KEYED];
+
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      if (isSql && !inData(match.index)) continue;
+      add(match[1], text.slice(0, match.index).split("\n").length);
+    }
+  }
+
+  // In a document, YAML keys count only inside a fenced yaml block. Run
+  // YAML_KEY over the whole file and it matches a TypeScript interface field —
+  // `answers: Record<string, string>` in a fenced ts block is indistinguishable
+  // from a YAML key — and `design-reference/` is full of those.
+  if (PROSE.test(path)) {
+    for (const fence of text.matchAll(/^[ \t]*```[ \t]*ya?ml[ \t]*$([\s\S]*?)^[ \t]*```/gim)) {
+      const offset = fence.index + fence[0].indexOf(fence[1]);
+      for (const match of fence[1].matchAll(YAML_KEY)) {
+        add(match[1], text.slice(0, offset + match.index).split("\n").length);
+      }
     }
   }
   return found;

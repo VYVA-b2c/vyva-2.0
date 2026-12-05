@@ -125,3 +125,66 @@ describe("the allowlist", () => {
     expect(keys(scan("docs/some-note.md", doc))).toContain("answer");
   });
 });
+
+describe("every scanned format is actually readable", () => {
+  // Codex found that isScanned() claimed YAML, CSV and TSV while the matcher
+  // only understood quoted-and-colonned JSON keys, so a bank in any of those
+  // passed a green check. A format this scans but cannot read is worse than
+  // one it does not scan: someone trusts the green.
+  it("catches a YAML bank with unquoted keys", () => {
+    const yaml = "hooks:\n  - fact_prompt: invented question\n    fact_answer: invented answer\n";
+    expect(keys(scan("scripts/bank.yaml", yaml))).toContain("fact_answer");
+  });
+
+  it("catches a .yml bank too", () => {
+    expect(keys(scan("content/bank.yml", "answer: invented\n"))).toContain("answer");
+  });
+
+  it("catches a CSV header naming an answer column", () => {
+    const csv = "prompt,answer,hint\ninvented question,invented answer,invented hint\n";
+    expect(keys(scan("content/bank.csv", csv))).toEqual(["answer"]);
+  });
+
+  it("catches a TSV header", () => {
+    expect(keys(scan("content/bank.tsv", "prompt\tanswer\ninvented\tinvented\n"))).toContain("answer");
+  });
+
+  it("handles a quoted CSV header field", () => {
+    expect(keys(scan("content/bank.csv", '"prompt","answer"\n"q","a"\n'))).toContain("answer");
+  });
+
+  it("reads only the CSV header, not the body", () => {
+    // Matching the body would match the answers themselves as field names, and
+    // a column called `prompt` whose values mention an answer is not a key.
+    const csv = "prompt,hint\nwhat is the answer: nobody knows,think\n";
+    expect(scan("content/notes.csv", csv).size).toBe(0);
+  });
+
+  it("does not flag an ordinary workflow file", () => {
+    const yml = "name: CI\njobs:\n  quality:\n    steps:\n      - run: npm test\n";
+    expect(scan(".github/workflows/ci.yml", yml).size).toBe(0);
+  });
+});
+
+describe("documents", () => {
+  it("catches a bank in a fenced yaml block", () => {
+    expect(keys(scan("docs/note.md", "Example:\n\n```yaml\nanswer: invented\n```\n"))).toContain("answer");
+  });
+
+  it("catches a bank in a fenced json block", () => {
+    expect(keys(scan("docs/note.md", '```json\n[{"answer": "invented"}]\n```\n'))).toContain("answer");
+  });
+
+  it("does not flag a TypeScript field in a fenced ts block", () => {
+    // design-reference/VYVA_Codex_Brief_CheckIn_Flow.md line 43:
+    // `answers: Record<string, string>` is indistinguishable from a YAML key,
+    // and that folder is full of such interfaces. YAML matching in a document
+    // is therefore scoped to fenced yaml blocks.
+    const md = "```ts\ninterface CheckInFlowState {\n  answers: Record<string, string>;\n}\n```\n";
+    expect(scan("design-reference/brief.md", md).size).toBe(0);
+  });
+
+  it("does not flag prose that happens to say answer", () => {
+    expect(scan("docs/note.md", "the answer: it depends on context").size).toBe(0);
+  });
+});
