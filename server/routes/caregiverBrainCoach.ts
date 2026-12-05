@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "../db.js";
 import { requireUser } from "../middleware/auth.js";
 import { pool } from "../db.js";
-import { buildFamilyDay, buildFamilyOverview, loadFamilyFacts, safeTz } from "../lib/brainCoach/dashboard/family.js";
+import { buildFamilyDay, buildFamilyOverview, buildProgress, loadFamilyFacts, safeTz } from "../lib/brainCoach/dashboard/family.js";
 import { getActiveProfileContext, requireActiveProfileId } from "../lib/profileAccess.js";
 import { buildBrainCoachCaregiverSummary } from "../lib/brainCoachCaregiverSummary.js";
 import {
@@ -670,8 +670,8 @@ router.get("/:profileId/voice-practice", requireUser, async (req: Request, res: 
     const profileId = await voiceAccess(req, res); if (!profileId) return;
     const days = [14, 28, 84].includes(Number(req.query.days)) ? Number(req.query.days) : 28;
     const tz = safeTz(req.query.tz); const now = new Date();
-    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - days * 2 * 86_400_000));
-    return res.json(buildFamilyOverview(sessions, steps, { now, days, tz }));
+    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - Math.max(days * 2, 84) * 86_400_000));
+    return res.json({ ...buildFamilyOverview(sessions, steps, { now, days, tz }), progress: buildProgress(sessions, steps, now) });
   } catch (error) {
     console.error("[caregiver-brain-coach] voice practice failed:", error);
     return res.status(500).json({ error: "Voice practice could not be loaded." });

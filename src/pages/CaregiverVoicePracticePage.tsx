@@ -15,6 +15,7 @@ interface Overview {
   timeOfDay: { morning: number; afternoon: number; evening: number };
   trends: { area: Area; label: string; trend: "building" | "similar" | "higher" | "lower"; earlySessions: number; lateSessions: number }[];
   highlights: { id: string; text: string }[];
+  progress: { area: Area; label: string; activity: string | null; level: number | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[];
 }
 interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; areaLabel: string | null; level: number; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
 
@@ -124,6 +125,54 @@ function WeeklyBars({ weeks }: { weeks: Overview["weeks"] }) {
           <tbody>{weeks.map((w) => <tr key={w.start}><th scope="row" className="font-normal">{dayName(w.start, { day: "numeric", month: "short" })}</th><td>{w.activeDays}</td><td>{w.sessions}</td><td>{dur(w.minutes)}</td></tr>)}</tbody></table>
       </details>
     </div>
+  );
+}
+
+const POSITION_TEXT = {
+  within: "Recent weeks are within their own usual range.",
+  above: "Recent weeks are a little above their own usual range.",
+  below: "Recent weeks are a little below their own usual range. Ordinary ups and downs happen for many reasons, such as sleep, mood or a noisy room. If you are concerned, a conversation with their healthcare professional is the right next step.",
+} as const;
+
+function ProgressCard({ o }: { o: Overview }) {
+  const [area, setArea] = useState<Area>(o.progress.find((p) => p.status === "ready")?.area ?? "memory");
+  const p = o.progress.find((x) => x.area === area)!;
+  const W = 320, H = 150, L = 34, R = 8, T = 10, B = 24;
+  const x = (i: number) => L + (i * (W - L - R)) / Math.max(p.points.length - 1, 1);
+  const y = (v: number) => T + (1 - v) * (H - T - B);
+  const line = p.points.map((q, i) => (q.smooth === null ? null : [x(i), y(q.smooth)] as const));
+  const path = line.reduce<string>((acc, pt, i) => (pt ? `${acc}${acc && line[i - 1] ? "L" : "M"}${pt[0].toFixed(1)} ${pt[1].toFixed(1)} ` : acc), "");
+  const lastIdx = p.points.length - 1;
+  return (
+    <Card title="Progress over time" subtitle="The last 12 weeks, one area at a time. This compares them with their own usual range, never with other people.">
+      <div role="tablist" aria-label="Area" className="mb-3 flex flex-wrap gap-2">
+        {o.progress.map((a) => (
+          <button key={a.area} role="tab" type="button" aria-selected={area === a.area} onClick={() => setArea(a.area)}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] ${area === a.area ? "text-white" : "bg-[#F4EFFB] text-[#32183E]"}`} style={area === a.area ? { background: AREA_COLOUR[a.area] } : undefined}>{a.label}</button>))}
+      </div>
+      {p.status === "building" ? (
+        <div className="rounded-2xl bg-[#F4EFFB] p-4 text-sm">
+          <p className="font-semibold">Still building a picture</p>
+          <p className="mt-1 text-[#6b5a75]">A line needs several weeks of the same activity before it means anything. So far there {p.weeksWithData === 1 ? "has been 1 week" : `have been ${p.weeksWithData} weeks`} of comparable practice in this area. It will appear automatically.</p>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-[#32183E]">{p.position ? <><span className="font-semibold">{POSITION_TEXT[p.position].split(". ")[0]!.replace(/\.$/, "")}.</span>{POSITION_TEXT[p.position].includes(". ") ? ` ${POSITION_TEXT[p.position].split(". ").slice(1).join(". ")}` : ""}</> : "Not enough recent practice to compare."}</p>
+          <p className="mt-1 text-xs text-[#6b5a75]">Based on {p.activity}, level {p.level}: first attempts without help, in one language, over {p.sessions} sessions.</p>
+          <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={`${p.label} weekly line over 12 weeks with their usual range shaded. ${p.position ? POSITION_TEXT[p.position] : ""}`}>
+            {p.band ? <rect x={L} width={W - L - R} y={y(p.band.high)} height={Math.max(y(p.band.low) - y(p.band.high), 2)} fill={AREA_COLOUR[area]} opacity={0.14} /> : null}
+            {[0, 0.5, 1].map((g) => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#eadff5" /><text x={L - 6} y={y(g) + 3} textAnchor="end" fontSize="9" fill="#6b5a75">{Math.round(g * 100)}%</text></g>)}
+            <path d={path} fill="none" stroke={AREA_COLOUR[area]} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            {p.points.map((q, i) => q.pct === null ? null : <circle key={i} cx={x(i)} cy={y(q.pct)} r="3" fill="#fff" stroke={AREA_COLOUR[area]} strokeWidth="1.5" />)}
+            {[0, Math.floor(lastIdx / 2), lastIdx].map((i) => <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === lastIdx ? "end" : "middle"} fontSize="9" fill="#6b5a75">{dayName(p.points[i]!.weekStart, { day: "numeric", month: "short" })}</text>)}
+          </svg>
+          <p className="mt-1 text-xs text-[#6b5a75]">Share of points earned each week (dots) and a 3-week smoothed line. The shaded band is their own usual range from the earlier weeks. A single week can look odd; look at the line.</p>
+          <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-[#7130C7]">View as table</summary>
+            <table className="mt-2 w-full text-left text-sm"><thead><tr className="text-xs text-[#6b5a75]"><th scope="col">Week of</th><th scope="col">Sessions</th><th scope="col">Points earned</th></tr></thead>
+              <tbody>{p.points.map((q) => <tr key={q.weekStart}><th scope="row" className="font-normal">{dayName(q.weekStart, { day: "numeric", month: "short" })}</th><td>{q.sessions}</td><td>{q.pct === null ? "No data" : `${Math.round(q.pct * 100)}%`}</td></tr>)}</tbody></table>
+          </details>
+        </>)}
+    </Card>
   );
 }
 
@@ -248,6 +297,7 @@ export default function CaregiverVoicePracticePage() {
             <Card title="Every day at a glance" subtitle="Darker means more time spent. Tap a day to see what happened."><CalendarHeat days={o.calendar} selected={day} onPick={(d) => setDay(day === d ? null : d)} /></Card>
             {day ? <DayPanel profileId={profileId} date={day} onClose={() => setDay(null)} neighbours={neighbours} onGo={setDay} /> : null}
             <Card title="Week by week" subtitle="Is practice becoming a habit?"><WeeklyBars weeks={o.weeks} /></Card>
+            <ProgressCard o={o} />
             <Card title="What they practise" subtitle="Tap an area to see the activities and how it is going."><AreaList o={o} /></Card>
             <Card title="Ways to join in" subtitle="Ideas, not instructions. You know them best."><ul className="space-y-3">{starters(o).map((t, i) => <li key={i} className="flex gap-3 text-sm"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#C7822A]" aria-hidden /><span>{t}</span></li>)}</ul></Card>
             <Card title="When they practise" subtitle="Sessions by time of day."><TimeOfDay t={o.timeOfDay} /></Card>
