@@ -456,6 +456,40 @@ async function loadSessionForUser(userId: string, sessionId: string) {
   return rows[0] ?? null;
 }
 
+/**
+ * Clears an abandonment because the member came back.
+ *
+ * Abandonment is detected from the page hiding or the runner unmounting, and
+ * neither is proof that a member gave up: a reload, a backgrounded tab on a
+ * phone, or stepping out of the runner and back all hide the page while the
+ * member is still working. The runner also restores its session id from
+ * `sessionStorage`, which survives a reload, so without this a member who
+ * reloads mid-check-in would carry on answering every remaining task and then
+ * be refused at `/complete`, which requires `abandoned = false`. Fifteen
+ * minutes of work, an error at the end, and no way to finish.
+ *
+ * So the flag means "they stopped and did not come back", and resuming is what
+ * settles that. `abandon_task_id` is cleared with it: after a resume the task
+ * worth recording is the one they were on when they stopped for good, not the
+ * one they happened to be on during an earlier interruption.
+ *
+ * Returns the row only when it changed something, so the caller can tell a
+ * resume from an ordinary load.
+ */
+async function reactivateIfAbandoned(userId: string, sessionId: string) {
+  const { rows } = await pool.query<{ id: string }>(`
+    update public.cc_sessions
+    set abandoned = false,
+        abandon_task_id = null
+    where id = $1::uuid
+      and user_id = $2
+      and completed_at is null
+      and abandoned = true
+    returning id::text
+  `, [sessionId, userId]);
+  return rows[0] ?? null;
+}
+
 async function loadCompletedTaskIds(sessionId: string) {
   const { rows } = await pool.query<{ task_definition_id: string }>(`
     select distinct task_definition_id
@@ -1261,6 +1295,13 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
   if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
 
   try {
+    // Loading an unfinished check-in IS the member resuming it, so this is
+    // where an earlier abandonment is cleared. It runs before the read so the
+    // session the runner receives is never one it would be refused at the end.
+    const resumed = await reactivateIfAbandoned(userId, sessionId);
+    if (resumed) {
+      console.info("[cognitive-assessment] Resumed a session previously marked abandoned:", sessionId);
+    }
     const session = await loadSessionForUser(userId, sessionId);
     const response: CognitiveAssessmentLoadSessionResponse = {
       session: session ? await buildRunnerSession(session) : null,
@@ -1312,6 +1353,20 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       await client.query("rollback");
       return res.status(409).json({ error: "This assessment has already been completed." });
     }
+
+    // Saving an answer is the member working, so it clears an abandonment the
+    // same way loading the session does. The load path covers the ordinary
+    // resume; this covers a client that answers without re-reading the session
+    // first, which would otherwise accumulate answers into a session that
+    // `/complete` then refuses. Inside the transaction that already holds the
+    // row, so it cannot race the save.
+    await client.query(`
+      update public.cc_sessions
+      set abandoned = false,
+          abandon_task_id = null
+      where id = $1::uuid
+        and abandoned = true
+    `, [sessionId]);
 
     const taskResult = await client.query<{ id: string }>(`
       select id
@@ -1463,6 +1518,12 @@ router.post("/sessions/:sessionId/complete", async (req: Request, res: Response)
  *   resolve, the session is still marked abandoned and only the task is left
  *   null. Rejecting the whole call over a stale task id would throw away the
  *   fact we care most about.
+ *
+ * The flag it sets is PROVISIONAL. The signals behind it — the page hiding,
+ * the runner unmounting — are also what a reload and a backgrounded tab look
+ * like, so `reactivateIfAbandoned` clears it the moment the member comes back.
+ * Read that function before changing this one: on its own, this endpoint would
+ * doom any check-in the member reloaded.
  */
 router.post("/sessions/:sessionId/abandon", async (req: Request, res: Response) => {
   const userId = requireMemberId(req, res);
