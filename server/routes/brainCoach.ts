@@ -1,5 +1,8 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
+import { requireActiveProfileId } from "../lib/profileAccess.js";
+import { memberCoachFacts } from "../lib/brainCoach/studioFacts.js";
+import { askStudioCoach, developmentCoachEnabled, openStudioVoice, matchesVoiceBinding, voiceBinding } from "../lib/brainCoach/studioClient.js";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
@@ -215,6 +218,41 @@ router.post("/sessions/:id/abandon", async (req: Request, res: Response) => {
     return res.json({ session: serializeSession(abandoned) });
   } catch (error) {
     return fail(res, error);
+  }
+});
+
+router.get("/studio-coach/status", async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const accountId = profileIdOf(req);
+  if (!developmentCoachEnabled(process.env, accountId)) return res.json({ enabled: false });
+  try {
+    const profileId = await requireActiveProfileId(accountId,res);
+    if (profileId) return res.json({ enabled: true, profileId });
+  } catch {
+    return res.status(503).json({ error: "Brain Coach is temporarily unavailable" });
+  }
+});
+
+router.post("/studio-coach", async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const accountId = profileIdOf(req);
+  if (!developmentCoachEnabled(process.env, accountId)) return res.sendStatus(404);
+  const {intent, output} = req.body ?? {};
+  const voice = intent==="voice" && typeof req.body?.sdp==="string" && req.body.sdp.length<=30000 && req.body.sdp.startsWith("v=0");
+  if (Object.keys(req.body ?? {}).length !== (output==='facts' ? 3 : 2) || (!voice && (!["programme","result"].includes(intent) || !["audio","text","facts"].includes(output))))
+    return res.status(400).json({error:"Invalid coach lookup"});
+  try {
+    const profileId = await requireActiveProfileId(accountId,res);
+    if (!profileId) return;
+    const key=process.env.BC_STUDIO_PRODUCT_TOKEN!;
+    const runtimeIdentity=req.get("x-vercel-oidc-token");
+    if (voice) return res.json({...await openStudioVoice(process.env,req.body.sdp,runtimeIdentity),binding:voiceBinding(key,accountId,profileId)});
+    if (output==="facts" && !matchesVoiceBinding(req.body.binding,key,accountId,profileId)) return res.sendStatus(403);
+    const facts = await memberCoachFacts(pool,profileId,intent);
+    if (output==="facts") return res.json(facts);
+    return res.json(await askStudioCoach(process.env,intent,facts,output,runtimeIdentity));
+  } catch {
+    return res.status(503).json({error:"Brain Coach is temporarily unavailable"});
   }
 });
 
