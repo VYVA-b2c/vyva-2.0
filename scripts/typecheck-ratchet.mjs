@@ -29,7 +29,7 @@
  *   npm run typecheck -- --summary show the worst files
  */
 
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const PROJECTS = ["tsconfig.app.json", "tsconfig.server.json"];
@@ -39,22 +39,76 @@ const BASELINE = "typecheck-baseline.json";
 /** `path/to/file.ts(12,34): error TS2322: …` */
 const LINE = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
 
-function run(project) {
-  try {
-    execFileSync("npx", ["tsc", "--noEmit", "-p", project, "--pretty", "false"], {
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return "";
-  } catch (error) {
-    // tsc exits non-zero when it reports errors; that is the normal path here.
-    const out = `${error.stdout ?? ""}${error.stderr ?? ""}`;
-    if (!out.trim()) {
-      throw new Error(`tsc failed for ${project} with no output:\n${error.message}`);
-    }
-    return out;
+/** Crashes that say nothing in tsc's diagnostic format. */
+const FATAL = /FATAL ERROR|JavaScript heap out of memory|Killed|Segmentation fault|Aborted|Cannot find module 'typescript'/i;
+
+/**
+ * Decides whether a compiler run can be believed.
+ *
+ * This exists because the first version could not. It caught every non-zero
+ * exit and treated the output as an ordinary result, so a compiler that died
+ * without printing diagnostics — Node exhausting its heap on a 2,000-error
+ * project is the realistic case — contributed zero errors. The ratchet then
+ * exited 0 AND reported every file as improved, which would have invited an
+ * `--update` that zeroed the whole baseline. A check written to end silent
+ * no-ops had one inside it.
+ *
+ * The rule: a non-zero exit has to be ACCOUNTED FOR by diagnostics. tsc exits
+ * 1 when it reports errors and 2 on some fatal configuration problems, and in
+ * both cases it prints them in the format `LINE` matches. An exit with nothing
+ * parsed is a crash, whatever the number, and so is any terminating signal.
+ *
+ * Pure, so the tests can drive every branch without a five-minute compile.
+ */
+export function classifyRun({ project, status, signal, output, diagnostics }) {
+  if (signal) {
+    return { ok: false, reason: `killed by ${signal}` };
   }
+  if (FATAL.test(output)) {
+    return { ok: false, reason: "the compiler reported a fatal error" };
+  }
+  if (status === 0) {
+    return { ok: true };
+  }
+  if (status === null || status === undefined) {
+    return { ok: false, reason: "the compiler did not report an exit status" };
+  }
+  if (diagnostics === 0) {
+    return {
+      ok: false,
+      reason: `exited ${status} without printing a single TypeScript diagnostic, so its errors cannot be counted`,
+    };
+  }
+  if (status > 2) {
+    return { ok: false, reason: `exited ${status}, which tsc does not use for ordinary diagnostics` };
+  }
+  return { ok: true };
+}
+
+function run(project) {
+  const result = spawnSync("npx", ["tsc", "--noEmit", "-p", project, "--pretty", "false"], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  if (result.error) {
+    throw new Error(`typecheck: could not run the compiler for ${project}: ${result.error.message}`);
+  }
+
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  // Counted here, before the output is trusted, because the decision below
+  // turns on whether the exit status is explained by diagnostics.
+  const diagnostics = output.split("\n").filter((line) => LINE.test(line.trim())).length;
+
+  const verdict = classifyRun({ project, status: result.status, signal: result.signal, output, diagnostics });
+  if (!verdict.ok) {
+    throw new Error(
+      `typecheck: the compiler run for ${project} cannot be trusted — ${verdict.reason}.\n\n` +
+      `Refusing to report a count that would be wrong. Last output:\n${output.slice(-2000) || "(none)"}`,
+    );
+  }
+  return output;
 }
 
 /**
@@ -194,5 +248,13 @@ function main() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  process.exit(main());
+  try {
+    process.exit(main());
+  } catch (error) {
+    // Exit 2, not 1: 1 means "you added type errors", 2 means "the check
+    // itself could not run". Conflating them is how a broken check gets read
+    // as a passing one.
+    console.error(`\n${error.message}\n`);
+    process.exit(2);
+  }
 }

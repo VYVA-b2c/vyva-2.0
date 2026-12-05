@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error - plain .mjs script, no declaration file
-import { compare, parseTscOutput } from "./typecheck-ratchet.mjs";
+import { classifyRun, compare, parseTscOutput } from "./typecheck-ratchet.mjs";
 
 type Counts = Map<string, number>;
 const parse = (outputs: string[]) =>
@@ -97,5 +97,58 @@ describe("compare", () => {
     );
     expect(regressions).toEqual([{ file: "server/a.ts", was: 2, now: 3 }]);
     expect(improvements).toEqual([{ file: "server/b.ts", was: 1, now: 0 }]);
+  });
+});
+
+describe("classifyRun — the compiler has to be believable", () => {
+  const judge = (over: Partial<{ status: number | null; signal: string | null; output: string; diagnostics: number }>) =>
+    classifyRun({ project: "tsconfig.app.json", status: 1, signal: null, output: "", diagnostics: 10, ...over }) as
+      { ok: boolean; reason?: string };
+
+  it("accepts a clean run", () => {
+    expect(judge({ status: 0, diagnostics: 0 }).ok).toBe(true);
+  });
+
+  it("accepts the ordinary case: errors reported, exit 1", () => {
+    expect(judge({ status: 1, diagnostics: 2108 }).ok).toBe(true);
+  });
+
+  it("rejects a heap crash that printed no diagnostics", () => {
+    // The bug Codex found. The first version caught this, found no
+    // diagnostics, counted zero errors for the project, exited 0, and
+    // reported every file as improved - which would have invited an --update
+    // that zeroed the whole baseline.
+    const verdict = judge({
+      status: 134,
+      diagnostics: 0,
+      output: "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toContain("fatal");
+  });
+
+  it("rejects a non-zero exit with nothing parsed, whatever the number", () => {
+    const verdict = judge({ status: 1, diagnostics: 0, output: "something went sideways" });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toContain("without printing a single TypeScript diagnostic");
+  });
+
+  it("rejects a terminating signal even when diagnostics were printed", () => {
+    // Partial output then death: the count would be short by an unknown
+    // amount, which is worse than no count.
+    expect(judge({ status: null, signal: "SIGKILL", diagnostics: 500 }).ok).toBe(false);
+  });
+
+  it("rejects an exit status tsc does not use for diagnostics", () => {
+    expect(judge({ status: 7, diagnostics: 3 }).ok).toBe(false);
+  });
+
+  it("rejects a missing exit status", () => {
+    expect(judge({ status: null, signal: null, diagnostics: 3 }).ok).toBe(false);
+  });
+
+  it("rejects a missing typescript install, which otherwise looks like zero errors", () => {
+    const verdict = judge({ status: 1, diagnostics: 0, output: "Cannot find module 'typescript'" });
+    expect(verdict.ok).toBe(false);
   });
 });
