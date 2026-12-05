@@ -19,17 +19,17 @@ export function developmentCoachEnabled(env: NodeJS.ProcessEnv, scope: string) {
 
 async function callStudio(env: NodeJS.ProcessEnv, body: object) {
   const headers: Record<string,string> = {
-    Authorization: 'Bearer ' + env.BC_STUDIO_PRODUCT_TOKEN, 'Content-Type': 'application/json', 'X-Vyva-Product': 'b2c',
+    Authorization: 'Bearer ' + env.BC_STUDIO_PRODUCT_TOKEN, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Vyva-Product': 'b2c',
   };
   if (env.VERCEL_OIDC_TOKEN) headers['x-vercel-trusted-oidc-idp-token'] = env.VERCEL_OIDC_TOKEN;
   const response = await fetch(studioOrigin + '/api/vyva-product-coach', {
-    method:'POST', headers, body:JSON.stringify(body), cache:'no-store', redirect:'error', signal:AbortSignal.timeout(45000),
+    method:'POST', headers, body:JSON.stringify(body), redirect:'error', signal:AbortSignal.timeout(45000),
   });
   if (!response.ok) throw new Error('Shared Brain Coach unavailable');
-  const reply = await response.json();
-  if (reply.agent !== 'vyva-brain-coach')
+  const data: unknown = await response.json();
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !('agent' in data) || data.agent !== 'vyva-brain-coach')
     throw new Error('Shared Brain Coach returned an incomplete reply');
-  return reply;
+  return data as Record<string, unknown>;
 }
 
 export async function askStudioCoach(env: NodeJS.ProcessEnv, intent: StudioIntent, facts: CoachFacts, output: StudioOutput) {
