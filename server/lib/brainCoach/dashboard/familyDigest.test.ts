@@ -24,7 +24,7 @@ describe("buildDigest", () => {
 });
 
 describe("renderDigest", () => {
-  const base = { weekStart: "2026-11-30", weekEnd: "2026-12-06", daysPracticed: 5, prevDaysPracticed: 3, sessions: 6, minutes: 28, prevSessions: 3, voiceSessions: 6, hasAny: true, hadPrev: true, direction: "up" as const, topArea: null };
+  const base = { weekStart: "2026-11-30", weekEnd: "2026-12-06", daysPracticed: 5, prevDaysPracticed: 3, sessions: 6, minutes: 28, prevSessions: 3, dayFlags: [true,true,false,true,true,false,true], voiceSessions: 6, hasAny: true, hadPrev: true, direction: "up" as const, topArea: null };
   const forbidden = /\b(test|score|correct|wrong|assessment|performance|failed|normal|abnormal|pass|fail|risk)\b/i;
   for (const lang of ["es", "en", "fr", "de", "pt"] as const) {
     it(`renders ${lang} with disclaimer, unsubscribe, link, and no forbidden words`, () => {
