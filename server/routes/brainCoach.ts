@@ -1,3 +1,7 @@
+import { getActiveProfileContext } from "../lib/profileAccess.js";
+import { isBrainCoachSelfAccess } from "../lib/brainCoachCaregiverAccess.js";
+import { memberCoachFacts } from "../lib/brainCoach/studioFacts.js";
+import { askStudioCoach, openStudioVoice, matchesVoiceBinding, productionCoachEnabled, voiceBinding } from "../lib/brainCoach/studioClient.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { pool } from "../db.js";
@@ -215,6 +219,52 @@ router.post("/sessions/:id/abandon", async (req: Request, res: Response) => {
     return res.json({ session: serializeSession(abandoned) });
   } catch (error) {
     return fail(res, error);
+  }
+});
+
+async function selectedMember(accountId: string) {
+  const member = await getActiveProfileContext(accountId);
+  if (!member.profileId || member.needsProfileSetup || member.needsProfileSelection) return null;
+  const self = isBrainCoachSelfAccess({
+    actorUserId: accountId, targetUserId: member.profileId,
+    activeProfileId: member.profileId, activeProfileRole: member.role,
+  });
+  return self ? member.profileId : null;
+}
+
+router.get("/studio-coach/status", async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  if (!productionCoachEnabled(process.env)) return res.json({ enabled: false });
+  try {
+    const profileId = await selectedMember(profileIdOf(req));
+    return res.json(profileId ? { enabled: true, profileId } : { enabled: false });
+  } catch {
+    return res.sendStatus(503);
+  }
+});
+
+router.post("/studio-coach", async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  if (!productionCoachEnabled(process.env)) return res.sendStatus(404);
+  const input = req.body;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return res.sendStatus(400);
+  const { intent, output, sdp, binding } = input;
+  const voice = intent === "voice" && typeof sdp === "string" && sdp.length <= 30000 && sdp.startsWith("v=0");
+  if (!voice && (!["result", "programme"].includes(intent) || !["audio", "text", "facts"].includes(output))) return res.sendStatus(400);
+  const keys = voice ? ["intent", "profileId", "sdp"] : ["intent", "profileId", "output", ...(output === "facts" ? ["binding"] : [])];
+  if (Object.keys(input).some(key => !keys.includes(key))) return res.sendStatus(400);
+  try {
+    const accountId = profileIdOf(req);
+    const profileId = await selectedMember(accountId);
+    if (!profileId || input.profileId !== profileId) return res.sendStatus(403);
+    const key = process.env.VYVA_BRAIN_COACH_PRODUCT_TOKEN!;
+    if (voice) return res.json({ ...await openStudioVoice(process.env, sdp), binding: voiceBinding(key, accountId, profileId) });
+    if (output === "facts" && !matchesVoiceBinding(binding, key, accountId, profileId)) return res.sendStatus(403);
+    const facts = await memberCoachFacts(pool, profileId, intent);
+    if (output === "facts") return res.json(facts);
+    return res.json(await askStudioCoach(process.env, intent, facts, output));
+  } catch {
+    return res.status(503).json({ error: "Brain Coach is temporarily unavailable" });
   }
 });
 
