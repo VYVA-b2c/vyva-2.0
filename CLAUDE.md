@@ -232,8 +232,9 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0124`
-  (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed).
+  `0105` (scoring_config alignment). Series currently ends at `0125`
+  (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
+  `0125` voice item identity).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
