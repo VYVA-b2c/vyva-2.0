@@ -10301,7 +10301,7 @@ export default function MarketingAdminPage() {
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2 xl:justify-end">
-                                  {item.channel === "whatsapp" && item.metadata?.draftKind === "website_first_welcome" && (
+                                  {item.channel === "whatsapp" && ["website_first_welcome", "whatsapp_reply_followup"].includes(String(item.metadata?.draftKind)) && (
                                     <MarketingWhatsappReview draftId={item.id} />
                                   )}
                                   <button

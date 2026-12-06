@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { apiFetch } from "@/lib/queryClient";
 
-type Review = { recipient: string; name: string; sender: string; senderName: string; templateName: string; language: string; message: string; reviewHash: string };
+type Review = { recipient: string; name: string; sender: string; senderName: string; templateName: string; language: string; message: string; reviewHash: string; sendReady: boolean; blockers: string[] };
 export default function MarketingWhatsappReview({ draftId }: { draftId: string }) {
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
@@ -22,7 +22,7 @@ export default function MarketingWhatsappReview({ draftId }: { draftId: string }
     finally { setBusy(false); }
   }
   async function send() {
-    if (!review || !confirmed || evidence.trim().length < 10 || busy || accepted) return;
+    if (!review?.sendReady || !confirmed || evidence.trim().length < 10 || busy || accepted) return;
     setBusy(true); setError("");
     try {
       const response = await apiFetch(`/api/admin/marketing/content/${draftId}/whatsapp-send`, { method: "POST", body: JSON.stringify({ reviewHash: review.reviewHash, confirmSend: true, consentEvidence: evidence }) });
@@ -40,9 +40,10 @@ export default function MarketingWhatsappReview({ draftId }: { draftId: string }
         <p className="my-2 text-sm">This opens a review only. Sending requires the separate confirmation below.</p>
         {busy && <p role="status">Checking…</p>}
         {error && <p role="alert" className="my-3 text-red-700">{error}</p>}
-        {review && <><dl className="my-4 text-sm"><dt>From</dt><dd>{review.senderName} · {review.sender}</dd><dt>To</dt><dd>{review.name} · {review.recipient}</dd><dt>Approved Meta template</dt><dd>{review.templateName} · {review.language}</dd></dl>
+        {review && <><dl className="my-4 text-sm"><dt>From</dt><dd>{review.senderName} · {review.sender}</dd><dt>To</dt><dd>{review.name} · {review.recipient}</dd><dt>{review.sendReady ? "Approved Meta template" : "Source template"}</dt><dd>{review.templateName} · {review.language}</dd></dl>
           <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 font-sans text-sm">{review.message}</pre>
-          {!accepted && <><label className="mt-4 block text-sm">Permission to contact this recipient: record the source and date.<textarea value={evidence} onChange={event => setEvidence(event.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
+          {!review.sendReady && <div role="status" className="my-4 rounded-xl bg-amber-50 p-4 text-sm"><p className="font-bold">Available for review. Sending is blocked.</p><ul className="list-inside list-disc">{review.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul></div>}
+          {!accepted && review.sendReady && <><label className="mt-4 block text-sm">Permission to contact this recipient: record the source and date.<textarea value={evidence} onChange={event => setEvidence(event.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="my-4 flex gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I have checked the recipient, message and permission, and want to send this one WhatsApp message now.</label>
           <button type="button" disabled={busy || !confirmed || evidence.trim().length < 10} onClick={() => void send()} className="rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-40">Send this WhatsApp message now</button></>}
         </>}

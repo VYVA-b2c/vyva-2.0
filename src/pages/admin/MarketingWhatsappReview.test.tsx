@@ -6,7 +6,7 @@ vi.mock("@/lib/queryClient", () => ({ apiFetch: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe("WhatsApp manual review", () => {
   it("only sends after a separate click, permission evidence and checkbox", async () => {
-    vi.mocked(apiFetch).mockResolvedValueOnce({ ok: true, json: async () => ({ review: { recipient: "+41767015851", name: "Pierre", sender: "+34608471713", senderName: "CasaMia", templateName: "welcome_fr", language: "fr", message: "Bonjour Pierre", reviewHash: "hash" } }) } as Response).mockResolvedValueOnce({ ok: true, json: async () => ({ status: "accepted" }) } as Response);
+    vi.mocked(apiFetch).mockResolvedValueOnce({ ok: true, json: async () => ({ review: { recipient: "+41767015851", name: "Pierre", sender: "+34608471713", senderName: "CasaMia", templateName: "welcome_fr", language: "fr", message: "Bonjour Pierre", reviewHash: "hash", sendReady: true, blockers: [] } }) } as Response).mockResolvedValueOnce({ ok: true, json: async () => ({ status: "accepted" }) } as Response);
     render(<MarketingWhatsappReview draftId="draft" />);
     fireEvent.click(screen.getByText("Review WhatsApp"));
     await screen.findByText("Bonjour Pierre");
@@ -22,6 +22,16 @@ describe("WhatsApp manual review", () => {
     expect(vi.mocked(apiFetch).mock.calls[1][1]?.method).toBe("POST");
     await screen.findByText(/Meta accepted this message/);
     expect(screen.queryByText("Send this WhatsApp message now")).not.toBeInTheDocument();
+  });
+  it("shows the saved follow-up while Meta is disconnected, without sending controls", async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ ok: true, json: async () => ({ review: { recipient: "+41767015851", name: "Pierre", sender: "+34608471713", senderName: "VYVA WhatsApp", templateName: "web_visit_module_vitals_b2c_fr", language: "fr", message: "Bonjour Pierre, voici le suivi", reviewHash: "hash", sendReady: false, blockers: ["Meta WhatsApp API access is not connected yet."] } }) } as Response);
+    render(<MarketingWhatsappReview draftId="followup" />);
+    fireEvent.click(screen.getByText("Review WhatsApp"));
+    await screen.findByText("Bonjour Pierre, voici le suivi");
+    expect(screen.getByText("Meta WhatsApp API access is not connected yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Send this WhatsApp message now")).not.toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
   });
   it("shows connection errors without a send button", async () => {
     vi.mocked(apiFetch).mockResolvedValue({ ok: false, json: async () => ({ error: "WhatsApp API access is not connected." }) } as Response);

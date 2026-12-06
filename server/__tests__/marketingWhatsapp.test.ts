@@ -30,9 +30,9 @@ let templateBody: string;
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   state.tableName = getTableName; state.reads = 0; state.insert.mockClear(); state.update.mockClear();
-  state.asset = { id: "draft", channel: "whatsapp", status: "draft", body: "Bonjour Pierre", metadata: { draftKind: "website_first_welcome", contactId: "contact", sourceTemplateId: "base" } };
-  state.base = { body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1135360339384854", phoneNumberId: "1471614236036859", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
-  state.contact = { id: "contact", full_name: "Pierre Martin", phone_number: "+41 76 701 58 51", consent_status: "unknown" };
+  state.asset = { id: "draft", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour Pierre", metadata: { draftKind: "website_first_welcome", contactId: "contact", sourceTemplateId: "base" } };
+  state.base = { title: "web_visit_first_welcome_b2c_fr", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1135360339384854", phoneNumberId: "1471614236036859", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
+  state.contact = { id: "contact", source: "website_leads", full_name: "Pierre Martin", phone_number: "+41 76 701 58 51", consent_status: "unknown" };
   templateStatus = "APPROVED"; templateBody = "Bonjour {{1}}";
   vi.stubEnv("META_WHATSAPP_ACCESS_TOKEN", "test-token");
   fetchMock = vi.fn(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.test" }] } : url.includes("/message_templates") ? { data: [{ id: "1234", name: "welcome", language: "fr", status: templateStatus, components: [{ type: "BODY", text: templateBody }] }] } : { display_phone_number: "+34 608 47 17 13", verified_name: "CasaMia" } }));
@@ -42,20 +42,21 @@ const postCount = () => fetchMock.mock.calls.filter((call: any[]) => call[1]?.me
 describe("manual Meta WhatsApp review", () => {
   it("reviews without sending, queueing or changing the draft", async () => {
     const response = await request(app).get("/draft/whatsapp-review");
-    expect(response.status).toBe(200); expect(response.body.review.recipient).toBe("+41767015851");
+    expect(response.status).toBe(200); expect(response.body.review.sendReady).toBe(true); expect(response.body.review.recipient).toBe("+41767015851");
     expect(postCount()).toBe(0); expect(state.insert).not.toHaveBeenCalled(); expect(state.update).not.toHaveBeenCalled();
   });
   it("blocks missing credentials without contacting Meta", async () => {
     vi.stubEnv("META_WHATSAPP_ACCESS_TOKEN", "");
-    expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409);
+    const response = await request(app).get("/draft/whatsapp-review");
+    expect(response.status).toBe(200); expect(response.body.review.sendReady).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it.each(["PENDING", "PAUSED", "REJECTED"])("blocks %s templates", async status => {
-    templateStatus = status; expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409); expect(postCount()).toBe(0);
+    templateStatus = status; const response = await request(app).get("/draft/whatsapp-review"); expect(response.body.review.sendReady).toBe(false); expect(postCount()).toBe(0);
   });
   it("blocks copy changes and opt outs", async () => {
     templateBody = "Different {{1}}";
-    expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409);
+    expect((await request(app).get("/draft/whatsapp-review")).body.review.sendReady).toBe(false);
     state.contact.consent_status = "opted_out";
     expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409); expect(postCount()).toBe(0);
   });
@@ -81,6 +82,42 @@ describe("manual Meta WhatsApp review", () => {
     const payload = { reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Contact permission verified by admin" };
     expect((await request(app).post("/draft/whatsapp-send").send(payload)).status).toBe(409);
     expect((await request(app).post("/draft/whatsapp-send").send(payload)).status).toBe(409); expect(postCount()).toBe(1);
+  });
+  it.each(["fr", "en", "es", "de", "pt"])("reviews a personalised %s follow-up without sending", async language => {
+    state.asset.metadata.draftKind = "whatsapp_reply_followup";
+    state.asset.language = language; state.base.language = language;
+    state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" };
+    // No Meta mapping yet: show the saved copy, never offer sending.
+    state.base.metadata = {};
+    const response = await request(app).get("/draft/whatsapp-review");
+    expect(response.status).toBe(200); expect(response.body.review.message).toBe("Bonjour Pierre");
+    expect(response.body.review.sendReady).toBe(false); expect(response.body.review.language).toBe(language);
+    expect(fetchMock).not.toHaveBeenCalled(); expect(state.insert).not.toHaveBeenCalled();
+  });
+  it("supports an approved mapped follow-up with the same manual confirmation", async () => {
+    state.asset.metadata.draftKind = "whatsapp_reply_followup";
+    state.base.design_json = { templateGroup: "web_visit_response_followup_b2c" };
+    const preview = await request(app).get("/draft/whatsapp-review");
+    expect(preview.body.review.sendReady).toBe(true); expect(postCount()).toBe(0);
+    const response = await request(app).post("/draft/whatsapp-send").send({ reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Permission verified by admin" });
+    expect(response.status).toBe(200); expect(postCount()).toBe(1);
+  });
+  it("cannot send an unlinked follow-up even with a valid local review hash", async () => {
+    state.asset.metadata.draftKind = "whatsapp_reply_followup";
+    state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" };
+    state.base.metadata = {};
+    const preview = await request(app).get("/draft/whatsapp-review");
+    const response = await request(app).post("/draft/whatsapp-send").send({ reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Permission verified by admin" });
+    expect(response.status).toBe(409); expect(postCount()).toBe(0); expect(state.insert).not.toHaveBeenCalled();
+  });
+  it("rejects reusable templates, review items and mismatched languages", async () => {
+    state.asset.metadata.draftKind = "base_template";
+    expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409);
+    state.asset.metadata.draftKind = "website_first_welcome"; state.asset.status = "review";
+    expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409);
+    state.asset.status = "draft"; state.asset.language = "es";
+    expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409);
+    expect(postCount()).toBe(0);
   });
   it("validates international numbers and parameter content", () => {
     expect(normalizePhone("0771234567")).toBeNull();
