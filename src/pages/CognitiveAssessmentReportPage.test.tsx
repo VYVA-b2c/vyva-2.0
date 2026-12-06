@@ -434,13 +434,95 @@ describe("CognitiveAssessmentReportPage", () => {
   it("shows completed baseline guidance after all assessment steps are saved", () => {
     renderReport(completeReport, completeHistoryResponse);
 
-    expect(screen.getByText("Complete baseline")).toBeInTheDocument();
-    expect(screen.getByText("Baseline ready for future comparison")).toBeInTheDocument();
+    // Complete coverage of one check-in is not a baseline, so neither string
+    // claims one. The fixture has two earlier checks, so a comparison can be
+    // offered and is counted rather than asserted.
+    expect(screen.getByText("Complete snapshot")).toBeInTheDocument();
+    expect(screen.getByText("All areas covered - comparable with 2 earlier checks")).toBeInTheDocument();
     expect(screen.getByText("A clear starting map")).toBeInTheDocument();
     expect(screen.getByText("Ready for one small practice and future comparison.")).toBeInTheDocument();
     expect(screen.getByText("The report is ready for future comparison after the next check.")).toBeInTheDocument();
     expect(screen.getAllByText("Repeat later").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Finish Orientation/i)).not.toBeInTheDocument();
+  });
+
+  it("promises no comparison on a first complete check-in", () => {
+    // The regression: a member finishing all twelve areas for the very first
+    // time was told "Baseline ready for future comparison" on a report with
+    // nothing to compare against. Complete coverage of one check-in is
+    // complete coverage, and saying otherwise is a claim the data cannot
+    // support.
+    const firstCheckOnly: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      history: completeHistoryResponse.history.filter((item) => item.sessionId === completeReport.sessionId),
+    };
+
+    renderReport(completeReport, firstCheckOnly);
+
+    // Both coverage tiles and the snapshot line say it, so count rather than
+    // assume one.
+    expect(screen.getAllByText("All areas covered").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/comparable with/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/baseline ready/i)).not.toBeInTheDocument();
+  });
+
+  it("counts only checks finished before the report being viewed", () => {
+    // A saved report opened from History gets the unfiltered latest history,
+    // so checks completed AFTER it are in the list. Counting them as earlier
+    // ones would have the report claim a comparison that did not exist when
+    // it was made.
+    const savedReport = { ...completeReport, completedAt: "2026-06-01T09:18:00.000Z" };
+    const laterChecksExist: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      history: [
+        {
+          sessionId: savedReport.sessionId,
+          completedAt: savedReport.completedAt,
+          language: "en",
+          inputMode: "wizard",
+          tasksCompleted: 12,
+          totalTasks: 12,
+          overview: "12 of 12 assessment steps saved.",
+        },
+        // Both of these come after the report on screen.
+        ...completeHistoryResponse.history
+          .filter((item) => item.sessionId !== completeReport.sessionId)
+          .map((item) => ({ ...item, completedAt: "2026-08-01T10:12:00.000Z" })),
+      ],
+    };
+
+    renderReport(savedReport, laterChecksExist);
+
+    expect(screen.getAllByText("All areas covered").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/comparable with/i)).not.toBeInTheDocument();
+  });
+
+  it("shows a tracked range without a direction when the band carries no verdict", () => {
+    // `context` is the state where a range exists but is too short to read a
+    // deviation from. It must render the range and no verdict — borrowing
+    // "Above usual" or "Below usual" here is the bug this status exists to
+    // prevent.
+    const tracking: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      baselineBands: [
+        {
+          domainId: "memory",
+          label: "Memory",
+          status: "context",
+          valueLabel: "18 words",
+          rangeLabel: "10-12",
+          detail: "Range across 8 earlier checks. Reading a change needs more checks.",
+          sampleSize: 9,
+        },
+      ],
+    };
+
+    renderReport(completeReport, tracking);
+
+    expect(screen.getByText("Tracking")).toBeInTheDocument();
+    expect(screen.getByText(/range 10-12/)).toBeInTheDocument();
+    expect(screen.queryByText("Above usual")).not.toBeInTheDocument();
+    expect(screen.queryByText("Below usual")).not.toBeInTheDocument();
   });
 
   it("opens the recommended Brain Coach practice from the result", () => {
