@@ -201,10 +201,26 @@ with their levels already decided. Don't reinstate a second story-recall format
 without a reason — it would need a second rendering path in the component and
 a second engine contract fixture, permanently.
 
-**2,550 rows are now safe to retire**: versions `2026-12-03.1`, `2026-12-04.1`,
-`2026-12-04.2`, `2026-12-04.3` and `2026-12-04.5-uk-story` all hold zero
-servable rows. Everything servable lives in `2026-12-04.4` (1,220) and
-`2026-12-04.6-uk-editorial` (405).
+**Do not delete the redundant rows.** Versions `2026-12-03.1`,
+`2026-12-04.1`, `2026-12-04.2`, `2026-12-04.3` and `2026-12-04.5-uk-story`
+hold zero servable rows between them, and an earlier reading of this file
+called those 2,550 rows safe to retire. They are not:
+
+- **11,287 of the 20,906 `voice_practice_scoring_cases` — 54% — reference
+  them**, through an `ON DELETE NO ACTION` foreign key. The delete fails
+  outright, and forcing it would destroy over half the scorer regression
+  corpus, which is the only evidence the five scorers agree with their
+  expected outputs.
+- **125 story texts exist in `2026-12-04.2` and nowhere else.** They are the
+  retired `distinct_details` stories, which is exactly the content that would
+  be re-cut onto `role_responses` if that is ever wanted.
+
+Nothing needs cleaning up. The duplication was never the problem — the
+problem was having no way to tell which rows were current, and
+`voice_practice_current` fixed that. Everything servable lives in
+`2026-12-04.4` (1,220) and `2026-12-04.6-uk-editorial` (405); the rest is load
+history that earns its place by anchoring the scorer corpus. Judge the library
+by `voice_practice_current`, not by `count(*)`.
 
 **Nothing here is reviewed.** All 4,455 rows sit at
 `review_status = 'editorial_prototype'`, and all 1,160 riddles carry
