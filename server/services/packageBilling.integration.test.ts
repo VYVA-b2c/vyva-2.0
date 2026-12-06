@@ -117,6 +117,37 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
     await expect(createPackageCheckout("account-a","profile-a","essential",provider)).rejects.toThrow("price mismatch");
     expect(provider.checkout.sessions.create).not.toHaveBeenCalled();
   });
+  it("switches package only after expiring the same account's unpaid checkout",async()=>{
+    session.status="open";session.payment_status="unpaid";session.subscription=null;
+    provider.checkout.sessions.expire=vi.fn(async()=>({...session,status:"expired"}));
+    provider.checkout.sessions.create.mockImplementation(async(params:any)=>({...session,id:"cs_live_replacement_fixture",client_reference_id:params.client_reference_id}));
+    await createPackageCheckout("account-a","profile-a","essential",provider);
+    expect(provider.checkout.sessions.expire).toHaveBeenCalledWith(session.id);
+    expect(provider.checkout.sessions.create.mock.calls[0][0].line_items).toEqual([{price:PACKAGE_PLANS.essential.priceId,quantity:1}]);
+    const records=(await pool.query("select account_id,profile_id,plan_id,status from vyva_package_checkouts order by created_at")).rows;
+    expect(records).toContainEqual({account_id:"account-a",profile_id:"profile-a",plan_id:"plus",status:"expired"});
+    expect(records).toContainEqual({account_id:"account-a",profile_id:"profile-a",plan_id:"essential",status:"pending"});
+    expect(await packageAllowance("profile-a")).toBeNull();
+  });
+  it("reuses the same unpaid package without expiring or duplicating it",async()=>{
+    session.status="open";session.payment_status="unpaid";session.subscription=null;
+    provider.checkout.sessions.expire=vi.fn();
+    expect(await createPackageCheckout("account-a","profile-a","plus",provider)).toBe(session.url);
+    expect(provider.checkout.sessions.expire).not.toHaveBeenCalled();expect(provider.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+  it("never closes another account's checkout or a completed checkout",async()=>{
+    provider.checkout.sessions.expire=vi.fn();
+    await expect(createPackageCheckout("account-b","profile-a","essential",provider)).rejects.toThrow("already open");
+    await expect(createPackageCheckout("account-a","profile-a","essential",provider)).rejects.toThrow("being processed");
+    expect(provider.checkout.sessions.expire).not.toHaveBeenCalled();expect(provider.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+  it("does not create another checkout when expiration fails or races with payment",async()=>{
+    session.status="open";session.payment_status="unpaid";session.subscription=null;
+    provider.checkout.sessions.expire=vi.fn(async()=>{throw new Error("Session already completed");});
+    await expect(createPackageCheckout("account-a","profile-a","premium",provider)).rejects.toThrow("already completed");
+    expect(provider.checkout.sessions.create).not.toHaveBeenCalled();
+    expect((await pool.query("select status from vyva_package_checkouts")).rows).toEqual([{status:"pending"}]);
+  });
   it("reuses an existing billing customer rather than linking a second one",async()=>{
     await pool.query("delete from vyva_package_checkouts");await pool.query("update profiles set stripe_customer_id='cus_existing' where id='profile-a'");
     await createPackageCheckout("account-a","profile-a","plus",provider);
