@@ -1,5 +1,36 @@
 # Codex brief: wire the dashboard, family page, digest and scoring to the whole Brain Coach module
 
+> Amended 6 Dec 2026 by the "one store, mapped categories" decision below. Read the Decision section first.
+
+## Decision (6 Dec 2026)
+**One system of record: the B2C engine (`bc_*`) for both touch and voice.** B2B's voice content and categories are brought
+into it as content and a category mapping. There is no live cross-database link. B2B (`B2B-Vyva/OS-final`, project
+`pefiqjlsfvihxesjptay`) keeps its own staff-run tables untouched; do not write to that database or call its APIs.
+
+### Category mapping (B2B → dashboard area)
+| B2B category (`cognitive_activity_definitions` / practice categories) | B2C area |
+|---|---|
+| memory_recall (Memory) | memory |
+| attention (Focus & Attention) | focus |
+| language, word_fluency, word_jumble, learning (Language & Verbal Skills) | words |
+| simple_reasoning, riddle, trivia (Reasoning & Problem Solving) | thinking |
+| sequencing (Everyday Thinking) | thinking |
+| wellbeing_calming | calm |
+| orientation | unmapped (not implemented in B2B either; do not import) |
+
+Trivia and sequencing are judgement calls; keep the mapping in one table/constant so it can change in one place.
+
+### Added work for this decision
+- Register B2B's ten voice activity keys in `bc_activities` (inactive), with the mapped `area`. Existing voice stubs
+  (`word_order`, `target_count`, `spoken_riddles`, `number_sequence`, `remaining_items`, `opposites`) are reconciled with them, not duplicated.
+- Port B2B's prompt bank (`scripts/brain-coach/exercise-library.mjs` in OS-final: 156 variants per language, Touch and Audio)
+  into `bc_content_items` as `is_active = false`, with `language` and mode recorded. Read-only on the OS-final repo; keep original
+  authorship/provenance in item metadata. Activate only after human review.
+- Scoring: B2B answers are matched against `answer_key`; reuse the engine's scorers where one fits, otherwise add one. Unscored
+  items record completion only.
+- Do not import B2B session data, assignments or programme definitions.
+
+
 Repo `VYVA-b2c/vyva-2.0`, branch `feat/brain-coach-voice-dashboard-dev`. Single database. Additive migrations only.
 Ignore voice for this task. Do not touch the voice runner, `useVyvaVoice.ts` or voice routes.
 
