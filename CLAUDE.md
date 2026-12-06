@@ -124,6 +124,24 @@ Each is grounded in a published paradigm — Number Trails is Trail Making,
 Category Sort is Wisconsin Card Sorting, Face-Name Match comes from Harvard
 Aging Brain Study work on associative binding.
 
+**Two paths per game.** Each game still runs standalone on its own page, with
+its own state and its own per-game tables — the legacy path, unchanged. The
+engine path is additive: the engine picks the activity, level and content item
+per slot, and the component only renders what it is handed and reports what the
+member did.
+
+- Programs/runner: `src/games/shared/BrainCoachProgramRunner.tsx` — its
+  exported `WIRED` map is the registry of activities reachable through the
+  engine. Two are wired (`number_trails`, `face_name_match`); the rest open on
+  their own pages until they take the same two props.
+- Session hook: `src/games/shared/useEngineProgram.ts`. Every exit goes
+  through `leave()` — an unclosed session row stays open for good, because
+  `startSession` mints a new row rather than adopting an orphan.
+- Engine schema and seeds: migrations `0122`–`0124`.
+- Contract: `src/games/shared/engineContract.test.tsx` — see the hard rule
+  below. `remember_later` is deliberately unwired pending the time-target copy
+  decision; the reason is recorded in `WIRED` itself.
+
 ### 2. Cognitive Compass — the assessment
 
 A recurring check-in that **measures**. Nobody plays it for fun. 12 tasks,
@@ -149,6 +167,10 @@ these over older brief documents.
 
 ### Content inventory per language
 
+The numbers below describe **Production**. Development does not match them, and
+the gap is not cosmetic — see the next section before planning any work that
+needs to run the assessment.
+
 | Task | Items |
 |---|---|
 | Story recall | 120 |
@@ -166,6 +188,38 @@ Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
 (still active so the runner works). Export for review with
 `node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
 
+### Development has no story or similarities content — the assessment cannot run there
+
+Verified 6 Dec 2026 against `vyva-b2c-v2` by direct query. Development's
+`cc_item_bank` holds **35 rows in total**, not 935:
+
+| Task | Items in Development (every language) |
+|---|---|
+| `fluency_phonemic` | 3 per language, 15 total |
+| `fluency_semantic` | 4 per language, 20 total |
+| `story_recall_immediate` | **0** |
+| `story_recall_delayed` | **0** |
+| `similarities` | **0** |
+
+Readiness requires story recall ≥ 1 and similarities ≥ 4 per language, so
+**all five languages fail readiness** and no check-in can be started in
+Development. `cc_sessions`, `cc_task_responses` and the rotation forms confirm
+it: 20 active orientation forms, and zero sessions or responses ever recorded.
+
+Consequences for planning, which cost an hour to rediscover:
+
+- Any change to the runner, item selection or scoring is **unverifiable
+  end-to-end in Development** until story and similarities content exists
+  there. Unit tests against synthetic item lists still work.
+- Every row in the bank is `difficulty_tier = 1` and every `item_family_id` is
+  null, so a tier- or family-aware change has nothing to act on today and
+  cannot be shown to work.
+- The content pipeline rule still applies: anything AI-generated lands
+  `is_active = FALSE` and needs human review. Seeding this is a content
+  decision, not a coding task — do not bulk-activate to unblock a branch.
+
+Trust a direct query over this table and over any older brief.
+
 ### Key tables
 
 `cc_task_definitions` · `cc_item_bank` · `cc_rotation_forms` ·
@@ -178,7 +232,8 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0121` (CC user IDs).
+  `0105` (scoring_config alignment). Series currently ends at `0124`
+  (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -214,23 +269,88 @@ similarities match against the flawed example lists (unmatched answers held for
 review); no review queue reads `needs_review` yet; a PHQ-2 `threshold_met` flag
 is stored but nothing acts on it.
 
-**3. No abandonment write path.** `cc_sessions.abandon_task_id` exists and
-nothing writes to it. Cheap fix. Do it before real users arrive.
+**3. Content unreviewed and unpaired, and absent entirely in Development.**
+All Production rows active without review; `item_family_id` is always null so
+cross-language equivalence can't be checked. Development has no story or
+similarities items at all, so every language fails readiness — see the section
+above. Fix the content gap before the selection work below, because nothing
+there can be verified end to end until then.
 
-**4. Content unreviewed and unpaired.** All rows active without review;
-`item_family_id` is always null so cross-language equivalence can't be
-checked. Item selection ignores difficulty tier and prior exposure.
+Item selection also ignores difficulty tier and prior exposure, but these are
+two different problems and only one is a bug:
 
-**5. Premature trend display.** Confirmed: "above/below usual range" shows
-after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
-"Baseline ready" shows after one session.
+- **Prior exposure is a bug.** `stablePick` hashes `sessionId:taskId:language`
+  and takes it modulo the pool size, so an item a member saw last month can
+  come round again at the birthday rate. Controlling that is the whole reason
+  the item bank exists (locked decision 2). Fixing it requires pinning the
+  scoring path first: `scoreWithServedContent` re-derives the served item with
+  `buildServedTask` and only *flags* a mismatch, so once selection depends on
+  history, a re-derivation can score an answer against content the member
+  never saw. The served `item_bank_id` is already on the response row — score
+  from that, then make selection exposure-aware.
+- **Difficulty tier is a product decision, not a fix.** There is no per-member
+  tier anywhere in the schema, and `cc_item_bank.difficulty_tier` is 1 on every
+  row. Adapting difficulty to the member breaks cross-session comparability
+  outright; holding it constant is defensible but still picks a tier for each
+  member. Don't invent a ladder — this needs deciding first.
+
+**4. A saved report shows trends computed as of now, not as of that report.**
+`/reports/:sessionId` renders an older check-in, but
+`CognitiveAssessmentReportPage` always fetches
+`/api/cognitive-assessment/history`, which is the latest window. So
+`baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
+report are all computed from checks that happened **after** it, including ones
+that moved the range the report claims to sit in.
+
+Found by Codex review on #1342, which fixed the one instance that branch
+introduced (the "earlier checks" count) and left this, because it is
+pre-existing and wider. Fixing it properly means the trend payload taking an
+as-of session rather than always meaning now: `buildCognitiveAssessmentTrendPayload`
+already receives the sessions in chronological order, so the cut is available,
+but the route, the response type and the page's single history query all
+assume "latest". Not a copy fix.
+
+Until then, a saved report's bands are not what the member saw at the time.
 
 ### Resolved — do not re-investigate
+
+- **The premature trend display is fixed** (#1342). The band called a check
+  "above" or "below recent usual range" from three earlier checks using their
+  raw min–max. Under exchangeability a stable member lands outside the min–max
+  of n priors with probability exactly **2/(n+1)**, so at n = 3 the verdict was
+  wrong half the time — and `primaryPracticeKey` picks the first `below` band
+  as what to suggest the member practise, so the noise chose the advice.
+
+  Bands are now directional only from 19 earlier checks (2/20 = 10%); below
+  that they report `context`, which shows the range and no verdict. The band
+  window is separate from the display window and wider (24 vs 12), because the
+  route loaded 12 sessions and the payload sliced to 12, which would have left
+  the directional statuses unreachable. "Baseline ready", "Baseline ready for
+  future comparison" and "Complete baseline" all claimed a baseline from a
+  single check-in and now describe coverage instead.
+
+  `MIN_PRIORS_FOR_DIRECTION` in `server/lib/cognitiveAssessmentTrends.ts`
+  carries the arithmetic. Raising it is safe; lowering it needs a different
+  statistic, not a different constant.
 
 - **Migration 0062** is applied and verified. `interaction_logs_outcome_check`
   contains `REMINDER_QUEUED`, `REMINDER_SKIPPED`, `TEST_REMINDER_QUEUED`
   alongside the original five outcomes. Earlier audits reporting it missing
   were run from a shell with no database access.
+
+- **The abandonment write path exists** (#1333). `POST
+  /sessions/:sessionId/abandon` sets `abandoned` and `coalesce`s
+  `abandon_task_id`, never over a completed row;
+  `src/hooks/useAbandonCognitiveAssessment.ts` reports it on `pagehide` and on
+  unmount with `keepalive`. A reload also fires `pagehide` and
+  `sessionStorage` survives it, so `reactivateIfAbandoned` clears the flag
+  before the session read on load and again inside the `/responses`
+  transaction — otherwise a member who reloaded would be refused at
+  `/complete`, which filters `abandoned = false`. Covered by
+  `server/routes/cognitiveAssessmentAbandon.test.ts`, which asserts that
+  ordering. **Still unverified:** the SQL semantics against the database
+  itself. The route tests mock the pool, so they prove the statements issued,
+  not what Postgres does with them.
 
 ---
 
@@ -314,6 +434,27 @@ content reached the tree three times (#1256, #1326, #1329), so it is now
 enforced by `npm run check:content-exposure`, which CI runs before anything
 else. If it fires, move the content to private storage or to the `bc_editorial`
 schema in Development — do not widen its allowlist to get green.
+
+**The engine serves; the client renders.** On the engine path an activity
+renders the values the engine served, adds nothing the engine did not serve,
+touches no legacy per-game table, and puts no verdict in its trace — the
+server scores from the content item it served and discards anything the client
+sends. This bug has shipped six times in six disguises (#1319 ×4, #1322's
+study-duration override and its injected distractors, Remember Later's
+`matches_rule` gate), so it is enforced by
+`src/games/shared/engineContract.test.tsx`, which imports the runner's `WIRED`
+registry rather than copying it. **Wiring a new activity requires a contract
+fixture there, or the suite fails.** A fixture declares phases: assert in the
+phase where the served value is on screen, never after driving the round, and
+prove a new assertion catches something by making it fail before trusting it.
+
+**A guard is not verified until it has failed on purpose.** Three checks
+shipped in a row claiming coverage they did not have — the content gate could
+not read YAML or CSV (#1334), the typecheck ratchet failed open and reported
+every file improved when tsc crashed (#1335), and the contract test passed
+with the exact regression it was written for (#1336). All three were verified
+by running the check and seeing it green, which proves nothing. Before
+claiming a gate works, break the thing it guards and watch it go red.
 
 ---
 

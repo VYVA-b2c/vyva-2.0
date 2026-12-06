@@ -1651,7 +1651,12 @@ router.get("/history", async (req: Request, res: Response) => {
   }
 
   try {
-    const sessions = await loadCompletedSessions(userId, 12);
+    // 24, not 12: the baseline bands need a wider window than the chart draws
+    // before a deviation from a member's own range means anything. See
+    // BAND_WINDOW and MIN_PRIORS_FOR_DIRECTION in
+    // server/lib/cognitiveAssessmentTrends.ts — this limit is the ceiling on
+    // both, and at 12 the directional bands could never be reached at all.
+    const sessions = await loadCompletedSessions(userId, 24);
     const responsesBySession = await loadResponsesForSessions(sessions.map((session) => session.id));
     const trends = buildCognitiveAssessmentTrendPayload(sessions, responsesBySession, ASSESSMENT_TASK_TOTAL);
     const response: CognitiveAssessmentHistoryResponse = {

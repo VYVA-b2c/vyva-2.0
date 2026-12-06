@@ -69,7 +69,10 @@ function completionPercent(report: CognitiveAssessmentReport) {
 
 function completionLabel(report: CognitiveAssessmentReport) {
   const percent = completionPercent(report);
-  if (percent >= 100) return "Complete baseline";
+  // "Complete snapshot", not "Complete baseline": this whole scale measures how
+  // much of one check-in was saved. A baseline is a range across checks, and
+  // one check-in has none.
+  if (percent >= 100) return "Complete snapshot";
   if (percent >= 70) return "Nearly complete";
   if (percent >= 35) return "Developing snapshot";
   return "Early snapshot";
@@ -121,9 +124,13 @@ function nextPriorityLabel(report: CognitiveAssessmentReport) {
   return remainingAreas(report)[0]?.label ?? "Trend check";
 }
 
+// Coverage is how much of THIS check-in was saved, which says nothing about
+// whether there is a baseline to compare against: one complete check-in has no
+// range at all. It used to read "Baseline ready" here, which told a member on
+// their very first check-in that they had one.
 function coverageMeaning(report: CognitiveAssessmentReport) {
   const remaining = Math.max(0, report.totalTasks - report.tasksCompleted);
-  if (remaining === 0) return "Baseline ready";
+  if (remaining === 0) return "All areas covered";
   return `${remaining} left`;
 }
 
@@ -1126,6 +1133,8 @@ function baselineTone(status: ReportBaselineBands[number]["status"]) {
   if (status === "usual") return "bg-[#ECFDF5] text-[#047857]";
   if (status === "above") return "bg-[#F5F3FF] text-[#5B21B6]";
   if (status === "below") return "bg-[#FFF7ED] text-[#B45309]";
+  // `context` carries no verdict, so it must not borrow the colour of one.
+  if (status === "context") return "bg-[#F8F4EF] text-[#5B4B40]";
   if (status === "not_checked") return "bg-[#F8F4EF] text-[#766b63]";
   return "bg-[#EFF6FF] text-[#1D4ED8]";
 }
@@ -1134,6 +1143,7 @@ function baselineLabel(status: ReportBaselineBands[number]["status"]) {
   if (status === "usual") return "Usual";
   if (status === "above") return "Above usual";
   if (status === "below") return "Below usual";
+  if (status === "context") return "Tracking";
   if (status === "not_checked") return "Open";
   return "Building";
 }
@@ -1147,10 +1157,14 @@ function baselineSummary(baselineBands: ReportBaselineBands) {
   const above = baselineBands.filter((band) => band.status === "above").length;
   const below = baselineBands.filter((band) => band.status === "below").length;
   const usual = baselineBands.filter((band) => band.status === "usual").length;
+  const context = baselineBands.filter((band) => band.status === "context").length;
   const building = baselineBands.filter((band) => band.status === "building").length;
   if (above > 0) return `${above} above usual`;
   if (below > 0) return `${below} below usual`;
   if (usual > 0) return `${usual} usual`;
+  // Ahead of `building`: a tracked range is more informative than no range,
+  // and neither claims a direction.
+  if (context > 0) return `${context} tracking`;
   if (building > 0) return "Building";
   return "Open";
 }
@@ -1830,9 +1844,30 @@ function ReportView({
   const latestPoint = progressPoints(report, history, trendPoints).find((point) => point.isCurrent);
   const domainTotal = latestPoint?.domainCount ?? thinkingDomainList.length;
   const signalDetail = signalTotal === 0 ? "No saved signals" : `${signalTotal} saved`;
-  const snapshotCopy = report.tasksCompleted >= report.totalTasks
-    ? "Baseline ready for future comparison"
-    : `Next: ${nextPriorityLabel(report)}`;
+  // Same correction as `coverageMeaning`: complete coverage of one check-in is
+  // not a baseline. An earlier check means one that was finished BEFORE the
+  // report being viewed — not merely a different session.
+  //
+  // `/reports/:sessionId` renders a saved report while `history` stays the
+  // unfiltered latest window, so filtering on session id alone would count
+  // checks completed *after* that report as earlier ones: reopening a first
+  // check-in once two more had been done would have claimed it was
+  // "comparable with 2 earlier checks", a comparison that did not exist when
+  // that report was made.
+  const earlierChecks = history.filter((item) => {
+    if (item.sessionId === report.sessionId) return false;
+    const itemAt = item.completedAt ? new Date(item.completedAt).getTime() : NaN;
+    const reportAt = report.completedAt ? new Date(report.completedAt).getTime() : NaN;
+    // An unparseable timestamp on either side cannot be shown to be earlier,
+    // so it is not counted. Claiming no comparison is the safe failure.
+    if (Number.isNaN(itemAt) || Number.isNaN(reportAt)) return false;
+    return itemAt < reportAt;
+  }).length;
+  const snapshotCopy = report.tasksCompleted < report.totalTasks
+    ? `Next: ${nextPriorityLabel(report)}`
+    : earlierChecks > 0
+      ? `All areas covered - comparable with ${earlierChecks} earlier check${earlierChecks === 1 ? "" : "s"}`
+      : "All areas covered";
 
   return (
     <main className="min-h-screen bg-[#F7F2EB] pb-8">
