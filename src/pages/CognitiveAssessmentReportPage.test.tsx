@@ -466,6 +466,37 @@ describe("CognitiveAssessmentReportPage", () => {
     expect(screen.queryByText(/baseline ready/i)).not.toBeInTheDocument();
   });
 
+  it("counts only checks finished before the report being viewed", () => {
+    // A saved report opened from History gets the unfiltered latest history,
+    // so checks completed AFTER it are in the list. Counting them as earlier
+    // ones would have the report claim a comparison that did not exist when
+    // it was made.
+    const savedReport = { ...completeReport, completedAt: "2026-06-01T09:18:00.000Z" };
+    const laterChecksExist: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      history: [
+        {
+          sessionId: savedReport.sessionId,
+          completedAt: savedReport.completedAt,
+          language: "en",
+          inputMode: "wizard",
+          tasksCompleted: 12,
+          totalTasks: 12,
+          overview: "12 of 12 assessment steps saved.",
+        },
+        // Both of these come after the report on screen.
+        ...completeHistoryResponse.history
+          .filter((item) => item.sessionId !== completeReport.sessionId)
+          .map((item) => ({ ...item, completedAt: "2026-08-01T10:12:00.000Z" })),
+      ],
+    };
+
+    renderReport(savedReport, laterChecksExist);
+
+    expect(screen.getAllByText("All areas covered").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/comparable with/i)).not.toBeInTheDocument();
+  });
+
   it("shows a tracked range without a direction when the band carries no verdict", () => {
     // `context` is the state where a range exists but is too short to read a
     // deviation from. It must render the range and no verdict — borrowing

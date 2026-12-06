@@ -1845,9 +1845,24 @@ function ReportView({
   const domainTotal = latestPoint?.domainCount ?? thinkingDomainList.length;
   const signalDetail = signalTotal === 0 ? "No saved signals" : `${signalTotal} saved`;
   // Same correction as `coverageMeaning`: complete coverage of one check-in is
-  // not a baseline. `history` includes the check being viewed, so an earlier
-  // one to compare against means a session that is not this one.
-  const earlierChecks = history.filter((item) => item.sessionId !== report.sessionId).length;
+  // not a baseline. An earlier check means one that was finished BEFORE the
+  // report being viewed — not merely a different session.
+  //
+  // `/reports/:sessionId` renders a saved report while `history` stays the
+  // unfiltered latest window, so filtering on session id alone would count
+  // checks completed *after* that report as earlier ones: reopening a first
+  // check-in once two more had been done would have claimed it was
+  // "comparable with 2 earlier checks", a comparison that did not exist when
+  // that report was made.
+  const earlierChecks = history.filter((item) => {
+    if (item.sessionId === report.sessionId) return false;
+    const itemAt = item.completedAt ? new Date(item.completedAt).getTime() : NaN;
+    const reportAt = report.completedAt ? new Date(report.completedAt).getTime() : NaN;
+    // An unparseable timestamp on either side cannot be shown to be earlier,
+    // so it is not counted. Claiming no comparison is the safe failure.
+    if (Number.isNaN(itemAt) || Number.isNaN(reportAt)) return false;
+    return itemAt < reportAt;
+  }).length;
   const snapshotCopy = report.tasksCompleted < report.totalTasks
     ? `Next: ${nextPriorityLabel(report)}`
     : earlierChecks > 0
