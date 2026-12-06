@@ -18,8 +18,9 @@ export async function packageBillingReadiness(stripe=packageStripe()) {
   return {accountId:PACKAGE_STRIPE_ACCOUNT,prices,notificationsReady,ready:prices.every(p=>p.ready) && notificationsReady};
 }
 function webhookKey() {
-  if (!process.env.STRIPE_SECRET_KEY) throw new Error("Stripe is not configured");
-  return crypto.createHash("sha256").update(`vyva-package-webhook-v1:${process.env.STRIPE_SECRET_KEY}`).digest();
+  const key=process.env.STRIPE_PACKAGE_SECRET_KEY || process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("Stripe is not configured");
+  return crypto.createHash("sha256").update(`vyva-package-webhook-v1:${key.trim()}`).digest();
 }
 function sealSecret(secret:string) {
   const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv("aes-256-gcm",webhookKey(),iv);
@@ -58,8 +59,19 @@ export async function configurePackageWebhook(stripe=packageStripe()) {
   } catch(error) {await cx.query("rollback");throw error;} finally {cx.release();}
 }
 export function packageStripe() {
-  if (!process.env.STRIPE_SECRET_KEY) throw new Error("Stripe is not configured");
-  return new Stripe(process.env.STRIPE_SECRET_KEY);
+  const key=process.env.STRIPE_PACKAGE_SECRET_KEY || process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("Stripe is not configured");
+  return new Stripe(key.trim());
+}
+export function safePackageBillingError(error:unknown) {
+  const e=error as {message?:string;type?:string;code?:string};
+  if(e.message==="VYVA Stripe account mismatch") return "The configured Stripe key belongs to a different merchant. Save VYVA's live key as STRIPE_PACKAGE_SECRET_KEY in Vercel; existing keys stay unchanged.";
+  if(e.message==="Stripe is not configured" || e.type==="StripeAuthenticationError") return "Stripe rejected or could not find the API key. Save VYVA's live key as STRIPE_PACKAGE_SECRET_KEY in Vercel; existing keys stay unchanged.";
+  if(e.type==="StripePermissionError") return "The Stripe key lacks permission for VYVA account, price or webhook configuration. Use a VYVA key with those permissions.";
+  if(e.code==="42P01") return "The package billing database migration is missing.";
+  if(e.code==="42501") return "The server database role cannot access the package billing tables.";
+  if(e.type==="StripeInvalidRequestError") return "Stripe rejected the billing configuration request. Review the dedicated endpoint and Stripe API permissions.";
+  return "VYVA billing configuration could not be verified. No other Stripe destinations were modified.";
 }
 async function assertMerchant(stripe: Stripe) {
   const account = await stripe.accounts.retrieve(null);

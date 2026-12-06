@@ -1,19 +1,19 @@
 import { Router, type Request, type Response } from "express";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { packagePlan, type PackagePlanId } from "../lib/packagePlans.js";
-import { createPackageCheckout, packageAllowance, packageStripe, reconcilePackageCheckout, reconcilePackageSubscription, packageWebhookSecret,configurePackageWebhook,packageBillingReadiness } from "../services/packageBilling.js";
+import { createPackageCheckout, packageAllowance, packageStripe, reconcilePackageCheckout, reconcilePackageSubscription, packageWebhookSecret,configurePackageWebhook,packageBillingReadiness,safePackageBillingError } from "../services/packageBilling.js";
 
 export const packageBillingRouter = Router();
 export const packageBillingAdminRouter = Router();
 packageBillingAdminRouter.get("/readiness",async(_req,res)=>{
   res.setHeader("Cache-Control","no-store");
   try {return res.json(await packageBillingReadiness());}
-  catch {return res.status(503).json({error:"Live billing configuration could not be verified"});}
+  catch(error) {return res.status(503).json({error:safePackageBillingError(error)});}
 });
 packageBillingAdminRouter.post("/setup",async(req,res)=>{
   if(req.body?.confirm!==true) return res.status(400).json({error:"Confirm VYVA package billing setup"});
   try {return res.json(await configurePackageWebhook());}
-  catch {return res.status(503).json({error:"VYVA billing notification setup could not be verified. No other Stripe destinations were modified."});}
+  catch(error) {return res.status(503).json({error:safePackageBillingError(error)});}
 });
 async function profileFor(req: Request) {
   if (!req.user?.id) throw new Error("Sign in to your VYVA account");
