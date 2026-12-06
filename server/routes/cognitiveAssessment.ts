@@ -702,6 +702,23 @@ async function loadServedContent(sessionId: string): Promise<Map<string, ServedC
 }
 
 /**
+ * Every item id a task served, in one shape.
+ *
+ * `buildRunnerTask` sets whichever fits: `itemBankIds` for `similarities`,
+ * which serves four, and `itemBankId` for every other item-bank task. Taking
+ * `itemBankIds` alone pinned an EMPTY array for story recall, delayed recall
+ * and both fluency tasks — they served an item and recorded none of it, which
+ * leaves those exposures out of the history that exposure-aware selection is
+ * meant to read. Union of both, so neither shape can be the one that is missed.
+ */
+function servedItemIds(task: CognitiveAssessmentRunnerTask): string[] {
+  return [...new Set([
+    ...(task.itemBankIds ?? []),
+    ...(task.itemBankId ? [task.itemBankId] : []),
+  ])];
+}
+
+/**
  * Snapshots the selection for the tasks that have no pin yet.
  *
  * Write-once by the unique constraint: a second runner fetch, or two
@@ -723,7 +740,7 @@ async function pinServedContent(
       task.id,
       language,
       task.itemBankId ?? null,
-      task.itemBankIds ?? [],
+      servedItemIds(task),
       task.rotationFormId ?? null,
       JSON.stringify(task.content ?? {}),
     );

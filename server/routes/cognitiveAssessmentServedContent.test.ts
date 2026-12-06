@@ -225,9 +225,13 @@ describe("served content is pinned, and scoring reads the pin", () => {
     expect(write!.params).toContain("similarities");
   });
 
-  it("records every id similarities served, which nothing used to", async () => {
-    // The task whose four prompts were recorded nowhere, so neither pinning by
-    // id nor mismatch detection could work for it.
+  it("records every id served, whichever shape the task used", async () => {
+    // Two shapes, and the first version of this pin only handled one of them.
+    // `similarities` is the task whose four prompts were recorded nowhere, so
+    // it sets `itemBankIds`; every other item-bank task sets `itemBankId`
+    // alone. Reading only the plural pinned an EMPTY array for story recall and
+    // the fluency tasks — an item served and nothing recorded, which is exactly
+    // the history exposure-aware selection has to read. Codex P2 on #1350.
     respond({ pins: [] });
 
     await request(app()).post("/api/cognitive-assessment/sessions").send({ language: "en" });
@@ -239,6 +243,13 @@ describe("served content is pinned, and scoring reads the pin", () => {
       idArrays.some((ids) => ids.includes(OTHER_ITEM)),
       "the similarities item ids were not pinned, so what it served is still unrecoverable",
     ).toBe(true);
+    // The singular shape. Story recall serves one item and sets `itemBankId`.
+    expect(
+      idArrays.some((ids) => ids.includes(SERVED_ITEM)),
+      "a task that serves one item pinned an empty array, so its exposure is unrecorded",
+    ).toBe(true);
+    expect(idArrays.filter((ids) => ids.length === 0).length, "a task served an item and pinned no id for it")
+      .toBe(0);
   });
 
   it("re-reads after pinning, so a lost race keeps the first serve", async () => {

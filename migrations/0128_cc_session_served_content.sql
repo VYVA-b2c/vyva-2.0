@@ -90,4 +90,21 @@ comment on column public.cc_session_served_content.item_bank_ids is
 create index if not exists cc_session_served_content_items_idx
   on public.cc_session_served_content using gin (item_bank_ids);
 
+-- RLS on, zero policies — the backend-only model from `0120_backend_only_rls_cleanup`
+-- and kept by `0122`. Authorisation lives in Express; with RLS enabled and no
+-- policy, the anon and authenticated Supabase roles can read nothing here, so
+-- the REST API cannot serve these snapshots past the ownership checks. Do not
+-- add a policy: `auth.uid()` is NULL in this database, so any policy written
+-- against it denies every request anyway.
+--
+-- Stated explicitly rather than inherited. 0120 only secured the tables that
+-- existed when it ran, so it does not cover this one. The Supabase project
+-- happens to enable RLS on new public tables by default — verified: a plain
+-- `create table public.x` comes back `relrowsecurity = true` — so this table
+-- is already protected in Development. But that is an environment default, not
+-- something this file guarantees, and `db-sync.mjs` replays these migrations
+-- elsewhere. A table holding served prompts and idea units must not depend on
+-- a default to stay closed.
+alter table public.cc_session_served_content enable row level security;
+
 commit;
