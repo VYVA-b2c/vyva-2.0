@@ -73,11 +73,21 @@ export const ACTIVE_VOICE_QUESTION_SQL =
   "and i.delivery_mode='voice' and i.locale=$1 and c.language in ($1,split_part($1,'-',1)) " +
   "and ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase') and i.max_points=1) or (i.scorer_key='role_responses' and i.scorer_version=3)) ";
 
-function publicStep(q: Row, index: number) {
+const voiceLines: Record<string, { greeting:string; retry:string; transition:string; closing:string }> = {
+  en: { greeting:"Let's begin this short Brain Coach practice.", retry:"Please say your answer once more.", transition:"Here is the next one.", closing:"This practice is complete." },
+  es: { greeting:"Empecemos esta práctica breve de Brain Coach.", retry:"Di tu respuesta una vez más, por favor.", transition:"Aquí viene la siguiente.", closing:"Esta práctica ha terminado." },
+  de: { greeting:"Beginnen wir mit dieser kurzen Brain-Coach-Übung.", retry:"Bitte sage deine Antwort noch einmal.", transition:"Hier kommt die nächste Aufgabe.", closing:"Diese Übung ist beendet." },
+  fr: { greeting:"Commençons cette courte séance Brain Coach.", retry:"Veuillez redire votre réponse.", transition:"Voici la suivante.", closing:"Cette séance est terminée." },
+  pt: { greeting:"Vamos começar esta prática breve do Brain Coach.", retry:"Diga a sua resposta mais uma vez, por favor.", transition:"Aqui está a próxima.", closing:"Esta prática terminou." },
+};
+
+function publicStep(q: Row, index: number, language: string) {
+  const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
-    params: {}, assets: [], content: { id: q.id, content_version: q.content_version, payload: {
+    params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
       prompt: q.prompt, answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : "short_answer",
       questions: q.questions ?? [],
+      voice_lines: script,
     } } };
 }
 function publicSession(s: Row) {
@@ -118,7 +128,7 @@ export class VoiceSessions {
     if (!pending) {
       await c.query("insert into public.bc_session_steps (session_id,step_index,activity_key,area,level,content_item_id,content_version) values ($1,$2,$3,$4,$5,$6,$7)", [s.id,index,q.activity_key,q.area,q.level,q.id,q.content_version]);
     } else if (pending.content_item_id !== q.id || pending.content_version !== q.content_version) return conflict("Served question changed");
-    return publicStep(q, index);
+    return publicStep(q, index, s.language);
   }
 
   async start(profileId: string, body: unknown) {

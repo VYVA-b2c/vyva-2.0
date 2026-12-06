@@ -25,7 +25,8 @@ describe("voice API",()=>{
   it("starts using the active enrollment and device, redacts the question",async()=>{
     const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[q],[session],[],[q],[]]);
     const result=await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
-    expect(result.step?.content.payload).toEqual({prompt:"Synthetic digits",answer_kind:"digits",questions:[]});
+    expect(result.step?.content).toMatchObject({language:"en-GB",payload:{prompt:"Synthetic digits",answer_kind:"digits",questions:[]}});
+    expect(result.step?.content.payload.voice_lines).toMatchObject({retry:expect.any(String),closing:expect.any(String)});
     expect(f.calls.find(c=>c.sql.startsWith("insert into public.bc_sessions"))?.params?.slice(2,6)).toEqual(["in_app","en-GB","voice-attempt-01","web"]);
   });
   it("fails closed when no active question is released",async()=>{

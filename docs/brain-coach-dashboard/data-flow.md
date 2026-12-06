@@ -59,15 +59,16 @@ writes, including replay after completion. Finish /complete after all details
 are recorded, or /abandon on stop, page exit, five minutes of inactivity, or
 60 seconds disconnected (unload delivery is best effort).
 
-The browser hook registers four Brain Coach ElevenLabs client tools:
-start_brain_coach_session(program_key), submit_brain_coach_answer(step_index,
-answer OR answers), report_brain_coach_transcription_failed(), and
-abandon_brain_coach_session(). Register these names/arguments on the Development
-agent and instruct it to start only after explicit agreement, read only the
-returned question, submit short answer fields (never a transcript), report
-unclear recognition without submitting an answer, and stop on done:true.
-The existing legacy Number Memory bridge is not changed. The new path requires
-released questions and an active voice enrollment; no editorial prototypes
-or programs are activated by this change.
+Brain Coach no longer depends on provider-console client tools. VYVA's own
+`src/voice/brainCoach/runner.ts` controls the sequence: it starts the session,
+speaks only server-returned lines, listens for one bounded answer, shapes that
+answer into the activity's raw contract, submits step then details, and repeats
+until complete. An unclear answer is requested once more; a second failure emits
+`transcription_failed` and submits null. Connection changes emit disconnected
+and reconnected, while stop/page exit abandons the session. The provider adapter
+is transport only and cannot choose questions or score answers. The existing
+legacy Number Memory bridge and all other voice agents are unchanged. The new
+path requires released questions and an active voice enrollment; no editorial
+prototypes or programs are activated by this change.
 
 Development proof: run `npx tsx scripts/bc-smoke-voice-dashboard.ts` with NODE_ENV=development and the existing DEV_DATABASE_URL secret. The script refuses any project other than the documented Development reference, starts actual Express routes on localhost, and uses a rolled-back synthetic release and caregiver membership. It checks server scoring, duplicate delivery, terminal routes, and the caregiver voice-practice GET. The branch-specific workflow runs this proof after the fake-pool tests.

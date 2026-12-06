@@ -1,8 +1,20 @@
 import { apiFetch } from "@/lib/queryClient";
 
 export type VoicePracticeEvent = "listening" | "answering" | "transcription_failed" | "disconnected" | "reconnected";
-type Step = { step_index: number; content: { payload: { prompt: string; answer_kind: string; questions: {id:string;question:string}[] } } };
-type SessionResponse = { session: {id:string;completed_at?:string|null;abandoned?:boolean}; step?:Step|null; next_step?:Step|null };
+export type BrainCoachVoiceStep = {
+  step_index: number;
+  content: {
+    language: string;
+    payload: {
+      prompt: string;
+      answer_kind: "digits" | "count" | "short_answer" | "questions";
+      questions: {id:string;question:string}[];
+      voice_lines?: { greeting?:string; retry?:string; transition?:string; closing?:string };
+    };
+  };
+};
+type Step = BrainCoachVoiceStep;
+type SessionResponse = { session: {id:string;language?:string;completed_at?:string|null;abandoned?:boolean}; step?:Step|null; next_step?:Step|null };
 type Post = (path:string,body:unknown,keepalive?:boolean)=>Promise<SessionResponse>;
 type Raw = { answer: string|number|null } | { answers: Record<string,string|number|null> };
 const identifier = () => globalThis.crypto.randomUUID();

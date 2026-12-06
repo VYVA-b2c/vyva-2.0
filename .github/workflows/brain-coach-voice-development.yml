@@ -8,6 +8,7 @@ on:
       - 'server/lib/brainCoach/**'
       - 'server/routes/brainCoach.ts'
       - 'src/lib/brainCoachVoiceSession*'
+      - 'src/voice/brainCoach/**'
       - 'src/hooks/useVyvaVoice.ts'
       - 'scripts/bc-smoke-voice-dashboard.ts'
       - 'scripts/bc-verify-active-voice-pilot.ts'
@@ -39,8 +40,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Typecheck VYVA-owned voice runner
+        run: npm run typecheck
       - name: Fake-pool and voice client tests
-        run: npx vitest run server/lib/brainCoach/voiceSessions.test.ts server/lib/brainCoach/dashboard/dashboard.test.ts src/lib/brainCoachVoiceSession.test.ts
+        run: npx vitest run server/lib/brainCoach/voiceSessions.test.ts server/routes/brainCoach.voiceToken.test.ts server/lib/brainCoach/dashboard/dashboard.test.ts src/lib/brainCoachVoiceSession.test.ts src/voice/brainCoach/runner.test.ts
         env:
           DATABASE_URL: postgresql://127.0.0.1:1/fake_pool_only
       - name: Real Development HTTP caregiver readback

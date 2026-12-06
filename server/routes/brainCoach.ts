@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
+import { createHash } from "node:crypto";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
 import { VoiceSessions, VoiceSessionError } from "../lib/brainCoach/voiceSessions.js";
@@ -22,6 +23,57 @@ const voiceSessions = new VoiceSessions(pool);
 
 const profileIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
+
+const VOICE_TRANSPORT_INSTRUCTIONS = "Read only the exact text supplied by VYVA. Do not add, judge, score, praise, correct, or choose questions.";
+
+export function resolveBrainCoachVoiceLaunch(userId: string, env: NodeJS.ProcessEnv = process.env) {
+  const allowed = new Set((env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  if (!allowed.has(userId)) throw new VoiceSessionError(403, "Brain Coach voice pilot is not enabled for this member");
+  const programKey = env.BRAIN_COACH_VOICE_PROGRAM_KEY?.trim();
+  if (!programKey || !/^[a-zA-Z0-9_-]{1,100}$/.test(programKey)) throw new VoiceSessionError(503, "Brain Coach voice program is not configured");
+  const provider = env.BRAIN_COACH_VOICE_PROVIDER?.trim().toLowerCase() || "stub";
+  if (provider !== "openai" && provider !== "stub") throw new VoiceSessionError(503, "Brain Coach voice provider is invalid");
+  return { provider, programKey } as const;
+}
+
+router.post("/voice-token", async (req: Request, res: Response) => {
+  try {
+    const userId = profileIdOf(req);
+    const launch = resolveBrainCoachVoiceLaunch(userId);
+    res.setHeader("cache-control", "no-store");
+    if (launch.provider === "stub") return res.json({ provider: "stub", program_key: launch.programKey });
+    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    if (!apiKey) throw new VoiceSessionError(503, "Brain Coach voice transport is not configured");
+    const upstream = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+        "OpenAI-Safety-Identifier": createHash("sha256").update(userId).digest("hex"),
+      },
+      body: JSON.stringify({
+        session: {
+          type: "realtime",
+          model: process.env.BRAIN_COACH_REALTIME_MODEL?.trim() || "gpt-realtime-2.1-mini",
+          instructions: VOICE_TRANSPORT_INSTRUCTIONS,
+          audio: {
+            input: {
+              transcription: { model: "gpt-4o-mini-transcribe" },
+              turn_detection: { type: "server_vad", create_response: false, interrupt_response: false },
+            },
+            output: { voice: process.env.BRAIN_COACH_REALTIME_VOICE?.trim() || "marin" },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = await upstream.json() as { value?:string; expires_at?:number };
+    if (!upstream.ok || !data.value) throw new VoiceSessionError(502, "Brain Coach voice transport is unavailable");
+    return res.json({ provider: "openai", program_key: launch.programKey, value: data.value, expires_at: data.expires_at });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
 
 function isSessionMode(value: unknown): value is SessionMode {
   return value === "screen" || value === "voice";
