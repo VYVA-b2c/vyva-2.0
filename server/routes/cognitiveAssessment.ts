@@ -773,7 +773,43 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
   };
 }
 
-async function loadCompletedSessions(userId: string, limit: number) {
+type SessionCut = { id: string; completed_at: Date };
+
+/**
+ * The completed check a window is cut at, or null when this member has no such
+ * check. Resolved separately from the window query so an unknown session id is
+ * a visible null rather than a silently empty result set.
+ */
+async function loadSessionCut(userId: string, sessionId: string): Promise<SessionCut | null> {
+  const { rows } = await pool.query<{ id: string; completed_at: Date }>(`
+    select s.id::text, s.completed_at
+    from public.cc_sessions s
+    where s.user_id = $1
+      and s.id = $2
+      and s.completed_at is not null
+      and s.abandoned = false
+    limit 1
+  `, [userId, sessionId]);
+  return rows[0] ?? null;
+}
+
+/**
+ * The member's completed checks, newest first.
+ *
+ * `cut`, when given, ends the window at that check: the sessions a saved
+ * report may compare itself against are the ones that existed when it was
+ * written, and nothing after. `completed_at` alone is not a total order — two
+ * checks can share a timestamp — so the comparison is row-wise over
+ * (completed_at, id), matching nothing more and nothing less than the cut row
+ * and what precedes it.
+ */
+async function loadCompletedSessions(userId: string, limit: number, cut: SessionCut | null = null) {
+  const params: unknown[] = [userId, limit];
+  let cutClause = "";
+  if (cut) {
+    params.push(cut.completed_at, cut.id);
+    cutClause = "and (s.completed_at, s.id) <= ($3::timestamptz, $4::uuid)";
+  }
   const { rows } = await pool.query<SessionRow & { response_count: string }>(`
     select
       s.id::text,
@@ -787,10 +823,11 @@ async function loadCompletedSessions(userId: string, limit: number) {
     where s.user_id = $1
       and s.completed_at is not null
       and s.abandoned = false
+      ${cutClause}
     group by s.id, s.started_at, s.completed_at, s.input_mode, s.language
-    order by s.completed_at desc
+    order by s.completed_at desc, s.id desc
     limit $2
-  `, [userId, limit]);
+  `, params);
   return rows;
 }
 
@@ -1624,42 +1661,55 @@ router.get("/reports/:sessionId", async (req: Request, res: Response) => {
   }
 });
 
+function emptyHistoryResponse(asOfSessionId: string | null): CognitiveAssessmentHistoryResponse {
+  return {
+    asOfSessionId,
+    history: [],
+    historyInsights: [],
+    trendPoints: [],
+    domainTrends: [],
+    domainTrendSeries: [],
+    taskSignals: [],
+    baselineBands: [],
+    checkQuality: {
+      status: "building",
+      label: "No comparison yet",
+      detail: "Complete a check to start tracking.",
+      factors: [],
+    },
+    contextInsight: {
+      tone: "building",
+      label: "Context not saved",
+      detail: "Mood, sleep, and daily function make comparisons clearer.",
+      relatedSignals: [],
+    },
+  };
+}
+
 router.get("/history", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  if (!userId) {
-    return res.json({
-      history: [],
-      historyInsights: [],
-      trendPoints: [],
-      domainTrends: [],
-      domainTrendSeries: [],
-      taskSignals: [],
-      baselineBands: [],
-      checkQuality: {
-        status: "building",
-        label: "No comparison yet",
-        detail: "Complete a check to start tracking.",
-        factors: [],
-      },
-      contextInsight: {
-        tone: "building",
-        label: "Context not saved",
-        detail: "Mood, sleep, and daily function make comparisons clearer.",
-        relatedSignals: [],
-      },
-    });
-  }
+  // `asOf` names the check to compute this payload as of. Absent means now.
+  const asOf = routeParam(req.query.asOf as string | string[] | undefined);
+  if (asOf && !isUuid(asOf)) return res.json(emptyHistoryResponse(null));
+  if (!userId) return res.json(emptyHistoryResponse(asOf || null));
 
   try {
+    // An `asOf` that names no completed check of this member's gets the empty
+    // payload, not the latest window: answering a cut request with uncut data
+    // is the bug this parameter exists to close.
+    const cut = asOf ? await loadSessionCut(userId, asOf) : null;
+    if (asOf && !cut) return res.json(emptyHistoryResponse(null));
+
     // 24, not 12: the baseline bands need a wider window than the chart draws
     // before a deviation from a member's own range means anything. See
     // BAND_WINDOW and MIN_PRIORS_FOR_DIRECTION in
     // server/lib/cognitiveAssessmentTrends.ts — this limit is the ceiling on
     // both, and at 12 the directional bands could never be reached at all.
-    const sessions = await loadCompletedSessions(userId, 24);
+    const sessions = await loadCompletedSessions(userId, 24, cut);
     const responsesBySession = await loadResponsesForSessions(sessions.map((session) => session.id));
     const trends = buildCognitiveAssessmentTrendPayload(sessions, responsesBySession, ASSESSMENT_TASK_TOTAL);
     const response: CognitiveAssessmentHistoryResponse = {
+      asOfSessionId: cut?.id ?? null,
       history: sessions.map((session) => historyItem(session, Number(session.response_count ?? 0))),
       ...trends,
     };

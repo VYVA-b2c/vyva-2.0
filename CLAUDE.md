@@ -407,25 +407,30 @@ two different problems and only one is a bug:
   outright; holding it constant is defensible but still picks a tier for each
   member. Don't invent a ladder — this needs deciding first.
 
-**4. A saved report shows trends computed as of now, not as of that report.**
-`/reports/:sessionId` renders an older check-in, but
-`CognitiveAssessmentReportPage` always fetches
-`/api/cognitive-assessment/history`, which is the latest window. So
-`baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
-report are all computed from checks that happened **after** it, including ones
-that moved the range the report claims to sit in.
-
-Found by Codex review on #1342, which fixed the one instance that branch
-introduced (the "earlier checks" count) and left this, because it is
-pre-existing and wider. Fixing it properly means the trend payload taking an
-as-of session rather than always meaning now: `buildCognitiveAssessmentTrendPayload`
-already receives the sessions in chronological order, so the cut is available,
-but the route, the response type and the page's single history query all
-assume "latest". Not a copy fix.
-
-Until then, a saved report's bands are not what the member saw at the time.
-
 ### Resolved — do not re-investigate
+
+- **A saved report reads as of itself** (#1348). `/reports/:sessionId` renders
+  an older check-in, but `CognitiveAssessmentReportPage` always fetched
+  `/api/cognitive-assessment/history`, which is the latest window — so
+  `baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
+  report came from checks that happened **after** it, including ones that moved
+  the range the report claimed to sit in. Found by Codex on #1342, which fixed
+  only the instance that branch introduced.
+
+  `/history` now takes `asOf=<sessionId>` and cuts the window there, so the
+  trends module needs no change: it already reads the last of whatever it is
+  given. The cut had to be server-side, because the 24-session limit and the
+  band arithmetic apply to the window — filtering client-side would leave the
+  bands computed from the wrong population and merely hide the rows.
+
+  Three details worth not relitigating. The cut is row-wise over
+  `(completed_at, id)`, because two checks can share a timestamp and a
+  timestamp alone is not a total order. An `asOf` that names no completed check
+  of that member's gets the empty payload, never the latest window — answering
+  a cut request with uncut data is the original bug wearing a parameter. And
+  the response echoes `asOfSessionId`, which the page checks against the
+  session it is rendering: a server that ignores `asOf` answers null and the
+  page draws no trend rather than the wrong one.
 
 - **The premature trend display is fixed** (#1342). The band called a check
   "above" or "below recent usual range" from three earlier checks using their
