@@ -167,6 +167,10 @@ these over older brief documents.
 
 ### Content inventory per language
 
+The numbers below describe **Production**. Development does not match them, and
+the gap is not cosmetic — see the next section before planning any work that
+needs to run the assessment.
+
 | Task | Items |
 |---|---|
 | Story recall | 120 |
@@ -183,6 +187,38 @@ the admin "Skip admin review" checkbox, which defaults to on and stamps rows
 Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
 (still active so the runner works). Export for review with
 `node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
+
+### Development has no story or similarities content — the assessment cannot run there
+
+Verified 6 Dec 2026 against `vyva-b2c-v2` by direct query. Development's
+`cc_item_bank` holds **35 rows in total**, not 935:
+
+| Task | Items in Development (every language) |
+|---|---|
+| `fluency_phonemic` | 3 per language, 15 total |
+| `fluency_semantic` | 4 per language, 20 total |
+| `story_recall_immediate` | **0** |
+| `story_recall_delayed` | **0** |
+| `similarities` | **0** |
+
+Readiness requires story recall ≥ 1 and similarities ≥ 4 per language, so
+**all five languages fail readiness** and no check-in can be started in
+Development. `cc_sessions`, `cc_task_responses` and the rotation forms confirm
+it: 20 active orientation forms, and zero sessions or responses ever recorded.
+
+Consequences for planning, which cost an hour to rediscover:
+
+- Any change to the runner, item selection or scoring is **unverifiable
+  end-to-end in Development** until story and similarities content exists
+  there. Unit tests against synthetic item lists still work.
+- Every row in the bank is `difficulty_tier = 1` and every `item_family_id` is
+  null, so a tier- or family-aware change has nothing to act on today and
+  cannot be shown to work.
+- The content pipeline rule still applies: anything AI-generated lands
+  `is_active = FALSE` and needs human review. Seeding this is a content
+  decision, not a coding task — do not bulk-activate to unblock a branch.
+
+Trust a direct query over this table and over any older brief.
 
 ### Key tables
 
@@ -233,15 +269,69 @@ similarities match against the flawed example lists (unmatched answers held for
 review); no review queue reads `needs_review` yet; a PHQ-2 `threshold_met` flag
 is stored but nothing acts on it.
 
-**3. Content unreviewed and unpaired.** All rows active without review;
-`item_family_id` is always null so cross-language equivalence can't be
-checked. Item selection ignores difficulty tier and prior exposure.
+**3. Content unreviewed and unpaired, and absent entirely in Development.**
+All Production rows active without review; `item_family_id` is always null so
+cross-language equivalence can't be checked. Development has no story or
+similarities items at all, so every language fails readiness — see the section
+above. Fix the content gap before the selection work below, because nothing
+there can be verified end to end until then.
 
-**4. Premature trend display.** Confirmed: "above/below usual range" shows
-after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
-"Baseline ready" shows after one session.
+Item selection also ignores difficulty tier and prior exposure, but these are
+two different problems and only one is a bug:
+
+- **Prior exposure is a bug.** `stablePick` hashes `sessionId:taskId:language`
+  and takes it modulo the pool size, so an item a member saw last month can
+  come round again at the birthday rate. Controlling that is the whole reason
+  the item bank exists (locked decision 2). Fixing it requires pinning the
+  scoring path first: `scoreWithServedContent` re-derives the served item with
+  `buildServedTask` and only *flags* a mismatch, so once selection depends on
+  history, a re-derivation can score an answer against content the member
+  never saw. The served `item_bank_id` is already on the response row — score
+  from that, then make selection exposure-aware.
+- **Difficulty tier is a product decision, not a fix.** There is no per-member
+  tier anywhere in the schema, and `cc_item_bank.difficulty_tier` is 1 on every
+  row. Adapting difficulty to the member breaks cross-session comparability
+  outright; holding it constant is defensible but still picks a tier for each
+  member. Don't invent a ladder — this needs deciding first.
+
+**4. A saved report shows trends computed as of now, not as of that report.**
+`/reports/:sessionId` renders an older check-in, but
+`CognitiveAssessmentReportPage` always fetches
+`/api/cognitive-assessment/history`, which is the latest window. So
+`baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
+report are all computed from checks that happened **after** it, including ones
+that moved the range the report claims to sit in.
+
+Found by Codex review on #1342, which fixed the one instance that branch
+introduced (the "earlier checks" count) and left this, because it is
+pre-existing and wider. Fixing it properly means the trend payload taking an
+as-of session rather than always meaning now: `buildCognitiveAssessmentTrendPayload`
+already receives the sessions in chronological order, so the cut is available,
+but the route, the response type and the page's single history query all
+assume "latest". Not a copy fix.
+
+Until then, a saved report's bands are not what the member saw at the time.
 
 ### Resolved — do not re-investigate
+
+- **The premature trend display is fixed** (#1342). The band called a check
+  "above" or "below recent usual range" from three earlier checks using their
+  raw min–max. Under exchangeability a stable member lands outside the min–max
+  of n priors with probability exactly **2/(n+1)**, so at n = 3 the verdict was
+  wrong half the time — and `primaryPracticeKey` picks the first `below` band
+  as what to suggest the member practise, so the noise chose the advice.
+
+  Bands are now directional only from 19 earlier checks (2/20 = 10%); below
+  that they report `context`, which shows the range and no verdict. The band
+  window is separate from the display window and wider (24 vs 12), because the
+  route loaded 12 sessions and the payload sliced to 12, which would have left
+  the directional statuses unreachable. "Baseline ready", "Baseline ready for
+  future comparison" and "Complete baseline" all claimed a baseline from a
+  single check-in and now describe coverage instead.
+
+  `MIN_PRIORS_FOR_DIRECTION` in `server/lib/cognitiveAssessmentTrends.ts`
+  carries the arithmetic. Raising it is safe; lowering it needs a different
+  statistic, not a different constant.
 
 - **Migration 0062** is applied and verified. `interaction_logs_outcome_check`
   contains `REMINDER_QUEUED`, `REMINDER_SKIPPED`, `TEST_REMINDER_QUEUED`
