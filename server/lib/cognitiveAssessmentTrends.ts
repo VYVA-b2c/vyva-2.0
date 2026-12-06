@@ -310,6 +310,53 @@ function direction(latest: number | null, previous: number | null): CognitiveAss
   return "flat";
 }
 
+/**
+ * How many earlier checks a domain needs before a deviation from the member's
+ * own range is reported as one.
+ *
+ * The maths is exact and assumes nothing about the distribution. If a member's
+ * signals are stable, their n earlier values and the new one are
+ * exchangeable, so the new value's rank among all n+1 is uniform. It falls
+ * outside the min–max of the earlier n exactly when it is the largest or the
+ * smallest of the whole set: probability **2/(n+1)**.
+ *
+ * This ran at n = 3 for every domain, which is 2/4. A member whose thinking
+ * had not changed at all was told "Above recent usual range" or "Below recent
+ * usual range" on half of their check-ins, and `primaryPracticeKey` in the
+ * report page picks the first `below` band as the thing to suggest they
+ * practise — so the noise did not just display, it drove the advice.
+ *
+ * At n = 19 the rate is 2/20 = 10%.
+ *
+ * The 10% target is **product-design rationale, not a clinical threshold**:
+ * it is the false-flag rate we are willing to put in front of a member,
+ * traded against how long they wait before any directional read appears. On
+ * the locked weekly cadence that is around five months of unbroken check-ins
+ * per domain, which is a real cost and the honest one — min–max over a handful
+ * of points cannot support the claim, at any threshold. Below this, bands
+ * report `context`: the range as a fact, with no verdict.
+ *
+ * Raising this number is always safe. Lowering it needs a different statistic,
+ * not a different constant.
+ *
+ * `BAND_WINDOW` has to exceed it, and the route's session limit has to reach
+ * that, or the directional statuses become unreachable dead code — which is
+ * how this went unnoticed in the first place.
+ */
+const MIN_PRIORS_FOR_DIRECTION = 19;
+
+/** Sessions the mini-history chart draws. */
+const DISPLAY_WINDOW = 12;
+
+/**
+ * Sessions the baseline bands read. Must stay above
+ * `MIN_PRIORS_FOR_DIRECTION + 1`, and the route that loads sessions must ask
+ * for at least this many — `loadCompletedSessions` in
+ * `server/routes/cognitiveAssessment.ts` is the ceiling, and it used to be 12,
+ * which on its own would have capped the achievable false-flag rate at 2/12.
+ */
+const BAND_WINDOW = 24;
+
 function buildBaselineBands(domainTrendSeries: CognitiveAssessmentDomainTrendSeries[]): CognitiveAssessmentBaselineBand[] {
   return domainTrendSeries.map((series): CognitiveAssessmentBaselineBand => {
     const latest = series.points[series.points.length - 1] ?? null;
@@ -345,6 +392,23 @@ function buildBaselineBands(domainTrendSeries: CognitiveAssessmentDomainTrendSer
     const min = Math.min(...previousValues);
     const max = Math.max(...previousValues);
     const rangeLabel = min === max ? formatNumber(min) : `${formatNumber(min)}-${formatNumber(max)}`;
+
+    // Enough checks for a range, not enough to read a deviation from it. The
+    // range is shown as a fact and nothing is claimed about where the latest
+    // check sits in it, because at this sample size the answer would be noise
+    // more often than not.
+    if (previousValues.length < MIN_PRIORS_FOR_DIRECTION) {
+      return {
+        domainId: series.domainId,
+        label: series.label,
+        status: "context",
+        valueLabel: latest.valueLabel,
+        rangeLabel,
+        detail: `Range across ${previousValues.length} earlier checks. Reading a change needs more checks.`,
+        sampleSize: previousValues.length + 1,
+      };
+    }
+
     const status = latest.rawValue > max ? "above" : latest.rawValue < min ? "below" : "usual";
     const detail = status === "above"
       ? "Above recent usual range."
@@ -598,7 +662,12 @@ export function buildCognitiveAssessmentTrendPayload(
   totalSteps: number,
 ): CognitiveAssessmentTrendPayload {
   const chronologicalSessions = [...sessions].sort(compareDates);
-  const recentSessions = chronologicalSessions.slice(-12);
+  const recentSessions = chronologicalSessions.slice(-DISPLAY_WINDOW);
+  // The statistical window is deliberately wider than the display one. A range
+  // narrow enough to call "recent" cannot carry a directional claim — see
+  // `MIN_PRIORS_FOR_DIRECTION` — so the bands read further back than the chart
+  // draws. Whatever the route loads is the real ceiling on both.
+  const bandSessions = chronologicalSessions.slice(-BAND_WINDOW);
   const trendPoints = recentSessions.map((session): CognitiveAssessmentTrendPoint => {
     const responses = responsesBySession.get(session.id) ?? [];
     const completedSteps = countCompletedSteps(session, responses);
@@ -644,11 +713,28 @@ export function buildCognitiveAssessmentTrendPayload(
     }),
   }));
 
+  // Same shape as `domainTrendSeries`, over the wider band window. Built
+  // separately rather than by widening that series, because it feeds a
+  // statistic and not a chart, and the two windows answer different questions.
+  const bandSeries = TREND_DOMAINS.map((trendDomain): CognitiveAssessmentDomainTrendSeries => ({
+    domainId: trendDomain.id,
+    label: trendDomain.label,
+    points: bandSessions.map((session) => {
+      const aggregate = aggregateDomain(responsesBySession.get(session.id) ?? [], trendDomain);
+      return {
+        sessionId: session.id,
+        completedAt: iso(session.completed_at),
+        rawValue: aggregate.rawValue,
+        valueLabel: aggregate.valueLabel,
+      };
+    }),
+  }));
+
   const taskSignals = [...latestResponses]
     .filter(responseIsCompleted)
     .sort((left, right) => (left.display_order ?? 999) - (right.display_order ?? 999))
     .map(cognitiveTaskSignal);
-  const baselineBands = buildBaselineBands(domainTrendSeries);
+  const baselineBands = buildBaselineBands(bandSeries);
   const checkQuality = buildCheckQuality(recentSessions, trendPoints);
   const contextInsight = buildContextInsight(domainTrends, taskSignals);
   const historyInsights = buildHistoryInsights(chronologicalSessions, responsesBySession, totalSteps);

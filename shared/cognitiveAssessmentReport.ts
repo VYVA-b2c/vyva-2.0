@@ -86,7 +86,20 @@ export type CognitiveAssessmentTaskSignal = {
   valueLabel: string;
 };
 
-export type CognitiveAssessmentBaselineBandStatus = "usual" | "above" | "below" | "building" | "not_checked";
+/**
+ * `context` is the state between having no range and having one solid enough to
+ * read a deviation from: the range is shown as a fact, with no claim about
+ * where the latest check sits in it. See `MIN_PRIORS_FOR_DIRECTION` in
+ * `server/lib/cognitiveAssessmentTrends.ts` for why that gap exists and how
+ * wide it is.
+ */
+export type CognitiveAssessmentBaselineBandStatus =
+  | "usual"
+  | "above"
+  | "below"
+  | "context"
+  | "building"
+  | "not_checked";
 
 export type CognitiveAssessmentBaselineBand = {
   domainId: string;
