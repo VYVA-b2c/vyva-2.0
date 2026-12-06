@@ -123,9 +123,17 @@ export async function createPackageCheckout(accountId: string, profileId: string
     if (profiles[0].stripe_subscription_id) throw new Error("Use billing management for your existing subscription");
     const { rows: existing } = await cx.query("select * from vyva_package_checkouts where profile_id=$1 and expires_at>now() and status='pending' order by created_at desc limit 1", [profileId]);
     if (existing[0]) {
-      if (existing[0].account_id !== accountId || existing[0].plan_id !== planId) throw new Error("A checkout is already open for this profile; complete it or wait for it to expire");
+      if (existing[0].account_id !== accountId) throw new Error("A checkout is already open for this profile; complete it or wait for it to expire");
       const session = await stripe.checkout.sessions.retrieve(existing[0].session_id);
-      if (session.status === "open" && session.url) { await cx.query("commit"); return session.url; }
+      if (!session.livemode || session.mode !== "subscription" || session.client_reference_id !== existing[0].id) throw new Error("Checkout account binding mismatch");
+      if (session.status === "open") {
+        if (session.payment_status === "paid" || session.subscription) throw new Error("Your checkout payment is being processed");
+        if (existing[0].plan_id === planId && session.url) { await cx.query("commit"); return session.url; }
+        // Switching packages closes only this account's unpaid session before
+        // opening the new one. Stripe's atomic expiration prevents paying both.
+        const expired = await stripe.checkout.sessions.expire(session.id);
+        if (expired.status !== "expired") throw new Error("Could not close the previous unpaid checkout; please try again");
+      }
       if (session.status === "complete") throw new Error("Your completed checkout is being processed");
       await cx.query("update vyva_package_checkouts set status='expired' where id=$1", [existing[0].id]);
     }
