@@ -3,7 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog, marketingContacts, marketingContentAssets } from "../../shared/schema.js";
-import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, verifyWhatsappReplyWindow, whatsappToken, whatsappManualSendingEnabled } from "../services/marketingWhatsapp.js";
+import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, whatsappToken, whatsappManualSendingEnabled } from "../services/marketingWhatsapp.js";
+import { assertHealthContactNotOptedOut, verifyHealthReplyWindow } from "../services/vyvaHealthInbound.js";
 
 export const marketingWhatsappRouter = Router();
 
@@ -31,11 +32,12 @@ async function review(id: string) {
   if (!whatsappToken()) blockers.push("Meta WhatsApp API access is not connected yet.");
   if (!whatsappManualSendingEnabled()) blockers.push("VYVA health sending is disabled while setup is being completed. No messages will be sent.");
   if (blockers.length) return blocked();
+  await assertHealthContactNotOptedOut(recipient);
   let windowProblem = "";
   if (metadata.draftKind === "whatsapp_reply_followup") {
     try {
       if (normalizedCopy(renderWelcome(base.body || "", firstName)) !== normalizedCopy(message)) throw new Error("This follow-up differs from the saved reviewed template. Resolve the copy before sending.");
-      const replyWindowExpiresAt = await verifyWhatsappReplyWindow(metadata, recipient);
+      const replyWindowExpiresAt = await verifyHealthReplyWindow(metadata, recipient);
       const sender = await metaWhatsappGet(`${WHATSAPP_SENDER.phoneNumberId}?fields=id,display_phone_number,verified_name`);
       if (normalizePhone(sender.display_phone_number) !== WHATSAPP_SENDER.phone) throw new Error("Meta returned a different sender number.");
       const result = { ...local, senderName: sender.verified_name, messageType: "text" as const, replyWindowExpiresAt };
@@ -93,7 +95,7 @@ marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
       const [asset] = await tx.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, preview.draftId)).for("update");
       const current = record(asset?.metadata);
       if (!asset || !["draft", "approved"].includes(asset.status) || current.manualWhatsappAttempt || current.contactId !== preview.contactId || normalizedCopy(asset.body || "") !== normalizedCopy(preview.message)) throw new Error("The draft changed or already has a send attempt. Review again.");
-      const [log] = await tx.insert(communicationsLog).values({ channel: "whatsapp", recipient: preview.recipient, purpose: "marketing_manual_meta_whatsapp", status: "manual_pending", body: preview.message, metadata: { draftId: asset.id, provider: "meta", initiatedBy: req.user?.email || req.user?.id, consentEvidence: parsed.data.consentEvidence, templateId: preview.templateId || null, messageType: preview.messageType, replyWindowExpiresAt: preview.replyWindowExpiresAt } }).returning();
+      const [log] = await tx.insert(communicationsLog).values({ channel: "whatsapp", recipient: preview.recipient, purpose: "marketing_manual_meta_whatsapp", status: "manual_pending", body: preview.message, metadata: { draftId: asset.id, provider: "meta", senderPhoneNumberId: WHATSAPP_SENDER.phoneNumberId, templateName: preview.templateName, initiatedBy: req.user?.email || req.user?.id, consentEvidence: parsed.data.consentEvidence, templateId: preview.templateId || null, messageType: preview.messageType, replyWindowExpiresAt: preview.replyWindowExpiresAt } }).returning();
       await tx.update(marketingContentAssets).set({ metadata: { ...record(asset.metadata), manualWhatsappAttempt: { communicationId: log.id, status: "pending", at: new Date().toISOString() } }, updated_at: new Date() }).where(eq(marketingContentAssets.id, asset.id));
       return log.id;
     });

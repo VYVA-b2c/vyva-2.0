@@ -4,16 +4,17 @@ import request from "supertest";
 import { getTableName } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ asset: {} as any, base: {} as any, contact: {} as any, reads: 0, tableName: null as any, insert: vi.fn(), update: vi.fn() }));
+const state = vi.hoisted(() => ({ asset: {} as any, base: {} as any, contact: {} as any, inbound: null as any, optedOut: false, reads: 0, tableName: null as any, insert: vi.fn(), update: vi.fn() }));
 vi.mock("../db.js", () => {
   const db: any = {
     select: () => ({ from: (table: any) => ({ where: () => ({
       limit: async () => state.tableName(table) === "marketing_contacts" ? [state.contact] : [state.reads++ % 2 === 0 ? state.asset : state.base],
       for: async () => [state.asset],
+      orderBy: () => ({ limit: async () => state.inbound ? [state.inbound] : [] }),
     }) }) }),
     insert: () => ({ values: (value: any) => { state.insert(value); return { returning: async () => [{ id: "log-1" }] }; } }),
     update: () => ({ set: (value: any) => { state.update(value); if (value.metadata?.manualWhatsappAttempt) state.asset.metadata = value.metadata; return { where: async () => [] }; } }),
-    execute: async () => [],
+    execute: async () => ({ rows: [{ blocked: state.optedOut }] }),
   };
   db.transaction = async (fn: any) => fn(db);
   return { db };
@@ -30,6 +31,7 @@ let templateBody: string;
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   state.tableName = getTableName; state.reads = 0; state.insert.mockClear(); state.update.mockClear();
+  state.inbound=null;state.optedOut=false;
   state.asset = { id: "draft", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour Pierre", metadata: { draftKind: "website_first_welcome", contactId: "contact", sourceTemplateId: "base" } };
   state.base = { title: "web_visit_first_welcome_b2c_fr", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1154439700568227", phoneNumberId: "1415540394986232", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
   state.contact = { id: "contact", source: "website_leads", full_name: "Pierre Martin", phone_number: "+41 76 701 58 51", consent_status: "unknown" };
@@ -89,6 +91,11 @@ describe("manual Meta WhatsApp review", () => {
     const response = await request(app).get("/draft/whatsapp-review");
     expect(response.status).toBe(200); expect(response.body.review.sendReady).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("blocks opt-outs from the receiving webhook before any provider request",async()=>{
+    state.optedOut=true;
+    expect((await request(app).get("/draft/whatsapp-review")).status).toBe(409);
+    expect(fetchMock).not.toHaveBeenCalled();expect(state.insert).not.toHaveBeenCalled();
   });
   it.each(["PENDING", "PAUSED", "REJECTED"])("blocks %s templates", async status => {
     templateStatus = status; const response = await request(app).get("/draft/whatsapp-review"); expect(response.body.review.sendReady).toBe(false); expect(postCount()).toBe(0);
@@ -160,7 +167,7 @@ describe("manual Meta WhatsApp review", () => {
   });
   it("reviews and manually sends a verified recent follow-up without submitting a template", async () => {
     const received = Math.floor(Date.now() / 1000) - 3600;
-    state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", conversationId: "conv_test", transcriptIndex: 0, inboundReplyKey: "conv_test:0", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" };
+    state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", inboundProvider: "meta", webhookSignatureVerified: true, inboundMessageId: "wamid.inbound", senderPhoneNumberId: "1415540394986232", inboundReplyKey: "meta:1415540394986232:wamid.inbound", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" }; state.inbound={ metadata: { ...state.asset.metadata } };
     state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
     vi.stubEnv("ELEVENLABS_API_KEY", "mock-only-key");
     fetchMock.mockImplementation(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1415540394986232", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
@@ -171,12 +178,13 @@ describe("manual Meta WhatsApp review", () => {
     const payload = JSON.parse((fetchMock.mock.calls.find((call: any[]) => call[1]?.method === "POST") as any)[1].body);
     expect(payload).toMatchObject({ to: "41767015851", type: "text", text: { body: "Bonjour Pierre", preview_url: false } });
     expect(payload.template).toBeUndefined();
+    expect(fetchMock.mock.calls.every(call=>!String(call[0]).includes("elevenlabs.io"))).toBe(true);
   });
   it("rechecks the reply window at send time and blocks expiry without a send job", async () => {
     const received = Math.floor(Date.now() / 1000) - 3600;
     let currentTime = Date.now(); const clock = vi.spyOn(Date, "now").mockImplementation(() => currentTime);
     try {
-      state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", conversationId: "conv_test", transcriptIndex: 0, inboundReplyKey: "conv_test:0", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" };
+      state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", inboundProvider: "meta", webhookSignatureVerified: true, inboundMessageId: "wamid.inbound", senderPhoneNumberId: "1415540394986232", inboundReplyKey: "meta:1415540394986232:wamid.inbound", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" }; state.inbound={ metadata: { ...state.asset.metadata } };
       state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
       vi.stubEnv("ELEVENLABS_API_KEY", "mock-only-key");
       fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1415540394986232", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
