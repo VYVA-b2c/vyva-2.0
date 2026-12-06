@@ -44,6 +44,7 @@ import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import SocialStudioPanel from "./SocialStudioPanel";
 import MarketingWhatsappReview from "./MarketingWhatsappReview";
+import MarketingWhatsappTemplateUpdates from "./MarketingWhatsappTemplateUpdates";
 import { apiFetch } from "@/lib/queryClient";
 
 const CHANNELS = [
@@ -9907,6 +9908,7 @@ export default function MarketingAdminPage() {
                 className="order-1"
                 action={
                   <div className="flex flex-wrap items-center gap-2">
+                    <MarketingWhatsappTemplateUpdates />
                     <button
                       type="button"
                       className={`inline-flex min-h-10 items-center justify-center rounded-xl border px-3 text-sm font-black ${channelFilter === "whatsapp" ? "border-purple-600 bg-purple-100 text-purple-900" : "border-purple-200 bg-white text-purple-700 hover:bg-purple-50"}`}

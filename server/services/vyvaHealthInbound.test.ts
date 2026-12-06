@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { getTableName } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import templates from "./__fixtures__/website-followup-templates.json";
+import templates from "./__fixtures__/website-closed-choice-templates.json";
 const state=vi.hoisted(()=>({assets:[] as any[],contacts:[] as any[],welcome:null as any,sent:null as any,bases:[] as any[],query:null as any,table:null as any,sentQuery:null as any,locks:0}));
 vi.mock("../db.js",()=>{
   const db:any={
@@ -58,6 +58,19 @@ function ready(title:string,language:string){
  expect(draft.body).not.toMatch(/{{/);expect(draft.body).toContain("Team VYVA");
 }
 describe("signed ingress to personalised draft storage using the saved five-language templates",()=>{
+ it.each(languages)("routes closed menus, explicit team requests and unknown replies in %s",async language=>{
+   state.welcome.language=language;
+   state.sent={metadata:{templateLanguage:language,templateName:`web_visit_module_vitals_b2c_${language}`,replyMenu:{version:2,kind:"module_details",choices:{"1":"subscription","2":"module_information","3":"human_review"},unmatched:"human_review"}}};
+   await incoming("1");ready(`web_visit_subscription_b2c_${language}`,language);
+   state.assets=[];await incoming("2");ready(`web_visit_module_information_b2c_${language}`,language);
+   state.assets=[];await incoming("3");expect(state.assets[0]).toMatchObject({status:"review",metadata:{reviewReasons:expect.arrayContaining(["human_review_requested"]),automationEnabled:false,deliveryEnabled:false}});
+   state.assets=[];await incoming("a question about changing medication");expect(state.assets[0].status).toBe("review");
+ });
+ it.each(languages)("keeps custom, incomplete checkout and unexpected multi-selection in review for %s",async language=>{
+   state.welcome.language=language;
+   state.sent={metadata:{templateLanguage:language,templateName:`web_visit_subscription_b2c_${language}`,replyMenu:{version:2,kind:"subscription",choices:{"1":"plan_selected_essential","2":"plan_selected_plus","3":"plan_selected_premium","4":"custom_review","5":"human_review"},unmatched:"human_review"}}};
+   for(const reply of ["1","Plus","3","4","5","1, 2"]){state.assets=[];await incoming(reply);expect(state.assets[0]).toMatchObject({status:"review",metadata:{automationEnabled:false,deliveryEnabled:false}});}
+ });
  it("recognises the dedicated self-test welcome menu after confirmed delivery",async()=>{
    state.welcome.language="fr";
    state.sent={purpose:"marketing_manual_meta_whatsapp_self_test",status:"read",metadata:{templateName:"web_visit_first_welcome_b2c_fr"}};
@@ -75,7 +88,7 @@ describe("signed ingress to personalised draft storage using the saved five-lang
  it.each(languages)("uses %s stored language for numbered menus and custom subscription enquiries",async language=>{
    state.welcome.language=language;state.sent={metadata:{templateName:`web_visit_first_welcome_b2c_${language}`}};
    await incoming("2");ready(`web_visit_module_information_b2c_${language}`,language);
-   state.assets=[];await incoming("3");ready(`web_visit_other_need_b2c_${language}`,language);
+   state.assets=[];await incoming("3");expect(state.assets[0]).toMatchObject({status:"review",metadata:{reviewReasons:expect.arrayContaining(["human_review_requested"])}});
    state.assets=[];await incoming("1");ready(`web_visit_subscription_b2c_${language}`,language);
  });
  it.each(languages)("routes every numbered module in %s with verified previous menu",async language=>{

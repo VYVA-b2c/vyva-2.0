@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import crypto from "node:crypto";
 import { db } from "../db.js";
 import { communicationsLog, marketingContacts, marketingContentAssets } from "../../shared/schema.js";
-import { chooseHealthFollowup, HEALTH_PHONE_ID, type HealthInbound } from "../lib/vyvaHealthInbound.js";
+import { chooseHealthFollowup, HEALTH_PHONE_ID, type HealthInbound, type HealthMenu } from "../lib/vyvaHealthInbound.js";
 import { record, renderWelcome, WHATSAPP_SENDER } from "./marketingWhatsapp.js";
 
 // Only this signed ingress creates these records. It never invokes a provider or queues delivery.
@@ -20,8 +20,11 @@ export async function saveHealthInbound(message: HealthInbound) {
     const audience = welcomeMeta.audience === "b2c" || welcomeMeta.audience === "b2b" ? welcomeMeta.audience : null;
     const [sent] = contact ? await tx.select().from(communicationsLog).where(and(eq(communicationsLog.recipient,message.from),inArray(communicationsLog.purpose,["marketing_manual_meta_whatsapp","marketing_manual_meta_whatsapp_self_test"]),sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,message.replyTo ? eq(communicationsLog.provider_message_id,message.replyTo) : inArray(communicationsLog.status,["accepted","sent","delivered","read"]))).orderBy(desc(communicationsLog.created_at)).limit(1) : [];
     const priorTitle=String(record(sent?.metadata).templateName || "");
-    const context=priorTitle.startsWith("web_visit_module_information_b2c_") ? "module_information" as const : priorTitle.startsWith("web_visit_first_welcome_") ? "welcome" as const : undefined;
-    const choice = chooseHealthFollowup(message.text, welcome?.language || contact?.language,context);
+    const sentMeta=record(sent?.metadata);
+    const menu=record(sentMeta.replyMenu);
+    const context=menu.version===2 && typeof menu.kind==="string" && typeof menu.choices==="object" ? menu as HealthMenu : priorTitle.startsWith("web_visit_module_information_b2c_") ? "module_information" as const : priorTitle.startsWith("web_visit_first_welcome_") ? "welcome" as const : undefined;
+    const sentLanguage=typeof sentMeta.templateLanguage==="string" ? sentMeta.templateLanguage.split(/[-_]/)[0] : null;
+    const choice = chooseHealthFollowup(message.text, sentLanguage || welcome?.language || contact?.language,context);
     const reasons = [...choice.reasons];
     if (!contact) reasons.push(contacts.length > 1 ? "multiple_contacts_match_number" : "unknown_website_contact");
     if (audience !== "b2c") reasons.push(audience === "b2b" ? "b2b_followup_needs_review" : "audience_needs_review");
@@ -30,8 +33,9 @@ export async function saveHealthInbound(message: HealthInbound) {
     if (contact?.consent_status === "opted_out") reasons.push("contact_opted_out");
     if (Date.parse(message.receivedAt) > Date.now() + 60000) reasons.push("future_timestamp");
     const bases = !reasons.length && choice.templateTitle ? await tx.select().from(marketingContentAssets).where(and(eq(marketingContentAssets.title, choice.templateTitle),eq(marketingContentAssets.channel,"whatsapp"),eq(marketingContentAssets.language,choice.language))).limit(2) : [];
-    const base = bases.length === 1 && ["web_visit_module_followup_b2c","web_visit_response_followup_b2c"].includes(String(record(bases[0].design_json).templateGroup)) && ["draft","approved"].includes(bases[0].status) ? bases[0] : null;
+    const base = bases.length === 1 && ["web_visit_module_followup_b2c","web_visit_response_followup_b2c","web_visit_plan_selection_b2c"].includes(String(record(bases[0].design_json).templateGroup)) && ["draft","approved","review"].includes(bases[0].status) ? bases[0] : null;
     if (!reasons.length && !base) reasons.push("missing_or_duplicate_saved_template");
+    if(base?.status==="review" || base?.body.includes("{{checkout_url}}")) reasons.push("saved_template_requires_review");
     let body = message.text || `[Incoming ${message.type} message; open WhatsApp for its content.]`;
     if (base && contact && !reasons.length) {
       const firstName = contact.full_name.trim().split(/\s+/)[0];

@@ -41,4 +41,23 @@ describe("VYVA health inbound isolation",()=>{
     expect(chooseHealthFollowup("STOP","fr").optOut).toBe(true);
     expect(chooseHealthFollowup("STOP","fr").templateTitle).toBeNull();
   });
+  it.each(["fr","en","es","de","pt"])("routes closed menus and unmatched replies in %s without sending",language=>{
+    const menu={version:2 as const,kind:"module_details",choices:{"1":"subscription","2":"module_information","3":"human_review"},unmatched:"human_review" as const};
+    expect(chooseHealthFollowup("1",language,menu).templateTitle).toBe(`web_visit_subscription_b2c_${language}`);
+    expect(chooseHealthFollowup("2",language,menu).templateTitle).toBe(`web_visit_module_information_b2c_${language}`);
+    expect(chooseHealthFollowup("3",language,menu).reasons).toContain("human_review_requested");
+    for(const text of ["2 and 3","99","change my medication please","tell me everything"]){
+      expect(chooseHealthFollowup(text,language,menu).templateTitle).toBeNull();
+      expect(chooseHealthFollowup(text,language,menu).reasons).toContain("unmatched_closed_choice");
+    }
+  });
+  it.each([["Combien ca coute?","fr"],["¿Cuánto cuesta?","es"],["How much does it cost?","en"],["Was kostet das?","de"],["Quanto custa?","pt"]])("recognises the bounded price question %s",(text,language)=>{
+    expect(chooseHealthFollowup(text,"en").templateTitle).toBe(`web_visit_subscription_b2c_${language}`);
+  });
+  it("routes plan selections and custom requests without inventing checkout links",()=>{
+    const menu={version:2 as const,kind:"subscription",choices:{"1":"plan_selected_essential","2":"plan_selected_plus","3":"plan_selected_premium","4":"custom_review","5":"human_review"},unmatched:"human_review" as const};
+    expect(chooseHealthFollowup("Plus","fr",menu).templateTitle).toBe("web_visit_plan_selected_plus_b2c_fr");
+    expect(chooseHealthFollowup("4","fr",menu).reasons).toContain("custom_plan_requested");
+    expect(chooseHealthFollowup("I want Plus but can you change the price?","fr",menu).templateTitle).toBeNull();
+  });
 });

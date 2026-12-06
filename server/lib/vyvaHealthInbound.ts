@@ -50,13 +50,14 @@ export function healthDeliveryStatuses(payload: unknown): HealthDelivery[] {
   }
   return result;
 }
-export function chooseHealthFollowup(text: string, storedLanguage?: string | null, context?: "welcome" | "module_information") {
+export type HealthMenu = { version: 2; kind: string; choices: Record<string,string>; unmatched: "human_review" };
+export function chooseHealthFollowup(text: string, storedLanguage?: string | null, context?: "welcome" | "module_information" | HealthMenu) {
   const languagePatterns: Record<string, RegExp> = {
-    fr: /(?<!\p{L})(bonjour|souhaite|voudrais|merci|rappels|médicaments|mémoire|signes vitaux|symptômes)(?!\p{L})/iu,
-    es: /(?<!\p{L})(hola|quiero|quisiera|gracias|recordatorios|medicación|constantes vitales|síntomas|suscripción)(?!\p{L})/iu,
-    en: /(?<!\p{L})(hello|would|please|thanks|reminders|medication|memory|vital signs|symptoms|subscription)(?!\p{L})/iu,
-    de: /(?<!\p{L})(hallo|möchte|bitte|danke|erinnerungen|medikamente|gedächtnis|vitalwerte|symptome|abonnements)(?!\p{L})/iu,
-    pt: /(?<!\p{L})(olá|gostaria|obrigado|obrigada|lembretes|medicação|memória|sinais vitais|subscrição)(?!\p{L})/iu,
+    fr: /(?<!\p{L})(bonjour|combien|coute|prix|souhaite|voudrais|merci|rappels|médicaments|mémoire|signes vitaux|symptômes)(?!\p{L})/iu,
+    es: /(?<!\p{L})(hola|cuanto|cuesta|precio|quiero|quisiera|gracias|recordatorios|medicación|constantes vitales|síntomas|suscripción)(?!\p{L})/iu,
+    en: /(?<!\p{L})(hello|how much|price|would|please|thanks|reminders|medication|memory|vital signs|symptoms|subscription)(?!\p{L})/iu,
+    de: /(?<!\p{L})(hallo|kostet|preis|möchte|bitte|danke|erinnerungen|medikamente|gedächtnis|vitalwerte|symptome|abonnements)(?!\p{L})/iu,
+    pt: /(?<!\p{L})(olá|quanto custa|preço|gostaria|obrigado|obrigada|lembretes|medicação|memória|sinais vitais|subscrição)(?!\p{L})/iu,
   };
   const matches = Object.keys(languagePatterns).filter(l => languagePatterns[l].test(text));
   const unsupportedScript = /[^\p{Script=Latin}\p{M}\p{N}\p{P}\p{S}\p{Z}\s]/u.test(text);
@@ -77,6 +78,27 @@ export function chooseHealthFollowup(text: string, storedLanguage?: string | nul
   if (context === "welcome" && /^\s*3[.!]?\s*$/.test(text)) suffix = "other_need";
   const subscription = context === "welcome" && /^\s*1[.!]?\s*$/.test(text) || /abonnement|subscri|suscrip|pricing|tarif|package|preis/iu.test(text);
   if (subscription) suffix = "subscription";
-  const reasons = [optOut ? "opt_out" : "", language === "und" ? "language_needs_review" : "", !suffix && !optOut ? "intent_needs_review" : ""].filter(Boolean);
+  // Closed choices use the menu actually sent, never a global number mapping.
+  // Long questions containing a module/price keyword must not become canned replies.
+  const clean=text.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[?!.,:;¡¿]/g,"").replace(/\s+/g," ").trim();
+  const priceQuestions=/^(combien (ca |cela )?coute|quel (est le )?prix|cuanto cuesta|que precio tiene|how much( does it cost)?|what (is the price|does it cost)|was kostet (es|das)|wie viel kostet (es|das)|quanto custa|qual (e )?o preco)$/;
+  const shortPrice=/^(prix|tarifs?|pricing|prices?|precios?|preise?|preco|precos|abonnements?|subscription|suscripcion|subscricao)$/;
+  const closed = typeof context === "object" && context.version===2;
+  let reviewReason:string|null=null;
+  if(closed){
+    let action=context.choices[clean];
+    if(!action && context.kind==="subscription") action=({essential:"plan_selected_essential",plus:"plan_selected_plus",premium:"plan_selected_premium",custom:"custom_review","sur mesure":"custom_review","a medida":"custom_review",individuell:"custom_review"} as Record<string,string>)[clean];
+    if(!action && (priceQuestions.test(clean)||shortPrice.test(clean))) action="subscription";
+    if(action && /^(subscription|module_information|module_(conversations_interests|memory_attention|medication_routines|symptoms|vitals|regular_checkins)|plan_selected_(essential|plus|premium))$/.test(action)) suffix=action;
+    else {suffix=null;reviewReason=action==="custom_review"?"custom_plan_requested":action?"human_review_requested":"unmatched_closed_choice";}
+  } else {
+    // Legacy menus remain compatible, but recognise only bounded requests.
+    const request=clean.replace(/^(bonjour|hola|hello|hallo|ola)\s*/,"").replace(/^(je souhaite |je voudrais |quiero saber mas sobre (los |las )?|please explain |ich mochte mehr uber |gostaria de saber sobre )/,"").replace(/^(les |le |la |los |las )/,"").replace(/ erfahren$/,"");
+    const aliases=/^(signes vitaux|sinais vitais|vital signs|constantes vitales|vitalwerte|symptoms|symptomes|sintomas|symptome|memory and attention|memoire et attention|memoria y atencion|memoria e atencao|gedachtnis|medication reminders|rappels de medicaments|recordatorios de medicacion|medikamente|lembretes de medicacao|conversations (and sports|et sport)|conversaciones y deporte|conversas e desporto|gesprache und sport|regular check-in calls|appels reguliers|llamadas periodicas|regelmaßige anrufe|chamadas regulares)$/;
+    if(!/^\d[.!]?$/.test(text.trim()) && !aliases.test(request) && !priceQuestions.test(clean) && !shortPrice.test(clean)) suffix=null;
+    if(priceQuestions.test(clean)||shortPrice.test(clean)) suffix="subscription";
+    if(context==="welcome" && clean==="3"){suffix=null;reviewReason="human_review_requested";}
+  }
+  const reasons = [optOut ? "opt_out" : "", language === "und" ? "language_needs_review" : "", !suffix && !optOut ? reviewReason||"intent_needs_review" : ""].filter(Boolean);
   return { language, languageSource, optOut, reasons, templateTitle: suffix && !reasons.length ? `web_visit_${suffix}_b2c_${language}` : null };
 }

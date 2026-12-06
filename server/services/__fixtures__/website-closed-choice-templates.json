@@ -1,0 +1,1237 @@
+[
+  {
+    "id": "ea96e593-a9a7-438e-b936-8ecd5dd52c8f",
+    "title": "web_visit_module_conversations_interests_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nMit VYVA können Sie sich über Ihre Interessen austauschen: Musik, Lesen, Sport, Reisen, Kochen, aktuelle Ereignisse und viele weitere Themen – per Telefon, WhatsApp oder im Web.\n\nSie können Fragen stellen, ein Thema erkunden oder einfach in Ihrem eigenen Tempo plaudern.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "8952daee-f8cb-49e4-83d9-642e1c382b6f",
+    "title": "web_visit_module_conversations_interests_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nWith VYVA, you can talk about your interests: music, reading, sports, travel, cooking, current affairs and many other topics, by phone, WhatsApp or on the web.\n\nYou can ask questions, explore a topic or simply chat, at your own pace.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "6c7fd806-d3a7-40c8-b02e-8b418f412867",
+    "title": "web_visit_module_conversations_interests_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\nCon VYVA, puedes conversar sobre tus intereses: música, lectura, deporte, viajes, cocina, actualidad y muchos otros temas, por teléfono, WhatsApp o en la web.\n\nPuedes hacer preguntas, explorar un tema o simplemente charlar, a tu ritmo.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "43b67438-29c8-4c37-b690-a9a6460da801",
+    "title": "web_visit_module_conversations_interests_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nAvec VYVA, vous pouvez échanger autour de vos centres d’intérêt : musique, lecture, sport, voyages, cuisine, actualité et bien d’autres sujets, par téléphone, WhatsApp ou sur le web.\n\nVous pouvez poser des questions, explorer un sujet ou simplement discuter, à votre rythme.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "09c817aa-23ad-4375-b96d-5b142129f320",
+    "title": "web_visit_module_conversations_interests_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nCom a VYVA, pode conversar sobre os seus interesses: música, leitura, desporto, viagens, culinária, atualidade e muitos outros temas, por telefone, WhatsApp ou na web.\n\nPode fazer perguntas, explorar um tema ou simplesmente conversar, ao seu ritmo.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "8194d9d0-6de5-4d0e-8ea1-30c7607446d7",
+    "title": "web_visit_module_information_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nÜber welche Module möchten Sie mehr erfahren?\n\n1. Gespräche und Interessen: Musik, Lesen, Sport und viele weitere Themen.\n2. Gedächtnis und Aufmerksamkeit.\n3. Medikamentenerinnerungen und tägliche Routinen.\n4. Symptomerfassung und Orientierung.\n5. Schätzung bestimmter Vitalwerte mit der Kamera Ihres Telefons.\n6. Regelmäßige Anrufe, bei denen VYVA sich nach Ihrem Befinden erkundigt und bei Bedarf gemäß dem eingerichteten Protokoll eine Warnmeldung auslöst.\n\n7. Abonnements und Preise.\n8. Das Team kontaktieren.\n\nAntworten Sie mit genau einer Zahl:\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_information",
+        "choices": {
+          "1": "module_conversations_interests",
+          "2": "module_memory_attention",
+          "3": "module_medication_routines",
+          "4": "module_symptoms",
+          "5": "module_vitals",
+          "6": "module_regular_checkins",
+          "7": "subscription",
+          "8": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "d04de5bb-238f-4077-a9ab-4bae3722ed8f",
+    "title": "web_visit_module_information_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nWhich modules would you like to know more about?\n\n1. Conversations and interests: music, reading, sports and many other topics.\n2. Memory and attention.\n3. Medication reminders and daily routines.\n4. Symptom review and guidance.\n5. Estimates of certain vital signs using your phone’s camera.\n6. Regular check-in calls, with alerts according to the configured protocol.\n\n7. Subscription plans and pricing.\n8. Contact the team.\n\nReply with one number:\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_information",
+        "choices": {
+          "1": "module_conversations_interests",
+          "2": "module_memory_attention",
+          "3": "module_medication_routines",
+          "4": "module_symptoms",
+          "5": "module_vitals",
+          "6": "module_regular_checkins",
+          "7": "subscription",
+          "8": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "233136dd-84d8-4287-bf52-720c34bfdd08",
+    "title": "web_visit_module_information_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\n¿Sobre qué módulos te gustaría saber más?\n\n1. Conversaciones e intereses: música, lectura, deporte y muchos otros temas.\n2. Memoria y atención.\n3. Recordatorios de medicación y rutinas diarias.\n4. Seguimiento de síntomas y orientación.\n5. Estimación de algunas constantes vitales con la cámara del teléfono.\n6. Llamadas periódicas para saber cómo estás, con alertas según el protocolo configurado.\n\n7. Planes de suscripción y precios.\n8. Contactar con el equipo.\n\nResponde con un solo número:\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_information",
+        "choices": {
+          "1": "module_conversations_interests",
+          "2": "module_memory_attention",
+          "3": "module_medication_routines",
+          "4": "module_symptoms",
+          "5": "module_vitals",
+          "6": "module_regular_checkins",
+          "7": "subscription",
+          "8": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "e596f93a-5a51-4050-9752-878fcd7b0a60",
+    "title": "web_visit_module_information_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nSur quels modules souhaitez-vous en savoir plus ?\n\n1. Conversations et centres d’intérêt : musique, lecture, sport et bien d’autres sujets.\n2. Mémoire et attention.\n3. Rappels de médicaments et routines quotidiennes.\n4. Suivi des symptômes et orientation.\n5. Estimation de certains signes vitaux avec la caméra du téléphone.\n6. Appels réguliers pour prendre de vos nouvelles, avec alertes selon le protocole configuré.\n\n7. Formules d’abonnement et tarifs.\n8. Contacter l’équipe.\n\nRépondez avec un seul numéro :\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_information",
+        "choices": {
+          "1": "module_conversations_interests",
+          "2": "module_memory_attention",
+          "3": "module_medication_routines",
+          "4": "module_symptoms",
+          "5": "module_vitals",
+          "6": "module_regular_checkins",
+          "7": "subscription",
+          "8": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "c09a1ff9-8ed0-482d-917a-0e2cd03b34ce",
+    "title": "web_visit_module_information_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nSobre que módulos gostaria de saber mais?\n\n1. Conversas e interesses: música, leitura, desporto e muitos outros temas.\n2. Memória e atenção.\n3. Lembretes de medicação e rotinas diárias.\n4. Acompanhamento de sintomas e orientação.\n5. Estimativa de alguns sinais vitais com a câmara do telemóvel.\n6. Chamadas regulares para saber como está, com alertas de acordo com o protocolo configurado.\n\n7. Planos de subscrição e preços.\n8. Contactar a equipa.\n\nResponda com um único número:\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_information",
+        "choices": {
+          "1": "module_conversations_interests",
+          "2": "module_memory_attention",
+          "3": "module_medication_routines",
+          "4": "module_symptoms",
+          "5": "module_vitals",
+          "6": "module_regular_checkins",
+          "7": "subscription",
+          "8": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "729434a9-dce5-4568-9c88-5dfb88f2a819",
+    "title": "web_visit_module_medication_routines_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nVYVA hilft Ihnen, Medikamentenerinnerungen und tägliche Routinen zu den von Ihnen gewählten Zeiten zu organisieren.\n\nIn Ihrem Dashboard können Sie Ihre Erinnerungen einsehen und verwalten. Mit Ihrer Zustimmung können Sie die Übersicht Ihrer Erinnerungen auch mit einer von Ihnen gewählten betreuenden Person teilen.\n\nMedikamentenerinnerungen unterstützen Sie dabei, Ihre Medikamente wie verordnet einzunehmen. Sie ersetzen nicht die Beratung durch Ihre Ärztin, Ihren Arzt oder Ihre Apotheke.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "89d9eaf7-4211-4841-bc26-b993d60478a6",
+    "title": "web_visit_module_medication_routines_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nVYVA helps you organise medication reminders and daily routines at the times you choose.\n\nFrom your dashboard, you can view and manage your reminders. With your permission, you can also share information about your reminders with a caregiver of your choice.\n\nMedication reminders help you follow your prescribed treatment. They do not replace advice from your doctor or pharmacist.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "3fdf6aba-ebdb-4059-94e2-1d0b0c163d06",
+    "title": "web_visit_module_medication_routines_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\nVYVA te ayuda a organizar tus recordatorios de medicación y tus rutinas diarias, según los horarios que elijas.\n\nDesde tu panel, puedes consultar y gestionar tus recordatorios. También puedes compartir el seguimiento de tus recordatorios con una persona cuidadora de tu elección, con tu consentimiento.\n\nLos recordatorios de medicación te ayudan a seguir tu tratamiento prescrito, sin sustituir el consejo de tu médico o farmacéutico.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "e31bade5-ea18-4de2-be2e-569bf722dc50",
+    "title": "web_visit_module_medication_routines_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nVYVA vous aide à organiser vos rappels de médicaments et vos routines quotidiennes, selon les horaires que vous choisissez.\n\nDepuis votre tableau de bord, vous pouvez consulter et gérer vos rappels. Vous pouvez également partager leur suivi avec un proche aidant de votre choix, avec votre accord.\n\nLes rappels de médicaments vous accompagnent dans le suivi de votre prescription, sans remplacer les conseils de votre médecin ou de votre pharmacien.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "9fe5d264-dc86-423d-ad17-11eb4038e28a",
+    "title": "web_visit_module_medication_routines_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nA VYVA ajuda a organizar os seus lembretes de medicação e as suas rotinas diárias, de acordo com os horários que escolher.\n\nNo seu painel, pode consultar e gerir os seus lembretes. Com o seu consentimento, pode também partilhar informações sobre os seus lembretes com uma pessoa cuidadora à sua escolha.\n\nOs lembretes de medicação ajudam a tomar os medicamentos conforme a prescrição, sem substituir os conselhos do seu médico ou farmacêutico.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "bef262af-1615-45f8-bccd-a714526a0c6a",
+    "title": "web_visit_module_memory_attention_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nDas Modul Gedächtnis und Aufmerksamkeit von VYVA bietet Spiele und Übungen, die Ihr Gedächtnis, Ihre Konzentration und Ihr Denken in Ihrem eigenen Tempo anregen.\n\nIn Ihrem Dashboard können Sie Ihre Ergebnisse einsehen und Ihre Fortschritte verfolgen. Mit Ihrer Zustimmung können Sie diese Informationen auch mit einer von Ihnen gewählten betreuenden Person teilen.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "400b995a-7f96-4041-bd43-b81d8ce6f1f2",
+    "title": "web_visit_module_memory_attention_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nVYVA’s memory and attention module offers games and exercises to stimulate your memory, concentration and thinking, at your own pace.\n\nFrom your dashboard, you can view your results and track your progress. You can also share this information with a caregiver of your choice, with your permission.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "c015a615-eb70-4c0a-bc4c-f6b26debdff1",
+    "title": "web_visit_module_memory_attention_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\nEl módulo de memoria y atención de VYVA ofrece juegos y ejercicios para estimular tu memoria, concentración y capacidad de razonamiento, a tu ritmo.\n\nDesde tu panel, puedes consultar tus resultados y seguir tu progreso. También puedes compartir esta información con una persona cuidadora de tu elección, con tu consentimiento.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "343ec317-a70f-4254-8659-9eb56e26c50c",
+    "title": "web_visit_module_memory_attention_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nLe module mémoire et attention de VYVA propose des jeux et des exercices pour stimuler votre mémoire, votre concentration et votre réflexion, à votre rythme.\n\nDepuis votre tableau de bord, vous pouvez retrouver vos résultats et suivre votre progression. Vous pouvez également partager ces informations avec un proche aidant de votre choix, avec votre accord.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "3896eace-73c9-4ba1-b3d9-bc7e3ff51d40",
+    "title": "web_visit_module_memory_attention_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nO módulo de memória e atenção da VYVA propõe jogos e exercícios para estimular a sua memória, concentração e raciocínio, ao seu ritmo.\n\nNo seu painel, pode consultar os seus resultados e acompanhar o seu progresso. Pode também partilhar estas informações com uma pessoa cuidadora à sua escolha, com o seu consentimento.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "dbc8aa00-d6cd-440d-8a83-0b685f51de95",
+    "title": "web_visit_module_regular_checkins_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nVYVA kann Sie regelmäßig anrufen, sich nach Ihrem Befinden erkundigen und mit Ihnen über Ihren Alltag sprechen.\n\nWird während des Anrufs eine besorgniserregende Situation gemeldet, kann VYVA gemäß dem eingerichteten Eskalationsprotokoll einen Alarm auslösen und die festgelegten Kontakte benachrichtigen.\n\nDiese Anrufe ersetzen keinen Notrufdienst.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "bc95a3c0-bb12-471a-8300-9f2419258474",
+    "title": "web_visit_module_regular_checkins_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nVYVA can call you regularly to check in, ask how you are feeling and talk about your daily life.\n\nIf a concerning situation is reported during the call, VYVA can trigger an alert and notify designated contacts, according to the configured escalation protocol.\n\nThese calls do not replace an emergency service.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "63a0ee30-49b6-4db2-ae41-926621ea1a07",
+    "title": "web_visit_module_regular_checkins_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\nVYVA puede llamarte periódicamente para saber cómo estás, preguntarte cómo te sientes y conversar sobre tu día a día.\n\nSi durante la llamada se comunica una situación preocupante, VYVA puede activar una alerta y avisar a los contactos designados, según el protocolo de escalado configurado.\n\nEstas llamadas no sustituyen a un servicio de emergencias.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "1434ae32-746b-496e-afc5-b598a3a1ced0",
+    "title": "web_visit_module_regular_checkins_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nVYVA peut vous appeler régulièrement pour prendre de vos nouvelles, vous demander comment vous vous sentez et échanger sur votre quotidien.\n\nSi une situation préoccupante est signalée pendant l’appel, VYVA peut déclencher une alerte et prévenir les contacts désignés, selon le protocole d’escalade configuré.\n\nCes appels ne remplacent pas un service d’urgence.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "818c0510-0a85-402a-89ac-dbef9c0268e9",
+    "title": "web_visit_module_regular_checkins_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nA VYVA pode telefonar-lhe regularmente para saber como está, perguntar como se sente e conversar sobre o seu dia a dia.\n\nSe for comunicada uma situação preocupante durante a chamada, a VYVA pode acionar um alerta e avisar os contactos designados, de acordo com o protocolo de encaminhamento de alertas configurado.\n\nEstas chamadas não substituem um serviço de emergência.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "ecafe0b3-137f-44e4-aac9-d728571eadbc",
+    "title": "web_visit_module_symptoms_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nDas Modul zur Symptomerfassung von VYVA stellt Ihnen eine Reihe von Fragen, um Ihr Befinden einzuordnen und Ihnen Orientierung zu den nächsten Schritten zu geben.\n\nIn Ihrem Dashboard können Sie Ihre Ergebnisse und Ihren bisherigen Verlauf einsehen. Mit Ihrer Zustimmung können Sie diese Informationen auch mit einer von Ihnen gewählten betreuenden Person teilen.\n\nDas Modul ist im Web verfügbar und ersetzt keine ärztliche Beratung.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "9728b672-5b91-4c29-8c20-726942df6d9e",
+    "title": "web_visit_module_symptoms_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nVYVA’s symptom review module asks you a series of questions to help you assess how you feel and understand the next steps.\n\nFrom your dashboard, you can view your results and review your history. You can also share this information with a caregiver of your choice, with your permission.\n\nThe module is available on the web and does not replace medical advice.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "08264406-873d-4f26-8861-2e0a9c442403",
+    "title": "web_visit_module_symptoms_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\nEl módulo de seguimiento de síntomas de VYVA te hace una serie de preguntas para ayudarte a valorar cómo te encuentras y orientarte sobre los próximos pasos.\n\nDesde tu panel, puedes consultar tus resultados y revisar tu historial. También puedes compartir esta información con una persona cuidadora de tu elección, con tu consentimiento.\n\nEl módulo está disponible en la web y no sustituye el consejo médico.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "db472baa-cd98-4b6a-b5e0-dbbde0635744",
+    "title": "web_visit_module_symptoms_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nLe module de suivi des symptômes de VYVA vous pose une série de questions pour faire le point sur ce que vous ressentez et vous orienter sur les prochaines étapes.\n\nDepuis votre tableau de bord, vous pouvez consulter vos résultats et retrouver votre historique. Vous pouvez également partager ces informations avec un proche aidant de votre choix, avec votre accord.\n\nLe module est accessible sur le web et ne remplace pas un avis médical.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "cf3191f9-b6e1-4147-9558-426659e1652d",
+    "title": "web_visit_module_symptoms_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nO módulo de acompanhamento de sintomas da VYVA faz-lhe uma série de perguntas para ajudar a avaliar como se sente e orientar os próximos passos.\n\nNo seu painel, pode consultar os seus resultados e rever o seu histórico. Pode também partilhar estas informações com uma pessoa cuidadora à sua escolha, com o seu consentimento.\n\nO módulo está disponível na web e não substitui aconselhamento médico.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "371b77e5-e39e-4550-bf6a-a05de97145d5",
+    "title": "web_visit_module_vitals_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}},\n\nDas Vitalwerte-Modul von VYVA nutzt die Kamera Ihres Telefons, um bestimmte Vitalwerte direkt im Web zu schätzen.\n\nIn Ihrem Dashboard können Sie Ihre Ergebnisse einsehen und Veränderungen im Zeitverlauf verfolgen. Mit Ihrer Zustimmung können Sie diese Informationen auch mit einer von Ihnen gewählten betreuenden Person teilen.\n\nDiese Schätzungen ersetzen weder eine medizinische Messung noch die Beratung durch medizinisches Fachpersonal.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "ce5ffa2b-cb21-482b-bbb3-f8581eaf7c56",
+    "title": "web_visit_module_vitals_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}},\n\nVYVA’s vital signs module uses your phone’s camera to estimate certain vital signs, directly on the web.\n\nFrom your dashboard, you can view your results and track changes over time. You can also share this information with a caregiver of your choice, with your permission.\n\nThese estimates do not replace a medical measurement or advice from a healthcare professional.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "7e0e1b22-f47c-4a39-b7bb-441293efc7b9",
+    "title": "web_visit_module_vitals_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}},\n\nEl módulo de constantes vitales de VYVA utiliza la cámara de tu teléfono para estimar algunas constantes vitales, directamente en la web.\n\nDesde tu panel, puedes consultar tus resultados y seguir su evolución. También puedes compartir esta información con una persona cuidadora de tu elección, con tu consentimiento.\n\nEstas estimaciones no sustituyen una medición médica ni el consejo de un profesional sanitario.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "5ace2816-2027-4ba5-951c-09be0479bbdb",
+    "title": "web_visit_module_vitals_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}},\n\nLe module de signes vitaux de VYVA utilise la caméra de votre téléphone pour estimer certains signes vitaux, directement sur le web.\n\nDepuis votre tableau de bord, vous pouvez consulter vos résultats et suivre leur évolution. Vous pouvez également partager ces informations avec un proche aidant de votre choix, avec votre accord.\n\nCes estimations ne remplacent pas une mesure médicale ni un avis professionnel de santé.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "f7795182-b55d-424f-ad8c-6a96a52d5c90",
+    "title": "web_visit_module_vitals_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}},\n\nO módulo de sinais vitais da VYVA utiliza a câmara do seu telemóvel para estimar alguns sinais vitais, diretamente na web.\n\nNo seu painel, pode consultar os seus resultados e acompanhar a sua evolução. Pode também partilhar estas informações com uma pessoa cuidadora à sua escolha, com o seu consentimento.\n\nEstas estimativas não substituem uma medição médica nem o aconselhamento de um profissional de saúde.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_module_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "module_details",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "68b548af-740d-467c-a1cb-0b04f08670a5",
+    "title": "web_visit_other_need_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}}, vielen Dank für Ihre Rückmeldung.\n\nIhre Anfrage muss von einem Mitglied des VYVA-Teams geprüft werden.\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "handoff",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "dfcdf12d-cb76-48d5-b75a-9e8b36c047de",
+    "title": "web_visit_other_need_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}}, thank you for your reply.\n\nYour request needs a member of the VYVA team to review it.\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "handoff",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "8bfd47b5-19e1-4d52-ac02-c1fc84156874",
+    "title": "web_visit_other_need_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}}, gracias por tu respuesta.\n\nTu solicitud requiere la revisión de una persona del equipo VYVA.\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "handoff",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "c7ee2e63-6b30-4442-b70d-bd60bf935160",
+    "title": "web_visit_other_need_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}}, merci pour votre retour.\n\nVotre demande nécessite un examen par un membre de l’équipe VYVA.\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "handoff",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "a609dd02-3e0c-48b8-adc2-044482cd6b68",
+    "title": "web_visit_other_need_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}}, agradecemos a sua resposta.\n\nO seu pedido requer a análise de uma pessoa da equipa VYVA.\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "handoff",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "299de4b4-0b04-4f2b-a720-7cf73f6566ab",
+    "title": "web_visit_plan_selected_essential_b2c_de",
+    "language": "de",
+    "status": "review",
+    "body": "Hallo {{1}}, Sie haben das Paket Essential gewählt: 60 Nutzungsminuten pro Monat für 24,99 €/Monat.\n\nSchließen Sie Ihr Abonnement direkt hier ab: {{checkout_url}}\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "0e988a2f-9787-47b4-a95b-2c2ae77e181c",
+    "title": "web_visit_plan_selected_essential_b2c_en",
+    "language": "en",
+    "status": "review",
+    "body": "Hello {{1}}, you have selected Essential: 60 usage minutes per month for €24.99/month.\n\nComplete your subscription directly here: {{checkout_url}}\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "5b9ead88-6064-4925-aa31-c878974da4ba",
+    "title": "web_visit_plan_selected_essential_b2c_es",
+    "language": "es",
+    "status": "review",
+    "body": "Hola {{1}}, has elegido el plan Essential: 60 minutos de uso al mes por 24,99 €/mes.\n\nCompleta tu suscripción directamente aquí: {{checkout_url}}\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "90ddd0fa-38c7-485d-8323-e532723f2218",
+    "title": "web_visit_plan_selected_essential_b2c_fr",
+    "language": "fr",
+    "status": "review",
+    "body": "Bonjour {{1}}, vous avez choisi la formule Essential : 60 minutes d’utilisation par mois pour 24,99 €/mois.\n\nFinalisez votre abonnement directement ici : {{checkout_url}}\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "c55ce86e-1e18-4531-af46-de95101789a0",
+    "title": "web_visit_plan_selected_essential_b2c_pt",
+    "language": "pt",
+    "status": "review",
+    "body": "Olá {{1}}, escolheu o plano Essential: 60 minutos de utilização por mês por 24,99 €/mês.\n\nConclua a sua subscrição diretamente aqui: {{checkout_url}}\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "cd9dc64f-eefc-4191-8be5-81c8b90491ae",
+    "title": "web_visit_plan_selected_plus_b2c_de",
+    "language": "de",
+    "status": "review",
+    "body": "Hallo {{1}}, Sie haben das Paket Plus gewählt: 150 Nutzungsminuten pro Monat für 44,99 €/Monat.\n\nSchließen Sie Ihr Abonnement direkt hier ab: {{checkout_url}}\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "c615d7da-fd10-472f-baca-c73876d7ed7b",
+    "title": "web_visit_plan_selected_plus_b2c_en",
+    "language": "en",
+    "status": "review",
+    "body": "Hello {{1}}, you have selected Plus: 150 usage minutes per month for €44.99/month.\n\nComplete your subscription directly here: {{checkout_url}}\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "aae6f70a-3935-4939-9ce4-9533d2f8f238",
+    "title": "web_visit_plan_selected_plus_b2c_es",
+    "language": "es",
+    "status": "review",
+    "body": "Hola {{1}}, has elegido el plan Plus: 150 minutos de uso al mes por 44,99 €/mes.\n\nCompleta tu suscripción directamente aquí: {{checkout_url}}\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "3e79a059-7599-46a9-af15-d21004d3fe7f",
+    "title": "web_visit_plan_selected_plus_b2c_fr",
+    "language": "fr",
+    "status": "review",
+    "body": "Bonjour {{1}}, vous avez choisi la formule Plus : 150 minutes d’utilisation par mois pour 44,99 €/mois.\n\nFinalisez votre abonnement directement ici : {{checkout_url}}\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "3deb53cc-42bf-4f40-b7ec-68837909eabf",
+    "title": "web_visit_plan_selected_plus_b2c_pt",
+    "language": "pt",
+    "status": "review",
+    "body": "Olá {{1}}, escolheu o plano Plus: 150 minutos de utilização por mês por 44,99 €/mês.\n\nConclua a sua subscrição diretamente aqui: {{checkout_url}}\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "5ac911df-35dc-4a06-b340-9b874481fc10",
+    "title": "web_visit_plan_selected_premium_b2c_de",
+    "language": "de",
+    "status": "review",
+    "body": "Hallo {{1}}, Sie haben das Paket Premium gewählt: 300 Nutzungsminuten pro Monat für 79,99 €/Monat.\n\nSchließen Sie Ihr Abonnement direkt hier ab: {{checkout_url}}\n\nAntworten Sie mit genau einer Zahl:\n\n1. Abonnements und Preise.\n2. Ein anderes Modul kennenlernen.\n3. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "9767e1fe-1211-437d-a3ba-9062a07aeed0",
+    "title": "web_visit_plan_selected_premium_b2c_en",
+    "language": "en",
+    "status": "review",
+    "body": "Hello {{1}}, you have selected Premium: 300 usage minutes per month for €79.99/month.\n\nComplete your subscription directly here: {{checkout_url}}\n\nReply with one number:\n\n1. Subscription plans and pricing.\n2. Explore another module.\n3. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "83128bba-9228-41d9-aeaa-c24e3afa1f2d",
+    "title": "web_visit_plan_selected_premium_b2c_es",
+    "language": "es",
+    "status": "review",
+    "body": "Hola {{1}}, has elegido el plan Premium: 300 minutos de uso al mes por 79,99 €/mes.\n\nCompleta tu suscripción directamente aquí: {{checkout_url}}\n\nResponde con un solo número:\n\n1. Planes de suscripción y precios.\n2. Explorar otro módulo.\n3. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "992fba7f-51c5-4d56-bb9e-4e7defcb948a",
+    "title": "web_visit_plan_selected_premium_b2c_fr",
+    "language": "fr",
+    "status": "review",
+    "body": "Bonjour {{1}}, vous avez choisi la formule Premium : 300 minutes d’utilisation par mois pour 79,99 €/mois.\n\nFinalisez votre abonnement directement ici : {{checkout_url}}\n\nRépondez avec un seul numéro :\n\n1. Formules d’abonnement et tarifs.\n2. Découvrir un autre module.\n3. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "55633454-dac7-4cc2-a69d-d2ebcb70b69e",
+    "title": "web_visit_plan_selected_premium_b2c_pt",
+    "language": "pt",
+    "status": "review",
+    "body": "Olá {{1}}, escolheu o plano Premium: 300 minutos de utilização por mês por 79,99 €/mês.\n\nConclua a sua subscrição diretamente aqui: {{checkout_url}}\n\nResponda com um único número:\n\n1. Planos de subscrição e preços.\n2. Explorar outro módulo.\n3. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_plan_selection_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "plan_selected",
+        "choices": {
+          "1": "subscription",
+          "2": "module_information",
+          "3": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "b70bd159-ad42-477a-a1bf-5008017539e6",
+    "title": "web_visit_subscription_b2c_de",
+    "language": "de",
+    "status": "draft",
+    "body": "Hallo {{1}}, vielen Dank für Ihr Interesse an den VYVA-Abonnements.\n\nUnsere Pakete basieren auf einem monatlichen Kontingent an Nutzungsminuten. Einzelne Module werden nicht separat berechnet:\n\nAntworten Sie mit genau einer Zahl:\n\n1. Essential: 60 Minuten/Monat — 24,99 €/Monat.\n2. Plus: 150 Minuten/Monat — 44,99 €/Monat.\n3. Premium: 300 Minuten/Monat — 79,99 €/Monat.\n4. Individuell — Prüfung durch das Team.\n5. Das Team kontaktieren.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "subscription",
+        "choices": {
+          "1": "plan_selected_essential",
+          "2": "plan_selected_plus",
+          "3": "plan_selected_premium",
+          "4": "custom_review",
+          "5": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "efd5aa8a-fac8-413e-872d-95fdf920c351",
+    "title": "web_visit_subscription_b2c_en",
+    "language": "en",
+    "status": "draft",
+    "body": "Hello {{1}}, thank you for your interest in VYVA’s subscription plans.\n\nOur packages are based on a monthly allowance of usage minutes, rather than a separate charge for each module:\n\nReply with one number:\n\n1. Essential: 60 minutes/month — €24.99/month.\n2. Plus: 150 minutes/month — €44.99/month.\n3. Premium: 300 minutes/month — €79.99/month.\n4. Custom — reviewed by the team.\n5. Contact the team.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "subscription",
+        "choices": {
+          "1": "plan_selected_essential",
+          "2": "plan_selected_plus",
+          "3": "plan_selected_premium",
+          "4": "custom_review",
+          "5": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "c693b02e-4da1-4ff9-9ed6-389c9e1301a1",
+    "title": "web_visit_subscription_b2c_es",
+    "language": "es",
+    "status": "draft",
+    "body": "Hola {{1}}, gracias por tu interés en los planes de suscripción de VYVA.\n\nNuestros planes se basan en una cantidad mensual de minutos de uso, en lugar de cobrar por cada módulo por separado:\n\nResponde con un solo número:\n\n1. Essential: 60 minutos/mes — 24,99 €/mes.\n2. Plus: 150 minutos/mes — 44,99 €/mes.\n3. Premium: 300 minutos/mes — 79,99 €/mes.\n4. A medida — solicitud revisada por el equipo.\n5. Contactar con el equipo.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "subscription",
+        "choices": {
+          "1": "plan_selected_essential",
+          "2": "plan_selected_plus",
+          "3": "plan_selected_premium",
+          "4": "custom_review",
+          "5": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "eec213fd-0cdd-4a31-b4f1-93d4967d8358",
+    "title": "web_visit_subscription_b2c_fr",
+    "language": "fr",
+    "status": "draft",
+    "body": "Bonjour {{1}}, merci pour votre intérêt pour les abonnements VYVA.\n\nNos formules reposent sur un volume mensuel de minutes d’utilisation, plutôt que sur une facturation séparée pour chaque module :\n\nRépondez avec un seul numéro :\n\n1. Essential : 60 minutes/mois — 24,99 €/mois.\n2. Plus : 150 minutes/mois — 44,99 €/mois.\n3. Premium : 300 minutes/mois — 79,99 €/mois.\n4. Sur mesure — demande examinée par l’équipe.\n5. Contacter l’équipe.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "subscription",
+        "choices": {
+          "1": "plan_selected_essential",
+          "2": "plan_selected_plus",
+          "3": "plan_selected_premium",
+          "4": "custom_review",
+          "5": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  },
+  {
+    "id": "95d64c4b-6aff-497e-8e56-0f8591511d0b",
+    "title": "web_visit_subscription_b2c_pt",
+    "language": "pt",
+    "status": "draft",
+    "body": "Olá {{1}}, agradecemos o seu interesse nos planos de subscrição da VYVA.\n\nOs nossos planos baseiam-se num volume mensal de minutos de utilização, em vez de uma cobrança separada por cada módulo:\n\nResponda com um único número:\n\n1. Essential: 60 minutos/mês — 24,99 €/mês.\n2. Plus: 150 minutos/mês — 44,99 €/mês.\n3. Premium: 300 minutos/mês — 79,99 €/mês.\n4. À medida — pedido analisado pela equipa.\n5. Contactar a equipa.\n\nTeam VYVA",
+    "design_json": {
+      "templateGroup": "web_visit_response_followup_b2c",
+      "replyMenu": {
+        "version": 2,
+        "kind": "subscription",
+        "choices": {
+          "1": "plan_selected_essential",
+          "2": "plan_selected_plus",
+          "3": "plan_selected_premium",
+          "4": "custom_review",
+          "5": "human_review"
+        },
+        "unmatched": "human_review"
+      }
+    }
+  }
+]
