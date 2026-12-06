@@ -222,10 +222,28 @@ problem was having no way to tell which rows were current, and
 history that earns its place by anchoring the scorer corpus. Judge the library
 by `voice_practice_current`, not by `count(*)`.
 
-**Nothing here is reviewed.** All 4,455 rows sit at
-`review_status = 'editorial_prototype'`, and all 1,160 riddles carry
-native-speaker review notes written in their own language. The content pipeline
-rule applies: review before activation.
+**`review_status` is not a review workflow field.** An earlier reading of this
+file said "nothing here is reviewed, all 4,455 rows sit at
+`review_status = 'editorial_prototype'`". That column is **pinned to that one
+value by a CHECK constraint**, so it cannot record that anything was reviewed
+and says nothing either way. Don't read it as a review signal, and don't try
+to update it.
+
+Review state lives in `public.bc_content_items` — `reviewed_at` and
+`reviewed_by` on the promoted row. As of 6 Dec 2026, 1,168 voice rows are
+promoted, `is_active = true` and stamped: 1,164 as `karim` and 4 as
+`controlled-voice-pilot-2026-12-05`. The second of those is a process label,
+not a person.
+
+**What that stamp means is an open question**, and it matters because this is
+the content a German or Spanish member would be served. 414 of those rows are
+German, French and Portuguese story recall, stamped on a single day, while the
+sibling riddle bank carries review notes that say in each language that a
+native speaker still needs to read them. If the promotion stamps `reviewed_by`
+from whoever runs it, this is the `cc_item_bank` pattern again — 935 rows
+bulk-uploaded with "Skip admin review" on by default and falsely stamped
+`source = 'human_written'`. Establish which it is before trusting the stamp,
+and before promoting anything further.
 
 **Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
 the most mechanical task in the set — 200 per locale is roughly four years of
