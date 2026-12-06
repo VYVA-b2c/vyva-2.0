@@ -65,6 +65,7 @@ import adminContentIndexRouter from "./routes/adminContentIndex.js";
 import { adminLifecycleRouter } from "./routes/adminLifecycle.js";
 import { adminMarketingRouter } from "./routes/adminMarketing.js";
 import websiteLeadIntegrationRouter from "./routes/websiteLeadIntegration.js";
+import { createHealthWebhookRouter } from "./routes/vyvaHealthWebhook.js";
 import intakeRouter from "./routes/intake.js";
 import twilioWebhooksRouter from "./routes/twilioWebhooks.js";
 import {
@@ -233,6 +234,7 @@ app.use(
   resendWebhooksRouter,
 );
 
+app.use("/api/webhooks/meta/vyva-health", express.raw({ type: "application/json", limit: "1mb" }), createHealthWebhookRouter());
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 

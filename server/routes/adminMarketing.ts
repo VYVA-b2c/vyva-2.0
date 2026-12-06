@@ -5,6 +5,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "../db.js";
 import { dispatchCommunicationsByIds } from "../services/communicationDispatcher.js";
+import { marketingWhatsappRouter } from "./marketingWhatsapp.js";
 import {
   communicationsLog,
   marketingAudienceMembers,
@@ -100,6 +101,7 @@ adminMarketingRouter.use((req, res, next) => {
   }
   return next();
 });
+adminMarketingRouter.use("/content", marketingWhatsappRouter);
 
 const channelSchema = z.enum(marketingChannels);
 const socialStudioChannelSchema = z.enum(socialStudioChannels);

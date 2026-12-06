@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 import * as schema from "../shared/schema.js";
 
 const { Pool } = pg;
@@ -37,5 +38,12 @@ function normalizeDatabaseUrl(value: string): string {
 
 const databaseUrl = normalizeDatabaseUrl(rawDatabaseUrl);
 
-export const pool = new Pool({ connectionString: databaseUrl });
+export const pool = new Pool({
+  connectionString: databaseUrl,
+  // Keep the existing session connection (used by advisory locks), but avoid
+  // each warm Vercel instance occupying most of Supabase's session pool.
+  ...(process.env.VERCEL ? { max: 2, idleTimeoutMillis: 5_000 } : {}),
+});
+// Let idle connections close before Vercel suspends this instance.
+attachDatabasePool(pool);
 export const db = drizzle(pool, { schema });
