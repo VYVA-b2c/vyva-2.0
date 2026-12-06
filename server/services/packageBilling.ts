@@ -25,15 +25,17 @@ export async function testPackageCheckouts(stripe=packageStripe()) {
   const results=[];
   for(const [id,plan] of Object.entries(PACKAGE_PLANS)) {
     let session:Stripe.Checkout.Session|undefined;
+    let checkoutExpired=false;
     try {
       session=await stripe.checkout.sessions.create({mode:"subscription",line_items:[{price:plan.priceId,quantity:1}],metadata:{vyva_permission_check:"no_payment_no_messages"},success_url:`${origin()}/subscribe/${id}`,cancel_url:`${origin()}/subscribe/${id}`,expires_at:Math.floor(Date.now()/1000)+1800},{idempotencyKey:`vyva-package-check-${crypto.randomUUID()}`});
       if(!session.livemode || session.currency!=="eur" || session.amount_total!==plan.cents || session.subscription || session.status!=="open") throw new Error("Unexpected checkout test result");
     } finally {
       if(session?.id) {
         const expired=await stripe.checkout.sessions.expire(session.id);
-        if(expired.status!=="expired") throw new Error("The test checkout could not be closed");
+        checkoutExpired=expired.status==="expired";
       }
     }
+    if(!checkoutExpired) throw new Error("The test checkout could not be closed");
     results.push({plan:id,minutes:plan.minutes,eur:plan.cents/100,checkoutExpired:true});
   }
   return {passed:true,results,chargesMade:0,messagesSent:0};
