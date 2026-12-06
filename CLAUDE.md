@@ -296,7 +296,27 @@ two different problems and only one is a bug:
 
 **4. Premature trend display.** Confirmed: "above/below usual range" shows
 after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
-"Baseline ready" shows after one session.
+"Baseline ready" shows after one session. **Being fixed in #1342** — the exact
+rate is 2/(n+1) under exchangeability, so the band now reports a range without
+a verdict until the sample supports one.
+
+**5. A saved report shows trends computed as of now, not as of that report.**
+`/reports/:sessionId` renders an older check-in, but
+`CognitiveAssessmentReportPage` always fetches
+`/api/cognitive-assessment/history`, which is the latest window. So
+`baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
+report are all computed from checks that happened **after** it, including ones
+that moved the range the report claims to sit in.
+
+Found by Codex review on #1342, which fixed the one instance that branch
+introduced (the "earlier checks" count) and left this, because it is
+pre-existing and wider. Fixing it properly means the trend payload taking an
+as-of session rather than always meaning now: `buildCognitiveAssessmentTrendPayload`
+already receives the sessions in chronological order, so the cut is available,
+but the route, the response type and the page's single history query all
+assume "latest". Not a copy fix.
+
+Until then, a saved report's bands are not what the member saw at the time.
 
 ### Resolved — do not re-investigate
 
