@@ -294,13 +294,7 @@ two different problems and only one is a bug:
   outright; holding it constant is defensible but still picks a tier for each
   member. Don't invent a ladder — this needs deciding first.
 
-**4. Premature trend display.** Confirmed: "above/below usual range" shows
-after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
-"Baseline ready" shows after one session. **Being fixed in #1342** — the exact
-rate is 2/(n+1) under exchangeability, so the band now reports a range without
-a verdict until the sample supports one.
-
-**5. A saved report shows trends computed as of now, not as of that report.**
+**4. A saved report shows trends computed as of now, not as of that report.**
 `/reports/:sessionId` renders an older check-in, but
 `CognitiveAssessmentReportPage` always fetches
 `/api/cognitive-assessment/history`, which is the latest window. So
@@ -319,6 +313,25 @@ assume "latest". Not a copy fix.
 Until then, a saved report's bands are not what the member saw at the time.
 
 ### Resolved — do not re-investigate
+
+- **The premature trend display is fixed** (#1342). The band called a check
+  "above" or "below recent usual range" from three earlier checks using their
+  raw min–max. Under exchangeability a stable member lands outside the min–max
+  of n priors with probability exactly **2/(n+1)**, so at n = 3 the verdict was
+  wrong half the time — and `primaryPracticeKey` picks the first `below` band
+  as what to suggest the member practise, so the noise chose the advice.
+
+  Bands are now directional only from 19 earlier checks (2/20 = 10%); below
+  that they report `context`, which shows the range and no verdict. The band
+  window is separate from the display window and wider (24 vs 12), because the
+  route loaded 12 sessions and the payload sliced to 12, which would have left
+  the directional statuses unreachable. "Baseline ready", "Baseline ready for
+  future comparison" and "Complete baseline" all claimed a baseline from a
+  single check-in and now describe coverage instead.
+
+  `MIN_PRIORS_FOR_DIRECTION` in `server/lib/cognitiveAssessmentTrends.ts`
+  carries the arithmetic. Raising it is safe; lowering it needs a different
+  statistic, not a different constant.
 
 - **Migration 0062** is applied and verified. `interaction_logs_outcome_check`
   contains `REMINDER_QUEUED`, `REMINDER_SKIPPED`, `TEST_REMINDER_QUEUED`
