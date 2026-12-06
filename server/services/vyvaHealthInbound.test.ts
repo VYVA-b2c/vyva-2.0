@@ -6,7 +6,7 @@ import { getTableName } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import templates from "./__fixtures__/website-followup-templates.json";
-const state=vi.hoisted(()=>({assets:[] as any[],contacts:[] as any[],welcome:null as any,sent:null as any,bases:[] as any[],query:null as any,table:null as any,locks:0}));
+const state=vi.hoisted(()=>({assets:[] as any[],contacts:[] as any[],welcome:null as any,sent:null as any,bases:[] as any[],query:null as any,table:null as any,sentQuery:null as any,locks:0}));
 vi.mock("../db.js",()=>{
   const db:any={
     execute:async()=>{state.locks++;return {rows:[]};},
@@ -14,7 +14,7 @@ vi.mock("../db.js",()=>{
       const read=()=>{
         const q=state.query(where);const tableName=state.table(table);
         if(tableName==="marketing_contacts") return state.contacts;
-        if(tableName==="communications_log") return state.sent?[state.sent]:[];
+        if(tableName==="communications_log") {state.sentQuery=q;return state.sent?[state.sent]:[];}
         if(q.sql.includes('"lovable_external_id"')) return state.assets.filter(a=>q.params.includes(a.lovable_external_id));
         if(q.sql.includes("website_first_welcome")) return state.welcome?[state.welcome]:[];
         return state.bases.filter(b=>q.params.includes(b.title)&&q.params.includes(b.language));
@@ -58,6 +58,12 @@ function ready(title:string,language:string){
  expect(draft.body).not.toMatch(/{{/);expect(draft.body).toContain("Team VYVA");
 }
 describe("signed ingress to personalised draft storage using the saved five-language templates",()=>{
+ it("recognises the dedicated self-test welcome menu after confirmed delivery",async()=>{
+   state.welcome.language="fr";
+   state.sent={purpose:"marketing_manual_meta_whatsapp_self_test",status:"read",metadata:{templateName:"web_visit_first_welcome_b2c_fr"}};
+   await incoming("2");ready("web_visit_module_information_b2c_fr","fr");
+   expect(state.sentQuery.params).toEqual(expect.arrayContaining(["marketing_manual_meta_whatsapp_self_test",HEALTH_PHONE_ID,"read","delivered"]));
+ });
  it.each(languages.flatMap(l=>modules.map((m,i)=>[l,m,phrases[l][i]])))('routes %s %s and deduplicates replay',async(language,module,phrase)=>{
    state.welcome.language=language==="fr"?"es":"fr";
    expect((await incoming(`${greetings[language as keyof typeof greetings]}, ${phrase}`)).status).toBe(200);
