@@ -676,21 +676,113 @@ async function loadScoringProfile(userId: string): Promise<{ timezone: string; p
 
 // Rebuilds the step exactly as it was served, so scoring uses server-side content
 // (idea units, answer examples, clock target) rather than anything the client sends.
-async function buildServedTask(session: SessionRow, definition: TaskDefinitionRow) {
-  const language = normalizeAssessmentLanguage(session.language);
-  const [itemBankRows, rotationFormRows, responseRefsByTask] = await Promise.all([
-    loadRunnerItemBank(language),
-    loadRunnerRotationForms(language),
-    loadResponseRefs(session.id),
-  ]);
-  return buildRunnerTask(
-    definition,
-    session.id,
-    language,
-    groupByTask(itemBankRows),
-    groupByTask(rotationFormRows),
-    responseRefsByTask,
-  );
+type ServedContentRow = {
+  task_definition_id: string;
+  language: string;
+  item_bank_id: string | null;
+  item_bank_ids: string[] | null;
+  rotation_form_id: string | null;
+  content: unknown;
+};
+
+/** The content this check-in actually served, by task. Empty before the pin. */
+async function loadServedContent(sessionId: string): Promise<Map<string, ServedContentRow>> {
+  const { rows } = await pool.query<ServedContentRow>(`
+    select
+      task_definition_id,
+      language,
+      item_bank_id::text,
+      item_bank_ids::text[],
+      rotation_form_id::text,
+      content
+    from public.cc_session_served_content
+    where session_id = $1::uuid
+  `, [sessionId]);
+  return new Map(rows.map((row) => [row.task_definition_id, row]));
+}
+
+/**
+ * Every item id a task served, in one shape.
+ *
+ * `buildRunnerTask` sets whichever fits: `itemBankIds` for `similarities`,
+ * which serves four, and `itemBankId` for every other item-bank task. Taking
+ * `itemBankIds` alone pinned an EMPTY array for story recall, delayed recall
+ * and both fluency tasks — they served an item and recorded none of it, which
+ * leaves those exposures out of the history that exposure-aware selection is
+ * meant to read. Union of both, so neither shape can be the one that is missed.
+ */
+function servedItemIds(task: CognitiveAssessmentRunnerTask): string[] {
+  return [...new Set([
+    ...(task.itemBankIds ?? []),
+    ...(task.itemBankId ? [task.itemBankId] : []),
+  ])];
+}
+
+/**
+ * Snapshots the selection for the tasks that have no pin yet.
+ *
+ * Write-once by the unique constraint: a second runner fetch, or two
+ * concurrent ones, conflict and do nothing, and the first pin stands. That is
+ * the correct outcome — the first thing served is what the member saw.
+ */
+async function pinServedContent(
+  sessionId: string,
+  language: CognitiveAssessmentLanguage,
+  tasks: CognitiveAssessmentRunnerTask[],
+): Promise<void> {
+  if (tasks.length === 0) return;
+  const COLUMNS = 7;
+  const values: unknown[] = [];
+  const tuples = tasks.map((task, index) => {
+    const base = index * COLUMNS;
+    values.push(
+      sessionId,
+      task.id,
+      language,
+      task.itemBankId ?? null,
+      servedItemIds(task),
+      task.rotationFormId ?? null,
+      JSON.stringify(task.content ?? {}),
+    );
+    return `($${base + 1}::uuid, $${base + 2}, $${base + 3}, $${base + 4}::uuid,`
+      + ` $${base + 5}::uuid[], $${base + 6}::uuid, $${base + 7}::jsonb)`;
+  });
+  await pool.query(`
+    insert into public.cc_session_served_content
+      (session_id, task_definition_id, language, item_bank_id, item_bank_ids, rotation_form_id, content)
+    values ${tuples.join(", ")}
+    on conflict (session_id, task_definition_id) do nothing
+  `, values);
+}
+
+/** A pinned row rendered back as the runner task it was served as. */
+function runnerTaskFromPin(definition: TaskDefinitionRow, pin: ServedContentRow): CognitiveAssessmentRunnerTask {
+  return {
+    ...runnerTaskBase(definition),
+    content: objectData(pin.content),
+    itemBankId: pin.item_bank_id,
+    itemBankIds: pin.item_bank_ids ?? [],
+    rotationFormId: pin.rotation_form_id,
+  };
+}
+
+/**
+ * The task as this check-in served it, read back from the pin.
+ *
+ * Deliberately does NOT re-derive. Re-deriving ran `stablePick` against the
+ * pool as it stands now, so an item deactivated, added or edited since serving
+ * changed what an answer was scored against — and for `similarities`, whose
+ * four item ids were recorded nowhere, there was not even a mismatch to detect.
+ *
+ * Null when the session was never pinned, which the caller must treat as an
+ * error rather than fall back to deriving: a silent re-derive is the bug.
+ */
+async function loadServedTask(
+  session: SessionRow,
+  definition: TaskDefinitionRow,
+): Promise<CognitiveAssessmentRunnerTask | null> {
+  const pin = (await loadServedContent(session.id)).get(definition.id);
+  return pin ? runnerTaskFromPin(definition, pin) : null;
 }
 
 async function scoreSavedResponse(
@@ -719,9 +811,21 @@ async function scoreWithServedContent(
   const definition = (await loadTaskDefinitions()).find((row) => row.id === taskDefinitionId);
   if (!definition) return responseData;
   const [task, scoringProfile] = await Promise.all([
-    buildServedTask(session, definition),
+    loadServedTask(session, definition),
     loadScoringProfile(userId),
   ]);
+  // No pin means nobody can say what this member was shown. Scoring anyway
+  // would mean re-deriving the selection, which is the bug: it scores against
+  // whatever the pool says now. Hold the answer for a human instead.
+  if (!task) {
+    return {
+      ...responseData,
+      score: null,
+      max_score: null,
+      needs_review: true,
+      scoring_flags: ["served_content_missing"],
+    };
+  }
   const scoring = scoreCognitiveTask({
     taskId: taskDefinitionId,
     scoringConfig: objectData(definition.scoring_config),
@@ -734,9 +838,12 @@ async function scoreWithServedContent(
       profile: scoringProfile.profile,
     },
   });
-  const contentMismatch = (task.itemBankId && submittedRefs.itemBankId && task.itemBankId !== submittedRefs.itemBankId)
+  // The pin is the authority, so a disagreement with what the client echoed
+  // back no longer changes the score — it only says the client sent something
+  // other than what was pinned, which is worth a human's eye.
+  const refMismatch = (task.itemBankId && submittedRefs.itemBankId && task.itemBankId !== submittedRefs.itemBankId)
     || (task.rotationFormId && submittedRefs.rotationFormId && task.rotationFormId !== submittedRefs.rotationFormId);
-  if (contentMismatch) {
+  if (refMismatch) {
     scoring.needs_review = true;
     scoring.flags.push("served_content_mismatch");
   }
@@ -755,6 +862,32 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
   const itemBankByTask = groupByTask(itemBankRows);
   const rotationFormsByTask = groupByTask(rotationFormRows);
 
+  // Serve from the pin wherever one exists, and pin whatever is not pinned yet.
+  // Selection therefore happens ONCE per task per check-in, on the first fetch
+  // — which is the session-create call — and every later fetch replays it. A
+  // member who reloads mid-check-in sees the same prompts, and the scorer reads
+  // back the same content rather than re-running the selection against a pool
+  // that may have moved under it.
+  const pinned = await loadServedContent(session.id);
+  const tasks = definitions.map((definition) => {
+    const pin = pinned.get(definition.id);
+    return pin
+      ? runnerTaskFromPin(definition, pin)
+      : buildRunnerTask(definition, session.id, language, itemBankByTask, rotationFormsByTask, responseRefsByTask);
+  });
+  const unpinned = tasks.filter((task) => !pinned.has(task.id));
+  if (unpinned.length) {
+    await pinServedContent(session.id, language, unpinned);
+    // Re-read rather than trust the insert: a concurrent fetch may have won the
+    // race, and that pin — not this one — is what the member was shown.
+    const settled = await loadServedContent(session.id);
+    for (let index = 0; index < tasks.length; index += 1) {
+      const definition = definitions[index]!;
+      const pin = settled.get(definition.id);
+      if (pin) tasks[index] = runnerTaskFromPin(definition, pin);
+    }
+  }
+
   return {
     sessionId: session.id,
     startedAt: iso(session.started_at),
@@ -762,14 +895,7 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
     language,
     inputMode: "wizard",
     completedTaskIds,
-    tasks: definitions.map((definition) => buildRunnerTask(
-      definition,
-      session.id,
-      language,
-      itemBankByTask,
-      rotationFormsByTask,
-      responseRefsByTask,
-    )),
+    tasks,
   };
 }
 
@@ -1432,7 +1558,26 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       return res.status(400).json({ error: "Assessment step is not available." });
     }
 
-    if (itemBankId) {
+    // What this check-in pinned for this task, if anything. An id that IS the
+    // pin is accepted even when the pool has since retired it.
+    //
+    // Without this, pinning made a check-in unfinishable: the pin replays the
+    // same id on every fetch, so if the item or form were deactivated after the
+    // session started, the active-only check below would refuse the answer with
+    // HTTP 400 for good. Re-derivation used to paper over that by silently
+    // selecting a different item — which is the bug this PR exists to remove,
+    // so the fix belongs here rather than in the selection.
+    const pinResult = await client.query<{ item_bank_ids: string[] | null; rotation_form_id: string | null }>(`
+      select item_bank_ids::text[], rotation_form_id::text
+      from public.cc_session_served_content
+      where session_id = $1::uuid
+        and task_definition_id = $2
+      limit 1
+    `, [sessionId, taskDefinitionId]);
+    const pinnedItemIds = new Set(pinResult.rows[0]?.item_bank_ids ?? []);
+    const pinnedFormId = pinResult.rows[0]?.rotation_form_id ?? null;
+
+    if (itemBankId && !pinnedItemIds.has(itemBankId)) {
       const itemResult = await client.query<{ task_definition_id: string }>(`
         select task_definition_id
         from public.cc_item_bank
@@ -1452,7 +1597,7 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       }
     }
 
-    if (rotationFormId) {
+    if (rotationFormId && rotationFormId !== pinnedFormId) {
       const formResult = await client.query<{ task_definition_id: string }>(`
         select task_definition_id
         from public.cc_rotation_forms

@@ -344,10 +344,10 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0127`
+  `0105` (scoring_config alignment). Series currently ends at `0128`
   (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
   `0125` voice item identity, `0126` activity delivery + voice levels,
-  `0127` response review flags).
+  `0127` response review flags, `0128` served-content pin).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -420,15 +420,36 @@ there can be verified end to end until then.
 Item selection also ignores difficulty tier and prior exposure, but these are
 two different problems and only one is a bug:
 
-- **Prior exposure is a bug.** `stablePick` hashes `sessionId:taskId:language`
-  and takes it modulo the pool size, so an item a member saw last month can
-  come round again at the birthday rate. Controlling that is the whole reason
-  the item bank exists (locked decision 2). Fixing it requires pinning the
-  scoring path first: `scoreWithServedContent` re-derives the served item with
-  `buildServedTask` and only *flags* a mismatch, so once selection depends on
-  history, a re-derivation can score an answer against content the member
-  never saw. The served `item_bank_id` is already on the response row — score
-  from that, then make selection exposure-aware.
+- **Prior exposure is a bug, and now unblocked.** `stablePick` hashes
+  `sessionId:taskId:language` and takes it modulo the pool size, so an item a
+  member saw last month can come round again at the birthday rate. Controlling
+  that is the whole reason the item bank exists (locked decision 2).
+
+  The scoring path that had to be pinned first **is pinned** (#1350, migration
+  0128). `cc_session_served_content` holds one write-once row per
+  (session, task) with the content as served; selection therefore runs once per
+  check-in, on the session-create fetch, and every later fetch replays it.
+  `scoreWithServedContent` reads that pin and no longer derives; a missing pin
+  is held with `served_content_missing` rather than scored.
+
+  Two things that cost time to work out, so don't re-derive them:
+
+  - **Pinning by id would not have been enough.** An item's `content` is
+    editable — the content pipeline exists so AI-written items get reviewed and
+    corrected — so an id stops meaning a fixed prompt. The snapshot is the
+    authority; the ids are provenance.
+  - **`similarities` recorded nothing at all.** It serves four items via
+    `itemBankIds` and sets `itemBankId` null, while `cc_task_responses` has one
+    `item_bank_id` column. So its four prompts were unrecoverable, and its
+    mismatch check was *vacuous*: the predicate needs both sides non-null and
+    both were null, so `served_content_mismatch` could never fire for the one
+    task that produces the `unmatched_answers` review flag.
+
+  What remains is the exposure-aware selection itself: when pinning, exclude
+  items this member has been served before. `cc_session_served_content.item_bank_ids`
+  carries a GIN index for that query. It is safe now in a way it was not
+  before — with re-derivation, history at score time is not history at serve
+  time, so a history-dependent `stablePick` was guaranteed to diverge.
 - **Difficulty tier is a product decision, not a fix.** There is no per-member
   tier anywhere in the schema, and `cc_item_bank.difficulty_tier` is 1 on every
   row. Adapting difficulty to the member breaks cross-session comparability
