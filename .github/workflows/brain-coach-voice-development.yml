@@ -7,6 +7,8 @@ on:
     paths:
       - 'server/lib/brainCoach/**'
       - 'server/routes/brainCoach.ts'
+      - 'server/routes/conversationToken.ts'
+      - 'server/routes/conversationToken.test.ts'
       - 'src/lib/brainCoachVoiceSession*'
       - 'src/hooks/useVyvaVoice.ts'
       - 'scripts/bc-smoke-voice-dashboard.ts'
@@ -40,7 +42,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Fake-pool and voice client tests
-        run: npx vitest run server/lib/brainCoach/voiceSessions.test.ts server/lib/brainCoach/dashboard/dashboard.test.ts src/lib/brainCoachVoiceSession.test.ts
+        run: npx vitest run server/lib/brainCoach/voiceSessions.test.ts server/lib/brainCoach/dashboard/dashboard.test.ts server/routes/conversationToken.test.ts src/lib/brainCoachVoiceSession.test.ts
         env:
           DATABASE_URL: postgresql://127.0.0.1:1/fake_pool_only
       - name: Real Development HTTP caregiver readback
