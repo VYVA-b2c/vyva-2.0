@@ -33,7 +33,7 @@ Engine touch areas map onto them: memory → Memory, focus → Focus, thinking �
 - Add a review surface or script to flip items to reviewed per locale; the existing admin review surface is extended, not duplicated.
 - Do not import B2B session data, assignments or programme definitions.
 
-# Where we are (verified)
+## Where we are (verified)
 Two paths exist for Brain Coach activities:
 1. **Engine path (screen)**: `BrainCoachProgramRunner` + `src/games/shared/engineSession.ts` → `/api/brain-coach/sessions` →
    `bc_sessions / bc_session_steps / bc_step_details`. Server scores from the content served; clients send a trace, never a score.
