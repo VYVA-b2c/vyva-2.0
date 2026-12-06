@@ -235,6 +235,28 @@ function normalizeSlug(value?: string) {
   return value?.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "") || undefined;
 }
 
+export function resolveBrainCoachPilotBranch(input: {
+  userId?: string;
+  agentId?: string;
+  resolvedSlug?: string;
+  env?: Readonly<Record<string, string | undefined>>;
+}) {
+  const env = input.env ?? process.env;
+  const branchId = env.ELEVENLABS_BRAIN_COACH_PILOT_BRANCH_ID?.trim();
+  const allowedUsers = new Set(
+    (env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+  );
+  const slug = normalizeSlug(input.resolvedSlug);
+  const configuredAgentId = env.ELEVENLABS_BRAIN_COACH_AGENT_ID?.trim();
+  const isBrainCoach = slug === "brain-coach" || slug === "brain_coach" ||
+    Boolean(configuredAgentId && input.agentId === configuredAgentId);
+  if (!branchId || !input.userId || !allowedUsers.has(input.userId) || !isBrainCoach) return undefined;
+  return branchId;
+}
+
 function envSlug(value: string) {
   return value.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
 }
@@ -397,12 +419,19 @@ export async function conversationReadinessHandler(req: Request, res: Response) 
     });
   }
 
+  const branchId = resolveBrainCoachPilotBranch({
+    userId: req.user?.id,
+    agentId: resolved.agentId,
+    resolvedSlug: resolved.resolvedSlug,
+  });
+
   return res.json({
     ready: true,
     agent_slug: resolved.resolvedSlug,
     room_slug: normalizedRoomSlug,
     source: resolved.source,
     agent_id_present: true,
+    ...(branchId ? { branch_id: branchId } : {}),
   });
 }
 
@@ -430,11 +459,17 @@ export async function conversationTokenHandler(req: Request, res: Response) {
   }
 
   try {
+    const branchId = resolveBrainCoachPilotBranch({
+      userId: req.user?.id,
+      agentId: resolved.agentId,
+      resolvedSlug: resolved.resolvedSlug,
+    });
     return await signedUrlNoOverride(resolved.agentId, ELEVENLABS_API_KEY, res, {
       agent_slug: resolved.resolvedSlug,
       room_slug: normalizedRoomSlug,
       source: resolved.source,
-    });
+      ...(branchId ? { branch_id: branchId } : {}),
+    }, branchId);
   } catch (e) {
     return res.status(500).json({
       error: (e as Error).message,
@@ -448,9 +483,13 @@ async function signedUrlNoOverride(
   apiKey: string,
   res: Response,
   metadata: Record<string, unknown> = {},
+  branchId?: string,
 ) {
+  const url = new URL("https://api.elevenlabs.io/v1/convai/conversation/get-signed-url");
+  url.searchParams.set("agent_id", agent_id);
+  if (branchId) url.searchParams.set("branch_id", branchId);
   const resp = await fetch(
-    `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agent_id)}`,
+    url,
     { headers: { "xi-api-key": apiKey } }
   );
 

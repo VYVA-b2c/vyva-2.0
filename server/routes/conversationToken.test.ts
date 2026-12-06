@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
-import { conversationReadinessHandler, conversationTokenHandler, resolveSocialAgentId } from "./conversationToken";
+import { conversationReadinessHandler, conversationTokenHandler, resolveBrainCoachPilotBranch, resolveSocialAgentId } from "./conversationToken";
 
 const ENV_KEYS = [
   "ELEVENLABS_MAIN_VYVA_AGENT_ID",
@@ -21,6 +21,9 @@ const ENV_KEYS = [
   "VYVA_DR_AI_VOICE_MODE",
   "VYVA_DR_AI_VOICE_PILOT_USER_IDS",
   "ELEVENLABS_CONCIERGE_AGENT_ID",
+  "ELEVENLABS_BRAIN_COACH_AGENT_ID",
+  "ELEVENLABS_BRAIN_COACH_PILOT_BRANCH_ID",
+  "VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS",
   "ELEVENLABS_ONBOARDING_PROFILE_AGENT_ID",
   "ELEVENLABS_PROFILE_ONBOARDING_AGENT_ID",
   "ELEVENLABS_ONBOARDING_AGENT_ID",
@@ -149,6 +152,49 @@ describe("conversation token agent resolution", () => {
     expect(resolved.agentId).toBe("agent_onboarding_profile");
     expect(resolved.resolvedSlug).toBe("onboarding-profile");
     expect(resolved.expectedKeys).toContain("ELEVENLABS_ONBOARDING_PROFILE_AGENT_ID");
+  });
+
+  it("pins the Brain Coach test branch only for an allowlisted pilot user", () => {
+    const env = {
+      ELEVENLABS_BRAIN_COACH_AGENT_ID: "agent_brain_coach",
+      ELEVENLABS_BRAIN_COACH_PILOT_BRANCH_ID: "agtbrch_pilot",
+      VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS: "pilot-user, other-pilot",
+    };
+
+    expect(resolveBrainCoachPilotBranch({
+      userId: "pilot-user",
+      agentId: "agent_brain_coach",
+      env,
+    })).toBe("agtbrch_pilot");
+    expect(resolveBrainCoachPilotBranch({
+      userId: "not-allowlisted",
+      agentId: "agent_brain_coach",
+      env,
+    })).toBeUndefined();
+    expect(resolveBrainCoachPilotBranch({
+      userId: "pilot-user",
+      agentId: "agent_companion",
+      env,
+    })).toBeUndefined();
+  });
+
+  it("requests the staged Brain Coach branch for the allowlisted pilot user", async () => {
+    process.env.ELEVENLABS_BRAIN_COACH_AGENT_ID = "agent_brain_coach";
+    process.env.ELEVENLABS_BRAIN_COACH_PILOT_BRANCH_ID = "agtbrch_pilot";
+    process.env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS = "pilot-user";
+    process.env.ELEVENLABS_API_KEY = "test-key";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ signed_url: "wss://pilot" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await request(buildApp())
+      .post("/token")
+      .send({ agent_slug: "brain-coach" })
+      .expect(200);
+
+    expect(res.body).toMatchObject({ signed_url: "wss://pilot", branch_id: "agtbrch_pilot" });
+    const requestedUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(requestedUrl.searchParams.get("agent_id")).toBe("agent_brain_coach");
+    expect(requestedUrl.searchParams.get("branch_id")).toBe("agtbrch_pilot");
   });
 
   it("returns a missing agent code when no matching agent is configured", async () => {
