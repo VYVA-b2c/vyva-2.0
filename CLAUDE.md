@@ -407,25 +407,51 @@ two different problems and only one is a bug:
   outright; holding it constant is defensible but still picks a tier for each
   member. Don't invent a ladder — this needs deciding first.
 
-**4. A saved report shows trends computed as of now, not as of that report.**
-`/reports/:sessionId` renders an older check-in, but
-`CognitiveAssessmentReportPage` always fetches
-`/api/cognitive-assessment/history`, which is the latest window. So
-`baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
-report are all computed from checks that happened **after** it, including ones
-that moved the range the report claims to sit in.
-
-Found by Codex review on #1342, which fixed the one instance that branch
-introduced (the "earlier checks" count) and left this, because it is
-pre-existing and wider. Fixing it properly means the trend payload taking an
-as-of session rather than always meaning now: `buildCognitiveAssessmentTrendPayload`
-already receives the sessions in chronological order, so the cut is available,
-but the route, the response type and the page's single history query all
-assume "latest". Not a copy fix.
-
-Until then, a saved report's bands are not what the member saw at the time.
-
 ### Resolved — do not re-investigate
+
+- **A saved report reads as of itself** (#1348). `/reports/:sessionId` renders
+  an older check-in, but `CognitiveAssessmentReportPage` always fetched
+  `/api/cognitive-assessment/history`, which is the latest window — so
+  `baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
+  report came from checks that happened **after** it, including ones that moved
+  the range the report claimed to sit in. Found by Codex on #1342, which fixed
+  only the instance that branch introduced.
+
+  `/history` now takes `asOf=<sessionId>` and cuts the window there, so the
+  trends module needs no change: it already reads the last of whatever it is
+  given. The cut had to be server-side, because the 24-session limit and the
+  band arithmetic apply to the window — filtering client-side would leave the
+  bands computed from the wrong population and merely hide the rows.
+
+  Four details worth not relitigating. The cut is row-wise over
+  `(completed_at, id)`, because two checks can share a timestamp and a
+  timestamp alone is not a total order. **The cut's own timestamp is read
+  inside SQL from the session id and never passed in** — see the trap below.
+  An `asOf` that names no completed check of that member's gets the empty
+  payload, never the latest window — answering a cut request with uncut data is
+  the original bug wearing a parameter. And the response echoes
+  `asOfSessionId`, which the page checks against the session it is rendering: a
+  server that ignores `asOf` answers null and the page draws no trend rather
+  than the wrong one.
+
+- **A `timestamptz` that has been through Node cannot be used as a bound on
+  itself.** Found by Codex on #1348 and worth carrying beyond this route.
+  Postgres `now()` writes microseconds; the `pg` default parser returns a
+  JavaScript `Date`, which holds milliseconds. So `.123456` comes back
+  `.123000`, and as a `<=` bound that value is *less* than the row it came
+  from — the row is excluded from its own window. Here that made a saved
+  report describe the previous check while still naming itself, silently.
+
+  Read such a value in SQL from its key, or carry it as text. A value that is
+  never read cannot be truncated on the way.
+
+  The verification lesson is the sharper one: an earlier Postgres check of this
+  same cut passed, because the timestamps were literals inside the SQL and
+  never crossed the driver. **Verifying the statement is not verifying the
+  round trip.** Where a value's precision matters, the check has to include the
+  trip through Node, or the guard has to make the trip impossible — which is
+  what the test asserts now: no `Date` and no timestamp string may reach the
+  window query's parameters, and the cut query may not return `completed_at`.
 
 - **The premature trend display is fixed** (#1342). The band called a check
   "above" or "below recent usual range" from three earlier checks using their

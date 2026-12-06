@@ -134,6 +134,16 @@ export type CognitiveAssessmentLatestReportResponse = {
 };
 
 export type CognitiveAssessmentHistoryResponse = {
+  /**
+   * The check-in this payload is computed as of, echoed back from the request's
+   * `asOf`. Null means "as of now", the only thing this endpoint used to mean.
+   *
+   * A saved report must compare itself against the checks that preceded IT, not
+   * against every check since. The echo is what lets the caller prove it got
+   * the cut it asked for: a server that ignored `asOf` answers with null, and
+   * the caller can then decline to draw trends rather than draw the wrong ones.
+   */
+  asOfSessionId: string | null;
   history: CognitiveAssessmentHistoryItem[];
   historyInsights: CognitiveAssessmentHistoryInsight[];
   trendPoints: CognitiveAssessmentTrendPoint[];
