@@ -81,3 +81,12 @@ describe("progress over time", () => {
     expect(run2(rows).points.every((x) => x.pct === null)).toBe(true);
   });
 });
+
+describe("touch activities", () => {
+  it("count toward their category in the overview", () => {
+    const o = run([mk(1, 9, "number_trails", 80, 100), mk(2, 9, "category_sort", 70, 100), mk(3, 9, "face_name_match", 60, 100)]);
+    expect(o.total.sessions).toBe(3);
+    const areas = JSON.stringify(o);
+    expect(areas).toContain("focus"); expect(areas).toContain("logic"); expect(areas).toContain("memory");
+  });
+});

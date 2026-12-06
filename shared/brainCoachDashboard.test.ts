@@ -198,3 +198,17 @@ describe("small groups", () => {
     expect(suppressCount(5)).toBe(5);
   });
 });
+
+import { ALL_ACTIVITIES, TOUCH_ACTIVITIES, VOICE_ACTIVITIES as VA, categoryOf as catOf, activityLabel as actLabel } from "./brainCoachDashboard";
+describe("touch activities in the registry", () => {
+  it("maps every touch game to the agreed category", () => {
+    expect(catOf("face_name_match")).toBe("memory"); expect(catOf("remember_later")).toBe("memory");
+    expect(catOf("listen_closely")).toBe("focus"); expect(catOf("number_trails")).toBe("focus"); expect(catOf("dual_task_walk")).toBe("focus");
+    expect(catOf("category_sort")).toBe("logic"); expect(catOf("breath_garden")).toBe("growth");
+  });
+  it("keeps voice mapping and has no duplicate keys", () => {
+    expect(catOf("reverse_digits")).toBe("memory"); expect(actLabel("number_trails")).toBe("Number Trails");
+    expect(new Set(ALL_ACTIVITIES.map((a) => a.key)).size).toBe(VA.length + TOUCH_ACTIVITIES.length);
+    expect(catOf("not_a_game")).toBeNull();
+  });
+});

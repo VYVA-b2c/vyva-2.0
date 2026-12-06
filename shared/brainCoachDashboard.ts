@@ -32,11 +32,27 @@ export const VOICE_ACTIVITIES: readonly VoiceActivityDef[] = [
   { key: "curious_minds", label: "Curious Minds", category: "growth", scored: false },
 ];
 
+/**
+ * Touch (screen) activities served by the engine. Categories agreed 6 Dec 2026.
+ * Breath Garden is participation-only. Keep in step with bc_activities.category (migration 0128).
+ */
+export const TOUCH_ACTIVITIES: readonly VoiceActivityDef[] = [
+  { key: "face_name_match", label: "Face-Name Match", category: "memory", scored: true },
+  { key: "remember_later", label: "Remember Later", category: "memory", scored: true },
+  { key: "listen_closely", label: "Listen Closely", category: "focus", scored: true },
+  { key: "number_trails", label: "Number Trails", category: "focus", scored: true },
+  { key: "dual_task_walk", label: "Dual Task Walk", category: "focus", scored: true },
+  { key: "category_sort", label: "Category Sort", category: "logic", scored: true },
+  { key: "breath_garden", label: "Breath Garden", category: "growth", scored: false },
+];
+/** Every engine activity, either mode. Category lookups and labels read this. */
+export const ALL_ACTIVITIES: readonly VoiceActivityDef[] = [...VOICE_ACTIVITIES, ...TOUCH_ACTIVITIES];
+
 export const CATEGORY_LABEL: Record<VoiceCategory, string> = {
   memory: "Memory", focus: "Focus", logic: "Logic", growth: "Growth",
 };
 
-const BY_KEY = new Map(VOICE_ACTIVITIES.map((a) => [a.key, a]));
+const BY_KEY = new Map(ALL_ACTIVITIES.map((a) => [a.key, a]));
 export const activityDef = (key: string | null | undefined) => (key ? BY_KEY.get(key) ?? null : null);
 export const activityLabel = (key: string) => BY_KEY.get(key)?.label ?? key;
 export const categoryOf = (key: string): VoiceCategory | null => BY_KEY.get(key)?.category ?? null;

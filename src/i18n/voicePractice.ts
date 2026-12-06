@@ -49,6 +49,7 @@ const en = {
   emptyTitle: "No voice practice yet", emptyBody: "Once they start a Brain Coach voice session, their practice will appear here. There is nothing wrong; it simply hasn't started.",
   errAccess: "You don't have access to this person's Brain Coach practice. They can turn it on in their sharing settings.", errLoad: "Could not load",
   note: "Practice and tracking signals only. Not a diagnosis; they are meant to support a conversation, not replace one with a healthcare professional. Changes from one day to the next are normal. Look at the bigger picture over several weeks.",
+  actFaceNameMatch: "Face-Name Match", actRememberLater: "Remember Later", actListenClosely: "Listen Closely", actNumberTrails: "Number Trails", actDualTaskWalk: "Dual Task Walk", actCategorySort: "Category Sort", actBreathGarden: "Breath Garden",
   actReverseDigits: "Reverse Digits", actImmediateStoryRecall: "Immediate Story Recall", actWordOrder: "Word Position", actTargetCount: "Target Counting", actSpokenRiddles: "Spoken Riddles",
   actNumberSequence: "Number Sequences", actRemainingItems: "Remaining-Item Arithmetic", actOpposites: "Opposites", actCuriousMinds: "Curious Minds",
 };
@@ -98,6 +99,7 @@ const es: VoicePracticeCopy = {
   emptyTitle: "Aún no hay práctica por voz", emptyBody: "Cuando empiece una sesión de voz de Brain Coach, su práctica aparecerá aquí. No ocurre nada; simplemente todavía no ha empezado.",
   errAccess: "No tiene acceso a la práctica de Brain Coach de esta persona. Puede activarlo en sus ajustes para compartir.", errLoad: "No se pudo cargar",
   note: "Solo señales de práctica y seguimiento. No son un diagnóstico; sirven para apoyar una conversación, no para sustituir a un profesional sanitario. Los cambios de un día a otro son normales. Mire el conjunto de varias semanas.",
+  actFaceNameMatch: "Caras y nombres", actRememberLater: "Recordar más tarde", actListenClosely: "Escuchar con atención", actNumberTrails: "Rutas de números", actDualTaskWalk: "Caminar y pensar", actCategorySort: "Clasificar por categorías", actBreathGarden: "Jardín de respiración",
   actReverseDigits: "Dígitos al revés", actImmediateStoryRecall: "Recuerdo inmediato de un cuento", actWordOrder: "Posición de palabras", actTargetCount: "Contar objetivos", actSpokenRiddles: "Adivinanzas habladas",
   actNumberSequence: "Series de números", actRemainingItems: "Cuentas con lo que queda", actOpposites: "Opuestos", actCuriousMinds: "Mentes curiosas",
 };
@@ -146,6 +148,7 @@ const fr: VoicePracticeCopy = {
   emptyTitle: "Pas encore de pratique à la voix", emptyBody: "Dès qu’une séance vocale Brain Coach commencera, la pratique apparaîtra ici. Tout va bien ; elle n’a simplement pas encore commencé.",
   errAccess: "Vous n’avez pas accès à la pratique Brain Coach de cette personne. Elle peut l’activer dans ses réglages de partage.", errLoad: "Chargement impossible",
   note: "Signaux de pratique et de suivi uniquement. Ce n’est pas un diagnostic ; ils servent à nourrir une conversation, sans remplacer un professionnel de santé. Les variations d’un jour à l’autre sont normales. Regardez l’ensemble sur plusieurs semaines.",
+  actFaceNameMatch: "Visages et prénoms", actRememberLater: "Se souvenir plus tard", actListenClosely: "Écouter attentivement", actNumberTrails: "Parcours de nombres", actDualTaskWalk: "Marcher et réfléchir", actCategorySort: "Classer par catégories", actBreathGarden: "Jardin de respiration",
   actReverseDigits: "Chiffres à l’envers", actImmediateStoryRecall: "Rappel immédiat d’une histoire", actWordOrder: "Position des mots", actTargetCount: "Compter les cibles", actSpokenRiddles: "Devinettes parlées",
   actNumberSequence: "Suites de nombres", actRemainingItems: "Calcul des éléments restants", actOpposites: "Contraires", actCuriousMinds: "Esprits curieux",
 };
@@ -194,6 +197,7 @@ const de: VoicePracticeCopy = {
   emptyTitle: "Noch keine Sprachübung", emptyBody: "Sobald eine Brain-Coach-Sprachübung beginnt, erscheint sie hier. Es ist nichts falsch; sie hat nur noch nicht begonnen.",
   errAccess: "Sie haben keinen Zugriff auf die Brain-Coach-Übung dieser Person. Sie kann das in ihren Freigabe-Einstellungen aktivieren.", errLoad: "Laden nicht möglich",
   note: "Nur Hinweise zu Übung und Verlauf. Keine Diagnose; sie sollen ein Gespräch unterstützen, nicht ein Gespräch mit einer Fachperson ersetzen. Schwankungen von Tag zu Tag sind normal. Betrachten Sie das Gesamtbild über mehrere Wochen.",
+  actFaceNameMatch: "Gesichter und Namen", actRememberLater: "Später erinnern", actListenClosely: "Genau zuhören", actNumberTrails: "Zahlenpfade", actDualTaskWalk: "Gehen und denken", actCategorySort: "Nach Kategorien sortieren", actBreathGarden: "Atemgarten",
   actReverseDigits: "Ziffern rückwärts", actImmediateStoryRecall: "Geschichte sofort wiedergeben", actWordOrder: "Wortposition", actTargetCount: "Ziele zählen", actSpokenRiddles: "Gesprochene Rätsel",
   actNumberSequence: "Zahlenfolgen", actRemainingItems: "Rechnen mit dem Rest", actOpposites: "Gegensätze", actCuriousMinds: "Neugierige Köpfe",
 };
@@ -242,6 +246,7 @@ const pt: VoicePracticeCopy = {
   emptyTitle: "Ainda sem prática por voz", emptyBody: "Quando começar uma sessão de voz do Brain Coach, a prática aparecerá aqui. Não há nada de errado; apenas ainda não começou.",
   errAccess: "Não tem acesso à prática do Brain Coach desta pessoa. Ela pode ativá-lo nas definições de partilha.", errLoad: "Não foi possível carregar",
   note: "Apenas sinais de prática e acompanhamento. Não são um diagnóstico; servem para apoiar uma conversa, não para substituir um profissional de saúde. As mudanças de um dia para o outro são normais. Olhe para o conjunto de várias semanas.",
+  actFaceNameMatch: "Rostos e nomes", actRememberLater: "Lembrar mais tarde", actListenClosely: "Ouvir com atenção", actNumberTrails: "Trilhos de números", actDualTaskWalk: "Andar e pensar", actCategorySort: "Classificar por categorias", actBreathGarden: "Jardim da respiração",
   actReverseDigits: "Dígitos ao contrário", actImmediateStoryRecall: "Recordar uma história de imediato", actWordOrder: "Posição das palavras", actTargetCount: "Contar alvos", actSpokenRiddles: "Adivinhas faladas",
   actNumberSequence: "Sequências de números", actRemainingItems: "Contas com o que sobra", actOpposites: "Opostos", actCuriousMinds: "Mentes curiosas",
 };

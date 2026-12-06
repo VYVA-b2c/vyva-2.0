@@ -186,7 +186,7 @@ export async function loadFamilyFacts(pool: Pool, profileId: string, from: Date)
   const sessions: FSession[] = s.rows.map((r) => ({ id: r.id, startedAt: new Date(r.started_at), completedAt: r.completed_at ? new Date(r.completed_at) : null, abandoned: r.abandoned, mode: r.mode === "voice" ? "voice" : "screen", synthetic: !!r.is_synthetic }));
   if (!sessions.length) return { sessions, steps: [] };
   const t = await pool.query(
-    `select st.session_id, st.step_index, st.activity_key, st.level, st.duration_seconds, st.completed,
+    `select st.session_id, st.step_index, st.activity_key, st.level, st.duration_seconds, st.completed, st.accuracy_pct::float8 as step_acc,
             coalesce(sum(d.points) filter (where d.status = 'confirmed'), 0)::float8 as pts,
             coalesce(sum(d.points) filter (where d.status = 'confirmed' and d.attempt_kind = 'independent_first'), 0)::float8 as ipts,
             coalesce(sum(d.max_points) filter (where d.status = 'confirmed' and d.attempt_kind = 'independent_first'), 0)::float8 as imx,
@@ -195,5 +195,7 @@ export async function loadFamilyFacts(pool: Pool, profileId: string, from: Date)
             count(d.*) filter (where d.status = 'pending_review')::int as awaiting
        from public.bc_session_steps st join public.bc_sessions s on s.id = st.session_id left join public.bc_step_details d on d.step_id = st.id
       where st.session_id = any($1::uuid[]) group by st.id`, [sessions.map((x) => x.id)]);
-  return { sessions, steps: t.rows.map((r) => ({ sessionId: r.session_id, stepIndex: r.step_index, activityKey: r.activity_key, level: r.level, seconds: r.duration_seconds ?? 0, completed: r.completed, confirmedPts: r.pts, confirmedMax: r.mx, awaiting: r.awaiting, language: r.lang ?? "", indPts: r.ipts, indMax: r.imx })) };
+  // Touch games are scored on the step (accuracy_pct, server-computed), not per detail row. Treat a completed, scored step as one independent first attempt out of 100.
+  const stepFallback = (r: any) => r.mx === 0 && r.awaiting === 0 && r.completed && r.step_acc != null;
+  return { sessions, steps: t.rows.map((r) => ({ sessionId: r.session_id, stepIndex: r.step_index, activityKey: r.activity_key, level: r.level, seconds: r.duration_seconds ?? 0, completed: r.completed, confirmedPts: stepFallback(r) ? r.step_acc : r.pts, confirmedMax: stepFallback(r) ? 100 : r.mx, awaiting: r.awaiting, language: r.lang ?? "", indPts: stepFallback(r) ? r.step_acc : r.ipts, indMax: stepFallback(r) ? 100 : r.imx })) };
 }
