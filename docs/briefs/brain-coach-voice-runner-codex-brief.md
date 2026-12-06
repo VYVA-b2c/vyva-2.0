@@ -34,6 +34,12 @@ how it is scored. First real adapter: OpenAI Realtime. Second: a throwing stub t
 5. Config `BRAIN_COACH_VOICE_PROVIDER = openai | stub`. Remove the Brain Coach client tools from
    `useVyvaVoice.ts`. Leave that hook's other agents (Companion, Concierge, etc.) unchanged.
 
+## Coach lines (server-owned script)
+The server supplies every spoken line: greeting, each step prompt, short transitions (several variants per language so it
+does not repeat), and a closing. Lines are stored with the content, reviewable and translatable, and checked against the
+forbidden-words list in `CLAUDE.md`. No praise or correction wording ("well done", "not quite"), because it implies a score.
+The runner calls `say(line)` only with these lines.
+
 ## Rules
 - Raw answers only: no points, no transcripts and no audio sent to the API or stored.
 - The runner never says right/wrong, points, results, comparisons or age. Member-facing text follows `CLAUDE.md` language rules.
