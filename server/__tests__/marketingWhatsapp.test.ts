@@ -40,6 +40,19 @@ beforeEach(() => {
 });
 const postCount = () => fetchMock.mock.calls.filter((call: any[]) => call[1]?.method === "POST").length;
 describe("manual Meta WhatsApp review", () => {
+  it("preserves a definite Meta rejection, redacts credentials and blocks another attempt", async () => {
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init: any) => init?.method === "POST" ? { ok: false, status: 400, json: async () => ({ error: { code: 131042, message: "Payment issue", error_data: { details: "Payment method required test-token" } } }) } : original(url, init));
+    const preview = await request(app).get("/draft/whatsapp-review");
+    const payload = { reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Permission verified by admin" };
+    const result = await request(app).post("/draft/whatsapp-send").send(payload);
+    expect(result.status).toBe(409);
+    expect(result.body.error).toContain("131042");
+    expect(result.body.error).toContain("Payment method required [redacted]");
+    expect(state.update).toHaveBeenCalledWith(expect.objectContaining({ status: "manual_failed" }));
+    await request(app).post("/draft/whatsapp-send").send(payload);
+    expect(postCount()).toBe(1);
+  });
   it("reviews without sending, queueing or changing the draft", async () => {
     const response = await request(app).get("/draft/whatsapp-review");
     expect(response.status).toBe(200); expect(response.body.review.sendReady).toBe(true); expect(response.body.review.recipient).toBe("+41767015851");

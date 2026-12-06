@@ -80,6 +80,7 @@ marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Confirm the reviewed message and record permission to contact this recipient." });
   let communicationId: string | null = null;
+  let providerFailure: { httpStatus: number; code: number | null; subcode: number | null; message: string; details: string } | null = null;
   try {
     const preview = await review(req.params.contentId);
     if (!preview.sendReady) return res.status(409).json({ error: preview.blockers.join(" ") });
@@ -100,14 +101,20 @@ marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
     });
     const result = record(await response.json());
     const messageId = record(Array.isArray(result.messages) ? result.messages[0] : null).id;
+    if (!response.ok) {
+      const metaError = record(result.error);
+      const safeText = (value: unknown) => typeof value === "string" ? value.replaceAll(whatsappToken(), "[redacted]").slice(0, 1000) : "";
+      providerFailure = { httpStatus: response.status, code: typeof metaError.code === "number" ? metaError.code : null, subcode: typeof metaError.error_subcode === "number" ? metaError.error_subcode : null, message: safeText(metaError.message), details: safeText(record(metaError.error_data).details) };
+      throw new Error(`Meta rejected this message${providerFailure.code ? ` (${providerFailure.code})` : ""}: ${providerFailure.details || providerFailure.message || "No reason supplied"}. No automatic retry was made.`);
+    }
     if (!response.ok || typeof messageId !== "string") throw new Error("Meta did not confirm acceptance. Check the delivery record; do not retry automatically.");
     await db.update(communicationsLog).set({ status: "accepted", provider_message_id: messageId }).where(eq(communicationsLog.id, communicationId));
     await db.update(marketingContentAssets).set({ metadata: sql`jsonb_set(${marketingContentAssets.metadata}, '{manualWhatsappAttempt,status}', '"accepted"'::jsonb)`, updated_at: new Date() }).where(eq(marketingContentAssets.id, preview.draftId));
     return res.json({ ok: true, status: "accepted", communicationId, messageId });
   } catch (error) {
     if (communicationId) {
-      await db.update(communicationsLog).set({ status: "manual_unknown" }).where(eq(communicationsLog.id, communicationId));
-      await db.update(marketingContentAssets).set({ metadata: sql`jsonb_set(${marketingContentAssets.metadata}, '{manualWhatsappAttempt,status}', '"unknown"'::jsonb)`, updated_at: new Date() }).where(eq(marketingContentAssets.id, req.params.contentId));
+      await db.update(communicationsLog).set({ status: providerFailure ? "manual_failed" : "manual_unknown", ...(providerFailure ? { metadata: sql`${communicationsLog.metadata} || ${JSON.stringify({ providerFailure })}::jsonb` } : {}) }).where(eq(communicationsLog.id, communicationId));
+      await db.update(marketingContentAssets).set({ metadata: sql`jsonb_set(${marketingContentAssets.metadata}, '{manualWhatsappAttempt,status}', ${JSON.stringify(providerFailure ? "rejected" : "unknown")}::jsonb)`, updated_at: new Date() }).where(eq(marketingContentAssets.id, req.params.contentId));
     }
     return res.status(409).json({ error: error instanceof Error ? error.message : "WhatsApp send could not be confirmed.", communicationId });
   }
