@@ -2,9 +2,18 @@ import crypto from "node:crypto";
 import { Router } from "express";
 import { healthInboundMessages, validHealthSignature, type HealthInbound } from "../lib/vyvaHealthInbound.js";
 import { saveHealthInbound } from "../services/vyvaHealthInbound.js";
+import { sendHealthSelfTest } from "../services/vyvaHealthSelfTest.js";
 
 export function createHealthWebhookRouter(save: (message: HealthInbound)=>Promise<string> = saveHealthInbound) {
   const router=Router();
+  router.post("/self-test",async(req,res)=>{
+    res.setHeader("Cache-Control","no-store");
+    try {
+      const body=Buffer.isBuffer(req.body)?JSON.parse(req.body.toString("utf8")):null;
+      if (!body || Object.keys(body).sort().join(",")!=="id,key" || typeof body.id!=="string" || typeof body.key!=="string") return res.sendStatus(400);
+      return res.json(await sendHealthSelfTest(body.id,body.key));
+    } catch { return res.status(409).json({error:"Test authorisation failed or the result is uncertain. Check the test log before retrying."}); }
+  });
   router.get("/",(req,res)=>{
     const configured=process.env.META_VYVA_HEALTH_VERIFY_TOKEN || "";
     const token=typeof req.query["hub.verify_token"] === "string" ? req.query["hub.verify_token"] : "";
