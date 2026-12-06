@@ -15,6 +15,8 @@ import {
 } from "../lib/plans.js";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { syncProfileEntitlement } from "../lib/entitlementSync.js";
+import { packagePlan, type PackagePlanId } from "../lib/packagePlans.js";
+import { createPackageCheckout, packageAllowance } from "../services/packageBilling.js";
 
 let _stripe: Stripe | null = null;
 function getStripe(): Stripe {
@@ -122,6 +124,7 @@ router.get("/status", async (req, res) => {
     trial_days_remaining: trialDaysRemaining,
     trial_ends_at: trialEndsAt,
     has_billing_account: Boolean(profile.stripe_customer_id),
+    minute_allowance: await packageAllowance(profileId),
     plan: plans.find((plan) => plan.plan_id === effectiveTier) ?? null,
     entitlements: await entitlementForTier(effectiveTier),
   });
@@ -138,9 +141,16 @@ router.post("/create-checkout", async (req, res) => {
   if (!profile) return res.status(404).json({ error: "Profile not found" });
 
   const planId = typeof req.body?.plan_id === "string" ? req.body.plan_id : "premium";
+  if (packagePlan(planId)) {
+    const context = await getActiveProfileContext(userId);
+    if (context.needsProfileSelection || context.needsProfileSetup || !["elder","family"].includes(context.role || "")) return res.status(403).json({error:"Select your own or your family profile before subscribing"});
+    try { return res.json({url:await createPackageCheckout(accountUserId,profileId,planId as PackagePlanId)}); }
+    catch(error) { return res.status(409).json({error:error instanceof Error ? error.message : "Checkout unavailable"}); }
+  }
   const currency = normalizeCurrency(req.body?.currency);
   const plan = await findActivePlan(planId, { publicOnly: true });
   if (!plan) return res.status(404).json({ error: "Plan not found" });
+  if (packagePlan(plan.plan_id)) return res.status(400).json({error:"Choose Essential, Plus or Premium directly to use account-bound checkout"});
 
   const price = planPrice(plan, currency);
   if (price === 0) {
