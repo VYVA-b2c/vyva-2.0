@@ -117,6 +117,15 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
     await expect(createPackageCheckout("account-a","profile-a","essential",provider)).rejects.toThrow("price mismatch");
     expect(provider.checkout.sessions.create).not.toHaveBeenCalled();
   });
+  it("reuses an existing billing customer rather than linking a second one",async()=>{
+    await pool.query("delete from vyva_package_checkouts");await pool.query("update profiles set stripe_customer_id='cus_existing' where id='profile-a'");
+    await createPackageCheckout("account-a","profile-a","plus",provider);
+    expect(provider.checkout.sessions.create.mock.calls[0][0].customer).toBe("cus_existing");
+  });
+  it("rejects billing customers already attached to another profile",async()=>{
+    await pool.query("update profiles set stripe_customer_id=$1 where id='profile-b'",[sub.customer]);
+    await expect(reconcilePackageSubscription(sub.id,provider)).rejects.toThrow("belongs to another profile");
+  });
   it("verifies signed webhooks using raw bytes; unsigned requests cannot write",async()=>{
     const app=express();app.post("/webhook",express.raw({type:"application/json"}),packageBillingWebhook);
     const body=JSON.stringify({id:"evt_fixture",object:"event",livemode:true,type:"customer.subscription.updated",data:{object:{object:"subscription",id:sub.id}}});
