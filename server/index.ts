@@ -44,6 +44,7 @@ import { drAiVoiceFeatureHandler } from "./routes/drAiVoiceFeature.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import callbackOnboardingRouter from "./routes/callbackOnboarding.js";
 import billingRouter from "./routes/billing.js";
+import { packageBillingRouter, packageBillingWebhook,packageBillingAdminRouter } from "./routes/packageBilling.js";
 import { adminRouter } from "./routes/admin.js";
 import adminSocialRoomsRouter from "./routes/adminSocialRooms.js";
 import adminConciergeShoppingRouter from "./routes/adminConciergeShopping.js";
@@ -190,6 +191,7 @@ app.post(
 );
 
 // Stripe webhook must receive the raw body before JSON parsing
+app.post("/api/billing/packages/webhook", express.raw({ type: "application/json" }), packageBillingWebhook);
 app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 
 // Wound scan and home scan receive large base64 image payloads — register before the global JSON parser
@@ -284,6 +286,8 @@ app.use("/api/contact-policy", contactPolicyRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
+app.use("/api/billing/packages", authMiddleware, packageBillingRouter);
+app.use("/api/admin/package-billing",authMiddleware,requireAdminUser,packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);
 app.use("/api/admin/lifecycle", authMiddleware, requireAdminUser, adminLifecycleRouter);
 app.use("/api/admin/social", authMiddleware, requireAdminUser, adminSocialRoomsRouter);
