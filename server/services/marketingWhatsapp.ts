@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 
-export const WHATSAPP_SENDER = { phone: "+34608471713", phoneNumberId: "1471614236036859", accountId: "1135360339384854" };
+// The registered sender uses the original CasaMia WABA. The separate
+// VYVA–ElevenLabs account's templates are not available to this sender.
+export const WHATSAPP_SENDER = { phone: "+34608471713", phoneNumberId: "1471614236036859", accountId: "1674171123643826" };
 export function whatsappToken() { return process.env.META_WHATSAPP_ACCESS_TOKEN?.trim() || ""; }
 export function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};

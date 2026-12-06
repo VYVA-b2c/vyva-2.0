@@ -31,7 +31,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   state.tableName = getTableName; state.reads = 0; state.insert.mockClear(); state.update.mockClear();
   state.asset = { id: "draft", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour Pierre", metadata: { draftKind: "website_first_welcome", contactId: "contact", sourceTemplateId: "base" } };
-  state.base = { title: "web_visit_first_welcome_b2c_fr", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1135360339384854", phoneNumberId: "1471614236036859", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
+  state.base = { title: "web_visit_first_welcome_b2c_fr", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1674171123643826", phoneNumberId: "1471614236036859", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
   state.contact = { id: "contact", source: "website_leads", full_name: "Pierre Martin", phone_number: "+41 76 701 58 51", consent_status: "unknown" };
   templateStatus = "APPROVED"; templateBody = "Bonjour {{1}}";
   vi.stubEnv("META_WHATSAPP_ACCESS_TOKEN", "test-token");
@@ -40,6 +40,12 @@ beforeEach(() => {
 });
 const postCount = () => fetchMock.mock.calls.filter((call: any[]) => call[1]?.method === "POST").length;
 describe("manual Meta WhatsApp review", () => {
+  it("blocks a template mapped to the separate ElevenLabs WABA", async () => {
+    state.base.metadata.metaWhatsappTemplate.whatsappBusinessAccountId = "1135360339384854";
+    const response = await request(app).get("/draft/whatsapp-review");
+    expect(response.body.review.sendReady).toBe(false);
+    expect(postCount()).toBe(0);
+  });
   it("preserves a definite Meta rejection, redacts credentials and blocks another attempt", async () => {
     const original = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url: string, init: any) => init?.method === "POST" ? { ok: false, status: 400, json: async () => ({ error: { code: 131042, message: "Payment issue", error_data: { details: "Payment method required test-token" } } }) } : original(url, init));
