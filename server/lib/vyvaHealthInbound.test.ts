@@ -33,7 +33,7 @@ describe("VYVA health inbound isolation",()=>{
     expect(chooseHealthFollowup("2","fr","welcome").templateTitle).toBe("web_visit_module_information_b2c_fr");
     expect(chooseHealthFollowup("2","fr","module_information").templateTitle).toBe("web_visit_module_memory_attention_b2c_fr");
     expect(chooseHealthFollowup("2","fr").templateTitle).toBeNull();
-    expect(chooseHealthFollowup("1","fr","welcome").reasons).toContain("subscription_packages_need_human_review");
+    expect(chooseHealthFollowup("1","fr","welcome").templateTitle).toBe("web_visit_subscription_b2c_fr");
   });
   it("flags unsupported languages, ambiguous intent and opt-outs rather than guessing",()=>{
     expect(chooseHealthFollowup("مرحبا","fr").language).toBe("und");
