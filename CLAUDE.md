@@ -201,15 +201,52 @@ with their levels already decided. Don't reinstate a second story-recall format
 without a reason — it would need a second rendering path in the component and
 a second engine contract fixture, permanently.
 
-**2,550 rows are now safe to retire**: versions `2026-12-03.1`, `2026-12-04.1`,
-`2026-12-04.2`, `2026-12-04.3` and `2026-12-04.5-uk-story` all hold zero
-servable rows. Everything servable lives in `2026-12-04.4` (1,220) and
-`2026-12-04.6-uk-editorial` (405).
+**Do not delete the redundant rows.** Versions `2026-12-03.1`,
+`2026-12-04.1`, `2026-12-04.2`, `2026-12-04.3` and `2026-12-04.5-uk-story`
+hold zero servable rows between them, and an earlier reading of this file
+called those 2,550 rows safe to retire. They are not:
 
-**Nothing here is reviewed.** All 4,455 rows sit at
-`review_status = 'editorial_prototype'`, and all 1,160 riddles carry
-native-speaker review notes written in their own language. The content pipeline
-rule applies: review before activation.
+- **11,287 of the 20,906 `voice_practice_scoring_cases` — 54% — reference
+  them**, through an `ON DELETE NO ACTION` foreign key. The delete fails
+  outright, and forcing it would destroy over half the scorer regression
+  corpus, which is the only evidence the five scorers agree with their
+  expected outputs.
+- **125 story texts exist in `2026-12-04.2` and nowhere else.** They are the
+  retired `distinct_details` stories, which is exactly the content that would
+  be re-cut onto `role_responses` if that is ever wanted.
+
+Nothing needs cleaning up. The duplication was never the problem — the
+problem was having no way to tell which rows were current, and
+`voice_practice_current` fixed that. Everything servable lives in
+`2026-12-04.4` (1,220) and `2026-12-04.6-uk-editorial` (405); the rest is load
+history that earns its place by anchoring the scorer corpus. Judge the library
+by `voice_practice_current`, not by `count(*)`.
+
+**`review_status` is not a review workflow field.** An earlier reading of this
+file said "nothing here is reviewed, all 4,455 rows sit at
+`review_status = 'editorial_prototype'`". That column is **pinned to that one
+value by a CHECK constraint**, so it cannot record that anything was reviewed
+and says nothing either way. Don't read it as a review signal, and don't try
+to update it.
+
+Review state lives in `public.bc_content_items` — `reviewed_at` and
+`reviewed_by` on the promoted row. As of 6 Dec 2026, 1,168 voice rows are
+promoted, `is_active = true` and stamped: 1,164 as `karim` and 4 as
+`controlled-voice-pilot-2026-12-05`. The second of those is a process label,
+not a person.
+
+**That stamp is deliberate.** Karim confirmed on 6 Dec 2026 that he reviewed
+those rows; the `karim` stamp is his own approval, not a promotion script
+filling in whoever ran it. So this is not the `cc_item_bank` pattern, and the
+1,168 promoted rows stand as approved content.
+
+One distinction to carry forward rather than rediscover: owner approval is not
+the same as native-speaker review. 414 of those rows are German, French and
+Portuguese, and the sibling riddle bank still carries review notes asking in
+each of those languages for a native speaker. That is fine for a Development
+pilot with no live users. Before DRK Germany or Diputación de Zamora see this
+content, the de and es sets want a native reader, and fr/pt before any
+deployment in those languages.
 
 **Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
 the most mechanical task in the set — 200 per locale is roughly four years of
