@@ -773,16 +773,24 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
   };
 }
 
-type SessionCut = { id: string; completed_at: Date };
-
 /**
- * The completed check a window is cut at, or null when this member has no such
- * check. Resolved separately from the window query so an unknown session id is
- * a visible null rather than a silently empty result set.
+ * The id of the completed check a window may be cut at, or null when this
+ * member has no such check.
+ *
+ * Deliberately returns the id and NOTHING else. `completed_at` must not come
+ * back through Node: `now()` writes microseconds, the `pg` default parser
+ * builds a JavaScript `Date`, and a `Date` holds milliseconds — so `.123456`
+ * returns as `.123000`. Sent back as a bound, that truncated value is LESS
+ * than the row it came from, and a `<=` window would then exclude the cut
+ * check from its own window, silently describing the previous one. The window
+ * query below resolves the cut's timestamp inside SQL instead.
+ *
+ * Still a separate statement from the window so an unknown session id is a
+ * visible null rather than a silently empty result set.
  */
-async function loadSessionCut(userId: string, sessionId: string): Promise<SessionCut | null> {
-  const { rows } = await pool.query<{ id: string; completed_at: Date }>(`
-    select s.id::text, s.completed_at
+async function loadSessionCutId(userId: string, sessionId: string): Promise<string | null> {
+  const { rows } = await pool.query<{ id: string }>(`
+    select s.id::text
     from public.cc_sessions s
     where s.user_id = $1
       and s.id = $2
@@ -790,25 +798,31 @@ async function loadSessionCut(userId: string, sessionId: string): Promise<Sessio
       and s.abandoned = false
     limit 1
   `, [userId, sessionId]);
-  return rows[0] ?? null;
+  return rows[0]?.id ?? null;
 }
 
 /**
  * The member's completed checks, newest first.
  *
- * `cut`, when given, ends the window at that check: the sessions a saved
- * report may compare itself against are the ones that existed when it was
- * written, and nothing after. `completed_at` alone is not a total order — two
- * checks can share a timestamp — so the comparison is row-wise over
- * (completed_at, id), matching nothing more and nothing less than the cut row
- * and what precedes it.
+ * `cutSessionId`, when given, ends the window at that check: the sessions a
+ * saved report may compare itself against are the ones that existed when it
+ * was written, and nothing after. Two points on the comparison:
+ *
+ * - It is row-wise over (completed_at, id). `completed_at` alone is not a
+ *   total order — two checks can share a timestamp — so a bound on the
+ *   timestamp would either drop the cut row's twin or admit it.
+ * - The cut's own (completed_at, id) is read in SQL from the id, never passed
+ *   in. See `loadSessionCutId` for why a timestamp that has been through Node
+ *   cannot be used as this bound.
  */
-async function loadCompletedSessions(userId: string, limit: number, cut: SessionCut | null = null) {
+async function loadCompletedSessions(userId: string, limit: number, cutSessionId: string | null = null) {
   const params: unknown[] = [userId, limit];
   let cutClause = "";
-  if (cut) {
-    params.push(cut.completed_at, cut.id);
-    cutClause = "and (s.completed_at, s.id) <= ($3::timestamptz, $4::uuid)";
+  if (cutSessionId) {
+    params.push(cutSessionId);
+    cutClause = `and (s.completed_at, s.id) <= (
+        select c.completed_at, c.id from public.cc_sessions c where c.id = $3::uuid
+      )`;
   }
   const { rows } = await pool.query<SessionRow & { response_count: string }>(`
     select
@@ -1697,19 +1711,19 @@ router.get("/history", async (req: Request, res: Response) => {
     // An `asOf` that names no completed check of this member's gets the empty
     // payload, not the latest window: answering a cut request with uncut data
     // is the bug this parameter exists to close.
-    const cut = asOf ? await loadSessionCut(userId, asOf) : null;
-    if (asOf && !cut) return res.json(emptyHistoryResponse(null));
+    const cutSessionId = asOf ? await loadSessionCutId(userId, asOf) : null;
+    if (asOf && !cutSessionId) return res.json(emptyHistoryResponse(null));
 
     // 24, not 12: the baseline bands need a wider window than the chart draws
     // before a deviation from a member's own range means anything. See
     // BAND_WINDOW and MIN_PRIORS_FOR_DIRECTION in
     // server/lib/cognitiveAssessmentTrends.ts — this limit is the ceiling on
     // both, and at 12 the directional bands could never be reached at all.
-    const sessions = await loadCompletedSessions(userId, 24, cut);
+    const sessions = await loadCompletedSessions(userId, 24, cutSessionId);
     const responsesBySession = await loadResponsesForSessions(sessions.map((session) => session.id));
     const trends = buildCognitiveAssessmentTrendPayload(sessions, responsesBySession, ASSESSMENT_TASK_TOTAL);
     const response: CognitiveAssessmentHistoryResponse = {
-      asOfSessionId: cut?.id ?? null,
+      asOfSessionId: cutSessionId,
       history: sessions.map((session) => historyItem(session, Number(session.response_count ?? 0))),
       ...trends,
     };

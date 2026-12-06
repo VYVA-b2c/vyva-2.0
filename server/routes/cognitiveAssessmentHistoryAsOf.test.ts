@@ -46,6 +46,8 @@ const SAVED = "11111111-2222-4333-8444-555555555555";
 const LATER = "99999999-8888-4777-8666-555555555555";
 const SAVED_AT = new Date("2026-06-01T09:18:00.000Z");
 const LATER_AT = new Date("2026-08-01T10:12:00.000Z");
+/** What `now()` really writes: microseconds a JavaScript Date cannot hold. */
+const MICROSECOND_AT = new Date("2026-06-01T09:18:00.123Z");
 
 function app() {
   const server = express();
@@ -113,12 +115,49 @@ describe("GET /history?asOf", () => {
     const window = callMatching(isWindowQuery);
     expect(window, "the route never asked for the session window").not.toBeNull();
     expect(window!.sql, "the window query has no upper bound, so it still means 'now'")
-      .toMatch(/\(s\.completed_at, s\.id\) <= \(\$3::timestamptz, \$4::uuid\)/);
+      .toMatch(/\(s\.completed_at, s\.id\) <= \(\s*select c\.completed_at, c\.id from public\.cc_sessions c where c\.id = \$3::uuid\s*\)/);
     // Row-wise and not `completed_at <=` alone: two checks can share a
     // timestamp, so the timestamp by itself is not a total order and would
     // either drop the cut row's twin or admit it.
-    expect(window!.params).toEqual([MEMBER, 24, SAVED_AT, SAVED]);
+    expect(window!.params).toEqual([MEMBER, 24, SAVED]);
     expect(response.body.asOfSessionId).toBe(SAVED);
+  });
+
+  it("never carries the cut timestamp through Node", async () => {
+    // Codex P1 on #1348, confirmed against Postgres. `now()` writes
+    // microseconds; the `pg` default parser returns a JavaScript `Date`, which
+    // holds milliseconds. So a `completed_at` read out of Node comes back
+    // truncated — `.123456` as `.123000` — and as a `<=` bound that truncated
+    // value is LESS than the row it came from. The cut check was therefore
+    // excluded from its own window, and the payload silently described the
+    // PREVIOUS check while `asOfSessionId` still named the right one.
+    //
+    // Proven against Development Postgres with a `.123456` row: the truncated
+    // bound returned 1 of 2 rows with the cut row absent; the SQL-resolved cut
+    // returned both with the cut row present.
+    //
+    // So the guard is structural: no Date and no timestamp string may appear in
+    // the window query's parameters at all. Reading the cut's own timestamp in
+    // SQL is the only form that cannot be truncated on the way.
+    respond({ cut: { id: SAVED, completed_at: MICROSECOND_AT }, window: [sessionRow(SAVED, MICROSECOND_AT)] });
+
+    await request(app()).get(`/api/cognitive-assessment/history?asOf=${SAVED}`).expect(200);
+
+    const window = callMatching(isWindowQuery);
+    for (const param of window!.params) {
+      expect(param instanceof Date, `a Date reached the window query as a bound: ${String(param)}`).toBe(false);
+      expect(
+        typeof param === "string" && /\d{4}-\d{2}-\d{2}T/.test(param),
+        `a timestamp string reached the window query as a bound: ${String(param)}`,
+      ).toBe(false);
+    }
+    // And the cut query must not RETURN the timestamp either, so nothing
+    // downstream can be tempted to pass it. Filtering on it in the where
+    // clause is fine and necessary — only the select list matters.
+    const cut = callMatching(isCutQuery);
+    const selectList = cut!.sql.slice(0, cut!.sql.indexOf(" from "));
+    expect(selectList, "the cut query returns completed_at, which is what gets truncated")
+      .not.toMatch(/completed_at/);
   });
 
   it("resolves the cut from the member's own completed checks", async () => {
