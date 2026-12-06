@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle2, Loader2, UserRound } from "lucide-react";
 import { VyvaWordmark } from "@/components/VyvaWordmark";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch, queryClient } from "@/lib/queryClient";
 import { CAREGIVER_DASHBOARD_ROUTE, isCaregiverProfileRole, routeAfterOnboardingStage } from "@/lib/onboardingRoute";
+import { packageCheckoutReturnPath } from "@/lib/packageCheckoutNavigation";
 
 type ProfileChoice = {
   profileId: string;
@@ -50,6 +51,8 @@ function roleLabel(role: string) {
 
 export default function ProfileSelectPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const checkoutReturn = packageCheckoutReturnPath((location.state as {from?:string}|null)?.from);
   const { refreshCurrentUser } = useAuth();
   const [savingProfileId, setSavingProfileId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +69,7 @@ export default function ProfileSelectPage() {
   });
 
   const continueToApp = useCallback(async (user?: ActiveProfileRoutingUser | null) => {
+    if(checkoutReturn) {navigate(checkoutReturn,{replace:true});return;}
     const state = await queryClient.fetchQuery({
       queryKey: ["/api/onboarding/state"],
     }).catch(() => null);
@@ -75,7 +79,7 @@ export default function ProfileSelectPage() {
       (state as { onboardingState?: { current_stage?: string }; profile?: { current_stage?: string } } | null)
         ?.profile?.current_stage;
     navigate(routeAfterOnboardingStage(stage, user), { replace: true });
-  }, [navigate]);
+  }, [navigate,checkoutReturn]);
 
   async function selectProfile(profileId: string) {
     if (savingProfileId) return;
@@ -106,13 +110,14 @@ export default function ProfileSelectPage() {
       return;
     }
     if (data.profiles.length <= 1 && !data.needsProfileSelection) {
+      if(checkoutReturn) {void continueToApp();return;}
       if (isCaregiverProfileRole(data.profiles[0]?.role)) {
         navigate(CAREGIVER_DASHBOARD_ROUTE, { replace: true });
         return;
       }
       void continueToApp();
     }
-  }, [continueToApp, data, isLoading, navigate]);
+  }, [continueToApp, data, isLoading, navigate,checkoutReturn]);
 
   return (
     <main className="min-h-screen bg-[#f7f2eb] px-5 py-8 text-[#2f2135]">

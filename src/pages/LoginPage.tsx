@@ -28,6 +28,7 @@ import { VyvaWordmark } from "@/components/VyvaWordmark";
 import { useAuth } from "@/contexts/AuthContext";
 import { useVyvaVoice } from "@/hooks/useVyvaVoice";
 import { localizeAuthErrorMessage } from "@/lib/authErrorLocalization";
+import { packageCheckoutReturnPath } from "@/lib/packageCheckoutNavigation";
 import {
   careTeamInviteTokenFromReturnPath,
   currentCareTeamInviteReturnPath,
@@ -1575,6 +1576,11 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
   useEffect(() => {
     if (isLoading) return;
     if (!user) return;
+    const checkoutReturn = !adminOnly && packageCheckoutReturnPath(from);
+    if(checkoutReturn) {
+      navigate(user.needsProfileSelection ? "/profiles/select" : checkoutReturn, {replace:true,state:user.needsProfileSelection ? {from:checkoutReturn} : undefined});
+      return;
+    }
     if (adminOnly || user.role === "admin") {
       navigate("/admin", { replace: true });
       return;
@@ -1710,6 +1716,11 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
         }
       } else {
         const signedInUser = await login(authContactPayload(), password);
+        const checkoutReturn = !adminOnly && packageCheckoutReturnPath(from);
+        if(checkoutReturn) {
+          navigate(signedInUser.needsProfileSelection ? "/profiles/select" : checkoutReturn,{replace:true,state:signedInUser.needsProfileSelection ? {from:checkoutReturn} : undefined});
+          return;
+        }
         if (signedInUser.role === "admin") {
           navigate("/admin", { replace: true });
           return;
