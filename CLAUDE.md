@@ -142,6 +142,81 @@ member did.
   below. `remember_later` is deliberately unwired pending the time-target copy
   decision; the reason is recorded in `WIRED` itself.
 
+### The voice library — `bc_editorial`, and nothing reads it
+
+The largest content store in the project, and the only one no application code
+touches. Verified 6 Dec 2026.
+
+**1,625 servable voice items across five locales** (en-GB, de-DE, es-ES, fr-FR,
+pt-PT), plus 1,160 riddles, 455 Curious Minds items and 20,906 scorer test
+cases. Query `bc_editorial.voice_practice_current`, never the base table and
+never a version: 4,455 rows hold 1,625 items because five cumulative loads were
+never retired.
+
+| Activity | en-GB | Other four | Scorer |
+|---|---|---|---|
+| `reverse_digits` | 200 | 200 each | `ordered_tokens` |
+| `immediate_story_recall` | 152 | 132 each | `role_responses` v3 |
+| `word_order` · `target_count` | 30 each | — | `accepted_phrase` · `spoken_count` |
+| `opposites` · `odd_one_out` · `instruction_follow` | 18 · 15 · 12 | — | `accepted_phrase` |
+
+**Why nothing reads it.** Not a permissions problem. The schema has no `USAGE`
+for `anon`, `authenticated` or `service_role` — deliberate, so the Supabase
+REST API can never expose answer keys, and it should stay that way — but
+Express connects through `pg.Pool` as the schema owner and can already read it.
+The actual blockers: no code references the schema at all; `voice_rotation_sessions`
+is keyed by `request_id` with **no member identity**, because the session API
+(`start_voice_rehearsal`, `voice_rehearsal_next`, `voice_rehearsal_submit`,
+`voice_rehearsal_score`) was built as a studio rehearsal harness; and none of
+these activities is registered in `bc_activity_levels`, which knows only the
+seven touch activities.
+
+**To wire it, promote into `public.bc_content_items`** — don't serve from
+`bc_editorial`. That table is already wired, has levels and languages, and
+`listContentServes` already tracks per-member exposure through
+`bc_session_steps.content_item_id`. Keep the answer keys behind the wall.
+
+**Identity, from migration `0125`.** `content_hash` (generated, over locale +
+activity + prompt + answer_key) carries a partial unique index on servable rows
+only: history may hold duplicate copies, but no item can be served twice.
+`item_family_id` (generated, from version + activity + variant) groups an item
+with its translations **within one version** — 790 families resolve to a
+complete five-locale set. `variant` is not stable across versions, so it is not
+an item key and row position does not correspond across locales; both mislead.
+`voice_practice_version_audit` reports what a cleanup would destroy.
+
+**Retired: the `distinct_details` scorer generation.** Story recall ran
+`distinct_details` (v1, then v2) through version `2026-12-04.2`, then switched
+wholesale to `role_responses` v3 in `.3`. Both still work — the dispatcher
+handles `distinct_details` inline — but they are different *task designs*:
+`distinct_details` reads the questions aloud inside the prompt, takes one free
+retelling and returns only a count, and its CHECK constraint locks
+`max_points = 2`, so it cannot express a level 1 or a level 5.
+`role_responses` scores each detail separately, which tells you *which* detail
+was lost rather than how many. For an instrument that exists to track change
+that is decisive, so the last 160 `distinct_details` rows (32 stories × 5
+locales) had their levels cleared and left `voice_practice_current`. The rows
+remain as load history; the stories can be re-cut onto `role_responses` later
+with their levels already decided. Don't reinstate a second story-recall format
+without a reason — it would need a second rendering path in the component and
+a second engine contract fixture, permanently.
+
+**2,550 rows are now safe to retire**: versions `2026-12-03.1`, `2026-12-04.1`,
+`2026-12-04.2`, `2026-12-04.3` and `2026-12-04.5-uk-story` all hold zero
+servable rows. Everything servable lives in `2026-12-04.4` (1,220) and
+`2026-12-04.6-uk-editorial` (405).
+
+**Nothing here is reviewed.** All 4,455 rows sit at
+`review_status = 'editorial_prototype'`, and all 1,160 riddles carry
+native-speaker review notes written in their own language. The content pipeline
+rule applies: review before activation.
+
+**Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
+the most mechanical task in the set — 200 per locale is roughly four years of
+weekly supply. The five activities carrying actual reasoning are 105 items, all
+en-GB. Translating those to the other four locales (420 items) buys far more
+than generating another digit span.
+
 ### 2. Cognitive Compass — the assessment
 
 A recurring check-in that **measures**. Nobody plays it for fun. 12 tasks,
