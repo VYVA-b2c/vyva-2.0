@@ -58,6 +58,16 @@ function ready(title:string,language:string){
  expect(draft.body).not.toMatch(/{{/);expect(draft.body).toContain("Team VYVA");
 }
 describe("signed ingress to personalised draft storage using the saved five-language templates",()=>{
+ it.each(languages.flatMap(language=>["essential","plus","premium"].map((plan,index)=>[language,plan,String(index+1)])))("creates one unsent %s %s draft once the account-bound checkout is ready",async(language,plan,reply)=>{
+   const title=`web_visit_plan_selected_${plan}_b2c_${language}`,url=`https://v2.vyva.life/subscribe/${plan}`;
+   state.bases=templates.map(t=>t.title===title ? {...t,status:"draft",body:t.body.replace("{{checkout_url}}",url)} : t);
+   state.welcome.language=language;
+   state.sent={metadata:{templateLanguage:language,templateName:`web_visit_subscription_b2c_${language}`,replyMenu:{version:2,kind:"subscription",choices:{"1":"plan_selected_essential","2":"plan_selected_plus","3":"plan_selected_premium","4":"custom_review","5":"human_review"},unmatched:"human_review"}}};
+   await incoming(reply);await incoming(reply);
+   expect(state.assets).toHaveLength(1);
+   expect(state.assets[0]).toMatchObject({status:"draft",language,metadata:{sourceTemplateTitle:title,requiresHumanReview:true,automationEnabled:false,deliveryEnabled:false,providerSubmission:"not_submitted"}});
+   expect(state.assets[0].body).toContain(url);expect(state.assets[0].body).not.toContain("{{");
+ });
  it.each(languages)("routes closed menus, explicit team requests and unknown replies in %s",async language=>{
    state.welcome.language=language;
    state.sent={metadata:{templateLanguage:language,templateName:`web_visit_module_vitals_b2c_${language}`,replyMenu:{version:2,kind:"module_details",choices:{"1":"subscription","2":"module_information","3":"human_review"},unmatched:"human_review"}}};
