@@ -53,6 +53,7 @@ const MEMBER = "dev-synthetic-voice-practice-v1";
 const SESSION = "11111111-2222-4333-8444-555555555555";
 const SERVED_ITEM = "aaaaaaaa-1111-4111-8111-111111111111";
 const OTHER_ITEM = "bbbbbbbb-2222-4222-8222-222222222222";
+const SERVED_FORM = "cccccccc-3333-4333-8333-333333333333";
 
 function app() {
   const server = express();
@@ -75,6 +76,13 @@ const DEFINITIONS = [
     id: "similarities", display_order: 6, domain: "abstract_reasoning", task_type: "verbal",
     content_source: "item_bank", expected_duration_sec: 120, content_static: null,
     scoring_config: { method: "similarities" },
+  },
+  // A rotation-source task, so the pin exemption is covered for forms too and
+  // not only for item-bank ids.
+  {
+    id: "orientation", display_order: 1, domain: "awareness", task_type: "structured",
+    content_source: "rotation", expected_duration_sec: 60, content_static: null,
+    scoring_config: { method: "orientation" },
   },
 ];
 
@@ -189,6 +197,91 @@ describe("served content is pinned, and scoring reads the pin", () => {
     expect(saved.scoring_flags).not.toContain("served_content_missing");
   });
 
+  it("accepts the pinned item after the pool retires it", async () => {
+    // A regression this PR introduced, found by Codex. The pin replays the same
+    // id on every fetch, so if the item is deactivated mid-check-in the save's
+    // `is_active = true and rejected = false` check refused the answer with
+    // HTTP 400 — for good, leaving the member unable to finish. Re-derivation
+    // used to paper over it by silently picking a different item, which is the
+    // bug this PR removes, so the fix belongs in the save check.
+    respond({
+      pins: [pinRow("story_recall_immediate", PINNED_STORY, { item_bank_id: SERVED_ITEM, item_bank_ids: [SERVED_ITEM] })],
+      // The pool no longer offers it: the active-only lookup finds nothing.
+      itemBank: [],
+    });
+
+    const response = await request(app())
+      .post(`/api/cognitive-assessment/sessions/${SESSION}/responses`)
+      .send({
+        taskDefinitionId: "story_recall_immediate",
+        responseData: { recall_text: "pinned one and pinned two" },
+        itemBankId: SERVED_ITEM,
+      });
+
+    expect(response.status, `the member was refused their own pinned item: ${JSON.stringify(response.body)}`)
+      .not.toBe(400);
+    const written = db.pool.query.mock.calls.find(([sql]) => /insert into public\.cc_task_responses/.test(flat(sql)));
+    expect(written, "the answer was never saved").toBeTruthy();
+    // Still scored from the pin, so retiring the item changes nothing about it.
+    const saved = JSON.parse(String((written![1] as unknown[]).at(-1)));
+    expect(saved.total_idea_units).toBe(2);
+  });
+
+  it("still refuses an id that was never pinned and is not active", async () => {
+    // The guard the pin exemption must not swallow: a client sending some other
+    // id gets nothing, because that id was neither served nor is it servable.
+    respond({
+      pins: [pinRow("story_recall_immediate", PINNED_STORY, { item_bank_id: SERVED_ITEM, item_bank_ids: [SERVED_ITEM] })],
+      itemBank: [],
+    });
+
+    await request(app())
+      .post(`/api/cognitive-assessment/sessions/${SESSION}/responses`)
+      .send({
+        taskDefinitionId: "story_recall_immediate",
+        responseData: { recall_text: "anything" },
+        itemBankId: OTHER_ITEM,
+      })
+      .expect(400);
+  });
+
+  it("accepts the pinned rotation form after the pool retires it", async () => {
+    // The same regression on the rotation path. Without its own case this half
+    // of the exemption had no coverage at all: removing it left every test
+    // green.
+    respond({
+      pins: [pinRow("orientation", { questions: ["What month is it?"] }, { rotation_form_id: SERVED_FORM })],
+      itemBank: [],
+    });
+
+    const response = await request(app())
+      .post(`/api/cognitive-assessment/sessions/${SESSION}/responses`)
+      .send({
+        taskDefinitionId: "orientation",
+        responseData: { answers: ["December"] },
+        rotationFormId: SERVED_FORM,
+      });
+
+    expect(response.status, `the member was refused their own pinned form: ${JSON.stringify(response.body)}`)
+      .not.toBe(400);
+  });
+
+  it("still refuses a rotation form that was never pinned and is not active", async () => {
+    respond({
+      pins: [pinRow("orientation", { questions: ["What month is it?"] }, { rotation_form_id: SERVED_FORM })],
+      itemBank: [],
+    });
+
+    await request(app())
+      .post(`/api/cognitive-assessment/sessions/${SESSION}/responses`)
+      .send({
+        taskDefinitionId: "orientation",
+        responseData: { answers: ["December"] },
+        rotationFormId: OTHER_ITEM,
+      })
+      .expect(400);
+  });
+
   it("holds the answer for review when nothing was pinned", async () => {
     // Falling back to deriving here would be the bug: it scores against
     // whatever the pool says now, and nobody can say what the member saw.
@@ -236,20 +329,24 @@ describe("served content is pinned, and scoring reads the pin", () => {
 
     await request(app()).post("/api/cognitive-assessment/sessions").send({ language: "en" });
 
+    // Read the insert back as (task -> ids), so each task is judged on its own.
+    // A rotation task legitimately pins no item ids; an item-bank task must not.
     const write = callMatching(isPinWrite);
-    const idArrays = write!.params.filter((param): param is string[] => Array.isArray(param));
-    expect(idArrays.length, "no id array was pinned for any task").toBeGreaterThan(0);
-    expect(
-      idArrays.some((ids) => ids.includes(OTHER_ITEM)),
-      "the similarities item ids were not pinned, so what it served is still unrecoverable",
-    ).toBe(true);
-    // The singular shape. Story recall serves one item and sets `itemBankId`.
-    expect(
-      idArrays.some((ids) => ids.includes(SERVED_ITEM)),
-      "a task that serves one item pinned an empty array, so its exposure is unrecorded",
-    ).toBe(true);
-    expect(idArrays.filter((ids) => ids.length === 0).length, "a task served an item and pinned no id for it")
-      .toBe(0);
+    const COLUMNS = 7;
+    const pinnedIdsByTask = new Map<string, string[]>();
+    for (let base = 0; base + COLUMNS <= write!.params.length; base += COLUMNS) {
+      pinnedIdsByTask.set(String(write!.params[base + 1]), (write!.params[base + 4] ?? []) as string[]);
+    }
+
+    // The plural shape: similarities, whose four prompts were recorded nowhere.
+    expect(pinnedIdsByTask.get("similarities"), "the similarities item ids were not pinned")
+      .toContain(OTHER_ITEM);
+    // The singular shape: story recall serves one item and sets `itemBankId`.
+    // This is the half that pinned an empty array before Codex's P2.
+    expect(pinnedIdsByTask.get("story_recall_immediate"), "a task serving one item pinned no id for it")
+      .toContain(SERVED_ITEM);
+    // And orientation is rotation-sourced, so no item ids is correct there.
+    expect(pinnedIdsByTask.get("orientation")).toEqual([]);
   });
 
   it("re-reads after pinning, so a lost race keeps the first serve", async () => {
@@ -268,6 +365,7 @@ describe("served content is pinned, and scoring reads the pin", () => {
       pins: [
         pinRow("story_recall_immediate", PINNED_STORY, { item_bank_id: SERVED_ITEM, item_bank_ids: [SERVED_ITEM] }),
         pinRow("similarities", { items: [{ id: OTHER_ITEM }] }, { item_bank_ids: [OTHER_ITEM] }),
+        pinRow("orientation", { questions: ["What month is it?"] }, { rotation_form_id: SERVED_FORM }),
       ],
     });
 

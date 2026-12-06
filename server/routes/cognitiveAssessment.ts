@@ -1558,7 +1558,26 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       return res.status(400).json({ error: "Assessment step is not available." });
     }
 
-    if (itemBankId) {
+    // What this check-in pinned for this task, if anything. An id that IS the
+    // pin is accepted even when the pool has since retired it.
+    //
+    // Without this, pinning made a check-in unfinishable: the pin replays the
+    // same id on every fetch, so if the item or form were deactivated after the
+    // session started, the active-only check below would refuse the answer with
+    // HTTP 400 for good. Re-derivation used to paper over that by silently
+    // selecting a different item — which is the bug this PR exists to remove,
+    // so the fix belongs here rather than in the selection.
+    const pinResult = await client.query<{ item_bank_ids: string[] | null; rotation_form_id: string | null }>(`
+      select item_bank_ids::text[], rotation_form_id::text
+      from public.cc_session_served_content
+      where session_id = $1::uuid
+        and task_definition_id = $2
+      limit 1
+    `, [sessionId, taskDefinitionId]);
+    const pinnedItemIds = new Set(pinResult.rows[0]?.item_bank_ids ?? []);
+    const pinnedFormId = pinResult.rows[0]?.rotation_form_id ?? null;
+
+    if (itemBankId && !pinnedItemIds.has(itemBankId)) {
       const itemResult = await client.query<{ task_definition_id: string }>(`
         select task_definition_id
         from public.cc_item_bank
@@ -1578,7 +1597,7 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       }
     }
 
-    if (rotationFormId) {
+    if (rotationFormId && rotationFormId !== pinnedFormId) {
       const formResult = await client.query<{ task_definition_id: string }>(`
         select task_definition_id
         from public.cc_rotation_forms
