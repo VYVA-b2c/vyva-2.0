@@ -82,7 +82,7 @@ export async function createPackageCheckout(accountId: string, profileId: string
   try {
     await cx.query("begin");
     await cx.query("select pg_advisory_xact_lock(hashtext($1))", [`package-checkout:${profileId}`]);
-    const { rows: profiles } = await cx.query("select id,full_name,stripe_subscription_id from profiles where id=$1 for update", [profileId]);
+    const { rows: profiles } = await cx.query("select id,full_name,stripe_customer_id,stripe_subscription_id from profiles where id=$1 for update", [profileId]);
     if (!profiles[0]) throw new Error("Profile not found");
     // Managing/changing an existing paid subscription belongs in the billing portal.
     if (profiles[0].stripe_subscription_id) throw new Error("Use billing management for your existing subscription");
@@ -99,6 +99,7 @@ export async function createPackageCheckout(accountId: string, profileId: string
     await cx.query("insert into vyva_package_checkouts(id,account_id,profile_id,plan_id,expires_at) values($1,$2,$3,$4,to_timestamp($5))", [id,accountId,profileId,planId,expires]);
     const session = await stripe.checkout.sessions.create({
       mode: "subscription", client_reference_id: id,
+      ...(profiles[0].stripe_customer_id ? {customer:profiles[0].stripe_customer_id} : {}),
       line_items: [{ price: plan.priceId, quantity: 1 }],
       metadata: { vyva_package_checkout: id },
       subscription_data: { metadata: { vyva_package_checkout: id } },
@@ -146,6 +147,8 @@ export async function reconcilePackageSubscription(subscriptionId: string, strip
     if (!profileRows[0]) throw new Error("Checkout profile no longer exists");
     if (profileRows[0].stripe_subscription_id && profileRows[0].stripe_subscription_id !== sub.id) throw new Error("Profile already has another subscription");
     if (profileRows[0].stripe_customer_id && profileRows[0].stripe_customer_id !== customer) throw new Error("Profile already has another billing customer");
+    const {rows: customerProfiles}=await cx.query("select id from profiles where stripe_customer_id=$1 and id<>$2 limit 1",[customer,checkout.profile_id]);
+    if(customerProfiles.length) throw new Error("Billing customer belongs to another profile");
     if (paid) {
       // One grant per subscription billing period, shared across every invoice/event retry.
       // Plan changes never stack allowances; the current paid period is updated in place.
