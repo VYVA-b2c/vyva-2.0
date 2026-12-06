@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 
 export const HEALTH_PHONE_ID = "1415540394986232";
 export type HealthInbound = { id: string; from: string; receivedAt: string; text: string; type: string; replyTo: string | null };
+export type HealthDelivery = { id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
 const object = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function validHealthSignature(raw: Buffer, signature: string, secret: string) {
   if (!secret || !/^sha256=[a-f0-9]{64}$/.test(signature)) return false;
@@ -23,6 +24,27 @@ export function healthInboundMessages(payload: unknown): HealthInbound[] {
         const type = typeof m.type === "string" ? m.type : "unknown";
         const text = type === "text" ? object(m.text).body : type === "interactive" ? object(object(m.interactive).button_reply).title || object(object(m.interactive).list_reply).title : type === "button" ? object(m.button).text : "";
         result.push({ id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof object(m.context).id === "string" ? String(object(m.context).id) : null });
+      }
+    }
+  }
+  return result;
+}
+export function healthDeliveryStatuses(payload: unknown): HealthDelivery[] {
+  const root = object(payload);
+  if (root.object !== "whatsapp_business_account") return [];
+  const result: HealthDelivery[] = [];
+  for (const entry of Array.isArray(root.entry) ? root.entry : []) {
+    for (const change of Array.isArray(object(entry).changes) ? object(entry).changes as unknown[] : []) {
+      const value = object(object(change).value);
+      if (object(change).field !== "messages" || object(value.metadata).phone_number_id !== HEALTH_PHONE_ID) continue;
+      for (const item of Array.isArray(value.statuses) ? value.statuses : []) {
+        const s = object(item);
+        if (typeof s.id !== "string" || !/^wamid\.[A-Za-z0-9_+=/.-]{1,400}$/.test(s.id) || typeof s.recipient_id !== "string" || !/^\d{8,15}$/.test(s.recipient_id) || typeof s.timestamp !== "string" || !/^\d{10}$/.test(s.timestamp) || !["sent","delivered","read","failed"].includes(String(s.status))) continue;
+        const errors = (Array.isArray(s.errors) ? s.errors : []).slice(0,5).map(error => {
+          const e = object(error);
+          return {code: typeof e.code === "number" ? e.code : 0, title: String(e.title || "").slice(0,500), details: String(object(e.error_data).details || "").slice(0,1500)};
+        });
+        result.push({id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
       }
     }
   }

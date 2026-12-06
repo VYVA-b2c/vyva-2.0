@@ -1,4 +1,4 @@
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import crypto from "node:crypto";
 import { db } from "../db.js";
 import { communicationsLog, marketingContacts, marketingContentAssets } from "../../shared/schema.js";
@@ -18,7 +18,7 @@ export async function saveHealthInbound(message: HealthInbound) {
     const [welcome] = contact ? await tx.select().from(marketingContentAssets).where(and(sql`${marketingContentAssets.metadata}->>'contactId'=${contact.id}`, sql`${marketingContentAssets.metadata}->>'draftKind'='website_first_welcome'`)).orderBy(desc(marketingContentAssets.created_at)).limit(1) : [];
     const welcomeMeta = record(welcome?.metadata);
     const audience = welcomeMeta.audience === "b2c" || welcomeMeta.audience === "b2b" ? welcomeMeta.audience : null;
-    const [sent] = contact ? await tx.select().from(communicationsLog).where(and(eq(communicationsLog.recipient,message.from),eq(communicationsLog.purpose,"marketing_manual_meta_whatsapp"),sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,message.replyTo ? eq(communicationsLog.provider_message_id,message.replyTo) : eq(communicationsLog.status,"accepted"))).orderBy(desc(communicationsLog.created_at)).limit(1) : [];
+    const [sent] = contact ? await tx.select().from(communicationsLog).where(and(eq(communicationsLog.recipient,message.from),eq(communicationsLog.purpose,"marketing_manual_meta_whatsapp"),sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,message.replyTo ? eq(communicationsLog.provider_message_id,message.replyTo) : inArray(communicationsLog.status,["accepted","sent","delivered","read"]))).orderBy(desc(communicationsLog.created_at)).limit(1) : [];
     const priorTitle=String(record(sent?.metadata).templateName || "");
     const context=priorTitle.startsWith("web_visit_module_information_b2c_") ? "module_information" as const : priorTitle.startsWith("web_visit_first_welcome_") ? "welcome" as const : undefined;
     const choice = chooseHealthFollowup(message.text, welcome?.language || contact?.language,context);

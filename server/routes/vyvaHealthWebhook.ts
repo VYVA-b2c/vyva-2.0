@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { Router } from "express";
-import { healthInboundMessages, validHealthSignature, type HealthInbound } from "../lib/vyvaHealthInbound.js";
+import { healthInboundMessages, healthDeliveryStatuses, validHealthSignature, type HealthInbound, type HealthDelivery } from "../lib/vyvaHealthInbound.js";
+import { saveHealthDelivery } from "../services/vyvaHealthDelivery.js";
 import { saveHealthInbound } from "../services/vyvaHealthInbound.js";
 import { sendHealthSelfTest } from "../services/vyvaHealthSelfTest.js";
 
-export function createHealthWebhookRouter(save: (message: HealthInbound)=>Promise<string> = saveHealthInbound) {
+export function createHealthWebhookRouter(save: (message: HealthInbound)=>Promise<string> = saveHealthInbound, saveDelivery: (receipt: HealthDelivery)=>Promise<boolean> = saveHealthDelivery) {
   const router=Router();
   router.post("/self-test",async(req,res)=>{
     res.setHeader("Cache-Control","no-store");
@@ -30,10 +31,11 @@ export function createHealthWebhookRouter(save: (message: HealthInbound)=>Promis
     let payload:unknown;
     try { payload=JSON.parse(req.body.toString("utf8")); } catch { return res.sendStatus(400); }
     const messages=healthInboundMessages(payload);
-    if (messages.length>100) return res.sendStatus(413);
-    try { for(const message of messages) await save(message); }
+    const statuses=healthDeliveryStatuses(payload);
+    if (messages.length+statuses.length>100) return res.sendStatus(413);
+    try { for(const receipt of statuses) await saveDelivery(receipt); for(const message of messages) await save(message); }
     catch { return res.status(503).json({error:"Incoming message storage unavailable. Retry required."}); }
-    return res.json({ok:true,received:messages.length});
+    return res.json({ok:true,received:messages.length,statuses:statuses.length});
   });
   return router;
 }
