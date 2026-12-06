@@ -2095,8 +2095,15 @@ export default function CognitiveAssessmentReportPage() {
     enabled: !isHistory,
     refetchOnMount: "always",
   });
+  // A saved report must be read against the checks that came before IT. The
+  // history window otherwise always means "latest", so every band, trend point
+  // and task signal on an older report was computed from checks that happened
+  // after it — including ones that moved the range the report claims to sit in.
+  const historyUrl = sessionId
+    ? `/api/cognitive-assessment/history?asOf=${encodeURIComponent(sessionId)}`
+    : "/api/cognitive-assessment/history";
   const historyQuery = useQuery<CognitiveAssessmentHistoryResponse>({
-    queryKey: ["/api/cognitive-assessment/history"],
+    queryKey: [historyUrl],
     enabled: true,
     refetchOnMount: "always",
   });
@@ -2109,7 +2116,12 @@ export default function CognitiveAssessmentReportPage() {
 
   const report = reportQuery.data?.report ?? null;
   if (!report || location.pathname.endsWith("/start")) return <NoReportState />;
-  const historyData = historyQuery.data;
+  // Prove the cut rather than assume it. A server that does not understand
+  // `asOf` answers with asOfSessionId null, and the trends in that payload are
+  // as of now — wrong for this report. Showing no trend beats showing one that
+  // reads an older check against checks it never saw.
+  const rawHistory = historyQuery.data;
+  const historyData = sessionId && rawHistory?.asOfSessionId !== sessionId ? undefined : rawHistory;
   return (
     <ReportView
       report={report}
