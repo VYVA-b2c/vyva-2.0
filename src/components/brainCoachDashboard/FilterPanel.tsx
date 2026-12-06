@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CATEGORY_LABEL, VOICE_ACTIVITIES, VOICE_CATEGORIES } from "../../../shared/brainCoachDashboard";
+import { CATEGORY_LABEL, ALL_ACTIVITIES, VOICE_CATEGORIES } from "../../../shared/brainCoachDashboard";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 const LANGS = [["", "All languages"], ["en", "English"], ["es", "Spanish"], ["de", "German"], ["fr", "French"], ["pt", "Portuguese"]];
@@ -14,7 +14,7 @@ function Fields({ p, set }: { p: URLSearchParams; set: (k: string, v: string) =>
       <label className="block text-sm font-semibold text-[#2f2135]">To<input type="date" className={field} value={p.get("to") ?? ""} onChange={(e) => set("to", e.target.value)} /></label>
       <Sel k="compare" label="Compare with previous period"><option value="">Yes (default)</option><option value="0">No</option></Sel>
       <Sel k="category" label="Category"><option value="">All categories</option>{VOICE_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</Sel>
-      <Sel k="activity" label="Activity"><option value="">All activities</option>{VOICE_ACTIVITIES.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</Sel>
+      <Sel k="activity" label="Activity"><option value="">All activities</option>{ALL_ACTIVITIES.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</Sel>
       <Sel k="level" label="Level"><option value="">All levels</option>{[1, 2, 3, 4, 5].map((l) => <option key={l} value={l}>Level {l}</option>)}</Sel>
       <Sel k="lang" label="Language">{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Sel>
       <Sel k="mode" label="Response mode"><option value="">Voice and screen</option><option value="voice">Voice</option><option value="screen">Screen</option></Sel>

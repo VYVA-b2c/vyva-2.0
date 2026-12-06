@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import {
-  VOICE_ACTIVITIES, type DashboardFilters, type DetailFact, type EventFact, type EventType, type SessionFact,
+  ALL_ACTIVITIES, type DashboardFilters, type DetailFact, type EventFact, type EventType, type SessionFact,
   type DetailStatus, type AttemptKind,
 } from "../../../../shared/brainCoachDashboard.js";
 import { periodOf } from "./filters.js";
@@ -34,7 +34,7 @@ export function sessionWhere(f: DashboardFilters, scope: Scope, alias = "s", sta
 
 function activityKeys(f: DashboardFilters): string[] | null {
   if (f.activity) return [f.activity];
-  if (f.category) return VOICE_ACTIVITIES.filter((a) => a.category === f.category).map((a) => a.key);
+  if (f.category) return ALL_ACTIVITIES.filter((a) => a.category === f.category).map((a) => a.key);
   return null;
 }
 

@@ -83,3 +83,12 @@ server-side, with no client-supplied scores.
 ## Done when
 A test member plays one session of each migrated activity; the family page shows each, areas fill in, the digest email
 renders from real data, the admin dashboard matches, and no legacy per-game table is written by a migrated game.
+
+
+## Addendum (6 Dec 2026): categories in the database, touch + voice in the dashboard
+
+- Migration `0128_bc_activities_category.sql` (applied) adds `bc_activities.category` (memory/focus/logic/growth) and fills all 16 activities. New activities must set it.
+- Code registry: `ALL_ACTIVITIES` in `shared/brainCoachDashboard.ts` (voice + touch). Keep it and `bc_activities.category` in sync.
+- Approved mapping: Memory = reverse_digits, immediate_story_recall, word_order, face_name_match, remember_later. Focus = target_count, listen_closely, number_trails, dual_task_walk. Logic = spoken_riddles, number_sequence, remaining_items, opposites, category_sort. Growth = curious_minds, breath_garden (unscored).
+- Touch steps usually carry no per-answer points; the family page falls back to `bc_session_steps.accuracy_pct`. When moving legacy games onto the engine, write `accuracy_pct` and `completed` on every step.
+- The admin content inventory remains voice-only (it reads `bc_editorial`); filters and score tables cover all activities.

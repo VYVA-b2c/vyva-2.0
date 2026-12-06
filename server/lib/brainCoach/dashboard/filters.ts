@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import { VOICE_ACTIVITIES, VOICE_CATEGORIES, type DashboardFilters } from "../../../../shared/brainCoachDashboard.js";
+import { ALL_ACTIVITIES, VOICE_CATEGORIES, type DashboardFilters } from "../../../../shared/brainCoachDashboard.js";
 
 const DAY = 86_400_000;
 export const MAX_RANGE_DAYS = 90;
@@ -12,7 +12,7 @@ const schema = z.object({
   from: isoDay.optional(), to: isoDay.optional(),
   compare: z.enum(["0", "1"]).optional(),
   category: optional(z.enum(VOICE_CATEGORIES)),
-  activity: optional(z.enum(VOICE_ACTIVITIES.map((a) => a.key) as [string, ...string[]])),
+  activity: optional(z.enum(ALL_ACTIVITIES.map((a) => a.key) as [string, ...string[]])),
   level: optional(z.coerce.number().int().min(1).max(20)),
   lang: optional(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/)),
   mode: optional(z.enum(["voice", "screen"])),

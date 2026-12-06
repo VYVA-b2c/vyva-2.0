@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
 import {
-  VOICE_ACTIVITIES, accuracy, activityLabel, categoryOf, contributions, deriveLiveRow, describeScore, findings, headline,
+  VOICE_ACTIVITIES, ALL_ACTIVITIES, accuracy, activityLabel, categoryOf, contributions, deriveLiveRow, describeScore, findings, headline,
   isLiveState, MIN_GROUP_SIZE, memberTrend, participation, previousPeriod, summariseScore, SUPPRESSED,
   type ChangeMetric, type DashboardFilters, type DetailFact, type Finding, type Headline, type LiveRow, type Ratio,
 } from "../../../../shared/brainCoachDashboard.js";
@@ -46,7 +46,7 @@ export async function buildOverview(pool: Pool, f: DashboardFilters, scope: Scop
   const h = headline(details, sessions, cur);
   const ph = f.compare ? headline(details, sessions, prev) : null;
   const metrics: ChangeMetric[] = ["independentCorrect", "hintUse", "unresolved"];
-  const scoreByActivity = VOICE_ACTIVITIES.map((a) => {
+  const scoreByActivity = ALL_ACTIVITIES.map((a) => {
     const ds = details.filter((d) => d.activityKey === a.key && d.at >= cur.from && d.at < cur.to);
     const s = summariseScore(ds);
     return { activityKey: a.key, label: a.label, category: a.category, confirmedPoints: s.confirmedPoints,
