@@ -23,7 +23,7 @@ Trivia and sequencing are judgement calls; keep the mapping in one table/constan
 ### Added work for this decision
 - Register B2B's ten voice activity keys in `bc_activities` (inactive), with the mapped `area`. Existing voice stubs
   (`word_order`, `target_count`, `spoken_riddles`, `number_sequence`, `remaining_items`, `opposites`) are reconciled with them, not duplicated.
-- Port B2B's prompt bank (`scripts/brain-coach/exercise-library.mjs` in OS-final: 156 variants per language, Touch and Audio)
+- Port B2B's prompt bank (`scripts/brain-coach/exercise-library.mjs` in OS-final: 156 variants per language and mode, English and Spanish only = 624 records, template-generated; row field `review_status` exists)
   into `bc_content_items` as `is_active = false`, with `language` and mode recorded. Read-only on the OS-final repo; keep original
   authorship/provenance in item metadata. Activate only after human review.
 - Scoring: B2B answers are matched against `answer_key`; reuse the engine's scorers where one fits, otherwise add one. Unscored
