@@ -56,7 +56,7 @@ const rawFor = (src: any, wrong: boolean) => {
   const k = src.answer_key;
   if (src.scorer_key === "role_responses") return { answers: Object.fromEntries(k.details.map((d: any) => [d.id, wrong ? "nothing" : d.variants[0]])) };
   if (src.scorer_key === "ordered_tokens") return { answer: wrong ? "0" : k.sequence.join("") };
-  if (src.scorer_key === "spoken_count") return { answer: wrong ? String(Number(k.count) + 1) : String(k.count) };
+  if (src.scorer_key === "spoken_count") return { answer: wrong ? Number(k.count) + 1 : Number(k.count) };
   if (src.scorer_key === "accepted_phrase") return { answer: wrong ? "nothing" : (k.primary ?? k.accept[0]) };
   if (src.scorer_key === "distinct_details") return { answer: wrong ? "nothing" : k.details.map((d: any) => d.variants[0]).join(" ") };
   throw Error(`No synthetic answer rule for scorer ${src.scorer_key}`);
