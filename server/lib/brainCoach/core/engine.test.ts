@@ -18,13 +18,13 @@ const bounds: Record<string, Array<[number, number]>> = {
   breath_garden: [[0,0],[0,0],[0,0],[0,0],[0,0]],
 };
 const activityRows: Activity[] = [
-  { key: "face_name_match", area: "memory", needsScreen: true, isActive: true },
-  { key: "remember_later", area: "memory", needsScreen: true, isActive: true },
-  { key: "number_trails", area: "focus", needsScreen: true, isActive: true },
-  { key: "dual_task_walk", area: "focus", needsScreen: true, isActive: true },
-  { key: "category_sort", area: "thinking", needsScreen: true, isActive: true },
-  { key: "listen_closely", area: "focus", needsScreen: true, isActive: true },
-  { key: "breath_garden", area: "calm", needsScreen: true, isActive: true },
+  { key: "face_name_match", area: "memory", needsScreen: true, supportsScreen: true, isActive: true },
+  { key: "remember_later", area: "memory", needsScreen: true, supportsScreen: true, isActive: true },
+  { key: "number_trails", area: "focus", needsScreen: true, supportsScreen: true, isActive: true },
+  { key: "dual_task_walk", area: "focus", needsScreen: true, supportsScreen: true, isActive: true },
+  { key: "category_sort", area: "thinking", needsScreen: true, supportsScreen: true, isActive: true },
+  { key: "listen_closely", area: "focus", needsScreen: true, supportsScreen: true, isActive: true },
+  { key: "breath_garden", area: "calm", needsScreen: true, supportsScreen: true, isActive: true },
 ];
 
 function arrayPayload(key: string, count: number): JsonObject {
@@ -145,7 +145,7 @@ describe("Brain Coach engine core", () => {
     const storage = setup();
     storage.setLevel(member.profileId, "memory", 2);
     const filler = new SlotFiller(storage, () => 0);
-    const plan = await filler.nextStep(member, memoryProgram, 0, []);
+    const plan = await filler.nextStep(member, memoryProgram, 0, [], "screen");
     expect(plan.level).toBe(2);
     expect(plan.activity.key).toBe("remember_later");
     const payloadCount = (plan.contentItem.payload.filler_stream as unknown[]).length;
@@ -216,7 +216,7 @@ describe("Brain Coach engine core", () => {
     const storage = setup();
     storage.setLevel(member.profileId, "focus", 2);
     const plan = await new SlotFiller(storage, () => 0).nextStep(
-      member, { ...memoryProgram, slots: [{ kind: "activity", activityKey: "listen_closely" }] }, 0, [],
+      member, { ...memoryProgram, slots: [{ kind: "activity", activityKey: "listen_closely" }] }, 0, [], "screen",
     );
     expect(plan.level).toBe(2);
     expect(plan.contentItem.language).toBeNull();
@@ -225,23 +225,25 @@ describe("Brain Coach engine core", () => {
   it("uses random tie-breaking instead of activity-key ordering", async () => {
     const storage = setup();
     const focusProgram: ProgramDefinition = { ...memoryProgram, slots: [{ kind: "area", area: "focus" }] };
-    const first = await new SlotFiller(storage, () => 0).nextStep(member, focusProgram, 0, []);
+    const first = await new SlotFiller(storage, () => 0).nextStep(member, focusProgram, 0, [], "screen");
     const secondMember = { ...member, profileId: "member-2" };
-    const second = await new SlotFiller(storage, () => 0.999).nextStep(secondMember, focusProgram, 0, []);
+    const second = await new SlotFiller(storage, () => 0.999).nextStep(secondMember, focusProgram, 0, [], "screen");
     expect(first.activity.key).not.toBe(second.activity.key);
   });
 
   it("never offers a screen-required activity to a member without a screen", async () => {
     const storage = setup();
-    storage.addActivity({ key: "voice_memory", area: "memory", needsScreen: false, isActive: true });
+    storage.addActivity({ key: "voice_memory", area: "memory", needsScreen: false, supportsScreen: false, isActive: true });
     storage.addLevelParams("voice_memory", 1, { filler_item_count: { min: 1, max: 1 } });
     storage.addContent({
       id: "voice_memory-item", activityKey: "voice_memory", level: 1, language: "es",
       payload: { filler_stream: ["x"] }, contentVersion: "test", isActive: true,
     });
     const noScreen = { ...member, hasScreen: false };
+    // A member with no screen can only be in a voice session; a screen one
+    // is refused upstream by sessionRunner.
     const plan = await new SlotFiller(storage, () => 0).nextStep(
-      noScreen, { ...memoryProgram, slots: [{ kind: "area", area: "memory" }] }, 0, [],
+      noScreen, { ...memoryProgram, slots: [{ kind: "area", area: "memory" }] }, 0, [], "voice",
     );
     expect(plan.activity.needsScreen).toBe(false);
   });
