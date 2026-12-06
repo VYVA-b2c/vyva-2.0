@@ -2,39 +2,38 @@
 
 > Amended 6 Dec 2026 by the "one store, mapped categories" decision below. Read the Decision section first.
 
-## Decision (6 Dec 2026)
-**One system of record: the B2C engine (`bc_*`) for both touch and voice.** B2B's voice content and categories are brought
-into it as content and a category mapping. There is no live cross-database link. B2B (`B2B-Vyva/OS-final`, project
-`pefiqjlsfvihxesjptay`) keeps its own staff-run tables untouched; do not write to that database or call its APIs.
+## Decision (6 Dec 2026, corrected)
+**One system of record: the B2C engine (`bc_*`) for touch and voice.** The voice library already lives in this database, in
+schema `bc_editorial` (not `public`), and is the source to promote. Do **not** import anything from B2B
+(`B2B-Vyva/OS-final`, project `pefiqjlsfvihxesjptay`): its small template bank (en/es, 624 records) is a different, much
+smaller thing. B2B stays untouched; do not write to it or call its APIs.
 
-### Category mapping (B2B → dashboard area)
-| B2B category (`cognitive_activity_definitions` / practice categories) | B2C area |
-|---|---|
-| memory_recall (Memory) | memory |
-| attention (Focus & Attention) | focus |
-| language, word_fluency, word_jumble, learning (Language & Verbal Skills) | words |
-| simple_reasoning, riddle, trivia (Reasoning & Problem Solving) | thinking |
-| sequencing (Everyday Thinking) | thinking |
-| wellbeing_calming | calm |
-| orientation | unmapped (not implemented in B2B either; do not import) |
+### Voice library in `bc_editorial` (counted 6 Dec 2026)
+- `voice_practice_items` 4,455 (reverse_digits 3,265; immediate_story_recall 1,085; target_count 30; word_order 30;
+  opposites 18; odd_one_out 15; instruction_follow 12), five locales (en-GB, de-DE, es-ES, fr-FR, pt-PT), all
+  `review_status = 'editorial_prototype'` (none human-reviewed). Only reverse digits and story recall exist outside en-GB.
+- `riddle_bank_items` 1,160 (232 per locale, pending native review); `curious_minds_items` 455 (91 per locale).
+- `voice_practice_scoring_cases` 20,906 synthetic replies (0 scorer disagreements); `voice_audio_source_items` 126;
+  `voice_practice_seeds` 55.
+- Nothing in `server/`, `src/` or `shared/` reads `bc_editorial`. Scorer keys (`ordered_tokens`, `distinct_details`,
+  `role_responses`, `spoken_count`, `accepted_phrase`) match the ones `voiceSessions.ts` already uses.
 
-Trivia and sequencing are judgement calls; keep the mapping in one table/constant so it can change in one place.
+### Categories
+The voice categories are the family page's: **Memory, Focus, Logic, Growth** (`bc_editorial.voice_activity_categories`, 11 rows:
+Memory = story recall, reverse digits, word order; Focus = target count, instruction follow; Logic = number sequence, odd one out,
+opposites, remaining items, spoken riddles; Growth = curious minds). **Keep these as the member/family-facing categories.**
+Engine touch areas map onto them: memory → Memory, focus → Focus, thinking → Logic, words → Growth, calm → Growth
+(confirm calm with product). Keep this mapping in one constant.
 
 ### Added work for this decision
-- Register B2B's ten voice activity keys in `bc_activities` (inactive), with the mapped `area`. Existing voice stubs
-  (`word_order`, `target_count`, `spoken_riddles`, `number_sequence`, `remaining_items`, `opposites`) are reconciled with them, not duplicated.
-- Port B2B's prompt bank (`scripts/brain-coach/exercise-library.mjs` in OS-final: 156 variants per language and mode, English and Spanish only = 624 records, template-generated; row field `review_status` exists)
-  into `bc_content_items` as `is_active = false`, with `language` and mode recorded. Read-only on the OS-final repo; keep original
-  authorship/provenance in item metadata. Activate only after human review.
-- Scoring: B2B answers are matched against `answer_key`; reuse the engine's scorers where one fits, otherwise add one. Unscored
-  items record completion only.
+- Promote `bc_editorial` items into `bc_content_items` / `bc_activities` through a reviewed, additive migration or script:
+  inactive until human review (`CLAUDE.md` content-pipeline rule). Keep locale, version and review status; do not activate
+  `editorial_prototype` rows. Reconcile the 2 placeholder rows already in `bc_content_items` for reverse_digits/story recall.
+- Register the missing voice activity keys (`odd_one_out`, `instruction_follow`) alongside the existing stubs.
+- Add a review surface or script to flip items to reviewed per locale; the existing admin review surface is extended, not duplicated.
 - Do not import B2B session data, assignments or programme definitions.
 
-
-Repo `VYVA-b2c/vyva-2.0`, branch `feat/brain-coach-voice-dashboard-dev`. Single database. Additive migrations only.
-Ignore voice for this task. Do not touch the voice runner, `useVyvaVoice.ts` or voice routes.
-
-## Where we are (verified)
+# Where we are (verified)
 Two paths exist for Brain Coach activities:
 1. **Engine path (screen)**: `BrainCoachProgramRunner` + `src/games/shared/engineSession.ts` → `/api/brain-coach/sessions` →
    `bc_sessions / bc_session_steps / bc_step_details`. Server scores from the content served; clients send a trace, never a score.
