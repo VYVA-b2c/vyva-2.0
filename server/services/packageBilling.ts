@@ -17,6 +17,27 @@ export async function packageBillingReadiness(stripe=packageStripe()) {
   const notificationsReady=!!endpoint && endpoint.url===WEBHOOK_URL && endpoint.status==="enabled" && WEBHOOK_EVENTS.every(e=>endpoint.enabled_events.includes(e)) && !!await packageWebhookSecret();
   return {accountId:PACKAGE_STRIPE_ACCOUNT,prices,notificationsReady,ready:prices.every(p=>p.ready) && notificationsReady};
 }
+// Permission smoke test: no contact/customer is supplied, no URL is exposed,
+// and each newly created checkout is immediately expired. Never creates or pays
+// an invoice, creates a subscription, or sends a customer message.
+export async function testPackageCheckouts(stripe=packageStripe()) {
+  if(!(await packageBillingReadiness(stripe)).ready) throw new Error("Connect billing notifications before testing checkout");
+  const results=[];
+  for(const [id,plan] of Object.entries(PACKAGE_PLANS)) {
+    let session:Stripe.Checkout.Session|undefined;
+    try {
+      session=await stripe.checkout.sessions.create({mode:"subscription",line_items:[{price:plan.priceId,quantity:1}],metadata:{vyva_permission_check:"no_payment_no_messages"},success_url:`${origin()}/subscribe/${id}`,cancel_url:`${origin()}/subscribe/${id}`,expires_at:Math.floor(Date.now()/1000)+1800},{idempotencyKey:`vyva-package-check-${crypto.randomUUID()}`});
+      if(!session.livemode || session.currency!=="eur" || session.amount_total!==plan.cents || session.subscription || session.status!=="open") throw new Error("Unexpected checkout test result");
+    } finally {
+      if(session?.id) {
+        const expired=await stripe.checkout.sessions.expire(session.id);
+        if(expired.status!=="expired") throw new Error("The test checkout could not be closed");
+      }
+    }
+    results.push({plan:id,minutes:plan.minutes,eur:plan.cents/100,checkoutExpired:true});
+  }
+  return {passed:true,results,chargesMade:0,messagesSent:0};
+}
 function webhookKey() {
   const key=process.env.STRIPE_PACKAGE_SECRET_KEY || process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("Stripe is not configured");

@@ -14,7 +14,7 @@ vi.mock("./packageBilling.js",async original=>{
   const actual=await original<typeof import("./packageBilling.js")>();
   return {...actual,packageStripe:()=>mocks.stripe};
 });
-import { createPackageCheckout, reconcilePackageSubscription, reconcilePackageCheckout, packageAllowance,configurePackageWebhook,packageWebhookSecret } from "./packageBilling.js";
+import { createPackageCheckout, reconcilePackageSubscription, reconcilePackageCheckout, packageAllowance,configurePackageWebhook,packageWebhookSecret,testPackageCheckouts } from "./packageBilling.js";
 import { packageBillingRouter,packageBillingWebhook } from "../routes/packageBilling.js";
 import { PACKAGE_PLANS } from "../lib/packagePlans.js";
 import {pool} from "../db.js";
@@ -152,5 +152,18 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
     expect((await pool.query("select encrypted_secret from vyva_package_webhook_config")).rows[0].encrypted_secret).not.toContain(secret);
     expect(await packageWebhookSecret()).toBe(secret);
     await configurePackageWebhook(provider);expect(provider.webhookEndpoints.create).toHaveBeenCalledTimes(1);
+  });
+  it("tests all three checkout permissions and expires every session without a subscription or contact",async()=>{
+    const endpoint={id:"we_fixture",secret,status:"enabled",url:"https://v2.vyva.life/api/billing/packages/webhook",enabled_events:["checkout.session.completed","checkout.session.async_payment_succeeded","invoice.paid","invoice.payment_failed","customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"]};
+    provider.webhookEndpoints={create:vi.fn(async()=>endpoint),retrieve:vi.fn(async()=>endpoint)};
+    await configurePackageWebhook(provider);
+    provider.checkout.sessions.create.mockImplementation(async(params:any)=>({id:`cs_live_${params.line_items[0].price}`,livemode:true,status:"open",currency:"eur",amount_total:Object.values(PACKAGE_PLANS).find(p=>p.priceId===params.line_items[0].price)!.cents,subscription:null}));
+    provider.checkout.sessions.expire=vi.fn(async(id:string)=>({id,status:"expired"}));
+    const result=await testPackageCheckouts(provider);
+    expect(result).toMatchObject({passed:true,chargesMade:0,messagesSent:0,results:[{minutes:60,checkoutExpired:true},{minutes:150,checkoutExpired:true},{minutes:300,checkoutExpired:true}]});
+    expect(provider.checkout.sessions.expire).toHaveBeenCalledTimes(3);
+    for(const [params] of provider.checkout.sessions.create.mock.calls) {expect(params.customer).toBeUndefined();expect(params.customer_email).toBeUndefined();}
+    expect(provider.subscriptions.retrieve).not.toHaveBeenCalled();
+    expect((await pool.query("select count(*)::int as n from vyva_package_periods")).rows[0].n).toBe(0);
   });
 });
