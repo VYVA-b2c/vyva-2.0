@@ -16,7 +16,7 @@ export async function sendHealthSelfTest(id:string, key:string) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`health-self-test:${id}`}))`);
     const [row]=await tx.select().from(communicationsLog).where(eq(communicationsLog.id,id)).for("update");
     const meta=record(row?.metadata); const created=row?.created_at ? new Date(row.created_at).getTime() : NaN;
-    if (!row || row.purpose!==SELF_TEST_PURPOSE || row.recipient!==SELF_TEST_RECIPIENT || row.channel!=="whatsapp" || row.status!=="self_test_authorised" || meta.senderPhoneNumberId!==WHATSAPP_SENDER.phoneNumberId || meta.templateName!=="web_visit_first_welcome_b2c_fr" || typeof meta.selfTestKeyHash!=="string" || meta.selfTestKeyHash.length!==64 || !crypto.timingSafeEqual(Buffer.from(hash),Buffer.from(meta.selfTestKeyHash)) || !Number.isFinite(created) || created>Date.now() || Date.now()-created>30*60*1000) throw Error("Test authorisation is invalid, expired or already used.");
+    if (!row || row.purpose!==SELF_TEST_PURPOSE || row.recipient!==SELF_TEST_RECIPIENT || row.channel!=="whatsapp" || row.status!=="self_test_authorised" || meta.senderPhoneNumberId!==WHATSAPP_SENDER.phoneNumberId || !["web_visit_first_welcome_b2c_fr","web_visit_module_information_b2c_fr"].includes(String(meta.templateName)) || typeof meta.selfTestKeyHash!=="string" || meta.selfTestKeyHash.length!==64 || !crypto.timingSafeEqual(Buffer.from(hash),Buffer.from(meta.selfTestKeyHash)) || !Number.isFinite(created) || created>Date.now() || Date.now()-created>30*60*1000) throw Error("Test authorisation is invalid, expired or already used.");
     await tx.update(communicationsLog).set({status:"self_test_pending"}).where(eq(communicationsLog.id,id));
     return row;
   });
@@ -25,7 +25,7 @@ export async function sendHealthSelfTest(id:string, key:string) {
     if (normalizePhone(sender.display_phone_number)!==WHATSAPP_SENDER.phone) throw Error("Sender verification failed.");
     const response=await fetch(`https://graph.facebook.com/v27.0/${WHATSAPP_SENDER.phoneNumberId}/messages`,{
       method:"POST", headers:{Authorization:`Bearer ${whatsappToken()}`,"Content-Type":"application/json"},
-      body:JSON.stringify({messaging_product:"whatsapp",to:SELF_TEST_RECIPIENT.slice(1),type:"template",template:{name:"web_visit_first_welcome_b2c_fr",language:{code:"fr"},components:[{type:"body",parameters:[{type:"text",text:"Karim"}]}]}}),signal:AbortSignal.timeout(15000),
+      body:JSON.stringify({messaging_product:"whatsapp",to:SELF_TEST_RECIPIENT.slice(1),type:"template",template:{name:String(record(claimed.metadata).templateName),language:{code:"fr"},components:[{type:"body",parameters:[{type:"text",text:"Karim"}]}]}}),signal:AbortSignal.timeout(15000),
     });
     const data=record(await response.json()); const messageId=record(Array.isArray(data.messages)?data.messages[0]:null).id;
     if (!response.ok) {
