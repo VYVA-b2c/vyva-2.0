@@ -15,10 +15,10 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe("one-use self-test, independent of general sending",()=>{
- it("supports the approved French module-information test only to Karim",async()=>{
-  state.row.metadata.templateName="web_visit_module_information_b2c_fr";
+ it.each(["web_visit_module_information_b2c_fr","web_visit_module_memory_attention_b2c_fr"])("supports the approved %s test only to Karim",async templateName=>{
+  state.row.metadata.templateName=templateName;
   await sendHealthSelfTest(id,key);
-  expect(JSON.parse(network.mock.calls[1][1].body)).toMatchObject({to:"34664338991",template:{name:"web_visit_module_information_b2c_fr",language:{code:"fr"}}});
+  expect(JSON.parse(network.mock.calls[1][1].body)).toMatchObject({to:"34664338991",template:{name:templateName,language:{code:"fr"}}});
   expect(process.env.META_VYVA_HEALTH_SEND_ENABLED).toBe("");
  });
  it("rejects any unapproved test template",async()=>{
