@@ -33,6 +33,15 @@ describe("WhatsApp manual review", () => {
     expect(screen.queryByText("Send this WhatsApp message now")).not.toBeInTheDocument();
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
+  it("labels a verified reply window without claiming Meta template approval", async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ ok: true, json: async () => ({ review: { recipient: "+41767015851", name: "Pierre", sender: "+34608471713", senderName: "CasaMia", templateName: "web_visit_module_vitals_b2c_fr", language: "fr", message: "Bonjour Pierre", reviewHash: "hash", sendReady: true, blockers: [], messageType: "text", replyWindowExpiresAt: "2026-12-07T10:00:00Z" } }) } as Response);
+    render(<MarketingWhatsappReview draftId="followup" />);
+    fireEvent.click(screen.getByText("Review WhatsApp"));
+    await screen.findByText(/Reply to a verified incoming message/);
+    expect(screen.queryByText("Approved Meta template")).not.toBeInTheDocument();
+    expect(screen.getByText("Send this WhatsApp message now")).toBeDisabled();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
   it("shows connection errors without a send button", async () => {
     vi.mocked(apiFetch).mockResolvedValue({ ok: false, json: async () => ({ error: "WhatsApp API access is not connected." }) } as Response);
     render(<MarketingWhatsappReview draftId="draft" />);

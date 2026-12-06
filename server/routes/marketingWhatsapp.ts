@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog, marketingContacts, marketingContentAssets } from "../../shared/schema.js";
-import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, whatsappToken } from "../services/marketingWhatsapp.js";
+import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, verifyWhatsappReplyWindow, whatsappToken } from "../services/marketingWhatsapp.js";
 
 export const marketingWhatsappRouter = Router();
 
@@ -25,14 +25,27 @@ async function review(id: string) {
   const message = asset.body || "";
   if (!message.trim() || /{{|}}/.test(message)) throw new Error("Finish the draft and resolve its placeholders before reviewing.");
   const blockers: string[] = [];
-  const local = { draftId: id, contactId: contact.id, name: contact.full_name, recipient, sender: WHATSAPP_SENDER.phone, senderName: "VYVA WhatsApp", templateId: "", templateName: base.title, language: asset.language, firstName, message };
+  const local = { draftId: id, contactId: contact.id, name: contact.full_name, recipient, sender: WHATSAPP_SENDER.phone, senderName: "VYVA WhatsApp", templateId: "", templateName: base.title, language: asset.language, firstName, message, messageType: "template" as const, replyWindowExpiresAt: null as string | null };
   const blocked = () => ({ ...local, sendReady: false, blockers, reviewHash: reviewHash(local) });
   if (!["draft", "approved"].includes(asset.status) || metadata.manualWhatsappAttempt) { blockers.push("This draft already has a send attempt or is not ready. Check its delivery record."); return blocked(); }
   if (!whatsappToken()) blockers.push("Meta WhatsApp API access is not connected yet.");
+  if (blockers.length) return blocked();
+  let windowProblem = "";
+  if (metadata.draftKind === "whatsapp_reply_followup") {
+    try {
+      if (normalizedCopy(renderWelcome(base.body || "", firstName)) !== normalizedCopy(message)) throw new Error("This follow-up differs from the saved reviewed template. Resolve the copy before sending.");
+      const replyWindowExpiresAt = await verifyWhatsappReplyWindow(metadata, recipient);
+      const sender = await metaWhatsappGet(`${WHATSAPP_SENDER.phoneNumberId}?fields=id,display_phone_number,verified_name`);
+      if (normalizePhone(sender.display_phone_number) !== WHATSAPP_SENDER.phone) throw new Error("Meta returned a different sender number.");
+      const result = { ...local, senderName: sender.verified_name, messageType: "text" as const, replyWindowExpiresAt };
+      return { ...result, sendReady: true, blockers: [], reviewHash: reviewHash(result) };
+    } catch (error) { windowProblem = error instanceof Error ? error.message : "The WhatsApp reply window could not be verified."; }
+  }
   const mapping = record(record(base.metadata).metaWhatsappTemplate);
   if (mapping.accountId && mapping.accountId !== WHATSAPP_SENDER.accountId) throw new Error("Template account mismatch.");
   if (mapping.whatsappBusinessAccountId !== WHATSAPP_SENDER.accountId || mapping.phoneNumberId !== WHATSAPP_SENDER.phoneNumberId || typeof mapping.templateId !== "string" || !/^\d+$/.test(mapping.templateId) || typeof mapping.templateName !== "string") blockers.push("This template still needs linking to an approved Meta template for the VYVA number.");
   if (mapping.templateLanguage && mapping.templateLanguage !== (asset.language === "pt" ? "pt_PT" : asset.language)) blockers.push("The Meta template language differs from this draft.");
+  if (blockers.length && windowProblem) blockers.unshift(windowProblem);
   if (blockers.length) return blocked();
   try {
     const [sender, templates] = await Promise.all([
@@ -48,7 +61,7 @@ async function review(id: string) {
     const body = components.find(part => part.type === "BODY")?.text;
     if (typeof body !== "string" || normalizedCopy(body) !== normalizedCopy(base.body || "")) throw new Error("The admin template differs from Meta. Update it before sending.");
     if (normalizedCopy(renderWelcome(body, firstName)) !== normalizedCopy(message)) throw new Error("This draft differs from the approved template or current contact name. Edit it to match before sending.");
-    const result = { draftId: id, contactId: contact.id, name: contact.full_name, recipient, sender: WHATSAPP_SENDER.phone, senderName: sender.verified_name, templateId: template.id, templateName: template.name, language: template.language, firstName, message };
+    const result = { ...local, senderName: sender.verified_name, templateId: template.id, templateName: template.name, language: template.language };
     return { ...result, sendReady: true, blockers: [], reviewHash: reviewHash(result) };
   } catch (error) {
     blockers.push(error instanceof Error ? error.message : "Meta access could not be verified.");
@@ -77,13 +90,13 @@ marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
       const [asset] = await tx.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, preview.draftId)).for("update");
       const current = record(asset?.metadata);
       if (!asset || !["draft", "approved"].includes(asset.status) || current.manualWhatsappAttempt || current.contactId !== preview.contactId || normalizedCopy(asset.body || "") !== normalizedCopy(preview.message)) throw new Error("The draft changed or already has a send attempt. Review again.");
-      const [log] = await tx.insert(communicationsLog).values({ channel: "whatsapp", recipient: preview.recipient, purpose: "marketing_manual_meta_whatsapp", status: "manual_pending", body: preview.message, metadata: { draftId: asset.id, provider: "meta", initiatedBy: req.user?.email || req.user?.id, consentEvidence: parsed.data.consentEvidence, templateId: preview.templateId } }).returning();
+      const [log] = await tx.insert(communicationsLog).values({ channel: "whatsapp", recipient: preview.recipient, purpose: "marketing_manual_meta_whatsapp", status: "manual_pending", body: preview.message, metadata: { draftId: asset.id, provider: "meta", initiatedBy: req.user?.email || req.user?.id, consentEvidence: parsed.data.consentEvidence, templateId: preview.templateId || null, messageType: preview.messageType, replyWindowExpiresAt: preview.replyWindowExpiresAt } }).returning();
       await tx.update(marketingContentAssets).set({ metadata: { ...record(asset.metadata), manualWhatsappAttempt: { communicationId: log.id, status: "pending", at: new Date().toISOString() } }, updated_at: new Date() }).where(eq(marketingContentAssets.id, asset.id));
       return log.id;
     });
     const response = await fetch(`https://graph.facebook.com/v24.0/${WHATSAPP_SENDER.phoneNumberId}/messages`, {
       method: "POST", headers: { Authorization: `Bearer ${whatsappToken()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", to: preview.recipient.slice(1), type: "template", template: { name: preview.templateName, language: { code: preview.language }, components: [{ type: "body", parameters: [{ type: "text", text: preview.firstName }] }] } }), signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ messaging_product: "whatsapp", to: preview.recipient.slice(1), ...(preview.messageType === "text" ? { type: "text", text: { body: preview.message, preview_url: false } } : { type: "template", template: { name: preview.templateName, language: { code: preview.language }, components: [{ type: "body", parameters: [{ type: "text", text: preview.firstName }] }] } }) }), signal: AbortSignal.timeout(15000),
     });
     const result = record(await response.json());
     const messageId = record(Array.isArray(result.messages) ? result.messages[0] : null).id;
