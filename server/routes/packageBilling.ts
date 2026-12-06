@@ -1,10 +1,15 @@
 import { Router, type Request, type Response } from "express";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { packagePlan, type PackagePlanId } from "../lib/packagePlans.js";
-import { createPackageCheckout, packageAllowance, packageStripe, reconcilePackageCheckout, reconcilePackageSubscription, packageWebhookSecret,configurePackageWebhook,packageBillingReadiness,safePackageBillingError } from "../services/packageBilling.js";
+import { createPackageCheckout, packageAllowance, packageStripe, reconcilePackageCheckout, reconcilePackageSubscription, packageWebhookSecret,configurePackageWebhook,packageBillingReadiness,safePackageBillingError,testPackageCheckouts } from "../services/packageBilling.js";
 
 export const packageBillingRouter = Router();
 export const packageBillingAdminRouter = Router();
+packageBillingAdminRouter.post("/test-checkout",async(req,res)=>{
+  if(req.body?.confirmNoPayment!==true) return res.status(400).json({error:"Confirm the checkout permission test without payment"});
+  try {return res.json(await testPackageCheckouts());}
+  catch(error) {return res.status(503).json({error:safePackageBillingError(error)});}
+});
 packageBillingAdminRouter.get("/readiness",async(_req,res)=>{
   res.setHeader("Cache-Control","no-store");
   try {return res.json(await packageBillingReadiness());}
