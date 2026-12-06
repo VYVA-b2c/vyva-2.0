@@ -380,8 +380,35 @@ scored for correctness on the server (migration 0105 aligns `scoring_config`).
 Still open: story idea units are the legacy word-dump lists (scored, but
 `needs_review`); semantic fluency has no validity lists (`needs_review`);
 similarities match against the flawed example lists (unmatched answers held for
-review); no review queue reads `needs_review` yet; a PHQ-2 `threshold_met` flag
-is stored but nothing acts on it.
+review).
+
+**The review queue is now readable** (#1349). The reason nothing read
+`needs_review` was that there was nothing to read it with: the whole scoring
+result — `score`, `max_score`, `scoring_method`, `scoring_version`,
+`needs_review`, `scoring_flags` — lives inside the `response_data` JSONB, and
+`cc_task_responses` has ten columns and had no index on any of it. `threshold_met`
+is not even a field; it is a string pushed into the `flags` array.
+
+Migration 0127 promotes `needs_review` to a **generated** column (so it cannot
+drift from the JSONB the scorer owns, same reasoning as 0125) with a partial
+index, and adds a `jsonb_path_ops` GIN index over `scoring_flags`.
+`GET /api/admin/cognitive-assessment/review-queue` reads the queue, or one
+named flag with `?flag=`. Read-only on purpose, and two things follow from that:
+
+- **What a human does about a flagged response is still undecided.** The three
+  things that set the flag — an unmatched similarity answer, a served-content
+  mismatch, a scoring error — each need a content or scoring decision first.
+  Adjudicating from the queue is a separate change.
+- **What acts on a PHQ-2 `threshold_met` is Karim's decision, not a coding
+  task.** A PHQ-2 at threshold is a positive depression screen; inventing who
+  gets notified, in what words, under what consent would break both the
+  wellness positioning and the no-invented-norms rule. `function_iadl` and
+  `subjective_concern` carry the same question. `?flag=threshold_met` makes
+  those rows findable and countable and decides nothing.
+
+Not verifiable end to end: `cc_task_responses` holds zero rows and cannot gain
+any until the Development content gap below is closed, so the queue has nothing
+to display and no admin UI was built on it.
 
 **3. Content unreviewed and unpaired, and absent entirely in Development.**
 All Production rows active without review; `item_family_id` is always null so
