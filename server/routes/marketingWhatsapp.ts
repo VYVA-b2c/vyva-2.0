@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog, marketingContacts, marketingContentAssets } from "../../shared/schema.js";
-import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, verifyWhatsappReplyWindow, whatsappToken } from "../services/marketingWhatsapp.js";
+import { WHATSAPP_SENDER, metaWhatsappGet, normalizePhone, normalizedCopy, record, renderWelcome, reviewHash, verifyWhatsappReplyWindow, whatsappToken, whatsappManualSendingEnabled } from "../services/marketingWhatsapp.js";
 
 export const marketingWhatsappRouter = Router();
 
@@ -25,10 +25,11 @@ async function review(id: string) {
   const message = asset.body || "";
   if (!message.trim() || /{{|}}/.test(message)) throw new Error("Finish the draft and resolve its placeholders before reviewing.");
   const blockers: string[] = [];
-  const local = { draftId: id, contactId: contact.id, name: contact.full_name, recipient, sender: WHATSAPP_SENDER.phone, senderName: "VYVA WhatsApp", templateId: "", templateName: base.title, language: asset.language, firstName, message, messageType: "template" as const, replyWindowExpiresAt: null as string | null };
+  const local = { draftId: id, contactId: contact.id, name: contact.full_name, recipient, sender: WHATSAPP_SENDER.phone, senderName: WHATSAPP_SENDER.name, templateId: "", templateName: base.title, language: asset.language, firstName, message, messageType: "template" as const, replyWindowExpiresAt: null as string | null };
   const blocked = () => ({ ...local, sendReady: false, blockers, reviewHash: reviewHash(local) });
   if (!["draft", "approved"].includes(asset.status) || metadata.manualWhatsappAttempt) { blockers.push("This draft already has a send attempt or is not ready. Check its delivery record."); return blocked(); }
   if (!whatsappToken()) blockers.push("Meta WhatsApp API access is not connected yet.");
+  if (!whatsappManualSendingEnabled()) blockers.push("VYVA health sending is disabled while setup is being completed. No messages will be sent.");
   if (blockers.length) return blocked();
   let windowProblem = "";
   if (metadata.draftKind === "whatsapp_reply_followup") {
@@ -77,6 +78,7 @@ marketingWhatsappRouter.get("/:contentId/whatsapp-review", async (req, res) => {
 
 const sendSchema = z.object({ reviewHash: z.string().regex(/^[a-f0-9]{64}$/), confirmSend: z.literal(true), consentEvidence: z.string().trim().min(10).max(1000) }).strict();
 marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
+  if (!whatsappManualSendingEnabled()) return res.status(409).json({ error: "VYVA health sending is disabled. No message was sent." });
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Confirm the reviewed message and record permission to contact this recipient." });
   let communicationId: string | null = null;
@@ -95,7 +97,7 @@ marketingWhatsappRouter.post("/:contentId/whatsapp-send", async (req, res) => {
       await tx.update(marketingContentAssets).set({ metadata: { ...record(asset.metadata), manualWhatsappAttempt: { communicationId: log.id, status: "pending", at: new Date().toISOString() } }, updated_at: new Date() }).where(eq(marketingContentAssets.id, asset.id));
       return log.id;
     });
-    const response = await fetch(`https://graph.facebook.com/v24.0/${WHATSAPP_SENDER.phoneNumberId}/messages`, {
+    const response = await fetch(`https://graph.facebook.com/v27.0/${WHATSAPP_SENDER.phoneNumberId}/messages`, {
       method: "POST", headers: { Authorization: `Bearer ${whatsappToken()}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", to: preview.recipient.slice(1), ...(preview.messageType === "text" ? { type: "text", text: { body: preview.message, preview_url: false } } : { type: "template", template: { name: preview.templateName, language: { code: preview.language }, components: [{ type: "body", parameters: [{ type: "text", text: preview.firstName }] }] } }) }), signal: AbortSignal.timeout(15000),
     });

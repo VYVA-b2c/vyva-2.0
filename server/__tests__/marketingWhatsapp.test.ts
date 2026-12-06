@@ -31,15 +31,35 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   state.tableName = getTableName; state.reads = 0; state.insert.mockClear(); state.update.mockClear();
   state.asset = { id: "draft", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour Pierre", metadata: { draftKind: "website_first_welcome", contactId: "contact", sourceTemplateId: "base" } };
-  state.base = { title: "web_visit_first_welcome_b2c_fr", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1674171123643826", phoneNumberId: "1471614236036859", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
+  state.base = { title: "web_visit_first_welcome_b2c_fr", channel: "whatsapp", status: "draft", language: "fr", body: "Bonjour {{1}}", metadata: { metaWhatsappTemplate: { whatsappBusinessAccountId: "1154439700568227", phoneNumberId: "1415540394986232", templateId: "1234", templateName: "welcome", templateLanguage: "fr" } } };
   state.contact = { id: "contact", source: "website_leads", full_name: "Pierre Martin", phone_number: "+41 76 701 58 51", consent_status: "unknown" };
   templateStatus = "APPROVED"; templateBody = "Bonjour {{1}}";
-  vi.stubEnv("META_WHATSAPP_ACCESS_TOKEN", "test-token");
-  fetchMock = vi.fn(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.test" }] } : url.includes("/message_templates") ? { data: [{ id: "1234", name: "welcome", language: "fr", status: templateStatus, components: [{ type: "BODY", text: templateBody }] }] } : { display_phone_number: "+34 608 47 17 13", verified_name: "CasaMia" } }));
+  vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "test-token");
+  vi.stubEnv("META_VYVA_HEALTH_SEND_ENABLED", "true");
+  fetchMock = vi.fn(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.test" }] } : url.includes("/message_templates") ? { data: [{ id: "1234", name: "welcome", language: "fr", status: templateStatus, components: [{ type: "BODY", text: templateBody }] }] } : { display_phone_number: "+34 856 63 41 76", verified_name: "VYVA health" } }));
   vi.stubGlobal("fetch", fetchMock);
 });
 const postCount = () => fetchMock.mock.calls.filter((call: any[]) => call[1]?.method === "POST").length;
 describe("manual Meta WhatsApp review", () => {
+  it("keeps VYVA health sending disabled by default without any provider request or writes", async () => {
+    vi.stubEnv("META_VYVA_HEALTH_SEND_ENABLED", "");
+    const preview = await request(app).get("/draft/whatsapp-review");
+    expect(preview.body.review.sender).toBe("+34856634176");
+    expect(preview.body.review.senderName).toBe("VYVA health");
+    expect(preview.body.review.sendReady).toBe(false);
+    expect(preview.body.review.blockers.join(" ")).toContain("sending is disabled");
+    expect((await request(app).post("/draft/whatsapp-send").send({})).status).toBe(409);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(state.insert).not.toHaveBeenCalled();
+    expect(state.update).not.toHaveBeenCalled();
+  });
+  it("never falls back to the existing number's credentials", async () => {
+    vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "");
+    vi.stubEnv("META_WHATSAPP_ACCESS_TOKEN", "other-number-token");
+    const preview = await request(app).get("/draft/whatsapp-review");
+    expect(preview.body.review.sendReady).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("blocks a template mapped to the separate ElevenLabs WABA", async () => {
     state.base.metadata.metaWhatsappTemplate.whatsappBusinessAccountId = "1135360339384854";
     const response = await request(app).get("/draft/whatsapp-review");
@@ -65,7 +85,7 @@ describe("manual Meta WhatsApp review", () => {
     expect(postCount()).toBe(0); expect(state.insert).not.toHaveBeenCalled(); expect(state.update).not.toHaveBeenCalled();
   });
   it("blocks missing credentials without contacting Meta", async () => {
-    vi.stubEnv("META_WHATSAPP_ACCESS_TOKEN", "");
+    vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "");
     const response = await request(app).get("/draft/whatsapp-review");
     expect(response.status).toBe(200); expect(response.body.review.sendReady).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -97,7 +117,7 @@ describe("manual Meta WhatsApp review", () => {
   });
   it("does not retry after an uncertain Meta response", async () => {
     const preview = await request(app).get("/draft/whatsapp-review");
-    fetchMock.mockImplementation(async (url: string, init: any) => { if (init?.method === "POST") throw new Error("timeout"); return { ok: true, json: async () => url.includes("/message_templates") ? { data: [{ id: "1234", name: "welcome", language: "fr", status: "APPROVED", components: [{ type: "BODY", text: "Bonjour {{1}}" }] }] } : { display_phone_number: "+34608471713", verified_name: "CasaMia" } }; });
+    fetchMock.mockImplementation(async (url: string, init: any) => { if (init?.method === "POST") throw new Error("timeout"); return { ok: true, json: async () => url.includes("/message_templates") ? { data: [{ id: "1234", name: "welcome", language: "fr", status: "APPROVED", components: [{ type: "BODY", text: "Bonjour {{1}}" }] }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }; });
     const payload = { reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Contact permission verified by admin" };
     expect((await request(app).post("/draft/whatsapp-send").send(payload)).status).toBe(409);
     expect((await request(app).post("/draft/whatsapp-send").send(payload)).status).toBe(409); expect(postCount()).toBe(1);
@@ -143,7 +163,7 @@ describe("manual Meta WhatsApp review", () => {
     state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", conversationId: "conv_test", transcriptIndex: 0, inboundReplyKey: "conv_test:0", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" };
     state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
     vi.stubEnv("ELEVENLABS_API_KEY", "mock-only-key");
-    fetchMock.mockImplementation(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1471614236036859", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34608471713", verified_name: "CasaMia" } }));
+    fetchMock.mockImplementation(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1415540394986232", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
     const preview = await request(app).get("/draft/whatsapp-review");
     expect(preview.body.review.sendReady).toBe(true); expect(preview.body.review.messageType).toBe("text"); expect(postCount()).toBe(0);
     const sent = await request(app).post("/draft/whatsapp-send").send({ reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Permission verified by admin" });
@@ -159,7 +179,7 @@ describe("manual Meta WhatsApp review", () => {
       state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", conversationId: "conv_test", transcriptIndex: 0, inboundReplyKey: "conv_test:0", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" };
       state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
       vi.stubEnv("ELEVENLABS_API_KEY", "mock-only-key");
-      fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1471614236036859", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34608471713", verified_name: "CasaMia" } }));
+      fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1415540394986232", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
       const preview = await request(app).get("/draft/whatsapp-review");
       expect(preview.body.review.sendReady).toBe(true);
       currentTime = received * 1000 + 86400000;
