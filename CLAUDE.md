@@ -235,15 +235,18 @@ promoted, `is_active = true` and stamped: 1,164 as `karim` and 4 as
 `controlled-voice-pilot-2026-12-05`. The second of those is a process label,
 not a person.
 
-**What that stamp means is an open question**, and it matters because this is
-the content a German or Spanish member would be served. 414 of those rows are
-German, French and Portuguese story recall, stamped on a single day, while the
-sibling riddle bank carries review notes that say in each language that a
-native speaker still needs to read them. If the promotion stamps `reviewed_by`
-from whoever runs it, this is the `cc_item_bank` pattern again — 935 rows
-bulk-uploaded with "Skip admin review" on by default and falsely stamped
-`source = 'human_written'`. Establish which it is before trusting the stamp,
-and before promoting anything further.
+**That stamp is deliberate.** Karim confirmed on 6 Dec 2026 that he reviewed
+those rows; the `karim` stamp is his own approval, not a promotion script
+filling in whoever ran it. So this is not the `cc_item_bank` pattern, and the
+1,168 promoted rows stand as approved content.
+
+One distinction to carry forward rather than rediscover: owner approval is not
+the same as native-speaker review. 414 of those rows are German, French and
+Portuguese, and the sibling riddle bank still carries review notes asking in
+each of those languages for a native speaker. That is fine for a Development
+pilot with no live users. Before DRK Germany or Diputación de Zamora see this
+content, the de and es sets want a native reader, and fr/pt before any
+deployment in those languages.
 
 **Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
 the most mechanical task in the set — 200 per locale is roughly four years of
