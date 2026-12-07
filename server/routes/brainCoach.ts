@@ -94,12 +94,32 @@ router.post("/voice-offer", async (req: Request, res: Response) => {
     let endpoint: URL;
     try { endpoint = new URL(endpointValue); } catch { throw new VoiceSessionError(503, "Studio Brain Coach endpoint is invalid"); }
     if (endpoint.protocol !== "https:") throw new VoiceSessionError(503, "Studio Brain Coach endpoint must use HTTPS");
-    const upstream = await fetch(endpoint, {
+    const upstreamEndpoint = new URL(endpoint);
+    let previewCookie: string | null = null;
+    if (endpoint.searchParams.has("_vercel_share")) {
+      if (!endpoint.hostname.endsWith(".vercel.app")) throw new VoiceSessionError(503, "Studio Brain Coach share link is invalid");
+      const gate = await fetch(endpoint, {
+        method: "GET",
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      });
+      const location = gate.headers.get("location");
+      const cookie = (gate.headers.get("set-cookie") ?? "").split(";", 1)[0]?.trim() ?? "";
+      const redirected = location ? new URL(location, endpoint) : null;
+      if (gate.status !== 307 || redirected?.origin !== endpoint.origin || redirected.pathname !== endpoint.pathname
+          || !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+=[^;\r\n]+$/.test(cookie)) {
+        throw new VoiceSessionError(502, "Studio Brain Coach preview access is unavailable");
+      }
+      previewCookie = cookie;
+      upstreamEndpoint.searchParams.delete("_vercel_share");
+    }
+    const upstream = await fetch(upstreamEndpoint, {
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`,
         "content-type": "application/json",
         "x-vyva-product": "b2c",
+        ...(previewCookie ? { cookie: previewCookie } : {}),
       },
       body: JSON.stringify({ intent: "voice", sdp, program_key: launch.programKey }),
       signal: AbortSignal.timeout(22_000),
