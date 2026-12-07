@@ -1,5 +1,8 @@
 import { useEffect } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import * as brainCoachLaunch from "@/voice/brainCoach/adapters/openaiRealtime";
+import { BrainCoachVoiceRunner } from "@/voice/brainCoach/runner";
+import { BrainCoachVoiceSession } from "@/lib/brainCoachVoiceSession";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useVyvaVoice, VyvaVoiceProvider } from "./useVyvaVoice";
 import {
   VYVA_VOICE_SESSION_STORAGE_KEY,
@@ -241,6 +244,62 @@ describe("useVyvaVoice", () => {
     vi.useRealTimers();
     sessionStorage.clear();
     localStorage.clear();
+  });
+
+  it("routes mic controls to the Brain Coach runner without an ElevenLabs conversation", async () => {
+    const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
+    let finishListen: ((answer: string | null) => void) | undefined;
+    const provider = {
+      connect: vi.fn(), onConnection: vi.fn(), say: vi.fn(), setMuted: vi.fn(),
+      listen: () => new Promise<string | null>(resolve => { finishListen = resolve; }),
+      close: async () => { finishListen?.(null); },
+    };
+    const launch = vi.spyOn(brainCoachLaunch, "loadBrainCoachVoiceLaunch")
+      .mockResolvedValue({ provider, programKey: "pilot" });
+    const start = vi.spyOn(BrainCoachVoiceSession.prototype, "start").mockResolvedValue({
+      done: false,
+      step: { step_index: 0, content: { language: "en", payload: {
+        prompt: "Test question", answer_kind: "digits", questions: [],
+      } } },
+    });
+    const setMuted = vi.spyOn(BrainCoachVoiceRunner.prototype, "setMuted");
+    const { result, unmount } = renderHook(useVyvaVoice, { wrapper: VyvaVoiceProvider });
+    try {
+      await act(() => result.current.startVoice("app_open", undefined, { agentSlug: "brain-coach" }));
+      await waitFor(() => expect(result.current.isMicMuted).toBe(false));
+      expect(voiceMocks.startSession).not.toHaveBeenCalled();
+
+      act(() => {
+        const accepted = result.current.endUserTurn();
+        expect(setMuted).toHaveBeenCalledWith(true);
+        expect(accepted).toBe(true);
+      });
+      expect(result.current.isMicMuted).toBe(true);
+      expect(result.current.isUserSpeaking).toBe(false);
+
+      await act(async () => { expect(await result.current.beginUserTurn()).toBe(true); });
+      expect(setMuted).toHaveBeenLastCalledWith(false);
+      expect(result.current.isMicMuted).toBe(false);
+      expect(result.current.isUserSpeaking).toBe(true);
+
+      setMuted.mockClear();
+      act(() => { expect(result.current.setMicrophoneMuted(true)).toBe(true); });
+      expect(setMuted).toHaveBeenCalledExactlyOnceWith(true);
+      expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+      expect(result.current.isMicMuted).toBe(true);
+      expect(result.current.isUserSpeaking).toBe(false);
+    } finally {
+      unmount();
+      setMuted.mockRestore();
+      start.mockRestore();
+      launch.mockRestore();
+      if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+      else Reflect.deleteProperty(navigator, "mediaDevices");
+    }
   });
 
   it("passes medication agent overrides without dropping medication context variables", async () => {

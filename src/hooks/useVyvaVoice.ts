@@ -1742,7 +1742,10 @@ function useVyvaVoiceController() {
             setVoiceStatus("connected");
             setIsConnecting(false);
             setHasMicrophone(true);
-            setIsMicMuted(false);
+          }, (muted) => {
+            if (!isCurrentSession()) return;
+            setIsMicMuted(muted);
+            setIsUserSpeaking(!muted);
           });
           brainCoachRunnerRef.current = runner;
           void runner.run(launch.programKey).then(() => {
@@ -2381,6 +2384,7 @@ function useVyvaVoiceController() {
   );
 
   const beginUserTurn = useCallback(async () => {
+    if (brainCoachRunnerRef.current) return brainCoachRunnerRef.current.setMuted(false);
     if (statusRef.current !== "connected" || !conversationRef.current) return false;
     conversationRef.current.setMicMuted(false);
     setIsMicMuted(false);
@@ -2395,6 +2399,7 @@ function useVyvaVoiceController() {
   }, []);
 
   const endUserTurn = useCallback(() => {
+    if (brainCoachRunnerRef.current) return brainCoachRunnerRef.current.setMuted(true);
     conversationRef.current?.setMicMuted(true);
     setIsMicMuted(true);
     setIsUserSpeaking(false);
@@ -2407,6 +2412,7 @@ function useVyvaVoiceController() {
   }, []);
 
   const setMicrophoneMuted = useCallback((muted: boolean) => {
+    if (brainCoachRunnerRef.current) return brainCoachRunnerRef.current.setMuted(muted);
     if (statusRef.current !== "connected" || !conversationRef.current) return false;
     conversationRef.current.setMicMuted(muted);
     setIsMicMuted(muted);
