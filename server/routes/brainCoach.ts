@@ -1,3 +1,4 @@
+import { practiceProgram, practiceRouter, requireVoicePractice, launchVoicePractice } from "./brainCoachPractice.js";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { isBrainCoachSelfAccess } from "../lib/brainCoachCaregiverAccess.js";
 import { memberCoachFacts } from "../lib/brainCoach/studioFacts.js";
@@ -20,6 +21,8 @@ import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "
  */
 const router = Router();
 const engine = createBrainCoachEngine(pool);
+router.post("/voice-token", requireVoicePractice, launchVoicePractice);
+router.use("/practice", practiceRouter);
 
 const profileIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
@@ -237,7 +240,7 @@ router.get("/studio-coach/status", async (req: Request, res: Response) => {
   if (!productionCoachEnabled(process.env)) return res.json({ enabled: false });
   try {
     const profileId = await selectedMember(profileIdOf(req));
-    return res.json(profileId ? { enabled: true, profileId } : { enabled: false });
+    return res.json(profileId ? { enabled: true, profileId, practiceProgram: practiceProgram(profileId, process.env) } : { enabled: false });
   } catch {
     return res.sendStatus(503);
   }

@@ -30,7 +30,7 @@ export default function MindMemoryScreen() {
   const { language, profileId } = useAppLanguage();
   const [voiceTarget, setVoiceTarget] = useState<HTMLDivElement | null>(null);
   const coachLanguageEnabled = language === "en";
-  const { data: studioStatus } = useQuery<{ enabled: boolean; profileId?: string }>({
+  const { data: studioStatus } = useQuery<{ enabled: boolean; profileId?: string; practiceProgram?: string }>({
     queryKey: ["/api/brain-coach/studio-coach/status", profileId],
     enabled: coachLanguageEnabled,
     staleTime: 0,
@@ -114,7 +114,7 @@ export default function MindMemoryScreen() {
           </div>
         </header>
 
-        {sharedCoach && voiceTarget && <StudioCoachLookup key={studioStatus.profileId} profileId={studioStatus.profileId!} voiceTarget={voiceTarget} lookup={async (intent,output) => {
+        {sharedCoach && voiceTarget && <StudioCoachLookup key={studioStatus.profileId} profileId={studioStatus.profileId!} practiceAvailable={!!studioStatus.practiceProgram} voiceTarget={voiceTarget} lookup={async (intent,output) => {
           const res = await apiFetch("/api/brain-coach/studio-coach",{method:"POST",body:JSON.stringify({intent,output,profileId:studioStatus.profileId})});
           if (!res.ok) throw new Error("Coach unavailable");
           return res.json();

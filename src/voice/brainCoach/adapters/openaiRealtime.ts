@@ -1,0 +1,232 @@
+import { apiFetch } from "@/lib/queryClient";
+import type { BrainCoachAnswerKind, BrainCoachConnectionState, VoiceProvider } from "../types";
+
+type RealtimeEvent = {
+  type?: string;
+  transcript?: string;
+  item_id?: string;
+  response?: { status?: string };
+  error?: { message?: string };
+};
+
+export async function loadBrainCoachVoiceLaunch(profileId: string): Promise<{ programKey: string; provider: VoiceProvider }> {
+  const post = (path: string, body: object, signal?: AbortSignal) =>
+    apiFetch("/api/brain-coach/" + path, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...body, profileId }), signal });
+  const response = await post("voice-token", {});
+  if (!response.ok) throw new Error("brain_coach_voice_unavailable");
+  const launch = await response.json();
+  if (launch.provider !== "studio" || !launch.program_key) throw new Error("brain_coach_voice_program_missing");
+  const provider = new OpenAIRealtimeBrainCoachVoiceProvider(async (sdp, signal) => {
+    const response = await post("practice/offer", { sdp }, signal);
+    if (!response.ok) throw new Error("brain_coach_studio_unavailable");
+    const reply = await response.json();
+    if (typeof reply.sdp !== "string" || !reply.sdp.startsWith("v=0")) throw new Error("brain_coach_voice_bad_answer");
+    return reply.sdp;
+  });
+  return { programKey: launch.program_key as string, provider };
+}
+
+export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
+  private peer: RTCPeerConnection | null = null;
+  private channel: RTCDataChannel | null = null;
+  private microphone: MediaStream | null = null;
+  private audio: HTMLAudioElement | null = null;
+  private connectionCallback: (state: BrainCoachConnectionState) => void = () => {};
+  private transcriptWaiter: { resolve:(value:string|null)=>void; timer:number; items:Set<string> } | null = null;
+  private speechWaiter: { resolve:()=>void; reject:(error:Error)=>void; timer:number } | null = null;
+  private connectedOnce = false;
+
+  private readonly lifetime = new AbortController();
+  constructor(private readonly exchangeOffer: (sdp: string, signal: AbortSignal) => Promise<string>) {}
+
+  private async prepareChannel(channel: RTCDataChannel, language: string): Promise<void> {
+    // All tracks remain muted until Studio acknowledges runner-controlled turns.
+    const signal = this.lifetime.signal;
+    if (signal.aborted) throw new Error("brain_coach_voice_closed");
+    await new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        window.clearTimeout(timer);
+        channel.removeEventListener("open", configure);
+        channel.removeEventListener("message", updated);
+        channel.removeEventListener("close", closed);
+        channel.removeEventListener("error", closed);
+        signal.removeEventListener("abort", closed);
+        if (error) reject(error); else resolve();
+      };
+      const closed = () => finish(new Error("brain_coach_voice_disconnected"));
+      const updated = (message: MessageEvent<string>) => {
+        let event;
+        try { event = JSON.parse(message.data); } catch { return; }
+        if (event.type === "error") return finish(new Error("brain_coach_voice_configuration_failed"));
+        if (event.type !== "session.updated") return;
+        const vad = event.session?.audio?.input?.turn_detection;
+        if (vad?.create_response !== false || vad?.interrupt_response !== false ||
+            !Array.isArray(event.session?.tools) || event.session.tools.length !== 0) {
+          return finish(new Error("brain_coach_voice_configuration_failed"));
+        }
+        finish();
+      };
+      const configure = () => {
+        try {
+          this.send({ type: "session.update", session: { type: "realtime", tools: [], tool_choice: "none",
+            audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: language.split("-")[0] },
+              turn_detection: { type: "server_vad", create_response: false, interrupt_response: false } } } } });
+        } catch { closed(); }
+      };
+      const timer = window.setTimeout(() => finish(new Error("brain_coach_voice_connect_timeout")), 30_000);
+      channel.addEventListener("message", updated);
+      channel.addEventListener("close", closed);
+      channel.addEventListener("error", closed);
+      signal.addEventListener("abort", closed);
+      if (channel.readyState === "open") configure();
+      else channel.addEventListener("open", configure, { once: true });
+    });
+  }
+
+  onConnection(cb: (state: BrainCoachConnectionState) => void): void { this.connectionCallback = cb; }
+
+  setMuted(muted: boolean): void {
+    const tracks = this.microphone?.getAudioTracks() ?? [];
+    const wasOpen = tracks.some(track => track.enabled);
+    for (const track of tracks) track.enabled = !muted;
+    if (muted && wasOpen) this.finishListen(null);
+  }
+
+  private finishListen(answer: string | null): void {
+    const waiter = this.transcriptWaiter;
+    if (!waiter) return;
+    this.transcriptWaiter = null;
+    window.clearTimeout(waiter.timer);
+    waiter.resolve(answer);
+  }
+
+  private send(event: unknown): void {
+    if (!this.channel || this.channel.readyState !== "open") throw new Error("brain_coach_voice_disconnected");
+    this.channel.send(JSON.stringify(event));
+  }
+
+  private handleEvent = (message: MessageEvent<string>) => {
+    let event: RealtimeEvent;
+    try { event = JSON.parse(message.data) as RealtimeEvent; } catch { return; }
+    if (event.type === "input_audio_buffer.speech_started" && event.item_id) {
+      if (this.microphone?.getAudioTracks().some(track => track.enabled)) {
+        this.transcriptWaiter?.items.add(event.item_id);
+      }
+      return;
+    }
+    if (event.type === "conversation.item.input_audio_transcription.completed") {
+      // A late transcript from a muted or timed-out turn cannot answer the retry.
+      if (event.item_id && this.transcriptWaiter?.items.has(event.item_id)) {
+        this.finishListen(event.transcript?.trim() || null);
+      }
+      return;
+    }
+    // response.done can arrive while the WebRTC output buffer is still playing.
+    if (event.type === "output_audio_buffer.stopped") {
+      const waiter = this.speechWaiter;
+      if (!waiter) return;
+      window.clearTimeout(waiter.timer);
+      this.speechWaiter = null;
+      waiter.resolve();
+      return;
+    }
+    const speechFailed = event.type === "response.done" && event.response?.status !== "completed";
+    if ((event.type === "error" || speechFailed) && this.speechWaiter) {
+      const waiter = this.speechWaiter;
+      window.clearTimeout(waiter.timer);
+      this.speechWaiter = null;
+      waiter.reject(new Error(event.error?.message || "brain_coach_voice_provider_error"));
+    }
+  };
+
+  async connect(opts: { language:string; instructions:string }): Promise<void> {
+    const peer = new RTCPeerConnection();
+    this.peer = peer;
+    const channel = peer.createDataChannel("oai-events");
+    this.channel = channel;
+    const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (this.lifetime.signal.aborted) {
+      microphone.getTracks().forEach(track => track.stop());
+      throw new Error("brain_coach_voice_closed");
+    }
+    this.microphone = microphone;
+    microphone.getAudioTracks().forEach(track => {
+      track.enabled = false;
+      peer.addTrack(track, microphone);
+    });
+    const audio = new Audio();
+    audio.autoplay = true;
+    peer.addEventListener("track", event => { audio.srcObject = event.streams[0] ?? new MediaStream([event.track]); });
+    channel.addEventListener("message", this.handleEvent);
+    peer.addEventListener("connectionstatechange", () => {
+      if (["disconnected", "failed"].includes(peer.connectionState)) this.connectionCallback("disconnected");
+      if (peer.connectionState === "connected") {
+        if (this.connectedOnce) this.connectionCallback("reconnected");
+        this.connectedOnce = true;
+      }
+    });
+    this.audio = audio;
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    // Studio takes one offer. Include gathered candidates when they are ready.
+    if (peer.iceGatheringState === "gathering") await new Promise<void>(resolve => {
+      const finish = () => {
+        window.clearTimeout(timer);
+        peer.removeEventListener("icegatheringstatechange", changed);
+        this.lifetime.signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const changed = () => { if (peer.iceGatheringState === "complete") finish(); };
+      const timer = window.setTimeout(finish, 1000);
+      peer.addEventListener("icegatheringstatechange", changed);
+      this.lifetime.signal.addEventListener("abort", finish, { once: true });
+    });
+    if (this.lifetime.signal.aborted) throw new Error("brain_coach_voice_closed");
+    const sdp = await this.exchangeOffer(peer.localDescription?.sdp ?? offer.sdp!, this.lifetime.signal);
+    await peer.setRemoteDescription({ type: "answer", sdp });
+    await this.prepareChannel(channel, opts.language);
+  }
+
+  async say(text: string): Promise<void> {
+    if (this.speechWaiter) throw new Error("brain_coach_voice_speech_busy");
+    const completion = new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        this.speechWaiter = null;
+        reject(new Error("brain_coach_voice_speech_timeout"));
+      }, 30_000);
+      this.speechWaiter = { resolve, reject, timer };
+    });
+    this.send({
+      type:"response.create",
+      response:{
+        output_modalities:["audio"],
+        instructions:`Read this text exactly once, with no added words: ${JSON.stringify(text)}`,
+      },
+    });
+    await completion;
+  }
+
+  async listen(opts: { kind:BrainCoachAnswerKind; timeoutMs:number }): Promise<string | null> {
+    if (this.transcriptWaiter) throw new Error("brain_coach_voice_listen_busy");
+    return new Promise(resolve => {
+      const timer = window.setTimeout(() => this.finishListen(null), opts.timeoutMs);
+      this.transcriptWaiter = { resolve, timer, items: new Set() };
+    });
+  }
+
+  async close(): Promise<void> {
+    this.lifetime.abort();
+    this.finishListen(null);
+    if (this.speechWaiter) {
+      window.clearTimeout(this.speechWaiter.timer);
+      this.speechWaiter.reject(new Error("brain_coach_voice_closed"));
+      this.speechWaiter = null;
+    }
+    this.microphone?.getTracks().forEach(track => track.stop());
+    this.channel?.close();
+    this.peer?.close();
+    if (this.audio) this.audio.srcObject = null;
+    this.microphone = null; this.channel = null; this.peer = null; this.audio = null;
+  }
+}

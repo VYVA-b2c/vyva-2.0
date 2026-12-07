@@ -1,3 +1,5 @@
+import { BrainCoachVoiceRunner } from "@/voice/brainCoach/runner";
+import { loadBrainCoachVoiceLaunch } from "@/voice/brainCoach/adapters/openaiRealtime";
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Conversation } from "@elevenlabs/client";
 import type { Conversation as ElevenConversation, DisconnectionDetails, PartialOptions } from "@elevenlabs/client";
@@ -290,6 +292,7 @@ export type VoiceAgentOverrides = {
 };
 
 type StartVoiceOptions = {
+  practiceProfileId?: string;
   agentId?: string;
   agentSlug?: string;
   roomSlug?: string;
@@ -1191,7 +1194,19 @@ function useVyvaVoiceController() {
     setIsSpeaking(false);
   }, []);
 
+  const brainCoachRunnerRef = useRef<BrainCoachVoiceRunner | null>(null);
+  const practiceOwner = useRef<string | null>(null);
+  const [practiceManuallyMuted, setPracticeManuallyMuted] = useState(false);
+  const routePracticeMute = useCallback((muted: boolean) => {
+    const accepted = brainCoachRunnerRef.current?.setMuted(muted) ?? false;
+    if (accepted) setPracticeManuallyMuted(muted);
+    return accepted;
+  }, []);
   const teardown = useCallback(() => {
+    practiceOwner.current = null;
+    const runner = brainCoachRunnerRef.current;
+    brainCoachRunnerRef.current = null;
+    if (runner) void runner.stop(true).catch(() => {});
     sessionGenerationRef.current += 1;
     const conversation = conversationRef.current;
     conversationRef.current = null;
@@ -1211,6 +1226,12 @@ function useVyvaVoiceController() {
     setIsUserSpeaking(false);
     setIsMicMuted(true);
   }, [setVoicePreparing]);
+
+  useEffect(() => {
+    const exit = () => { void brainCoachRunnerRef.current?.stop(true).catch(() => {}); };
+    window.addEventListener("pagehide",exit);
+    return () => window.removeEventListener("pagehide",exit);
+  }, []);
 
   useEffect(() => () => {
     teardown();
@@ -1533,6 +1554,10 @@ function useVyvaVoiceController() {
       setIsMicMuted(true);
       const voiceSessionId = getVoiceSessionId();
       const skipMicrophone = options?.skipMicrophone ?? false;
+      const practiceProfile = options?.agentSlug === "brain-coach" && !skipMicrophone ? options.practiceProfileId : undefined;
+      practiceOwner.current = practiceProfile ?? null;
+      setPracticeManuallyMuted(false);
+      const requestedBrainCoach = Boolean(practiceProfile);
       const shouldResolveAgentOnServer = Boolean(options?.agentSlug || options?.roomSlug);
       const readinessAgentId = options?.agentId ?? (shouldResolveAgentOnServer ? undefined : VYVA_AGENT_ID);
       setVoiceDiagnostics(createVoiceDiagnostics({ skipMicrophone, options, readinessAgentId }));
@@ -1549,7 +1574,9 @@ function useVyvaVoiceController() {
         updateVoiceDiagnostic("account_access", "running", "Checking VYVA voice access");
         updateVoiceDiagnostic("agent_config", "running");
         updateVoiceDiagnostic("server_credentials", "running");
-        const readiness = await checkVoiceReadiness(readinessAgentId, shouldResolveAgentOnServer, options);
+        const readiness = requestedBrainCoach
+          ? { agent_slug:"brain-coach", source:"vyva_studio", agent_id_present:true }
+          : await checkVoiceReadiness(readinessAgentId, shouldResolveAgentOnServer, options);
         const readinessAgentDetail = readiness.agent_slug
           ? `Slug: ${readiness.agent_slug}${readiness.source ? ` (${readiness.source})` : ""}`
           : readiness.agent_id_present
@@ -1559,7 +1586,7 @@ function useVyvaVoiceController() {
           : "Agent selected";
         updateVoiceDiagnostic("account_access", "passed", "Voice access verified");
         updateVoiceDiagnostic("agent_config", "passed", readinessAgentDetail);
-        updateVoiceDiagnostic("server_credentials", "passed", "Server credentials available");
+        updateVoiceDiagnostic("server_credentials", "passed", requestedBrainCoach ? "VYVA Brain Coach runner available" : "Server credentials available");
       } catch (err) {
         if (!isCurrentSession()) return;
 
@@ -1646,7 +1673,10 @@ function useVyvaVoiceController() {
           return;
         }
       }
-      const routedSession = await resolveRouterSession(contextHint, systemPrompt, options);
+      const routedSession = practiceProfile
+        ? { agentId: undefined, systemPrompt: undefined, dynamicVariables: { routing_domain: "brain_coach" } }
+        : await resolveRouterSession(contextHint, systemPrompt, options);
+      if (!isCurrentSession()) return;
       const activeAgentId = routedSession.agentId ?? (shouldResolveAgentOnServer ? undefined : VYVA_AGENT_ID);
       const resolvedSystemPrompt = routedSession.systemPrompt;
       const resolvedDynamicVariables = routedSession.dynamicVariables ?? {};
@@ -1654,6 +1684,11 @@ function useVyvaVoiceController() {
         dynamicString(resolvedDynamicVariables, "routing_domain")
         || dynamicString(resolvedDynamicVariables, "transfer_domain")
         || inferVoiceContextDomain(options);
+      const isBrainCoachPractice = Boolean(practiceProfile);
+      if (!isBrainCoachPractice && brainCoachRunnerRef.current) {
+        void brainCoachRunnerRef.current.stop().catch(() => {});
+        brainCoachRunnerRef.current = null;
+      }
       if (resolvedDomain === "onboarding_profile") {
         setOnboardingVoiceLiveDiagnostic(onboardingLiveDiagnosticFromVariables(
           "starting",
@@ -1709,6 +1744,62 @@ function useVyvaVoiceController() {
       systemPromptRef.current = resolvedSystemPrompt;
       userClosingRef.current = false;
       shouldMuteOnConnectRef.current = !autoStartListening;
+
+      if (practiceProfile) {
+        try {
+          updateVoiceDiagnostic("session_token", "running", "Loading VYVA Brain Coach voice transport");
+          const launch = await loadBrainCoachVoiceLaunch(practiceProfile);
+          if (!isCurrentSession()) { await launch.provider.close().catch(() => {}); return; }
+          updateVoiceDiagnostic("session_token", "passed", "VYVA Brain Coach session ready");
+          const runner = new BrainCoachVoiceRunner(launch.provider, undefined, 20_000, () => {
+            if (!isCurrentSession()) return;
+            updateVoiceDiagnostic("elevenlabs_session", "passed", "VYVA Brain Coach connected");
+            setVoiceStatus("connected");
+            setIsConnecting(false);
+            setHasMicrophone(true);
+          }, (muted) => {
+            if (!isCurrentSession()) return;
+            setIsMicMuted(muted);
+            setIsUserSpeaking(!muted);
+          });
+          brainCoachRunnerRef.current = runner;
+          void runner.run(launch.programKey).then(() => {
+            if (!isCurrentSession()) return;
+            brainCoachRunnerRef.current = null;
+            releaseVoiceInstance(voiceInstanceIdRef.current);
+            setVoiceStatus("idle");
+            setIsConnecting(false);
+            setHasMicrophone(false);
+            setIsMicMuted(true);
+            setHasEnded(true);
+          }).catch((error) => {
+            if (!isCurrentSession()) return;
+            brainCoachRunnerRef.current = null;
+            const detail = error instanceof Error ? error.message : "Brain Coach voice is unavailable.";
+            setLastError(detail);
+            setLastErrorCode("VOICE_SESSION_START_FAILED");
+            markVoiceDiagnosticFailure("VOICE_SESSION_START_FAILED", detail);
+            releaseVoiceInstance(voiceInstanceIdRef.current);
+            setVoiceStatus("idle");
+            setIsConnecting(false);
+            setHasMicrophone(false);
+            setIsMicMuted(true);
+          });
+          return;
+        } catch (error) {
+          if (!isCurrentSession()) return;
+          const detail = error instanceof Error ? error.message : "Brain Coach voice is unavailable.";
+          setLastError(detail);
+          setLastErrorCode("VOICE_SESSION_START_FAILED");
+          markVoiceDiagnosticFailure("VOICE_SESSION_START_FAILED", detail);
+          releaseVoiceInstance(voiceInstanceIdRef.current);
+          setVoiceStatus("idle");
+          setIsConnecting(false);
+          setHasMicrophone(false);
+          setIsMicMuted(true);
+          return;
+        }
+      }
 
       if (!activeAgentId && !shouldResolveAgentOnServer) {
         const greeting = contextHint ?? "Listening...";
@@ -1986,7 +2077,6 @@ function useVyvaVoiceController() {
           },
           onConnect: () => {
             if (!isCurrentSession()) return;
-
             updateVoiceDiagnostic("elevenlabs_session", "passed", "Voice session connected");
             setVoiceStatus("connected");
             setIsConnecting(false);
@@ -2057,7 +2147,6 @@ function useVyvaVoiceController() {
           },
           onDisconnect: (details) => {
             if (!isCurrentSession()) return;
-
             const message = formatDisconnectDetails(details);
             conversationRef.current = null;
             releaseVoiceInstance(voiceInstanceIdRef.current);
@@ -2311,6 +2400,7 @@ function useVyvaVoiceController() {
   );
 
   const beginUserTurn = useCallback(async () => {
+    if (brainCoachRunnerRef.current) return routePracticeMute(false);
     if (statusRef.current !== "connected" || !conversationRef.current) return false;
     conversationRef.current.setMicMuted(false);
     setIsMicMuted(false);
@@ -2322,9 +2412,10 @@ function useVyvaVoiceController() {
       sessionId: getVoiceSessionId(),
     });
     return true;
-  }, []);
+  }, [routePracticeMute]);
 
   const endUserTurn = useCallback(() => {
+    if (brainCoachRunnerRef.current) return routePracticeMute(true);
     conversationRef.current?.setMicMuted(true);
     setIsMicMuted(true);
     setIsUserSpeaking(false);
@@ -2334,9 +2425,10 @@ function useVyvaVoiceController() {
       detail: "User turn ended",
       sessionId: getVoiceSessionId(),
     });
-  }, []);
+  }, [routePracticeMute]);
 
   const setMicrophoneMuted = useCallback((muted: boolean) => {
+    if (brainCoachRunnerRef.current) return routePracticeMute(muted);
     if (statusRef.current !== "connected" || !conversationRef.current) return false;
     conversationRef.current.setMicMuted(muted);
     setIsMicMuted(muted);
@@ -2348,7 +2440,7 @@ function useVyvaVoiceController() {
       sessionId: getVoiceSessionId(),
     });
     return true;
-  }, []);
+  }, [routePracticeMute]);
 
   const beginVoiceTransfer = useCallback(() => {
     transferPendingRef.current = true;
@@ -2385,6 +2477,10 @@ function useVyvaVoiceController() {
       sessionId: getVoiceSessionId(),
     });
   }, [setVoiceStatus, teardown]);
+
+  const stopPracticeForProfile = useCallback((profileId: string) => {
+    if (practiceOwner.current === profileId) stopVoice();
+  }, [stopVoice]);
 
   const sendText = useCallback(
     (text: string, options?: SendTextOptions) => {
@@ -2429,6 +2525,9 @@ function useVyvaVoiceController() {
   return {
     startVoice,
     stopVoice,
+    stopPracticeForProfile,
+    practiceProfileId: practiceOwner.current,
+    practiceManuallyMuted,
     sendText,
     sendUserMessage: sendText,
     sendContextUpdate,
