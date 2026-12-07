@@ -12105,10 +12105,10 @@ export default function MarketingAdminPage() {
                         </div>
                       </div>
                       <div
-                        className="overflow-hidden rounded-xl border border-[#eadfd5]"
+                        className="overflow-x-auto rounded-xl border border-[#eadfd5]"
                         data-testid="marketing-contacts-table"
                       >
-                        <table className="w-full table-fixed border-collapse text-left text-sm [&_td:nth-child(4)]:hidden [&_td:nth-child(6)]:hidden [&_td:nth-child(7)]:hidden [&_td:nth-child(8)]:hidden [&_td:nth-child(9)]:hidden [&_td:nth-child(10)]:hidden [&_td:nth-child(11)]:hidden [&_td:nth-child(12)]:hidden [&_td:nth-child(15)]:hidden [&_th:nth-child(4)]:hidden [&_th:nth-child(6)]:hidden [&_th:nth-child(7)]:hidden [&_th:nth-child(8)]:hidden [&_th:nth-child(9)]:hidden [&_th:nth-child(10)]:hidden [&_th:nth-child(11)]:hidden [&_th:nth-child(12)]:hidden [&_th:nth-child(15)]:hidden">
+                        <table className="min-w-[2200px] w-full border-collapse text-left text-sm [&_td:nth-child(12)]:hidden [&_th:nth-child(12)]:hidden">
                           <thead className="bg-[#fbf8f5] text-xs font-black uppercase tracking-[0.12em] text-[#7d6b65]">
                             <tr>
                               <th className="w-[20%] px-4 py-3">Contact</th>
@@ -12116,8 +12116,8 @@ export default function MarketingAdminPage() {
                               <th className="w-[14%] px-4 py-3">Phone</th>
                               <th className="px-4 py-3">WhatsApp</th>
                               <th className="w-[10%] px-4 py-3">Audience</th>
-                              <th className="px-4 py-3">Company</th>
-                              <th className="px-4 py-3">Role</th>
+                              <th className="px-4 py-3">Organisation</th>
+                              <th className="px-4 py-3">Title / role</th>
                               <th className="px-4 py-3">Lang</th>
                               <th className="px-4 py-3">Category</th>
                               <th className="px-4 py-3">Vertical</th>
@@ -12181,7 +12181,7 @@ export default function MarketingAdminPage() {
                                       {contact.whatsappNumber || "-"}
                                     </td>
                                     <td className="px-4 py-3 font-black">
-                                      {contact.audienceType.toUpperCase()}
+                                      {contact.audienceType === "unknown" ? "Unknown" : contact.audienceType.toUpperCase()}
                                     </td>
                                     <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
                                       {contact.companyName || "-"}
