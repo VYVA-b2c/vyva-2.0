@@ -45,4 +45,23 @@ describe("Brain Coach caregiver settings", () => {
       weeklyTargetDays: 4,
     });
   });
+
+  it("does not manufacture caregiver defaults when no caregiver row exists", () => {
+    const preferences = mergeCaregiverSettingsIntoPreferences(
+      {
+        sessionLengthMins: 15,
+        trainingTime: "afternoon",
+        preferredDomains: ["memory"],
+        weeklyTargetDays: 5,
+      },
+      undefined,
+    );
+
+    expect(preferences).toEqual({
+      sessionLengthMins: 15,
+      trainingTime: "afternoon",
+      preferredDomains: ["memory"],
+      weeklyTargetDays: 5,
+    });
+  });
 });

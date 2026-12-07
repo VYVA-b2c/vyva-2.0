@@ -22,6 +22,7 @@ export type BrainCoachPlanPreferences = {
   trainingTime?: string | null;
   variety?: string | null;
   pace?: string | null;
+  communicationStyle?: string | null;
   memoryDifficulties?: string | null;
   cognitiveDiagnosis?: string | null;
   hobbies?: string[];
@@ -44,6 +45,7 @@ export type BrainCoachPlanActivity = {
 };
 
 export type BrainCoachDailyPlan = {
+  availability: "ready" | "paused" | "blocked";
   planDate: string;
   generatedAt: string;
   estimatedDurationMinutes: number;
@@ -507,6 +509,7 @@ export function buildBrainCoachDailyPlan(input: {
   const today = dayKey(now);
   if (preferences.caregiverPaused) {
     return {
+      availability: "paused",
       planDate: today,
       generatedAt: now.toISOString(),
       estimatedDurationMinutes: 0,
@@ -532,9 +535,25 @@ export function buildBrainCoachDailyPlan(input: {
 
   const excluded = new Set(preferences.excludedActivityTypes ?? []);
   const candidates = ACTIVITY_CATALOG.filter((candidate) => !excluded.has(candidate.activityType));
-  const catalog = candidates.length > 0 ? candidates : ACTIVITY_CATALOG;
+  if (candidates.length === 0) {
+    return {
+      availability: "blocked",
+      planDate: today,
+      generatedAt: now.toISOString(),
+      estimatedDurationMinutes: 0,
+      recommendedDomains: [],
+      activities: [],
+      rationale: ["No Brain Coach activities remain after the current exclusions. Review the activity choices to continue."],
+      completion: {
+        completedCount: 0,
+        totalCount: 0,
+        allComplete: false,
+        completedActivityTypes: [],
+      },
+    };
+  }
 
-  const scored = catalog
+  const scored = candidates
     .map((candidate) => scoreCandidate(candidate, sessions, events, preferences, now))
     .sort((a, b) => b.score - a.score);
   const selected = selectActivities(scored, targetMinutes);
@@ -565,6 +584,7 @@ export function buildBrainCoachDailyPlan(input: {
   ];
 
   return {
+    availability: "ready",
     planDate: today,
     generatedAt: now.toISOString(),
     estimatedDurationMinutes,
@@ -603,6 +623,7 @@ export function extractBrainCoachPreferences(input: unknown): BrainCoachPlanPref
     trainingTime: typeof cognitive.training_time === "string" ? cognitive.training_time : null,
     variety: typeof cognitive.variety === "string" ? cognitive.variety : null,
     pace: typeof cognitive.pace === "string" ? cognitive.pace : null,
+    communicationStyle: typeof cognitive.communication_style === "string" ? cognitive.communication_style : null,
     memoryDifficulties: typeof cognitive.memory_difficulties === "string" ? cognitive.memory_difficulties : null,
     cognitiveDiagnosis: typeof cognitive.cognitive_diagnosis === "string" ? cognitive.cognitive_diagnosis : null,
     hobbies: Array.isArray(hobbiesSection.hobbies)

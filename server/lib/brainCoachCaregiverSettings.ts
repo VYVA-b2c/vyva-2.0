@@ -52,6 +52,10 @@ export function mergeCaregiverSettingsIntoPreferences(
   preferences: BrainCoachPlanPreferences,
   settings: BrainCoachCaregiverSettingsLike | null | undefined,
 ): BrainCoachPlanPreferences {
+  // A missing caregiver row means no caregiver override exists. Normalising
+  // `undefined` would manufacture the 7-minute/3-day defaults and overwrite
+  // the member's own onboarding choices.
+  if (!settings) return { ...preferences };
   const normalized = normalizeBrainCoachCaregiverSettings(settings);
   return {
     ...preferences,

@@ -20,6 +20,7 @@ import {
   mergeCaregiverSettingsIntoPreferences,
   normalizeBrainCoachCaregiverSettings,
 } from "../lib/brainCoachCaregiverSettings.js";
+import { b2cPreferencesToAssignmentIntent } from "../lib/brainCoachAssignmentAdapter.js";
 import { buildBrainCoachDailyPlan, extractBrainCoachPreferences } from "../lib/brainCoachPlan.js";
 import { buildBrainCoachPlanRows } from "../lib/brainCoachPlanLifecycle.js";
 import {
@@ -262,7 +263,12 @@ async function loadPlanInputs(profileId: string) {
       .orderBy(desc(cognitiveDailyPlanEvents.createdAt))
       .limit(200),
     db
-      .select({ dataSharingConsent: profiles.data_sharing_consent })
+      .select({
+        dataSharingConsent: profiles.data_sharing_consent,
+        language: profiles.language,
+        languagePreference: profiles.language_preference,
+        timezone: profiles.timezone,
+      })
       .from(profiles)
       .where(eq(profiles.id, profileId))
       .limit(1),
@@ -278,7 +284,7 @@ async function loadPlanInputs(profileId: string) {
     settings,
   );
 
-  return { sessions, events, settings, preferences };
+  return { sessions, events, settings, preferences, profile };
 }
 
 async function acceptedInvitationFor(userId: string, profileId: string) {
@@ -636,7 +642,7 @@ router.post("/:profileId/plan-preview", requireUser, async (req: Request, res: R
     });
     if (!access) return res.status(403).json({ error: "Brain Coach plan preview needs senior consent." });
 
-    const { sessions, events, preferences } = await loadPlanInputs(profileId);
+    const { sessions, events, preferences, profile } = await loadPlanInputs(profileId);
     const previewDate = new Date(Date.now() + DAY_MS);
     const plan = buildBrainCoachDailyPlan({
       sessions,
@@ -644,8 +650,13 @@ router.post("/:profileId/plan-preview", requireUser, async (req: Request, res: R
       preferences,
       now: previewDate,
     });
+    const assignmentDraft = b2cPreferencesToAssignmentIntent({
+      preferences,
+      language: profile?.languagePreference ?? profile?.language,
+      timezone: profile?.timezone,
+    });
 
-    return res.json({ persisted: false, plan, permissions: access.permissions });
+    return res.json({ persisted: false, plan, assignmentDraft, permissions: access.permissions });
   } catch (error) {
     console.error("[caregiver-brain-coach] plan preview failed:", error);
     return res.status(500).json({ error: "Brain Coach plan preview could not be built." });

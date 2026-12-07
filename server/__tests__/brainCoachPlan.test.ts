@@ -236,6 +236,21 @@ describe("Brain Coach daily plan", () => {
     expect(plan.activities.map((activity) => activity.activityType)).not.toContain("sequence_memory");
   });
 
+  it("blocks instead of silently restoring the catalogue when every activity is excluded", () => {
+    const plan = buildBrainCoachDailyPlan({
+      sessions: [],
+      preferences: {
+        sessionLengthMins: 10,
+        excludedActivityTypes: getBrainCoachActivityCatalog().map((activity) => activity.activityType),
+      },
+      now: NOW,
+    });
+
+    expect(plan.availability).toBe("blocked");
+    expect(plan.activities).toEqual([]);
+    expect(plan.rationale).toContain("No Brain Coach activities remain after the current exclusions. Review the activity choices to continue.");
+  });
+
   it("pauses recommended plans when caregiver-approved settings are paused", () => {
     const plan = buildBrainCoachDailyPlan({
       sessions: [],
