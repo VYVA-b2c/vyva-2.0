@@ -1,0 +1,187 @@
+import { apiFetch } from "@/lib/queryClient";
+import { StudioBrainCoachToolController } from "../studioTools";
+
+type RealtimeEvent = {
+  type?: string;
+  name?: string;
+  call_id?: string;
+  arguments?: string;
+  error?: { message?: string };
+};
+
+type OfferResponse = { sdp?:string };
+
+export class StudioBrainCoachVoiceRunner {
+  private peer: RTCPeerConnection | null = null;
+  private channel: RTCDataChannel | null = null;
+  private microphone: MediaStream | null = null;
+  private audio: HTMLAudioElement | null = null;
+  private controller: StudioBrainCoachToolController;
+  private connectedOnce = false;
+  private running = false;
+  private closed = false;
+  private closeAfterResponse = false;
+  private closeTimer: number | null = null;
+  private toolQueue: Promise<void> = Promise.resolve();
+  private resolveRun: (() => void) | null = null;
+  private rejectRun: ((error: Error) => void) | null = null;
+
+  constructor(
+    private readonly programKey: string,
+    onConnected: () => void = () => {},
+    controller?: StudioBrainCoachToolController,
+  ) {
+    this.onConnected = onConnected;
+    this.controller = controller ?? new StudioBrainCoachToolController(programKey);
+  }
+
+  private readonly onConnected: () => void;
+
+  private send(event: unknown) {
+    if (!this.channel || this.channel.readyState !== "open") throw new Error("brain_coach_voice_disconnected");
+    this.channel.send(JSON.stringify(event));
+  }
+
+  private parseArguments(value: string | undefined): Record<string, unknown> {
+    if (!value) return {};
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+    } catch { return {}; }
+  }
+
+  private queueTool(event: RealtimeEvent) {
+    this.toolQueue = this.toolQueue.then(async () => {
+      if (this.closed || !event.call_id || !event.name) return;
+      let output: Record<string, unknown>;
+      try {
+        output = await this.controller.invoke(event.name, this.parseArguments(event.arguments));
+      } catch {
+        output = { ok:false, error:"The Brain Coach session action was rejected. Ask the participant to try again." };
+      }
+      if (this.closed) return;
+      this.send({
+        type:"conversation.item.create",
+        item:{ type:"function_call_output", call_id:event.call_id, output:JSON.stringify(output) },
+      });
+      if (output.done === true || output.abandoned === true || event.name === "end_conversation") {
+        this.closeAfterResponse = true;
+      }
+      this.send({ type:"response.create" });
+    }).catch((error) => { void this.finish(true, false, error instanceof Error ? error : new Error("brain_coach_tool_failed")); });
+  }
+
+  private handleEvent = (message: MessageEvent<string>) => {
+    let event: RealtimeEvent;
+    try { event = JSON.parse(message.data) as RealtimeEvent; } catch { return; }
+    if (event.type === "response.function_call_arguments.done") {
+      this.queueTool(event);
+      return;
+    }
+    if (event.type === "output_audio_buffer.stopped" && this.closeAfterResponse) {
+      void this.finish(false);
+      return;
+    }
+    if (event.type === "response.done" && this.closeAfterResponse && this.closeTimer === null) {
+      this.closeTimer = window.setTimeout(() => { void this.finish(false); }, 12_000);
+      return;
+    }
+    if (event.type === "error") {
+      void this.finish(true, false, new Error(event.error?.message || "brain_coach_voice_provider_error"));
+    }
+  };
+
+  private async finish(abandon: boolean, keepalive = false, error?: Error) {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.closeTimer !== null) window.clearTimeout(this.closeTimer);
+    this.closeTimer = null;
+    if (abandon) await this.controller.stop(keepalive).catch(() => {});
+    this.microphone?.getTracks().forEach((track) => track.stop());
+    this.channel?.close();
+    this.peer?.close();
+    if (this.audio) this.audio.srcObject = null;
+    this.microphone = null;
+    this.channel = null;
+    this.peer = null;
+    this.audio = null;
+    this.running = false;
+    if (error) this.rejectRun?.(error); else this.resolveRun?.();
+    this.resolveRun = null;
+    this.rejectRun = null;
+  }
+
+  async run(programKey: string): Promise<void> {
+    if (this.running) throw new Error("brain_coach_voice_already_running");
+    if (programKey !== this.programKey) throw new Error("brain_coach_voice_program_changed");
+    this.running = true;
+    this.closed = false;
+    const completion = new Promise<void>((resolve, reject) => {
+      this.resolveRun = resolve;
+      this.rejectRun = reject;
+    });
+    try {
+      const peer = new RTCPeerConnection();
+      const channel = peer.createDataChannel("oai-events");
+      const microphone = await navigator.mediaDevices.getUserMedia({ audio:true });
+      microphone.getTracks().forEach((track) => peer.addTrack(track, microphone));
+      const audio = new Audio();
+      audio.autoplay = true;
+      peer.addEventListener("track", (event) => {
+        audio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+        void audio.play().catch(() => undefined);
+      });
+      channel.addEventListener("message", this.handleEvent);
+      peer.addEventListener("connectionstatechange", () => {
+        if (peer.connectionState === "connected") {
+          if (this.connectedOnce) void this.controller.stage("reconnected").catch(() => {});
+          this.connectedOnce = true;
+        } else if (peer.connectionState === "disconnected") {
+          void this.controller.stage("disconnected").catch(() => {});
+        } else if (peer.connectionState === "failed") {
+          void this.finish(true, false, new Error("brain_coach_voice_connect_failed"));
+        }
+      });
+      this.peer = peer;
+      this.channel = channel;
+      this.microphone = microphone;
+      this.audio = audio;
+
+      const opened = new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error("brain_coach_voice_connect_timeout")), 10_000);
+        channel.addEventListener("open", () => {
+          window.clearTimeout(timer);
+          this.onConnected();
+          this.send({
+            type:"response.create",
+            response:{ instructions:"Welcome the participant briefly and ask whether they want to start their Brain Coach voice practice. Do not start or read an activity until they explicitly agree." },
+          });
+          resolve();
+        }, { once:true });
+        channel.addEventListener("error", () => {
+          window.clearTimeout(timer);
+          reject(new Error("brain_coach_voice_connect_failed"));
+        }, { once:true });
+      });
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      const response = await apiFetch("/api/brain-coach/voice-offer", {
+        method:"POST",
+        headers:{ "content-type":"application/json" },
+        body:JSON.stringify({ sdp:offer.sdp }),
+        signal:AbortSignal.timeout(25_000),
+      });
+      const result = await response.json().catch(() => null) as OfferResponse | null;
+      if (!response.ok || !result?.sdp?.startsWith("v=0")) throw new Error("brain_coach_voice_connect_failed");
+      await peer.setRemoteDescription({ type:"answer", sdp:result.sdp });
+      await opened;
+    } catch (error) {
+      await this.finish(true, false, error instanceof Error ? error : new Error("brain_coach_voice_connect_failed"));
+    }
+    return completion;
+  }
+
+  async stop(keepalive = false): Promise<void> {
+    await this.finish(true, keepalive);
+  }
+}

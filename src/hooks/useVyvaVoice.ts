@@ -1,5 +1,4 @@
-import { BrainCoachVoiceRunner } from "@/voice/brainCoach/runner";
-import { loadBrainCoachVoiceLaunch } from "@/voice/brainCoach/adapters/openaiRealtime";
+import { loadBrainCoachVoiceLaunch, type BrainCoachVoiceRunnerHandle } from "@/voice/brainCoach/launch";
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Conversation } from "@elevenlabs/client";
 import type { Conversation as ElevenConversation, DisconnectionDetails, PartialOptions } from "@elevenlabs/client";
@@ -1193,7 +1192,7 @@ function useVyvaVoiceController() {
     setIsSpeaking(false);
   }, []);
 
-  const brainCoachRunnerRef = useRef<BrainCoachVoiceRunner | null>(null);
+  const brainCoachRunnerRef = useRef<BrainCoachVoiceRunnerHandle | null>(null);
   const teardown = useCallback(() => {
     const runner = brainCoachRunnerRef.current;
     brainCoachRunnerRef.current = null;
@@ -1733,10 +1732,7 @@ function useVyvaVoiceController() {
       if (isBrainCoachPractice) {
         try {
           updateVoiceDiagnostic("session_token", "running", "Loading VYVA Brain Coach voice transport");
-          const launch = await loadBrainCoachVoiceLaunch();
-          if (!isCurrentSession()) { await launch.provider.close().catch(() => {}); return; }
-          updateVoiceDiagnostic("session_token", "passed", "VYVA Brain Coach session ready");
-          const runner = new BrainCoachVoiceRunner(launch.provider, undefined, 20_000, () => {
+          const launch = await loadBrainCoachVoiceLaunch(() => {
             if (!isCurrentSession()) return;
             updateVoiceDiagnostic("elevenlabs_session", "passed", "VYVA Brain Coach connected");
             setVoiceStatus("connected");
@@ -1744,6 +1740,9 @@ function useVyvaVoiceController() {
             setHasMicrophone(true);
             setIsMicMuted(false);
           });
+          if (!isCurrentSession()) { await launch.runner.stop().catch(() => {}); return; }
+          updateVoiceDiagnostic("session_token", "passed", "VYVA Studio Brain Coach session ready");
+          const runner = launch.runner;
           brainCoachRunnerRef.current = runner;
           void runner.run(launch.programKey).then(() => {
             if (!isCurrentSession()) return;

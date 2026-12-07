@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import type { BrainCoachVoiceStep } from "@/lib/brainCoachVoiceSession";
+import { StudioBrainCoachToolController } from "./studioTools";
+
+const first: BrainCoachVoiceStep = {
+  step_index:0,
+  content:{
+    language:"en-GB",
+    payload:{ prompt:"Say these digits back in reverse order. nine, six, eight.", answer_kind:"digits", questions:[] },
+  },
+};
+const second: BrainCoachVoiceStep = {
+  step_index:1,
+  content:{
+    language:"en-GB",
+    payload:{ prompt:"A short story.", answer_kind:"questions", questions:[{id:"who",question:"Who was in the story?"}] },
+  },
+};
+
+class FakeSession {
+  starts:string[]=[];
+  submissions:{index:number;params:Record<string,unknown>}[]=[];
+  stages:string[]=[];
+  abandoned=0;
+  async start(program:string){this.starts.push(program);return {done:false,step:first};}
+  async submit(index:number,params:Record<string,unknown>){this.submissions.push({index,params});return {done:false,step:second};}
+  async stage(type:string){this.stages.push(type);}
+  async abandon(){this.abandoned+=1;}
+}
+
+describe("VYVA Studio Brain Coach client tools",()=>{
+  it("starts only the authorised programme and returns the exact server step",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    expect(await tools.invoke("start_brain_coach_session",{program_key:"other"})).toMatchObject({ok:false});
+    const result=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    expect(session.starts).toEqual(["pilot-program"]);
+    expect(result).toMatchObject({ok:true,state:"in_progress",step:first});
+  });
+
+  it("submits one raw answer shape without transcript, audio or points",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    expect(await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869",transcript:"nine six eight"})).toMatchObject({ok:false});
+    expect(await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869",answers:{who:"Elsie"}})).toMatchObject({ok:false});
+    const result=await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
+    expect(session.submissions).toEqual([{index:0,params:{answer:"869"}}]);
+    expect(result).toMatchObject({ok:true,step:second});
+    expect(JSON.stringify(result)).not.toMatch(/transcript|audio|points|score/i);
+  });
+
+  it("reports failed transcription and abandons explicitly",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    const failure=await tools.invoke("report_brain_coach_transcription_failed",{});
+    expect(session.stages).toEqual(["transcription_failed"]);
+    expect(failure.guidance).toContain("repeat");
+    expect(await tools.invoke("abandon_brain_coach_session",{})).toMatchObject({abandoned:true,state:"abandoned"});
+    expect(session.abandoned).toBe(1);
+  });
+
+  it("never fabricates a live result",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    const result=await tools.invoke("get_my_result",{});
+    expect(result).toMatchObject({ok:true,state:"not_started"});
+    expect(JSON.stringify(result)).not.toMatch(/"score"|"points"|"accuracy"/i);
+  });
+});

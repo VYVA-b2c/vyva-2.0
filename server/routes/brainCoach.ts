@@ -1,6 +1,5 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
@@ -33,8 +32,6 @@ const voiceSessions = new VoiceSessions(pool);
 const profileIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
 
-const VOICE_TRANSPORT_INSTRUCTIONS = "Read only the exact text supplied by VYVA. Do not add, judge, score, praise, correct, or choose questions.";
-
 const assignmentPreviewSchema = z.object({ intent: brainCoachAssignmentIntentSchema }).strict();
 const assignmentActivationSchema = z.object({
   intent: brainCoachAssignmentIntentSchema,
@@ -47,7 +44,7 @@ export function resolveBrainCoachVoiceLaunch(userId: string, env: NodeJS.Process
   const programKey = env.BRAIN_COACH_VOICE_PROGRAM_KEY?.trim();
   if (!programKey || !/^[a-zA-Z0-9_-]{1,100}$/.test(programKey)) throw new VoiceSessionError(503, "Brain Coach voice program is not configured");
   const provider = env.BRAIN_COACH_VOICE_PROVIDER?.trim().toLowerCase() || "stub";
-  if (provider !== "openai" && provider !== "stub") throw new VoiceSessionError(503, "Brain Coach voice provider is invalid");
+  if (provider !== "studio" && provider !== "stub") throw new VoiceSessionError(503, "Brain Coach voice provider is invalid");
   return { provider, programKey } as const;
 }
 
@@ -60,47 +57,65 @@ function assignmentUsesVoice(intent: { modePolicy: string }) {
   return intent.modePolicy === "voice" || intent.modePolicy === "either";
 }
 
+async function resolvedVoiceProgram(userId: string) {
+  const launch = resolveBrainCoachVoiceLaunch(userId);
+  const assignments = await listBrainCoachAssignmentVersions(pool, userId);
+  const currentAssignment = assignments.find((entry) => entry.state === "active" || entry.state === "paused");
+  if (currentAssignment?.state === "paused") throw new VoiceSessionError(409, "Brain Coach practice is paused");
+  if (currentAssignment && !currentAssignment.programs.voice) {
+    throw new VoiceSessionError(409, "Voice is not enabled in the current Brain Coach plan");
+  }
+  return { provider: launch.provider, programKey: currentAssignment?.programs.voice ?? launch.programKey };
+}
+
 router.post("/voice-token", async (req: Request, res: Response) => {
   try {
     const userId = profileIdOf(req);
-    const launch = resolveBrainCoachVoiceLaunch(userId);
-    const assignments = await listBrainCoachAssignmentVersions(pool, userId);
-    const currentAssignment = assignments.find((entry) => entry.state === "active" || entry.state === "paused");
-    if (currentAssignment?.state === "paused") throw new VoiceSessionError(409, "Brain Coach practice is paused");
-    if (currentAssignment && !currentAssignment.programs.voice) {
-      throw new VoiceSessionError(409, "Voice is not enabled in the current Brain Coach plan");
-    }
-    const programKey = currentAssignment?.programs.voice ?? launch.programKey;
+    const launch = await resolvedVoiceProgram(userId);
     res.setHeader("cache-control", "no-store");
-    if (launch.provider === "stub") return res.json({ provider: "stub", program_key: programKey });
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (!apiKey) throw new VoiceSessionError(503, "Brain Coach voice transport is not configured");
-    const upstream = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+    return res.json({ provider: launch.provider, program_key: launch.programKey });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.post("/voice-offer", async (req: Request, res: Response) => {
+  try {
+    const launch = await resolvedVoiceProgram(profileIdOf(req));
+    if (launch.provider !== "studio") throw new VoiceSessionError(409, "Studio Brain Coach voice is not enabled");
+    if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") {
+      throw new VoiceSessionError(403, "Studio Brain Coach is restricted to Development preview");
+    }
+    const sdp = typeof req.body?.sdp === "string" ? req.body.sdp : "";
+    if (!sdp.startsWith("v=0") || sdp.length > 30_000) throw new VoiceSessionError(400, "Invalid voice offer");
+    const endpointValue = process.env.VYVA_STUDIO_PRODUCT_COACH_URL?.trim();
+    const token = process.env.VYVA_STUDIO_B2C_TOKEN?.trim();
+    if (!endpointValue || !token || token.length < 32) throw new VoiceSessionError(503, "Studio Brain Coach is not configured");
+    let endpoint: URL;
+    try { endpoint = new URL(endpointValue); } catch { throw new VoiceSessionError(503, "Studio Brain Coach endpoint is invalid"); }
+    if (endpoint.protocol !== "https:") throw new VoiceSessionError(503, "Studio Brain Coach endpoint must use HTTPS");
+    const upstream = await fetch(endpoint, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${apiKey}`,
+        authorization: `Bearer ${token}`,
         "content-type": "application/json",
-        "OpenAI-Safety-Identifier": createHash("sha256").update(userId).digest("hex"),
+        "x-vyva-product": "b2c",
       },
-      body: JSON.stringify({
-        session: {
-          type: "realtime",
-          model: process.env.BRAIN_COACH_REALTIME_MODEL?.trim() || "gpt-realtime-2.1-mini",
-          instructions: VOICE_TRANSPORT_INSTRUCTIONS,
-          audio: {
-            input: {
-              transcription: { model: "gpt-4o-mini-transcribe" },
-              turn_detection: { type: "server_vad", create_response: false, interrupt_response: false },
-            },
-            output: { voice: process.env.BRAIN_COACH_REALTIME_VOICE?.trim() || "marin" },
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ intent: "voice", sdp, program_key: launch.programKey }),
+      signal: AbortSignal.timeout(22_000),
     });
-    const data = await upstream.json() as { value?:string; expires_at?:number };
-    if (!upstream.ok || !data.value) throw new VoiceSessionError(502, "Brain Coach voice transport is unavailable");
-    return res.json({ provider: "openai", program_key: programKey, value: data.value, expires_at: data.expires_at });
+    const data = await upstream.json().catch(() => null) as { sdp?:unknown; agent?:unknown; version?:unknown; model?:unknown; voice?:unknown } | null;
+    if (!upstream.ok || typeof data?.sdp !== "string" || !data.sdp.startsWith("v=0")) {
+      throw new VoiceSessionError(502, "Studio Brain Coach voice is unavailable");
+    }
+    res.setHeader("cache-control", "no-store");
+    return res.json({
+      sdp: data.sdp,
+      agent: typeof data.agent === "string" ? data.agent : "vyva-brain-coach",
+      version: typeof data.version === "number" ? data.version : null,
+      model: typeof data.model === "string" ? data.model : null,
+      voice: typeof data.voice === "string" ? data.voice : null,
+    });
   } catch (error) {
     return fail(res, error);
   }
