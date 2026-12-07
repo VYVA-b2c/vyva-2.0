@@ -83,6 +83,7 @@ describe("Brain Coach voice context", () => {
       sessions: [],
       now: NOW,
       plan: {
+        availability: "ready",
         planId: "00000000-0000-4000-8000-000000000001",
         status: "active",
         planDate: "2026-05-31",
@@ -120,6 +121,7 @@ describe("Brain Coach voice context", () => {
       sessions: [session({ activityType: "sequence_memory", domain: "attention", playedAt: "2026-05-31T09:00:00.000Z" })],
       now: NOW,
       plan: {
+        availability: "ready",
         planId: "00000000-0000-4000-8000-000000000001",
         status: "completed",
         planDate: "2026-05-31",

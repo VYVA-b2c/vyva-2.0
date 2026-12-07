@@ -132,6 +132,10 @@ function contextNumber(value: unknown): number | null {
   return Number.isFinite(numeric) ? numeric : null;
 }
 
+function planAvailability(value: unknown): BrainCoachDailyPlan["availability"] {
+  return value === "paused" || value === "blocked" ? value : "ready";
+}
+
 export function buildBrainCoachPlanRows(input: {
   userId: string;
   generatedPlan: BrainCoachDailyPlan;
@@ -146,6 +150,7 @@ export function buildBrainCoachPlanRows(input: {
     rationale: input.generatedPlan.rationale,
     generatedContext: {
       generatedAt: input.generatedPlan.generatedAt,
+      availability: input.generatedPlan.availability,
       source: "daily_plan_endpoint",
       ...input.sourceContext,
     },
@@ -180,6 +185,7 @@ export function buildPersistedBrainCoachPlan(
 
   return {
     planId: plan.id,
+    availability: planAvailability(generatedContext.availability),
     planDate: plan.planDate,
     generatedAt: iso(plan.createdAt) ?? new Date(0).toISOString(),
     status: planStatus(plan.status),

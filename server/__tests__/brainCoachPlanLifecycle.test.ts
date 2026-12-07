@@ -74,6 +74,7 @@ describe("Brain Coach plan lifecycle", () => {
       planDate: "2026-05-31",
       status: "active",
       generationVersion: "brain_coach_plan_v2",
+      generatedContext: { availability: "ready" },
     });
     expect(rows.items.map((item) => item.status)).toEqual(["recommended", "recommended"]);
     expect(rows.items.map((item) => item.activityType)).toEqual(["sequence_memory", "memory_match"]);
@@ -91,6 +92,7 @@ describe("Brain Coach plan lifecycle", () => {
     ]);
 
     expect(plan.planId).toBe("00000000-0000-4000-8000-000000000001");
+    expect(plan.availability).toBe("ready");
     expect(plan.preferences).toEqual({ trainingTime: "after breakfast", sessionLengthMins: 8 });
     expect(plan.activities.map((activity) => activity.title)).toEqual(["Rhythm Tap", "Memory Match"]);
     expect(plan.completion).toMatchObject({ completedCount: 0, totalCount: 2, allComplete: false });
