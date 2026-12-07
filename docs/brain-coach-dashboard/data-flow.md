@@ -1,0 +1,74 @@
+# Brain Coach voice dashboard: data flow
+
+```
+runner / rehearsal functions / voice client
+   writes bc_sessions, bc_session_steps, bc_step_details
+        │  (DB triggers, migration 0125, cover every writer)
+        ▼
+bc_session_events  ← unique event_key (dedupe) ← POST member event route (whitelisted stages only)
+        │
+        ▼
+server/lib/brainCoach/dashboard/{repository,service}.ts   (aggregation on the server, scope-filtered)
+        │
+        ▼
+/api/admin/brain-coach-dashboard/{live,overview,inventory,sessions/:id,snapshots}   (authMiddleware + requireAdminUser)
+        │
+        ▼
+useLiveFeed (poll 10 s, backoff, stops after 8 failures, pauses when tab hidden)  →  /admin/brain-coach
+```
+
+- **No realtime channel exists.** RLS has zero policies by design, so clients cannot subscribe to tables. Each poll returns a full server-computed state, so reconnect reconciliation is the next successful response. Older responses (by `generatedAt`) are ignored.
+- **Corrections:** `bc_resolve_step_detail` is idempotent via `resolution_id`. A resolved response updates the attempt, charts and totals exactly once.
+- **Privacy:** answer keys, raw audio and transcripts never leave the server. Session labels are pseudonymous (`S-XXXX`, HMAC with a server secret).
+- **Sharing:**
+  - *Copy live view link* only copies the filter URL. The recipient sees data under their own permissions.
+  - *Share snapshot* stores an aggregate-only payload (14 days default, 30 max, revocable, signed-in only). A query string on a snapshot GET returns 400.
+  - External sharing is not enabled.
+
+
+## Member voice practice session API
+
+Voice practice is an opt-in tool-driven branch of the existing session API;
+screen programs continue using the screen runner. Start with
+POST /api/brain-coach/sessions and mode voice, program_key (an active
+voice-only enrolled program), device_type (ios/android/web/phone/other),
+and a stable client_result_id. Only explicit voice activity slots are supported.
+A released question must be linked from an active bc_content_items row via
+payload.editorial_item_id, with matching activity, level, version and language;
+its bc_activities row must also be active and voice-capable. The editorial
+prototype bank itself has no is_active flag. No inactive prototypes are served.
+
+For the returned step, POST /sessions/:id/steps/:index with a body holding only
+the member's raw response in `raw_response`: a digit string, a short phrase, an
+integer count, or null to skip. For story questions the response is an object
+keyed by the role ids the step returned, each holding a short reply or null.
+POST the same raw_response to /sessions/:id/steps/:index/details. The first
+request stages only server-derived detail outcomes; the second rechecks them,
+writes details atomically, refreshes the score and returns next_step. Neither
+raw answers nor transcripts/audio are stored in session raw_response. The
+database's existing editorial scorer is authoritative. Unknown results become
+pending_review; null answers are skipped. The step/details retry is first
+committed outcome wins. No client points, max_points, or status accepted.
+The returned prompt/question ids are the only editorial content shown;
+answer keys are never returned.
+
+Send the five member stages to /sessions/:id/events, using a distinct
+8–64-character URL-safe client_event_id for each event and the same payload
+for retries. Session row locking and the unique event key prevent duplicate
+writes, including replay after completion. Finish /complete after all details
+are recorded, or /abandon on stop, page exit, five minutes of inactivity, or
+60 seconds disconnected (unload delivery is best effort).
+
+Brain Coach no longer depends on provider-console client tools. VYVA's own
+`src/voice/brainCoach/runner.ts` controls the sequence: it starts the session,
+speaks only server-returned lines, listens for one bounded answer, shapes that
+answer into the activity's raw contract, submits step then details, and repeats
+until complete. An unclear answer is requested once more; a second failure emits
+`transcription_failed` and submits null. Connection changes emit disconnected
+and reconnected, while stop/page exit abandons the session. The provider adapter
+is transport only and cannot choose questions or score answers. The existing
+legacy Number Memory bridge and all other voice agents are unchanged. The new
+path requires released questions and an active voice enrollment; no editorial
+prototypes or programs are activated by this change.
+
+Development proof: run `npx tsx scripts/bc-smoke-voice-dashboard.ts` with NODE_ENV=development and the existing DEV_DATABASE_URL secret. The script refuses any project other than the documented Development reference, starts actual Express routes on localhost, and uses a rolled-back synthetic release and caregiver membership. It checks server scoring, duplicate delivery, terminal routes, and the caregiver voice-practice GET. The branch-specific workflow runs this proof after the fake-pool tests.

@@ -300,6 +300,9 @@ const AdminModulesPage = lazy(() => import("./pages/admin/AdminModulesPage"));
 const ProxyPendingPage = lazy(() => import("./pages/admin/ProxyPendingPage"));
 const LifecycleAdminPage = lazy(() => import("./pages/admin/LifecycleAdminPage"));
 const AdminActivityPage = lazy(() => import("./pages/admin/AdminActivityPage"));
+const CaregiverVoicePracticePage = lazy(() => import("./pages/CaregiverVoicePracticePage"));
+const BrainCoachDashboardPage = lazy(() => import("./pages/admin/BrainCoachDashboardPage"));
+const BrainCoachSnapshotPage = lazy(() => import("./pages/admin/BrainCoachSnapshotPage"));
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
 const PhoneOnboardingPage = lazy(() => import("./pages/admin/PhoneOnboardingPage"));
 const HomeCardsAdminPage = lazy(() => import("./pages/admin/HomeCardsAdminPage"));
@@ -1417,6 +1420,8 @@ const App = () => (
                 <Route path="/admin/proxy-pending" element={<AdminRoute><ProxyPendingPage /></AdminRoute>} />
                 <Route path="/admin/lifecycle" element={<AdminRoute><LifecycleAdminPage /></AdminRoute>} />
                 <Route path="/admin/activity" element={<AdminRoute><AdminActivityPage /></AdminRoute>} />
+                <Route path="/admin/brain-coach" element={<AdminRoute><BrainCoachDashboardPage /></AdminRoute>} />
+                <Route path="/admin/brain-coach/snapshots/:id" element={<AdminRoute><BrainCoachSnapshotPage /></AdminRoute>} />
                 <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
                 <Route path="/admin/phone-onboarding" element={<AdminRoute><PhoneOnboardingPage /></AdminRoute>} />
                 <Route path="/admin/home-cards" element={<AdminRoute><HomeCardsAdminPage /></AdminRoute>} />
@@ -1488,6 +1493,7 @@ const App = () => (
                   <Route path="/companions" element={<AppShell><CompanionsScreen /></AppShell>} />
                   <Route path="/caregiver" element={<ServiceGateRoute service="caregiverDashboard"><CaregiverDashboardPage /></ServiceGateRoute>} />
                   <Route path="/caregiver-dashboard" element={<ServiceGateRoute service="caregiverDashboard"><CaregiverDashboardPage /></ServiceGateRoute>} />
+                  <Route path="/caregiver/brain-coach/:profileId" element={<ServiceGateRoute service="caregiverDashboard"><CaregiverVoicePracticePage /></ServiceGateRoute>} />
                   <Route path="/social-rooms" element={<AppShell><SocialHub /></AppShell>} />
                   <Route path="/social-rooms/morning-movement/exercises/:exerciseId" element={<AppShell><MovementExerciseGuideScreen /></AppShell>} />
                   <Route path="/social-rooms/morning-movement" element={<AppShell><MovementLibraryScreen /></AppShell>} />

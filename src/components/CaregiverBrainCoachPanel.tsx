@@ -14,6 +14,7 @@ import {
   Send,
   Target,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { apiFetch } from "@/lib/queryClient";
 import { useTranslation } from "react-i18next";
 
@@ -277,6 +278,7 @@ function pluralize(count: number, singular: string, plural = `${singular}s`) {
 
 export function CaregiverBrainCoachPanel() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<BrainCoachSettings>(DEFAULT_SETTINGS);
 
@@ -401,6 +403,14 @@ export function CaregiverBrainCoachPanel() {
         </div>
         <Brain className="h-6 w-6 text-[#2F6F5E]" />
       </div>
+      <button
+        type="button"
+        onClick={() => navigate("/caregiver/brain-coach/me")}
+        className="mt-3 rounded-full border border-[#2F6F5E] px-4 py-2 font-body text-[14px] font-bold text-[#2F6F5E] hover:bg-[#F0F7F4]"
+        data-testid="caregiver-brain-coach-voice-practice-link"
+      >
+        {t("voicePractice.link", "See practice day by day")}
+      </button>
 
       {summary?.performance && (summary.performance.areas.length > 0 || summary.performance.relaxationMinutes > 0) ? (
         <div className="mt-4 rounded-[12px] bg-[#F8FAF8] p-3" data-testid="caregiver-brain-coach-performance">

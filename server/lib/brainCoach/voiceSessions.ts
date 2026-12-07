@@ -1,0 +1,237 @@
+import type { Pool, PoolClient, QueryResultRow } from "pg";
+import { DEVICE_TYPES } from "./dashboard/events.js";
+import { Leveller } from "./core/leveller.js";
+import { PostgresBrainCoachStorage } from "./storage/postgresStorage.js";
+import type { Area } from "./core/types.js";
+
+type Row = QueryResultRow;
+type Answer = string | number | null;
+type Detail = { detail_key: string; status: "confirmed" | "pending_review" | "skipped"; points: number; max_points: number };
+export class VoiceSessionError extends Error {
+  constructor(public readonly status: number, message: string) { super(message); }
+}
+const conflict = (message: string): never => { throw new VoiceSessionError(409, message); };
+const invalid = (message: string): never => { throw new VoiceSessionError(400, message); };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const deviceTypes: readonly string[] = [...DEVICE_TYPES, "other"];
+const markets: Record<string, string> = { en: "en-GB", english: "en-GB", es: "es-ES", spanish: "es-ES", de: "de-DE", german: "de-DE", fr: "fr-FR", french: "fr-FR", pt: "pt-PT", portuguese: "pt-PT" };
+
+function market(...languages: unknown[]): string {
+  for (const language of languages) {
+    if (typeof language !== "string") continue;
+    const value = language.trim().toLowerCase();
+    const code = markets[value] ?? markets[value.split("-")[0]!];
+    if (code) return code;
+  }
+  return conflict("No supported voice-practice language for this member");
+}
+
+export function voiceStartInput(body: unknown) {
+  if (!object(body)) return invalid("Invalid session request");
+  const { program_key, client_result_id, device_type } = body;
+  if (typeof program_key !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(program_key)) return invalid("program_key is invalid");
+  if (typeof client_result_id !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(client_result_id)) return invalid("client_result_id is invalid");
+  if (typeof device_type !== "string" || !deviceTypes.includes(device_type)) return invalid("device_type is invalid");
+  return { programKey: program_key, clientResultId: client_result_id, deviceType: device_type };
+}
+
+function answerValue(value: unknown): Answer {
+  if (value === null) return null;
+  if (typeof value === "number" && Number.isSafeInteger(value) && Math.abs(value) <= 1_000_000) return value;
+  // A bounded answer token/phrase, not a conversational transcript.
+  // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
+  if (typeof value === "string" && value.trim().length > 0 && value.length <= 80 && !/[\r\n\u0000-\u001f]/.test(value) && value.trim().split(/\s+/).length <= 12) return value.trim();
+  return invalid("Expected a short raw answer or null");
+}
+
+export function parseVoiceAnswer(body: unknown, question: Row): { answer: Answer } | { answers: Record<string, Answer> } {
+  if (!object(body) || Object.keys(body).length !== 1 || !object(body.raw_response)) return invalid("Send only raw_response");
+  const raw = body.raw_response;
+  if (Object.keys(raw).length !== 1) return invalid("Send raw answers only");
+  if (question.scorer_key === "role_responses") {
+    if (!object(raw.answers)) return invalid("Expected answers keyed by the served question ids");
+    const keys: string[] = (question.questions ?? []).map((q: Row) => String(q.id));
+    if (!keys.length || keys.length !== Object.keys(raw.answers).length || keys.some(k => !Object.hasOwn(raw.answers as object, k))) return invalid("Answer each served question once, using null to skip");
+    if (keys.length>20 || keys.some(k=>!(/^[a-zA-Z0-9_-]{1,60}$/).test(k))) return conflict("Released question has invalid role ids");
+    return { answers: Object.fromEntries(keys.map(k => [k, answerValue((raw.answers as Record<string, unknown>)[k])])) };
+  }
+  if (!Object.hasOwn(raw, "answer")) return invalid("Expected answer");
+  const answer = answerValue(raw.answer);
+  if (answer !== null && question.scorer_key === "ordered_tokens" && (typeof answer !== "string" || !/^[0-9]{1,40}$/.test(answer))) return invalid("Expected digits, without spaces");
+  if (answer !== null && question.scorer_key === "spoken_count" && (typeof answer !== "number" || answer < 0)) return invalid("Expected a non-negative integer count");
+  return { answer };
+}
+
+// Editorial questions are never read independently of the release gate.
+// No answer key, expected answer, or scorer parameters are serialized.
+export const ACTIVE_VOICE_QUESTION_SQL =
+  "select c.id, c.activity_key, c.content_version, c.level, a.area, i.id as editorial_id, i.prompt, i.scorer_key, i.max_points, " +
+  "case when i.scorer_key='role_responses' then (select jsonb_agg(jsonb_build_object('id',d->>'id','question',d->>'question') order by ord) from jsonb_array_elements(i.answer_key->'details') with ordinality as x(d,ord)) else '[]'::jsonb end as questions " +
+  "from public.bc_content_items c join public.bc_activities a on a.key=c.activity_key " +
+  "join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id' and i.activity_key=c.activity_key and i.version=c.content_version and i.engine_level=c.level " +
+  "where c.is_active = true and a.is_active = true and a.voice_capable = true and a.needs_screen = false " +
+  "and i.delivery_mode='voice' and i.locale=$1 and c.language in ($1,split_part($1,'-',1)) " +
+  "and ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase') and i.max_points=1) or (i.scorer_key='role_responses' and i.scorer_version=3)) ";
+
+const voiceLines: Record<string, { greeting:string; retry:string; transition:string; closing:string }> = {
+  en: { greeting:"Let's begin this short Brain Coach practice.", retry:"Please say your answer once more.", transition:"Here is the next one.", closing:"This practice is complete." },
+  es: { greeting:"Empecemos esta práctica breve de Brain Coach.", retry:"Di tu respuesta una vez más, por favor.", transition:"Aquí viene la siguiente.", closing:"Esta práctica ha terminado." },
+  de: { greeting:"Beginnen wir mit dieser kurzen Brain-Coach-Übung.", retry:"Bitte sage deine Antwort noch einmal.", transition:"Hier kommt die nächste Aufgabe.", closing:"Diese Übung ist beendet." },
+  fr: { greeting:"Commençons cette courte séance Brain Coach.", retry:"Veuillez redire votre réponse.", transition:"Voici la suivante.", closing:"Cette séance est terminée." },
+  pt: { greeting:"Vamos começar esta prática breve do Brain Coach.", retry:"Diga a sua resposta mais uma vez, por favor.", transition:"Aqui está a próxima.", closing:"Esta prática terminou." },
+};
+
+function publicStep(q: Row, index: number, language: string) {
+  const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
+  return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
+    params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
+      prompt: q.prompt, answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : "short_answer",
+      questions: q.questions ?? [],
+      voice_lines: script,
+    } } };
+}
+function publicSession(s: Row) {
+  return { id: s.id, program_key: s.metadata.program_key, mode: "voice", language: s.language, device_type: s.device_type, client_result_id: s.client_result_id,
+    started_at: new Date(s.started_at).toISOString(), completed_at: s.completed_at ? new Date(s.completed_at).toISOString() : null, abandoned: s.abandoned };
+}
+const planIds = (s: Row): string[] => s.metadata.voice_content_ids;
+const isClosed = (s: Row) => !!s.completed_at || s.abandoned;
+
+export class VoiceSessions {
+  constructor(private readonly pool: Pool) {}
+
+  private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try { await client.query("begin"); const result = await work(client); await client.query("commit"); return result; }
+    catch (error) { await client.query("rollback"); throw error; }
+    finally { client.release(); }
+  }
+  private async owned(c: PoolClient, profileId: string, id: string): Promise<Row> {
+    if (!uuid.test(id)) throw new VoiceSessionError(404, "Session not found");
+    const s = (await c.query("select * from public.bc_sessions where id=$1 and profile_id=$2 and mode='voice' and metadata->>'voice_api'='v1' for update", [id, profileId])).rows[0];
+    if (!s) throw new VoiceSessionError(404, "Session not found");
+    return s;
+  }
+  private async question(c: PoolClient, language: string, id: string): Promise<Row> {
+    const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL + "and c.id=$2 for share of c,a,i", [language, id])).rows[0];
+    if (!q) return conflict("No active released question for this step");
+    return q;
+  }
+  private async current(c: PoolClient, s: Row) {
+    if (isClosed(s)) return null;
+    const steps = (await c.query("select * from public.bc_session_steps where session_id=$1 order by step_index", [s.id])).rows;
+    const pending = steps.find(row => !row.completed);
+    const index = pending?.step_index ?? steps.length;
+    const id = planIds(s)[index];
+    if (!id) return null;
+    const q = await this.question(c, s.language, id);
+    if (!pending) {
+      await c.query("insert into public.bc_session_steps (session_id,step_index,activity_key,area,level,content_item_id,content_version) values ($1,$2,$3,$4,$5,$6,$7)", [s.id,index,q.activity_key,q.area,q.level,q.id,q.content_version]);
+    } else if (pending.content_item_id !== q.id || pending.content_version !== q.content_version) return conflict("Served question changed");
+    return publicStep(q, index, s.language);
+  }
+
+  async start(profileId: string, body: unknown) {
+    const input = voiceStartInput(body);
+    return this.transaction(async c => {
+      // Serialize starts for this profile, including a retry after a lost response.
+      const profile = (await c.query("select id,language,language_preference from public.profiles where id=$1 for update", [profileId])).rows[0];
+      if (!profile) throw new VoiceSessionError(404, "Member not found");
+      const prior = (await c.query("select * from public.bc_sessions where profile_id=$1 and client_result_id=$2 for update", [profileId,input.clientResultId])).rows[0];
+      if (prior) {
+        if (prior.mode !== "voice" || prior.metadata?.voice_api !== "v1" || prior.metadata.program_key !== input.programKey || prior.device_type !== input.deviceType) return conflict("client_result_id already bound to another session");
+        return { session: publicSession(prior), step: await this.current(c,prior) };
+      }
+      const enrollment = (await c.query("select mp.id,p.slots from public.bc_member_programs mp join public.bc_programs p on p.key=mp.program_key where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active' and p.is_active = true and p.needs_screen=false for share of mp,p", [profileId,input.programKey])).rows[0];
+      if (!enrollment || !Array.isArray(enrollment.slots) || !enrollment.slots.length || enrollment.slots.length > 50) return conflict("No active voice program");
+      const locale = market(profile.language_preference,profile.language);
+      const ids: string[] = [];
+      for (const slot of enrollment.slots) {
+        if (slot.kind !== "activity" || typeof slot.activityKey !== "string" || (slot.deliveryMode && slot.deliveryMode !== "voice")) return conflict("Voice program requires explicit voice activity slots");
+        const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL +
+          "and c.activity_key=$2 and c.level=coalesce($3::int,(select level from public.bc_member_area_levels where profile_id=$4 and area=a.area),1) and not(c.id=any($5::uuid[])) " +
+          "order by (select max(st.created_at) from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id where s.profile_id=$4 and st.content_item_id=c.id) asc nulls first,c.id limit 1 for share of c,a,i",
+          [locale,slot.activityKey,slot.level ?? null,profileId,ids])).rows[0];
+        if (!q) return conflict("No active released question for a voice program slot");
+        ids.push(q.id);
+      }
+      const s = (await c.query("insert into public.bc_sessions(profile_id,member_program_id,mode,channel,source,language,client_result_id,device_type,metadata) values($1,$2,'voice',$3,'program',$4,$5,$6,$7::jsonb) returning *",
+        [profileId,enrollment.id,input.deviceType==="phone"?"phone":"in_app",locale,input.clientResultId,input.deviceType,JSON.stringify({ program_key:input.programKey,voice_api:"v1",voice_content_ids:ids })])).rows[0];
+      return { session: publicSession(s), step: await this.current(c,s) };
+    });
+  }
+
+  private async score(c: PoolClient, q: Row, body: unknown): Promise<Detail[]> {
+    const raw = parseVoiceAnswer(body, q);
+    const entries = "answers" in raw ? Object.entries(raw.answers) : [["response",raw.answer] as const];
+    const details: Detail[] = [];
+    for (const [key, value] of entries) {
+      if (value === null) { details.push({detail_key:key,status:"skipped",points:0,max_points:1}); continue; }
+      // The legacy SQL scorer's parameter is named transcript. Its input here
+      // is exclusively a short raw answer, or a full role-id map with other roles null.
+      const answer = "answers" in raw ? JSON.stringify(Object.fromEntries(entries.map((e)=>[e[0],e[0]===key?value:null] as [string, unknown]))) : String(value);
+      let result: unknown;
+      try { result = (await c.query("select bc_editorial.voice_rehearsal_score($1::uuid,$2::text) as points",[q.editorial_id,answer])).rows[0]?.points; }
+      catch { throw new VoiceSessionError(503,"Voice scorer is unavailable"); }
+      if (result === null) details.push({detail_key:key,status:"pending_review",points:0,max_points:1});
+      else if (result !== undefined && (Number(result)===0 || Number(result)===1)) details.push({detail_key:key,status:"confirmed",points:Number(result),max_points:1});
+      else throw new VoiceSessionError(503,"Voice scorer returned an invalid result");
+    }
+    return details;
+  }
+
+  async record(profileId: string, id: string, index: number, body: unknown, finalize: boolean) {
+    if (!Number.isInteger(index) || index < 0 || index >= 50) return invalid("step index is invalid");
+    return this.transaction(async c => {
+      const s = await this.owned(c,profileId,id);
+      const st = (await c.query("select * from public.bc_session_steps where session_id=$1 and step_index=$2 for update",[id,index])).rows[0];
+      if (!st || planIds(s)[index] !== st.content_item_id) throw new VoiceSessionError(404,"Step not found");
+      if (st.completed) {
+        // A lost response after commit can be replayed, even after completion.
+        // Never re-grade or mutate a committed step.
+        if (!object(body) || Object.keys(body).length!==1 || !object(body.raw_response) || Object.keys(body.raw_response).length!==1) return invalid("Send only raw answers");
+        const raw=body.raw_response;
+        if (Object.hasOwn(raw,"answer")) answerValue(raw.answer);
+        else if (object(raw.answers) && Object.keys(raw.answers).length<=20) Object.values(raw.answers).forEach(answerValue);
+        else return invalid("Send only raw answers");
+        return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true},next_step:finalize?await this.current(c,s):null };
+      }
+      if (isClosed(s)) return conflict("Session is closed");
+      const q = await this.question(c,s.language,st.content_item_id);
+      const staged = st.raw_response?.voice_details as Detail[] | undefined;
+      const details = await this.score(c,q,body);
+      // Persist only server-derived outcomes, not the answers or a reversible
+      // low-entropy answer fingerprint. A changed outcome cannot replace a staged result.
+      if (staged && JSON.stringify(staged.map(d=>[d.detail_key,d.status,d.points,d.max_points])) !== JSON.stringify(details.map(d=>[d.detail_key,d.status,d.points,d.max_points]))) return conflict("Step already has a different staged outcome");
+      if (!finalize) {
+        if (!staged) await c.query("update public.bc_session_steps set raw_response=$2::jsonb where id=$1",[st.id,JSON.stringify({voice_details:details})]);
+        return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:false},next_step:null };
+      }
+      if (!staged) return conflict("Record the step before its details");
+      // One atomic batch: the existing refresh emits a single scored event
+      // with the final denominator, rather than a partial event for each detail.
+      const written = await c.query("insert into public.bc_step_details(step_id,session_id,detail_key,status,points,max_points,response_mode) select $1,$2,d.detail_key,d.status,d.points,d.max_points,'voice' from jsonb_to_recordset($3::jsonb) as d(detail_key text,status text,points numeric,max_points numeric) on conflict(step_id,detail_key) do nothing returning id,detail_key,status",[st.id,id,JSON.stringify(details)]);
+      await c.query("update public.bc_session_steps set duration_seconds=greatest(0,floor(extract(epoch from (clock_timestamp()-created_at)))::integer) where id=$1",[st.id]);
+      await c.query("select public.bc_refresh_step_from_details($1::uuid)",[st.id]);
+      for (const d of written.rows) if (d.status === "pending_review") await c.query("select public.bc_emit_event($1,$2::uuid,'awaiting_review',$3,$4,$5,clock_timestamp())",["detail:"+d.id+":awaiting",id,index,st.activity_key,st.level]);
+      return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true},next_step:await this.current(c,s) };
+    });
+  }
+
+  async close(profileId: string, id: string, complete: boolean) {
+    return this.transaction(async c => {
+      const s = await this.owned(c,profileId,id);
+      if (isClosed(s)) {
+        if (complete !== !!s.completed_at) return conflict("Session is already closed");
+        return {session:publicSession(s)};
+      }
+      const steps = (await c.query("select area,completed from public.bc_session_steps where session_id=$1 order by step_index",[id])).rows;
+      if (complete && (steps.length !== planIds(s).length || steps.some(st=>!st.completed))) return conflict("Cannot complete until every program slot is recorded");
+      const closed = (await c.query(complete ? "update public.bc_sessions set completed_at=now(),duration_seconds=greatest(0,floor(extract(epoch from (now()-started_at)))::integer) where id=$1 returning *" : "update public.bc_sessions set abandoned=true,duration_seconds=greatest(0,floor(extract(epoch from (now()-started_at)))::integer) where id=$1 returning *",[id])).rows[0];
+      if (complete && s.member_program_id) await c.query("update public.bc_member_programs set sessions_completed=sessions_completed+1 where id=$1",[s.member_program_id]);
+      await new Leveller(new PostgresBrainCoachStorage(c as unknown as Pool)).evaluate(profileId,steps.filter(st=>st.completed).map(st=>st.area as Area));
+      return {session:publicSession(closed)};
+    });
+  }
+}

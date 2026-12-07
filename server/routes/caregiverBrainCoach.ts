@@ -3,6 +3,8 @@ import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { requireUser } from "../middleware/auth.js";
+import { pool } from "../db.js";
+import { buildFamilyDay, buildFamilyOverview, buildProgress, loadFamilyFacts, safeTz } from "../lib/brainCoach/dashboard/family.js";
 import { getActiveProfileContext, requireActiveProfileId } from "../lib/profileAccess.js";
 import { buildBrainCoachCaregiverSummary } from "../lib/brainCoachCaregiverSummary.js";
 import {
@@ -347,7 +349,7 @@ router.patch("/permissions/:membershipId", requireUser, async (req: Request, res
       .select()
       .from(profileMemberships)
       .where(and(
-        eq(profileMemberships.id, req.params.membershipId),
+        eq(profileMemberships.id, String(req.params.membershipId)),
         eq(profileMemberships.profile_id, profileId),
         eq(profileMemberships.status, "active"),
         inArray(profileMemberships.role, ["caregiver", "family"]),
@@ -415,7 +417,7 @@ router.patch("/permissions/:membershipId", requireUser, async (req: Request, res
 
 router.get("/:profileId/summary", requireUser, async (req: Request, res: Response) => {
   try {
-    const profileId = await resolveProfileParam(req, res, req.params.profileId);
+    const profileId = await resolveProfileParam(req, res, String(req.params.profileId));
     if (!profileId) return;
     const access = await resolveBrainCoachAccess({
       actorUserId: req.user!.id,
@@ -436,7 +438,7 @@ router.get("/:profileId/summary", requireUser, async (req: Request, res: Respons
 
 router.get("/:profileId/settings", requireUser, async (req: Request, res: Response) => {
   try {
-    const profileId = await resolveProfileParam(req, res, req.params.profileId);
+    const profileId = await resolveProfileParam(req, res, String(req.params.profileId));
     if (!profileId) return;
     const access = await resolveBrainCoachAccess({
       actorUserId: req.user!.id,
@@ -471,7 +473,7 @@ router.patch("/:profileId/settings", requireUser, async (req: Request, res: Resp
   if (!touchesPlanPreferences && !touchesSchedule) return res.status(400).json({ error: "No Brain Coach settings were provided." });
 
   try {
-    const profileId = await resolveProfileParam(req, res, req.params.profileId);
+    const profileId = await resolveProfileParam(req, res, String(req.params.profileId));
     if (!profileId) return;
     const access = await resolveBrainCoachAccess({
       actorUserId: req.user!.id,
@@ -552,7 +554,7 @@ router.post("/:profileId/nudges", requireUser, async (req: Request, res: Respons
   if (!parsed.success) return res.status(400).json({ error: "Invalid Brain Coach nudge." });
 
   try {
-    const profileId = await resolveProfileParam(req, res, req.params.profileId);
+    const profileId = await resolveProfileParam(req, res, String(req.params.profileId));
     if (!profileId) return;
     const access = await resolveBrainCoachAccess({
       actorUserId: req.user!.id,
@@ -623,7 +625,7 @@ router.post("/:profileId/nudges", requireUser, async (req: Request, res: Respons
 
 router.post("/:profileId/plan-preview", requireUser, async (req: Request, res: Response) => {
   try {
-    const profileId = await resolveProfileParam(req, res, req.params.profileId);
+    const profileId = await resolveProfileParam(req, res, String(req.params.profileId));
     if (!profileId) return;
     const access = await resolveBrainCoachAccess({
       actorUserId: req.user!.id,
@@ -647,6 +649,47 @@ router.post("/:profileId/plan-preview", requireUser, async (req: Request, res: R
   } catch (error) {
     console.error("[caregiver-brain-coach] plan preview failed:", error);
     return res.status(500).json({ error: "Brain Coach plan preview could not be built." });
+  }
+});
+
+/** Family view of voice practice. Same access rule as the summary: the senior grants `view_summary`. */
+async function voiceAccess(req: Request, res: Response) {
+  const profileId = await resolveProfileParam(req, res, String(req.params.profileId));
+  if (!profileId) return null;
+  const access = await resolveBrainCoachAccess({
+    actorUserId: req.user!.id, targetUserId: profileId, requiredPermission: "view_summary",
+    actorEmail: typeof req.user!.email === "string" ? req.user!.email : null,
+    actorRequestRole: typeof req.user!.role === "string" ? req.user!.role : null,
+  });
+  if (!access) { res.status(403).json({ error: "Brain Coach caregiver access is not enabled." }); return null; }
+  return profileId;
+}
+
+router.get("/:profileId/voice-practice", requireUser, async (req: Request, res: Response) => {
+  try {
+    const profileId = await voiceAccess(req, res); if (!profileId) return;
+    const days = [14, 28, 84].includes(Number(req.query.days)) ? Number(req.query.days) : 28;
+    const tz = safeTz(req.query.tz); const now = new Date();
+    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(now.getTime() - Math.max(days * 2, 84) * 86_400_000));
+    const who = await pool.query("select preferred_name, full_name from public.profiles where id = $1", [profileId]);
+    const raw = String(who.rows[0]?.preferred_name || who.rows[0]?.full_name || "").trim().split(/\s+/)[0] ?? "";
+    return res.json({ ...buildFamilyOverview(sessions, steps, { now, days, tz }), progress: buildProgress(sessions, steps, now), person: { firstName: raw || null } });
+  } catch (error) {
+    console.error("[caregiver-brain-coach] voice practice failed:", error);
+    return res.status(500).json({ error: "Voice practice could not be loaded." });
+  }
+});
+
+router.get("/:profileId/voice-practice/day/:date", requireUser, async (req: Request, res: Response) => {
+  try {
+    const profileId = await voiceAccess(req, res); if (!profileId) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.params.date))) return res.status(400).json({ error: "Invalid date." });
+    const tz = safeTz(req.query.tz);
+    const { sessions, steps } = await loadFamilyFacts(pool, profileId, new Date(Date.parse(`${String(req.params.date)}T00:00:00Z`) - 2 * 86_400_000));
+    return res.json(buildFamilyDay(String(req.params.date), sessions, steps, tz));
+  } catch (error) {
+    console.error("[caregiver-brain-coach] voice practice day failed:", error);
+    return res.status(500).json({ error: "This day could not be loaded." });
   }
 });
 

@@ -98,6 +98,7 @@ const modules: AdminModule[] = [
       { label: "Learning library", path: "/admin/learning-library", icon: BookOpen },
       { label: "Content review", path: "/admin/content-review", icon: Sparkles },
       { label: "What's On", path: "/admin/curated-activities", icon: CalendarCheck },
+      { label: "Brain Coach voice", path: "/admin/brain-coach", icon: Brain },
       { label: "Cognitive assessment", path: "/admin/cognitive-assessment", icon: Brain },
       { label: "Home cards", path: "/admin/home-cards", icon: Home },
       { label: "Room prompts", path: "/admin/room-prompts", icon: MessageSquare },

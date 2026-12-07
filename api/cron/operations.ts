@@ -2,6 +2,8 @@ import { dispatchQueuedCommunications } from "../../server/services/communicatio
 import { runDailyCheckinNoResponseSweep } from "../../server/services/dailyCheckinMonitor.js";
 import { runMarketingEmailSchedulerOnce } from "../../server/services/marketingEmailScheduler.js";
 import { runMedicationRefillSweep } from "../../server/services/medicationRefillMonitor.js";
+import { pool } from "../../server/db.js";
+import { runBrainCoachFamilyDigestSweep } from "../../server/lib/brainCoach/dashboard/familyDigest.js";
 import { runProactiveOutreachSweep } from "../../server/engagement/proactiveOutreachSweep.js";
 
 type VercelRequestLike = {
@@ -40,6 +42,7 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
     runMarketingEmailSchedulerOnce(),
     runMedicationRefillSweep(),
     runProactiveOutreachSweep(),
+    runBrainCoachFamilyDigestSweep(pool),
   ]);
   const failures = results.filter((result) => result.status === "rejected");
 

@@ -1,0 +1,60 @@
+name: Brain Coach voice API — Development proof
+
+on:
+  push:
+    branches:
+      - feat/brain-coach-voice-dashboard-dev
+    paths:
+      - 'server/lib/brainCoach/**'
+      - 'server/routes/brainCoach.ts'
+      - 'src/lib/brainCoachVoiceSession*'
+      - 'src/voice/brainCoach/**'
+      - 'src/hooks/useVyvaVoice.ts'
+      - 'scripts/bc-smoke-voice-dashboard.ts'
+      - 'scripts/bc-verify-active-voice-pilot.ts'
+      - '.github/workflows/brain-coach-voice-development.yml'
+  workflow_dispatch:
+    inputs:
+      persistent_pilot:
+        description: 'Persist one synthetic session against the approved Development pilot'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brain-coach-voice-development-proof
+  cancel-in-progress: false
+
+jobs:
+  proof:
+    if: github.ref == 'refs/heads/feat/brain-coach-voice-dashboard-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Typecheck VYVA-owned voice runner
+        run: npm run typecheck
+      - name: Fake-pool and voice client tests
+        run: npx vitest run server/lib/brainCoach/voiceSessions.test.ts server/routes/brainCoach.voiceToken.test.ts server/lib/brainCoach/dashboard/dashboard.test.ts src/lib/brainCoachVoiceSession.test.ts src/voice/brainCoach/runner.test.ts
+        env:
+          DATABASE_URL: postgresql://127.0.0.1:1/fake_pool_only
+      - name: Real Development HTTP caregiver readback
+        run: npx tsx scripts/bc-smoke-voice-dashboard.ts
+        env:
+          NODE_ENV: development
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      - name: Persistent controlled-pilot verification
+        if: github.event_name == 'workflow_dispatch' && inputs.persistent_pilot
+        run: npx tsx scripts/bc-verify-active-voice-pilot.ts
+        env:
+          NODE_ENV: development
+          PERSISTENT_VOICE_PILOT: 'true'
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}

@@ -1,5 +1,5 @@
 {
-  "total": 2108,
+  "total": 2100,
   "files": {
     "server/__tests__/admin-lifecycle-profile.test.ts": 1,
     "server/__tests__/admin-marketing.test.ts": 1,
@@ -55,9 +55,7 @@
     "server/routes/adminSocialRooms.ts": 4,
     "server/routes/advisors.ts": 4,
     "server/routes/appointments.ts": 11,
-    "server/routes/brainCoach.ts": 2,
     "server/routes/breathing.ts": 5,
-    "server/routes/caregiverBrainCoach.ts": 6,
     "server/routes/companions.ts": 2,
     "server/routes/concierge.ts": 1,
     "server/routes/conciergeNotifications.test.ts": 2,
