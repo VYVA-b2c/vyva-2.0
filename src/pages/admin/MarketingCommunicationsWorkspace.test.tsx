@@ -29,8 +29,13 @@ const templates = ["fr", "en", "es", "de", "pt"].flatMap((language) => ["b2b", "
   metadata: { audienceType: audience, templateKind: "web_visit_first_welcome", metaWhatsappTemplate: { status: "APPROVED" }, vertical: audience === "b2b" ? "healthcare" : null },
   designJson: { purpose: "welcome", audience },
 })));
-const content = [inbound, pendingDraft, ...templates, { id: "social-1", title: "Brain Coach - LinkedIn", channel: "linkedin", language: "en", status: "review", subject: null, body: "Social only", source: "social_studio", lovableExternalId: null, metadata: { socialStudio: { approvalStatus: "pending" } } }];
-const communications = [{ id: "sent-pierre", channel: "whatsapp", recipient: "+41767015851", purpose: "marketing_manual_meta_whatsapp", status: "read", provider_message_id: "meta-read-id", body: "Bonjour Pierre, voici la réponse proposée.", metadata: { draftId: "in-pierre", deliveryStatus: "read", consentEvidence: "Permission confirmed" }, sent_at: null, created_at: "2026-12-07T09:26:29.000Z" }];
+const noIdInbound = { ...inbound, id: "pierre-no-id", title: "Pierre follow-up", body: "A new message", lovableExternalId: null, metadata: { ...inbound.metadata, inboundMessageId: "", inboundReplyKey: "pierre-key", originalInboundText: "A new message", receivedAt: "2026-12-07T08:56:00.000Z" } };
+const otherContactDraft = { ...pendingDraft, id: "amelie-draft", title: "Amelie draft", body: "Amelie reply copy", metadata: { contactId: "amelie", recipientName: "Amelie Dupont", recipientPhone: "+33123456789", audience: "b2c", language: "fr", draftKind: "whatsapp_reply_followup", inboundMessageId: "" } };
+const content = [inbound, pendingDraft, noIdInbound, otherContactDraft, ...templates, { id: "social-1", title: "Brain Coach - LinkedIn", channel: "linkedin", language: "en", status: "review", subject: null, body: "Social only", source: "social_studio", lovableExternalId: null, metadata: { socialStudio: { approvalStatus: "pending" } } }];
+const communications = [
+  { id: "sent-pierre", channel: "whatsapp", recipient: "+41767015851", purpose: "marketing_manual_meta_whatsapp", status: "read", provider_message_id: "meta-read-id", body: "Bonjour Pierre, voici la réponse proposée.", metadata: { draftId: "in-pierre", deliveryStatus: "read", consentEvidence: "Permission confirmed" }, sent_at: null, created_at: "2026-12-07T09:26:29.000Z" },
+  { id: "sent-amelie", channel: "whatsapp", recipient: "+33123456789", purpose: "marketing_manual_meta_whatsapp", status: "read", provider_message_id: "meta-amelie-id", body: "Amelie reply copy", metadata: { draftId: "amelie-draft", deliveryStatus: "read" }, sent_at: null, created_at: "2026-12-07T09:30:00.000Z" },
+];
 
 function renderWorkspace() {
   return render(<MemoryRouter initialEntries={["/admin/marketing/content?comm_language=French"]}><MarketingCommunicationsWorkspace content={content} contacts={contacts} /></MemoryRouter>);
@@ -50,10 +55,13 @@ describe("Marketing communications workspace", () => {
   it("shows Pierre's stored incoming text and a chronological provider-confirmed reply", async () => {
     renderWorkspace();
     expect(await screen.findByText(/Pierre Martin · French · Incoming WhatsApp reply/)).toBeInTheDocument();
-    expect(screen.getByText("Replied")).toBeInTheDocument();
+    expect(screen.getByText("Needs reply")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Pierre Martin · French · Incoming WhatsApp reply/ }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("Oui")).toBeInTheDocument();
+    const timelineLabels = within(dialog).getAllByText(/^(Incoming|VYVA reply) ·/);
+    expect(timelineLabels.map((node) => node.textContent?.split(" · ")[0])).toEqual(["Incoming", "Incoming", "Incoming", "VYVA reply"]);
+    expect(within(dialog).queryByText("Amelie reply copy")).not.toBeInTheDocument();
     expect(screen.getAllByText(/Meta signature verified/).length).toBeGreaterThan(0);
   });
 
