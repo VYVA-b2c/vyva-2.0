@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "../db.js";
@@ -165,6 +165,10 @@ const contentBodySchema = z.object({
 });
 
 const contentPatchSchema = contentBodySchema.partial();
+const conversationReadSchema = z.object({
+  conversationKey: z.string().trim().min(1).max(250),
+  lastReadInboundId: z.string().uuid(),
+});
 
 const bulkTranslateContentSchema = z.object({
   contentIds: z.array(z.string().uuid()).min(1).max(25),
@@ -4083,6 +4087,63 @@ adminMarketingRouter.post("/campaigns/send-due-email", async (req, res) => {
   } catch (error) {
     console.error("[admin/marketing] due campaign email send failed", error);
     return res.status(500).json({ error: "Due scheduled marketing emails could not be sent." });
+  }
+});
+
+adminMarketingRouter.get("/conversation-state", async (_req, res) => {
+  try {
+    const result = await db.execute(sql`
+      select conversation_key, last_read_inbound_id, updated_at
+      from marketing_conversation_state
+      order by updated_at desc
+    `);
+    const rows = Array.isArray(result) ? result : result.rows ?? [];
+    return res.json({ states: rows.map((row) => ({
+      conversationKey: String(row.conversation_key),
+      lastReadInboundId: row.last_read_inbound_id ? String(row.last_read_inbound_id) : null,
+      updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : null,
+    })) });
+  } catch (error) {
+    console.error("[admin/marketing] conversation state load failed", error);
+    return res.status(500).json({ error: "Conversation read states could not be loaded." });
+  }
+});
+
+adminMarketingRouter.get("/communications", async (_req, res) => {
+  try {
+    const rows = await db.select().from(communicationsLog)
+      .where(like(communicationsLog.purpose, "marketing%"))
+      .orderBy(desc(communicationsLog.created_at));
+    return res.json({ communications: rows });
+  } catch (error) {
+    console.error("[admin/marketing] message history load failed", error);
+    return res.status(500).json({ error: "Marketing delivery history could not be loaded." });
+  }
+});
+
+adminMarketingRouter.patch("/conversation-state", async (req, res) => {
+  const parsed = conversationReadSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  try {
+    const result = await db.execute(sql`
+      insert into marketing_conversation_state (conversation_key, last_read_inbound_id, updated_at, updated_by)
+      values (${parsed.data.conversationKey}, ${parsed.data.lastReadInboundId}, now(), ${actor(req)})
+      on conflict (conversation_key) do update
+      set last_read_inbound_id = excluded.last_read_inbound_id,
+          updated_at = excluded.updated_at,
+          updated_by = excluded.updated_by
+      returning conversation_key, last_read_inbound_id, updated_at
+    `);
+    const row = (Array.isArray(result) ? result : result.rows ?? [])[0];
+    if (!row) return res.status(500).json({ error: "Conversation read state was not saved." });
+    return res.json({ state: {
+      conversationKey: String(row.conversation_key),
+      lastReadInboundId: String(row.last_read_inbound_id),
+      updatedAt: new Date(String(row.updated_at)).toISOString(),
+    } });
+  } catch (error) {
+    console.error("[admin/marketing] conversation read state save failed", error);
+    return res.status(500).json({ error: "Conversation read state could not be saved." });
   }
 });
 

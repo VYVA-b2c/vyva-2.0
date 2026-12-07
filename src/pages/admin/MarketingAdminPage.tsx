@@ -43,6 +43,7 @@ import {
 import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import SocialStudioPanel from "./SocialStudioPanel";
+import MarketingCommunicationsWorkspace from "./MarketingCommunicationsWorkspace";
 import { apiFetch } from "@/lib/queryClient";
 
 const CHANNELS = [
@@ -54,7 +55,7 @@ const CHANNELS = [
   "tiktok",
 ] as const;
 const AUDIENCES = ["b2c", "b2b", "both"] as const;
-const TABS = ["dashboard", "social-studio", "journeys", "content", "calendar", "contacts", "settings"] as const;
+const TABS = ["dashboard", "social-studio", "journeys", "content", "content-tools", "calendar", "contacts", "settings"] as const;
 const CAMPAIGN_STATUSES = ["draft", "scheduled", "published", "paused", "archived"] as const;
 const JOURNEY_STATUSES = ["draft", "active", "paused", "archived"] as const;
 const CONTENT_STATUSES = [
@@ -305,6 +306,19 @@ type ContentAsset = {
   metadata?: Record<string, unknown>;
   createdAt?: string | null;
   updatedAt?: string | null;
+};
+
+type WorkspaceCommunication = {
+  id: string;
+  channel: string;
+  recipient: string;
+  purpose: string;
+  status: string;
+  provider_message_id: string | null;
+  body: string | null;
+  metadata: Record<string, unknown>;
+  sent_at: string | null;
+  created_at: string;
 };
 
 const SOCIAL_CHANNELS = ["facebook", "instagram", "linkedin", "tiktok"] as const;
@@ -886,7 +900,8 @@ const tabLabel: Record<Tab, string> = {
   dashboard: "Dashboard",
   "social-studio": "Social Studio",
   journeys: "Journeys",
-  content: "Content",
+  content: "Communications",
+  "content-tools": "Content tools",
   calendar: "Calendar",
   contacts: "Contacts",
   settings: "Settings",
@@ -3776,8 +3791,10 @@ function LockedSendPanel() {
           <div>
             <h3 className="font-black">Email campaign sending is enabled.</h3>
             <p className="mt-1 text-sm font-semibold text-emerald-800">
-              Email sends use the existing VYVA communications dispatcher and
-              Resend. WhatsApp and social channels remain planning-only for now.
+              Email campaigns use the existing VYVA communications dispatcher
+              and Resend. WhatsApp conversations, templates and delivery history
+              are available in Communications; automatic sending is off. Social
+              publishing availability is shown in Social Studio.
             </p>
           </div>
         </div>
@@ -7096,16 +7113,15 @@ export default function MarketingAdminPage() {
               <div className="flex flex-wrap items-start justify-between gap-4 p-5">
                 <div>
                   <p className="text-sm font-black uppercase tracking-[0.18em] text-purple-200">
-                    Marketing engine foundation
+                    Marketing communications workspace
                   </p>
                   <h2 className="mt-2 text-3xl font-black">
-                    Plan campaigns now. Send email safely.
+                    Review conversations and campaigns in one place.
                   </h2>
                   <p className="mt-2 max-w-3xl text-sm font-semibold text-white/70">
-                    This module absorbs Lovable marketing data and sends saved
-                    email campaign snapshots through VYVA. WhatsApp and social
-                    channels remain planning-only until their provider controls
-                    are ready.
+                    Inbox, drafts, templates, sent messages and social content
+                    are separated in Communications. Automatic sending is off;
+                    each channel shows its current sending and publishing controls.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -9900,6 +9916,10 @@ export default function MarketingAdminPage() {
           )}
 
           {activeTab === "content" && (
+            <MarketingCommunicationsWorkspace content={content} contacts={contacts} onRefresh={() => void refreshAll()} />
+          )}
+
+          {activeTab === "content-tools" && (
             <div className="grid gap-4" data-testid="marketing-content-tab">
               <SectionCard
                 title="Content library"
