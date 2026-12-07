@@ -40,12 +40,13 @@ export function validateMemberEvent(body: unknown, now = new Date()): ValidEvent
  * missing one.
  */
 export async function ingestMemberEvent(
-  pool: Pool, callerProfileId: string, sessionId: string, ev: ValidEvent,
+  pool: Pool, callerProfileId: string, sessionId: string, ev: ValidEvent, voicePracticeOnly = false,
 ): Promise<"accepted" | "duplicate" | "not_found" | "closed"> {
   const c = await pool.connect();
   try {
     await c.query("begin");
-    const s = await c.query("select completed_at, abandoned, mode, device_type from public.bc_sessions where id = $1 and profile_id = $2 for update",[sessionId,callerProfileId]);
+    const filter = voicePracticeOnly ? " and mode='voice' and metadata->>'voice_api'='v1'" : "";
+    const s = await c.query("select completed_at, abandoned, mode, device_type from public.bc_sessions where id = $1 and profile_id = $2" + filter + " for update",[sessionId,callerProfileId]);
     let outcome: "accepted" | "duplicate" | "not_found" | "closed";
     if (!s.rows[0]) outcome = "not_found";
     else {

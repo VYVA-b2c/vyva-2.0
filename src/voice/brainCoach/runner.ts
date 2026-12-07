@@ -17,16 +17,26 @@ function lines(step: BrainCoachVoiceStep): VoiceLines {
   return step.content.payload.voice_lines ?? {};
 }
 
+const digitNames = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
 export function rawAnswerFromTranscript(kind: Exclude<BrainCoachAnswerKind, "questions">, transcript: string): string | number | null {
   const value = transcript.trim();
   if (!value) return null;
-  if (kind === "digits") {
-    const digits = value.replace(/\D/g, "");
-    return digits.length > 0 && digits.length <= 40 ? digits : null;
-  }
-  if (kind === "count") {
-    if (!/^\d+$/.test(value)) return null;
-    const count = Number(value);
+  if (kind === "digits" || kind === "count") {
+    const normal = value.toLowerCase().replace(/[.!?]+$/, "").trim();
+    const tokens = kind === "count" ? [normal] : normal.split(/[\s,–—-]+/).filter(Boolean);
+    if (!tokens.length) return null;
+    let digits = "";
+    for (const token of tokens) {
+      if (/^\d+$/.test(token)) digits += token;
+      else {
+        const digit = digitNames.indexOf(token);
+        if (digit < 0) return null;
+        digits += String(digit);
+      }
+    }
+    if (kind === "digits") return digits.length <= 40 ? digits : null;
+    const count = Number(digits);
     return Number.isSafeInteger(count) && count <= 1_000_000 ? count : null;
   }
   // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
@@ -128,6 +138,7 @@ export class BrainCoachVoiceRunner {
         const raw = await this.answer(activeStep);
         if (this.stopped) break;
         const result = await this.session.submit(activeStep.step_index, raw);
+        if (this.stopped) break;
         const previousLines = lines(activeStep);
         activeStep = result.step;
         if (activeStep && previousLines.transition) await this.provider.say(previousLines.transition);

@@ -8,7 +8,7 @@ vi.mock("@/lib/queryClient", () => ({ apiFetch: vi.fn() }));
 const api = vi.mocked(apiFetch);
 const ok = (payload: unknown) => Promise.resolve({ ok: true, json: async () => payload } as Response);
 
-const contacts = [{ id: "pierre", audienceType: "b2c", fullName: "Pierre Martin", email: null, phoneNumber: null, whatsappNumber: "+41767015851", language: "fr", vertical: null }];
+const contacts = [{ id: "pierre", audienceType: "b2c", fullName: "Pierre Martin", email: null, phoneNumber: null, whatsappNumber: "+41767015851", language: "fr", vertical: null, category: null }];
 const inbound = {
   id: "in-pierre", title: "web_visit_whatsapp_reply_fr__generated", channel: "whatsapp", language: "fr", status: "draft", subject: null,
   body: "Bonjour Pierre, voici la réponse proposée.", source: "vyva", lovableExternalId: "vyva_health_inbound:wamid-in-pierre",
@@ -20,7 +20,7 @@ const pendingDraft = {
   id: "draft-pierre", title: "web_visit_whatsapp_reply_fr__draft", channel: "whatsapp", language: "fr", status: "draft", subject: null,
   body: "Bonjour Pierre, voici une réponse à vérifier.", source: "vyva", lovableExternalId: null,
   createdAt: "2026-12-07T08:55:00.000Z",
-  metadata: { contactId: "pierre", recipientName: "Pierre Martin", recipientPhone: "+41767015851", audience: "b2c", language: "fr", draftKind: "whatsapp_reply_followup", inboundMessageId: "wamid-pierre-2", originalInboundText: "Question", receivedAt: "2026-12-07T08:55:00.000Z", webhookSignatureVerified: true, whatsappPermissionEvidence: "Permission confirmed" },
+  metadata: { contactId: "pierre", recipientName: "Pierre Martin", recipientPhone: "+41767015851", audience: "b2c", language: "fr", draftKind: "whatsapp_reply_followup", inboundMessageId: "wamid-pierre-2", manualWhatsappAttempt: { status: "manual_failed" }, originalInboundText: "Question", receivedAt: "2026-12-07T08:55:00.000Z", webhookSignatureVerified: true, whatsappPermissionEvidence: "Permission confirmed" },
   designJson: { contentType: "whatsapp_reply" },
 };
 const templates = ["fr", "en", "es", "de", "pt"].flatMap((language) => ["b2b", "b2c"].map((audience) => ({
@@ -86,6 +86,7 @@ describe("Marketing communications workspace", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Drafts/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Pierre Martin · French · Personalised outgoing draft/ }));
     expect(await screen.findByRole("button", { name: "Send · unavailable" })).toBeDisabled();
+    expect(within(screen.getByRole("dialog")).getByText("Provider result: Failed")).toBeInTheDocument();
     expect(api.mock.calls.some(([url, options]) => /send|dispatch/i.test(String(url)) || /send|dispatch/i.test(String(options?.method ?? "")))).toBe(false);
   });
 

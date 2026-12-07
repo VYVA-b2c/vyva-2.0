@@ -1,13 +1,6 @@
-import { apiFetch } from "@/lib/queryClient";
 import { StubBrainCoachVoiceProvider } from "./stub";
+import { apiFetch } from "@/lib/queryClient";
 import type { BrainCoachAnswerKind, BrainCoachConnectionState, VoiceProvider } from "../types";
-
-type LaunchResponse = {
-  provider: "openai" | "stub";
-  program_key: string;
-  value?: string;
-  expires_at?: number;
-};
 
 type RealtimeEvent = {
   type?: string;
@@ -17,17 +10,31 @@ type RealtimeEvent = {
   error?: { message?: string };
 };
 
-export async function loadBrainCoachVoiceLaunch(): Promise<{ programKey:string; provider:VoiceProvider }> {
-  const response = await apiFetch("/api/brain-coach/voice-token", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: "{}",
+export async function loadBrainCoachVoiceLaunch(profileId?: string): Promise<{
+  programKey: string; provider: VoiceProvider; practiceProfileId?: string;
+}> {
+  const request = await apiFetch("/api/brain-coach/voice-token", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profileId }),
   });
-  if (!response.ok) throw new Error("brain_coach_voice_unavailable");
-  const launch = await response.json() as LaunchResponse;
+  if (!request.ok) throw new Error("brain_coach_voice_unavailable");
+  const launch = await request.json();
   if (!launch.program_key) throw new Error("brain_coach_voice_program_missing");
+  if (launch.provider === "studio") {
+    const member = launch.profile_id;
+    if (typeof member !== "string" || !member || (profileId && member !== profileId)) throw new Error("brain_coach_profile_changed");
+    const provider = new OpenAIRealtimeBrainCoachVoiceProvider(async (sdp, signal) => {
+      const response = await apiFetch("/api/brain-coach/practice/offer", { method: "POST",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ profileId: member, sdp }), signal });
+      if (!response.ok) throw new Error("brain_coach_studio_unavailable");
+      const reply = await response.json();
+      if (typeof reply.sdp !== "string" || !reply.sdp.startsWith("v=0")) throw new Error("brain_coach_voice_bad_answer");
+      return reply.sdp;
+    });
+    return { programKey: launch.program_key, practiceProfileId: member, provider };
+  }
+  if (profileId) throw new Error("brain_coach_studio_unavailable");
   if (launch.provider === "stub") return { programKey: launch.program_key, provider: new StubBrainCoachVoiceProvider() };
-  if (!launch.value) throw new Error("brain_coach_voice_token_missing");
+  if (launch.provider !== "openai" || !launch.value) throw new Error("brain_coach_voice_token_missing");
   return { programKey: launch.program_key, provider: new OpenAIRealtimeBrainCoachVoiceProvider(launch.value) };
 }
 
@@ -41,7 +48,65 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
   private speechWaiter: { resolve:()=>void; reject:(error:Error)=>void; timer:number } | null = null;
   private connectedOnce = false;
 
-  constructor(private readonly token: string) {}
+  private readonly lifetime = new AbortController();
+  constructor(private readonly transport: string | ((sdp: string, signal: AbortSignal) => Promise<string>)) {}
+
+  private async exchangeOffer(sdp: string, signal: AbortSignal): Promise<string> {
+    if (typeof this.transport !== "string") return this.transport(sdp, signal);
+    const response = await fetch("https://api.openai.com/v1/realtime/calls", {
+      method: "POST", headers: { authorization: `Bearer ${this.transport}`, "content-type": "application/sdp" },
+      body: sdp, signal,
+    });
+    if (!response.ok) throw new Error("brain_coach_voice_connect_failed");
+    return response.text();
+  }
+
+  private async prepareChannel(channel: RTCDataChannel, language: string): Promise<void> {
+    // All tracks remain muted until Studio acknowledges runner-controlled turns.
+    const signal = this.lifetime.signal;
+    if (signal.aborted) throw new Error("brain_coach_voice_closed");
+    await new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        window.clearTimeout(timer);
+        channel.removeEventListener("open", configure);
+        channel.removeEventListener("message", updated);
+        channel.removeEventListener("close", closed);
+        channel.removeEventListener("error", closed);
+        signal.removeEventListener("abort", closed);
+        if (error) reject(error); else resolve();
+      };
+      const closed = () => finish(new Error("brain_coach_voice_disconnected"));
+      const updated = (message: MessageEvent<string>) => {
+        let event;
+        try { event = JSON.parse(message.data); } catch { return; }
+        if (event.type === "error") return finish(new Error("brain_coach_voice_configuration_failed"));
+        if (event.type !== "session.updated") return;
+        const vad = event.session?.audio?.input?.turn_detection;
+        // Studio may publish its defaults before acknowledging this channel's update.
+        // Leave the mic gated until practice settings arrive or negotiation times out.
+        if (vad?.create_response !== false || vad?.interrupt_response !== false ||
+            !Array.isArray(event.session?.tools) || event.session.tools.length !== 0 ||
+            event.session.tool_choice !== "none") return;
+        finish();
+      };
+      const configure = () => {
+        // Direct sessions are already configured by the existing token endpoint.
+        if (typeof this.transport === "string") return finish();
+        try {
+          this.send({ type: "session.update", session: { type: "realtime", tools: [], tool_choice: "none",
+            audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: language.split("-")[0] },
+              turn_detection: { type: "server_vad", create_response: false, interrupt_response: false } } } } });
+        } catch { closed(); }
+      };
+      const timer = window.setTimeout(() => finish(new Error("brain_coach_voice_connect_timeout")), 30_000);
+      channel.addEventListener("message", updated);
+      channel.addEventListener("close", closed);
+      channel.addEventListener("error", closed);
+      signal.addEventListener("abort", closed);
+      if (channel.readyState === "open") configure();
+      else channel.addEventListener("open", configure, { once: true });
+    });
+  }
 
   onConnection(cb: (state: BrainCoachConnectionState) => void): void { this.connectionCallback = cb; }
 
@@ -99,10 +164,17 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
     }
   };
 
-  async connect(_opts: { language:string; instructions:string }): Promise<void> {
+  async connect(opts: { language:string; instructions:string }): Promise<void> {
     const peer = new RTCPeerConnection();
+    this.peer = peer;
     const channel = peer.createDataChannel("oai-events");
+    this.channel = channel;
     const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (this.lifetime.signal.aborted) {
+      microphone.getTracks().forEach(track => track.stop());
+      throw new Error("brain_coach_voice_closed");
+    }
+    this.microphone = microphone;
     microphone.getAudioTracks().forEach(track => {
       track.enabled = false;
       peer.addTrack(track, microphone);
@@ -118,45 +190,51 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         this.connectedOnce = true;
       }
     });
-    this.peer = peer;
-    this.channel = channel;
-    this.microphone = microphone;
     this.audio = audio;
-
-    const opened = new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("brain_coach_voice_connect_timeout")), 10_000);
-      channel.addEventListener("open", () => { window.clearTimeout(timer); resolve(); }, { once:true });
-      channel.addEventListener("error", () => { window.clearTimeout(timer); reject(new Error("brain_coach_voice_connect_failed")); }, { once:true });
-    });
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
-    const response = await fetch("https://api.openai.com/v1/realtime/calls", {
-      method: "POST",
-      headers: { authorization:`Bearer ${this.token}`, "content-type":"application/sdp" },
-      body: offer.sdp,
+    // Studio takes one offer. Include gathered candidates when they are ready.
+    if (peer.iceGatheringState === "gathering") await new Promise<void>(resolve => {
+      const finish = () => {
+        window.clearTimeout(timer);
+        peer.removeEventListener("icegatheringstatechange", changed);
+        this.lifetime.signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const changed = () => { if (peer.iceGatheringState === "complete") finish(); };
+      const timer = window.setTimeout(finish, 1000);
+      peer.addEventListener("icegatheringstatechange", changed);
+      this.lifetime.signal.addEventListener("abort", finish, { once: true });
     });
-    if (!response.ok) throw new Error("brain_coach_voice_connect_failed");
-    await peer.setRemoteDescription({ type:"answer", sdp:await response.text() });
-    await opened;
+    if (this.lifetime.signal.aborted) throw new Error("brain_coach_voice_closed");
+    const sdp = await this.exchangeOffer(peer.localDescription?.sdp ?? offer.sdp!, this.lifetime.signal);
+    await peer.setRemoteDescription({ type: "answer", sdp });
+    await this.prepareChannel(channel, opts.language);
   }
 
   async say(text: string): Promise<void> {
     if (this.speechWaiter) throw new Error("brain_coach_voice_speech_busy");
-    const completion = new Promise<void>((resolve, reject) => {
+    if (this.lifetime.signal.aborted || this.channel?.readyState !== "open") throw new Error("brain_coach_voice_closed");
+    await new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.speechWaiter = null;
         reject(new Error("brain_coach_voice_speech_timeout"));
       }, 30_000);
       this.speechWaiter = { resolve, reject, timer };
+      try {
+        this.send({
+          type: "response.create",
+          response: {
+            output_modalities: ["audio"],
+            instructions: `Read this text exactly once, with no added words: ${JSON.stringify(text)}`,
+          },
+        });
+      } catch (error) {
+        window.clearTimeout(timer);
+        this.speechWaiter = null;
+        reject(error);
+      }
     });
-    this.send({
-      type:"response.create",
-      response:{
-        output_modalities:["audio"],
-        instructions:`Read this text exactly once, with no added words: ${JSON.stringify(text)}`,
-      },
-    });
-    await completion;
   }
 
   async listen(opts: { kind:BrainCoachAnswerKind; timeoutMs:number }): Promise<string | null> {
@@ -168,6 +246,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
   }
 
   async close(): Promise<void> {
+    this.lifetime.abort();
     this.finishListen(null);
     if (this.speechWaiter) {
       window.clearTimeout(this.speechWaiter.timer);

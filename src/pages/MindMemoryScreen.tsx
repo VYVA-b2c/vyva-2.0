@@ -1,3 +1,4 @@
+import { StudioVoicePractice } from "@/components/brain/StudioVoicePractice";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
@@ -94,6 +95,8 @@ export default function MindMemoryScreen() {
             />
           </div>
         </header>
+
+        <StudioVoicePractice />
 
         <section
           className={`mt-7 ${MENU_GRID_CLASS}`}

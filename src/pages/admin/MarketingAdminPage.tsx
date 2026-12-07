@@ -6239,7 +6239,7 @@ export default function MarketingAdminPage() {
   }
 
   function previewContent(contentAsset: ContentAsset) {
-    openMarketingTab("content");
+    openMarketingTab("content-tools");
     setSelectedContentId(contentAsset.id);
     setEditingContentId(null);
     setContentEditDraft(null);
@@ -6250,7 +6250,7 @@ export default function MarketingAdminPage() {
   }
 
   function startContentEdit(contentAsset: ContentAsset) {
-    openMarketingTab("content");
+    openMarketingTab("content-tools");
     setSelectedContentId(contentAsset.id);
     setEditingContentId(contentAsset.id);
     setContentEditDraft(contentEditDraftFromContent(contentAsset));
@@ -6380,7 +6380,7 @@ export default function MarketingAdminPage() {
   }
 
   function startMediaEdit(asset: MarketingMediaAsset) {
-    openMarketingTab("content");
+    openMarketingTab("content-tools");
     setEditingMediaAssetId(asset.id);
     setMediaEditDraft(mediaEditDraftFromAsset(asset));
     setConfirmingMediaDeleteId(null);

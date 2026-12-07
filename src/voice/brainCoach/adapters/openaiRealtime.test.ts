@@ -27,8 +27,22 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
   });
   vi.stubGlobal("fetch", async () => new Response("test-answer"));
 
-  const provider = new OpenAIRealtimeBrainCoachVoiceProvider("test-token");
+  channel.send.mockImplementation((raw: string) => {
+    const update = JSON.parse(raw);
+    if (update.type === "session.update") {
+      expect(update.session.audio.input.turn_detection.create_response).toBe(false);
+      expect(update.session.tools).toEqual([]);
+      // Studio can report its initial configuration before echoing our update.
+      event("session.updated", { session: { tools: [{ type: "function" }], tool_choice: "auto",
+        audio: { input: { turn_detection: { create_response: true, interrupt_response: true } } } } });
+      expect(tracks.every(track => !track.enabled)).toBe(true);
+      queueMicrotask(() => event("session.updated", { session: update.session }));
+    }
+  });
+  const exchangeOffer = vi.fn().mockResolvedValue("test-answer");
+  const provider = new OpenAIRealtimeBrainCoachVoiceProvider(exchangeOffer);
   await provider.connect({ language: "en", instructions: "" });
+  expect(exchangeOffer).toHaveBeenCalledWith("test-offer", expect.any(AbortSignal));
   try {
     let finishedSpeaking = false;
     const prompt = provider.say("Test prompt").then(() => { finishedSpeaking = true; });
