@@ -9,14 +9,20 @@ describe("database-backed Brain Coach assignment programs", () => {
     const storage = new InMemoryBrainCoachStorage();
     const member = { profileId: "member-1", language: "en", hasScreen: true };
     const program: ProgramDefinition = {
-      key: "bca_1_00000000000040008000000000000123_t",
-      name: "Brain Coach assignment v1 — Touch",
+      key: "bca_1_00000000000040008000000000000123_e",
+      name: "Brain Coach assignment v1 — Touch or Voice",
       slots: [{
         kind: "activity",
         activityKey: "memory_match",
         level: 2,
         contentVersion: "reviewed-v2",
         deliveryMode: "screen",
+      }, {
+        kind: "activity",
+        activityKey: "reverse_digits",
+        level: 1,
+        contentVersion: "voice-v1",
+        deliveryMode: "voice",
       }],
       sessionsWeek: 3,
       sessionTarget: 3,

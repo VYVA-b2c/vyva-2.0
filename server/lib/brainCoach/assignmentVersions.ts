@@ -42,6 +42,7 @@ export type BrainCoachAssignmentProgramInsert = {
   key: string;
   name: string;
   mode: BrainCoachMode;
+  modes: BrainCoachMode[];
   slots: Array<Record<string, unknown>>;
   sessionsWeek: number;
   sessionTarget: number;
@@ -102,6 +103,7 @@ export function buildBrainCoachAssignmentPrograms(input: {
       key: `${ASSIGNMENT_PROGRAM_PREFIX}${input.version}_${compactId}_${modeCode(mode)}`,
       name: `Brain Coach assignment v${input.version} — ${mode === "voice" ? "Voice" : "Touch"}`,
       mode,
+      modes: [mode],
       slots,
       sessionsWeek: input.preview.intent.cadence.sessionsPerWeek,
       sessionTarget: input.preview.intent.cadence.sessionsPerWeek,
@@ -112,15 +114,33 @@ export function buildBrainCoachAssignmentPrograms(input: {
   }
 
   if (!programs.length) throw new BrainCoachAssignmentVersionError(409, "No valid Brain Coach program can be activated", input.preview);
+  if (programs.length === 2) {
+    const [touch, voice] = programs;
+    return [{
+      key: `${ASSIGNMENT_PROGRAM_PREFIX}${input.version}_${compactId}_e`,
+      name: `Brain Coach assignment v${input.version} — Touch or Voice`,
+      mode: "touch",
+      modes: ["touch", "voice"],
+      slots: [...touch!.slots, ...voice!.slots],
+      sessionsWeek: input.preview.intent.cadence.sessionsPerWeek,
+      sessionTarget: input.preview.intent.cadence.sessionsPerWeek,
+      minutes: input.preview.intent.session.targetMinutes,
+      signatureActivityKey: touch!.signatureActivityKey,
+      needsScreen: true,
+    }];
+  }
   return programs;
 }
 
 function metadataFromSlots(value: unknown) {
-  if (!Array.isArray(value) || !value.length) return null;
-  const first = value[0];
-  if (!first || typeof first !== "object" || Array.isArray(first)) return null;
-  const parsed = assignmentMetadataSchema.safeParse((first as Record<string, unknown>).assignment);
-  return parsed.success ? parsed.data : null;
+  if (!Array.isArray(value) || !value.length) return [];
+  const found = new Map<BrainCoachMode, z.infer<typeof assignmentMetadataSchema>>();
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const parsed = assignmentMetadataSchema.safeParse((raw as Record<string, unknown>).assignment);
+    if (parsed.success && !found.has(parsed.data.mode)) found.set(parsed.data.mode, parsed.data);
+  }
+  return [...found.values()];
 }
 
 export async function listBrainCoachAssignmentVersions(
@@ -138,29 +158,29 @@ export async function listBrainCoachAssignmentVersions(
 
   const grouped = new Map<string, BrainCoachAssignmentVersion>();
   for (const row of result.rows) {
-    const metadata = metadataFromSlots(row.slots);
-    if (!metadata) continue;
-    const current = grouped.get(metadata.id);
-    const rowState: BrainCoachAssignmentVersionState = row.state === "active"
-      ? "active"
-      : row.state === "paused" ? "paused" : "closed";
-    const activatedAt = new Date(row.started_at).toISOString();
-    if (!current) {
-      grouped.set(metadata.id, {
-        assignmentId: metadata.id,
-        version: metadata.version,
-        createdAt: metadata.createdAt,
-        lastActivatedAt: activatedAt,
-        state: rowState,
-        previewStatus: metadata.previewStatus,
-        intent: metadata.intent,
-        programs: { [metadata.mode]: row.program_key },
-      });
-      continue;
+    for (const metadata of metadataFromSlots(row.slots)) {
+      const current = grouped.get(metadata.id);
+      const rowState: BrainCoachAssignmentVersionState = row.state === "active"
+        ? "active"
+        : row.state === "paused" ? "paused" : "closed";
+      const activatedAt = new Date(row.started_at).toISOString();
+      if (!current) {
+        grouped.set(metadata.id, {
+          assignmentId: metadata.id,
+          version: metadata.version,
+          createdAt: metadata.createdAt,
+          lastActivatedAt: activatedAt,
+          state: rowState,
+          previewStatus: metadata.previewStatus,
+          intent: metadata.intent,
+          programs: { [metadata.mode]: row.program_key },
+        });
+        continue;
+      }
+      current.programs[metadata.mode] = row.program_key;
+      if (activatedAt > current.lastActivatedAt) current.lastActivatedAt = activatedAt;
+      if (rowState === "active" || (rowState === "paused" && current.state === "closed")) current.state = rowState;
     }
-    current.programs[metadata.mode] = row.program_key;
-    if (activatedAt > current.lastActivatedAt) current.lastActivatedAt = activatedAt;
-    if (rowState === "active" || (rowState === "paused" && current.state === "closed")) current.state = rowState;
   }
 
   return [...grouped.values()].sort((a, b) => b.version - a.version);
@@ -179,8 +199,8 @@ async function closeCurrentAssignmentEnrollments(client: Queryable, profileId: s
   await client.query(`
     update public.bc_member_programs
        set state='closed',ended_at=coalesce(ended_at,now())
-     where profile_id=$1 and state in ('active','paused') and left(program_key,$2)=$3
-  `, [profileId, ASSIGNMENT_PROGRAM_PREFIX.length, ASSIGNMENT_PROGRAM_PREFIX]);
+     where profile_id=$1 and state in ('active','paused')
+  `, [profileId]);
 }
 
 function languageMatches(candidate: string, requested: string) {
@@ -195,7 +215,7 @@ async function revalidatePinnedPrograms(
   inventory: BrainCoachEligibleActivity[],
   preview: BrainCoachCompiledAssignment,
 ): Promise<BrainCoachCompiledAssignment> {
-  const programKeys = Object.values(target.programs).filter((value): value is string => Boolean(value));
+  const programKeys = [...new Set(Object.values(target.programs).filter((value): value is string => Boolean(value)))];
   const result = await client.query(`
     select key,slots
       from public.bc_programs
@@ -217,6 +237,8 @@ async function revalidatePinnedPrograms(
         continue;
       }
       const slot = rawSlot as Record<string, unknown>;
+      const deliveryMode = slot.deliveryMode === "voice" ? "voice" : slot.deliveryMode === "screen" ? "touch" : null;
+      if (deliveryMode && deliveryMode !== mode) continue;
       const activityKey = typeof slot.activityKey === "string" ? slot.activityKey : "";
       const contentVersion = typeof slot.contentVersion === "string" ? slot.contentVersion : "";
       const level = Number(slot.level);
@@ -344,7 +366,7 @@ export async function activateBrainCoachAssignment(
         state,
         previewStatus: preview.status,
         intent,
-        programs: Object.fromEntries(programs.map((program) => [program.mode, program.key])),
+        programs: Object.fromEntries(programs.flatMap((program) => program.modes.map((mode) => [mode, program.key]))),
       },
     };
   });
@@ -371,7 +393,7 @@ export async function rollbackBrainCoachAssignment(
     assertActivatable(preview, input.acknowledgeAmber === true);
     await closeCurrentAssignmentEnrollments(client, input.profileId);
     const state = target.intent.paused ? "paused" : "active";
-    for (const programKey of Object.values(target.programs)) {
+    for (const programKey of new Set(Object.values(target.programs))) {
       if (!programKey) continue;
       await insertEnrollment(client, { profileId: input.profileId, programKey, state, actorUserId: input.actorUserId });
     }

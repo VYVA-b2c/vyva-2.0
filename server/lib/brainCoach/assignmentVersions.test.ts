@@ -147,7 +147,9 @@ describe("Brain Coach assignment versions", () => {
 
     expect(result.assignment).toMatchObject({ assignmentId: ASSIGNMENT_ID, version: 1, state: "active" });
     expect(calls.some((call) => call.sql.includes("insert into public.bc_programs"))).toBe(true);
-    expect(calls.some((call) => call.sql.includes("set state='closed'"))).toBe(true);
+    const closed = calls.find((call) => call.sql.includes("set state='closed'"));
+    expect(closed?.sql).not.toContain("left(program_key");
+    expect(closed?.params).toEqual(["member-1"]);
     expect(calls.some((call) => call.sql.includes("insert into public.bc_member_programs"))).toBe(true);
     expect(calls.at(-1)?.sql).toBe("commit");
   });
@@ -258,7 +260,10 @@ describe("Brain Coach assignment versions", () => {
       state: "active",
       programs: { touch: expect.any(String), voice: expect.any(String) },
     });
-    expect(programs.find((program) => program.mode === "voice")?.slots[0]).toMatchObject({
+    expect(programs).toHaveLength(1);
+    expect(programs[0]?.modes).toEqual(["touch", "voice"]);
+    expect(versions[0]?.programs.touch).toBe(versions[0]?.programs.voice);
+    expect(programs[0]?.slots.find((slot) => slot.deliveryMode === "voice")).toMatchObject({
       deliveryMode: "voice",
       contentItemIds: voiceInventory[0]!.releasedContentItemIds,
     });

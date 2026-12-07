@@ -33,6 +33,13 @@ function collectAssetIds(payload: JsonObject | undefined): string[] {
   return [...ids];
 }
 
+function programForMode(program: ProgramDefinition, mode: SessionMode): ProgramDefinition {
+  const slots = program.slots.filter((slot) =>
+    slot.kind !== "activity" || !slot.deliveryMode || slot.deliveryMode === mode);
+  if (!slots.length) throw new Error(`Program ${program.key} is not provisioned for ${mode} delivery`);
+  return { ...program, slots, needsScreen: mode === "screen" && program.needsScreen };
+}
+
 export class SessionRunner {
   private readonly leveller: Leveller;
 
@@ -51,10 +58,7 @@ export class SessionRunner {
     clientResultId: string,
   ): Promise<SessionStartResult> {
     if (!clientResultId.trim()) throw new Error("clientResultId is required to deduplicate session retries");
-    const registered = await this.requireProgram(program.key);
-    const incompatibleSlot = registered.slots.find((slot) =>
-      slot.kind === "activity" && slot.deliveryMode && slot.deliveryMode !== mode);
-    if (incompatibleSlot) throw new Error(`Program ${registered.key} is not provisioned for ${mode} delivery`);
+    const registered = programForMode(await this.requireProgram(program.key), mode);
     if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
@@ -78,7 +82,7 @@ export class SessionRunner {
 
   async recordStep(sessionId: string, stepIndex: number, rawResponse: unknown): Promise<RecordStepResult> {
     const session = await this.requireOpenSession(sessionId);
-    const program = await this.requireProgram(session.programKey);
+    const program = programForMode(await this.requireProgram(session.programKey), session.mode);
     const existing = await this.storage.getSessionStep(sessionId, stepIndex);
     if (!existing) throw new Error(`Session step ${stepIndex} does not exist`);
     let recordedStep = existing;
@@ -123,7 +127,7 @@ export class SessionRunner {
 
   async completeSession(sessionId: string): Promise<SessionRecord> {
     const session = await this.requireOpenSession(sessionId);
-    const program = await this.requireProgram(session.programKey);
+    const program = programForMode(await this.requireProgram(session.programKey), session.mode);
     const steps = await this.storage.listSessionSteps(sessionId);
     if (steps.length !== program.slots.length || steps.some((entry) => !entry.completed)) {
       throw new Error("Cannot complete a session until every program slot is recorded");

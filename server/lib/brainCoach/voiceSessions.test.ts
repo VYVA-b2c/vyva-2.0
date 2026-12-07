@@ -44,11 +44,16 @@ describe("voice API",()=>{
   });
   it("restricts a voice slot to its explicit content pins",async()=>{
     const pins=[item,otherItem];
-    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:pins}]}],[q],[session],[],[q],[]]);
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[
+      {kind:"activity",activityKey:"memory_match",deliveryMode:"screen"},
+      {kind:"activity",activityKey:"reverse_digits",deliveryMode:"voice",contentItemIds:pins},
+    ]}],[q],[session],[],[q],[]]);
     await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
     const selection=f.calls.find(c=>c.sql.includes("and c.activity_key=$2"));
     expect(selection?.sql).toContain("c.id=any($7::uuid[])");
     expect(selection?.params?.[6]).toEqual(pins);
+    expect(selection?.params?.[1]).toBe("reverse_digits");
+    expect(f.calls.find(c=>c.sql.includes("join public.bc_programs"))?.sql).not.toContain("p.needs_screen=false");
   });
   it("fails closed when content pins are malformed",async()=>{
     const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:[item,item]}]}]]);

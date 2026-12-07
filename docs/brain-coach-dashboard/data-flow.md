@@ -37,24 +37,24 @@ to activities the current screen runner can render. Voice eligibility remains
 limited to the controlled Reverse Digits and Immediate Story Recall pilot; the
 prototype bank is not globally exposed.
 
-Activation creates immutable `bc_programs` rows with explicit Touch and/or
-Voice slots and fresh `bc_member_programs` enrollments in one transaction. It
+Activation creates an immutable `bc_programs` row with explicit Touch and/or
+Voice slots and one fresh `bc_member_programs` enrollment in one transaction. It
 uses the existing tables—no assignment table is added. Only after the new
-program rows exist are previous assignment enrollments closed, so a failed
+program row exists are previous Brain Coach enrollments closed, so a failed
 activation leaves the live plan unchanged. An in-progress session remains
 pinned to its original program key. Rollback creates fresh enrollments for an
 older immutable program and is refused if any of its exact released slots is no
 longer eligible.
 
-For an Either assignment, cadence is shared but the Touch and Voice programs
-remain separate. The member chooses the mode when starting each session. Touch
-uses the normal program runner; Voice uses VYVA's own Brain Coach voice runner
-and still requires the server-side pilot allowlist. Contact channels remain
-separate from practice mode. B2C exposes separate Touch and Voice challenge
-controls, so each immutable program carries its own exact starting level even
-when both modes belong to the same assignment version. The shared time budget
-is stored on both programs; the compiled slot count is the activity cap copied
-into each session plan.
+For an Either assignment, one enrolled program holds separate Touch and Voice
+slots, and both launch choices resolve to that same program key. The member
+chooses the mode when starting each session. The normal runner filters the
+program to Touch slots, while VYVA's own Brain Coach voice runner filters it to
+Voice slots and still requires the server-side pilot allowlist. Contact
+channels remain separate from practice mode. B2C exposes separate Touch and
+Voice challenge controls, so each mode's slots carry their own exact starting
+level. The shared time budget is stored once; the selected mode's compiled slot
+count is copied into the session as its activity cap.
 
 Voice assignment inventory also requires
 `VYVA_BRAIN_COACH_VOICE_PILOT_CONTENT_IDS`. The configured UUIDs are checked
@@ -70,8 +70,9 @@ the controlled pilot.
 Voice practice is an opt-in tool-driven branch of the existing session API;
 screen programs continue using the screen runner. Start with
 POST /api/brain-coach/sessions and mode voice, program_key (an active
-voice-only enrolled program), device_type (ios/android/web/phone/other),
-and a stable client_result_id. Only explicit voice activity slots are supported.
+enrolled program containing Voice slots), device_type
+(ios/android/web/phone/other), and a stable client_result_id. Only explicit
+Voice slots from that program are selected; Touch slots are ignored.
 A released question must be linked from an active bc_content_items row via
 payload.editorial_item_id, with matching activity, level, version and language;
 its bc_activities row must also be active and voice-capable. The editorial

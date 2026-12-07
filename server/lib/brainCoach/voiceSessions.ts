@@ -153,14 +153,17 @@ export class VoiceSessions {
         if (prior.mode !== "voice" || prior.metadata?.voice_api !== "v1" || prior.metadata.program_key !== input.programKey || prior.device_type !== input.deviceType) return conflict("client_result_id already bound to another session");
         return { session: publicSession(prior), step: await this.current(c,prior) };
       }
-      const enrollment = (await c.query("select mp.id,p.slots,p.minutes from public.bc_member_programs mp join public.bc_programs p on p.key=mp.program_key where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active' and p.is_active = true and p.needs_screen=false for share of mp,p", [profileId,input.programKey])).rows[0];
-      if (!enrollment || !Array.isArray(enrollment.slots) || !enrollment.slots.length || enrollment.slots.length > 50) return conflict("No active voice program");
+      const enrollment = (await c.query("select mp.id,p.slots,p.minutes from public.bc_member_programs mp join public.bc_programs p on p.key=mp.program_key where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active' and p.is_active = true for share of mp,p", [profileId,input.programKey])).rows[0];
+      if (!enrollment || !Array.isArray(enrollment.slots)) return conflict("No active voice program");
+      const voiceSlots = enrollment.slots.filter((slot: unknown): slot is Record<string, unknown> =>
+        object(slot) && slot.kind === "activity" && (!slot.deliveryMode || slot.deliveryMode === "voice"));
+      if (!voiceSlots.length || voiceSlots.length > 50) return conflict("No active voice program");
       const targetMinutes = Number(enrollment.minutes);
       if (!Number.isInteger(targetMinutes) || targetMinutes < 3 || targetMinutes > 30) return conflict("Voice program has an invalid time budget");
       const locale = market(profile.language_preference,profile.language);
       const ids: string[] = [];
-      for (const slot of enrollment.slots) {
-        if (slot.kind !== "activity" || typeof slot.activityKey !== "string" || (slot.deliveryMode && slot.deliveryMode !== "voice")) return conflict("Voice program requires explicit voice activity slots");
+      for (const slot of voiceSlots) {
+        if (typeof slot.activityKey !== "string") return conflict("Voice program requires explicit voice activity slots");
         const pinnedIds = contentPins(slot);
         const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL +
           "and c.activity_key=$2 and c.level=coalesce($3::int,(select level from public.bc_member_area_levels where profile_id=$4 and area=a.area),1) and not(c.id=any($5::uuid[])) " +
@@ -177,7 +180,7 @@ export class VoiceSessions {
           voice_api:"v1",
           voice_content_ids:ids,
           target_minutes:targetMinutes,
-          activity_cap:enrollment.slots.length,
+          activity_cap:voiceSlots.length,
         })])).rows[0];
       return { session: publicSession(s), step: await this.current(c,s) };
     });
