@@ -56,7 +56,14 @@ export function shapeVoiceAnswer(step:Step, params:Record<string,unknown>):Raw {
     if(Object.keys(source).length!==keys.length||keys.some(key=>!Object.prototype.hasOwnProperty.call(source,key)||!rawAnswer(source[key])))throw Error("raw_answers_required");
     return {answers:Object.fromEntries(keys.map(key=>[key,source[key] as string|number|null]))};
   }
-  const answer=params.answer;
+  let answer=params.answer;
+  if(kind==="digits"&&answer!==null){
+    // Realtime tool calls may encode a clearly heard digit sequence as 869,
+    // "8 6 9", or "8, 6, 9". Keep only structural separators out of the
+    // server contract; never extract digits from conversational text.
+    if(typeof answer==="number"&&Number.isSafeInteger(answer)&&answer>=0)answer=String(answer);
+    else if(typeof answer==="string"&&/^[0-9][0-9 ,;-]*[0-9]$|^[0-9]$/.test(answer.trim()))answer=answer.replace(/[^0-9]/g,"");
+  }
   if(!rawAnswer(answer)|| (answer!==null&&kind==="digits"&&(typeof answer!=="string"||!/^[0-9]{1,40}$/.test(answer))) || (answer!==null&&kind==="count"&&(typeof answer!=="number"||answer<0)))throw Error("raw_answer_required");
   return {answer};
 }

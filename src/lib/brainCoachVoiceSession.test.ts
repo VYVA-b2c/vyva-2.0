@@ -37,6 +37,11 @@ describe("Brain Coach voice bridge",()=>{
     expect(()=>shapeVoiceAnswer(step,{answer:"I think 123"})).toThrow();
     expect(()=>shapeVoiceAnswer(step,{answer:"1".repeat(81)})).toThrow();
   });
+  it("normalises clearly structured spoken digits before submission",()=>{
+    expect(shapeVoiceAnswer(step,{answer:869})).toEqual({answer:"869"});
+    expect(shapeVoiceAnswer(step,{answer:"8 6 9"})).toEqual({answer:"869"});
+    expect(shapeVoiceAnswer(step,{answer:"8, 6, 9"})).toEqual({answer:"869"});
+  });
   it("maps ordered story answers to the exact returned question ids",()=>{
     const story:BrainCoachVoiceStep={step_index:1,content:{language:"en",payload:{prompt:"Synthetic story",answer_kind:"questions",questions:[{id:"who",question:"Who?"},{id:"where",question:"Where?"}]}}};
     expect(shapeVoiceAnswer(story,{answers:["Liz",null]})).toEqual({answers:{who:"Liz",where:null}});
