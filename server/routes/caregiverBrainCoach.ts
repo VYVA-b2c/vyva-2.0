@@ -21,6 +21,10 @@ import {
   normalizeBrainCoachCaregiverSettings,
 } from "../lib/brainCoachCaregiverSettings.js";
 import { b2cPreferencesToAssignmentIntent } from "../lib/brainCoachAssignmentAdapter.js";
+import {
+  previewBrainCoachAssignment,
+  unavailableBrainCoachAssignmentPreview,
+} from "../lib/brainCoach/assignmentEligibility.js";
 import { buildBrainCoachDailyPlan, extractBrainCoachPreferences } from "../lib/brainCoachPlan.js";
 import { buildBrainCoachPlanRows } from "../lib/brainCoachPlanLifecycle.js";
 import {
@@ -655,8 +659,15 @@ router.post("/:profileId/plan-preview", requireUser, async (req: Request, res: R
       language: profile?.languagePreference ?? profile?.language,
       timezone: profile?.timezone,
     });
+    let assignmentPreview;
+    try {
+      assignmentPreview = await previewBrainCoachAssignment(pool, assignmentDraft);
+    } catch (error) {
+      console.error("[caregiver-brain-coach] assignment eligibility failed:", error);
+      assignmentPreview = unavailableBrainCoachAssignmentPreview(assignmentDraft);
+    }
 
-    return res.json({ persisted: false, plan, assignmentDraft, permissions: access.permissions });
+    return res.json({ persisted: false, plan, assignmentDraft, assignmentPreview, permissions: access.permissions });
   } catch (error) {
     console.error("[caregiver-brain-coach] plan preview failed:", error);
     return res.status(500).json({ error: "Brain Coach plan preview could not be built." });

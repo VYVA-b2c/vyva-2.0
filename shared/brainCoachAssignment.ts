@@ -190,7 +190,7 @@ export const brainCoachEligibleActivitySchema = z.object({
   contentVersion: z.string().trim().min(1).max(80),
   area: z.enum(BRAIN_COACH_ENGINE_AREAS),
   mode: modeSchema,
-  language: z.string().trim().min(2).max(35),
+  language: z.string().trim().min(1).max(35),
   level: z.number().int().min(1).max(5),
   releasedContentCount: z.number().int().min(0),
   active: z.boolean(),
@@ -201,7 +201,7 @@ export type BrainCoachEligibleActivity = z.infer<typeof brainCoachEligibleActivi
 
 export type BrainCoachAssignmentIssue = {
   severity: "warning" | "blocker";
-  code: "theme_unavailable" | "ambiguous_release" | "small_activity_pool" | "mode_unavailable" | "fallback_only";
+  code: "theme_unavailable" | "ambiguous_release" | "small_activity_pool" | "mode_unavailable" | "fallback_only" | "inventory_unavailable";
   message: string;
   mode?: BrainCoachMode;
   theme?: BrainCoachTheme;
@@ -241,7 +241,7 @@ export type BrainCoachCompiledAssignment = {
 function languageMatches(candidate: string, requested: string) {
   const available = candidate.toLowerCase();
   const desired = requested.toLowerCase();
-  return available === desired || available === desired.split("-")[0];
+  return available === "*" || available === desired || available === desired.split("-")[0];
 }
 
 function statusFor(issues: BrainCoachAssignmentIssue[]): BrainCoachAssignmentStatus {
