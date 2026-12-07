@@ -952,6 +952,10 @@ function renderPage(
       const path = String(input);
       const method = init?.method ?? "GET";
       if (path === "/api/admin/marketing/summary") return jsonResponse(summary);
+      if (path === "/api/admin/marketing/communications" && method === "GET")
+        return jsonResponse({ communications: [] });
+      if (path === "/api/admin/marketing/conversation-state" && method === "GET")
+        return jsonResponse({ states: [] });
       if (path === "/api/admin/marketing/campaigns" && method === "GET")
         return jsonResponse({ campaigns: campaignsResponse });
       if (path === "/api/admin/marketing/journeys" && method === "GET")
@@ -1162,13 +1166,16 @@ afterEach(() => {
 });
 
 describe("MarketingAdminPage", () => {
-  it("opens the requested marketing tab from a direct URL", async () => {
-    renderPage({}, {}, "/admin/marketing/content");
+  it.each([
+    ["content", "marketing-communications-workspace"],
+    ["content-tools", "marketing-content-tab"],
+  ])("opens the %s tab from a direct URL", async (tab, panel) => {
+    renderPage({}, {}, `/admin/marketing/${tab}`);
 
     expect(
-      await screen.findByTestId("marketing-content-tab"),
+      await screen.findByTestId(panel),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("tab-marketing-content")).toHaveAttribute(
+    expect(screen.getByTestId(`tab-marketing-${tab}`)).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -1357,7 +1364,7 @@ describe("MarketingAdminPage", () => {
       openMetadataPanel("marketing-journey-event-metadata-event-1"),
     ).toHaveTextContent("automation-log");
 
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     expect(screen.getByTestId("marketing-content-tab")).not.toHaveTextContent(
       "Lovable content coverage",
     );
@@ -1931,7 +1938,7 @@ describe("MarketingAdminPage", () => {
       openMetadataPanel("marketing-campaign-recipient-snapshot-recipient-105"),
     ).toHaveTextContent("recipient-export-105");
 
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     expect(screen.getByTestId("marketing-media-assets-list")).toHaveTextContent(
       "asset-13.png",
     );
@@ -1994,7 +2001,7 @@ describe("MarketingAdminPage", () => {
     fireEvent.change(screen.getByTestId("input-marketing-search"), {
       target: { value: "partner hero image" },
     });
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     expect(screen.getByTestId("marketing-media-assets-list")).toHaveTextContent(
       "Partner post",
     );
@@ -2088,7 +2095,7 @@ describe("MarketingAdminPage", () => {
     renderPage();
 
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
 
     expect(
       screen.getByTestId("select-marketing-content-source-filter"),
@@ -2152,7 +2159,7 @@ describe("MarketingAdminPage", () => {
     renderPage({ runs: [] }, { content: [], mediaAssets: [] });
 
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
 
     expect(
       screen.getByTestId("marketing-content-empty-diagnostic"),
@@ -2171,7 +2178,7 @@ describe("MarketingAdminPage", () => {
     renderPage();
 
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     fireEvent.change(screen.getByTestId("input-marketing-search"), {
       target: { value: "no matching content" },
     });
@@ -2248,7 +2255,7 @@ describe("MarketingAdminPage", () => {
     renderPage();
 
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     fireEvent.change(
       screen.getByTestId("select-marketing-content-source-filter"),
       { target: { value: "vyva" } },
@@ -2509,7 +2516,7 @@ describe("MarketingAdminPage", () => {
       source: "vyva",
     }] });
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     expect(screen.queryByTestId("marketing-content-draft-form")).not.toBeInTheDocument();
     const filter = screen.getByRole("button", { name: "WhatsApp templates" });
     expect(filter).toHaveAttribute("aria-pressed", "false");
@@ -2531,7 +2538,7 @@ describe("MarketingAdminPage", () => {
     renderPage();
 
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
 
     fireEvent.click(
       screen.getByTestId("button-marketing-delete-content-content-2"),
@@ -2748,7 +2755,7 @@ describe("MarketingAdminPage", () => {
       metadata: { description: "media-only-metadata" },
     }] });
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     fireEvent.change(screen.getByTestId("select-marketing-channel-filter"), { target: { value: "linkedin" } });
     fireEvent.change(screen.getByTestId("input-marketing-search"), { target: { value: search } });
     expect(screen.getByTestId("marketing-media-preview-media-1")).toBeInTheDocument();
@@ -2767,7 +2774,7 @@ describe("MarketingAdminPage", () => {
     renderPage();
 
     await screen.findByTestId("marketing-dashboard-tab");
-    fireEvent.click(screen.getByTestId("tab-marketing-content"));
+    fireEvent.click(screen.getByTestId("tab-marketing-content-tools"));
     expect(screen.getByTestId("marketing-media-assets-list")).toHaveTextContent(
       "Partner post",
     );
