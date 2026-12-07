@@ -12174,8 +12174,7 @@ export default function MarketingAdminPage() {
                         className="overflow-x-auto rounded-xl border border-[#eadfd5]"
                         data-testid="marketing-contacts-table"
                       >
-                        <table className="min-w-[2200px] w-full border-collapse text-left text-sm [&_td:nth-child(12)]:hidden [&_th:nth-child(12)]:hidden">
-                          <table className="min-w-[1480px] w-full table-fixed border-collapse text-left text-sm">
+                        <table className="min-w-[1480px] w-full table-fixed border-collapse text-left text-sm">
                           <colgroup>
                             <col className="w-[19%]" />
                             <col className="w-[16%]" />
