@@ -124,7 +124,7 @@ export class VoiceSessions {
     return s;
   }
   private async question(c: PoolClient, language: string, id: string): Promise<Row> {
-    const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL + "and c.id=$2 for share of c,a,i", [language, id])).rows[0];
+    const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL + "and c.id=$2 for share of c,a", [language, id])).rows[0];
     if (!q) return conflict("No active released question for this step");
     return q;
   }
@@ -166,7 +166,7 @@ export class VoiceSessions {
           "and c.activity_key=$2 and c.level=coalesce($3::int,(select level from public.bc_member_area_levels where profile_id=$4 and area=a.area),1) and not(c.id=any($5::uuid[])) " +
           "and c.content_version=coalesce($6::text,c.content_version) " +
           "and ($7::uuid[] is null or c.id=any($7::uuid[])) " +
-          "order by (select max(st.created_at) from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id where s.profile_id=$4 and st.content_item_id=c.id) asc nulls first,c.id limit 1 for share of c,a,i",
+          "order by (select max(st.created_at) from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id where s.profile_id=$4 and st.content_item_id=c.id) asc nulls first,c.id limit 1 for share of c,a",
           [locale,slot.activityKey,slot.level ?? null,profileId,ids,slot.contentVersion ?? null,pinnedIds])).rows[0];
         if (!q) return conflict("No active released question for a voice program slot");
         ids.push(q.id);

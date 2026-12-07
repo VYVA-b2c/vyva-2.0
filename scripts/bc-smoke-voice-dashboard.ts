@@ -15,16 +15,19 @@ if (url.hostname!=="db."+ref+".supabase.co" && !(url.hostname.endsWith(".pooler.
   throw Error("Refusing to run against any database other than the approved Development project");
 }
 process.env.JWT_SECRET ??= randomUUID();
+const suffix=randomUUID();
+const member="dev-synthetic-voice-api-"+suffix;
+const caregiver="dev-synthetic-voice-caregiver-"+suffix;
+const program="dev_voice_api_"+suffix.replace(/-/g,"_");
+process.env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS=member;
+process.env.BRAIN_COACH_VOICE_PROGRAM_KEY=program;
+process.env.BRAIN_COACH_VOICE_PROVIDER="stub";
 const {pool}=await import("../server/db.js");
 const {authMiddleware,requireUser}=await import("../server/middleware/auth.js");
 const {default:brainCoach}=await import("../server/routes/brainCoach.js");
 const {default:caregiverBrainCoach}=await import("../server/routes/caregiverBrainCoach.js");
 const sqlClient=await pool.connect();
 const originalQuery=pool.query.bind(pool),originalConnect=pool.connect.bind(pool);
-const suffix=randomUUID();
-const member="dev-synthetic-voice-api-"+suffix;
-const caregiver="dev-synthetic-voice-caregiver-"+suffix;
-const program="dev_voice_api_"+suffix.replace(/-/g,"_");
 let server:ReturnType<express.Express["listen"]>|undefined;
 let passed=false;
 try {
@@ -40,7 +43,7 @@ try {
   // to other connections. Neither the program nor activity is left active.
   await sqlClient.query("update public.bc_activities set is_active=true where key='reverse_digits' and voice_capable=true");
   const released=(await sqlClient.query("insert into public.bc_content_items(activity_key,level,language,payload,is_active,content_version) values('reverse_digits',$1,'en',jsonb_build_object('editorial_item_id',$2::text),true,$3) returning id",[source.engine_level,source.id,source.version])).rows[0];
-  await sqlClient.query("insert into public.bc_programs(key,name,slots,sessions_week,session_target,minutes,needs_screen,is_active) values($1,'Synthetic voice API proof',$2::jsonb,1,1,1,false,true)",[program,JSON.stringify([{kind:"activity",activityKey:"reverse_digits",deliveryMode:"voice",level:source.engine_level}])]);
+  await sqlClient.query("insert into public.bc_programs(key,name,slots,sessions_week,session_target,minutes,needs_screen,is_active) values($1,'Synthetic voice API proof',$2::jsonb,1,1,3,false,true)",[program,JSON.stringify([{kind:"activity",activityKey:"reverse_digits",deliveryMode:"voice",level:source.engine_level,contentItemIds:[released.id]}])]);
   await sqlClient.query("insert into public.bc_member_programs(profile_id,program_key,state) values($1,$2,'active')",[member,program]);
 
   // Both the actual routers and Drizzle's access checks use the same physical

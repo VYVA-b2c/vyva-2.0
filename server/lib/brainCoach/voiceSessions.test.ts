@@ -33,6 +33,9 @@ describe("voice API",()=>{
       target_minutes:5,
       activity_cap:1,
     });
+    const releasedQuestionReads=f.calls.filter(c=>c.sql.includes("bc_editorial.voice_practice_items"));
+    expect(releasedQuestionReads.every(c=>c.sql.includes("for share of c,a"))).toBe(true);
+    expect(releasedQuestionReads.some(c=>c.sql.includes("for share of c,a,i"))).toBe(false);
   });
   it("fails closed when no active question is released",async()=>{
     const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[]]);

@@ -317,7 +317,7 @@ function fail(res: Response, error: unknown): void {
   // client_result_id bound elsewhere) and on genuine faults. Treat the known
   // caller mistakes as 409 so a client can tell them apart from a 500.
   const conflict = /already bound|closed session|no active|requires a screen|not provisioned|until every program slot/i.test(message);
-  if (!conflict) console.error("[brainCoach] request failed");
+  if (!conflict) console.error("[brainCoach] request failed", error instanceof Error ? error.message : error);
   res.status(conflict ? 409 : 500).json({ error: conflict ? message : "Brain Coach request failed" });
 }
 
