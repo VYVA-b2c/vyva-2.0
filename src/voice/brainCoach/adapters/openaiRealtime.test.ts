@@ -32,7 +32,11 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     if (update.type === "session.update") {
       expect(update.session.audio.input.turn_detection.create_response).toBe(false);
       expect(update.session.tools).toEqual([]);
-      event("session.updated", { session: update.session });
+      // Studio can report its initial configuration before echoing our update.
+      event("session.updated", { session: { tools: [{ type: "function" }], tool_choice: "auto",
+        audio: { input: { turn_detection: { create_response: true, interrupt_response: true } } } } });
+      expect(tracks.every(track => !track.enabled)).toBe(true);
+      queueMicrotask(() => event("session.updated", { session: update.session }));
     }
   });
   const exchangeOffer = vi.fn().mockResolvedValue("test-answer");

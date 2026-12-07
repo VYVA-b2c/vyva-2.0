@@ -61,10 +61,11 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         if (event.type === "error") return finish(new Error("brain_coach_voice_configuration_failed"));
         if (event.type !== "session.updated") return;
         const vad = event.session?.audio?.input?.turn_detection;
+        // Studio may publish its defaults before acknowledging this channel's update.
+        // Leave the mic gated until practice settings arrive or negotiation times out.
         if (vad?.create_response !== false || vad?.interrupt_response !== false ||
-            !Array.isArray(event.session?.tools) || event.session.tools.length !== 0) {
-          return finish(new Error("brain_coach_voice_configuration_failed"));
-        }
+            !Array.isArray(event.session?.tools) || event.session.tools.length !== 0 ||
+            event.session.tool_choice !== "none") return;
         finish();
       };
       const configure = () => {
