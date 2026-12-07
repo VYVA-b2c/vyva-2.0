@@ -77,8 +77,15 @@ export class SlotFiller {
     const used = new Set(sessionSoFar.map((step) => step.activityKey));
     const activity = await this.resolveActivity(member, program, slot, slotIndex, used, mode);
     const activityLevel = await this.storage.getAreaLevel(member.profileId, activity.area);
-    const level = Math.max(1, Math.min(5, Math.min(activityLevel.level, slot.kind === "area" ? slot.maxLevel ?? 5 : 5)));
-    const levelRows = await this.storage.listContentItems(activity.key, level, member.language);
+    const level = slot.kind === "activity" && slot.level
+      ? Math.max(1, Math.min(5, slot.level))
+      : Math.max(1, Math.min(5, Math.min(activityLevel.level, slot.kind === "area" ? slot.maxLevel ?? 5 : 5)));
+    const levelRows = await this.storage.listContentItems(
+      activity.key,
+      level,
+      member.language,
+      slot.kind === "activity" ? slot.contentVersion : undefined,
+    );
     // An absent language match may still be served through language-independent content.
     const matchingLanguage = levelRows.filter((item) => item.language === member.language || item.language === null);
     const params = (await this.getLevelParams(activity.key, level));

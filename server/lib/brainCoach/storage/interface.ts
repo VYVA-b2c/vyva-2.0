@@ -10,6 +10,8 @@ export interface BrainCoachStorage {
    * `hasScreen` to true silently breaks that on every step after the first.
    */
   getMemberContext(profileId: string): Promise<MemberContext | null>;
+  /** Resolve immutable database-backed assignment programs as well as built-ins. */
+  getProgramDefinition(programKey: string): Promise<ProgramDefinition | null>;
   /** Assets a content item's payload references, so scorers can stay pure. */
   listContentAssets(ids: readonly string[]): Promise<ContentAsset[]>;
   getActivity(key: string): Promise<Activity | null>;
@@ -17,7 +19,7 @@ export interface BrainCoachStorage {
   getAreaLevel(profileId: string, area: Area): Promise<AreaLevel>;
   getLevelParams(activityKey: string, level: number): Promise<import('../core/types.js').JsonObject>;
   getActivityRecency(profileId: string, activityKeys: string[]): Promise<ActivityRecency[]>;
-  listContentItems(activityKey: string, level: number, language: string): Promise<ContentItem[]>;
+  listContentItems(activityKey: string, level: number, language: string, contentVersion?: string): Promise<ContentItem[]>;
   listContentServes(profileId: string, activityKey: string, level: number): Promise<ContentServe[]>;
   getActiveMemberProgramId(profileId: string, programKey: string): Promise<string | null>;
   getSessionByClientResult(profileId: string, clientResultId: string): Promise<SessionRecord | null>;

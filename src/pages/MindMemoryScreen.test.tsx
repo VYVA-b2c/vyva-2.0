@@ -5,10 +5,12 @@ import MindMemoryScreen from "./MindMemoryScreen";
 import { HOME_MASTER_THEME_STORAGE_KEY } from "@/hooks/useHomeMasterTheme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
+import type { BrainCoachAssignmentVersionView } from "@/lib/brainCoachAssignments";
 
 const guardPathMock = vi.hoisted(() => vi.fn());
 
 vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => fallback ?? _key,
   }),
@@ -31,7 +33,7 @@ function LocationProbe() {
   return <div data-testid="current-route">{location.pathname}</div>;
 }
 
-function renderMindMemory(progress?: BrainCoachProgress) {
+function renderMindMemory(progress?: BrainCoachProgress, assignment?: BrainCoachAssignmentVersionView) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -42,6 +44,7 @@ function renderMindMemory(progress?: BrainCoachProgress) {
     },
   });
   if (progress) queryClient.setQueryData(["/api/games/progress"], progress);
+  queryClient.setQueryData(["/api/brain-coach/assignments/current"], { assignment: assignment ?? null });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/mind-memory"]}>
@@ -125,5 +128,23 @@ describe("MindMemoryScreen", () => {
 
     fireEvent.click(screen.getByTestId(testId));
     expect(screen.getByTestId("current-route")).toHaveTextContent(route);
+  });
+
+  it("lets the member choose Touch from an active assignment", () => {
+    renderMindMemory(undefined, {
+      assignmentId: "00000000-0000-4000-8000-000000000123",
+      version: 2,
+      createdAt: "2026-12-07T10:00:00.000Z",
+      lastActivatedAt: "2026-12-07T10:00:00.000Z",
+      state: "active",
+      previewStatus: "green",
+      intent: {} as BrainCoachAssignmentVersionView["intent"],
+      programs: { touch: "bca_2_touch", voice: "bca_2_voice" },
+    });
+
+    expect(screen.getByTestId("button-brain-coach-start-touch")).toBeInTheDocument();
+    expect(screen.getByTestId("button-brain-coach-start-voice")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-brain-coach-start-touch"));
+    expect(screen.getByTestId("current-route")).toHaveTextContent("/brain-coach/program/bca_2_touch");
   });
 });

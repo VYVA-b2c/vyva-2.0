@@ -26,6 +26,33 @@ useLiveFeed (poll 10 s, backoff, stops after 8 failures, pauses when tab hidden)
   - External sharing is not enabled.
 
 
+## Versioned member assignments
+
+The B2C configuration UI produces the shared, versioned Brain Coach assignment
+intent. `POST /api/brain-coach/assignments/preview` compiles that intent only
+against active, released content at an exact activity, level, language and
+content version. Green is ready, Amber requires an explicit acknowledgement,
+and Red cannot replace the member's current plan. Touch eligibility is limited
+to activities the current screen runner can render. Voice eligibility remains
+limited to the controlled Reverse Digits and Immediate Story Recall pilot; the
+prototype bank is not globally exposed.
+
+Activation creates immutable `bc_programs` rows with explicit Touch and/or
+Voice slots and fresh `bc_member_programs` enrollments in one transaction. It
+uses the existing tables—no assignment table is added. Only after the new
+program rows exist are previous assignment enrollments closed, so a failed
+activation leaves the live plan unchanged. An in-progress session remains
+pinned to its original program key. Rollback creates fresh enrollments for an
+older immutable program and is refused if any of its exact released slots is no
+longer eligible.
+
+For an Either assignment, cadence is shared but the Touch and Voice programs
+remain separate. The member chooses the mode when starting each session. Touch
+uses the normal program runner; Voice uses VYVA's own Brain Coach voice runner
+and still requires the server-side pilot allowlist. Contact channels remain
+separate from practice mode.
+
+
 ## Member voice practice session API
 
 Voice practice is an opt-in tool-driven branch of the existing session API;

@@ -50,10 +50,12 @@ describe("Brain Coach assignment eligibility", () => {
   });
 
   it("keeps Voice behind its editorial pointer and scorer gates", () => {
+    expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("a.key in ('face_name_match', 'number_trails')");
     expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("i.id::text = c.payload->>'editorial_item_id'");
     expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("i.version = c.content_version");
     expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("i.engine_level = c.level");
     expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("i.delivery_mode = 'voice'");
+    expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("a.key in ('reverse_digits', 'immediate_story_recall')");
     expect(BRAIN_COACH_ASSIGNMENT_INVENTORY_SQL).toContain("i.scorer_version = 3");
   });
 

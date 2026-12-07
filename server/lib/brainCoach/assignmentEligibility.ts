@@ -27,6 +27,7 @@ with touch_inventory as (
     from public.bc_activities a
     join public.bc_content_items c on c.activity_key = a.key
    where a.is_active = true
+     and a.key in ('face_name_match', 'number_trails')
      and c.is_active = true
      and not coalesce(c.payload ? 'editorial_item_id', false)
    group by a.key, c.content_version, a.area, coalesce(c.language, '*'), c.level
@@ -48,6 +49,7 @@ with touch_inventory as (
    where a.is_active = true
      and a.voice_capable = true
      and a.needs_screen = false
+     and a.key in ('reverse_digits', 'immediate_story_recall')
      and c.is_active = true
      and i.delivery_mode = 'voice'
      and c.language in (i.locale, split_part(i.locale, '-', 1))

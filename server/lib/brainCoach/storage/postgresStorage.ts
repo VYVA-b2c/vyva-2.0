@@ -3,7 +3,7 @@ import { normalizeContentLanguage } from "../../../../shared/brainCoachLanguage.
 import type { BrainCoachStorage } from "./interface.js";
 import type {
   Activity, ActivityRecency, Area, AreaLevel, ContentAsset, ContentItem, ContentServe, JsonObject,
-  MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep,
+  MemberContext, ProgramDefinition, CompletedAreaStep, SessionMode, SessionRecord, SessionStep, Slot,
 } from "../core/types.js";
 
 type Row = Record<string, unknown>;
@@ -45,6 +45,45 @@ const SESSION_SELECT = `select s.*, coalesce(mp.program_key, s.metadata->>'progr
   from public.bc_sessions s left join public.bc_member_programs mp on mp.id = s.member_program_id`;
 const STEP_SELECT = `select * from public.bc_session_steps`;
 
+function programSlot(value: unknown): Slot | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  if (row.kind === "area" && ["memory", "words", "focus", "thinking", "calm"].includes(String(row.area))) {
+    return {
+      kind: "area",
+      area: row.area as Area,
+      ...(Number.isInteger(row.maxLevel) ? { maxLevel: Number(row.maxLevel) } : {}),
+    };
+  }
+  if (row.kind !== "activity" || typeof row.activityKey !== "string" || !row.activityKey) return null;
+  return {
+    kind: "activity",
+    activityKey: row.activityKey,
+    ...(Number.isInteger(row.level) ? { level: Number(row.level) } : {}),
+    ...(typeof row.contentVersion === "string" && row.contentVersion ? { contentVersion: row.contentVersion } : {}),
+    ...(row.deliveryMode === "screen" || row.deliveryMode === "voice" ? { deliveryMode: row.deliveryMode } : {}),
+    ...(row.assignment && typeof row.assignment === "object" && !Array.isArray(row.assignment)
+      ? { assignment: row.assignment as JsonObject }
+      : {}),
+  };
+}
+
+function program(row: Row): ProgramDefinition | null {
+  const slots = Array.isArray(row.slots) ? row.slots.map(programSlot) : [];
+  if (!slots.length || slots.some((slot) => !slot)) return null;
+  const explicit = slots.find((slot): slot is Extract<Slot, { kind: "activity" }> => slot?.kind === "activity");
+  return {
+    key: row.key as string,
+    name: row.name as string,
+    slots: slots as Slot[],
+    sessionsWeek: Number(row.sessions_week) || 1,
+    sessionTarget: Number(row.session_target) || Number(row.sessions_week) || 1,
+    minutes: Number(row.minutes) || 5,
+    signatureActivityKey: (row.signature_activity_key as string | null) ?? explicit?.activityKey ?? "",
+    needsScreen: row.needs_screen === true,
+  };
+}
+
 export class PostgresBrainCoachStorage implements BrainCoachStorage {
   constructor(private readonly pool: Pool) {}
 
@@ -70,6 +109,15 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       ),
       hasScreen: row.has_screen as boolean,
     };
+  }
+
+  async getProgramDefinition(programKey: string): Promise<ProgramDefinition | null> {
+    const result = await this.pool.query(`
+      select key,name,slots,sessions_week,session_target,minutes,signature_activity_key,needs_screen
+        from public.bc_programs
+       where key=$1 and is_active=true
+    `, [programKey]);
+    return result.rows[0] ? program(result.rows[0]) : null;
   }
 
   async listContentAssets(ids: readonly string[]): Promise<ContentAsset[]> {
@@ -118,12 +166,13 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
     `, [profileId, activityKeys]);
     return result.rows.map((row) => ({ activityKey: row.activity_key as string, lastServedAt: asDate(row.last_served_at as Date | string | null) }));
   }
-  async listContentItems(activityKey: string, level: number, language: string): Promise<ContentItem[]> {
+  async listContentItems(activityKey: string, level: number, language: string, contentVersion?: string): Promise<ContentItem[]> {
     const result = await this.pool.query(`
       select id,activity_key,level,language,payload,content_version,is_active
       from public.bc_content_items
       where activity_key=$1 and level=$2 and is_active=true and (language=$3 or language is null)
-    `, [activityKey, level, language]);
+        and ($4::text is null or content_version=$4)
+    `, [activityKey, level, language, contentVersion ?? null]);
     return result.rows.map(content);
   }
   async listContentServes(profileId: string, activityKey: string, level: number): Promise<ContentServe[]> {

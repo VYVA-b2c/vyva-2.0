@@ -8,6 +8,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   readonly memberContexts = new Map<string, MemberContext>();
   readonly contentAssets = new Map<string, ContentAsset>();
   readonly activities = new Map<string, Activity>();
+  readonly programs = new Map<string, ProgramDefinition>();
   readonly levelParams = new Map<string, JsonObject>();
   readonly contentItems = new Map<string, ContentItem>();
   readonly sessions = new Map<string, SessionRecord>();
@@ -18,6 +19,10 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
   readonly sessionsCompletedByProgram = new Map<string, number>();
 
   setMemberContext(value: MemberContext): void { this.memberContexts.set(value.profileId, value); }
+  addProgram(value: ProgramDefinition): void { this.programs.set(value.key, value); }
+  async getProgramDefinition(programKey: string): Promise<ProgramDefinition | null> {
+    return this.programs.get(programKey) ?? null;
+  }
   addContentAsset(value: ContentAsset): void { this.contentAssets.set(value.id, value); }
   async getMemberContext(profileId: string): Promise<MemberContext | null> {
     return this.memberContexts.get(profileId) ?? null;
@@ -72,10 +77,11 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
       return { activityKey, lastServedAt: dates.length ? new Date(Math.max(...dates)) : null };
     });
   }
-  async listContentItems(activityKey: string, level: number, language: string): Promise<ContentItem[]> {
+  async listContentItems(activityKey: string, level: number, language: string, contentVersion?: string): Promise<ContentItem[]> {
     return [...this.contentItems.values()].filter((item) =>
       item.activityKey === activityKey && item.level === level && item.isActive
-      && (item.language === language || item.language === null));
+      && (item.language === language || item.language === null)
+      && (!contentVersion || item.contentVersion === contentVersion));
   }
   async listContentServes(profileId: string, activityKey: string, level: number): Promise<ContentServe[]> {
     const result: ContentServe[] = [];

@@ -1,11 +1,20 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
 import { VoiceSessions, VoiceSessionError } from "../lib/brainCoach/voiceSessions.js";
+import { previewBrainCoachAssignment } from "../lib/brainCoach/assignmentEligibility.js";
+import {
+  activateBrainCoachAssignment,
+  BrainCoachAssignmentVersionError,
+  listBrainCoachAssignmentVersions,
+  rollbackBrainCoachAssignment,
+} from "../lib/brainCoach/assignmentVersions.js";
 import { ingestMemberEvent, validateMemberEvent } from "../lib/brainCoach/dashboard/events.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
+import { brainCoachAssignmentIntentSchema } from "../../shared/brainCoachAssignment.js";
 
 /**
  * HTTP surface over the Brain Coach engine. Phase 2a deliberately shipped no
@@ -26,9 +35,15 @@ const profileIdOf = (req: Request): string =>
 
 const VOICE_TRANSPORT_INSTRUCTIONS = "Read only the exact text supplied by VYVA. Do not add, judge, score, praise, correct, or choose questions.";
 
+const assignmentPreviewSchema = z.object({ intent: brainCoachAssignmentIntentSchema }).strict();
+const assignmentActivationSchema = z.object({
+  intent: brainCoachAssignmentIntentSchema,
+  acknowledgeAmber: z.boolean().optional().default(false),
+}).strict();
+const assignmentRollbackSchema = z.object({ acknowledgeAmber: z.boolean().optional().default(false) }).strict();
+
 export function resolveBrainCoachVoiceLaunch(userId: string, env: NodeJS.ProcessEnv = process.env) {
-  const allowed = new Set((env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
-  if (!allowed.has(userId)) throw new VoiceSessionError(403, "Brain Coach voice pilot is not enabled for this member");
+  if (!isBrainCoachVoicePilotMember(userId, env)) throw new VoiceSessionError(403, "Brain Coach voice pilot is not enabled for this member");
   const programKey = env.BRAIN_COACH_VOICE_PROGRAM_KEY?.trim();
   if (!programKey || !/^[a-zA-Z0-9_-]{1,100}$/.test(programKey)) throw new VoiceSessionError(503, "Brain Coach voice program is not configured");
   const provider = env.BRAIN_COACH_VOICE_PROVIDER?.trim().toLowerCase() || "stub";
@@ -36,12 +51,28 @@ export function resolveBrainCoachVoiceLaunch(userId: string, env: NodeJS.Process
   return { provider, programKey } as const;
 }
 
+export function isBrainCoachVoicePilotMember(userId: string, env: NodeJS.ProcessEnv = process.env) {
+  const allowed = new Set((env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  return allowed.has(userId);
+}
+
+function assignmentUsesVoice(intent: { modePolicy: string }) {
+  return intent.modePolicy === "voice" || intent.modePolicy === "either";
+}
+
 router.post("/voice-token", async (req: Request, res: Response) => {
   try {
     const userId = profileIdOf(req);
     const launch = resolveBrainCoachVoiceLaunch(userId);
+    const assignments = await listBrainCoachAssignmentVersions(pool, userId);
+    const currentAssignment = assignments.find((entry) => entry.state === "active" || entry.state === "paused");
+    if (currentAssignment?.state === "paused") throw new VoiceSessionError(409, "Brain Coach practice is paused");
+    if (currentAssignment && !currentAssignment.programs.voice) {
+      throw new VoiceSessionError(409, "Voice is not enabled in the current Brain Coach plan");
+    }
+    const programKey = currentAssignment?.programs.voice ?? launch.programKey;
     res.setHeader("cache-control", "no-store");
-    if (launch.provider === "stub") return res.json({ provider: "stub", program_key: launch.programKey });
+    if (launch.provider === "stub") return res.json({ provider: "stub", program_key: programKey });
     const apiKey = process.env.OPENAI_API_KEY?.trim();
     if (!apiKey) throw new VoiceSessionError(503, "Brain Coach voice transport is not configured");
     const upstream = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
@@ -69,9 +100,97 @@ router.post("/voice-token", async (req: Request, res: Response) => {
     });
     const data = await upstream.json() as { value?:string; expires_at?:number };
     if (!upstream.ok || !data.value) throw new VoiceSessionError(502, "Brain Coach voice transport is unavailable");
-    return res.json({ provider: "openai", program_key: launch.programKey, value: data.value, expires_at: data.expires_at });
+    return res.json({ provider: "openai", program_key: programKey, value: data.value, expires_at: data.expires_at });
   } catch (error) {
     return fail(res, error);
+  }
+});
+
+router.post("/assignments/preview", async (req: Request, res: Response) => {
+  const parsed = assignmentPreviewSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Brain Coach assignment is invalid", details: parsed.error.flatten() });
+  if (assignmentUsesVoice(parsed.data.intent) && !isBrainCoachVoicePilotMember(profileIdOf(req))) {
+    return res.status(403).json({ error: "Voice practice is currently available only to the controlled pilot" });
+  }
+  try {
+    res.setHeader("cache-control", "no-store");
+    return res.json({ preview: await previewBrainCoachAssignment(pool, parsed.data.intent) });
+  } catch (error) {
+    console.error("[brainCoach] assignment preview failed");
+    return res.status(503).json({ error: "Brain Coach assignment eligibility could not be checked" });
+  }
+});
+
+router.get("/assignments", async (req: Request, res: Response) => {
+  try {
+    res.setHeader("cache-control", "no-store");
+    const assignments = await listBrainCoachAssignmentVersions(pool, profileIdOf(req));
+    return res.json({ assignments });
+  } catch (error) {
+    console.error("[brainCoach] assignment history failed");
+    return res.status(500).json({ error: "Brain Coach assignment history could not be loaded" });
+  }
+});
+
+router.get("/assignments/current", async (req: Request, res: Response) => {
+  try {
+    res.setHeader("cache-control", "no-store");
+    const assignments = await listBrainCoachAssignmentVersions(pool, profileIdOf(req));
+    return res.json({ assignment: assignments.find((entry) => entry.state === "active" || entry.state === "paused") ?? null });
+  } catch (error) {
+    console.error("[brainCoach] current assignment failed");
+    return res.status(500).json({ error: "Current Brain Coach assignment could not be loaded" });
+  }
+});
+
+router.post("/assignments/activate", async (req: Request, res: Response) => {
+  const parsed = assignmentActivationSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Brain Coach assignment is invalid", details: parsed.error.flatten() });
+  if (assignmentUsesVoice(parsed.data.intent) && !isBrainCoachVoicePilotMember(profileIdOf(req))) {
+    return res.status(403).json({ error: "Voice practice is currently available only to the controlled pilot" });
+  }
+  try {
+    const userId = profileIdOf(req);
+    const result = await activateBrainCoachAssignment(pool, {
+      profileId: userId,
+      actorUserId: userId,
+      intent: parsed.data.intent,
+      acknowledgeAmber: parsed.data.acknowledgeAmber,
+    });
+    return res.status(201).json(result);
+  } catch (error) {
+    if (error instanceof BrainCoachAssignmentVersionError) {
+      return res.status(error.status).json({ error: error.message, preview: error.preview });
+    }
+    console.error("[brainCoach] assignment activation failed");
+    return res.status(500).json({ error: "Brain Coach assignment could not be activated" });
+  }
+});
+
+router.post("/assignments/:assignmentId/rollback", async (req: Request, res: Response) => {
+  const parsed = assignmentRollbackSchema.safeParse(req.body ?? {});
+  if (!parsed.success || !z.string().uuid().safeParse(req.params.assignmentId).success) {
+    return res.status(400).json({ error: "Brain Coach rollback request is invalid" });
+  }
+  try {
+    const userId = profileIdOf(req);
+    const history = await listBrainCoachAssignmentVersions(pool, userId);
+    const target = history.find((entry) => entry.assignmentId === String(req.params.assignmentId));
+    if (target && assignmentUsesVoice(target.intent) && !isBrainCoachVoicePilotMember(userId)) {
+      return res.status(403).json({ error: "Voice practice is currently available only to the controlled pilot" });
+    }
+    return res.json(await rollbackBrainCoachAssignment(pool, {
+      profileId: userId,
+      actorUserId: userId,
+      assignmentId: String(req.params.assignmentId),
+      acknowledgeAmber: parsed.data.acknowledgeAmber,
+    }));
+  } catch (error) {
+    if (error instanceof BrainCoachAssignmentVersionError) {
+      return res.status(error.status).json({ error: error.message, preview: error.preview });
+    }
+    console.error("[brainCoach] assignment rollback failed");
+    return res.status(500).json({ error: "Brain Coach assignment could not be restored" });
   }
 });
 
@@ -185,7 +304,8 @@ router.post("/sessions", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "client_result_id is required" });
     }
     if (mode === "voice") return res.json(await voiceSessions.start(profileId,req.body));
-    const program = engine.programs.find((candidate) => candidate.key === programKey);
+    const program = engine.programs.find((candidate) => candidate.key === programKey)
+      ?? await engine.storage.getProgramDefinition(programKey);
     if (!program) return res.status(404).json({ error: "Program not found" });
 
     const member = await engine.storage.getMemberContext(profileId);

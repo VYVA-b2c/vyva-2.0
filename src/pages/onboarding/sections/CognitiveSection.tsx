@@ -19,6 +19,23 @@ import { queryClient, apiFetch } from "@/lib/queryClient";
 import type { AutoSaveStatus } from "@/hooks/useAutoSave";
 import { useToast } from "@/hooks/use-toast";
 import { friendlyError } from "@/lib/apiError";
+import {
+  activateB2CBrainCoachAssignment,
+  createB2CBrainCoachAssignmentIntent,
+  defaultB2CBrainCoachAssignmentChoices,
+  loadCurrentB2CBrainCoachAssignment,
+  previewB2CBrainCoachAssignment,
+  type B2CBrainCoachAssignmentChoices,
+  type BrainCoachAssignmentVersionView,
+} from "@/lib/brainCoachAssignments";
+import {
+  BRAIN_COACH_THEMES,
+  type BrainCoachCompiledAssignment,
+  type BrainCoachGoal,
+  type BrainCoachModePolicy,
+  type BrainCoachTheme,
+  type BrainCoachThemePriority,
+} from "../../../../shared/brainCoachAssignment";
 import { BadgeCheck, Brain, Clock3, MessagesSquare, Mic, Moon, Repeat, Sparkles, Sun } from "lucide-react";
 import {
   applyProfileVoiceCorrection,
@@ -82,6 +99,53 @@ const STYLE_OPTIONS: SeniorChoiceOption[] = [
   { value: "very_simple", label: "Very simple", description: "More repetition and shorter steps.", icon: <Moon size={17} /> },
 ];
 
+const GOAL_OPTIONS: SeniorChoiceOption[] = [
+  { value: "general_stimulation", label: "Keep my mind active", icon: <Sparkles size={17} /> },
+  { value: "memory_support", label: "Support memory", icon: <Brain size={17} /> },
+  { value: "attention_support", label: "Improve focus", icon: <BadgeCheck size={17} /> },
+  { value: "language", label: "Practise words", icon: <MessagesSquare size={17} /> },
+  { value: "mixed", label: "A balanced mix", icon: <Repeat size={17} /> },
+];
+
+const MODE_OPTIONS: SeniorChoiceOption[] = [
+  { value: "touch", label: "Touch", description: "Use activities on the screen.", icon: <BadgeCheck size={17} /> },
+  { value: "voice", label: "Voice", description: "Listen and answer aloud.", icon: <Mic size={17} /> },
+  { value: "either", label: "Either", description: "Choose Touch or Voice each session.", icon: <Sparkles size={17} /> },
+];
+
+const FREQUENCY_OPTIONS: SeniorChoiceOption[] = [
+  { value: "1", label: "Once a week", icon: <Clock3 size={17} /> },
+  { value: "3", label: "3 days a week", icon: <Clock3 size={17} /> },
+  { value: "5", label: "5 days a week", icon: <Clock3 size={17} /> },
+];
+
+const DIFFICULTY_OPTIONS: SeniorChoiceOption[] = [
+  { value: "gentler", label: "Gentler", description: "Build confidence gradually.", icon: <Moon size={17} /> },
+  { value: "balanced", label: "Balanced", description: "Adjust automatically over time.", icon: <BadgeCheck size={17} /> },
+  { value: "challenging", label: "More challenge", description: "Progress when results support it.", icon: <Sparkles size={17} /> },
+];
+
+const THEME_LABELS: Record<BrainCoachTheme, string> = {
+  memory: "Memory",
+  focus_attention: "Focus & attention",
+  language_verbal: "Language & words",
+  reasoning_problem_solving: "Reasoning",
+  everyday_thinking: "Everyday thinking",
+  orientation: "Orientation",
+};
+
+const PRIORITY_LABELS: Record<BrainCoachThemePriority, string> = {
+  off: "Off",
+  standard: "Included",
+  high: "Priority",
+};
+
+function nextThemePriority(value: BrainCoachThemePriority): BrainCoachThemePriority {
+  if (value === "off") return "standard";
+  if (value === "standard") return "high";
+  return "off";
+}
+
 export default function CognitiveSection() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -95,6 +159,12 @@ export default function CognitiveSection() {
     communication_style: "standard",
   });
   const [saving, setSaving] = useState(false);
+  const [assignmentChoices, setAssignmentChoices] = useState<B2CBrainCoachAssignmentChoices>(
+    () => defaultB2CBrainCoachAssignmentChoices(),
+  );
+  const [assignmentPreview, setAssignmentPreview] = useState<BrainCoachCompiledAssignment | null>(null);
+  const [assignmentBusy, setAssignmentBusy] = useState<"preview" | "activate" | null>(null);
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
   const [speakItOpen, setSpeakItOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<ProfileVoiceDraft | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
@@ -134,10 +204,17 @@ export default function CognitiveSection() {
   const cancelAutoSave = () => undefined;
 
   const formRef = useRef(form);
+  const assignmentLoadedRef = useRef(false);
   useEffect(() => { formRef.current = form; }, [form]);
 
   const { data, isLoading } = useQuery<{ profile: { cognitive?: CognitiveForm } | null }>({
     queryKey: ["/api/onboarding/state"],
+  });
+
+  const currentAssignmentQuery = useQuery<{ assignment: BrainCoachAssignmentVersionView | null }>({
+    queryKey: ["/api/brain-coach/assignments/current"],
+    queryFn: loadCurrentB2CBrainCoachAssignment,
+    retry: false,
   });
 
   useEffect(() => {
@@ -146,6 +223,31 @@ export default function CognitiveSection() {
       setForm((prev) => ({ ...prev, ...saved }));
     }
   }, [data]);
+
+  useEffect(() => {
+    if (assignmentLoadedRef.current || currentAssignmentQuery.isLoading) return;
+    assignmentLoadedRef.current = true;
+    const active = currentAssignmentQuery.data?.assignment;
+    if (!active) return;
+    const guidance = active.intent.difficulty.touch?.guidance
+      ?? active.intent.difficulty.voice?.guidance
+      ?? "balanced";
+    setAssignmentChoices({
+      goal: active.intent.goal,
+      themePriorities: active.intent.themePriorities,
+      modePolicy: active.intent.modePolicy,
+      sessionsPerWeek: active.intent.cadence.sessionsPerWeek,
+      difficultyGuidance: guidance,
+    });
+    setForm((current) => ({
+      ...current,
+      session_length_mins: active.intent.session.targetMinutes,
+      training_time: active.intent.cadence.preferredTime,
+      pace: active.intent.interaction?.pace ?? current.pace,
+      variety: active.intent.interaction?.variety ?? current.variety,
+      communication_style: active.intent.interaction?.communicationStyle ?? current.communication_style,
+    }));
+  }, [currentAssignmentQuery.data?.assignment, currentAssignmentQuery.isLoading]);
 
   const setVoiceGuidance = useCallback(
     (guidance: Parameters<typeof setGuidance>[0]) => {
@@ -203,6 +305,71 @@ export default function CognitiveSection() {
   const set = (field: string, value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setAutoSaveStatus("idle");
+  };
+
+  const assignmentIntent = useMemo(() => createB2CBrainCoachAssignmentIntent({
+    choices: assignmentChoices,
+    preferences: {
+      sessionLengthMins: form.session_length_mins,
+      trainingTime: form.training_time,
+      pace: form.pace,
+      variety: form.variety,
+      communicationStyle: form.communication_style,
+    },
+    language: typeof navigator === "undefined" ? "en-GB" : navigator.language,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  }), [assignmentChoices, form.communication_style, form.pace, form.session_length_mins, form.training_time, form.variety]);
+
+  useEffect(() => {
+    setAssignmentPreview(null);
+    setAssignmentError(null);
+  }, [assignmentIntent]);
+
+  const updateGoal = (goal: BrainCoachGoal) => {
+    const defaults = defaultB2CBrainCoachAssignmentChoices(goal);
+    setAssignmentChoices((current) => ({
+      ...current,
+      goal,
+      themePriorities: defaults.themePriorities,
+    }));
+  };
+
+  const updateTheme = (theme: BrainCoachTheme) => {
+    setAssignmentChoices((current) => ({
+      ...current,
+      themePriorities: {
+        ...current.themePriorities,
+        [theme]: nextThemePriority(current.themePriorities[theme]),
+      },
+    }));
+  };
+
+  const handleAssignmentPreview = async () => {
+    setAssignmentBusy("preview");
+    setAssignmentError(null);
+    try {
+      const result = await previewB2CBrainCoachAssignment(assignmentIntent);
+      setAssignmentPreview(result.preview);
+    } catch (error) {
+      setAssignmentError(error instanceof Error ? error.message : "Brain Coach plan could not be checked");
+    } finally {
+      setAssignmentBusy(null);
+    }
+  };
+
+  const handleAssignmentActivation = async () => {
+    if (!assignmentPreview || assignmentPreview.status === "red") return;
+    setAssignmentBusy("activate");
+    setAssignmentError(null);
+    try {
+      const result = await activateB2CBrainCoachAssignment(assignmentIntent, assignmentPreview.status === "amber");
+      queryClient.setQueryData(["/api/brain-coach/assignments/current"], { assignment: result.assignment });
+      toast({ title: `Brain Coach plan v${result.assignment.version} is active` });
+    } catch (error) {
+      setAssignmentError(error instanceof Error ? error.message : "Brain Coach plan could not be activated");
+    } finally {
+      setAssignmentBusy(null);
+    }
   };
 
   const createCognitiveDraft = (transcript: string) => {
@@ -393,6 +560,143 @@ export default function CognitiveSection() {
             />
           </OnboardingCompanionTarget>
         ) : null}
+
+        <section className="space-y-5 rounded-[18px] border border-[#E5D7F2] bg-[#FBF8FE] p-4" data-testid="brain-coach-assignment-config">
+          <div>
+            <p className="text-[12px] font-black uppercase tracking-[0.12em] text-[#6b21a8]">Your Brain Coach plan</p>
+            <h2 className="mt-1 text-[19px] font-black text-gray-800">Choose how you want to practise</h2>
+            <p className="mt-1 text-[13px] font-semibold leading-relaxed text-gray-600">
+              VYVA checks your choices against activities that are ready in your language before anything is activated.
+            </p>
+            {currentAssignmentQuery.data?.assignment ? (
+              <p className="mt-2 text-[12px] font-bold text-emerald-700" data-testid="brain-coach-current-assignment">
+                Plan v{currentAssignmentQuery.data.assignment.version} · {currentAssignmentQuery.data.assignment.state}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-3">
+            <Label className="text-[15px] font-extrabold text-gray-700">What would you like to support?</Label>
+            <SeniorChoiceChips
+              options={GOAL_OPTIONS}
+              value={assignmentChoices.goal}
+              onChange={(value) => updateGoal(value as BrainCoachGoal)}
+              testIdPrefix="chip-brain-coach-goal"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <Label className="text-[15px] font-extrabold text-gray-700">Activity mix</Label>
+              <p className="mt-1 text-[12px] font-semibold text-gray-500">Tap a theme to cycle between Off, Included and Priority.</p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {BRAIN_COACH_THEMES.map((theme) => {
+                const priority = assignmentChoices.themePriorities[theme];
+                return (
+                  <button
+                    key={theme}
+                    type="button"
+                    onClick={() => updateTheme(theme)}
+                    className={`rounded-[12px] border px-3 py-3 text-left transition ${priority === "high"
+                      ? "border-[#6b21a8] bg-[#F3E8FF]"
+                      : priority === "standard" ? "border-[#C4B5FD] bg-white" : "border-gray-200 bg-gray-50 opacity-70"}`}
+                    data-testid={`brain-coach-theme-${theme}`}
+                  >
+                    <span className="block text-[13px] font-black text-gray-800">{THEME_LABELS[theme]}</span>
+                    <span className="mt-1 block text-[11px] font-bold uppercase tracking-wide text-[#6b21a8]">{PRIORITY_LABELS[priority]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <Label className="text-[15px] font-extrabold text-gray-700">How would you like to practise?</Label>
+            <SeniorChoiceChips
+              options={MODE_OPTIONS}
+              value={assignmentChoices.modePolicy}
+              onChange={(value) => setAssignmentChoices((current) => ({ ...current, modePolicy: value as BrainCoachModePolicy }))}
+              testIdPrefix="chip-brain-coach-mode"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <Label className="text-[15px] font-extrabold text-gray-700">Weekly rhythm</Label>
+            <SeniorChoiceChips
+              options={FREQUENCY_OPTIONS}
+              value={String(assignmentChoices.sessionsPerWeek)}
+              onChange={(value) => setAssignmentChoices((current) => ({ ...current, sessionsPerWeek: Number(value) }))}
+              testIdPrefix="chip-brain-coach-frequency"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <Label className="text-[15px] font-extrabold text-gray-700">Challenge level</Label>
+            <SeniorChoiceChips
+              options={DIFFICULTY_OPTIONS}
+              value={assignmentChoices.difficultyGuidance}
+              onChange={(value) => setAssignmentChoices((current) => ({
+                ...current,
+                difficultyGuidance: value as B2CBrainCoachAssignmentChoices["difficultyGuidance"],
+              }))}
+              testIdPrefix="chip-brain-coach-difficulty"
+            />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12 w-full rounded-full border-[#6b21a8] font-black text-[#6b21a8]"
+            onClick={handleAssignmentPreview}
+            disabled={assignmentBusy !== null}
+            data-testid="button-brain-coach-preview"
+          >
+            {assignmentBusy === "preview" ? "Checking activities..." : "Check my plan"}
+          </Button>
+
+          {assignmentPreview ? (
+            <div
+              className={`rounded-[14px] border p-4 ${assignmentPreview.status === "green"
+                ? "border-emerald-300 bg-emerald-50"
+                : assignmentPreview.status === "amber" ? "border-amber-300 bg-amber-50" : "border-red-300 bg-red-50"}`}
+              data-testid={`brain-coach-preview-${assignmentPreview.status}`}
+            >
+              <p className="text-[15px] font-black capitalize text-gray-800">{assignmentPreview.status} plan check</p>
+              <p className="mt-1 text-[12px] font-semibold leading-relaxed text-gray-600">
+                {assignmentPreview.status === "green"
+                  ? "Your plan has eligible activities and is ready to activate."
+                  : assignmentPreview.status === "amber"
+                    ? "Your plan can run with the limits shown below."
+                    : "This plan cannot replace your current plan yet."}
+              </p>
+              {assignmentPreview.issues.length ? (
+                <ul className="mt-2 space-y-1 text-[12px] font-semibold text-gray-700">
+                  {assignmentPreview.issues.slice(0, 4).map((issue, index) => <li key={`${issue.code}-${index}`}>• {issue.message}</li>)}
+                </ul>
+              ) : null}
+              {assignmentPreview.status !== "red" ? (
+                <Button
+                  type="button"
+                  className="mt-3 h-11 w-full rounded-full bg-[#6b21a8] font-black hover:bg-[#5b1a8f]"
+                  onClick={handleAssignmentActivation}
+                  disabled={assignmentBusy !== null}
+                  data-testid="button-brain-coach-activate"
+                >
+                  {assignmentBusy === "activate"
+                    ? "Activating..."
+                    : assignmentPreview.status === "amber" ? "Accept limits and activate" : "Activate this plan"}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {assignmentError ? (
+            <p className="rounded-[12px] border border-red-200 bg-red-50 p-3 text-[12px] font-bold text-red-700" role="alert">
+              {assignmentError}
+            </p>
+          ) : null}
+        </section>
 
         <div className="flex flex-col gap-7">
           <div className="space-y-3">

@@ -51,8 +51,10 @@ export class SessionRunner {
     clientResultId: string,
   ): Promise<SessionStartResult> {
     if (!clientResultId.trim()) throw new Error("clientResultId is required to deduplicate session retries");
-    const registered = this.programs.find((candidate) => candidate.key === program.key);
-    if (!registered) throw new Error(`Program ${program.key} is not provisioned`);
+    const registered = await this.requireProgram(program.key);
+    const incompatibleSlot = registered.slots.find((slot) =>
+      slot.kind === "activity" && slot.deliveryMode && slot.deliveryMode !== mode);
+    if (incompatibleSlot) throw new Error(`Program ${registered.key} is not provisioned for ${mode} delivery`);
     if (registered.needsScreen && !member.hasScreen) throw new Error(`Program ${registered.key} requires a screen`);
     // Resume by idempotency key before checking active enrollment: a dropped
     // connection must not strand the session if enrollment changed meanwhile.
@@ -76,7 +78,7 @@ export class SessionRunner {
 
   async recordStep(sessionId: string, stepIndex: number, rawResponse: unknown): Promise<RecordStepResult> {
     const session = await this.requireOpenSession(sessionId);
-    const program = this.requireProgram(session.programKey);
+    const program = await this.requireProgram(session.programKey);
     const existing = await this.storage.getSessionStep(sessionId, stepIndex);
     if (!existing) throw new Error(`Session step ${stepIndex} does not exist`);
     let recordedStep = existing;
@@ -121,7 +123,7 @@ export class SessionRunner {
 
   async completeSession(sessionId: string): Promise<SessionRecord> {
     const session = await this.requireOpenSession(sessionId);
-    const program = this.requireProgram(session.programKey);
+    const program = await this.requireProgram(session.programKey);
     const steps = await this.storage.listSessionSteps(sessionId);
     if (steps.length !== program.slots.length || steps.some((entry) => !entry.completed)) {
       throw new Error("Cannot complete a session until every program slot is recorded");
@@ -207,8 +209,9 @@ export class SessionRunner {
     if (session.completedAt || session.abandoned) throw new Error("Session is closed");
     return session;
   }
-  private requireProgram(key: string): ProgramDefinition {
-    const program = this.programs.find((candidate) => candidate.key === key);
+  private async requireProgram(key: string): Promise<ProgramDefinition> {
+    const program = this.programs.find((candidate) => candidate.key === key)
+      ?? await this.storage.getProgramDefinition(key);
     if (!program) throw new Error(`Program ${key} is not provisioned`);
     return program;
   }

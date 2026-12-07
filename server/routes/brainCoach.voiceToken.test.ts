@@ -1,9 +1,19 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import brainCoachRouter, { resolveBrainCoachVoiceLaunch } from "./brainCoach";
 
-afterEach(()=>{ vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+vi.mock("../db.js",()=>({pool:{query:vi.fn(async()=>({rows:[]}))}}));
+
+import { pool } from "../db.js";
+import { b2cPreferencesToAssignmentIntent } from "../lib/brainCoachAssignmentAdapter.js";
+import brainCoachRouter, { isBrainCoachVoicePilotMember, resolveBrainCoachVoiceLaunch } from "./brainCoach";
+
+afterEach(()=>{
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.mocked(pool.query).mockReset();
+  vi.mocked(pool.query).mockResolvedValue({rows:[]} as never);
+});
 
 describe("Brain Coach VYVA voice launch",()=>{
   it("is restricted to the explicit pilot member",()=>{
@@ -13,6 +23,8 @@ describe("Brain Coach VYVA voice launch",()=>{
       BRAIN_COACH_VOICE_PROVIDER:"openai",
     } as NodeJS.ProcessEnv;
     expect(resolveBrainCoachVoiceLaunch("synthetic-member",env)).toEqual({provider:"openai",programKey:"voice-pilot"});
+    expect(isBrainCoachVoicePilotMember("synthetic-member",env)).toBe(true);
+    expect(isBrainCoachVoicePilotMember("real-member",env)).toBe(false);
     expect(()=>resolveBrainCoachVoiceLaunch("real-member",env)).toThrow("not enabled");
   });
 
@@ -45,5 +57,35 @@ describe("Brain Coach VYVA voice launch",()=>{
     expect(options.headers.authorization).toBe("Bearer server-only-key");
     expect(options.headers["OpenAI-Safety-Identifier"]).not.toContain("synthetic-member");
     expect(JSON.parse(options.body as string).session.instructions).toContain("choose questions");
+  });
+
+  it("uses the member's active immutable Voice assignment program",async()=>{
+    vi.stubEnv("VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS","synthetic-member");
+    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEY","voice-pilot");
+    vi.stubEnv("BRAIN_COACH_VOICE_PROVIDER","stub");
+    const intent=b2cPreferencesToAssignmentIntent({preferences:{},modePolicy:"voice"});
+    vi.mocked(pool.query).mockResolvedValueOnce({rows:[{
+      program_key:"bca_2_00000000000040008000000000000123_v",
+      state:"active",
+      started_at:"2026-12-07T10:00:00.000Z",
+      ended_at:null,
+      slots:[{kind:"activity",activityKey:"reverse_digits",assignment:{
+        id:"00000000-0000-4000-8000-000000000123",
+        version:2,
+        createdAt:"2026-12-07T10:00:00.000Z",
+        mode:"voice",
+        previewStatus:"green",
+        intent,
+      }}],
+    }]} as never);
+    const app=express();
+    app.use(express.json());
+    app.use((req,_res,next)=>{(req as typeof req & {user:{id:string}}).user={id:"synthetic-member"};next();});
+    app.use("/api/brain-coach",brainCoachRouter);
+
+    const response=await request(app).post("/api/brain-coach/voice-token").send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body.program_key).toBe("bca_2_00000000000040008000000000000123_v");
   });
 });

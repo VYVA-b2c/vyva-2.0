@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -20,6 +20,10 @@ import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
 import { useQuery } from "@tanstack/react-query";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import { brainCoachSessionBadge, latestCompletedSessionForModule } from "@/games/brainCoachModuleProgress";
+import {
+  loadCurrentB2CBrainCoachAssignment,
+  type BrainCoachAssignmentVersionView,
+} from "@/lib/brainCoachAssignments";
 
 export default function MindMemoryScreen() {
   const { t } = useTranslation();
@@ -30,6 +34,12 @@ export default function MindMemoryScreen() {
     queryKey: ["/api/games/progress"],
     retry: false,
   });
+  const { data: assignmentData } = useQuery<{ assignment: BrainCoachAssignmentVersionView | null }>({
+    queryKey: ["/api/brain-coach/assignments/current"],
+    queryFn: loadCurrentB2CBrainCoachAssignment,
+    retry: false,
+  });
+  const assignment = assignmentData?.assignment;
   const mindPresentation = useScreenPresentation({
     screenId: "mind",
     presentationFamilyId: BRAIN_COACH_ACTIVITY_FLOW_ID,
@@ -94,6 +104,45 @@ export default function MindMemoryScreen() {
             />
           </div>
         </header>
+
+        {assignment ? (
+          <section
+            className={cn(
+              "mt-6 rounded-[20px] border p-4",
+              isDark ? "border-white/15 bg-white/[0.06]" : "border-[#E5D7F2] bg-white/80 shadow-[0_14px_32px_rgba(80,52,109,0.10)]",
+            )}
+            data-testid="brain-coach-current-plan"
+          >
+            <p className="text-[12px] font-black uppercase tracking-[0.12em] text-[#9A63C5]">Your plan · v{assignment.version}</p>
+            <h2 className="mt-1 text-[20px] font-black">Ready for today’s practice?</h2>
+            {assignment.state === "paused" ? (
+              <p className="mt-2 text-[14px] font-semibold opacity-75">Your Brain Coach plan is paused. You can resume it from your preferences.</p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {assignment.programs.touch ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/brain-coach/program/${encodeURIComponent(assignment.programs.touch!)}`)}
+                    className="vyva-tap inline-flex min-h-11 items-center gap-2 rounded-full bg-[#6b21a8] px-5 py-2 text-[14px] font-black text-white"
+                    data-testid="button-brain-coach-start-touch"
+                  >
+                    <Play className="h-4 w-4" />
+                    Start with Touch
+                  </button>
+                ) : null}
+                {assignment.programs.voice ? (
+                  <CanonicalVoiceButton
+                    label="Start with Voice"
+                    contextHint="Start the active Brain Coach voice assignment. Read only the questions returned by VYVA."
+                    agentSlug="brain-coach"
+                    dynamicVariables={{ app_entrypoint: "brain_coach_active_assignment", assignment_id: assignment.assignmentId }}
+                    testId="button-brain-coach-start-voice"
+                  />
+                ) : null}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <section
           className={`mt-7 ${MENU_GRID_CLASS}`}

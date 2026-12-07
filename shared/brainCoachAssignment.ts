@@ -24,6 +24,10 @@ export const BRAIN_COACH_MODES = ["touch", "voice"] as const;
 export const BRAIN_COACH_MODE_POLICIES = ["touch", "voice", "either"] as const;
 export const BRAIN_COACH_THEME_PRIORITIES = ["off", "standard", "high"] as const;
 export const BRAIN_COACH_ENGINE_AREAS = ["memory", "words", "focus", "thinking", "calm"] as const;
+/** Activities whose current components consume server-served engine steps. */
+export const BRAIN_COACH_TOUCH_ENGINE_ACTIVITY_KEYS = ["face_name_match", "number_trails"] as const;
+/** The controlled Development Voice pilot; expanding it is a separate release decision. */
+export const BRAIN_COACH_VOICE_PILOT_ACTIVITY_KEYS = ["reverse_digits", "immediate_story_recall"] as const;
 
 export type BrainCoachGoal = (typeof BRAIN_COACH_GOALS)[number];
 export type BrainCoachTheme = (typeof BRAIN_COACH_THEMES)[number];
@@ -201,7 +205,7 @@ export type BrainCoachEligibleActivity = z.infer<typeof brainCoachEligibleActivi
 
 export type BrainCoachAssignmentIssue = {
   severity: "warning" | "blocker";
-  code: "theme_unavailable" | "ambiguous_release" | "small_activity_pool" | "mode_unavailable" | "fallback_only" | "inventory_unavailable";
+  code: "theme_unavailable" | "ambiguous_release" | "small_activity_pool" | "mode_unavailable" | "fallback_only" | "inventory_unavailable" | "released_slot_unavailable";
   message: string;
   mode?: BrainCoachMode;
   theme?: BrainCoachTheme;

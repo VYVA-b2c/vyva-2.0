@@ -4,7 +4,14 @@ export type JsonObject = Record<string, unknown>;
 
 export type Slot =
   | { kind: "area"; area: Area; maxLevel?: number }
-  | { kind: "activity"; activityKey: string };
+  | {
+      kind: "activity";
+      activityKey: string;
+      level?: number;
+      contentVersion?: string;
+      deliveryMode?: SessionMode;
+      assignment?: JsonObject;
+    };
 
 export interface ProgramDefinition {
   key: string;
