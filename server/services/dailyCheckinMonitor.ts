@@ -84,7 +84,13 @@ function nestedFlag(consent: Record<string, unknown>, section: string, key: stri
   return value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
 }
 
-function caregiverConsentAllows(consentValue: unknown): boolean {
+/**
+ * Whether this member has consented to a caregiver being told.
+ *
+ * Exported so the default can be tested directly: it decides a disclosure, and
+ * it was wrong in the permissive direction.
+ */
+export function caregiverConsentAllows(consentValue: unknown): boolean {
   const consent = asRecord(consentValue);
   const candidates = [
     consent.caregiver_safety_alerts,
@@ -96,10 +102,36 @@ function caregiverConsentAllows(consentValue: unknown): boolean {
     nestedFlag(consent, "careteam", "caregiver_safety_alerts"),
     nestedFlag(consent, "careteam", "caregiver_health_alerts"),
     nestedFlag(consent, "communication_preferences", "caregiver_alerts"),
+    // Top-level `caregiver_alerts` / `safety_alerts`. This repo's own
+    // idempotency fixture records consent in exactly that shape, and the list
+    // above did not recognise it — so a member who HAD granted it this way was
+    // allowed only by the permissive default, not by their grant. With the
+    // default closed, failing to read these would deny a real yes.
+    consent.caregiver_alerts,
+    consent.safety_alerts,
   ];
   if (candidates.some((value) => value === true)) return true;
   if (candidates.some((value) => value === false)) return false;
-  return true;
+  // No recorded preference is NOT consent. This used to return true, so a
+  // member who had never been asked had their caregiver alerted by default —
+  // and no member has an explicit preference today, because there is no
+  // `user_care_preferences` table in the database at all. Every member fell
+  // into this branch.
+  //
+  // Disclosing to a caregiver is a disclosure whichever alert carries it, and
+  // the consent shapes above already distinguish safety from health, so the
+  // absence of any of them is an unanswered question rather than a yes.
+  //
+  // This is deliberately NOT routed through `healthEscalationPolicy`: that
+  // module is bound to the `health.preventive_check.caregiver_operator_escalation`
+  // purpose and is disabled unless its env flag is set, so sending a
+  // daily-check-in alert through it would switch this off entirely and under
+  // the wrong purpose. It has a `wrong_purpose` reason code for exactly that.
+  //
+  // The trade-off is real and belongs on the record: until consent is
+  // captured, a member who misses their check-ins gets no caregiver alert.
+  // Recording consent is what re-opens it, not widening this default.
+  return false;
 }
 
 function uniqueStrings(values: Array<string | null | undefined>): string[] {
