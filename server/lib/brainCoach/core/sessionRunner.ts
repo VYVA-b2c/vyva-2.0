@@ -156,7 +156,10 @@ export class SessionRunner {
     if (pending) return this.resolveStoredStep(pending);
     const nextIndex = steps.length;
     if (nextIndex >= program.slots.length) return null;
-    const plan = await this.slotFiller.nextStep(member, program, nextIndex, steps);
+    // The session's own mode decides delivery, not the member's device. A
+    // member with a screen running a voice session must still be served voice
+    // activities, and vice versa.
+    const plan = await this.slotFiller.nextStep(member, program, nextIndex, steps, session.mode);
     const created = await this.storage.createSessionStep({
       sessionId: session.id,
       stepIndex: nextIndex,

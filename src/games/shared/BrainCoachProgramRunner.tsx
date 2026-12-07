@@ -4,6 +4,7 @@ import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
 const NumberTrails = lazy(() => import("../NumberTrails"));
+const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -26,8 +27,14 @@ type ActivityProps = {
   onExit: () => void;
 };
 
-const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
+/**
+ * Exported so `engineContract.test.tsx` can iterate the real registry rather
+ * than a copy of it. A copy would drift, and the point of that test is that
+ * wiring a new activity here fails until its engine contract is covered.
+ */
+export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   number_trails: (props) => <NumberTrails {...props} />,
+  face_name_match: (props) => <FaceNameMatch {...props} />,
   // remember_later is deliberately NOT registered yet, though the component
   // now takes these props and its trace is correct. Its content does not fit
   // what the activity currently tells the member: of 400 items in

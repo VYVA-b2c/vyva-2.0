@@ -12,7 +12,8 @@ function asDate(value: Date | string | null): Date | null {
   return value == null ? null : value instanceof Date ? value : new Date(value);
 }
 function activity(row: Row): Activity {
-  return { key: row.key as string, area: row.area as Area, needsScreen: row.needs_screen as boolean, isActive: row.is_active as boolean };
+  return { key: row.key as string, area: row.area as Area, needsScreen: row.needs_screen as boolean,
+    supportsScreen: row.supports_screen as boolean, isActive: row.is_active as boolean };
 }
 function content(row: Row): ContentItem {
   return {
@@ -88,11 +89,11 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   }
 
   async getActivity(key: string): Promise<Activity | null> {
-    const result = await this.pool.query(`select key,area,needs_screen,is_active from public.bc_activities where key=$1`, [key]);
+    const result = await this.pool.query(`select key,area,needs_screen,supports_screen,is_active from public.bc_activities where key=$1`, [key]);
     return result.rows[0] ? activity(result.rows[0]) : null;
   }
   async listActivitiesByArea(area: Area): Promise<Activity[]> {
-    const result = await this.pool.query(`select key,area,needs_screen,is_active from public.bc_activities where area=$1 and is_active=true`, [area]);
+    const result = await this.pool.query(`select key,area,needs_screen,supports_screen,is_active from public.bc_activities where area=$1 and is_active=true`, [area]);
     return result.rows.map(activity);
   }
   async getAreaLevel(profileId: string, area: Area): Promise<AreaLevel> {

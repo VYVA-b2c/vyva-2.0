@@ -162,11 +162,14 @@ describe("cognitive assessment trends", () => {
 
     const payload = buildCognitiveAssessmentTrendPayload(sessions, responsesBySession, 12);
 
+    // Three earlier checks is a range, not grounds for a verdict: under
+    // exchangeability a stable member lands outside the min-max of three
+    // priors 2/4 of the time. The range is reported; the direction is not.
     expect(payload.baselineBands.find((band) => band.domainId === "memory")).toMatchObject({
-      status: "above",
+      status: "context",
       valueLabel: "18 words",
       rangeLabel: "10-12",
-      detail: "Above recent usual range.",
+      detail: "Range across 3 earlier checks. Reading a change needs more checks.",
     });
     expect(payload.checkQuality).toMatchObject({
       status: "good",
@@ -189,6 +192,67 @@ describe("cognitive assessment trends", () => {
       biggestChangeLabel: "Memory +7",
       contextLabel: "Context changed",
       comparisonLabel: "Compared with previous",
+    });
+  });
+
+  /**
+   * The band's whole job is to say when a check sits outside a member's own
+   * usual range, and the rate at which it says that wrongly is set by how many
+   * earlier checks the range is drawn from: exactly 2/(n+1) for a member whose
+   * signals have not changed. These pin the boundary from both sides, because
+   * a threshold with no test either side of it drifts.
+   */
+  describe("directional bands need enough earlier checks to mean anything", () => {
+    const storySessions = (count: number) => Array.from({ length: count }, (_, index) => session(`s${index + 1}`, index + 1));
+    const storyResponses = (ids: string[], words: (index: number) => number) =>
+      new Map(ids.map((id, index) => [id, [response(id, "story_recall_immediate", { word_count: words(index) }, 2)]]));
+
+    /** `count` checks, all but the last at 10-12 words, the last at `latestWords`. */
+    const memoryBand = (count: number, latestWords: number) => {
+      const sessions = storySessions(count);
+      const ids = sessions.map((item) => item.id);
+      const responses = storyResponses(ids, (index) => (index === count - 1 ? latestWords : 10 + (index % 3)));
+      const payload = buildCognitiveAssessmentTrendPayload(sessions, responses, 12);
+      return payload.baselineBands.find((band) => band.domainId === "memory");
+    };
+
+    it("holds back a direction one check short of the threshold", () => {
+      // 19 checks is 18 earlier ones: 2/19 of stable members would be flagged.
+      const band = memoryBand(19, 40);
+      expect(band).toMatchObject({ status: "context", sampleSize: 19 });
+      expect(band?.detail).toBe("Range across 18 earlier checks. Reading a change needs more checks.");
+      // The range is still reported — withholding the verdict is not
+      // withholding the data.
+      expect(band?.rangeLabel).toBe("10-12");
+    });
+
+    it("reports above once the range is wide enough to support it", () => {
+      const band = memoryBand(20, 40);
+      expect(band).toMatchObject({
+        status: "above",
+        sampleSize: 20,
+        detail: "Above recent usual range.",
+        rangeLabel: "10-12",
+      });
+    });
+
+    it("reports below on the same footing", () => {
+      expect(memoryBand(20, 2)).toMatchObject({ status: "below", detail: "Below recent usual range." });
+    });
+
+    it("reports usual when the latest check sits inside the range", () => {
+      expect(memoryBand(20, 11)).toMatchObject({ status: "usual", detail: "Within recent usual range." });
+    });
+
+    it("keeps enough sessions in the band window for the threshold to be reachable", () => {
+      // The regression this guards: the route loaded 12 sessions and the
+      // payload sliced to 12, so no member could ever accumulate 19 earlier
+      // checks and `above`/`below` were unreachable. A window that cannot
+      // reach the threshold turns the whole feature into dead code, which is
+      // harder to notice than a wrong verdict.
+      const band = memoryBand(30, 40);
+      expect(band?.status).toBe("above");
+      expect(band?.sampleSize, "the band window must hold more than the threshold needs").toBeGreaterThan(19);
     });
   });
 

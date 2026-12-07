@@ -793,7 +793,14 @@ export default function NumberTrails({
 
     let attemptedState = overrideState;
     try {
-      const state = overrideState ?? await loadUserState();
+      // On the engine path the legacy per-game state table is not consulted.
+      // `loadUserState` reads `number_trails_user_state` and UPSERTS a row when
+      // none exists, so going through it here meant a legacy read and a legacy
+      // write on a path where the engine owns progression — it already chose
+      // the level, which arrives as `engineStep.level`. A default object keeps
+      // every downstream reference non-null; nothing on this path reads a tier
+      // from it, because `config.difficulty_tier` carries the served level.
+      const state = overrideState ?? (engineStep ? defaultUserState(userId) : await loadUserState());
       attemptedState = state;
       const selectedConfig = await loadConfig(state);
       const normalized = normalizeConfig(selectedConfig);
@@ -803,6 +810,16 @@ export default function NumberTrails({
       setLoadNote(normalized.is_local_practice ? text.practiceNote : "");
       setScreen("intro");
     } catch (error) {
+      // The engine path never substitutes a locally generated trail. The
+      // member would be playing content the engine did not serve, and the
+      // trace would be scored against the item it did — every index in it
+      // meaning something else. Surface it instead and let them leave.
+      if (engineStep) {
+        console.warn("Number Trails could not render the step the engine served.", error);
+        setLoadNote("");
+        setScreen("unavailable");
+        return;
+      }
       console.warn("Number Trails is using a local practice trail.", error);
       const fallbackState = attemptedState ?? defaultUserState(userId);
       const fallbackConfig = withFallbackTier(fallbackState.current_tier, gameLanguage);
@@ -812,7 +829,7 @@ export default function NumberTrails({
       setLoadNote(text.practiceNote);
       setScreen("intro");
     }
-  }, [gameLanguage, loadConfig, loadUserState, resetRoundState, text.practiceNote, userId]);
+  }, [engineStep, gameLanguage, loadConfig, loadUserState, resetRoundState, text.practiceNote, userId]);
 
   const saveSession = useCallback(async (result) => {
     if (!userId || !config || sessionSavedRef.current) return null;
@@ -994,8 +1011,14 @@ export default function NumberTrails({
     setSavingResult(true);
     setSessionResult(result);
     await saveSession(result);
-    const nextState = await updateUserState(result);
-    setSessionResult({ ...result, userState: nextState });
+    // The engine owns levelling. `updateUserState` reads and upserts
+    // `number_trails_user_state` and moves the member's tier from `result`,
+    // which is computed HERE — so on the engine path it advanced legacy
+    // progression on a client verdict while the engine was choosing the level
+    // from its own scoring. Same shape as the `face_name_sessions` write that
+    // #1322 removed from the engine path.
+    const nextState = engineStep ? null : await updateUserState(result);
+    setSessionResult(nextState ? { ...result, userState: nextState } : result);
     onAssessmentPracticeComplete?.({
       score: result.score,
       accuracyPct: result.combined_accuracy_pct,
@@ -1004,7 +1027,7 @@ export default function NumberTrails({
     setScreen("result");
     setSavingResult(false);
     return result;
-  }, [assessmentPractice, config, currentTargetIndex, nodes.length, onAssessmentPracticeComplete, saveSession, stopTimer, updateUserState]);
+  }, [assessmentPractice, config, currentTargetIndex, engineStep, nodes.length, onAssessmentPracticeComplete, saveSession, stopTimer, updateUserState]);
 
   const saveAbandonedSnapshot = useCallback(async () => {
     const latest = latestRef.current;
@@ -1251,6 +1274,24 @@ export default function NumberTrails({
         presentationId="brain_coach.activity_session.improve_thinking.number_trails.loading.touch"
         sceneId="brain_coach.activity_session.improve_thinking.number_trails"
       />
+    );
+  }
+
+  // Engine path only. Reached when the step the engine served cannot be
+  // rendered, in place of the local practice trail the legacy path falls back
+  // to: unserved content scored against a served item is worse than no round.
+  if (screen === "unavailable") {
+    return (
+      <div className="min-h-screen bg-[#F8F4EF] flex items-center justify-center p-6" data-testid="number-trails-unavailable">
+        <div className="max-w-md text-center space-y-4">
+          <p role="alert" className="text-lg text-[#4A4A4A]">
+            {t("brainCoach.numberTrails.unavailable", "This one could not start just now. Please try again in a moment.")}
+          </p>
+          <button type="button" onClick={onExit} className="underline text-[#4A4A4A]" data-testid="button-trail-unavailable-exit">
+            {t("brainCoach.runner.back", "Go back")}
+          </button>
+        </div>
+      </div>
     );
   }
 

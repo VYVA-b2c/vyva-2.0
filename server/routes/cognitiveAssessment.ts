@@ -33,6 +33,7 @@ import {
 } from "../lib/cognitiveAssessmentReadiness.js";
 import {
   COGNITIVE_ASSESSMENT_LANGUAGES,
+  type CognitiveAssessmentAbandonSessionResponse,
   type CognitiveAssessmentCompleteSessionResponse,
   type CognitiveAssessmentLanguage,
   type CognitiveAssessmentLoadSessionResponse,
@@ -140,6 +141,9 @@ const saveResponseSchema = z.object({
   responseData: z.record(z.string(), z.unknown()),
   itemBankId: z.string().uuid().nullable().optional(),
   rotationFormId: z.string().uuid().nullable().optional(),
+});
+const abandonSessionSchema = z.object({
+  taskDefinitionId: z.string().min(1).nullable().optional(),
 });
 
 const TASK_LABELS: Record<string, string> = {
@@ -452,6 +456,40 @@ async function loadSessionForUser(userId: string, sessionId: string) {
   return rows[0] ?? null;
 }
 
+/**
+ * Clears an abandonment because the member came back.
+ *
+ * Abandonment is detected from the page hiding or the runner unmounting, and
+ * neither is proof that a member gave up: a reload, a backgrounded tab on a
+ * phone, or stepping out of the runner and back all hide the page while the
+ * member is still working. The runner also restores its session id from
+ * `sessionStorage`, which survives a reload, so without this a member who
+ * reloads mid-check-in would carry on answering every remaining task and then
+ * be refused at `/complete`, which requires `abandoned = false`. Fifteen
+ * minutes of work, an error at the end, and no way to finish.
+ *
+ * So the flag means "they stopped and did not come back", and resuming is what
+ * settles that. `abandon_task_id` is cleared with it: after a resume the task
+ * worth recording is the one they were on when they stopped for good, not the
+ * one they happened to be on during an earlier interruption.
+ *
+ * Returns the row only when it changed something, so the caller can tell a
+ * resume from an ordinary load.
+ */
+async function reactivateIfAbandoned(userId: string, sessionId: string) {
+  const { rows } = await pool.query<{ id: string }>(`
+    update public.cc_sessions
+    set abandoned = false,
+        abandon_task_id = null
+    where id = $1::uuid
+      and user_id = $2
+      and completed_at is null
+      and abandoned = true
+    returning id::text
+  `, [sessionId, userId]);
+  return rows[0] ?? null;
+}
+
 async function loadCompletedTaskIds(sessionId: string) {
   const { rows } = await pool.query<{ task_definition_id: string }>(`
     select distinct task_definition_id
@@ -638,21 +676,113 @@ async function loadScoringProfile(userId: string): Promise<{ timezone: string; p
 
 // Rebuilds the step exactly as it was served, so scoring uses server-side content
 // (idea units, answer examples, clock target) rather than anything the client sends.
-async function buildServedTask(session: SessionRow, definition: TaskDefinitionRow) {
-  const language = normalizeAssessmentLanguage(session.language);
-  const [itemBankRows, rotationFormRows, responseRefsByTask] = await Promise.all([
-    loadRunnerItemBank(language),
-    loadRunnerRotationForms(language),
-    loadResponseRefs(session.id),
-  ]);
-  return buildRunnerTask(
-    definition,
-    session.id,
-    language,
-    groupByTask(itemBankRows),
-    groupByTask(rotationFormRows),
-    responseRefsByTask,
-  );
+type ServedContentRow = {
+  task_definition_id: string;
+  language: string;
+  item_bank_id: string | null;
+  item_bank_ids: string[] | null;
+  rotation_form_id: string | null;
+  content: unknown;
+};
+
+/** The content this check-in actually served, by task. Empty before the pin. */
+async function loadServedContent(sessionId: string): Promise<Map<string, ServedContentRow>> {
+  const { rows } = await pool.query<ServedContentRow>(`
+    select
+      task_definition_id,
+      language,
+      item_bank_id::text,
+      item_bank_ids::text[],
+      rotation_form_id::text,
+      content
+    from public.cc_session_served_content
+    where session_id = $1::uuid
+  `, [sessionId]);
+  return new Map(rows.map((row) => [row.task_definition_id, row]));
+}
+
+/**
+ * Every item id a task served, in one shape.
+ *
+ * `buildRunnerTask` sets whichever fits: `itemBankIds` for `similarities`,
+ * which serves four, and `itemBankId` for every other item-bank task. Taking
+ * `itemBankIds` alone pinned an EMPTY array for story recall, delayed recall
+ * and both fluency tasks — they served an item and recorded none of it, which
+ * leaves those exposures out of the history that exposure-aware selection is
+ * meant to read. Union of both, so neither shape can be the one that is missed.
+ */
+function servedItemIds(task: CognitiveAssessmentRunnerTask): string[] {
+  return [...new Set([
+    ...(task.itemBankIds ?? []),
+    ...(task.itemBankId ? [task.itemBankId] : []),
+  ])];
+}
+
+/**
+ * Snapshots the selection for the tasks that have no pin yet.
+ *
+ * Write-once by the unique constraint: a second runner fetch, or two
+ * concurrent ones, conflict and do nothing, and the first pin stands. That is
+ * the correct outcome — the first thing served is what the member saw.
+ */
+async function pinServedContent(
+  sessionId: string,
+  language: CognitiveAssessmentLanguage,
+  tasks: CognitiveAssessmentRunnerTask[],
+): Promise<void> {
+  if (tasks.length === 0) return;
+  const COLUMNS = 7;
+  const values: unknown[] = [];
+  const tuples = tasks.map((task, index) => {
+    const base = index * COLUMNS;
+    values.push(
+      sessionId,
+      task.id,
+      language,
+      task.itemBankId ?? null,
+      servedItemIds(task),
+      task.rotationFormId ?? null,
+      JSON.stringify(task.content ?? {}),
+    );
+    return `($${base + 1}::uuid, $${base + 2}, $${base + 3}, $${base + 4}::uuid,`
+      + ` $${base + 5}::uuid[], $${base + 6}::uuid, $${base + 7}::jsonb)`;
+  });
+  await pool.query(`
+    insert into public.cc_session_served_content
+      (session_id, task_definition_id, language, item_bank_id, item_bank_ids, rotation_form_id, content)
+    values ${tuples.join(", ")}
+    on conflict (session_id, task_definition_id) do nothing
+  `, values);
+}
+
+/** A pinned row rendered back as the runner task it was served as. */
+function runnerTaskFromPin(definition: TaskDefinitionRow, pin: ServedContentRow): CognitiveAssessmentRunnerTask {
+  return {
+    ...runnerTaskBase(definition),
+    content: objectData(pin.content),
+    itemBankId: pin.item_bank_id,
+    itemBankIds: pin.item_bank_ids ?? [],
+    rotationFormId: pin.rotation_form_id,
+  };
+}
+
+/**
+ * The task as this check-in served it, read back from the pin.
+ *
+ * Deliberately does NOT re-derive. Re-deriving ran `stablePick` against the
+ * pool as it stands now, so an item deactivated, added or edited since serving
+ * changed what an answer was scored against — and for `similarities`, whose
+ * four item ids were recorded nowhere, there was not even a mismatch to detect.
+ *
+ * Null when the session was never pinned, which the caller must treat as an
+ * error rather than fall back to deriving: a silent re-derive is the bug.
+ */
+async function loadServedTask(
+  session: SessionRow,
+  definition: TaskDefinitionRow,
+): Promise<CognitiveAssessmentRunnerTask | null> {
+  const pin = (await loadServedContent(session.id)).get(definition.id);
+  return pin ? runnerTaskFromPin(definition, pin) : null;
 }
 
 async function scoreSavedResponse(
@@ -681,9 +811,21 @@ async function scoreWithServedContent(
   const definition = (await loadTaskDefinitions()).find((row) => row.id === taskDefinitionId);
   if (!definition) return responseData;
   const [task, scoringProfile] = await Promise.all([
-    buildServedTask(session, definition),
+    loadServedTask(session, definition),
     loadScoringProfile(userId),
   ]);
+  // No pin means nobody can say what this member was shown. Scoring anyway
+  // would mean re-deriving the selection, which is the bug: it scores against
+  // whatever the pool says now. Hold the answer for a human instead.
+  if (!task) {
+    return {
+      ...responseData,
+      score: null,
+      max_score: null,
+      needs_review: true,
+      scoring_flags: ["served_content_missing"],
+    };
+  }
   const scoring = scoreCognitiveTask({
     taskId: taskDefinitionId,
     scoringConfig: objectData(definition.scoring_config),
@@ -696,9 +838,12 @@ async function scoreWithServedContent(
       profile: scoringProfile.profile,
     },
   });
-  const contentMismatch = (task.itemBankId && submittedRefs.itemBankId && task.itemBankId !== submittedRefs.itemBankId)
+  // The pin is the authority, so a disagreement with what the client echoed
+  // back no longer changes the score — it only says the client sent something
+  // other than what was pinned, which is worth a human's eye.
+  const refMismatch = (task.itemBankId && submittedRefs.itemBankId && task.itemBankId !== submittedRefs.itemBankId)
     || (task.rotationFormId && submittedRefs.rotationFormId && task.rotationFormId !== submittedRefs.rotationFormId);
-  if (contentMismatch) {
+  if (refMismatch) {
     scoring.needs_review = true;
     scoring.flags.push("served_content_mismatch");
   }
@@ -717,6 +862,32 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
   const itemBankByTask = groupByTask(itemBankRows);
   const rotationFormsByTask = groupByTask(rotationFormRows);
 
+  // Serve from the pin wherever one exists, and pin whatever is not pinned yet.
+  // Selection therefore happens ONCE per task per check-in, on the first fetch
+  // — which is the session-create call — and every later fetch replays it. A
+  // member who reloads mid-check-in sees the same prompts, and the scorer reads
+  // back the same content rather than re-running the selection against a pool
+  // that may have moved under it.
+  const pinned = await loadServedContent(session.id);
+  const tasks = definitions.map((definition) => {
+    const pin = pinned.get(definition.id);
+    return pin
+      ? runnerTaskFromPin(definition, pin)
+      : buildRunnerTask(definition, session.id, language, itemBankByTask, rotationFormsByTask, responseRefsByTask);
+  });
+  const unpinned = tasks.filter((task) => !pinned.has(task.id));
+  if (unpinned.length) {
+    await pinServedContent(session.id, language, unpinned);
+    // Re-read rather than trust the insert: a concurrent fetch may have won the
+    // race, and that pin — not this one — is what the member was shown.
+    const settled = await loadServedContent(session.id);
+    for (let index = 0; index < tasks.length; index += 1) {
+      const definition = definitions[index]!;
+      const pin = settled.get(definition.id);
+      if (pin) tasks[index] = runnerTaskFromPin(definition, pin);
+    }
+  }
+
   return {
     sessionId: session.id,
     startedAt: iso(session.started_at),
@@ -724,18 +895,61 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
     language,
     inputMode: "wizard",
     completedTaskIds,
-    tasks: definitions.map((definition) => buildRunnerTask(
-      definition,
-      session.id,
-      language,
-      itemBankByTask,
-      rotationFormsByTask,
-      responseRefsByTask,
-    )),
+    tasks,
   };
 }
 
-async function loadCompletedSessions(userId: string, limit: number) {
+/**
+ * The id of the completed check a window may be cut at, or null when this
+ * member has no such check.
+ *
+ * Deliberately returns the id and NOTHING else. `completed_at` must not come
+ * back through Node: `now()` writes microseconds, the `pg` default parser
+ * builds a JavaScript `Date`, and a `Date` holds milliseconds — so `.123456`
+ * returns as `.123000`. Sent back as a bound, that truncated value is LESS
+ * than the row it came from, and a `<=` window would then exclude the cut
+ * check from its own window, silently describing the previous one. The window
+ * query below resolves the cut's timestamp inside SQL instead.
+ *
+ * Still a separate statement from the window so an unknown session id is a
+ * visible null rather than a silently empty result set.
+ */
+async function loadSessionCutId(userId: string, sessionId: string): Promise<string | null> {
+  const { rows } = await pool.query<{ id: string }>(`
+    select s.id::text
+    from public.cc_sessions s
+    where s.user_id = $1
+      and s.id = $2
+      and s.completed_at is not null
+      and s.abandoned = false
+    limit 1
+  `, [userId, sessionId]);
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * The member's completed checks, newest first.
+ *
+ * `cutSessionId`, when given, ends the window at that check: the sessions a
+ * saved report may compare itself against are the ones that existed when it
+ * was written, and nothing after. Two points on the comparison:
+ *
+ * - It is row-wise over (completed_at, id). `completed_at` alone is not a
+ *   total order — two checks can share a timestamp — so a bound on the
+ *   timestamp would either drop the cut row's twin or admit it.
+ * - The cut's own (completed_at, id) is read in SQL from the id, never passed
+ *   in. See `loadSessionCutId` for why a timestamp that has been through Node
+ *   cannot be used as this bound.
+ */
+async function loadCompletedSessions(userId: string, limit: number, cutSessionId: string | null = null) {
+  const params: unknown[] = [userId, limit];
+  let cutClause = "";
+  if (cutSessionId) {
+    params.push(cutSessionId);
+    cutClause = `and (s.completed_at, s.id) <= (
+        select c.completed_at, c.id from public.cc_sessions c where c.id = $3::uuid
+      )`;
+  }
   const { rows } = await pool.query<SessionRow & { response_count: string }>(`
     select
       s.id::text,
@@ -749,10 +963,11 @@ async function loadCompletedSessions(userId: string, limit: number) {
     where s.user_id = $1
       and s.completed_at is not null
       and s.abandoned = false
+      ${cutClause}
     group by s.id, s.started_at, s.completed_at, s.input_mode, s.language
-    order by s.completed_at desc
+    order by s.completed_at desc, s.id desc
     limit $2
-  `, [userId, limit]);
+  `, params);
   return rows;
 }
 
@@ -1168,7 +1383,7 @@ router.post("/program/join", async (req: Request, res: Response) => {
       insert into public.cc_program_enrollments
         (user_id, status, start_date, frequency, reminder_time, timezone, scheduled_interaction_id, joined_at, updated_at)
       values
-        ($1::uuid, 'active', $2::date, $3, $4::time, $5, $6::uuid, now(), now())
+        ($1, 'active', $2::date, $3, $4::time, $5, $6::uuid, now(), now())
       on conflict (user_id) do update set
         status = 'active',
         start_date = excluded.start_date,
@@ -1230,7 +1445,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
       insert into public.cc_sessions
         (user_id, input_mode, language, week_of_year, year)
       values
-        ($1::uuid, 'wizard', $2, $3, $4)
+        ($1, 'wizard', $2, $3, $4)
       returning
         id::text,
         started_at,
@@ -1257,6 +1472,13 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
   if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
 
   try {
+    // Loading an unfinished check-in IS the member resuming it, so this is
+    // where an earlier abandonment is cleared. It runs before the read so the
+    // session the runner receives is never one it would be refused at the end.
+    const resumed = await reactivateIfAbandoned(userId, sessionId);
+    if (resumed) {
+      console.info("[cognitive-assessment] Resumed a session previously marked abandoned:", sessionId);
+    }
     const session = await loadSessionForUser(userId, sessionId);
     const response: CognitiveAssessmentLoadSessionResponse = {
       session: session ? await buildRunnerSession(session) : null,
@@ -1309,6 +1531,20 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       return res.status(409).json({ error: "This assessment has already been completed." });
     }
 
+    // Saving an answer is the member working, so it clears an abandonment the
+    // same way loading the session does. The load path covers the ordinary
+    // resume; this covers a client that answers without re-reading the session
+    // first, which would otherwise accumulate answers into a session that
+    // `/complete` then refuses. Inside the transaction that already holds the
+    // row, so it cannot race the save.
+    await client.query(`
+      update public.cc_sessions
+      set abandoned = false,
+          abandon_task_id = null
+      where id = $1::uuid
+        and abandoned = true
+    `, [sessionId]);
+
     const taskResult = await client.query<{ id: string }>(`
       select id
       from public.cc_task_definitions
@@ -1322,7 +1558,26 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       return res.status(400).json({ error: "Assessment step is not available." });
     }
 
-    if (itemBankId) {
+    // What this check-in pinned for this task, if anything. An id that IS the
+    // pin is accepted even when the pool has since retired it.
+    //
+    // Without this, pinning made a check-in unfinishable: the pin replays the
+    // same id on every fetch, so if the item or form were deactivated after the
+    // session started, the active-only check below would refuse the answer with
+    // HTTP 400 for good. Re-derivation used to paper over that by silently
+    // selecting a different item — which is the bug this PR exists to remove,
+    // so the fix belongs here rather than in the selection.
+    const pinResult = await client.query<{ item_bank_ids: string[] | null; rotation_form_id: string | null }>(`
+      select item_bank_ids::text[], rotation_form_id::text
+      from public.cc_session_served_content
+      where session_id = $1::uuid
+        and task_definition_id = $2
+      limit 1
+    `, [sessionId, taskDefinitionId]);
+    const pinnedItemIds = new Set(pinResult.rows[0]?.item_bank_ids ?? []);
+    const pinnedFormId = pinResult.rows[0]?.rotation_form_id ?? null;
+
+    if (itemBankId && !pinnedItemIds.has(itemBankId)) {
       const itemResult = await client.query<{ task_definition_id: string }>(`
         select task_definition_id
         from public.cc_item_bank
@@ -1342,7 +1597,7 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       }
     }
 
-    if (rotationFormId) {
+    if (rotationFormId && rotationFormId !== pinnedFormId) {
       const formResult = await client.query<{ task_definition_id: string }>(`
         select task_definition_id
         from public.cc_rotation_forms
@@ -1431,6 +1686,94 @@ router.post("/sessions/:sessionId/complete", async (req: Request, res: Response)
   }
 });
 
+/**
+ * Records that a member left a check-in before finishing, and which task they
+ * were on when they did.
+ *
+ * `cc_sessions.abandoned` is already read in seven places — the active-session
+ * lookup, the trend queries and the completion update all filter on
+ * `abandoned = false` — but nothing has ever written it. So an unfinished
+ * session has stayed indistinguishable from one still in progress, and
+ * `abandon_task_id` has never held a value. The read side needs no change;
+ * this is the missing write.
+ *
+ * Three properties the caller depends on:
+ *
+ *   Idempotent. The runner fires this from more than one exit route, and a
+ *   member who navigates away triggers both the explicit path and the
+ *   unmount. `coalesce(abandon_task_id, …)` keeps the FIRST task recorded,
+ *   because that is where the member actually stopped; a later call reports
+ *   success without moving it.
+ *
+ *   It can never undo a completion. `completed_at is null` is in the where
+ *   clause, so a finished check-in cannot be marked abandoned by a late
+ *   beacon arriving after the member reached the report.
+ *
+ *   An unrecognised task id never costs us the abandonment. The id is matched
+ *   against the active task definitions inside the statement; if it does not
+ *   resolve, the session is still marked abandoned and only the task is left
+ *   null. Rejecting the whole call over a stale task id would throw away the
+ *   fact we care most about.
+ *
+ * The flag it sets is PROVISIONAL. The signals behind it — the page hiding,
+ * the runner unmounting — are also what a reload and a backgrounded tab look
+ * like, so `reactivateIfAbandoned` clears it the moment the member comes back.
+ * Read that function before changing this one: on its own, this endpoint would
+ * doom any check-in the member reloaded.
+ */
+router.post("/sessions/:sessionId/abandon", async (req: Request, res: Response) => {
+  const userId = requireMemberId(req, res);
+  if (!userId) return;
+
+  const sessionId = routeParam(req.params.sessionId);
+  if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
+
+  const parsed = abandonSessionSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid assessment abandon request.", details: parsed.error.flatten() });
+  }
+  const taskDefinitionId = parsed.data.taskDefinitionId ?? null;
+
+  try {
+    const { rows } = await pool.query<{ id: string; abandon_task_id: string | null }>(`
+      update public.cc_sessions
+      set abandoned = true,
+          abandon_task_id = coalesce(
+            abandon_task_id,
+            (
+              select td.id
+              from public.cc_task_definitions td
+              where td.id = $3
+                and td.is_active = true
+            )
+          )
+      where id = $1::uuid
+        and user_id = $2
+        and completed_at is null
+      returning id::text, abandon_task_id
+    `, [sessionId, userId, taskDefinitionId]);
+
+    if (!rows[0]) {
+      // Either the session is not this member's, or it is already complete.
+      // Both are a 404 to the caller: the runner has nothing different to do,
+      // and distinguishing them would tell a caller whether a session id it
+      // does not own exists.
+      return res.status(404).json({ error: "Assessment session not found." });
+    }
+
+    const response: CognitiveAssessmentAbandonSessionResponse = {
+      sessionId: rows[0].id,
+      abandonTaskId: rows[0].abandon_task_id,
+    };
+    return res.json(response);
+  } catch (error) {
+    const handled = schemaMissingResponse(error, res);
+    if (handled) return handled;
+    console.error("[cognitive-assessment] Abandon session failed:", error);
+    return res.status(500).json({ error: "Assessment session could not be updated." });
+  }
+});
+
 router.get("/latest-report", async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.json({ report: null });
@@ -1477,37 +1820,55 @@ router.get("/reports/:sessionId", async (req: Request, res: Response) => {
   }
 });
 
+function emptyHistoryResponse(asOfSessionId: string | null): CognitiveAssessmentHistoryResponse {
+  return {
+    asOfSessionId,
+    history: [],
+    historyInsights: [],
+    trendPoints: [],
+    domainTrends: [],
+    domainTrendSeries: [],
+    taskSignals: [],
+    baselineBands: [],
+    checkQuality: {
+      status: "building",
+      label: "No comparison yet",
+      detail: "Complete a check to start tracking.",
+      factors: [],
+    },
+    contextInsight: {
+      tone: "building",
+      label: "Context not saved",
+      detail: "Mood, sleep, and daily function make comparisons clearer.",
+      relatedSignals: [],
+    },
+  };
+}
+
 router.get("/history", async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  if (!userId) {
-    return res.json({
-      history: [],
-      historyInsights: [],
-      trendPoints: [],
-      domainTrends: [],
-      domainTrendSeries: [],
-      taskSignals: [],
-      baselineBands: [],
-      checkQuality: {
-        status: "building",
-        label: "No comparison yet",
-        detail: "Complete a check to start tracking.",
-        factors: [],
-      },
-      contextInsight: {
-        tone: "building",
-        label: "Context not saved",
-        detail: "Mood, sleep, and daily function make comparisons clearer.",
-        relatedSignals: [],
-      },
-    });
-  }
+  // `asOf` names the check to compute this payload as of. Absent means now.
+  const asOf = routeParam(req.query.asOf as string | string[] | undefined);
+  if (asOf && !isUuid(asOf)) return res.json(emptyHistoryResponse(null));
+  if (!userId) return res.json(emptyHistoryResponse(asOf || null));
 
   try {
-    const sessions = await loadCompletedSessions(userId, 12);
+    // An `asOf` that names no completed check of this member's gets the empty
+    // payload, not the latest window: answering a cut request with uncut data
+    // is the bug this parameter exists to close.
+    const cutSessionId = asOf ? await loadSessionCutId(userId, asOf) : null;
+    if (asOf && !cutSessionId) return res.json(emptyHistoryResponse(null));
+
+    // 24, not 12: the baseline bands need a wider window than the chart draws
+    // before a deviation from a member's own range means anything. See
+    // BAND_WINDOW and MIN_PRIORS_FOR_DIRECTION in
+    // server/lib/cognitiveAssessmentTrends.ts — this limit is the ceiling on
+    // both, and at 12 the directional bands could never be reached at all.
+    const sessions = await loadCompletedSessions(userId, 24, cutSessionId);
     const responsesBySession = await loadResponsesForSessions(sessions.map((session) => session.id));
     const trends = buildCognitiveAssessmentTrendPayload(sessions, responsesBySession, ASSESSMENT_TASK_TOTAL);
     const response: CognitiveAssessmentHistoryResponse = {
+      asOfSessionId: cutSessionId,
       history: sessions.map((session) => historyItem(session, Number(session.response_count ?? 0))),
       ...trends,
     };

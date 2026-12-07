@@ -1,0 +1,40 @@
+{
+  // Type coverage for `server/` and `shared/`, which until now were checked by
+  // nothing: tsconfig.app.json includes only `src`, tsconfig.node.json only
+  // `vite.config.ts`, and the root is a solution file with `files: []`.
+  //
+  // Resolution is Bundler rather than NodeNext on purpose. The package is
+  // `"type": "module"` and NodeNext therefore demands an explicit `.js` on
+  // every relative import, which produced 251 TS2835 errors against code that
+  // runs correctly — the server runs through `tsx` and the client through
+  // Vite, both of which resolve extensionless relative imports. Reporting
+  // those would be reporting on a module system this code does not use.
+  //
+  // Leniency matches tsconfig.json's: `strictNullChecks` and `noImplicitAny`
+  // off. This config exists to stop NEW breakage, not to relitigate the
+  // codebase's strictness in one go. Turning either on is a separate decision
+  // with its own baseline.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@shared/*": ["./shared/*"]
+    }
+  },
+  "include": ["server/**/*.ts", "shared/**/*.ts"]
+}

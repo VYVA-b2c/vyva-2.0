@@ -86,7 +86,20 @@ export type CognitiveAssessmentTaskSignal = {
   valueLabel: string;
 };
 
-export type CognitiveAssessmentBaselineBandStatus = "usual" | "above" | "below" | "building" | "not_checked";
+/**
+ * `context` is the state between having no range and having one solid enough to
+ * read a deviation from: the range is shown as a fact, with no claim about
+ * where the latest check sits in it. See `MIN_PRIORS_FOR_DIRECTION` in
+ * `server/lib/cognitiveAssessmentTrends.ts` for why that gap exists and how
+ * wide it is.
+ */
+export type CognitiveAssessmentBaselineBandStatus =
+  | "usual"
+  | "above"
+  | "below"
+  | "context"
+  | "building"
+  | "not_checked";
 
 export type CognitiveAssessmentBaselineBand = {
   domainId: string;
@@ -121,6 +134,16 @@ export type CognitiveAssessmentLatestReportResponse = {
 };
 
 export type CognitiveAssessmentHistoryResponse = {
+  /**
+   * The check-in this payload is computed as of, echoed back from the request's
+   * `asOf`. Null means "as of now", the only thing this endpoint used to mean.
+   *
+   * A saved report must compare itself against the checks that preceded IT, not
+   * against every check since. The echo is what lets the caller prove it got
+   * the cut it asked for: a server that ignored `asOf` answers with null, and
+   * the caller can then decline to draw trends rather than draw the wrong ones.
+   */
+  asOfSessionId: string | null;
   history: CognitiveAssessmentHistoryItem[];
   historyInsights: CognitiveAssessmentHistoryInsight[];
   trendPoints: CognitiveAssessmentTrendPoint[];

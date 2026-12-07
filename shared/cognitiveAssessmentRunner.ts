@@ -50,3 +50,22 @@ export type CognitiveAssessmentCompleteSessionResponse = {
   sessionId: string;
   reportUrl: string;
 };
+
+export type CognitiveAssessmentAbandonSessionRequest = {
+  /**
+   * The task the member was on when they left. Optional: recording that a
+   * check-in was abandoned matters more than knowing where, so a caller that
+   * cannot name the task still reports the abandonment.
+   */
+  taskDefinitionId?: string | null;
+};
+
+export type CognitiveAssessmentAbandonSessionResponse = {
+  sessionId: string;
+  /**
+   * The task now recorded against the session. It is the FIRST one reported,
+   * not the one in this request, because a session is abandoned once and later
+   * calls are repeats of the same exit.
+   */
+  abandonTaskId: string | null;
+};

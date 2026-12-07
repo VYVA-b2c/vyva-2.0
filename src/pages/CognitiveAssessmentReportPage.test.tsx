@@ -97,6 +97,7 @@ const sampleHistory: CognitiveAssessmentHistoryResponse["history"] = [
 ];
 
 const sampleHistoryResponse: CognitiveAssessmentHistoryResponse = {
+  asOfSessionId: null,
   history: sampleHistory,
   historyInsights: [
     {
@@ -345,6 +346,9 @@ function LocationProbe() {
   return <div data-testid="current-route">{location.pathname}</div>;
 }
 
+/** Every query key the page asked for, so the as-of request can be asserted. */
+const requestedKeys: string[] = [];
+
 function renderReport(
   report: CognitiveAssessmentReport = sampleReport,
   historyResponse: CognitiveAssessmentHistoryResponse = sampleHistoryResponse,
@@ -353,7 +357,10 @@ function renderReport(
   useQueryMock.mockImplementation(({ queryKey, enabled }: { queryKey: string[]; enabled?: boolean }) => {
     if (enabled === false) return { isLoading: false, isError: false, data: undefined };
     const key = queryKey[0];
-    if (key === "/api/cognitive-assessment/history") {
+    requestedKeys.push(key);
+    // Prefix, not equality: a saved report asks for the window as of itself,
+    // so the key carries an `asOf` query string.
+    if (key.startsWith("/api/cognitive-assessment/history")) {
       return { isLoading: false, isError: false, data: historyResponse };
     }
     return { isLoading: false, isError: false, data: { report } };
@@ -365,6 +372,8 @@ function renderReport(
       initialEntries={[initialPath]}
     >
       <Routes>
+        {/* The real app mounts both, and only the second sets `sessionId`. */}
+        <Route path="/mind-memory/cognitive-assessment/report/:sessionId" element={<CognitiveAssessmentReportPage />} />
         <Route path="/mind-memory/cognitive-assessment/*" element={<CognitiveAssessmentReportPage />} />
         <Route path="*" element={<LocationProbe />} />
       </Routes>
@@ -375,6 +384,7 @@ function renderReport(
 describe("CognitiveAssessmentReportPage", () => {
   beforeEach(() => {
     useQueryMock.mockReset();
+    requestedKeys.length = 0;
     window.localStorage.clear();
   });
 
@@ -434,13 +444,155 @@ describe("CognitiveAssessmentReportPage", () => {
   it("shows completed baseline guidance after all assessment steps are saved", () => {
     renderReport(completeReport, completeHistoryResponse);
 
-    expect(screen.getByText("Complete baseline")).toBeInTheDocument();
-    expect(screen.getByText("Baseline ready for future comparison")).toBeInTheDocument();
+    // Complete coverage of one check-in is not a baseline, so neither string
+    // claims one. The fixture has two earlier checks, so a comparison can be
+    // offered and is counted rather than asserted.
+    expect(screen.getByText("Complete snapshot")).toBeInTheDocument();
+    expect(screen.getByText("All areas covered - comparable with 2 earlier checks")).toBeInTheDocument();
     expect(screen.getByText("A clear starting map")).toBeInTheDocument();
     expect(screen.getByText("Ready for one small practice and future comparison.")).toBeInTheDocument();
     expect(screen.getByText("The report is ready for future comparison after the next check.")).toBeInTheDocument();
     expect(screen.getAllByText("Repeat later").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Finish Orientation/i)).not.toBeInTheDocument();
+  });
+
+  it("promises no comparison on a first complete check-in", () => {
+    // The regression: a member finishing all twelve areas for the very first
+    // time was told "Baseline ready for future comparison" on a report with
+    // nothing to compare against. Complete coverage of one check-in is
+    // complete coverage, and saying otherwise is a claim the data cannot
+    // support.
+    const firstCheckOnly: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      history: completeHistoryResponse.history.filter((item) => item.sessionId === completeReport.sessionId),
+    };
+
+    renderReport(completeReport, firstCheckOnly);
+
+    // Both coverage tiles and the snapshot line say it, so count rather than
+    // assume one.
+    expect(screen.getAllByText("All areas covered").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/comparable with/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/baseline ready/i)).not.toBeInTheDocument();
+  });
+
+  it("asks for the history window as of the report it is showing", () => {
+    // The regression. The page had one history query and it always meant the
+    // latest window, so every band, trend point and task signal on a saved
+    // report came from checks that happened AFTER it — including ones that
+    // moved the range the report claims to sit in.
+    renderReport(
+      completeReport,
+      { ...completeHistoryResponse, asOfSessionId: completeReport.sessionId },
+      `/mind-memory/cognitive-assessment/report/${completeReport.sessionId}`,
+    );
+
+    expect(requestedKeys, "the saved report still asked for the latest window").toContain(
+      `/api/cognitive-assessment/history?asOf=${completeReport.sessionId}`,
+    );
+    // The latest report has no report to be as of: it IS now.
+    renderReport();
+    expect(requestedKeys).toContain("/api/cognitive-assessment/history");
+  });
+
+  it("draws the band when the window really is as of this report", () => {
+    const tracking: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      asOfSessionId: completeReport.sessionId,
+      baselineBands: [{
+        domainId: "memory", label: "Memory", status: "context",
+        valueLabel: "18 words", rangeLabel: "10-12",
+        detail: "Range across 8 earlier checks. Reading a change needs more checks.",
+        sampleSize: 9,
+      }],
+    };
+
+    renderReport(completeReport, tracking, `/mind-memory/cognitive-assessment/report/${completeReport.sessionId}`);
+
+    expect(screen.getByText("Tracking")).toBeInTheDocument();
+    expect(screen.getByText(/range 10-12/)).toBeInTheDocument();
+  });
+
+  it("draws no band when the window is not as of this report", () => {
+    // A server that does not understand `asOf` answers with asOfSessionId
+    // null, and those trends are as of now. Showing nothing beats reading an
+    // older check against checks it never saw — the pair above is the same
+    // payload with the cut confirmed, so the absence here is the mismatch and
+    // not the saved-report route itself.
+    const asOfNow: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      asOfSessionId: null,
+      baselineBands: [{
+        domainId: "memory", label: "Memory", status: "context",
+        valueLabel: "18 words", rangeLabel: "10-12",
+        detail: "Range across 8 earlier checks. Reading a change needs more checks.",
+        sampleSize: 9,
+      }],
+    };
+
+    renderReport(completeReport, asOfNow, `/mind-memory/cognitive-assessment/report/${completeReport.sessionId}`);
+
+    expect(screen.getByText("Saved report")).toBeInTheDocument();
+    expect(screen.queryByText(/range 10-12/)).not.toBeInTheDocument();
+  });
+
+  it("counts only checks finished before the report being viewed", () => {
+    // Defence in depth behind the server's `asOf` cut: the window a saved
+    // report is handed should already end at that report, and this filter is
+    // what keeps a stale or uncut payload from being counted as earlier
+    // checks. It also still carries the latest-report path, which has no cut.
+    const savedReport = { ...completeReport, completedAt: "2026-06-01T09:18:00.000Z" };
+    const laterChecksExist: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      history: [
+        {
+          sessionId: savedReport.sessionId,
+          completedAt: savedReport.completedAt,
+          language: "en",
+          inputMode: "wizard",
+          tasksCompleted: 12,
+          totalTasks: 12,
+          overview: "12 of 12 assessment steps saved.",
+        },
+        // Both of these come after the report on screen.
+        ...completeHistoryResponse.history
+          .filter((item) => item.sessionId !== completeReport.sessionId)
+          .map((item) => ({ ...item, completedAt: "2026-08-01T10:12:00.000Z" })),
+      ],
+    };
+
+    renderReport(savedReport, laterChecksExist);
+
+    expect(screen.getAllByText("All areas covered").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/comparable with/i)).not.toBeInTheDocument();
+  });
+
+  it("shows a tracked range without a direction when the band carries no verdict", () => {
+    // `context` is the state where a range exists but is too short to read a
+    // deviation from. It must render the range and no verdict — borrowing
+    // "Above usual" or "Below usual" here is the bug this status exists to
+    // prevent.
+    const tracking: CognitiveAssessmentHistoryResponse = {
+      ...completeHistoryResponse,
+      baselineBands: [
+        {
+          domainId: "memory",
+          label: "Memory",
+          status: "context",
+          valueLabel: "18 words",
+          rangeLabel: "10-12",
+          detail: "Range across 8 earlier checks. Reading a change needs more checks.",
+          sampleSize: 9,
+        },
+      ],
+    };
+
+    renderReport(completeReport, tracking);
+
+    expect(screen.getByText("Tracking")).toBeInTheDocument();
+    expect(screen.getByText(/range 10-12/)).toBeInTheDocument();
+    expect(screen.queryByText("Above usual")).not.toBeInTheDocument();
+    expect(screen.queryByText("Below usual")).not.toBeInTheDocument();
   });
 
   it("opens the recommended Brain Coach practice from the result", () => {

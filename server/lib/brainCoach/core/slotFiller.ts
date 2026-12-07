@@ -1,6 +1,6 @@
 import type { BrainCoachStorage } from "../storage/interface.js";
 import type {
-  Activity, ContentItem, JsonObject, MemberContext, ProgramDefinition, SessionStep, Slot, StepPlan,
+  Activity, ContentItem, JsonObject, MemberContext, ProgramDefinition, SessionMode, SessionStep, Slot, StepPlan,
 } from "./types.js";
 
 const parameterPayloadPaths: Record<string, string> = {
@@ -69,12 +69,13 @@ export class SlotFiller {
     program: ProgramDefinition,
     slotIndex: number,
     sessionSoFar: readonly SessionStep[],
+    mode: SessionMode,
   ): Promise<StepPlan> {
     const slot = program.slots[slotIndex];
     if (!slot) throw new RangeError(`Program ${program.key} has no slot at index ${slotIndex}`);
 
     const used = new Set(sessionSoFar.map((step) => step.activityKey));
-    const activity = await this.resolveActivity(member, program, slot, slotIndex, used);
+    const activity = await this.resolveActivity(member, program, slot, slotIndex, used, mode);
     const activityLevel = await this.storage.getAreaLevel(member.profileId, activity.area);
     const level = Math.max(1, Math.min(5, Math.min(activityLevel.level, slot.kind === "area" ? slot.maxLevel ?? 5 : 5)));
     const levelRows = await this.storage.listContentItems(activity.key, level, member.language);
@@ -114,13 +115,32 @@ export class SlotFiller {
     slot: Slot,
     slotIndex: number,
     used: Set<string>,
+    mode: SessionMode,
   ): Promise<Activity> {
-    const isRunnable = (activity: Activity | null): activity is Activity =>
-      !!activity && activity.isActive && (member.hasScreen || !activity.needsScreen);
+    // Two independent gates, and conflating them is what broke the touch
+    // programs. `member.hasScreen` is a capability read off the profile, not
+    // the session's mode — a member with a phone in their hand still has a
+    // screen while running a voice session, so it cannot decide delivery.
+    //
+    //   capability: a member with no screen can never be offered a
+    //               needs-screen activity, in any mode.
+    //   delivery:   a screen session can only serve what renders on a screen;
+    //               a voice session can only serve what runs without one.
+    //
+    // Before this, the rule was `member.hasScreen || !activity.needsScreen`,
+    // which short-circuited true for every active activity whenever the member
+    // had a screen. A memory area slot in `memory_and_focus` therefore
+    // resolved to `immediate_story_recall` or `reverse_digits` about half the
+    // time and then threw in `getLevelParams`.
+    const isRunnable = (activity: Activity | null): activity is Activity => {
+      if (!activity || !activity.isActive) return false;
+      if (activity.needsScreen && !member.hasScreen) return false;
+      return mode === "screen" ? activity.supportsScreen : !activity.needsScreen;
+    };
 
     if (slot.kind === "activity") {
       const activity = await this.storage.getActivity(slot.activityKey);
-      if (!isRunnable(activity)) throw new Error(`Activity ${slot.activityKey} is not runnable for this member`);
+      if (!isRunnable(activity)) throw new Error(`Activity ${slot.activityKey} is not runnable for this member in ${mode} mode`);
       if (used.has(activity.key)) throw new Error(`Activity ${activity.key} was already used in this session`);
       return activity;
     }
@@ -133,7 +153,7 @@ export class SlotFiller {
     const candidates = (await this.storage.listActivitiesByArea(slot.area))
       .filter(isRunnable)
       .filter((activity) => !used.has(activity.key) && !reserved.has(activity.key));
-    if (!candidates.length) throw new Error(`No runnable, unused activity for area ${slot.area}`);
+    if (!candidates.length) throw new Error(`No runnable, unused activity for area ${slot.area} in ${mode} mode`);
 
     const lastServed = await this.storage.getActivityRecency(
       member.profileId,

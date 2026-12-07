@@ -5,7 +5,14 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is missing.");
 }
 
-const data = JSON.parse(fs.readFileSync("scripts/curious-minds-es-draft-current.json", "utf8"));
+const contentPath = process.env.CURIOUS_MINDS_CONTENT_FILE;
+if (!contentPath) {
+  throw new Error(
+    "CURIOUS_MINDS_CONTENT_FILE must point to a local content file; answer-bearing content is kept outside the public repository."
+  );
+}
+
+const data = JSON.parse(fs.readFileSync(contentPath, "utf8"));
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 
 await client.connect();

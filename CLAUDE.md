@@ -84,6 +84,26 @@ placeholder and resolve when run with a real connection.
 If client tests fail en masse with missing `node_modules/tsx/dist/cli.mjs`,
 run `npm ci` — dependencies drift after merging main.
 
+### Typecheck
+
+`npm run typecheck` is real now. It used to be `tsc --noEmit` with no project
+argument, which resolves to the root `tsconfig.json` — a solution file with
+`files: []` — and therefore checked **nothing** and exited 0 in silence. Every
+"typecheck passed" on #1315 through #1333 was that silence. `server/` and
+`shared/` had no config of their own either.
+
+It now runs `tsconfig.app.json` and `tsconfig.server.json` through a per-file
+ratchet against `typecheck-baseline.json`: **2,108 pre-existing errors across
+300 files**, half of them in `server/lib/socialGameRounds.ts` (629) and
+`shared/schema.ts` (434). A file may not gain errors, and a file with none must
+stay at none. Takes about 90 seconds.
+
+- `npm run typecheck:summary` — the worst files and commonest codes
+- `npm run typecheck:raw` — unfiltered tsc output
+- `npm run typecheck -- --update` — rewrite the baseline. Only to record a
+  genuine reduction. Updating it to get a red build green defeats the check;
+  the baseline is debt that predates the ratchet, not debt added after it.
+
 ---
 
 ## Two separate systems — do not conflate them
@@ -106,6 +126,136 @@ unscored), Curious Minds (divergent thinking, unscored).
 Each is grounded in a published paradigm — Number Trails is Trail Making,
 Category Sort is Wisconsin Card Sorting, Face-Name Match comes from Harvard
 Aging Brain Study work on associative binding.
+
+**Two paths per game.** Each game still runs standalone on its own page, with
+its own state and its own per-game tables — the legacy path, unchanged. The
+engine path is additive: the engine picks the activity, level and content item
+per slot, and the component only renders what it is handed and reports what the
+member did.
+
+- Programs/runner: `src/games/shared/BrainCoachProgramRunner.tsx` — its
+  exported `WIRED` map is the registry of activities reachable through the
+  engine. Two are wired (`number_trails`, `face_name_match`); the rest open on
+  their own pages until they take the same two props.
+- Session hook: `src/games/shared/useEngineProgram.ts`. Every exit goes
+  through `leave()` — an unclosed session row stays open for good, because
+  `startSession` mints a new row rather than adopting an orphan.
+- Engine schema and seeds: migrations `0122`–`0124`.
+- Contract: `src/games/shared/engineContract.test.tsx` — see the hard rule
+  below. `remember_later` is deliberately unwired pending the time-target copy
+  decision; the reason is recorded in `WIRED` itself.
+
+### The voice library — `bc_editorial`, and nothing reads it
+
+The largest content store in the project, and the only one no application code
+touches. Verified 6 Dec 2026.
+
+**1,625 servable voice items across five locales** (en-GB, de-DE, es-ES, fr-FR,
+pt-PT), plus 1,160 riddles, 455 Curious Minds items and 20,906 scorer test
+cases. Query `bc_editorial.voice_practice_current`, never the base table and
+never a version: 4,455 rows hold 1,625 items because five cumulative loads were
+never retired.
+
+| Activity | en-GB | Other four | Scorer |
+|---|---|---|---|
+| `reverse_digits` | 200 | 200 each | `ordered_tokens` |
+| `immediate_story_recall` | 152 | 132 each | `role_responses` v3 |
+| `word_order` · `target_count` | 30 each | — | `accepted_phrase` · `spoken_count` |
+| `opposites` · `odd_one_out` · `instruction_follow` | 18 · 15 · 12 | — | `accepted_phrase` |
+
+**Why nothing reads it.** Not a permissions problem. The schema has no `USAGE`
+for `anon`, `authenticated` or `service_role` — deliberate, so the Supabase
+REST API can never expose answer keys, and it should stay that way — but
+Express connects through `pg.Pool` as the schema owner and can already read it.
+The actual blockers: no code references the schema at all; `voice_rotation_sessions`
+is keyed by `request_id` with **no member identity**, because the session API
+(`start_voice_rehearsal`, `voice_rehearsal_next`, `voice_rehearsal_submit`,
+`voice_rehearsal_score`) was built as a studio rehearsal harness; and none of
+these activities is registered in `bc_activity_levels`, which knows only the
+seven touch activities.
+
+**To wire it, promote into `public.bc_content_items`** — don't serve from
+`bc_editorial`. That table is already wired, has levels and languages, and
+`listContentServes` already tracks per-member exposure through
+`bc_session_steps.content_item_id`. Keep the answer keys behind the wall.
+
+**Identity, from migration `0125`.** `content_hash` (generated, over locale +
+activity + prompt + answer_key) carries a partial unique index on servable rows
+only: history may hold duplicate copies, but no item can be served twice.
+`item_family_id` (generated, from version + activity + variant) groups an item
+with its translations **within one version** — 790 families resolve to a
+complete five-locale set. `variant` is not stable across versions, so it is not
+an item key and row position does not correspond across locales; both mislead.
+`voice_practice_version_audit` reports what a cleanup would destroy.
+
+**Retired: the `distinct_details` scorer generation.** Story recall ran
+`distinct_details` (v1, then v2) through version `2026-12-04.2`, then switched
+wholesale to `role_responses` v3 in `.3`. Both still work — the dispatcher
+handles `distinct_details` inline — but they are different *task designs*:
+`distinct_details` reads the questions aloud inside the prompt, takes one free
+retelling and returns only a count, and its CHECK constraint locks
+`max_points = 2`, so it cannot express a level 1 or a level 5.
+`role_responses` scores each detail separately, which tells you *which* detail
+was lost rather than how many. For an instrument that exists to track change
+that is decisive, so the last 160 `distinct_details` rows (32 stories × 5
+locales) had their levels cleared and left `voice_practice_current`. The rows
+remain as load history; the stories can be re-cut onto `role_responses` later
+with their levels already decided. Don't reinstate a second story-recall format
+without a reason — it would need a second rendering path in the component and
+a second engine contract fixture, permanently.
+
+**Do not delete the redundant rows.** Versions `2026-12-03.1`,
+`2026-12-04.1`, `2026-12-04.2`, `2026-12-04.3` and `2026-12-04.5-uk-story`
+hold zero servable rows between them, and an earlier reading of this file
+called those 2,550 rows safe to retire. They are not:
+
+- **11,287 of the 20,906 `voice_practice_scoring_cases` — 54% — reference
+  them**, through an `ON DELETE NO ACTION` foreign key. The delete fails
+  outright, and forcing it would destroy over half the scorer regression
+  corpus, which is the only evidence the five scorers agree with their
+  expected outputs.
+- **125 story texts exist in `2026-12-04.2` and nowhere else.** They are the
+  retired `distinct_details` stories, which is exactly the content that would
+  be re-cut onto `role_responses` if that is ever wanted.
+
+Nothing needs cleaning up. The duplication was never the problem — the
+problem was having no way to tell which rows were current, and
+`voice_practice_current` fixed that. Everything servable lives in
+`2026-12-04.4` (1,220) and `2026-12-04.6-uk-editorial` (405); the rest is load
+history that earns its place by anchoring the scorer corpus. Judge the library
+by `voice_practice_current`, not by `count(*)`.
+
+**`review_status` is not a review workflow field.** An earlier reading of this
+file said "nothing here is reviewed, all 4,455 rows sit at
+`review_status = 'editorial_prototype'`". That column is **pinned to that one
+value by a CHECK constraint**, so it cannot record that anything was reviewed
+and says nothing either way. Don't read it as a review signal, and don't try
+to update it.
+
+Review state lives in `public.bc_content_items` — `reviewed_at` and
+`reviewed_by` on the promoted row. As of 6 Dec 2026, 1,168 voice rows are
+promoted, `is_active = true` and stamped: 1,164 as `karim` and 4 as
+`controlled-voice-pilot-2026-12-05`. The second of those is a process label,
+not a person.
+
+**That stamp is deliberate.** Karim confirmed on 6 Dec 2026 that he reviewed
+those rows; the `karim` stamp is his own approval, not a promotion script
+filling in whoever ran it. So this is not the `cc_item_bank` pattern, and the
+1,168 promoted rows stand as approved content.
+
+One distinction to carry forward rather than rediscover: owner approval is not
+the same as native-speaker review. 414 of those rows are German, French and
+Portuguese, and the sibling riddle bank still carries review notes asking in
+each of those languages for a native speaker. That is fine for a Development
+pilot with no live users. Before DRK Germany or Diputación de Zamora see this
+content, the de and es sets want a native reader, and fr/pt before any
+deployment in those languages.
+
+**Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
+the most mechanical task in the set — 200 per locale is roughly four years of
+weekly supply. The five activities carrying actual reasoning are 105 items, all
+en-GB. Translating those to the other four locales (420 items) buys far more
+than generating another digit span.
 
 ### 2. Cognitive Compass — the assessment
 
@@ -132,6 +282,10 @@ these over older brief documents.
 
 ### Content inventory per language
 
+The numbers below describe **Production**. Development does not match them, and
+the gap is not cosmetic — see the next section before planning any work that
+needs to run the assessment.
+
 | Task | Items |
 |---|---|
 | Story recall | 120 |
@@ -149,6 +303,38 @@ Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
 (still active so the runner works). Export for review with
 `node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
 
+### Development has no story or similarities content — the assessment cannot run there
+
+Verified 6 Dec 2026 against `vyva-b2c-v2` by direct query. Development's
+`cc_item_bank` holds **35 rows in total**, not 935:
+
+| Task | Items in Development (every language) |
+|---|---|
+| `fluency_phonemic` | 3 per language, 15 total |
+| `fluency_semantic` | 4 per language, 20 total |
+| `story_recall_immediate` | **0** |
+| `story_recall_delayed` | **0** |
+| `similarities` | **0** |
+
+Readiness requires story recall ≥ 1 and similarities ≥ 4 per language, so
+**all five languages fail readiness** and no check-in can be started in
+Development. `cc_sessions`, `cc_task_responses` and the rotation forms confirm
+it: 20 active orientation forms, and zero sessions or responses ever recorded.
+
+Consequences for planning, which cost an hour to rediscover:
+
+- Any change to the runner, item selection or scoring is **unverifiable
+  end-to-end in Development** until story and similarities content exists
+  there. Unit tests against synthetic item lists still work.
+- Every row in the bank is `difficulty_tier = 1` and every `item_family_id` is
+  null, so a tier- or family-aware change has nothing to act on today and
+  cannot be shown to work.
+- The content pipeline rule still applies: anything AI-generated lands
+  `is_active = FALSE` and needs human review. Seeding this is a content
+  decision, not a coding task — do not bulk-activate to unblock a branch.
+
+Trust a direct query over this table and over any older brief.
+
 ### Key tables
 
 `cc_task_definitions` · `cc_item_bank` · `cc_rotation_forms` ·
@@ -161,7 +347,10 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0121` (CC user IDs).
+  `0105` (scoring_config alignment). Series currently ends at `0128`
+  (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
+  `0125` voice item identity, `0126` activity delivery + voice levels,
+  `0127` response review flags, `0128` served-content pin).
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
@@ -194,26 +383,165 @@ scored for correctness on the server (migration 0105 aligns `scoring_config`).
 Still open: story idea units are the legacy word-dump lists (scored, but
 `needs_review`); semantic fluency has no validity lists (`needs_review`);
 similarities match against the flawed example lists (unmatched answers held for
-review); no review queue reads `needs_review` yet; a PHQ-2 `threshold_met` flag
-is stored but nothing acts on it.
+review).
 
-**3. No abandonment write path.** `cc_sessions.abandon_task_id` exists and
-nothing writes to it. Cheap fix. Do it before real users arrive.
+**The review queue is now readable** (#1349). The reason nothing read
+`needs_review` was that there was nothing to read it with: the whole scoring
+result — `score`, `max_score`, `scoring_method`, `scoring_version`,
+`needs_review`, `scoring_flags` — lives inside the `response_data` JSONB, and
+`cc_task_responses` has ten columns and had no index on any of it. `threshold_met`
+is not even a field; it is a string pushed into the `flags` array.
 
-**4. Content unreviewed and unpaired.** All rows active without review;
-`item_family_id` is always null so cross-language equivalence can't be
-checked. Item selection ignores difficulty tier and prior exposure.
+Migration 0127 promotes `needs_review` to a **generated** column (so it cannot
+drift from the JSONB the scorer owns, same reasoning as 0125) with a partial
+index, and adds a `jsonb_path_ops` GIN index over `scoring_flags`.
+`GET /api/admin/cognitive-assessment/review-queue` reads the queue, or one
+named flag with `?flag=`. Read-only on purpose, and two things follow from that:
 
-**5. Premature trend display.** Confirmed: "above/below usual range" shows
-after 3 prior sessions using min–max, which flags pure noise ~50% of the time.
-"Baseline ready" shows after one session.
+- **What a human does about a flagged response is still undecided.** The three
+  things that set the flag — an unmatched similarity answer, a served-content
+  mismatch, a scoring error — each need a content or scoring decision first.
+  Adjudicating from the queue is a separate change.
+- **What acts on a PHQ-2 `threshold_met` is Karim's decision, not a coding
+  task.** A PHQ-2 at threshold is a positive depression screen; inventing who
+  gets notified, in what words, under what consent would break both the
+  wellness positioning and the no-invented-norms rule. `function_iadl` and
+  `subjective_concern` carry the same question. `?flag=threshold_met` makes
+  those rows findable and countable and decides nothing.
+
+Not verifiable end to end: `cc_task_responses` holds zero rows and cannot gain
+any until the Development content gap below is closed, so the queue has nothing
+to display and no admin UI was built on it.
+
+**3. Content unreviewed and unpaired, and absent entirely in Development.**
+All Production rows active without review; `item_family_id` is always null so
+cross-language equivalence can't be checked. Development has no story or
+similarities items at all, so every language fails readiness — see the section
+above. Fix the content gap before the selection work below, because nothing
+there can be verified end to end until then.
+
+Item selection also ignores difficulty tier and prior exposure, but these are
+two different problems and only one is a bug:
+
+- **Prior exposure is a bug, and now unblocked.** `stablePick` hashes
+  `sessionId:taskId:language` and takes it modulo the pool size, so an item a
+  member saw last month can come round again at the birthday rate. Controlling
+  that is the whole reason the item bank exists (locked decision 2).
+
+  The scoring path that had to be pinned first **is pinned** (#1350, migration
+  0128). `cc_session_served_content` holds one write-once row per
+  (session, task) with the content as served; selection therefore runs once per
+  check-in, on the session-create fetch, and every later fetch replays it.
+  `scoreWithServedContent` reads that pin and no longer derives; a missing pin
+  is held with `served_content_missing` rather than scored.
+
+  Two things that cost time to work out, so don't re-derive them:
+
+  - **Pinning by id would not have been enough.** An item's `content` is
+    editable — the content pipeline exists so AI-written items get reviewed and
+    corrected — so an id stops meaning a fixed prompt. The snapshot is the
+    authority; the ids are provenance.
+  - **`similarities` recorded nothing at all.** It serves four items via
+    `itemBankIds` and sets `itemBankId` null, while `cc_task_responses` has one
+    `item_bank_id` column. So its four prompts were unrecoverable, and its
+    mismatch check was *vacuous*: the predicate needs both sides non-null and
+    both were null, so `served_content_mismatch` could never fire for the one
+    task that produces the `unmatched_answers` review flag.
+
+  What remains is the exposure-aware selection itself: when pinning, exclude
+  items this member has been served before. `cc_session_served_content.item_bank_ids`
+  carries a GIN index for that query. It is safe now in a way it was not
+  before — with re-derivation, history at score time is not history at serve
+  time, so a history-dependent `stablePick` was guaranteed to diverge.
+- **Difficulty tier is a product decision, not a fix.** There is no per-member
+  tier anywhere in the schema, and `cc_item_bank.difficulty_tier` is 1 on every
+  row. Adapting difficulty to the member breaks cross-session comparability
+  outright; holding it constant is defensible but still picks a tier for each
+  member. Don't invent a ladder — this needs deciding first.
 
 ### Resolved — do not re-investigate
+
+- **A saved report reads as of itself** (#1348). `/reports/:sessionId` renders
+  an older check-in, but `CognitiveAssessmentReportPage` always fetched
+  `/api/cognitive-assessment/history`, which is the latest window — so
+  `baselineBands`, `trendPoints`, `domainTrends` and `taskSignals` on a saved
+  report came from checks that happened **after** it, including ones that moved
+  the range the report claimed to sit in. Found by Codex on #1342, which fixed
+  only the instance that branch introduced.
+
+  `/history` now takes `asOf=<sessionId>` and cuts the window there, so the
+  trends module needs no change: it already reads the last of whatever it is
+  given. The cut had to be server-side, because the 24-session limit and the
+  band arithmetic apply to the window — filtering client-side would leave the
+  bands computed from the wrong population and merely hide the rows.
+
+  Four details worth not relitigating. The cut is row-wise over
+  `(completed_at, id)`, because two checks can share a timestamp and a
+  timestamp alone is not a total order. **The cut's own timestamp is read
+  inside SQL from the session id and never passed in** — see the trap below.
+  An `asOf` that names no completed check of that member's gets the empty
+  payload, never the latest window — answering a cut request with uncut data is
+  the original bug wearing a parameter. And the response echoes
+  `asOfSessionId`, which the page checks against the session it is rendering: a
+  server that ignores `asOf` answers null and the page draws no trend rather
+  than the wrong one.
+
+- **A `timestamptz` that has been through Node cannot be used as a bound on
+  itself.** Found by Codex on #1348 and worth carrying beyond this route.
+  Postgres `now()` writes microseconds; the `pg` default parser returns a
+  JavaScript `Date`, which holds milliseconds. So `.123456` comes back
+  `.123000`, and as a `<=` bound that value is *less* than the row it came
+  from — the row is excluded from its own window. Here that made a saved
+  report describe the previous check while still naming itself, silently.
+
+  Read such a value in SQL from its key, or carry it as text. A value that is
+  never read cannot be truncated on the way.
+
+  The verification lesson is the sharper one: an earlier Postgres check of this
+  same cut passed, because the timestamps were literals inside the SQL and
+  never crossed the driver. **Verifying the statement is not verifying the
+  round trip.** Where a value's precision matters, the check has to include the
+  trip through Node, or the guard has to make the trip impossible — which is
+  what the test asserts now: no `Date` and no timestamp string may reach the
+  window query's parameters, and the cut query may not return `completed_at`.
+
+- **The premature trend display is fixed** (#1342). The band called a check
+  "above" or "below recent usual range" from three earlier checks using their
+  raw min–max. Under exchangeability a stable member lands outside the min–max
+  of n priors with probability exactly **2/(n+1)**, so at n = 3 the verdict was
+  wrong half the time — and `primaryPracticeKey` picks the first `below` band
+  as what to suggest the member practise, so the noise chose the advice.
+
+  Bands are now directional only from 19 earlier checks (2/20 = 10%); below
+  that they report `context`, which shows the range and no verdict. The band
+  window is separate from the display window and wider (24 vs 12), because the
+  route loaded 12 sessions and the payload sliced to 12, which would have left
+  the directional statuses unreachable. "Baseline ready", "Baseline ready for
+  future comparison" and "Complete baseline" all claimed a baseline from a
+  single check-in and now describe coverage instead.
+
+  `MIN_PRIORS_FOR_DIRECTION` in `server/lib/cognitiveAssessmentTrends.ts`
+  carries the arithmetic. Raising it is safe; lowering it needs a different
+  statistic, not a different constant.
 
 - **Migration 0062** is applied and verified. `interaction_logs_outcome_check`
   contains `REMINDER_QUEUED`, `REMINDER_SKIPPED`, `TEST_REMINDER_QUEUED`
   alongside the original five outcomes. Earlier audits reporting it missing
   were run from a shell with no database access.
+
+- **The abandonment write path exists** (#1333). `POST
+  /sessions/:sessionId/abandon` sets `abandoned` and `coalesce`s
+  `abandon_task_id`, never over a completed row;
+  `src/hooks/useAbandonCognitiveAssessment.ts` reports it on `pagehide` and on
+  unmount with `keepalive`. A reload also fires `pagehide` and
+  `sessionStorage` survives it, so `reactivateIfAbandoned` clears the flag
+  before the session read on load and again inside the `/responses`
+  transaction — otherwise a member who reloaded would be refused at
+  `/complete`, which filters `abandoned = false`. Covered by
+  `server/routes/cognitiveAssessmentAbandon.test.ts`, which asserts that
+  ordering. **Still unverified:** the SQL semantics against the database
+  itself. The route tests mock the pool, so they prove the statements issued,
+  not what Postgres does with them.
 
 ---
 
@@ -289,6 +617,35 @@ a medical device — EU MDR registration is a later-stage decision.
 requires human review before activation. Read RLS policies filter on
 `is_active = TRUE`. The admin review surface already exists — extend it
 rather than building a second one.
+
+**Answer keys never enter this repository.** It is public, and a deletion does
+not undo publishing: GitHub keeps the blob and the pull-request ref until
+Support purges them. This rule was already written down when answer-bearing
+content reached the tree three times (#1256, #1326, #1329), so it is now
+enforced by `npm run check:content-exposure`, which CI runs before anything
+else. If it fires, move the content to private storage or to the `bc_editorial`
+schema in Development — do not widen its allowlist to get green.
+
+**The engine serves; the client renders.** On the engine path an activity
+renders the values the engine served, adds nothing the engine did not serve,
+touches no legacy per-game table, and puts no verdict in its trace — the
+server scores from the content item it served and discards anything the client
+sends. This bug has shipped six times in six disguises (#1319 ×4, #1322's
+study-duration override and its injected distractors, Remember Later's
+`matches_rule` gate), so it is enforced by
+`src/games/shared/engineContract.test.tsx`, which imports the runner's `WIRED`
+registry rather than copying it. **Wiring a new activity requires a contract
+fixture there, or the suite fails.** A fixture declares phases: assert in the
+phase where the served value is on screen, never after driving the round, and
+prove a new assertion catches something by making it fail before trusting it.
+
+**A guard is not verified until it has failed on purpose.** Three checks
+shipped in a row claiming coverage they did not have — the content gate could
+not read YAML or CSV (#1334), the typecheck ratchet failed open and reported
+every file improved when tsc crashed (#1335), and the contract test passed
+with the exact regression it was written for (#1336). All three were verified
+by running the check and seeing it green, which proves nothing. Before
+claiming a gate works, break the thing it guards and watch it go red.
 
 ---
 

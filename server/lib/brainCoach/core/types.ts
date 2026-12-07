@@ -26,7 +26,20 @@ export interface MemberContext {
 export interface Activity {
   key: string;
   area: Area;
+  /**
+   * The activity cannot run without a screen. A member capability question:
+   * guards whether this member could ever be offered it.
+   */
   needsScreen: boolean;
+  /**
+   * The activity can be PRESENTED on a screen — it has a visual
+   * implementation. A delivery question, and a different one: the voice
+   * activities set `needsScreen` false because they do not require a screen,
+   * which is not the same as being renderable on one. Without this, a screen
+   * session's area slot happily resolves to `reverse_digits`, which has no
+   * component at all.
+   */
+  supportsScreen: boolean;
   isActive: boolean;
 }
 

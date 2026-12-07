@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db.js";
@@ -92,6 +92,17 @@ function allLeadText(lead: WebsiteLead) {
 }
 
 function inferAudienceType(lead: WebsiteLead) {
+  const selections = [
+    contextText(lead, "Request path"),
+    contextText(lead, "Request type"),
+    contextText(lead, "Selected form type"),
+    optionalText(lead.selected_form_type),
+  ].filter(Boolean).map((value) => value!.toLowerCase().trim());
+  const individual = selections.some((value) => /^(self|parent|family|for me|for my parent|for a loved one|individual vyva setup|family vyva setup)$/.test(value));
+  const business = selections.some((value) => /^(business|organization|organisation|for my business|for my organisation|for my organization)$/.test(value));
+  if (individual && business) return "both";
+  if (individual) return "b2c";
+  if (business) return "b2b";
   const text = allLeadText(lead);
   if (text.match(/\b(organisation|organization|business|b2b|provider|partner|care-home|care home|hospital|clinic|nhs|healthcare|insurance|government|ngo|municipality)\b/)) {
     return "b2b";
@@ -207,14 +218,19 @@ export function buildWebsiteLeadContactPayload(lead: WebsiteLead, now = new Date
 
 function validSharedSecret(received: string | undefined) {
   const expected = process.env.WEBSITE_LEAD_SYNC_SECRET;
-  if (!expected || !received) return false;
-  const expectedBuffer = Buffer.from(expected);
-  const receivedBuffer = Buffer.from(received);
-  return expectedBuffer.length === receivedBuffer.length && timingSafeEqual(expectedBuffer, receivedBuffer);
+  if (!received) return false;
+  if (expected) {
+    const expectedBuffer = Buffer.from(expected);
+    const receivedBuffer = Buffer.from(received);
+    if (expectedBuffer.length === receivedBuffer.length && timingSafeEqual(expectedBuffer, receivedBuffer)) return true;
+  }
+  const expectedDigest = process.env.WEBSITE_LEAD_SYNC_SECRET_SHA256;
+  if (!expectedDigest || !/^[a-f0-9]{64}$/i.test(expectedDigest)) return false;
+  return timingSafeEqual(Buffer.from(expectedDigest, "hex"), createHash("sha256").update(received).digest());
 }
 
 websiteLeadIntegrationRouter.post("/", async (req, res) => {
-  if (!process.env.WEBSITE_LEAD_SYNC_SECRET) {
+  if (!process.env.WEBSITE_LEAD_SYNC_SECRET && !/^[a-f0-9]{64}$/i.test(process.env.WEBSITE_LEAD_SYNC_SECRET_SHA256 ?? "")) {
     return res.status(503).json({ error: "Website lead sync is not configured." });
   }
 
