@@ -8,7 +8,8 @@ import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 
 const guardPathMock = vi.hoisted(() => vi.fn());
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => fallback ?? _key,
   }),
