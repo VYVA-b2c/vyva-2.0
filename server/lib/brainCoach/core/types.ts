@@ -9,6 +9,7 @@ export type Slot =
       activityKey: string;
       level?: number;
       contentVersion?: string;
+      contentItemIds?: string[];
       deliveryMode?: SessionMode;
       assignment?: JsonObject;
     };

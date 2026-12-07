@@ -27,6 +27,16 @@ function market(...languages: unknown[]): string {
   return conflict("No supported voice-practice language for this member");
 }
 
+function contentPins(slot: Record<string, unknown>): string[] | null {
+  if (slot.contentItemIds === undefined) return null;
+  if (!Array.isArray(slot.contentItemIds) || !slot.contentItemIds.length || slot.contentItemIds.length > 20
+    || slot.contentItemIds.some(id => typeof id !== "string" || !uuid.test(id))
+    || new Set(slot.contentItemIds).size !== slot.contentItemIds.length) {
+    return conflict("Voice program has invalid content pins");
+  }
+  return slot.contentItemIds as string[];
+}
+
 export function voiceStartInput(body: unknown) {
   if (!object(body)) return invalid("Invalid session request");
   const { program_key, client_result_id, device_type } = body;
@@ -149,11 +159,13 @@ export class VoiceSessions {
       const ids: string[] = [];
       for (const slot of enrollment.slots) {
         if (slot.kind !== "activity" || typeof slot.activityKey !== "string" || (slot.deliveryMode && slot.deliveryMode !== "voice")) return conflict("Voice program requires explicit voice activity slots");
+        const pinnedIds = contentPins(slot);
         const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL +
           "and c.activity_key=$2 and c.level=coalesce($3::int,(select level from public.bc_member_area_levels where profile_id=$4 and area=a.area),1) and not(c.id=any($5::uuid[])) " +
           "and c.content_version=coalesce($6::text,c.content_version) " +
+          "and ($7::uuid[] is null or c.id=any($7::uuid[])) " +
           "order by (select max(st.created_at) from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id where s.profile_id=$4 and st.content_item_id=c.id) asc nulls first,c.id limit 1 for share of c,a,i",
-          [locale,slot.activityKey,slot.level ?? null,profileId,ids,slot.contentVersion ?? null])).rows[0];
+          [locale,slot.activityKey,slot.level ?? null,profileId,ids,slot.contentVersion ?? null,pinnedIds])).rows[0];
         if (!q) return conflict("No active released question for a voice program slot");
         ids.push(q.id);
       }

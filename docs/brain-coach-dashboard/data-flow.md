@@ -64,6 +64,11 @@ A released question must be linked from an active bc_content_items row via
 payload.editorial_item_id, with matching activity, level, version and language;
 its bc_activities row must also be active and voice-capable. The editorial
 prototype bank itself has no is_active flag. No inactive prototypes are served.
+An activity slot may also carry `contentItemIds`. When present, the voice
+session is restricted to that explicit released set; malformed, duplicate or
+ineligible pins fail closed. The controlled Development rehearsal uses two
+pins for each of its two slots, so the global released bank can remain
+unchanged without widening the pilot.
 
 For the returned step, POST /sessions/:id/steps/:index with a body holding only
 the member's raw response in `raw_response`: a digit string, a short phrase, an

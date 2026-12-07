@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { VoiceSessions, ACTIVE_VOICE_QUESTION_SQL, parseVoiceAnswer, voiceStartInput } from "./voiceSessions";
 
 const id="11111111-1111-4111-8111-111111111111", item="22222222-2222-4222-8222-222222222222";
+const otherItem="33333333-3333-4333-8333-333333333333";
 const q={id:item,activity_key:"reverse_digits",content_version:"test",level:1,area:"memory",editorial_id:item,prompt:"Synthetic digits",scorer_key:"ordered_tokens",questions:[],max_points:1};
 const session={id,mode:"voice",profile_id:"member",device_type:"web",language:"en-GB",client_result_id:"voice-attempt-01",started_at:new Date(),completed_at:null,abandoned:false,metadata:{voice_api:"v1",program_key:"test_voice",voice_content_ids:[item]}};
 const step={id:"step",step_index:0,activity_key:"reverse_digits",area:"memory",level:1,content_item_id:item,content_version:"test",completed:false};
@@ -32,6 +33,19 @@ describe("voice API",()=>{
   it("fails closed when no active question is released",async()=>{
     const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[]]);
     await expect(new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"})).rejects.toThrow("No active released question");
+    expect(f.calls.some(c=>c.sql.startsWith("insert into public.bc_sessions"))).toBe(false);
+  });
+  it("restricts a voice slot to its explicit content pins",async()=>{
+    const pins=[item,otherItem];
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:pins}]}],[q],[session],[],[q],[]]);
+    await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
+    const selection=f.calls.find(c=>c.sql.includes("and c.activity_key=$2"));
+    expect(selection?.sql).toContain("c.id=any($7::uuid[])");
+    expect(selection?.params?.[6]).toEqual(pins);
+  });
+  it("fails closed when content pins are malformed",async()=>{
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:[item,item]}]}]]);
+    await expect(new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"})).rejects.toThrow("invalid content pins");
     expect(f.calls.some(c=>c.sql.startsWith("insert into public.bc_sessions"))).toBe(false);
   });
   it("stages server-derived results, never persists raw digits",async()=>{

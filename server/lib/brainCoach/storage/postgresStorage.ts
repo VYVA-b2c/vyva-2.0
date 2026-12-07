@@ -56,11 +56,15 @@ function programSlot(value: unknown): Slot | null {
     };
   }
   if (row.kind !== "activity" || typeof row.activityKey !== "string" || !row.activityKey) return null;
+  if (row.contentItemIds !== undefined && (!Array.isArray(row.contentItemIds)
+    || !row.contentItemIds.length
+    || row.contentItemIds.some((id) => typeof id !== "string" || !id))) return null;
   return {
     kind: "activity",
     activityKey: row.activityKey,
     ...(Number.isInteger(row.level) ? { level: Number(row.level) } : {}),
     ...(typeof row.contentVersion === "string" && row.contentVersion ? { contentVersion: row.contentVersion } : {}),
+    ...(Array.isArray(row.contentItemIds) ? { contentItemIds: [...row.contentItemIds] as string[] } : {}),
     ...(row.deliveryMode === "screen" || row.deliveryMode === "voice" ? { deliveryMode: row.deliveryMode } : {}),
     ...(row.assignment && typeof row.assignment === "object" && !Array.isArray(row.assignment)
       ? { assignment: row.assignment as JsonObject }
