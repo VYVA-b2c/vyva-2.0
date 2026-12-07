@@ -191,21 +191,27 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
 
   async say(text: string): Promise<void> {
     if (this.speechWaiter) throw new Error("brain_coach_voice_speech_busy");
-    const completion = new Promise<void>((resolve, reject) => {
+    if (this.lifetime.signal.aborted || this.channel?.readyState !== "open") throw new Error("brain_coach_voice_closed");
+    await new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.speechWaiter = null;
         reject(new Error("brain_coach_voice_speech_timeout"));
       }, 30_000);
       this.speechWaiter = { resolve, reject, timer };
+      try {
+        this.send({
+          type: "response.create",
+          response: {
+            output_modalities: ["audio"],
+            instructions: `Read this text exactly once, with no added words: ${JSON.stringify(text)}`,
+          },
+        });
+      } catch (error) {
+        window.clearTimeout(timer);
+        this.speechWaiter = null;
+        reject(error);
+      }
     });
-    this.send({
-      type:"response.create",
-      response:{
-        output_modalities:["audio"],
-        instructions:`Read this text exactly once, with no added words: ${JSON.stringify(text)}`,
-      },
-    });
-    await completion;
   }
 
   async listen(opts: { kind:BrainCoachAnswerKind; timeoutMs:number }): Promise<string | null> {

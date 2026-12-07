@@ -136,6 +136,15 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(provider.closed).toBe(true);
   });
 
+  it("preserves spoken digits, their order and leading zeroes for scoring", () => {
+    expect(rawAnswerFromTranscript("digits", "One, two, three.")).toBe("123");
+    expect(rawAnswerFromTranscript("digits", "zero 2 nine")).toBe("029");
+    expect(rawAnswerFromTranscript("digits", "007")).toBe("007");
+    expect(rawAnswerFromTranscript("digits", "one or two")).toBeNull();
+    expect(rawAnswerFromTranscript("count", "Four.")).toBe(4);
+    expect(rawAnswerFromTranscript("count", "-4")).toBeNull();
+  });
+
   it("does not turn a conversational phrase into a count",()=>{
     expect(rawAnswerFromTranscript("count","I think four")).toBeNull();
     expect(rawAnswerFromTranscript("short_answer","Liz at the market")).toBe("Liz at the market");
