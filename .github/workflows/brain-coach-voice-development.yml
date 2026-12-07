@@ -33,6 +33,8 @@ jobs:
     if: github.ref == 'refs/heads/feat/brain-coach-voice-dashboard-dev'
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
