@@ -14,7 +14,8 @@ describe("B2C Brain Coach assignment adapter", () => {
   it("keeps Touch and Voice difficulty independent for Either", () => {
     const choices = defaultB2CBrainCoachAssignmentChoices("memory_support");
     choices.modePolicy = "either";
-    choices.difficultyGuidance = "gentler";
+    choices.difficultyGuidance.touch = "gentler";
+    choices.difficultyGuidance.voice = "challenging";
     const draft = createB2CBrainCoachAssignmentIntent({
       choices,
       preferences: {
@@ -38,7 +39,7 @@ describe("B2C Brain Coach assignment adapter", () => {
       session: { targetMinutes: 10, maxActivities: 2 },
       difficulty: {
         touch: { guidance: "gentler" },
-        voice: { guidance: "gentler" },
+        voice: { guidance: "challenging" },
       },
     });
     expect(draft.difficulty.touch).not.toBe(draft.difficulty.voice);

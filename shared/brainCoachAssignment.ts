@@ -197,6 +197,7 @@ export const brainCoachEligibleActivitySchema = z.object({
   language: z.string().trim().min(1).max(35),
   level: z.number().int().min(1).max(5),
   releasedContentCount: z.number().int().min(0),
+  releasedContentItemIds: z.array(z.string().uuid()).max(100).optional(),
   active: z.boolean(),
   released: z.boolean(),
 }).strict();
@@ -220,6 +221,7 @@ export type BrainCoachCompiledSlot = {
   contentVersion: string;
   level: number;
   releasedContentCount: number;
+  contentItemIds?: string[];
 };
 
 export type BrainCoachCompiledMode = {
@@ -327,6 +329,9 @@ function compileMode(
         contentVersion: candidate.contentVersion,
         level,
         releasedContentCount: candidate.releasedContentCount,
+        ...(candidate.releasedContentItemIds?.length
+          ? { contentItemIds: [...candidate.releasedContentItemIds] }
+          : {}),
       });
       progressed = true;
     }

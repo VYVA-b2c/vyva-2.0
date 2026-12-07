@@ -80,14 +80,24 @@ export function buildBrainCoachAssignmentPrograms(input: {
       previewStatus: input.preview.status,
       intent: input.preview.intent,
     };
-    const slots = compiled.slots.map((slot) => ({
-      kind: "activity",
-      activityKey: slot.activityKey,
-      level: slot.level,
-      contentVersion: slot.contentVersion,
-      deliveryMode: mode === "voice" ? "voice" : "screen",
-      assignment,
-    }));
+    const slots = compiled.slots.map((slot) => {
+      if (mode === "voice" && !slot.contentItemIds?.length) {
+        throw new BrainCoachAssignmentVersionError(
+          409,
+          "Voice assignments require an explicit released content allowlist",
+          input.preview,
+        );
+      }
+      return {
+        kind: "activity",
+        activityKey: slot.activityKey,
+        level: slot.level,
+        contentVersion: slot.contentVersion,
+        deliveryMode: mode === "voice" ? "voice" : "screen",
+        ...(mode === "voice" ? { contentItemIds: [...slot.contentItemIds!] } : {}),
+        assignment,
+      };
+    });
     programs.push({
       key: `${ASSIGNMENT_PROGRAM_PREFIX}${input.version}_${compactId}_${modeCode(mode)}`,
       name: `Brain Coach assignment v${input.version} — ${mode === "voice" ? "Voice" : "Touch"}`,
@@ -210,7 +220,7 @@ async function revalidatePinnedPrograms(
       const activityKey = typeof slot.activityKey === "string" ? slot.activityKey : "";
       const contentVersion = typeof slot.contentVersion === "string" ? slot.contentVersion : "";
       const level = Number(slot.level);
-      const eligible = inventory.some((entry) =>
+      const eligibleEntry = inventory.find((entry) =>
         entry.active
         && entry.released
         && entry.releasedContentCount > 0
@@ -219,7 +229,16 @@ async function revalidatePinnedPrograms(
         && entry.contentVersion === contentVersion
         && entry.level === level
         && languageMatches(entry.language, target.intent.language));
-      if (!eligible) unavailable.push(`${mode}:${activityKey || "unknown"}@${contentVersion || "unknown"}/level-${level || "unknown"}`);
+      const contentItemIds = Array.isArray(slot.contentItemIds)
+        ? slot.contentItemIds.filter((id): id is string => typeof id === "string")
+        : [];
+      const releasedIds = new Set(eligibleEntry?.releasedContentItemIds ?? []);
+      const pinsEligible = mode !== "voice" || (
+        contentItemIds.length > 0
+        && contentItemIds.length === new Set(contentItemIds).size
+        && contentItemIds.every((id) => releasedIds.has(id))
+      );
+      if (!eligibleEntry || !pinsEligible) unavailable.push(`${mode}:${activityKey || "unknown"}@${contentVersion || "unknown"}/level-${level || "unknown"}`);
     }
   }
 

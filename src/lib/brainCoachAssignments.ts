@@ -17,7 +17,7 @@ export type B2CBrainCoachAssignmentChoices = {
   themePriorities: BrainCoachAssignmentThemePriorities;
   modePolicy: BrainCoachModePolicy;
   sessionsPerWeek: number;
-  difficultyGuidance: "gentler" | "balanced" | "challenging";
+  difficultyGuidance: Record<BrainCoachMode, "gentler" | "balanced" | "challenging">;
 };
 
 export type B2CBrainCoachProfilePreferences = {
@@ -45,7 +45,7 @@ function normalizedLocale(value: string) {
   return ({ en: "en-GB", es: "es-ES", de: "de-DE", fr: "fr-FR", pt: "pt-PT" } as Record<string, string>)[root] ?? "en-GB";
 }
 
-function difficulty(guidance: B2CBrainCoachAssignmentChoices["difficultyGuidance"]) {
+function difficulty(guidance: B2CBrainCoachAssignmentChoices["difficultyGuidance"][BrainCoachMode]) {
   return {
     startingLevel: 1,
     minimumLevel: 1,
@@ -98,7 +98,7 @@ export function createB2CBrainCoachAssignmentIntent(input: {
         : "standard",
       variety: preferences.variety === "repeating" ? "repeating" : "variety",
     },
-    difficulty: Object.fromEntries(enabledModes.map((mode) => [mode, difficulty(choices.difficultyGuidance)])),
+    difficulty: Object.fromEntries(enabledModes.map((mode) => [mode, difficulty(choices.difficultyGuidance[mode])])),
     reporting: { memberSummary: true, staffSummary: false },
     paused: false,
   };
@@ -110,7 +110,7 @@ export function defaultB2CBrainCoachAssignmentChoices(goal: BrainCoachGoal = "ge
     themePriorities: themePrioritiesForGoal(goal),
     modePolicy: "touch",
     sessionsPerWeek: 3,
-    difficultyGuidance: "balanced",
+    difficultyGuidance: { touch: "balanced", voice: "balanced" },
   };
 }
 

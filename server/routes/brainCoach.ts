@@ -338,7 +338,13 @@ router.post("/sessions", async (req: Request, res: Response) => {
     if (typeof clientResultId !== "string" || !clientResultId.trim()) {
       return res.status(400).json({ error: "client_result_id is required" });
     }
-    if (mode === "voice") return res.json(await voiceSessions.start(profileId,req.body));
+    if (mode === "voice") {
+      const launch = await resolvedVoiceProgram(profileId);
+      if (programKey !== launch.programKey) {
+        throw new VoiceSessionError(409, "Voice program is not the current Brain Coach assignment");
+      }
+      return res.json(await voiceSessions.start(profileId,req.body));
+    }
     const program = engine.programs.find((candidate) => candidate.key === programKey)
       ?? await engine.storage.getProgramDefinition(programKey);
     if (!program) return res.status(404).json({ error: "Program not found" });

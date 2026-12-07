@@ -96,6 +96,41 @@ describe("Brain Coach VYVA voice launch",()=>{
     expect(response.body.program_key).toBe("bca_2_00000000000040008000000000000123_v");
   });
 
+  it("rejects a Voice session start that bypasses the member's current assignment",async()=>{
+    vi.stubEnv("VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS","synthetic-member");
+    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEY","voice-pilot");
+    vi.stubEnv("BRAIN_COACH_VOICE_PROVIDER","studio");
+    const intent=b2cPreferencesToAssignmentIntent({preferences:{},modePolicy:"voice"});
+    vi.mocked(pool.query).mockResolvedValueOnce({rows:[{
+      program_key:"bca_3_00000000000040008000000000000123_v",
+      state:"active",
+      started_at:"2026-12-07T10:00:00.000Z",
+      ended_at:null,
+      slots:[{kind:"activity",activityKey:"reverse_digits",assignment:{
+        id:"00000000-0000-4000-8000-000000000123",
+        version:3,
+        createdAt:"2026-12-07T10:00:00.000Z",
+        mode:"voice",
+        previewStatus:"green",
+        intent,
+      }}],
+    }]} as never);
+    const app=express();
+    app.use(express.json());
+    app.use((req,_res,next)=>{(req as typeof req & {user:{id:string}}).user={id:"synthetic-member"};next();});
+    app.use("/api/brain-coach",brainCoachRouter);
+
+    const response=await request(app).post("/api/brain-coach/sessions").send({
+      mode:"voice",
+      program_key:"voice-pilot",
+      device_type:"web",
+      client_result_id:"voice-attempt-01",
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toContain("current Brain Coach assignment");
+  });
+
   it("bootstraps a protected Studio Preview without forwarding the share secret",async()=>{
     vi.stubEnv("VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS","synthetic-member");
     vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEY","voice-pilot");

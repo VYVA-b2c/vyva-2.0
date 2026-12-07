@@ -79,6 +79,7 @@ function inventoryRows() {
     language: entry.language,
     level: entry.level,
     released_content_count: entry.releasedContentCount,
+    released_content_item_ids: entry.releasedContentItemIds,
     active: entry.active,
     released: entry.released,
   }));
@@ -234,7 +235,11 @@ describe("Brain Coach assignment versions", () => {
     either.preferredMode = "touch";
     either.fallbackMode = "voice";
     either.difficulty.voice = { ...either.difficulty.touch! };
-    const voiceInventory = inventory.map((entry) => ({ ...entry, mode: "voice" as const }));
+    const voiceInventory = inventory.map((entry, index) => ({
+      ...entry,
+      mode: "voice" as const,
+      releasedContentItemIds: [`00000000-0000-4000-8000-00000000000${index + 1}`],
+    }));
     const preview = compileBrainCoachAssignment(either, [...inventory, ...voiceInventory]);
     const programs = buildBrainCoachAssignmentPrograms({ assignmentId: ASSIGNMENT_ID, version: 2, createdAt: NOW.toISOString(), preview });
     const rows = programs.map((program) => ({
@@ -253,5 +258,24 @@ describe("Brain Coach assignment versions", () => {
       state: "active",
       programs: { touch: expect.any(String), voice: expect.any(String) },
     });
+    expect(programs.find((program) => program.mode === "voice")?.slots[0]).toMatchObject({
+      deliveryMode: "voice",
+      contentItemIds: voiceInventory[0]!.releasedContentItemIds,
+    });
+  });
+
+  it("refuses to create an unpinned Voice assignment program", () => {
+    const voice = intent();
+    voice.modePolicy = "voice";
+    voice.preferredMode = "voice";
+    voice.difficulty = { voice: { ...voice.difficulty.touch! } };
+    const preview = compileBrainCoachAssignment(voice, inventory.map((entry) => ({ ...entry, mode: "voice" as const })));
+
+    expect(() => buildBrainCoachAssignmentPrograms({
+      assignmentId: ASSIGNMENT_ID,
+      version: 1,
+      createdAt: NOW.toISOString(),
+      preview,
+    })).toThrow("explicit released content allowlist");
   });
 });

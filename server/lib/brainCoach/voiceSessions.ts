@@ -153,8 +153,10 @@ export class VoiceSessions {
         if (prior.mode !== "voice" || prior.metadata?.voice_api !== "v1" || prior.metadata.program_key !== input.programKey || prior.device_type !== input.deviceType) return conflict("client_result_id already bound to another session");
         return { session: publicSession(prior), step: await this.current(c,prior) };
       }
-      const enrollment = (await c.query("select mp.id,p.slots from public.bc_member_programs mp join public.bc_programs p on p.key=mp.program_key where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active' and p.is_active = true and p.needs_screen=false for share of mp,p", [profileId,input.programKey])).rows[0];
+      const enrollment = (await c.query("select mp.id,p.slots,p.minutes from public.bc_member_programs mp join public.bc_programs p on p.key=mp.program_key where mp.profile_id=$1 and mp.program_key=$2 and mp.state='active' and p.is_active = true and p.needs_screen=false for share of mp,p", [profileId,input.programKey])).rows[0];
       if (!enrollment || !Array.isArray(enrollment.slots) || !enrollment.slots.length || enrollment.slots.length > 50) return conflict("No active voice program");
+      const targetMinutes = Number(enrollment.minutes);
+      if (!Number.isInteger(targetMinutes) || targetMinutes < 3 || targetMinutes > 30) return conflict("Voice program has an invalid time budget");
       const locale = market(profile.language_preference,profile.language);
       const ids: string[] = [];
       for (const slot of enrollment.slots) {
@@ -170,7 +172,13 @@ export class VoiceSessions {
         ids.push(q.id);
       }
       const s = (await c.query("insert into public.bc_sessions(profile_id,member_program_id,mode,channel,source,language,client_result_id,device_type,metadata) values($1,$2,'voice',$3,'program',$4,$5,$6,$7::jsonb) returning *",
-        [profileId,enrollment.id,input.deviceType==="phone"?"phone":"in_app",locale,input.clientResultId,input.deviceType,JSON.stringify({ program_key:input.programKey,voice_api:"v1",voice_content_ids:ids })])).rows[0];
+        [profileId,enrollment.id,input.deviceType==="phone"?"phone":"in_app",locale,input.clientResultId,input.deviceType,JSON.stringify({
+          program_key:input.programKey,
+          voice_api:"v1",
+          voice_content_ids:ids,
+          target_minutes:targetMinutes,
+          activity_cap:enrollment.slots.length,
+        })])).rows[0];
       return { session: publicSession(s), step: await this.current(c,s) };
     });
   }

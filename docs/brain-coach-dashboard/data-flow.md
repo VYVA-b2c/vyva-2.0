@@ -50,7 +50,19 @@ For an Either assignment, cadence is shared but the Touch and Voice programs
 remain separate. The member chooses the mode when starting each session. Touch
 uses the normal program runner; Voice uses VYVA's own Brain Coach voice runner
 and still requires the server-side pilot allowlist. Contact channels remain
-separate from practice mode.
+separate from practice mode. B2C exposes separate Touch and Voice challenge
+controls, so each immutable program carries its own exact starting level even
+when both modes belong to the same assignment version. The shared time budget
+is stored on both programs; the compiled slot count is the activity cap copied
+into each session plan.
+
+Voice assignment inventory also requires
+`VYVA_BRAIN_COACH_VOICE_PILOT_CONTENT_IDS`. The configured UUIDs are checked
+through the normal release, scorer, activity, level, version and language
+gates, then copied into immutable Voice slots as `contentItemIds`. If the
+allowlist is absent or malformed, Voice assignment activation fails closed.
+This prevents later releases in the wider active bank from silently widening
+the controlled pilot.
 
 
 ## Member voice practice session API

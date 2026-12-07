@@ -32,6 +32,7 @@ import {
   BRAIN_COACH_THEMES,
   type BrainCoachCompiledAssignment,
   type BrainCoachGoal,
+  type BrainCoachMode,
   type BrainCoachModePolicy,
   type BrainCoachTheme,
   type BrainCoachThemePriority,
@@ -229,15 +230,15 @@ export default function CognitiveSection() {
     assignmentLoadedRef.current = true;
     const active = currentAssignmentQuery.data?.assignment;
     if (!active) return;
-    const guidance = active.intent.difficulty.touch?.guidance
-      ?? active.intent.difficulty.voice?.guidance
-      ?? "balanced";
     setAssignmentChoices({
       goal: active.intent.goal,
       themePriorities: active.intent.themePriorities,
       modePolicy: active.intent.modePolicy,
       sessionsPerWeek: active.intent.cadence.sessionsPerWeek,
-      difficultyGuidance: guidance,
+      difficultyGuidance: {
+        touch: active.intent.difficulty.touch?.guidance ?? "balanced",
+        voice: active.intent.difficulty.voice?.guidance ?? "balanced",
+      },
     });
     setForm((current) => ({
       ...current,
@@ -631,18 +632,29 @@ export default function CognitiveSection() {
             />
           </div>
 
-          <div className="space-y-3">
-            <Label className="text-[15px] font-extrabold text-gray-700">Challenge level</Label>
-            <SeniorChoiceChips
-              options={DIFFICULTY_OPTIONS}
-              value={assignmentChoices.difficultyGuidance}
-              onChange={(value) => setAssignmentChoices((current) => ({
-                ...current,
-                difficultyGuidance: value as B2CBrainCoachAssignmentChoices["difficultyGuidance"],
-              }))}
-              testIdPrefix="chip-brain-coach-difficulty"
-            />
-          </div>
+          {(assignmentChoices.modePolicy === "either"
+            ? (["touch", "voice"] as BrainCoachMode[])
+            : ([assignmentChoices.modePolicy] as BrainCoachMode[])).map((mode) => (
+            <div className="space-y-3" key={mode}>
+              <Label className="text-[15px] font-extrabold text-gray-700">
+                {assignmentChoices.modePolicy === "either"
+                  ? `${mode === "touch" ? "Touch" : "Voice"} challenge level`
+                  : "Challenge level"}
+              </Label>
+              <SeniorChoiceChips
+                options={DIFFICULTY_OPTIONS}
+                value={assignmentChoices.difficultyGuidance[mode]}
+                onChange={(value) => setAssignmentChoices((current) => ({
+                  ...current,
+                  difficultyGuidance: {
+                    ...current.difficultyGuidance,
+                    [mode]: value as B2CBrainCoachAssignmentChoices["difficultyGuidance"][BrainCoachMode],
+                  },
+                }))}
+                testIdPrefix={`chip-brain-coach-difficulty-${mode}`}
+              />
+            </div>
+          ))}
 
           <Button
             type="button"

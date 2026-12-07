@@ -24,27 +24,31 @@ describe("voice API",()=>{
     for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
   });
   it("starts using the active enrollment and device, redacts the question",async()=>{
-    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[q],[session],[],[q],[]]);
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[q],[session],[],[q],[]]);
     const result=await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
     expect(result.step?.content).toMatchObject({language:"en-GB",payload:{prompt:"Synthetic digits",answer_kind:"digits",questions:[]}});
     expect(result.step?.content.payload.voice_lines).toMatchObject({retry:expect.any(String),closing:expect.any(String)});
     expect(f.calls.find(c=>c.sql.startsWith("insert into public.bc_sessions"))?.params?.slice(2,6)).toEqual(["in_app","en-GB","voice-attempt-01","web"]);
+    expect(JSON.parse(String(f.calls.find(c=>c.sql.startsWith("insert into public.bc_sessions"))?.params?.[6]))).toMatchObject({
+      target_minutes:5,
+      activity_cap:1,
+    });
   });
   it("fails closed when no active question is released",async()=>{
-    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[]]);
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[]]);
     await expect(new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"})).rejects.toThrow("No active released question");
     expect(f.calls.some(c=>c.sql.startsWith("insert into public.bc_sessions"))).toBe(false);
   });
   it("restricts a voice slot to its explicit content pins",async()=>{
     const pins=[item,otherItem];
-    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:pins}]}],[q],[session],[],[q],[]]);
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:pins}]}],[q],[session],[],[q],[]]);
     await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
     const selection=f.calls.find(c=>c.sql.includes("and c.activity_key=$2"));
     expect(selection?.sql).toContain("c.id=any($7::uuid[])");
     expect(selection?.params?.[6]).toEqual(pins);
   });
   it("fails closed when content pins are malformed",async()=>{
-    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:[item,item]}]}]]);
+    const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",minutes:5,slots:[{kind:"activity",activityKey:"reverse_digits",contentItemIds:[item,item]}]}]]);
     await expect(new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"})).rejects.toThrow("invalid content pins");
     expect(f.calls.some(c=>c.sql.startsWith("insert into public.bc_sessions"))).toBe(false);
   });
