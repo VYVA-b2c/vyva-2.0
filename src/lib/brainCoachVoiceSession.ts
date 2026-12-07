@@ -23,18 +23,21 @@ export function deviceType(): string {
   const ua = navigator.userAgent;
   return /iPad|iPhone|iPod/i.test(ua) || (/Mac/i.test(ua)&&navigator.maxTouchPoints>1) ? "ios" : /Android/i.test(ua) ? "android" : "web";
 }
-export async function postVoiceSession(path:string,body:unknown,keepalive=false):Promise<SessionResponse> {
+export async function postVoiceSession(path:string,body:unknown,keepalive=false,base="/api/brain-coach/sessions"):Promise<SessionResponse> {
   const json=JSON.stringify(body);
   // Serialize once: retries reuse the same client_result_id or client_event_id.
   for(let n=0;n<3;n++) {
     let response:Response;
-    try { response=await apiFetch("/api/brain-coach/sessions"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:json,keepalive,signal:AbortSignal.timeout(10_000)}); }
+    try { response=await apiFetch(base+path,{method:"POST",headers:{"Content-Type":"application/json"},body:json,keepalive,signal:AbortSignal.timeout(10_000)}); }
     catch { if(n===2) throw Error("voice_session_unavailable"); continue; }
     if(response.ok) return await response.json() as SessionResponse;
     if(response.status<500&&response.status!==429) throw Error("voice_session_rejected");
   }
   throw Error("voice_session_unavailable");
 }
+export const postStudioVoiceSession: Post = (path, body, keepalive) =>
+  postVoiceSession(path, body, keepalive, "/api/brain-coach/practice/sessions");
+
 function rawAnswer(value:unknown):value is string|number|null {
   // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
   return value===null||(typeof value==="number"&&Number.isSafeInteger(value)&&Math.abs(value)<=1_000_000)||(typeof value==="string"&&value.length<=80&&value.trim().length>0&&!/[\r\n\u0000-\u001f]/.test(value)&&value.trim().split(/\s+/).length<=12);

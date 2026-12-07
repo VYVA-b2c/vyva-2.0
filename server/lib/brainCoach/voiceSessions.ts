@@ -132,7 +132,7 @@ export class VoiceSessions {
     return publicStep(q, index, s.language);
   }
 
-  async start(profileId: string, body: unknown) {
+  async start(profileId: string, body: unknown, synthetic = false) {
     const input = voiceStartInput(body);
     return this.transaction(async c => {
       // Serialize starts for this profile, including a retry after a lost response.
@@ -156,8 +156,8 @@ export class VoiceSessions {
         if (!q) return conflict("No active released question for a voice program slot");
         ids.push(q.id);
       }
-      const s = (await c.query("insert into public.bc_sessions(profile_id,member_program_id,mode,channel,source,language,client_result_id,device_type,metadata) values($1,$2,'voice',$3,'program',$4,$5,$6,$7::jsonb) returning *",
-        [profileId,enrollment.id,input.deviceType==="phone"?"phone":"in_app",locale,input.clientResultId,input.deviceType,JSON.stringify({ program_key:input.programKey,voice_api:"v1",voice_content_ids:ids })])).rows[0];
+      const s = (await c.query("insert into public.bc_sessions(profile_id,member_program_id,mode,channel,source,language,client_result_id,device_type,metadata,is_synthetic) values($1,$2,'voice',$3,'program',$4,$5,$6,$7::jsonb,$8) returning *",
+        [profileId,enrollment.id,input.deviceType==="phone"?"phone":"in_app",locale,input.clientResultId,input.deviceType,JSON.stringify({ program_key:input.programKey,voice_api:"v1",voice_content_ids:ids }),synthetic])).rows[0];
       return { session: publicSession(s), step: await this.current(c,s) };
     });
   }

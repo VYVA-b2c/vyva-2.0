@@ -1,3 +1,4 @@
+import { practiceProgram, practiceRouter, requireVoicePractice, launchVoicePractice } from "./brainCoachPractice.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { createHash } from "node:crypto";
@@ -18,6 +19,7 @@ import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "
  * database and authorisation lives in Express, as migration 0120 established.
  */
 const router = Router();
+router.use("/practice", practiceRouter);
 const engine = createBrainCoachEngine(pool);
 const voiceSessions = new VoiceSessions(pool);
 
@@ -35,6 +37,12 @@ export function resolveBrainCoachVoiceLaunch(userId: string, env: NodeJS.Process
   if (provider !== "openai" && provider !== "stub") throw new VoiceSessionError(503, "Brain Coach voice provider is invalid");
   return { provider, programKey } as const;
 }
+
+// Keep the existing transport outside the production Studio pilot.
+router.post("/voice-token", (req, res, next) => {
+  if (!practiceProgram(profileIdOf(req), process.env)) return next("route");
+  return requireVoicePractice(req, res, next);
+}, launchVoicePractice);
 
 router.post("/voice-token", async (req: Request, res: Response) => {
   try {
