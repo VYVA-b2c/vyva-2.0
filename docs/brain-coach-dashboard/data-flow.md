@@ -104,3 +104,6 @@ path requires released questions and an active voice enrollment; no editorial
 prototypes or programs are activated by this change.
 
 Development proof: run `npx tsx scripts/bc-smoke-voice-dashboard.ts` with NODE_ENV=development and the existing DEV_DATABASE_URL secret. The script refuses any project other than the documented Development reference, starts actual Express routes on localhost, and uses a rolled-back synthetic release and caregiver membership. It checks server scoring, duplicate delivery, terminal routes, and the caregiver voice-practice GET. The branch-specific workflow runs this proof after the fake-pool tests.
+The workflow opts into Supabase transaction-pool mode so preview deployments
+cannot consume all session-mode client slots while the proof is running; this
+setting is scoped to the Development proof and does not alter production.

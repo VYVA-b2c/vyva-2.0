@@ -20,6 +20,15 @@ function normalizeDatabaseUrl(value: string): string {
     const url = new URL(value);
     const isSupabase = url.hostname === "supabase.com" || url.hostname.endsWith(".supabase.com");
     if (
+      process.env.SUPABASE_TRANSACTION_POOLER === "true"
+      && url.hostname.endsWith(".pooler.supabase.com")
+    ) {
+      // Development proofs can otherwise exhaust the small session-mode pool
+      // while preview deployments are warm. Transaction mode is opt-in and
+      // keeps production connection behavior unchanged.
+      url.port = "6543";
+    }
+    if (
       isSupabase
       && url.searchParams.get("sslmode") === "require"
       && !url.searchParams.has("uselibpqcompat")
