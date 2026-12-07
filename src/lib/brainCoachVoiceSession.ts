@@ -36,6 +36,7 @@ export async function postVoiceSession(path:string,body:unknown,keepalive=false)
   throw Error("voice_session_unavailable");
 }
 function rawAnswer(value:unknown):value is string|number|null {
+  // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
   return value===null||(typeof value==="number"&&Number.isSafeInteger(value)&&Math.abs(value)<=1_000_000)||(typeof value==="string"&&value.length<=80&&value.trim().length>0&&!/[\r\n\u0000-\u001f]/.test(value)&&value.trim().split(/\s+/).length<=12);
 }
 export function shapeVoiceAnswer(step:Step, params:Record<string,unknown>):Raw {

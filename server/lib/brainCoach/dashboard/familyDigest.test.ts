@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test doubles for the pg pool and the mail sender */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { buildDigest, makeUnsubscribeToken, normalizeDigestLang, parseUnsubscribeToken, renderDigest, runBrainCoachFamilyDigestSweep } from "./familyDigest.js";
 import type { FSession, FStep } from "./family.js";

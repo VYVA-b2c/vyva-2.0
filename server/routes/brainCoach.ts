@@ -148,7 +148,7 @@ function serializeStep(result: SessionStepResult | null) {
 
 /** 404 rather than 403: whether a session exists is not the caller's business. */
 async function ownedSession(req: Request, res: Response): Promise<SessionRecord | null> {
-  const session = await engine.storage.getSession(req.params.id!);
+  const session = await engine.storage.getSession(String(req.params.id));
   if (!session || session.profileId !== profileIdOf(req)) {
     res.status(404).json({ error: "Session not found" });
     return null;
@@ -230,7 +230,7 @@ router.post("/sessions/:id/steps/:index", async (req: Request, res: Response) =>
   try {
     const session = await ownedSession(req, res);
     if (!session) return undefined;
-    const stepIndex = /^\d+$/.test(req.params.index!) ? Number(req.params.index) : NaN;
+    const stepIndex = /^\d+$/.test(String(req.params.index)) ? Number(req.params.index) : NaN;
     if (!Number.isInteger(stepIndex) || stepIndex < 0) {
       return res.status(400).json({ error: "step index must be a non-negative integer" });
     }
@@ -283,7 +283,7 @@ router.post("/sessions/:id/steps/:index/details", async (req: Request, res: Resp
   try {
     const session = await ownedSession(req, res);
     if (!session) return undefined;
-    if (session.mode === "voice") return res.json(await voiceSessions.record(profileIdOf(req),session.id,/^\d+$/.test(req.params.index!) ? Number(req.params.index) : NaN,req.body,true));
+    if (session.mode === "voice") return res.json(await voiceSessions.record(profileIdOf(req),session.id,/^\d+$/.test(String(req.params.index)) ? Number(req.params.index) : NaN,req.body,true));
     const b = req.body ?? {};
     const status = b.status;
     if (!["pending_review", "skipped", "technical_failure"].includes(status)) return res.status(400).json({ error: "status must be pending_review, skipped or technical_failure" });

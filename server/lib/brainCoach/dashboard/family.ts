@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, QueryResultRow } from "pg";
 import { activityLabel, categoryOf, CATEGORY_LABEL, VOICE_CATEGORIES, type VoiceCategory } from "../../../../shared/brainCoachDashboard.js";
 
 /**
@@ -196,6 +196,6 @@ export async function loadFamilyFacts(pool: Pool, profileId: string, from: Date)
        from public.bc_session_steps st join public.bc_sessions s on s.id = st.session_id left join public.bc_step_details d on d.step_id = st.id
       where st.session_id = any($1::uuid[]) group by st.id`, [sessions.map((x) => x.id)]);
   // Touch games are scored on the step (accuracy_pct, server-computed), not per detail row. Treat a completed, scored step as one independent first attempt out of 100.
-  const stepFallback = (r: any) => r.mx === 0 && r.awaiting === 0 && r.completed && r.step_acc != null;
+  const stepFallback = (r: QueryResultRow) => r.mx === 0 && r.awaiting === 0 && !!r.completed && r.step_acc != null;
   return { sessions, steps: t.rows.map((r) => ({ sessionId: r.session_id, stepIndex: r.step_index, activityKey: r.activity_key, level: r.level, seconds: r.duration_seconds ?? 0, completed: r.completed, confirmedPts: stepFallback(r) ? r.step_acc : r.pts, confirmedMax: stepFallback(r) ? 100 : r.mx, awaiting: r.awaiting, language: r.lang ?? "", indPts: stepFallback(r) ? r.step_acc : r.ipts, indMax: stepFallback(r) ? 100 : r.imx })) };
 }

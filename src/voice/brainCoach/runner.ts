@@ -29,6 +29,7 @@ export function rawAnswerFromTranscript(kind: Exclude<BrainCoachAnswerKind, "que
     const count = Number(value);
     return Number.isSafeInteger(count) && count <= 1_000_000 ? count : null;
   }
+  // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
   if (value.length > 80 || value.split(/\s+/).length > 12 || /[\r\n\u0000-\u001f]/.test(value)) return null;
   return value;
 }

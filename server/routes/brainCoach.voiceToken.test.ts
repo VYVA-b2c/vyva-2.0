@@ -40,7 +40,7 @@ describe("Brain Coach VYVA voice launch",()=>{
     const response=await request(app).post("/api/brain-coach/voice-token").send({});
     expect(response.status).toBe(200);
     expect(response.body).toEqual({provider:"openai",program_key:"voice-pilot",value:"ephemeral",expires_at:123});
-    const [url,options]=fetchMock.mock.calls[0]!;
+    const [url,options]=fetchMock.mock.calls[0] as unknown as [string,{headers:Record<string,string>;body:string}];
     expect(url).toBe("https://api.openai.com/v1/realtime/client_secrets");
     expect(options.headers.authorization).toBe("Bearer server-only-key");
     expect(options.headers["OpenAI-Safety-Identifier"]).not.toContain("synthetic-member");

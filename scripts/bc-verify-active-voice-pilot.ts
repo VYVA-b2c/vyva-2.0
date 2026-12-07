@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- manual script reading untyped JSON from the server under test */
 // Persistent synthetic verification for the explicitly approved Development pilot.
 // It refuses every database except the approved Supabase project and never uses real member data.
 import assert from "node:assert/strict";

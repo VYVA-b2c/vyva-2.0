@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- manual script wrapping untyped pg client calls */
 // Real route integration test, Development only. All fixture writes are rolled
 // back in one outer transaction. No schema changes and no real member data.
 import assert from "node:assert/strict";

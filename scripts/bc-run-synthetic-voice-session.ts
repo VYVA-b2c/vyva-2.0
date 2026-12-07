@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- manual script reading untyped JSON from the server under test */
 // Runs full synthetic voice sessions through the real server routes (server-side scoring, caregiver view).
 // Synthetic members only (profile id must start with "dev-synthetic-"). Approved database only.
 //

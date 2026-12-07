@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- renders stored snapshot JSON; the payload shape is built and validated server-side */
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import AdminPageHeader from "./AdminPageHeader";

@@ -1,9 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test doubles for the pg pool and untyped fixtures */
 import { describe, expect, it } from "vitest";
 import { validateMemberEvent, ingestMemberEvent } from "./events";
 import { snapshotState, createSnapshot, getSnapshot, MAX_EXPIRY_DAYS } from "./snapshots";
 import { parseFilters, FilterError, filtersHash } from "./filters";
 import { snapshotPayload } from "./service";
 
+import { SUPPRESSED } from "../../../../shared/brainCoachDashboard";
 const now = new Date("2026-12-01T10:00:00Z");
 const fakePool = (script: Array<{ rows: any[]; rowCount?: number }>) => {
   const calls: Array<{ sql: string; params?: unknown[] }> = [];
@@ -114,5 +116,24 @@ describe("createSnapshot", () => {
     expect(JSON.stringify(stored)).not.toContain("raw");
     const p = snapshotPayload(overview);
     expect(p.findings[0]).not.toHaveProperty("sessionLabels");
+  });
+
+  it("hides small score totals and daily counts, not only the headline ratios", () => {
+    const f = parseFilters({}, now);
+    const overview: any = {
+      generatedAt: now.toISOString(), period: { from: now.toISOString(), to: now.toISOString() }, previousPeriod: null, filters: f, includesSynthetic: false,
+      headline: { completedSessions: { n: 1, d: 1 }, independentCorrect: { n: 1, d: 1 }, independentPoints: { n: 1, d: 1 }, hintUse: { n: 0, d: 1 }, unresolved: { n: 0, d: 1 }, skipped: 0, technicalFailures: 0 },
+      previous: null, participation: [], contributions: {}, findings: [],
+      scoreByActivity: [
+        { activityKey: "reverse_digits", label: "Reverse Digits", category: "memory", confirmedPoints: 1, confirmedMax: 1, pending: 0, skipped: 0, technical: 0, scored: true },
+        { activityKey: "target_count", label: "Target Counting", category: "focus", confirmedPoints: 40, confirmedMax: 50, pending: 0, skipped: 0, technical: 0, scored: true },
+      ],
+      dailySeries: [{ day: "2026-12-01", started: 1, completed: 1 }, { day: "2026-12-02", started: 12, completed: 9 }],
+    };
+    const p = snapshotPayload(overview);
+    expect(p.scoreByActivity[0]).toMatchObject({ confirmedPoints: SUPPRESSED, confirmedMax: SUPPRESSED });
+    expect(p.scoreByActivity[1]).toMatchObject({ confirmedPoints: 40, confirmedMax: 50 });
+    expect(p.dailySeries[0]).toMatchObject({ started: SUPPRESSED, completed: SUPPRESSED });
+    expect(p.dailySeries[1]).toMatchObject({ started: 12, completed: 9 });
   });
 });

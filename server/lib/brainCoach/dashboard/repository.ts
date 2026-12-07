@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, QueryResultRow } from "pg";
 import {
   ALL_ACTIVITIES, type DashboardFilters, type DetailFact, type EventFact, type EventType, type SessionFact,
   type DetailStatus, type AttemptKind,
@@ -46,8 +46,12 @@ export function detailsQuery(f: DashboardFilters, scope: Scope, from: Date, to: 
   if (keys) { values.push(keys); c.push(`st.activity_key = any($${values.length}::text[])`); }
   if (f.level != null) { values.push(f.level); c.push(`st.level = $${values.length}`); }
   if (f.version) { values.push(f.version); c.push(`st.content_version = $${values.length}`); }
+  // Touch games are scored on the step (accuracy_pct, server-computed) and write no detail rows.
+  // A completed, scored step with no details counts as one confirmed independent first attempt out of 100,
+  // the same rule the family page uses.
   return {
-    text: `select d.id as detail_id, d.step_id, d.session_id, st.activity_key, st.level, s.language,
+    text: `select * from (
+            select d.id as detail_id, d.step_id, d.session_id, st.activity_key, st.level, s.language,
                   coalesce(d.response_mode, s.mode) as mode, s.metadata->>'program_key' as program_key,
                   st.content_version, coalesce(st.raw_response->>'editorial_item_id', st.content_item_id::text) as item_ref,
                   s.device_type, d.status, d.points::float8 as points, d.max_points::float8 as max_points,
@@ -56,7 +60,19 @@ export function detailsQuery(f: DashboardFilters, scope: Scope, from: Date, to: 
              join public.bc_session_steps st on st.id = d.step_id
              join public.bc_sessions s on s.id = d.session_id
             where ${c.join(" and ")}
-            order by st.created_at desc limit 20000`,
+            union all
+            select st.id as detail_id, st.id as step_id, st.session_id, st.activity_key, st.level, s.language,
+                  s.mode as mode, s.metadata->>'program_key' as program_key,
+                  st.content_version, coalesce(st.raw_response->>'editorial_item_id', st.content_item_id::text) as item_ref,
+                  s.device_type, 'confirmed'::text as status, st.accuracy_pct::float8 as points, 100::float8 as max_points,
+                  false as hint_used, 'independent_first'::text as attempt_kind, st.created_at as at, s.is_synthetic, s.profile_id
+             from public.bc_session_steps st
+             join public.bc_sessions s on s.id = st.session_id
+            where st.completed and st.accuracy_pct is not null
+              and not exists (select 1 from public.bc_step_details d2 where d2.step_id = st.id)
+              and ${c.join(" and ")}
+          ) x
+          order by at desc limit 20000`,
     values,
   };
 }
@@ -81,7 +97,7 @@ export function sessionsQuery(f: DashboardFilters, scope: Scope, from: Date, to:
   };
 }
 
-const toDetail = (r: Record<string, any>): DetailFact => ({
+const toDetail = (r: QueryResultRow): DetailFact => ({
   detailId: r.detail_id, stepId: r.step_id, sessionId: r.session_id, activityKey: r.activity_key, level: r.level,
   language: r.language, mode: r.mode, programKey: r.program_key, contentVersion: r.content_version, itemRef: r.item_ref,
   deviceType: r.device_type, status: r.status as DetailStatus, points: Number(r.points), maxPoints: Number(r.max_points),
@@ -89,7 +105,7 @@ const toDetail = (r: Record<string, any>): DetailFact => ({
   profileKey: r.profile_id,
 });
 
-const toEvent = (r: Record<string, any>): EventFact => ({
+const toEvent = (r: QueryResultRow): EventFact => ({
   seq: Number(r.seq), eventType: r.event_type as EventType, occurredAt: new Date(r.occurred_at),
   stepIndex: r.step_index, activityKey: r.activity_key, level: r.level,
 });
@@ -130,7 +146,7 @@ export async function loadLiveCandidates(pool: Pool, f: DashboardFilters, scope:
   return { sessions, pending };
 }
 
-async function attachEvents(pool: Pool, rows: Record<string, any>[]): Promise<SessionFact[]> {
+async function attachEvents(pool: Pool, rows: QueryResultRow[]): Promise<SessionFact[]> {
   const ids = rows.map((r) => r.id);
   const byS = new Map<string, EventFact[]>();
   if (ids.length) {

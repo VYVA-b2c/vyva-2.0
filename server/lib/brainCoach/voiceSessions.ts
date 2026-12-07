@@ -1,10 +1,10 @@
-import type { Pool, PoolClient } from "pg";
+import type { Pool, PoolClient, QueryResultRow } from "pg";
 import { DEVICE_TYPES } from "./dashboard/events.js";
 import { Leveller } from "./core/leveller.js";
 import { PostgresBrainCoachStorage } from "./storage/postgresStorage.js";
 import type { Area } from "./core/types.js";
 
-type Row = Record<string, any>;
+type Row = QueryResultRow;
 type Answer = string | number | null;
 type Detail = { detail_key: string; status: "confirmed" | "pending_review" | "skipped"; points: number; max_points: number };
 export class VoiceSessionError extends Error {
@@ -40,6 +40,7 @@ function answerValue(value: unknown): Answer {
   if (value === null) return null;
   if (typeof value === "number" && Number.isSafeInteger(value) && Math.abs(value) <= 1_000_000) return value;
   // A bounded answer token/phrase, not a conversational transcript.
+  // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
   if (typeof value === "string" && value.trim().length > 0 && value.length <= 80 && !/[\r\n\u0000-\u001f]/.test(value) && value.trim().split(/\s+/).length <= 12) return value.trim();
   return invalid("Expected a short raw answer or null");
 }
@@ -169,7 +170,7 @@ export class VoiceSessions {
       if (value === null) { details.push({detail_key:key,status:"skipped",points:0,max_points:1}); continue; }
       // The legacy SQL scorer's parameter is named transcript. Its input here
       // is exclusively a short raw answer, or a full role-id map with other roles null.
-      const answer = "answers" in raw ? JSON.stringify(Object.fromEntries(entries.map(([k])=>[k,k===key?value:null]))) : String(value);
+      const answer = "answers" in raw ? JSON.stringify(Object.fromEntries(entries.map((e)=>[e[0],e[0]===key?value:null] as [string, unknown]))) : String(value);
       let result: unknown;
       try { result = (await c.query("select bc_editorial.voice_rehearsal_score($1::uuid,$2::text) as points",[q.editorial_id,answer])).rows[0]?.points; }
       catch { throw new VoiceSessionError(503,"Voice scorer is unavailable"); }

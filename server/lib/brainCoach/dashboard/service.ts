@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, QueryResultRow } from "pg";
 import {
   VOICE_ACTIVITIES, ALL_ACTIVITIES, accuracy, activityLabel, categoryOf, contributions, deriveLiveRow, describeScore, findings, headline,
   isLiveState, MIN_GROUP_SIZE, memberTrend, participation, previousPeriod, summariseScore, SUPPRESSED,
@@ -123,9 +123,9 @@ export async function buildSessionDetail(pool: Pool, sessionId: string, scope: S
     pool.query(`select d.id, d.step_id, d.detail_key, d.status, d.points::float8 points, d.max_points::float8 max_points, d.hint_used, d.attempt_kind, d.version, d.resolved_at
                   from public.bc_step_details d where d.session_id = $1 order by d.created_at`, [sessionId]),
   ]);
-  const byStep = new Map<string, any[]>();
+  const byStep = new Map<string, QueryResultRow[]>();
   for (const d of ds.rows) byStep.set(d.step_id, [...(byStep.get(d.step_id) ?? []), d]);
-  const asFacts = (rows: any[]) => rows.map((d) => ({ status: d.status, points: d.points, maxPoints: d.max_points }));
+  const asFacts = (rows: QueryResultRow[]) => rows.map((d) => ({ status: d.status, points: d.points, maxPoints: d.max_points }));
 
   // Comparable history for the same member only; returned without identity.
   const history = await pool.query(
@@ -235,12 +235,17 @@ export function snapshotPayload(o: Overview) {
     minGroupSize: MIN_GROUP_SIZE,
     headline: h(o.headline), previous: o.previous ? h(o.previous) : null,
     participation: o.participation.map((p) => ({ category: p.category, label: p.label, sessions: sCount(p.sessions), sessionsOfStarted: sRatio(p.sessionsOfStarted) })),
-    scoreByActivity: o.scoreByActivity.map((a) => ({ ...a, pending: sCount(a.pending), skipped: sCount(a.skipped), technical: sCount(a.technical) })),
+    // Points are only shown when enough points were available to hide any one person's answers.
+    scoreByActivity: o.scoreByActivity.map((a) => {
+      const small = a.confirmedMax > 0 && a.confirmedMax < MIN_GROUP_SIZE;
+      return { ...a, confirmedPoints: small ? SUPPRESSED : a.confirmedPoints, confirmedMax: small ? SUPPRESSED : a.confirmedMax,
+        pending: sCount(a.pending), skipped: sCount(a.skipped), technical: sCount(a.technical) };
+    }),
     contributions: Object.fromEntries(Object.entries(o.contributions).map(([k, rows]) => [k, rows.map((r) => ({
       activityKey: r.activityKey, activityLabel: r.activityLabel, level: r.level, current: sRatio(r.current), previous: sRatio(r.previous),
     }))])),
     findings: o.findings.map(({ sessionLabels: _l, evidence: _e, ...rest }) => ({ ...rest, sample: { ...rest.sample, n: sCount(rest.sample.n), d: sCount(rest.sample.d) } })),
-    dailySeries: o.dailySeries,
+    dailySeries: o.dailySeries.map((d) => ({ ...d, started: sCount(d.started), completed: sCount(d.completed) })),
   };
 }
 
