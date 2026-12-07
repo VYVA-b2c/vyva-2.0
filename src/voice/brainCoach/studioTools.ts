@@ -65,7 +65,16 @@ export class StudioBrainCoachToolController {
       const hasAnswer = Object.hasOwn(args, "answer");
       const hasAnswers = Object.hasOwn(args, "answers");
       if (hasAnswer === hasAnswers) return { ok:false, error:"Send either answer or answers, never both." };
-      const params = hasAnswer ? { answer:args.answer } : { answers:args.answers };
+      let params: { answer:unknown } | { answers:unknown };
+      if (hasAnswer && this.step.content.payload.answer_kind === "questions") {
+        const questions = this.step.content.payload.questions;
+        if (questions.length !== 1) {
+          return { ok:false, error:"Send answers keyed by every returned story question id." };
+        }
+        params = { answers:{ [questions[0]!.id]:args.answer } };
+      } else {
+        params = hasAnswer ? { answer:args.answer } : { answers:args.answers };
+      }
       const result = await this.session.submit(args.step_index as number, params);
       this.step = result.step;
       this.state = result.done ? "completed" : "in_progress";

@@ -50,6 +50,16 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     expect(JSON.stringify(result)).not.toMatch(/transcript|audio|points|score/i);
   });
 
+  it("maps a single story response to the exact returned question id",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
+    const result=await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
+    expect(session.submissions[1]).toEqual({index:1,params:{answers:{who:"Elsie"}}});
+    expect(result).toMatchObject({ok:true,state:"in_progress"});
+  });
+
   it("reports failed transcription and abandons explicitly",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
