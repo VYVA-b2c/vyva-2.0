@@ -62,8 +62,8 @@ export class StudioBrainCoachToolController {
       if (!onlyKeys(args, ["step_index", "answer", "answers"]) || !Number.isInteger(args.step_index)) {
         return { ok:false, error:"Submit the current step index and one raw answer shape only." };
       }
-      const hasAnswer = Object.hasOwn(args, "answer");
-      const hasAnswers = Object.hasOwn(args, "answers");
+      const hasAnswer = Object.prototype.hasOwnProperty.call(args, "answer");
+      const hasAnswers = Object.prototype.hasOwnProperty.call(args, "answers");
       if (hasAnswer === hasAnswers) return { ok:false, error:"Send either answer or answers, never both." };
       let params: { answer:unknown } | { answers:unknown };
       if (hasAnswer && this.step.content.payload.answer_kind === "questions") {
