@@ -18,7 +18,7 @@ interface Overview {
   timeOfDay: Record<Part, number>;
   trends: { area: Area; label: string; trend: "building" | "similar" | "higher" | "lower"; earlySessions: number; lateSessions: number }[];
   highlights: { id: "streak" | "tod" | "area" | "finish"; n?: number; of?: number; part?: Part; area?: Area }[];
-  progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[];
+  progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[];
 }
 interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; area: Area | null; level: number; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
 
@@ -151,7 +151,7 @@ function ProgressCard({ o }: { o: Overview }) {
       ) : (
         <>
           <p className="text-sm text-[#32183E]"><span className="font-semibold">{first}</span>{p.position === "below" ? ` ${v("posBelowMore")}` : ""}</p>
-          <p className="mt-1 text-xs text-[#6b5a75]">{v("progBasis", { activity: p.activity ? act(p.activityKey ?? "", p.activity) : "", level: p.level, n: p.sessions })}</p>
+          <p className="mt-1 text-xs text-[#6b5a75]">{v("progBasis", { activity: p.activity ? act(p.activityKey ?? "", p.activity) : "", level: p.level, n: p.sessions })}{p.mode ? ` (${v(p.mode === "voice" ? "progModeVoice" : "progModeTouch")})` : ""}</p>
           <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={v("progChartAria", { area: v(area), position })}>
             {p.band ? <rect x={L} width={W - L - R} y={y(p.band.high)} height={Math.max(y(p.band.low) - y(p.band.high), 2)} fill={AREA_COLOUR[area]} opacity={0.14} /> : null}
             {[0, 0.5, 1].map((g) => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#eadff5" /><text x={L - 6} y={y(g) + 3} textAnchor="end" fontSize="9" fill="#6b5a75">{Math.round(g * 100)}%</text></g>)}

@@ -116,7 +116,7 @@ export type FamilyOverview = ReturnType<typeof buildFamilyOverview>;
 /**
  * Progress over time. Product-design rationale, not clinical norms:
  *  - only independent first attempts that were confirmed (never pending, skipped or failed)
- *  - one comparable series per area: the most practised activity at one level in one language
+ *  - one comparable series per area: the most practised activity at one level in one language and one mode (touch or voice)
  *  - shown only with PROGRESS_MIN_WEEKS weeks of data and PROGRESS_MIN_SESSIONS sessions
  *  - "usual range" is the person's own earlier weekly mean +/- one standard deviation (latest 4 weeks excluded), never a population figure
  */
@@ -129,13 +129,15 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
   const from = now.getTime() - PROGRESS_WEEKS * 7 * DAY;
   const ids = new Map(sessions.filter((s) => s.startedAt.getTime() >= from && s.startedAt.getTime() <= now.getTime()).map((s) => [s.id, s.startedAt.getTime()]));
   const rows = steps.filter((x) => ids.has(x.sessionId) && (x.indMax ?? x.confirmedMax) > 0);
+  // Touch and voice are different measurements of the same activity, so a line never pools them.
+  const modeOf = new Map(sessions.map((s) => [s.id, s.mode]));
   const weekOf = (t: number) => Math.min(PROGRESS_WEEKS - 1, Math.floor((t - from) / (7 * DAY)));
   return VOICE_CATEGORIES.map((area) => {
     const inArea = rows.filter((r) => categoryOf(r.activityKey) === area);
     const groups = new Map<string, FStep[]>();
-    for (const r of inArea) { const k = `${r.activityKey}|${r.level}|${r.language ?? ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+    for (const r of inArea) { const k = `${r.activityKey}|${r.level}|${r.language ?? ""}|${modeOf.get(r.sessionId) ?? "screen"}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
     const best = [...groups.entries()].map(([k, g]) => ({ k, g, n: new Set(g.map((x) => x.sessionId)).size })).sort((a, b) => b.n - a.n)[0];
-    const empty = { area, label: CATEGORY_LABEL[area], activity: null as string | null, activityKey: null as string | null, level: null as number | null, status: "building" as "ready" | "building", sessions: best?.n ?? 0, weeksWithData: 0, points: [] as { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[], band: null as { low: number; high: number } | null, position: null as Position | null };
+    const empty = { area, label: CATEGORY_LABEL[area], activity: null as string | null, activityKey: null as string | null, level: null as number | null, mode: null as "voice" | "screen" | null, status: "building" as "ready" | "building", sessions: best?.n ?? 0, weeksWithData: 0, points: [] as { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[], band: null as { low: number; high: number } | null, position: null as Position | null };
     const weekStart = (w: number) => new Date(from + w * 7 * DAY).toISOString().slice(0, 10);
     if (!best) return { ...empty, points: Array.from({ length: PROGRESS_WEEKS }, (_, w) => ({ weekStart: weekStart(w), sessions: 0, pct: null, smooth: null })) };
     const pts = Array.from({ length: PROGRESS_WEEKS }, () => ({ p: 0, m: 0, sess: new Set<string>() }));
@@ -145,8 +147,8 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
     const smooth = pts.map((_, w) => { let p = 0, m = 0; for (let i = Math.max(0, w - 2); i <= w; i++) { p += pts[i]!.p; m += pts[i]!.m; } return pts[w]!.m > 0 && m > 0 ? p / m : null; });
     const weeksWithData = raw.filter((v) => v !== null).length;
     const points = pts.map((b, w) => ({ weekStart: weekStart(w), sessions: b.sess.size, pct: raw[w] ?? null, smooth: smooth[w] ?? null }));
-    const [activity, level] = best.k.split("|");
-    const base = { ...empty, activity: activityLabel(activity!), activityKey: activity!, level: Number(level), sessions: best.n, weeksWithData, points };
+    const [activity, level, , mode] = best.k.split("|");
+    const base = { ...empty, activity: activityLabel(activity!), activityKey: activity!, level: Number(level), mode: (mode === "voice" ? "voice" : "screen") as "voice" | "screen", sessions: best.n, weeksWithData, points };
     if (weeksWithData < PROGRESS_MIN_WEEKS || best.n < PROGRESS_MIN_SESSIONS) return base;
     // usual range = their own earlier weeks; the latest four weeks are compared against it, so a recent dip cannot widen its own range
     const RECENT = 4;

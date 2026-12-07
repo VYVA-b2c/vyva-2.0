@@ -76,6 +76,14 @@ describe("progress over time", () => {
     const rows = [...Array.from({ length: 8 }, (_, w) => week(w + 4, 4)).flat(), ...Array.from({ length: 4 }, (_, w) => week(w, 1)).flat()];
     expect(run2(rows).position).toBe("below");
   });
+  it("never pools touch and voice results for the same activity, level and language", () => {
+    const voice = Array.from({ length: 10 }, (_, w) => week(w, 4)).flat();
+    const touch = Array.from({ length: 10 }, (_, w) => week(w, 0, 1)).flat().map((r) => ({ s: { ...r.s, mode: "screen" as const }, st: r.st }));
+    const p = run2([...voice, ...touch]);
+    expect(p.mode).toBe("voice");
+    expect(p.points.filter((x) => x.pct !== null).every((x) => x.pct === 1)).toBe(true);
+    expect(run2(touch).mode).toBe("screen");
+  });
   it("ignores steps without confirmed independent points", () => {
     const rows = Array.from({ length: 10 }, (_, w) => week(w, 0)).flat().map((r) => ({ s: r.s, st: { ...r.st, confirmedMax: 4, indPts: 0, indMax: 0 } }));
     expect(run2(rows).points.every((x) => x.pct === null)).toBe(true);
