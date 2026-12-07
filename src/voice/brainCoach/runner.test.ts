@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BrainCoachVoiceRunner, rawAnswerFromTranscript } from "./runner";
 import type { BrainCoachVoiceStep } from "@/lib/brainCoachVoiceSession";
 import type { BrainCoachConnectionState, VoiceProvider } from "./types";
@@ -10,6 +10,7 @@ const step = (index:number, kind:BrainCoachVoiceStep["content"]["payload"]["answ
 });
 
 class FakeProvider implements VoiceProvider {
+  setMuted = vi.fn<(muted: boolean) => void>();
   spoken:string[]=[];
   closed=false;
   callback:(state:BrainCoachConnectionState)=>void=()=>{};
@@ -55,6 +56,68 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(provider.spoken).toContain("Again.");
     expect(session.stages).toContain("transcription_failed");
     expect(session.submitted[0]).toEqual({index:0,params:{answer:null}});
+  });
+
+  it("keeps the transport muted until listening, including while a prompt is playing", async () => {
+    const provider = new FakeProvider(["2"]);
+    const session = new FakeSession([step(0)]);
+    const onMicMuted = vi.fn();
+    const runner = new BrainCoachVoiceRunner(provider, session as never, 50, () => {}, onMicMuted);
+    vi.spyOn(provider, "say").mockImplementation(async () => {
+      expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+      expect(runner.setMuted(false)).toBe(true);
+      expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+    });
+    vi.spyOn(provider, "listen").mockImplementation(async () => {
+      expect(provider.setMuted).toHaveBeenLastCalledWith(false);
+      return "2";
+    });
+
+    expect(runner.setMuted(false)).toBe(false);
+    expect(provider.setMuted).not.toHaveBeenCalled();
+    await runner.run("pilot");
+    expect(onMicMuted.mock.calls).toEqual(provider.setMuted.mock.calls);
+    const calls = provider.setMuted.mock.calls.length;
+    expect(runner.setMuted(false)).toBe(false);
+    expect(provider.setMuted).toHaveBeenCalledTimes(calls);
+    expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+  });
+
+  it("cancels a muted answer and keeps the retry silent until the member unmutes", async () => {
+    const provider = new FakeProvider();
+    const session = new FakeSession([step(0)]);
+    const runner = new BrainCoachVoiceRunner(provider, session as never);
+    let finishListen: ((answer: string | null) => void) | undefined;
+    const listen = vi.spyOn(provider, "listen").mockImplementation(() =>
+      new Promise(resolve => { finishListen = resolve; })
+    );
+    provider.setMuted.mockImplementation(muted => {
+      if (muted && finishListen) {
+        finishListen(null);
+        finishListen = undefined;
+      }
+    });
+
+    const run = runner.run("pilot");
+    await vi.waitFor(() => expect(listen).toHaveBeenCalledTimes(1));
+    expect(runner.setMuted(true)).toBe(true);
+    await vi.waitFor(() => expect(listen).toHaveBeenCalledTimes(2));
+    expect(provider.spoken).toEqual(["Begin.", "Prompt 0", "Again."]);
+    expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+    expect(session.submitted).toHaveLength(0);
+    expect(runner.setMuted(false)).toBe(true);
+    expect(provider.setMuted).toHaveBeenLastCalledWith(false);
+    finishListen?.("8");
+    await run;
+    expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+    expect(session.submitted).toEqual([{ index: 0, params: { answer: "8" } }]);
+  });
+
+  it("re-mutes both listen windows when neither yields an answer", async () => {
+    const provider = new FakeProvider([null, null]);
+    const session = new FakeSession([step(0)]);
+    await new BrainCoachVoiceRunner(provider, session as never).run("pilot");
+    expect(provider.setMuted.mock.calls.flat()).toEqual([true, false, true, false, true]);
   });
 
   it("maps provider disconnect and reconnect into session events",async()=>{

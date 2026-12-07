@@ -1,6 +1,7 @@
 import { VoiceProviderNotConfigured, type VoiceProvider } from "../types";
 
 export class StubBrainCoachVoiceProvider implements VoiceProvider {
+  setMuted(): void {}
   onConnection(): void {}
   async connect(): Promise<void> { throw new VoiceProviderNotConfigured(); }
   async say(): Promise<void> { throw new VoiceProviderNotConfigured(); }
