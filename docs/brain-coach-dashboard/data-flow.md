@@ -38,10 +38,10 @@ payload.editorial_item_id, with matching activity, level, version and language;
 its bc_activities row must also be active and voice-capable. The editorial
 prototype bank itself has no is_active flag. No inactive prototypes are served.
 
-For the returned step, POST /sessions/:id/steps/:index with
-{"raw_response":{"answer":"123"}} (digits, a short phrase, an integer count,
-or null to skip); for story questions use
-{"raw_response":{"answers":{"role-id":"short answer","other-role":null}}}.
+For the returned step, POST /sessions/:id/steps/:index with a body holding only
+the member's raw response in `raw_response`: a digit string, a short phrase, an
+integer count, or null to skip. For story questions the response is an object
+keyed by the role ids the step returned, each holding a short reply or null.
 POST the same raw_response to /sessions/:id/steps/:index/details. The first
 request stages only server-derived detail outcomes; the second rechecks them,
 writes details atomically, refreshes the score and returns next_step. Neither
