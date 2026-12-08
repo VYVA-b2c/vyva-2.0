@@ -39,9 +39,18 @@ const stepText = (output: Record<string, unknown>): string | null => {
   return [prompt, question].filter(Boolean).join(" ") || null;
 };
 
-const scriptedResponse = (instructions: string) => ({
+const BRAND_PRONUNCIATION = [
+  "# Reference Pronunciation",
+  "When speaking the written brand VYVA, pronounce it to rhyme with ‘diva’: VEE-vuh, /ˈviː.və/.",
+  "Use two syllables with stress on VEE. Never pronounce VYVA as VAY-vuh or VAI-vah.",
+].join(" ");
+
+const scriptedResponse = (spokenText: string) => ({
   type:"response.create",
-  response:{ instructions, tool_choice:"none" },
+  response:{
+    instructions:`${BRAND_PRONUNCIATION} Speak exactly this member-facing text and do not rewrite it: “${spokenText}”`,
+    tool_choice:"none",
+  },
 });
 
 const waitForIceGathering = async (peer: RTCPeerConnection, timeoutMs = 5_000): Promise<void> => {
@@ -231,7 +240,7 @@ export class StudioBrainCoachVoiceRunner {
       const opened = new Promise<void>((resolve, reject) => {
         channel.addEventListener("open", () => {
           this.onConnected();
-          this.send(scriptedResponse("Welcome to Vee-vah Brain Coach. Would you like to start?"));
+          this.send(scriptedResponse("Welcome to VYVA Brain Coach. Would you like to start?"));
           resolve();
         }, { once:true });
         channel.addEventListener("error", () => {
