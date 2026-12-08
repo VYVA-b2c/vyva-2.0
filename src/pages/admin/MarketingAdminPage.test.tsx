@@ -1518,7 +1518,7 @@ describe("MarketingAdminPage", () => {
 
     fireEvent.click(screen.getByTestId("tab-marketing-contacts"));
     expect(screen.getByTestId("marketing-contacts-table")).toHaveClass(
-      "overflow-hidden",
+      "overflow-x-auto",
     );
     expect(screen.getByTestId("marketing-contacts-tab")).toHaveTextContent(
       "Hassan Partner",
