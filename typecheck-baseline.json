@@ -1,5 +1,5 @@
 {
-  "total": 2100,
+  "total": 2097,
   "files": {
     "server/__tests__/admin-lifecycle-profile.test.ts": 1,
     "server/__tests__/admin-marketing.test.ts": 1,
@@ -218,7 +218,6 @@
     "src/pages/admin/lifecycle/components.tsx": 18,
     "src/pages/admin/LifecycleAdminPage.tsx": 20,
     "src/pages/admin/MarketingAdminPage.test.tsx": 1,
-    "src/pages/admin/MarketingAdminPage.tsx": 3,
     "src/pages/admin/PhoneOnboardingPage.test.tsx": 1,
     "src/pages/admin/ProviderDirectoryAdminPage.test.tsx": 1,
     "src/pages/admin/ProxyPendingPage.test.tsx": 1,
