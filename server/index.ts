@@ -237,6 +237,9 @@ app.use(
 );
 
 app.use(express.json({ limit: "20mb" }));
+// Service-authenticated B2B pilot traffic must be handled before the broad
+// `/api` user-auth middleware mounts below.
+app.use("/api/internal/b2b/brain-coach", requireB2bBrainCoachService, brainCoachRouter);
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
 app.post("/api/router", orchestratorRouterHandler);
@@ -365,7 +368,6 @@ app.use("/api/expert-care", authMiddleware, requireUser, expertCareRouter);
 app.use("/api/offers", authMiddleware, offersRouter);
 app.use("/api/utilities", authMiddleware, utilitiesRouter);
 app.use("/api/games", authMiddleware, requireUser, gamesRouter);
-app.use("/api/internal/b2b/brain-coach", requireB2bBrainCoachService, brainCoachRouter);
 app.use("/api/brain-coach", authMiddleware, requireUser, brainCoachRouter);
 app.get("/api/learning/images/:id", authMiddleware, requireUser, learningImageHandler);
 app.use("/api/cognitive-assessment", authMiddleware, requireUser, cognitiveAssessmentRouter);
