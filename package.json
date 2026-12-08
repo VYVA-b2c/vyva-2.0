@@ -64,7 +64,8 @@
     "typecheck:summary": "node scripts/typecheck-ratchet.mjs --summary",
     "typecheck:raw": "tsc --noEmit -p tsconfig.app.json --pretty false && tsc --noEmit -p tsconfig.server.json --pretty false",
     "care-register:import": "tsx scripts/import-care-register.ts",
-    "audit:i18n": "tsx scripts/audit-ui-localization.ts"
+    "audit:i18n": "tsx scripts/audit-ui-localization.ts",
+    "export:cc-content": "node scripts/export-cc-content-audit.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.99.0",

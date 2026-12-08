@@ -36,3 +36,9 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+# Content exports for human review. These carry answer keys — scoring keys,
+# accepted-answer variants — and this repository is public. scripts/exportGuard.mjs
+# refuses to write them anywhere git would track, so this entry is load-bearing:
+# removing it makes the exporters refuse to run rather than silently commit.
+.review-exports/
