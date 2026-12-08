@@ -267,4 +267,53 @@ describe("StudioBrainCoachVoiceRunner", () => {
     expect(peer!.connectionState).toBe("closed");
     expect(controller.stop).not.toHaveBeenCalled();
   });
+
+  it("keeps the call open when an incomplete practice is abandoned for restart", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({
+      sdp: "v=0\r\nstudio-answer",
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    const controller = {
+      invoke: vi.fn(async (name: string) => name === "abandon_brain_coach_session"
+        ? { ok:true, state:"abandoned", abandoned:true }
+        : { ok:true, state:"in_progress", abandoned:false }),
+      stage: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined),
+    };
+    const runner = new StudioBrainCoachVoiceRunner("pilot", vi.fn(), controller as never);
+    const running = runner.run("pilot");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const peer = latestPeer;
+    expect(peer).not.toBeNull();
+    peer!.channel.receive({
+      type:"response.function_call_arguments.done",
+      name:"abandon_brain_coach_session",
+      call_id:"abandon-restart-1",
+      arguments:"{}",
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    peer!.channel.receive({ type:"response.done" });
+    await vi.advanceTimersByTimeAsync(12_000);
+
+    expect(peer!.connectionState).toBe("connected");
+    const sent = peer!.channel.sent.map((value) => JSON.parse(value) as {
+      response?:{instructions?:string};
+    });
+    expect(sent.some((event) => event.response?.instructions?.includes("immediately call start_brain_coach_session"))).toBe(true);
+
+    peer!.channel.receive({
+      type:"response.function_call_arguments.done",
+      name:"start_brain_coach_session",
+      call_id:"restart-after-abandon-1",
+      arguments:JSON.stringify({ program_key:"pilot" }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controller.invoke).toHaveBeenLastCalledWith("start_brain_coach_session", { program_key:"pilot" });
+
+    await runner.stop();
+    await running;
+  });
 });

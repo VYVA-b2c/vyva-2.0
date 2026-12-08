@@ -100,6 +100,19 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     expect(session.abandoned).toBe(1);
   });
 
+  it("starts a fresh practice after abandoning an accidentally advanced session",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    expect(await tools.invoke("abandon_brain_coach_session",{})).toMatchObject({abandoned:true,state:"abandoned"});
+
+    const restarted=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+
+    expect(session.abandoned).toBe(1);
+    expect(session.starts).toEqual(["pilot-program","pilot-program"]);
+    expect(restarted).toMatchObject({ok:true,state:"in_progress",abandoned:false,step:first});
+  });
+
   it("never fabricates a live result",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);

@@ -82,10 +82,22 @@ export class StudioBrainCoachVoiceRunner {
         type:"conversation.item.create",
         item:{ type:"function_call_output", call_id:event.call_id, output:JSON.stringify(output) },
       });
-      if (output.abandoned === true || output.ended === true) {
+      if (output.ended === true) {
         this.closeAfterResponse = true;
       }
-      if (output.done === true && output.ended !== true) {
+      if (output.abandoned === true) {
+        this.send({
+          type:"response.create",
+          response:{
+            instructions:[
+              "The incomplete Brain Coach practice has been abandoned.",
+              `If the participant asked to restart, immediately call start_brain_coach_session with program_key ${this.programKey} and begin the fresh session from its first returned step.`,
+              "If they asked to stop instead, say a brief goodbye and call end_conversation with no arguments.",
+              "Do not end the conversation when the participant asked to restart.",
+            ].join(" "),
+          },
+        });
+      } else if (output.done === true && output.ended !== true) {
         this.send({
           type:"response.create",
           response:{
