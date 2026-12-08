@@ -40,9 +40,9 @@ const stepText = (output: Record<string, unknown>): string | null => {
 };
 
 const BRAND_PRONUNCIATION = [
-  "# Reference Pronunciation",
-  "When speaking the written brand VYVA, pronounce it to rhyme with ‘diva’: VEE-vuh, /ˈviː.və/.",
-  "Use two syllables with stress on VEE. Never pronounce VYVA as VAY-vuh or VAI-vah.",
+  "# Spoken Brand",
+  "In every model-facing instruction and spoken response, write and say the brand as Viva.",
+  "Pronounce Viva as VEE-vah, one word with two syllables and stress on VEE.",
 ].join(" ");
 
 const scriptedResponse = (spokenText: string) => ({
@@ -240,7 +240,7 @@ export class StudioBrainCoachVoiceRunner {
       const opened = new Promise<void>((resolve, reject) => {
         channel.addEventListener("open", () => {
           this.onConnected();
-          this.send(scriptedResponse("Welcome to VYVA Brain Coach. Would you like to start?"));
+          this.send(scriptedResponse("Welcome to Viva Brain Coach. Would you like to start?"));
           resolve();
         }, { once:true });
         channel.addEventListener("error", () => {

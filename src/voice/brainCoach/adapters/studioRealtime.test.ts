@@ -148,10 +148,11 @@ describe("StudioBrainCoachVoiceRunner", () => {
       response?:{instructions?:string;tool_choice?:string};
     }).find((event) => event.response?.instructions);
     expect(opening?.response?.tool_choice).toBe("none");
-    expect(opening?.response?.instructions).toMatch(/# Reference Pronunciation/);
-    expect(opening?.response?.instructions).toMatch(/rhyme with ‘diva’: VEE-vuh, \/ˈviː\.və\//);
-    expect(opening?.response?.instructions).toMatch(/Never pronounce VYVA as VAY-vuh or VAI-vah/);
-    expect(opening?.response?.instructions).toMatch(/Speak exactly.*“Welcome to VYVA Brain Coach\. Would you like to start\?”/);
+    expect(opening?.response?.instructions).toMatch(/# Spoken Brand/);
+    expect(opening?.response?.instructions).toMatch(/write and say the brand as Viva/);
+    expect(opening?.response?.instructions).toMatch(/Pronounce Viva as VEE-vah/);
+    expect(opening?.response?.instructions).toMatch(/Speak exactly.*“Welcome to Viva Brain Coach\. Would you like to start\?”/);
+    expect(opening?.response?.instructions).not.toMatch(/\bVYVA\b/);
 
     await runner.stop();
     await running;
@@ -224,7 +225,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
       response?:{instructions?:string;tool_choice?:string};
     });
     const followUp = sent.find((event) => event.response?.instructions?.includes("another practice now"));
-    expect(followUp?.response?.instructions).toMatch(/# Reference Pronunciation/);
+    expect(followUp?.response?.instructions).toMatch(/# Spoken Brand/);
     expect(followUp?.response?.instructions).toMatch(/Speak exactly.*“That's right\. This Brain Coach practice is complete\. Would you like to do another practice now\?”/);
     expect(followUp?.response?.instructions).not.toMatch(/tell|ask|tool|session|program_key/i);
     expect(followUp?.response?.tool_choice).toBe("none");

@@ -4,7 +4,7 @@ import {
 } from "@/lib/brainCoachVoiceSession";
 import type { BrainCoachAnswerKind, VoiceProvider } from "./types";
 
-const PROVIDER_INSTRUCTIONS = "Read only the exact text supplied by VYVA. Do not add, judge, score, praise, correct, or choose questions.";
+const PROVIDER_INSTRUCTIONS = "Read only the exact text supplied by Viva. Do not add, judge, score, praise, correct, or choose questions.";
 
 type VoiceLines = {
   greeting?: string;

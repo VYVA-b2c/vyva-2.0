@@ -60,7 +60,7 @@ export class StudioBrainCoachToolController {
     const args = object(value) ? value : {};
     if (name === "start_brain_coach_session") {
       if (!onlyKeys(args, ["program_key"]) || args.program_key !== this.programKey) {
-        return { ok:false, error:"Use the authorised programme key returned by VYVA." };
+        return { ok:false, error:"Use the authorised programme key returned by Viva." };
       }
       const result = await this.session.start(this.programKey);
       this.step = result.step;
