@@ -231,7 +231,7 @@ export class StudioBrainCoachVoiceRunner {
       const opened = new Promise<void>((resolve, reject) => {
         channel.addEventListener("open", () => {
           this.onConnected();
-          this.send(scriptedResponse("Would you like to start your Brain Coach practice?"));
+          this.send(scriptedResponse("Welcome to Vee-vah Brain Coach. Would you like to start?"));
           resolve();
         }, { once:true });
         channel.addEventListener("error", () => {

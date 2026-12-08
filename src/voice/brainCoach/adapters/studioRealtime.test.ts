@@ -148,10 +148,11 @@ describe("StudioBrainCoachVoiceRunner", () => {
       response?:{instructions?:string;tool_choice?:string};
     }).find((event) => event.response?.instructions);
     expect(opening?.response).toEqual({
-      instructions:"Would you like to start your Brain Coach practice?",
+      instructions:"Welcome to Vee-vah Brain Coach. Would you like to start?",
       tool_choice:"none",
     });
-    expect(opening?.response?.instructions).not.toMatch(/VYVA|VAYVA|welcome|participant/i);
+    expect(opening?.response?.instructions).toMatch(/Vee-vah/);
+    expect(opening?.response?.instructions).not.toMatch(/VAYVA/i);
 
     await runner.stop();
     await running;
