@@ -120,15 +120,17 @@ export class StudioBrainCoachVoiceRunner {
       }
       const feedback = feedbackText(output);
       const nextStep = stepText(output);
-      if (output.abandoned === true) {
+      if (output.confirmation_required === true && typeof output.confirmation_prompt === "string") {
+        this.send(scriptedResponse(output.confirmation_prompt));
+      } else if (output.abandoned === true) {
         this.send({
           type:"response.create",
           response:{
             instructions:[
               "The incomplete Brain Coach practice has been abandoned.",
-              `If the participant asked to restart, immediately call start_brain_coach_session with program_key ${this.programKey} and begin the fresh session from its first returned step.`,
-              "If they asked to stop instead, say a brief goodbye and call end_conversation with no arguments.",
-              "Do not end the conversation when the participant asked to restart.",
+              output.restart_requested === true
+                ? `The participant confirmed a restart. Immediately call start_brain_coach_session with program_key ${this.programKey} and begin the fresh session from its first returned step. Do not end the conversation.`
+                : "The participant confirmed that they want to stop. Say a brief goodbye and call end_conversation with no arguments.",
             ].join(" "),
           },
         });
@@ -231,7 +233,7 @@ export class StudioBrainCoachVoiceRunner {
       const opened = new Promise<void>((resolve, reject) => {
         channel.addEventListener("open", () => {
           this.onConnected();
-          this.send(scriptedResponse("Welcome to Viva Brain Coach. Would you like to start?"));
+          this.send(scriptedResponse("Welcome to VIVA Brain Coach. Would you like to start?"));
           resolve();
         }, { once:true });
         channel.addEventListener("error", () => {

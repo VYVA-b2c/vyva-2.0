@@ -148,7 +148,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
       response?:{instructions?:string;tool_choice?:string};
     }).find((event) => event.response?.instructions);
     expect(opening?.response).toEqual({
-      instructions:"Welcome to Viva Brain Coach. Would you like to start?",
+      instructions:"Welcome to VIVA Brain Coach. Would you like to start?",
       tool_choice:"none",
     });
     expect(opening?.response?.instructions).not.toMatch(/\bVYVA\b/);
@@ -288,7 +288,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
     }));
     const controller = {
       invoke: vi.fn(async (name: string) => name === "abandon_brain_coach_session"
-        ? { ok:true, state:"abandoned", abandoned:true }
+        ? { ok:true, state:"abandoned", abandoned:true, restart_requested:true }
         : { ok:true, state:"in_progress", abandoned:false }),
       stage: vi.fn(async () => undefined),
       stop: vi.fn(async () => undefined),
@@ -303,7 +303,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
       type:"response.function_call_arguments.done",
       name:"abandon_brain_coach_session",
       call_id:"abandon-restart-1",
-      arguments:"{}",
+      arguments:JSON.stringify({ reason:"restart", confirmed:true }),
     });
     await vi.advanceTimersByTimeAsync(0);
     peer!.channel.receive({ type:"response.done" });
@@ -313,7 +313,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
     const sent = peer!.channel.sent.map((value) => JSON.parse(value) as {
       response?:{instructions?:string};
     });
-    expect(sent.some((event) => event.response?.instructions?.includes("immediately call start_brain_coach_session"))).toBe(true);
+    expect(sent.some((event) => event.response?.instructions?.includes("Immediately call start_brain_coach_session"))).toBe(true);
 
     peer!.channel.receive({
       type:"response.function_call_arguments.done",

@@ -93,7 +93,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     expect(session.abandoned).toBe(0);
   });
 
-  it("reports failed transcription and abandons explicitly",async()=>{
+  it("reports failed transcription and requires confirmation before abandoning",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
     await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
@@ -101,7 +101,9 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     expect(session.stages).toEqual(["transcription_failed"]);
     expect(failure.guidance).toContain("Never guess");
     expect(failure.guidance).not.toContain("Did you say");
-    expect(await tools.invoke("abandon_brain_coach_session",{})).toMatchObject({abandoned:true,state:"abandoned"});
+    expect(await tools.invoke("abandon_brain_coach_session",{reason:"stop",confirmed:true})).toMatchObject({ok:false,state:"in_progress"});
+    expect(await tools.invoke("abandon_brain_coach_session",{reason:"stop",confirmed:false})).toMatchObject({confirmation_required:true,state:"in_progress"});
+    expect(await tools.invoke("abandon_brain_coach_session",{reason:"stop",confirmed:true})).toMatchObject({abandoned:true,state:"abandoned"});
     expect(session.abandoned).toBe(1);
   });
 
@@ -109,7 +111,8 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
     await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
-    expect(await tools.invoke("abandon_brain_coach_session",{})).toMatchObject({abandoned:true,state:"abandoned"});
+    expect(await tools.invoke("abandon_brain_coach_session",{reason:"restart",confirmed:false})).toMatchObject({confirmation_required:true,state:"in_progress"});
+    expect(await tools.invoke("abandon_brain_coach_session",{reason:"restart",confirmed:true})).toMatchObject({abandoned:true,state:"abandoned",restart_requested:true});
 
     const restarted=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
 

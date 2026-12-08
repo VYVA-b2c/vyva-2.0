@@ -19,6 +19,9 @@ type ToolResult = {
   guidance?: string;
   feedback?: VoiceAnswerFeedback;
   spoken_feedback?: string;
+  confirmation_required?: boolean;
+  confirmation_prompt?: string;
+  restart_requested?: boolean;
 };
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -39,6 +42,7 @@ const spokenFeedback = (feedback: VoiceAnswerFeedback) => {
 export class StudioBrainCoachToolController {
   private step: BrainCoachVoiceStep | null = null;
   private state: ToolResult["state"] = "not_started";
+  private pendingAbandonReason: "stop" | "restart" | null = null;
 
   constructor(
     readonly programKey: string,
@@ -63,6 +67,7 @@ export class StudioBrainCoachToolController {
         return { ok:false, error:"Use the authorised programme key returned by Viva." };
       }
       const result = await this.session.start(this.programKey);
+      this.pendingAbandonReason = null;
       this.step = result.step;
       this.state = result.done ? "completed" : "in_progress";
       return this.current();
@@ -87,6 +92,7 @@ export class StudioBrainCoachToolController {
         params = hasAnswer ? { answer:args.answer } : { answers:args.answers };
       }
       const result = await this.session.submit(args.step_index as number, params);
+      this.pendingAbandonReason = null;
       this.step = result.step;
       this.state = result.done ? "completed" : "in_progress";
       return {
@@ -104,10 +110,37 @@ export class StudioBrainCoachToolController {
     }
 
     if (name === "abandon_brain_coach_session") {
+      if (this.state !== "in_progress" || !this.step) {
+        return { ok:false, error:"There is no active Brain Coach practice to stop or restart." };
+      }
+      if (!onlyKeys(args, ["reason", "confirmed"])
+        || !["stop", "restart"].includes(String(args.reason))
+        || typeof args.confirmed !== "boolean") {
+        return { ok:false, error:"Give reason stop or restart and whether the member confirmed it." };
+      }
+      const reason = args.reason as "stop" | "restart";
+      if (args.confirmed === false) {
+        this.pendingAbandonReason = reason;
+        return {
+          ...this.current(),
+          confirmation_required:true,
+          confirmation_prompt:reason === "restart"
+            ? "Would you like me to stop this practice and restart it from the beginning?"
+            : "Would you like me to stop this practice?",
+        };
+      }
+      if (this.pendingAbandonReason !== reason) {
+        return {
+          ...this.current(),
+          ok:false,
+          error:"Ask the member to confirm before stopping or restarting the active practice.",
+        };
+      }
       await this.session.abandon();
+      this.pendingAbandonReason = null;
       this.step = null;
       this.state = "abandoned";
-      return this.current();
+      return { ...this.current(), restart_requested:reason === "restart" };
     }
 
     // Ending the voice conversation after a completed practice is not an
@@ -142,5 +175,6 @@ export class StudioBrainCoachToolController {
     await this.session.abandon(keepalive);
     if (this.state !== "completed") this.state = "abandoned";
     this.step = null;
+    this.pendingAbandonReason = null;
   }
 }
