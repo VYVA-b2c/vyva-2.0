@@ -568,6 +568,7 @@ type SyncState = {
   lockedSendCapabilities: SendCapability[];
   socialPublishing?: SocialPublishingStatus;
   emailScheduler?: EmailSchedulerStatus;
+  endpointDiagnostics?: Record<string, unknown>;
   diagnostics?: {
     apiUrlSource?: string;
     tokenSource?: string | null;
@@ -12181,7 +12182,7 @@ export default function MarketingAdminPage() {
                                       {contact.whatsappNumber || "-"}
                                     </td>
                                     <td className="px-4 py-3 font-black">
-                                      {contact.audienceType === "unknown" ? "Unknown" : contact.audienceType.toUpperCase()}
+                                      {(contact.audienceType as string) === "unknown" ? "Unknown" : contact.audienceType.toUpperCase()}
                                     </td>
                                     <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
                                       {contact.companyName || "-"}
