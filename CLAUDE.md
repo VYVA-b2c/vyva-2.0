@@ -245,6 +245,22 @@ Run the ratchet with `npm run check:bc-drift` (`-- --detail` to list rows,
 | `alignment_gap` | 370 | The same rows, flagged for asserting a level the editorial row no longer holds |
 | `scorer_contract_mismatch` | 78 | `word_order`, `target_count`, `opposites` — stale `scoring_type` declarations |
 | `active_activity_no_content` | 1 | `breath_garden`, procedural by design |
+| `missing_editorial_source` | 0 | Pointer references an editorial row that does not exist |
+
+**`missing_editorial_source` is deliberately not in the baseline.** It is empty
+today (1,968 active pointer rows, 0 unmatched), and an absent key means any
+appearance at all is a regression. Don't add it with a zero.
+
+The view is **left-joined** (migration `0131`) and that is load-bearing. The
+reference lives in JSON so no foreign key constrains it, and `0130`'s inner
+join dropped a dangling pointer from every finding — which does not merely miss
+it, it makes the per-activity counts *fall*, so the ratchet reports an
+improvement and `--update` would bake the lower number in. Meanwhile
+`listContentItems` still serves that pointer and the voice reader refuses it, so
+the member gets a broken session. Two branches had to be guarded on
+`editorial_id is not null` as well: with the editorial columns null,
+`superseded_no_replacement` and `alignment_gap` both evaluate true and would
+mislabel the dangling row. Verified by simulating one.
 
 **The 162/208 split is the whole point.** The first group is cleanup; the
 second is a content decision. An earlier reading of this called all 370 stale
@@ -473,10 +489,35 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0128`
+  `0105` (scoring_config alignment). Series currently ends at `0131`
   (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
   `0125` voice item identity, `0126` activity delivery + voice levels,
-  `0127` response review flags, `0128` served-content pin).
+  `0127` response review flags, `0128` served-content pin, `0129` story scorer
+  non-answers, `0130` content drift report, `0131` dangling-pointer
+  reporting).
+
+**Duplicate prefixes are real and are not a problem to fix by renumbering.**
+Three numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
++ `brain_coach_voice_activities_registered`), `0127` (`cc_response_review_flags`
++ `brain_coach_family_digest`), `0128` (`cc_session_served_content` +
+`bc_activities_category`). Supabase tracks migrations in
+`supabase_migrations.schema_migrations` by **timestamp version, not filename
+prefix**, so a duplicate prefix is cosmetic and renumbering an applied file
+would only detach it from its tracking row. Verified 8 Dec 2026: every one of
+those six is applied.
+
+**One exception worth knowing.**
+`0126_brain_coach_voice_activities_registered.sql` has **no tracking row under
+its own name**, yet all seven activities it inserts are present in
+`bc_activities` — it was applied out of band. This is the `db-sync.mjs` hazard
+warned about below in practice: judge a migration by its effects, not by the
+tracking table. Don't re-run it expecting a change (it is
+`on conflict do nothing` anyway), and don't renumber it.
+
+That file is also where the three stale `scoring_type` declarations come from:
+it writes `count_match` for `target_count`, `accepted_answers` for `opposites`
+and `ordered_tokens` for `word_order`, none of which match the editorial
+scorers those activities actually use. `bc_content_drift` reports them.
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`

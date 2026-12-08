@@ -42,6 +42,14 @@
  * .env, as server/db.ts says in its own startup error.
  */
 
+// First, and before any env var is read. `npm run check:bc-drift` invokes
+// plain `node`, which does not read `.env` — so without this the script told
+// you to put DATABASE_URL in `.env` (as server/db.ts does) and then always
+// answered "no database configured", making the guard impossible to run by its
+// own documented setup. Every other database script here does the same
+// (scripts/db-audit.mjs line 1). Found by Codex on #1363.
+import "dotenv/config";
+
 import { readFileSync, writeFileSync } from "node:fs";
 import pg from "pg";
 import { compareDrift, groupDriftRows, summariseDrift } from "./bcContentDrift.mjs";
