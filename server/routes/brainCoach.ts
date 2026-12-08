@@ -126,6 +126,14 @@ router.post("/voice-offer", async (req: Request, res: Response) => {
     });
     const data = await upstream.json().catch(() => null) as { sdp?:unknown; agent?:unknown; version?:unknown; model?:unknown; voice?:unknown } | null;
     if (!upstream.ok || typeof data?.sdp !== "string" || !data.sdp.startsWith("v=0")) {
+      // Keep diagnostics content-free. The upstream response may eventually
+      // contain provider details, so log only the HTTP/result shape needed to
+      // distinguish authentication, runtime and malformed-SDP failures.
+      console.warn("[brainCoach/voice-offer] Studio upstream rejected offer", {
+        status: upstream.status,
+        contentType: upstream.headers.get("content-type")?.split(";", 1)[0] ?? null,
+        hasValidSdp: typeof data?.sdp === "string" && data.sdp.startsWith("v=0"),
+      });
       throw new VoiceSessionError(502, "Studio Brain Coach voice is unavailable");
     }
     res.setHeader("cache-control", "no-store");
