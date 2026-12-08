@@ -84,6 +84,21 @@ describe("progress over time", () => {
     expect(p.points.filter((x) => x.pct !== null).every((x) => x.pct === 1)).toBe(true);
     expect(run2(touch).mode).toBe("screen");
   });
+  it("lists up to three lines per category, most practised first, each from its own data", () => {
+    const digits = Array.from({ length: 10 }, (_, w) => week(w, 3)).flat();
+    const names = Array.from({ length: 4 }, (_, w) => Array.from({ length: 1 }, () => mk(w * 7 + 1, 9, "face_name_match", 1, 4))).flat();
+    const p = run2([...digits, ...names]);
+    expect(p.lines.map((l) => l.activityKey)).toEqual(["reverse_digits", "face_name_match"]);
+    expect(p.lines[0]!.sessions).toBe(20);
+    expect(p.lines[1]!.sessions).toBe(4);
+    expect(p.lines[1]!.status).toBe("building");
+    expect(p.activityKey).toBe("reverse_digits");
+    expect(p.lines.length).toBeLessThanOrEqual(3);
+  });
+  it("gives an empty category no lines", () => {
+    const logic = buildProgress([], [], now).find((a) => a.area === "logic")!;
+    expect(logic.lines).toEqual([]); expect(logic.status).toBe("building");
+  });
   it("ignores steps without confirmed independent points", () => {
     const rows = Array.from({ length: 10 }, (_, w) => week(w, 0)).flat().map((r) => ({ s: r.s, st: { ...r.st, confirmedMax: 4, indPts: 0, indMax: 0 } }));
     expect(run2(rows).points.every((x) => x.pct === null)).toBe(true);

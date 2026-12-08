@@ -123,6 +123,7 @@ export type FamilyOverview = ReturnType<typeof buildFamilyOverview>;
 export const PROGRESS_WEEKS = 12;
 export const PROGRESS_MIN_WEEKS = 6;
 export const PROGRESS_MIN_SESSIONS = 12;
+export const PROGRESS_LINES_PER_AREA = 3;
 export type Position = "within" | "above" | "below";
 
 export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
@@ -132,36 +133,43 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
   // Touch and voice are different measurements of the same activity, so a line never pools them.
   const modeOf = new Map(sessions.map((s) => [s.id, s.mode]));
   const weekOf = (t: number) => Math.min(PROGRESS_WEEKS - 1, Math.floor((t - from) / (7 * DAY)));
-  return VOICE_CATEGORIES.map((area) => {
-    const inArea = rows.filter((r) => categoryOf(r.activityKey) === area);
-    const groups = new Map<string, FStep[]>();
-    for (const r of inArea) { const k = `${r.activityKey}|${r.level}|${r.language ?? ""}|${modeOf.get(r.sessionId) ?? "screen"}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
-    const best = [...groups.entries()].map(([k, g]) => ({ k, g, n: new Set(g.map((x) => x.sessionId)).size })).sort((a, b) => b.n - a.n)[0];
-    const empty = { area, label: CATEGORY_LABEL[area], activity: null as string | null, activityKey: null as string | null, level: null as number | null, mode: null as "voice" | "screen" | null, status: "building" as "ready" | "building", sessions: best?.n ?? 0, weeksWithData: 0, points: [] as { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[], band: null as { low: number; high: number } | null, position: null as Position | null };
-    const weekStart = (w: number) => new Date(from + w * 7 * DAY).toISOString().slice(0, 10);
-    if (!best) return { ...empty, points: Array.from({ length: PROGRESS_WEEKS }, (_, w) => ({ weekStart: weekStart(w), sessions: 0, pct: null, smooth: null })) };
+  const weekStart = (w: number) => new Date(from + w * 7 * DAY).toISOString().slice(0, 10);
+  const blankPoints = () => Array.from({ length: PROGRESS_WEEKS }, (_, w) => ({ weekStart: weekStart(w), sessions: 0, pct: null as number | null, smooth: null as number | null }));
+  type Line = { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: Position | null };
+  const emptyLine = (sessions: number): Line => ({ activity: null, activityKey: null, level: null, mode: null, status: "building", sessions, weeksWithData: 0, points: blankPoints(), band: null, position: null });
+  const lineFor = (k: string, g: FStep[], n: number): Line => {
     const pts = Array.from({ length: PROGRESS_WEEKS }, () => ({ p: 0, m: 0, sess: new Set<string>() }));
-    for (const r of best.g) { const b = pts[weekOf(ids.get(r.sessionId)!)]!; b.p += r.indPts ?? r.confirmedPts; b.m += r.indMax ?? r.confirmedMax; b.sess.add(r.sessionId); }
+    for (const r of g) { const b = pts[weekOf(ids.get(r.sessionId)!)]!; b.p += r.indPts ?? r.confirmedPts; b.m += r.indMax ?? r.confirmedMax; b.sess.add(r.sessionId); }
     const raw = pts.map((b) => (b.m > 0 ? b.p / b.m : null));
     // 3-week moving average weighted by points available, so a thin week cannot swing the line
     const smooth = pts.map((_, w) => { let p = 0, m = 0; for (let i = Math.max(0, w - 2); i <= w; i++) { p += pts[i]!.p; m += pts[i]!.m; } return pts[w]!.m > 0 && m > 0 ? p / m : null; });
     const weeksWithData = raw.filter((v) => v !== null).length;
     const points = pts.map((b, w) => ({ weekStart: weekStart(w), sessions: b.sess.size, pct: raw[w] ?? null, smooth: smooth[w] ?? null }));
-    const [activity, level, , mode] = best.k.split("|");
-    const base = { ...empty, activity: activityLabel(activity!), activityKey: activity!, level: Number(level), mode: (mode === "voice" ? "voice" : "screen") as "voice" | "screen", sessions: best.n, weeksWithData, points };
-    if (weeksWithData < PROGRESS_MIN_WEEKS || best.n < PROGRESS_MIN_SESSIONS) return base;
+    const [activity, level, , mode] = k.split("|");
+    const base: Line = { ...emptyLine(n), activity: activityLabel(activity!), activityKey: activity!, level: Number(level), mode: (mode === "voice" ? "voice" : "screen") as "voice" | "screen", weeksWithData, points };
+    if (weeksWithData < PROGRESS_MIN_WEEKS || n < PROGRESS_MIN_SESSIONS) return base;
     // usual range = their own earlier weeks; the latest four weeks are compared against it, so a recent dip cannot widen its own range
     const RECENT = 4;
     const vals = raw.slice(0, PROGRESS_WEEKS - RECENT).filter((v): v is number => v !== null);
     if (vals.length < PROGRESS_MIN_WEEKS - 2) return base;
-    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+    const mean = vals.reduce((x, y) => x + y, 0) / vals.length;
+    const sd = Math.sqrt(vals.reduce((x, y) => x + (y - mean) ** 2, 0) / vals.length);
     const band = { low: Math.max(0, mean - sd), high: Math.min(1, mean + sd) };
-    const rp = pts.slice(-RECENT).reduce((a, b) => a + b.p, 0); const rm = pts.slice(-RECENT).reduce((a, b) => a + b.m, 0);
-    if (rm === 0) return { ...base, status: "ready" as const, band, position: null as Position | null };
+    const rp = pts.slice(-RECENT).reduce((x, y) => x + y.p, 0); const rm = pts.slice(-RECENT).reduce((x, y) => x + y.m, 0);
+    if (rm === 0) return { ...base, status: "ready", band, position: null };
     const r = rp / rm;
     const position: Position = r > band.high ? "above" : r < band.low ? "below" : "within";
-    return { ...base, status: "ready" as const, band, position };
+    return { ...base, status: "ready", band, position };
+  };
+  return VOICE_CATEGORIES.map((area) => {
+    const inArea = rows.filter((r) => categoryOf(r.activityKey) === area);
+    const groups = new Map<string, FStep[]>();
+    for (const r of inArea) { const k = `${r.activityKey}|${r.level}|${r.language ?? ""}|${modeOf.get(r.sessionId) ?? "screen"}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+    // Most practised first; a category shows up to PROGRESS_LINES_PER_AREA of them, each compared only with itself.
+    const ranked = [...groups.entries()].map(([k, g]) => ({ k, g, n: new Set(g.map((x) => x.sessionId)).size })).sort((a, b) => b.n - a.n || a.k.localeCompare(b.k)).slice(0, PROGRESS_LINES_PER_AREA);
+    const lines = ranked.map((x) => lineFor(x.k, x.g, x.n));
+    const head: Line = lines[0] ?? emptyLine(0);
+    return { area, label: CATEGORY_LABEL[area], ...head, lines };
   });
 }
 export type FamilyProgress = ReturnType<typeof buildProgress>;

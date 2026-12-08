@@ -18,7 +18,7 @@ interface Overview {
   timeOfDay: Record<Part, number>;
   trends: { area: Area; label: string; trend: "building" | "similar" | "higher" | "lower"; earlySessions: number; lateSessions: number }[];
   highlights: { id: "streak" | "tod" | "area" | "finish"; n?: number; of?: number; part?: Part; area?: Area }[];
-  progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[];
+  progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null; lines: { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[] }[];
 }
 interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; area: Area | null; level: number; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
 
@@ -126,7 +126,9 @@ function WeeklyBars({ weeks }: { weeks: Overview["weeks"] }) {
 function ProgressCard({ o }: { o: Overview }) {
   const { v, date, act } = useCopy();
   const [area, setArea] = useState<Area>(o.progress.find((p) => p.status === "ready")?.area ?? "memory");
-  const p = o.progress.find((x) => x.area === area)!;
+  const [lineIdx, setLineIdx] = useState(0);
+  const areaData = o.progress.find((x) => x.area === area)!;
+  const p = areaData.lines[lineIdx] ?? areaData;
   const W = 320, H = 150, L = 34, R = 8, T = 10, B = 24;
   const x = (i: number) => L + (i * (W - L - R)) / Math.max(p.points.length - 1, 1);
   const y = (n: number) => T + (1 - n) * (H - T - B);
@@ -140,9 +142,17 @@ function ProgressCard({ o }: { o: Overview }) {
     <Card title={v("progTitle")} subtitle={v("progSub")}>
       <div role="tablist" aria-label={v("progArea")} className="mb-3 flex flex-wrap gap-2">
         {o.progress.map((a) => (
-          <button key={a.area} role="tab" type="button" aria-selected={area === a.area} onClick={() => setArea(a.area)}
+          <button key={a.area} role="tab" type="button" aria-selected={area === a.area} onClick={() => { setArea(a.area); setLineIdx(0); }}
             className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] ${area === a.area ? "text-white" : "bg-[#F4EFFB] text-[#32183E]"}`} style={area === a.area ? { background: AREA_COLOUR[a.area] } : undefined}>{v(a.area)}</button>))}
       </div>
+      {areaData.lines.length > 1 ? (
+        <div role="tablist" aria-label={v("progLines")} className="mb-3 flex flex-wrap gap-2">
+          {areaData.lines.map((l, i) => (
+            <button key={`${l.activityKey}-${l.level}-${l.mode}`} role="tab" type="button" aria-selected={p === l} onClick={() => setLineIdx(i)}
+              className={`min-h-[44px] rounded-full border px-3 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] ${p === l ? "border-[#7130C7] bg-[#F4EFFB] text-[#32183E]" : "border-[#eadff5] text-[#6b5a75]"}`}>
+              {l.activity ? act(l.activityKey ?? "", l.activity) : ""} · {v("level", { n: l.level })}{l.mode ? ` · ${v(l.mode === "voice" ? "progModeVoiceShort" : "progModeTouchShort")}` : ""}
+            </button>))}
+        </div>) : null}
       {p.status === "building" ? (
         <div className="rounded-2xl bg-[#F4EFFB] p-4 text-sm">
           <p className="font-semibold">{v("progBuildingTitle")}</p>
