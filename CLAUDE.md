@@ -278,6 +278,20 @@ programs hold unpinned `immediate_story_recall` slots
 selects pointers the voice reader then refuses — a broken session rather than
 wrong content.
 
+**That exposure is real but so far unexercised, and the session rows are not
+evidence of it.** `studio_story_rehearsal_v1` is `is_active = false` with zero
+sessions. `voice_practice_en_v1` is active with 19 sessions, 5 completed — and
+**all 19 are synthetic, across two synthetic profiles.** The 14 incomplete ones
+were abandoned deliberately during testing, 10 at `reverse_digits` and 4 at
+`target_count`; story recall ran and completed in the 5 that finished and never
+appeared in the 14 that did not. At level 1 English, 21 of 38 active story
+recall pointers are drifted, so an unpinned slot there would hit one 55% of the
+time — but none was served in those abandoned sessions.
+
+Do not read 19/5 as a completion rate or 74% as dropout. It was misread that
+way once already, as a product signal with a drift cause, and both halves were
+wrong. These are test artifacts to inspect, not product statistics.
+
 **`bc_activities.scoring_type` is metadata, not a scorer selector.** The
 runtime contract is the editorial row's `scorer_key` and `scorer_version`.
 Nothing in `server/`, `src/`, `shared/` or `scripts/` reads `scoring_type`, and
@@ -292,9 +306,17 @@ editorial row is right. They are reported, not fixed.
 The largest content store in the project, and the only one no application code
 touches. Verified 6 Dec 2026.
 
-**1,625 servable voice items across five locales** (en-GB, de-DE, es-ES, fr-FR,
-pt-PT), plus 1,160 riddles, 455 Curious Minds items and 20,906 scorer test
-cases. Query `bc_editorial.voice_practice_current`, never the base table and
+**1,625 canonical editorial items across five locales** (en-GB, de-DE, es-ES,
+fr-FR, pt-PT), plus 1,160 riddles, 455 Curious Minds items and 20,906 scorer
+test cases.
+
+**1,625 is not the servable count — 1,598 is.** The 27-item difference is
+`odd_one_out` (15) and `instruction_follow` (12), which are authored and pass
+every scorer gate but have no `bc_activities` row, so the voice reader can
+never reach them. Don't quote 1,625 as what a member can be served; an earlier
+version of this file did and it propagated.
+
+Query `bc_editorial.voice_practice_current`, never the base table and
 never a version: 4,455 rows hold 1,625 items because five cumulative loads were
 never retired.
 
@@ -386,17 +408,34 @@ filling in whoever ran it. So this is not the `cc_item_bank` pattern, and the
 1,168 promoted rows stand as approved content.
 
 One distinction to carry forward rather than rediscover: owner approval is not
-the same as native-speaker review. 414 of those rows are German, French and
-Portuguese, and the sibling riddle bank still carries review notes asking in
-each of those languages for a native speaker. That is fine for a Development
-pilot with no live users. Before DRK Germany or Diputación de Zamora see this
-content, the de and es sets want a native reader, and fr/pt before any
+the same as native-speaker review. The sibling riddle bank still carries review
+notes asking in each non-English language for a native speaker. That is fine
+while there are no live users. Before DRK Germany or Diputación de Zamora see
+this content, the de and es sets want a native reader, and fr/pt before any
 deployment in those languages.
+
+**Review the current rows, not the superseded copies.** Verified 8 Dec 2026 —
+1,968 active voice pointers in all:
+
+| Locale | Active rows | Current-aligned | Story recall active | Story recall current |
+|---|---|---|---|---|
+| de · es · fr · pt | 338 each | 300 each | 138 each | **100 each** |
+| en | 616 | 398 | 338 | 120 |
+
+So the German and Spanish native review is **100 story recall items each**, not
+138 and not 414 across languages (an earlier figure here, now corrected). The
+other 38 per locale are superseded copies whose editorial rows no longer carry
+a level — the voice reader refuses them, so reviewing them buys nothing.
+`bc_content_drift` is how you tell the two apart.
 
 **Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
 the most mechanical task in the set — 200 per locale is roughly four years of
 weekly supply. The five activities carrying actual reasoning are 105 items, all
-en-GB. Translating those to the other four locales (420 items) buys far more
+en-GB, and **only 78 of those have a runtime door**: `word_order` (30),
+`target_count` (30) and `opposites` (18) are registered, while `odd_one_out`
+(15) and `instruction_follow` (12) are not. Spoken Riddles' separate 1,160-item
+bank is not part of this 105 and should not be counted into it.
+Translating those to the other four locales (420 items) buys far more
 than generating another digit span.
 
 ### 2. Cognitive Compass — the assessment
