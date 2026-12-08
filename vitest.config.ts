@@ -18,13 +18,27 @@ const serverProjects = process.env.DATABASE_URL
     ]
   : [];
 
+// Brain Coach tests that need no database, and therefore run in CI, where
+// DATABASE_URL is unset and the `server` project above does not exist.
+//
+// Everything outside this list is invisible to CI: 232 of the 235
+// `server/**/*.test.ts` files only run when DATABASE_URL is set. That is a
+// much larger gap than this list fixes and is not addressed here — but a new
+// guard that lands outside it does not run at all, which is how a check comes
+// to claim coverage it does not have. Anything added here must pass with no
+// database reachable.
 const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
   ? [{
       extends: true,
       test: {
         name: "brain-coach-core",
         environment: "node",
-        include: ["server/lib/brainCoach/core/**/*.test.ts"],
+        include: [
+          "server/lib/brainCoach/core/**/*.test.ts",
+          // Asserts that the activity's `scoring_type` metadata is not what
+          // gates serving — a string and tracked-tree check, no connection.
+          "server/lib/brainCoach/voiceScorerContract.test.ts",
+        ],
       },
     }]
   : [];

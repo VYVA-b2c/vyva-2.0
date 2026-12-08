@@ -1,0 +1,24 @@
+{
+  "recorded": "2026-12-08",
+  "total": 819,
+  "note": "Drift that already existed when the ratchet was added. Debt that predates the check, not debt added after it. Lower it to record a genuine reduction; raising it to turn a red run green defeats the check. Read with migration 0130: the 370 alignment_gap rows are the same story recall pointers counted in superseded_with_replacement (162, safe to retire) and superseded_no_replacement (208, retiring them removes content that exists nowhere else), so 819 is a sum of findings, not of distinct rows.",
+  "findings": {
+    "superseded_with_replacement": {
+      "immediate_story_recall": 162
+    },
+    "superseded_no_replacement": {
+      "immediate_story_recall": 208
+    },
+    "alignment_gap": {
+      "immediate_story_recall": 370
+    },
+    "scorer_contract_mismatch": {
+      "word_order": 30,
+      "target_count": 30,
+      "opposites": 18
+    },
+    "active_activity_no_content": {
+      "breath_garden": 1
+    }
+  }
+}

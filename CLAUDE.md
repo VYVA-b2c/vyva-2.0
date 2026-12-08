@@ -84,6 +84,34 @@ placeholder and resolve when run with a real connection.
 If client tests fail en masse with missing `node_modules/tsx/dist/cli.mjs`,
 run `npm ci` — dependencies drift after merging main.
 
+### CI runs 3 of the 235 server tests. Check before trusting a green build
+
+Found 8 Dec 2026 while placing a new guard, which silently did not execute.
+
+`vitest.config.ts` builds the `server` project — `include:
+["server/**/*.test.ts"]` — **only when `DATABASE_URL` is set**. CI does not set
+it. What runs instead is the `brain-coach-core` project, whose include is
+`server/lib/brainCoach/core/**/*.test.ts`: three files.
+
+So 232 of 235 `server/**/*.test.ts` files never run in CI. That covers the
+route tests, the consent gate, the abandon ordering test, the cognitive
+assessment suites — everything written for the gaps closed in #1347–#1350 and
+#1354. They pass locally with a real connection and are invisible to the
+pipeline. A green `checks` job says the client, shared and migration suites
+passed and says nothing about the server.
+
+Two consequences:
+
+- **A new server-side guard must be added to the `brain-coach-core` include**
+  (and must pass with no database) or it is decoration. That project's comment
+  says so at the point of use.
+- **Don't read a green CI as server coverage.** Run the server suite locally
+  with `DATABASE_URL` set before relying on it.
+
+Not fixed here: switching the whole server suite on in CI would turn the ~42
+placeholder failures above into a permanently red build, which needs the
+connection story solved first, not a config flip.
+
 ### Typecheck
 
 `npm run typecheck` is real now. It used to be `tsc --noEmit` with no project
@@ -144,6 +172,104 @@ member did.
 - Contract: `src/games/shared/engineContract.test.tsx` — see the hard rule
   below. `remember_later` is deliberately unwired pending the time-target copy
   decision; the reason is recorded in `WIRED` itself.
+
+### `area` and `category` are different columns with different jobs
+
+Both sit on `bc_activities` and neither is a synonym for the other. Confusing
+them has cost time twice, so: **`area` is load-bearing, `category` is
+presentation.**
+
+- **`area`** is what the engine routes on. `slotFiller.ts` calls
+  `listActivitiesByArea(slot.area)` to choose an activity for a slot, and
+  `getAreaLevel(profileId, activity.area)` to decide the level it is served at.
+  Change an activity's `area` and you change which slot it fills and which
+  level ladder it climbs. Five values in use: `memory`, `focus`, `thinking`,
+  `words`, `calm`.
+- **`category`** is the member-facing grouping and routes nothing. Four values:
+  `memory`, `focus`, `logic`, `growth`.
+
+They do not line up, deliberately. `breath_garden` is `area = calm` /
+`category = growth`; `curious_minds` is `area = words` / `category = growth`.
+So there are five areas and four categories, and an activity's category tells
+you nothing about which slot will serve it.
+
+The code's copy of the member-facing mapping is
+`shared/brainCoachDashboard.ts` — `VOICE_ACTIVITIES`, `TOUCH_ACTIVITIES`,
+`CATEGORY_LABEL`, `categoryOf()`. Keep it in step with `bc_activities.category`;
+all 16 registered rows already carry the right value.
+
+**Pending, one line, not yet applied:** Karim's final mapping (7 Dec 2026)
+renames two member-facing labels — `logic` displays as **Thinking** and
+`growth` as **Curiosity & Wellbeing**. Internal keys stay `memory` `focus`
+`logic` `growth`. `CATEGORY_LABEL` still reads "Logic" and "Growth". It is a
+label-only change in that one object; it was left out of the 0130 phase because
+that phase was scoped read-only.
+
+### 18 catalogued activities, 16 registered — the two missing ones have content
+
+The member-facing catalogue has 18 activities. `bc_activities` has 16 rows, and
+the engine can only serve what is registered there.
+
+The two that are catalogued but unregistered are **`instruction_follow`** (12
+servable items, en-GB) and **`odd_one_out`** (15 servable items, en-GB). Both
+have editorial content that passes every scorer gate and neither has a
+`bc_activities` row, so neither is reachable by any path — they are not
+"missing content", they are content with no door. Registering them is a
+deliberate step, not a fix to slip into another change: each needs a category, an
+`area` (which decides the slots it competes for), and `bc_activity_levels` rows.
+
+Of the 16 registered, four are `is_active = false`: `curious_minds`,
+`number_sequence`, `remaining_items`, `spoken_riddles`. Registered-but-inactive
+is a different state from unregistered — don't merge the two counts.
+
+So: 18 catalogued · 16 registered · 12 registered and active · 2 unregistered
+with servable content.
+
+### Pointer drift between `bc_editorial` and `bc_content_items`
+
+Voice items are authored in `bc_editorial.voice_practice_items` and mirrored
+into `public.bc_content_items` as pointer rows carrying
+`payload.editorial_item_id`. Nothing reconciled the two sides, so a pointer
+could outlive its editorial row's servability. 370 active story recall pointers
+had; it was found by hand twice before migration `0130` made it a view.
+
+`public.bc_content_drift` and `public.bc_content_drift_summary` report it.
+Run the ratchet with `npm run check:bc-drift` (`-- --detail` to list rows,
+`-- --update` to record a genuine reduction). Baseline:
+`bc-content-drift-baseline.json`.
+
+| Finding | Rows | What it means |
+|---|---|---|
+| `superseded_with_replacement` | 162 | Same content levelled elsewhere — retiring the pointer loses nothing |
+| `superseded_no_replacement` | 208 | **No levelled copy anywhere** — retiring the pointer removes the content |
+| `alignment_gap` | 370 | The same rows, flagged for asserting a level the editorial row no longer holds |
+| `scorer_contract_mismatch` | 78 | `word_order`, `target_count`, `opposites` — stale `scoring_type` declarations |
+| `active_activity_no_content` | 1 | `breath_garden`, procedural by design |
+
+**The 162/208 split is the whole point.** The first group is cleanup; the
+second is a content decision. An earlier reading of this called all 370 stale
+duplicates, which would have deleted 208 items that exist nowhere else with a
+level. Judge before retiring.
+
+**Who can actually serve a drifted pointer.** Not the voice reader:
+`ACTIVE_VOICE_QUESTION_SQL` joins on `i.engine_level = c.level`, which a null
+editorial level cannot satisfy, so 0 of the 370 are reachable and 1,598 of
+1,968 active voice rows are genuinely servable. The **engine path can** —
+`listContentItems` reads `bc_content_items` with no editorial join, and two
+programs hold unpinned `immediate_story_recall` slots
+(`studio_story_rehearsal_v1` level 2, `voice_practice_en_v1` level 1). At level
+2 English the candidate split is 90 drifted to 30 clean, so that slot mostly
+selects pointers the voice reader then refuses — a broken session rather than
+wrong content.
+
+**`bc_activities.scoring_type` is metadata, not a scorer selector.** The
+runtime contract is the editorial row's `scorer_key` and `scorer_version`.
+Nothing in `server/`, `src/`, `shared/` or `scripts/` reads `scoring_type`, and
+`server/lib/brainCoach/voiceScorerContract.test.ts` keeps it that way. Three
+declarations are still stale (`word_order` declares `ordered_tokens` but uses
+`accepted_phrase`; `target_count` declares `count_match`, uses `spoken_count`;
+`opposites` declares `accepted_answers`, uses `accepted_phrase`) — in each the
+editorial row is right. They are reported, not fixed.
 
 ### The voice library — `bc_editorial`, and nothing reads it
 

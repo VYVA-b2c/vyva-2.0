@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check:content-exposure": "node scripts/check-content-exposure.mjs",
+    "check:bc-drift": "node scripts/check-bc-content-drift.mjs",
     "postinstall": "prisma generate --schema prisma/schema.prisma",
     "dev": "concurrently --kill-others \"PORT=3001 tsx server/index.ts\" \"vite\"",
     "predev:replit": "npm run db:concierge-dismissals",
