@@ -67,7 +67,11 @@ import { groupByFrame, toCsv, toHtml } from "./voiceStoryReview.mjs";
 const argv = process.argv.slice(2);
 const outFlag = argv.indexOf("--out");
 const outDir = path.resolve(outFlag === -1 ? ".review-exports" : argv[outFlag + 1]);
-const locales = argv.filter((a, i) => !a.startsWith("--") && i !== outFlag + 1);
+// Only skip the argument after `--out` when `--out` is actually present. With
+// `outFlag === -1`, `outFlag + 1` is 0, so `i !== outFlag + 1` dropped argv[0]
+// whenever the flag was absent: `-- fr pt` exported only Portuguese, and
+// `-- fr` silently fell back to the de/es default. Raised on #1368.
+const locales = argv.filter((a, i) => !a.startsWith("--") && !(outFlag !== -1 && i === outFlag + 1));
 const wanted = locales.length ? locales : ["de", "es"];
 
 // Name every file this run may write. The shared guard asks git about these
@@ -82,6 +86,11 @@ const outNames = wanted.flatMap((locale) => [
 // Check the destination before credentials or the database. A tracked target
 // must fail for the security reason even in a shell with no DATABASE_URL.
 assertSafeDestination(outDir, "accepted-answer variants for story recall", outNames);
+
+// Echoed before connecting so the operator can see which locales and which
+// destination were actually parsed. Without it the `--out` bug above was
+// invisible until the wrong filenames came out the other end.
+console.log(`export:story-review — locales ${wanted.join(", ")}, destination ${outDir}`);
 
 const connectionString =
   process.env.DATABASE_URL ||
