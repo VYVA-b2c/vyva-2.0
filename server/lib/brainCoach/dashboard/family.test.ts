@@ -56,7 +56,8 @@ describe("family overview", () => {
   it("day detail lists that day's sessions with activities only", () => {
     const r = mk(0, 9, "curious_minds", 0, 0);
     const d = buildFamilyDay("2026-12-04", [r.s], [r.st], "UTC");
-    expect(d.sessions[0]!.activities[0]).toMatchObject({ label: "Curious Minds", areaLabel: "Growth" });
+    // Member-facing label, not the internal `growth` key (final mapping, 7 Dec 2026).
+    expect(d.sessions[0]!.activities[0]).toMatchObject({ label: "Curious Minds", areaLabel: "Curiosity & Wellbeing" });
   });
 });
 

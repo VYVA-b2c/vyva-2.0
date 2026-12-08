@@ -206,12 +206,18 @@ The code's copy of the member-facing mapping is
 `CATEGORY_LABEL`, `categoryOf()`. Keep it in step with `bc_activities.category`;
 all 18 registered rows carry the right value.
 
-**Pending, one line, not yet applied:** Karim's final mapping (7 Dec 2026)
-renames two member-facing labels — `logic` displays as **Thinking** and
-`growth` as **Curiosity & Wellbeing**. Internal keys stay `memory` `focus`
-`logic` `growth`. `CATEGORY_LABEL` still reads "Logic" and "Growth". It is a
-label-only change in that one object; it was left out of the 0130 phase because
-that phase was scoped read-only.
+**The internal keys and the member-facing labels differ, and that is
+deliberate.** Karim's final mapping (7 Dec 2026) is applied: `CATEGORY_LABEL`
+renders `logic` as **Thinking** and `growth` as **Curiosity & Wellbeing**. The
+keys themselves stay `memory` `focus` `logic` `growth` — they are what
+`bc_activities.category` stores and what the dashboard filters pass around, so
+renaming them would be a data migration for a wording change.
+
+Which means: don't "fix" an apparent mismatch between a `logic` key and a
+"Thinking" label. `CATEGORY_LABEL` is the only place that mapping lives, and
+`server/lib/brainCoach/dashboard/family.test.ts` pins it — that assertion is
+one of the 232 server tests CI does not run, so change it locally with the
+server project enabled or nothing will tell you it broke.
 
 ### 18 catalogued activities, 18 registered — but two still have no content path
 
@@ -508,8 +514,20 @@ reviewed**. Stories and similarities were LLM-generated and bulk-uploaded with
 the admin "Skip admin review" checkbox, which defaults to on and stamps rows
 `source = 'human_written'`. Production still carries that false label; the
 Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
-(still active so the runner works). Export for review with
-`node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
+(still active so the runner works).
+
+Export for review with `npm run export:cc-content` (`-- de` for another
+language, `-- --out /tmp/x en` for a path outside the repo). **It writes to the
+gitignored `.review-exports/` and refuses any destination git would track.** It
+used to write into `docs/audits/` and end by telling you to commit the result,
+which would have published the scoring key for the whole instrument — every
+story's idea units, the similarities answer examples and rubric, the
+semantic-fluency acceptable-response reference. No such blob ever reached any
+ref (verified), so that was a latent hazard, not an incident.
+
+The refusal lives in `scripts/exportGuard.mjs` and is the real protection, not
+`check:content-exposure` — see the blind spot recorded under the answer-key
+hard rule below.
 
 ### Development has no story or similarities content — the assessment cannot run there
 
@@ -858,6 +876,55 @@ content reached the tree three times (#1256, #1326, #1329), so it is now
 enforced by `npm run check:content-exposure`, which CI runs before anything
 else. If it fires, move the content to private storage or to the `bc_editorial`
 schema in Development — do not widen its allowlist to get green.
+
+**That check has a measured blind spot: it does not cover Cognitive Compass
+content at all.** Verified 8 Dec 2026 by running `findSignals` over a fixture
+carrying the real key names. None of `idea_units`,
+`abstract_answer_examples`, `concrete_answer_examples`, `scoring_rubric`,
+`acceptable_responses_reference`, `target_times`, `forward_trials` or
+`backward_trials` is in its `SIGNALS` list, so a committed `cc` export passes
+green. Two reasons not to simply widen the list:
+
+- **It could never cover all of it by key name.** A story's text sits under
+  `body` and `title`. Those cannot be signal words without firing on every
+  file in the repository.
+- **Widening it would turn CI permanently red on applied migrations.**
+  `migrations/0050_cognitive_compass_foundation.sql` carries, as JSON values
+  inside `content_static`, the complete digit-span forward and backward trial
+  sequences, the four clock-drawing target times, the phonemic letter examples
+  and the semantic category examples. `0051` and `0105` carry more. These are
+  applied, public and may not be edited, and a delete would not undo
+  publishing — so they are a **standing exposure awaiting Karim's decision**
+  (the remedy is a Support purge, per
+  `docs/security/github-history-purge-request.md`), not something a signal
+  list should be made to fail on.
+
+So for `cc` content the destination refusal in `scripts/exportGuard.mjs` is
+the protection that actually holds. Treat the exposure check as a net under
+the tree and the guard as the lock on the door.
+
+**Two ways that lock can be picked, both found by review on #1369 and both
+closed — don't reintroduce either.** Each was reproduced on a scratch
+repository before being fixed, and each has a mutation case in
+`scripts/exportGuard.test.ts`.
+
+- **Ask about the file you are writing, never a probe.** The first version
+  checked a hidden `.exportguard-probe`. An operator ignore rule of `.*`
+  matches that probe while leaving `cc-content-export-en.json` perfectly
+  trackable, so the guard answered "gitignored" for a committable directory.
+  `classifyDestination` now takes the real filenames and **throws** if given
+  none, so there is no default to fall back to.
+- **Resolve symlinks on both sides before comparing paths.** `--out /tmp/x`
+  where `/tmp/x` links to `docs/audits` compares as outside the repository
+  while `writeFileSync` follows the link into the tracked tree. Resolution
+  starts from the deepest existing ancestor, because the destination usually
+  does not exist yet.
+
+One lesson beyond this guard: the injected-double tests passed both bypasses,
+and the scratch-repository test is what caught that `isIgnored` was asking
+whichever repository the process sat in rather than the one whose root had
+just been compared. **Doubles prove the logic; only the real call proves the
+wiring.** Same shape as the `timestamptz` round-trip trap above.
 
 **The engine serves; the client renders.** On the engine path an activity
 renders the values the engine served, adds nothing the engine did not serve,

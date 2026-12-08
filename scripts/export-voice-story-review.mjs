@@ -28,10 +28,9 @@
  *   * the default output directory is `.review-exports/`, which is gitignored;
  *   * the script REFUSES to write anywhere git does not ignore, and says why.
  *
- * That refusal is the point. `scripts/export-cc-content-audit.mjs` writes its
- * export into `docs/audits/`, which is tracked — so committing its output
- * would put answer keys in a public repository. This script does not repeat
- * that shape.
+ * That refusal is the point. Both answer-bearing exporters use the shared
+ * `scripts/exportGuard.mjs`, which asks git about the exact filenames and
+ * resolves symlinks before deciding whether a destination is safe.
  *
  * OUTPUT
  *
@@ -58,11 +57,11 @@
 
 import "dotenv/config";
 
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import pg from "pg";
 
+import { assertSafeDestination } from "./exportGuard.mjs";
 import { groupByFrame, toCsv, toHtml } from "./voiceStoryReview.mjs";
 
 const argv = process.argv.slice(2);
@@ -70,6 +69,19 @@ const outFlag = argv.indexOf("--out");
 const outDir = path.resolve(outFlag === -1 ? ".review-exports" : argv[outFlag + 1]);
 const locales = argv.filter((a, i) => !a.startsWith("--") && i !== outFlag + 1);
 const wanted = locales.length ? locales : ["de", "es"];
+
+// Name every file this run may write. The shared guard asks git about these
+// exact paths, rather than a hidden probe that could be ignored while the real
+// exports remain trackable. It also resolves symlinks before deciding whether
+// the destination is outside the repository.
+const outNames = wanted.flatMap((locale) => [
+  `story-review-${locale}.csv`,
+  `story-review-${locale}.html`,
+]);
+
+// Check the destination before credentials or the database. A tracked target
+// must fail for the security reason even in a shell with no DATABASE_URL.
+assertSafeDestination(outDir, "accepted-answer variants for story recall", outNames);
 
 const connectionString =
   process.env.DATABASE_URL ||
@@ -82,32 +94,6 @@ if (!connectionString) {
   console.error("  Set DATABASE_URL (copy .env.example to .env). Refusing to write an");
   console.error("  empty export, which would look like a clean result.");
   process.exit(1);
-}
-
-/**
- * The output carries answer keys, so it may only land where git ignores it.
- * Asking git itself beats maintaining a list of paths here.
- */
-function refuseIfTracked(dir) {
-  const probe = path.join(dir, "story-review-probe.csv");
-  let ignored = false;
-  try {
-    execFileSync("git", ["check-ignore", "-q", probe], { stdio: "ignore" });
-    ignored = true;
-  } catch {
-    ignored = false;
-  }
-  if (!ignored) {
-    console.error(`✗ export-voice-story-review: ${dir} is not gitignored.`);
-    console.error("");
-    console.error("  This export contains accepted-answer variants — answer-key material —");
-    console.error("  and this repository is public. Deleting a committed blob does not undo");
-    console.error("  publishing it; GitHub keeps it until Support purges it.");
-    console.error("");
-    console.error("  Write to .review-exports/ (the default), or pass --out with a path");
-    console.error("  outside the repository.");
-    process.exit(1);
-  }
 }
 
 const SQL = `
@@ -135,7 +121,6 @@ const SQL = `
    order by c.level, v.id
 `;
 
-refuseIfTracked(outDir);
 mkdirSync(outDir, { recursive: true });
 
 const client = new pg.Client({ connectionString });

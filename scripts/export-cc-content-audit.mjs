@@ -1,16 +1,69 @@
-// Read-only export of Cognitive Compass item-bank content for human review.
-// Run from the Replit Shell (needs the injected DATABASE_URL):
-//   node scripts/export-cc-content-audit.mjs en
-// Writes docs/audits/cc-content-export-<lang>.json and prints automated checks.
+/**
+ * Read-only export of Cognitive Compass item-bank content for human review.
+ *
+ *   npm run export:cc-content                  # en
+ *   npm run export:cc-content -- de
+ *   npm run export:cc-content -- --out /tmp/x en
+ *
+ * Needs DATABASE_URL (copy .env.example to .env).
+ *
+ * ANSWER KEYS — WHERE THE OUTPUT MAY AND MAY NOT GO
+ *
+ * This export carries the scoring key for the whole instrument: every story's
+ * idea units, the similarities answer examples and scoring rubric, the
+ * semantic-fluency acceptable-response reference, the clock target times and
+ * the digit-span trial sequences. It is the most answer-bearing artefact this
+ * repository can produce.
+ *
+ * It used to be written into `docs/audits/`, which is tracked, and this script
+ * used to end by telling the operator to commit it. It never was committed —
+ * verified, no such blob in any ref — so this is a latent hazard closed, not
+ * an incident. But it was one `git add` away, and `npm run
+ * check-content-exposure` would NOT have caught it: none of the key names
+ * above is in that check's SIGNALS list, and the story text itself sits under
+ * `body`, which cannot be a signal word.
+ *
+ * So the destination is now checked before the database is touched:
+ *
+ *   * the default output directory is `.review-exports/`, which is gitignored;
+ *   * anything git would track is refused, by `scripts/exportGuard.mjs`.
+ */
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
 
-const language = (process.argv[2] ?? "en").toLowerCase();
+import { assertSafeDestination } from "./exportGuard.mjs";
+
+const argv = process.argv.slice(2);
+const outFlag = argv.indexOf("--out");
+const outDir = path.resolve(outFlag === -1 ? ".review-exports" : argv[outFlag + 1]);
+
+// Only skip the argument after `--out` when `--out` is actually present.
+// With `outFlag === -1` the expression `outFlag + 1` is 0, which would drop
+// the first positional argument — so `-- de` would silently export English.
+const positional = argv.filter((a, i) => !a.startsWith("--") && !(outFlag !== -1 && i === outFlag + 1));
+const language = (positional[0] ?? "en").toLowerCase();
+
+// The one file this run writes. Named here and handed to the guard, so the
+// guard asks git about the actual export rather than about a stand-in.
+const outName = `cc-content-export-${language}.json`;
+
+// The destination is checked FIRST — before the credential check and before
+// the connection. A bad destination costs nothing to report, cannot leave a
+// half-written file behind, and is the failure that matters: refusing it must
+// not depend on whether the operator happens to have a .env.
+assertSafeDestination(outDir, "the full Cognitive Compass scoring key", [outName]);
+
+// Echoed before connecting so the operator can see which language and which
+// destination were actually parsed, rather than discovering it from the
+// filename afterwards.
+console.log(`export:cc-content — language ${language}, destination ${outDir}`);
 
 if (!process.env.DATABASE_URL) {
-  console.error("DATABASE_URL is not set. Run this from the Replit Shell.");
+  console.error("DATABASE_URL is not set. Copy .env.example to .env and set it to the");
+  console.error("Supabase pooler URL. Refusing to write an empty export, which would");
+  console.error("look like a clean result.");
   process.exit(1);
 }
 
@@ -93,9 +146,8 @@ try {
     },
   };
 
-  const outDir = path.resolve("docs/audits");
   fs.mkdirSync(outDir, { recursive: true });
-  const outFile = path.join(outDir, `cc-content-export-${language}.json`);
+  const outFile = path.join(outDir, outName);
   fs.writeFileSync(outFile, JSON.stringify({
     exported_at: new Date().toISOString(),
     language,
@@ -111,7 +163,11 @@ try {
   console.table(provenance.rows);
   console.log("Automated checks:");
   console.log(JSON.stringify(checks, null, 2));
-  console.log(`\nWrote ${outFile} (${items.rows.length} item rows). Commit it or paste it back for the item-level review.`);
+  console.log(`\nWrote ${outFile} (${items.rows.length} item rows).`);
+  console.log("");
+  console.log("This file carries the scoring key for the whole instrument. Keep it out of");
+  console.log("the repository: send it to the reviewer directly, and do not paste it back");
+  console.log("into a chat, an issue or a commit.");
 } finally {
   await client.end();
 }
