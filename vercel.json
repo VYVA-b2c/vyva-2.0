@@ -8,7 +8,7 @@
     "api/cron/health-insights.ts": {
       "maxDuration": 800
     },
-    "api/**/*.ts": {
+    "api/**/*.js": {
       "maxDuration": 300
     }
   },
