@@ -36,3 +36,6 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+# Native-review exports: carry accepted answers, must never be committed.
+.review-exports/
