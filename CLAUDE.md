@@ -903,6 +903,29 @@ So for `cc` content the destination refusal in `scripts/exportGuard.mjs` is
 the protection that actually holds. Treat the exposure check as a net under
 the tree and the guard as the lock on the door.
 
+**Two ways that lock can be picked, both found by review on #1369 and both
+closed — don't reintroduce either.** Each was reproduced on a scratch
+repository before being fixed, and each has a mutation case in
+`scripts/exportGuard.test.ts`.
+
+- **Ask about the file you are writing, never a probe.** The first version
+  checked a hidden `.exportguard-probe`. An operator ignore rule of `.*`
+  matches that probe while leaving `cc-content-export-en.json` perfectly
+  trackable, so the guard answered "gitignored" for a committable directory.
+  `classifyDestination` now takes the real filenames and **throws** if given
+  none, so there is no default to fall back to.
+- **Resolve symlinks on both sides before comparing paths.** `--out /tmp/x`
+  where `/tmp/x` links to `docs/audits` compares as outside the repository
+  while `writeFileSync` follows the link into the tracked tree. Resolution
+  starts from the deepest existing ancestor, because the destination usually
+  does not exist yet.
+
+One lesson beyond this guard: the injected-double tests passed both bypasses,
+and the scratch-repository test is what caught that `isIgnored` was asking
+whichever repository the process sat in rather than the one whose root had
+just been compared. **Doubles prove the logic; only the real call proves the
+wiring.** Same shape as the `timestamptz` round-trip trap above.
+
 **The engine serves; the client renders.** On the engine path an activity
 renders the values the engine served, adds nothing the engine did not serve,
 touches no legacy per-game table, and puts no verdict in its trace — the

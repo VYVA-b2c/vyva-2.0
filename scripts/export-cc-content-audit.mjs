@@ -45,11 +45,15 @@ const outDir = path.resolve(outFlag === -1 ? ".review-exports" : argv[outFlag + 
 const positional = argv.filter((a, i) => !a.startsWith("--") && !(outFlag !== -1 && i === outFlag + 1));
 const language = (positional[0] ?? "en").toLowerCase();
 
+// The one file this run writes. Named here and handed to the guard, so the
+// guard asks git about the actual export rather than about a stand-in.
+const outName = `cc-content-export-${language}.json`;
+
 // The destination is checked FIRST — before the credential check and before
 // the connection. A bad destination costs nothing to report, cannot leave a
 // half-written file behind, and is the failure that matters: refusing it must
 // not depend on whether the operator happens to have a .env.
-assertSafeDestination(outDir, "the full Cognitive Compass scoring key");
+assertSafeDestination(outDir, "the full Cognitive Compass scoring key", [outName]);
 
 // Echoed before connecting so the operator can see which language and which
 // destination were actually parsed, rather than discovering it from the
@@ -143,7 +147,7 @@ try {
   };
 
   fs.mkdirSync(outDir, { recursive: true });
-  const outFile = path.join(outDir, `cc-content-export-${language}.json`);
+  const outFile = path.join(outDir, outName);
   fs.writeFileSync(outFile, JSON.stringify({
     exported_at: new Date().toISOString(),
     language,
