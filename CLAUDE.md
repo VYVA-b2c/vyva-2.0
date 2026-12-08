@@ -121,8 +121,8 @@ argument, which resolves to the root `tsconfig.json` — a solution file with
 `shared/` had no config of their own either.
 
 It now runs `tsconfig.app.json` and `tsconfig.server.json` through a per-file
-ratchet against `typecheck-baseline.json`: **2,108 pre-existing errors across
-300 files**, half of them in `server/lib/socialGameRounds.ts` (629) and
+ratchet against `typecheck-baseline.json`: **2,097 pre-existing errors across
+297 files** (measured 8 Dec 2026, after #1362; it was 2,108 across 300), half of them in `server/lib/socialGameRounds.ts` (629) and
 `shared/schema.ts` (434). A file may not gain errors, and a file with none must
 stay at none. Takes about 90 seconds.
 
@@ -131,6 +131,14 @@ stay at none. Takes about 90 seconds.
 - `npm run typecheck -- --update` — rewrite the baseline. Only to record a
   genuine reduction. Updating it to get a red build green defeats the check;
   the baseline is debt that predates the ratchet, not debt added after it.
+
+**Read its exit code, not a pipeline's.** `npm run typecheck | grep … | head`
+reports the exit status of the *last* command in the pipe, so a filter that
+matches nothing looks identical to a pass. Cost real confusion on 8 Dec 2026:
+a wrapper's `exit 0` was read as the ratchet's. Run it bare, or capture
+`${PIPESTATUS[0]}`. On success it says so explicitly — `typecheck: no new type
+errors. N pre-existing across M files` — so if that line is absent, the check
+did not pass, whatever the shell reports.
 
 ---
 
@@ -196,7 +204,7 @@ you nothing about which slot will serve it.
 The code's copy of the member-facing mapping is
 `shared/brainCoachDashboard.ts` — `VOICE_ACTIVITIES`, `TOUCH_ACTIVITIES`,
 `CATEGORY_LABEL`, `categoryOf()`. Keep it in step with `bc_activities.category`;
-all 16 registered rows already carry the right value.
+all 18 registered rows carry the right value.
 
 **Pending, one line, not yet applied:** Karim's final mapping (7 Dec 2026)
 renames two member-facing labels — `logic` displays as **Thinking** and
@@ -205,25 +213,44 @@ renames two member-facing labels — `logic` displays as **Thinking** and
 label-only change in that one object; it was left out of the 0130 phase because
 that phase was scoped read-only.
 
-### 18 catalogued activities, 16 registered — the two missing ones have content
+### 18 catalogued activities, 18 registered — but two still have no content path
 
-The member-facing catalogue has 18 activities. `bc_activities` has 16 rows, and
-the engine can only serve what is registered there.
+The catalogue and `bc_activities` now agree at 18. Migration `0133` registered
+the last two, **`instruction_follow`** and **`odd_one_out`**, deliberately
+`is_active = false`.
 
-The two that are catalogued but unregistered are **`instruction_follow`** (12
-servable items, en-GB) and **`odd_one_out`** (15 servable items, en-GB). Both
-have editorial content that passes every scorer gate and neither has a
-`bc_activities` row, so neither is reachable by any path — they are not
-"missing content", they are content with no door. Registering them is a
-deliberate step, not a fix to slip into another change: each needs a category, an
-`area` (which decides the slots it competes for), and `bc_activity_levels` rows.
+| | |
+|---|---|
+| Catalogued | 18 |
+| Registered in `bc_activities` | 18 |
+| Registered **and active** | 12 |
+| Registered and inactive | 6 — `curious_minds`, `number_sequence`, `remaining_items`, `spoken_riddles`, and the two above |
 
-Of the 16 registered, four are `is_active = false`: `curious_minds`,
-`number_sequence`, `remaining_items`, `spoken_riddles`. Registered-but-inactive
-is a different state from unregistered — don't merge the two counts.
+**Registering was not releasing, and it did not make their 27 items
+reachable.** That is the easy thing to assume and it is wrong. The content for
+both lives only in `bc_editorial` (12 and 15 en-GB items,
+`2026-12-04.6-uk-editorial`, levels 1–5, `accepted_phrase` v2 at
+`max_points = 1`), and there are **zero pointer rows for either key** in
+`public.bc_content_items`. Serving them needs a separate promotion that mints
+those pointers, plus `bc_activity_levels` rows — a content decision, not a
+migration.
 
-So: 18 catalogued · 16 registered · 12 registered and active · 2 unregistered
-with servable content.
+Two things that were easy to get wrong here, recorded so they are not
+rediscovered:
+
+- **`bc_activities.is_active` defaults to `true`.** Omitting it registers and
+  releases in one step.
+- **`scoring_type` must match the editorial scorer.** Both are
+  `accepted_phrase`. Copying the neighbouring `opposites` row — which declares
+  `accepted_answers` while its content uses `accepted_phrase` — would have
+  added a fourth row to `scorer_contract_mismatch` on day one.
+
+**A latent hole worth knowing.** `bc_content_drift` inner-joins
+`bc_activities`, so a pointer row whose `activity_key` has no activity row is
+invisible to the whole report. Today that hides nothing — verified zero orphan
+rows — but promote content against an unregistered key and the drift report
+will not see it. Register the activity first; that ordering is the reason this
+migration came before any promotion.
 
 ### Pointer drift between `bc_editorial` and `bc_content_items`
 

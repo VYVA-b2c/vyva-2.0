@@ -95,21 +95,41 @@ describe("content drift ratchet", () => {
     expect(byFinding[0]).toEqual({ finding: "alignment_gap", rows: 370 });
   });
 
-  it("keeps the committed baseline in step with what migration 0130 found", () => {
+  it("keeps the committed baseline in step with what the database holds", () => {
     // If someone edits the baseline by hand to clear a red run, this is what
-    // notices. The numbers are the ones verified against vyva-b2c-v2 on
-    // 8 Dec 2026; a genuine reduction updates both this and the file.
+    // notices. The numbers are verified against vyva-b2c-v2; a genuine
+    // reduction updates both this and the file, together.
+    //
+    // Updated by migration 0132, which retired the 162 superseded pointers
+    // that had levelled replacements. Two things that make it a real
+    // reduction rather than a weakened check:
+    //
+    //   * `superseded_with_replacement` is REMOVED, not set to 0. An absent
+    //     key means any appearance at all is a regression, so those 162
+    //     cannot quietly come back.
+    //   * `alignment_gap` fell by exactly the same 162, because each of those
+    //     rows was counted in both findings. 370 - 162 = 208.
     const committed = JSON.parse(
       readFileSync(new URL("../bc-content-drift-baseline.json", import.meta.url), "utf8"),
     );
 
     expect(committed.findings).toEqual({
-      superseded_with_replacement: { immediate_story_recall: 162 },
       superseded_no_replacement: { immediate_story_recall: 208 },
-      alignment_gap: { immediate_story_recall: 370 },
+      alignment_gap: { immediate_story_recall: 208 },
       scorer_contract_mismatch: { word_order: 30, target_count: 30, opposites: 18 },
       active_activity_no_content: { breath_garden: 1 },
     });
-    expect(committed.total).toBe(819);
+    expect(committed.total).toBe(495);
+
+    // The retired finding must be gone, not zeroed.
+    expect(committed.findings).not.toHaveProperty("superseded_with_replacement");
+    // And `missing_editorial_source` stays absent for the same reason (0131).
+    expect(committed.findings).not.toHaveProperty("missing_editorial_source");
+
+    // The stated total is the sum of the parts, so a hand-edited count shows up.
+    const summed = Object.values(committed.findings as Record<string, Record<string, number>>)
+      .flatMap((byActivity) => Object.values(byActivity))
+      .reduce((a, b) => a + b, 0);
+    expect(summed).toBe(committed.total);
   });
 });

@@ -23,12 +23,24 @@ const session = (o: Partial<SessionFact> = {}): SessionFact => ({
 });
 
 describe("agreed voice categories", () => {
-  it("maps nine activities into Memory, Focus, Logic, Growth", () => {
+  it("maps eleven activities into Memory, Focus, Logic, Growth", () => {
+    // Eleven since migration 0133 registered `instruction_follow` and
+    // `odd_one_out`. They are registered INACTIVE with no content pointers, so
+    // nothing renders them yet — they are listed because `activityLabel()`
+    // falls back to the raw key and `categoryOf()` returns null for anything
+    // absent here, which would surface as "odd_one_out" on a member-facing
+    // surface the moment they are referenced.
+    //
+    // The category keys stay internal: `logic` displays as "Thinking" and
+    // `growth` as "Curiosity & Wellbeing" via CATEGORY_LABEL.
     const by = (c: string) => VOICE_ACTIVITIES.filter((a) => a.category === c).map((a) => a.label);
     expect(by("memory")).toEqual(["Reverse Digits", "Immediate Story Recall", "Word Position"]);
-    expect(by("focus")).toEqual(["Target Counting"]);
-    expect(by("logic")).toEqual(["Spoken Riddles", "Number Sequences", "Remaining-Item Arithmetic", "Opposites"]);
+    expect(by("focus")).toEqual(["Target Counting", "Instruction Following"]);
+    expect(by("logic")).toEqual([
+      "Spoken Riddles", "Number Sequences", "Remaining-Item Arithmetic", "Opposites", "Odd One Out",
+    ]);
     expect(by("growth")).toEqual(["Curious Minds"]);
+    expect(VOICE_ACTIVITIES).toHaveLength(11);
   });
 });
 
