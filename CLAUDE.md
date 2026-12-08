@@ -206,12 +206,18 @@ The code's copy of the member-facing mapping is
 `CATEGORY_LABEL`, `categoryOf()`. Keep it in step with `bc_activities.category`;
 all 18 registered rows carry the right value.
 
-**Pending, one line, not yet applied:** Karim's final mapping (7 Dec 2026)
-renames two member-facing labels — `logic` displays as **Thinking** and
-`growth` as **Curiosity & Wellbeing**. Internal keys stay `memory` `focus`
-`logic` `growth`. `CATEGORY_LABEL` still reads "Logic" and "Growth". It is a
-label-only change in that one object; it was left out of the 0130 phase because
-that phase was scoped read-only.
+**The internal keys and the member-facing labels differ, and that is
+deliberate.** Karim's final mapping (7 Dec 2026) is applied: `CATEGORY_LABEL`
+renders `logic` as **Thinking** and `growth` as **Curiosity & Wellbeing**. The
+keys themselves stay `memory` `focus` `logic` `growth` — they are what
+`bc_activities.category` stores and what the dashboard filters pass around, so
+renaming them would be a data migration for a wording change.
+
+Which means: don't "fix" an apparent mismatch between a `logic` key and a
+"Thinking" label. `CATEGORY_LABEL` is the only place that mapping lives, and
+`server/lib/brainCoach/dashboard/family.test.ts` pins it — that assertion is
+one of the 232 server tests CI does not run, so change it locally with the
+server project enabled or nothing will tell you it broke.
 
 ### 18 catalogued activities, 18 registered — but two still have no content path
 

@@ -55,8 +55,18 @@ export const TOUCH_ACTIVITIES: readonly VoiceActivityDef[] = [
 /** Every engine activity, either mode. Category lookups and labels read this. */
 export const ALL_ACTIVITIES: readonly VoiceActivityDef[] = [...VOICE_ACTIVITIES, ...TOUCH_ACTIVITIES];
 
+/**
+ * Member-facing names. Karim's final mapping, 7 Dec 2026.
+ *
+ * The keys are internal and deliberately unchanged — `logic` and `growth` are
+ * what `bc_activities.category` stores and what the dashboard filters pass
+ * around. Only what a member reads changes: "Thinking" rather than "Logic",
+ * and "Curiosity & Wellbeing" rather than "Growth".
+ *
+ * Display only. Nothing routes on these — `area` does that (see CLAUDE.md).
+ */
 export const CATEGORY_LABEL: Record<VoiceCategory, string> = {
-  memory: "Memory", focus: "Focus", logic: "Logic", growth: "Growth",
+  memory: "Memory", focus: "Focus", logic: "Thinking", growth: "Curiosity & Wellbeing",
 };
 
 const BY_KEY = new Map(ALL_ACTIVITIES.map((a) => [a.key, a]));
