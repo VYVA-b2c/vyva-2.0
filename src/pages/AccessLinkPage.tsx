@@ -1,51 +1,61 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { setToken } from "@/lib/auth";
-import { queryClient } from "@/lib/queryClient";
 
 export default function AccessLinkPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const { refreshCurrentUser } = useAuth();
   const [message, setMessage] = useState("Estamos preparando su acceso seguro a VYVA...");
+  const consumePromiseRef = useRef<Promise<string> | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
 
-    async function consumeLink() {
+    async function consumeLink(): Promise<string> {
       if (!token) {
-        setMessage("Este enlace no es válido.");
-        return;
+        throw new Error("Este enlace no es válido.");
       }
 
-      try {
-        const res = await fetch("/api/auth/access-link/consume", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error ?? "No se ha podido abrir este enlace.");
-        }
-
-        setToken(data.token);
-        await queryClient.invalidateQueries();
-        if (!cancelled) {
-          navigate(data.destination || "/onboarding", { replace: true });
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setMessage(err instanceof Error ? err.message : "No se ha podido abrir este enlace.");
-        }
+      const res = await fetch("/api/auth/access-link/consume", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error ?? "No se ha podido abrir este enlace.");
       }
+      if (typeof data.token !== "string" || !data.token) {
+        throw new Error("No se ha podido abrir este enlace.");
+      }
+
+      setToken(data.token);
+      await refreshCurrentUser();
+      return typeof data.destination === "string" && data.destination.startsWith("/")
+        ? data.destination
+        : "/onboarding";
     }
 
-    consumeLink();
+    // React StrictMode replays effects in development. Reuse the same request
+    // so a one-use access link is never consumed twice by the page itself.
+    consumePromiseRef.current ??= consumeLink();
+    consumePromiseRef.current
+      .then((destination) => {
+        if (active) navigate(destination, { replace: true });
+      })
+      .catch((err) => {
+        if (active) {
+          setMessage(err instanceof Error ? err.message : "No se ha podido abrir este enlace.");
+        }
+      });
+
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [navigate, token]);
+  }, [navigate, refreshCurrentUser, token]);
 
   return (
     <main className="min-h-screen bg-[#f7f2eb] flex items-center justify-center px-6">
