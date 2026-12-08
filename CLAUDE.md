@@ -121,8 +121,8 @@ argument, which resolves to the root `tsconfig.json` — a solution file with
 `shared/` had no config of their own either.
 
 It now runs `tsconfig.app.json` and `tsconfig.server.json` through a per-file
-ratchet against `typecheck-baseline.json`: **2,108 pre-existing errors across
-300 files**, half of them in `server/lib/socialGameRounds.ts` (629) and
+ratchet against `typecheck-baseline.json`: **2,097 pre-existing errors across
+297 files** (measured 8 Dec 2026, after #1362; it was 2,108 across 300), half of them in `server/lib/socialGameRounds.ts` (629) and
 `shared/schema.ts` (434). A file may not gain errors, and a file with none must
 stay at none. Takes about 90 seconds.
 
@@ -131,6 +131,14 @@ stay at none. Takes about 90 seconds.
 - `npm run typecheck -- --update` — rewrite the baseline. Only to record a
   genuine reduction. Updating it to get a red build green defeats the check;
   the baseline is debt that predates the ratchet, not debt added after it.
+
+**Read its exit code, not a pipeline's.** `npm run typecheck | grep … | head`
+reports the exit status of the *last* command in the pipe, so a filter that
+matches nothing looks identical to a pass. Cost real confusion on 8 Dec 2026:
+a wrapper's `exit 0` was read as the ratchet's. Run it bare, or capture
+`${PIPESTATUS[0]}`. On success it says so explicitly — `typecheck: no new type
+errors. N pre-existing across M files` — so if that line is absent, the check
+did not pass, whatever the shell reports.
 
 ---
 
