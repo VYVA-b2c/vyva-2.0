@@ -290,8 +290,7 @@ time — but none was served in those abandoned sessions.
 
 Do not read 19/5 as a completion rate or 74% as dropout. It was misread that
 way once already, as a product signal with a drift cause, and both halves were
-wrong. These are test artifacts to inspect, and the real microphone test with
-the synthetic member is still outstanding.
+wrong. These are test artifacts to inspect, not product statistics.
 
 **`bc_activities.scoring_type` is metadata, not a scorer selector.** The
 runtime contract is the editorial row's `scorer_key` and `scorer_version`.
