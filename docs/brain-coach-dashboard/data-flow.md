@@ -120,3 +120,29 @@ Development proof: run `npx tsx scripts/bc-smoke-voice-dashboard.ts` with NODE_E
 The workflow opts into Supabase transaction-pool mode so preview deployments
 cannot consume all session-mode client slots while the proof is running; this
 setting is scoped to the Development proof and does not alter production.
+
+
+## Development Studio connector
+
+The controlled voice pilot uses VYVA's own Studio Realtime agent. It does not
+use a provider-console agent or provider-defined session tools. The B2C preview
+is the only caller: `POST /api/brain-coach/voice-offer` forwards an SDP offer to
+the branch-scoped Preview value of `VYVA_STUDIO_PRODUCT_COACH_URL`, authenticated
+with `VYVA_STUDIO_B2C_TOKEN`. The Studio endpoint contract is
+`POST /api/vyva-product-coach` with `intent: "voice"`, the SDP offer, and the
+resolved immutable Brain Coach `program_key`; it returns an SDP answer. The
+obsolete `/api/agent-studio/realtime` path is not a valid connector target.
+
+The endpoint and token must remain Preview-scoped and the server also rejects
+Studio forwarding outside a Vercel Preview environment. Do not copy these
+values to Production or B2B. If the Studio endpoint is itself a protected
+preview, the configured URL may include its temporary `_vercel_share` value;
+the B2C server exchanges that value for the preview cookie and removes it from
+the upstream POST.
+
+Studio supplies speech transport only. The B2C server resolves the member's
+active versioned assignment, serves only its explicitly pinned Voice content,
+and performs all scoring. The browser sends raw structured answers through the
+existing session API and never sends audio, transcripts, points, answer keys,
+or fabricated scores. Live verification is restricted to the synthetic pilot
+member in the Development Supabase project `atrcywgzhbylcwxzgskt`.
