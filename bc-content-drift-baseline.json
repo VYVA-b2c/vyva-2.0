@@ -1,16 +1,13 @@
 {
   "recorded": "2026-12-08",
-  "total": 819,
-  "note": "Drift that already existed when the ratchet was added. Debt that predates the check, not debt added after it. Lower it to record a genuine reduction; raising it to turn a red run green defeats the check. Read with migration 0130: the 370 alignment_gap rows are the same story recall pointers counted in superseded_with_replacement (162, safe to retire) and superseded_no_replacement (208, retiring them removes content that exists nowhere else), so 819 is a sum of findings, not of distinct rows.",
+  "total": 495,
+  "note": "Lowered from 819 by migration 0132, which retired the 162 superseded pointers that had levelled replacements. That is a genuine reduction, not a weakened check: superseded_with_replacement is removed entirely rather than zeroed, so any reappearance is a regression, and alignment_gap fell by the same 162 because those rows were counted in both. Everything still listed is debt that predates the ratchet. Lower it to record a further genuine reduction; raising it to turn a red run green defeats the check. See docs/audits/bc-retire-superseded-pointers-2026-12-08.md.",
   "findings": {
-    "superseded_with_replacement": {
-      "immediate_story_recall": 162
-    },
     "superseded_no_replacement": {
       "immediate_story_recall": 208
     },
     "alignment_gap": {
-      "immediate_story_recall": 370
+      "immediate_story_recall": 208
     },
     "scorer_contract_mismatch": {
       "word_order": 30,
