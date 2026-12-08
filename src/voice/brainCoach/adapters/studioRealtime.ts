@@ -6,6 +6,7 @@ type RealtimeEvent = {
   name?: string;
   call_id?: string;
   arguments?: string;
+  transcript?: string;
   error?: { message?: string };
 };
 
@@ -159,6 +160,10 @@ export class StudioBrainCoachVoiceRunner {
     try { event = JSON.parse(message.data) as RealtimeEvent; } catch { return; }
     if (event.type === "response.function_call_arguments.done") {
       this.queueTool(event);
+      return;
+    }
+    if (event.type === "conversation.item.input_audio_transcription.completed" && typeof event.transcript === "string") {
+      this.controller.noteParticipantTurn(event.transcript);
       return;
     }
     if (event.type === "output_audio_buffer.stopped" && this.closeAfterResponse) {

@@ -43,6 +43,8 @@ export class StudioBrainCoachToolController {
   private step: BrainCoachVoiceStep | null = null;
   private state: ToolResult["state"] = "not_started";
   private pendingAbandonReason: "stop" | "restart" | null = null;
+  private explicitOptInObserved = false;
+  private restartAuthorized = false;
 
   constructor(
     readonly programKey: string,
@@ -63,11 +65,27 @@ export class StudioBrainCoachToolController {
   async invoke(name: string, value: unknown): Promise<ToolResult> {
     const args = object(value) ? value : {};
     if (name === "start_brain_coach_session") {
-      if (!onlyKeys(args, ["program_key"]) || args.program_key !== this.programKey) {
-        return { ok:false, error:"Use the authorised programme key returned by Viva." };
+      if (!onlyKeys(args, ["program_key", "confirmed_opt_in"])
+        || args.program_key !== this.programKey
+        || args.confirmed_opt_in !== true) {
+        return { ok:false, error:"Use the authorised programme key and explicit opt-in flag." };
+      }
+      if ((this.state === "not_started" || this.state === "completed") && !this.explicitOptInObserved) {
+        return {
+          ...this.current(),
+          ok:false,
+          confirmation_required:true,
+          confirmation_prompt:"Welcome to VIVA Brain Coach. Would you like to start?",
+          error:"Wait for the participant to opt in before starting the practice.",
+        };
+      }
+      if (this.state === "abandoned" && !this.restartAuthorized) {
+        return { ...this.current(), ok:false, error:"A fresh practice was not confirmed." };
       }
       const result = await this.session.start(this.programKey);
       this.pendingAbandonReason = null;
+      this.explicitOptInObserved = false;
+      this.restartAuthorized = false;
       this.step = result.step;
       this.state = result.done ? "completed" : "in_progress";
       return this.current();
@@ -138,6 +156,7 @@ export class StudioBrainCoachToolController {
       }
       await this.session.abandon();
       this.pendingAbandonReason = null;
+      this.restartAuthorized = reason === "restart";
       this.step = null;
       this.state = "abandoned";
       return { ...this.current(), restart_requested:reason === "restart" };
@@ -171,10 +190,19 @@ export class StudioBrainCoachToolController {
     return this.session.stage(type);
   }
 
+  noteParticipantTurn(transcript: string) {
+    const normalized = transcript.toLowerCase().replace(/[^a-z0-9' ]+/g," ").replace(/\s+/g," ").trim();
+    if (/^(yes|yes please|start|start please|let's start|lets start|ready|i am ready|i'm ready|okay|ok|go ahead|begin)$/.test(normalized)) {
+      this.explicitOptInObserved = true;
+    }
+  }
+
   async stop(keepalive = false) {
     await this.session.abandon(keepalive);
     if (this.state !== "completed") this.state = "abandoned";
     this.step = null;
     this.pendingAbandonReason = null;
+    this.explicitOptInObserved = false;
+    this.restartAuthorized = false;
   }
 }

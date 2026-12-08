@@ -31,12 +31,22 @@ class FakeSession {
   async abandon(){this.abandoned+=1;}
 }
 
+const start = async (tools: StudioBrainCoachToolController) => {
+  tools.noteParticipantTurn("yes");
+  return tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true});
+};
+
 describe("VYVA Studio Brain Coach client tools",()=>{
   it("starts only the authorised programme and returns the exact server step",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    expect(await tools.invoke("start_brain_coach_session",{program_key:"other"})).toMatchObject({ok:false});
-    const result=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    expect(await tools.invoke("start_brain_coach_session",{program_key:"other",confirmed_opt_in:true})).toMatchObject({ok:false});
+    expect(await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true})).toMatchObject({ok:false,confirmation_required:true});
+    tools.noteParticipantTurn("Monday");
+    expect(await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true})).toMatchObject({ok:false,confirmation_required:true});
+    tools.noteParticipantTurn("light background noise");
+    expect(await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true})).toMatchObject({ok:false,confirmation_required:true});
+    const result=await start(tools);
     expect(session.starts).toEqual(["pilot-program"]);
     expect(result).toMatchObject({ok:true,state:"in_progress",step:first});
   });
@@ -44,7 +54,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
   it("submits one raw answer shape without transcript, audio or points",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     expect(await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869",transcript:"nine six eight"})).toMatchObject({ok:false});
     expect(await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869",answers:{who:"Elsie"}})).toMatchObject({ok:false});
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
@@ -59,7 +69,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
   it("maps a single story response to the exact returned question id",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
     expect(session.submissions[1]).toEqual({index:1,params:{answers:{who:"Elsie"}}});
@@ -70,11 +80,11 @@ describe("VYVA Studio Brain Coach client tools",()=>{
   it("starts another backend session after a completed practice",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
 
-    const restarted=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    const restarted=await start(tools);
 
     expect(session.starts).toEqual(["pilot-program","pilot-program"]);
     expect(restarted).toMatchObject({ok:true,state:"in_progress",done:false,step:first});
@@ -83,7 +93,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
   it("ends a completed conversation without abandoning the recorded practice",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
 
@@ -96,7 +106,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
   it("reports failed transcription and requires confirmation before abandoning",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     const failure=await tools.invoke("report_brain_coach_transcription_failed",{});
     expect(session.stages).toEqual(["transcription_failed"]);
     expect(failure.guidance).toContain("Never guess");
@@ -110,11 +120,11 @@ describe("VYVA Studio Brain Coach client tools",()=>{
   it("starts a fresh practice after abandoning an accidentally advanced session",async()=>{
     const session=new FakeSession();
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     expect(await tools.invoke("abandon_brain_coach_session",{reason:"restart",confirmed:false})).toMatchObject({confirmation_required:true,state:"in_progress"});
     expect(await tools.invoke("abandon_brain_coach_session",{reason:"restart",confirmed:true})).toMatchObject({abandoned:true,state:"abandoned",restart_requested:true});
 
-    const restarted=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    const restarted=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true});
 
     expect(session.abandoned).toBe(1);
     expect(session.starts).toEqual(["pilot-program","pilot-program"]);
@@ -133,7 +143,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     const session=new FakeSession();
     session.submit=async()=>({done:false,step:second,feedback:"unavailable" as const});
     const tools=new StudioBrainCoachToolController("pilot-program",session as never);
-    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await start(tools);
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     expect(result.spoken_feedback).toBe("I couldn't score that one reliably.");
   });

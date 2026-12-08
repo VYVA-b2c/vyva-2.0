@@ -130,6 +130,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
     const onConnected = vi.fn();
     const controller = {
       invoke: vi.fn(),
+      noteParticipantTurn: vi.fn(),
       stage: vi.fn(async () => undefined),
       stop: vi.fn(async () => undefined),
     };
@@ -153,6 +154,12 @@ describe("StudioBrainCoachVoiceRunner", () => {
     });
     expect(opening?.response?.instructions).not.toMatch(/\bVYVA\b/);
     expect(opening?.response?.instructions).not.toMatch(/pronounce|model-facing|spoken brand|speak exactly/i);
+
+    latestPeer!.channel.receive({
+      type:"conversation.item.input_audio_transcription.completed",
+      transcript:"yes",
+    });
+    expect(controller.noteParticipantTurn).toHaveBeenCalledWith("yes");
 
     await runner.stop();
     await running;
@@ -237,10 +244,10 @@ describe("StudioBrainCoachVoiceRunner", () => {
       type:"response.function_call_arguments.done",
       name:"start_brain_coach_session",
       call_id:"restart-1",
-      arguments:JSON.stringify({ program_key:"pilot" }),
+      arguments:JSON.stringify({ program_key:"pilot", confirmed_opt_in:true }),
     });
     await vi.advanceTimersByTimeAsync(0);
-    expect(controller.invoke).toHaveBeenLastCalledWith("start_brain_coach_session", { program_key:"pilot" });
+    expect(controller.invoke).toHaveBeenLastCalledWith("start_brain_coach_session", { program_key:"pilot", confirmed_opt_in:true });
 
     await runner.stop();
     await running;
@@ -319,10 +326,10 @@ describe("StudioBrainCoachVoiceRunner", () => {
       type:"response.function_call_arguments.done",
       name:"start_brain_coach_session",
       call_id:"restart-after-abandon-1",
-      arguments:JSON.stringify({ program_key:"pilot" }),
+      arguments:JSON.stringify({ program_key:"pilot", confirmed_opt_in:true }),
     });
     await vi.advanceTimersByTimeAsync(0);
-    expect(controller.invoke).toHaveBeenLastCalledWith("start_brain_coach_session", { program_key:"pilot" });
+    expect(controller.invoke).toHaveBeenLastCalledWith("start_brain_coach_session", { program_key:"pilot", confirmed_opt_in:true });
 
     await runner.stop();
     await running;
