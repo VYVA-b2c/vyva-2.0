@@ -36,6 +36,9 @@ import {
   COGNITIVE_ASSESSMENT_LANGUAGES,
   type CognitiveAssessmentAbandonSessionResponse,
   type CognitiveAssessmentCompleteSessionResponse,
+  type CognitiveAssessmentDigitSpanAnswerResponse,
+  type CognitiveAssessmentDigitSpanCurrentResponse,
+  type CognitiveAssessmentDigitSpanSummary,
   type CognitiveAssessmentLanguage,
   type CognitiveAssessmentLoadSessionResponse,
   type CognitiveAssessmentRunnerSession,
@@ -45,9 +48,16 @@ import {
 } from "../../shared/cognitiveAssessmentRunner.js";
 import {
   buildScoredResponseData,
+  COGNITIVE_SCORING_VERSION,
   scoreCognitiveTask,
   type CognitiveScoringContext,
 } from "../../shared/cognitiveAssessmentScoring.js";
+import {
+  digitSpanMaximums,
+  inspectDigitSpanProgress,
+  scoreDigitSpanAnswer,
+  type StoredDigitSpanTrial,
+} from "../lib/cognitiveAssessmentDigitSpan.js";
 
 type SessionRow = {
   id: string;
@@ -145,6 +155,10 @@ const saveResponseSchema = z.object({
 });
 const abandonSessionSchema = z.object({
   taskDefinitionId: z.string().min(1).nullable().optional(),
+});
+const digitSpanAnswerSchema = z.object({
+  trialId: z.string().uuid(),
+  answer: z.string().max(64),
 });
 
 const TASK_LABELS: Record<string, string> = {
@@ -700,6 +714,97 @@ async function loadServedContent(sessionId: string): Promise<Map<string, ServedC
     where session_id = $1::uuid
   `, [sessionId]);
   return new Map(rows.map((row) => [row.task_definition_id, row]));
+}
+
+type DigitSpanPinRow = {
+  id: string;
+  content: unknown;
+};
+
+async function loadDigitSpanPin(database: Queryable, sessionId: string): Promise<DigitSpanPinRow | null> {
+  const { rows } = await database.query<DigitSpanPinRow>(`
+    select id::text, content
+    from public.cc_session_served_content
+    where session_id = $1::uuid
+      and task_definition_id = 'digit_span'
+    limit 1
+  `, [sessionId]);
+  return rows[0] ?? null;
+}
+
+async function loadDigitSpanTrials(database: Queryable, sessionId: string): Promise<StoredDigitSpanTrial[]> {
+  const { rows } = await database.query<StoredDigitSpanTrial>(`
+    select
+      id::text,
+      direction,
+      length,
+      attempt,
+      ordinal,
+      sequence_index,
+      correct
+    from public.cc_session_digit_trials
+    where session_id = $1::uuid
+    order by ordinal asc
+  `, [sessionId]);
+  return rows;
+}
+
+function digitSpanSummary(
+  summary: ReturnType<typeof inspectDigitSpanProgress>["summary"],
+): CognitiveAssessmentDigitSpanSummary {
+  return {
+    longestSpanForward: summary.longestSpanForward,
+    longestSpanBackward: summary.longestSpanBackward,
+    answeredTrials: summary.answeredTrials,
+  };
+}
+
+async function lockOpenDigitSpanSession(
+  database: Queryable,
+  userId: string,
+  sessionId: string,
+): Promise<SessionRow | null> {
+  const { rows } = await database.query<SessionRow>(`
+    select
+      id::text,
+      started_at,
+      completed_at,
+      input_mode,
+      language
+    from public.cc_sessions
+    where id = $1::uuid
+      and user_id = $2
+    for update
+  `, [sessionId, userId]);
+  return rows[0] ?? null;
+}
+
+async function digitSpanSavedResponse(
+  database: Queryable,
+  sessionId: string,
+  scoringConfig: Record<string, unknown>,
+) {
+  const pin = await loadDigitSpanPin(database, sessionId);
+  if (!pin) return null;
+  const content = objectData(pin.content);
+  const progress = inspectDigitSpanProgress(content, await loadDigitSpanTrials(database, sessionId));
+  if (!progress.complete) return null;
+  const contentMaximums = digitSpanMaximums(content);
+  const forwardMax = numberValue(scoringConfig, ["forward_max_length"])
+    ?? contentMaximums.forward;
+  const backwardMax = numberValue(scoringConfig, ["backward_max_length"])
+    ?? contentMaximums.backward;
+  return {
+    score: progress.summary.longestSpanForward + progress.summary.longestSpanBackward,
+    max_score: forwardMax + backwardMax,
+    scoring_method: "digit_span_stepwise_v2",
+    scoring_version: COGNITIVE_SCORING_VERSION,
+    needs_review: false,
+    scoring_flags: [],
+    longest_span_forward: progress.summary.longestSpanForward,
+    longest_span_backward: progress.summary.longestSpanBackward,
+    answered_trial_count: progress.summary.answeredTrials,
+  };
 }
 
 /**
@@ -1497,6 +1602,207 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Issues (or replays) exactly one digit-span trial.
+ *
+ * POST is intentional: the first call creates the authoritative trial row.
+ * Locking the session makes progression and issuance one transaction; the
+ * unique constraints in migration 0135 are the fail-closed backstop.
+ */
+router.post("/sessions/:sessionId/digit-span/current", async (req: Request, res: Response) => {
+  const userId = requireMemberId(req, res);
+  if (!userId) return;
+
+  const sessionId = routeParam(req.params.sessionId);
+  if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const session = await lockOpenDigitSpanSession(client, userId, sessionId);
+    if (!session) {
+      await client.query("rollback");
+      return res.status(404).json({ error: "Assessment session not found." });
+    }
+    if (session.completed_at) {
+      await client.query("rollback");
+      return res.status(409).json({ error: "This assessment has already been completed." });
+    }
+
+    await client.query(`
+      update public.cc_sessions
+      set abandoned = false,
+          abandon_task_id = null
+      where id = $1::uuid
+        and abandoned = true
+    `, [sessionId]);
+
+    const pin = await loadDigitSpanPin(client, sessionId);
+    if (!pin) {
+      await client.query("rollback");
+      return res.status(409).json({ error: "Digit span content was not pinned for this session." });
+    }
+
+    let rows = await loadDigitSpanTrials(client, sessionId);
+    let progress = inspectDigitSpanProgress(objectData(pin.content), rows);
+    if (!progress.outstanding && progress.next) {
+      const next = progress.next;
+      await client.query(`
+        insert into public.cc_session_digit_trials
+          (user_id, session_id, served_content_id, task_definition_id,
+           direction, length, attempt, ordinal, sequence_index)
+        values
+          ($1, $2::uuid, $3::uuid, 'digit_span', $4, $5, $6, $7, $8)
+        on conflict do nothing
+      `, [
+        userId,
+        sessionId,
+        pin.id,
+        next.direction,
+        next.length,
+        next.attempt,
+        rows.length,
+        next.sequenceIndex,
+      ]);
+      // Re-read is required even with the session lock: the unique constraints
+      // decide the winner if two transactions were already queued.
+      rows = await loadDigitSpanTrials(client, sessionId);
+      progress = inspectDigitSpanProgress(objectData(pin.content), rows);
+    }
+    if (!progress.complete && !progress.outstanding) {
+      throw new Error("digit_span issuance did not settle on an outstanding trial");
+    }
+
+    await client.query("commit");
+    const current = progress.outstanding;
+    const response: CognitiveAssessmentDigitSpanCurrentResponse = {
+      complete: progress.complete,
+      trial: current ? {
+        id: current.id,
+        direction: current.trial.direction,
+        length: current.trial.length,
+        sequence: current.trial.sequence,
+      } : null,
+      summary: digitSpanSummary(progress.summary),
+    };
+    return res.json(response);
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    const handled = schemaMissingResponse(error, res);
+    if (handled) return handled;
+    console.error("[cognitive-assessment] Digit span issuance failed:", error);
+    return res.status(500).json({ error: "The next digit span trial could not be loaded." });
+  } finally {
+    client.release();
+  }
+});
+
+/** Scores one issued trial and consumes it exactly once. The raw answer is never stored. */
+router.post("/sessions/:sessionId/digit-span/answer", async (req: Request, res: Response) => {
+  const userId = requireMemberId(req, res);
+  if (!userId) return;
+
+  const sessionId = routeParam(req.params.sessionId);
+  if (!sessionId || !isUuid(sessionId)) return res.status(400).json({ error: "Invalid assessment session." });
+  const parsed = digitSpanAnswerSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid digit span answer.", details: parsed.error.flatten() });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const session = await lockOpenDigitSpanSession(client, userId, sessionId);
+    if (!session) {
+      await client.query("rollback");
+      return res.status(404).json({ error: "Assessment session not found." });
+    }
+    if (session.completed_at) {
+      await client.query("rollback");
+      return res.status(409).json({ error: "This assessment has already been completed." });
+    }
+
+    await client.query(`
+      update public.cc_sessions
+      set abandoned = false,
+          abandon_task_id = null
+      where id = $1::uuid
+        and abandoned = true
+    `, [sessionId]);
+
+    const pin = await loadDigitSpanPin(client, sessionId);
+    if (!pin) {
+      await client.query("rollback");
+      return res.status(409).json({ error: "Digit span content was not pinned for this session." });
+    }
+
+    let rows = await loadDigitSpanTrials(client, sessionId);
+    let progress = inspectDigitSpanProgress(objectData(pin.content), rows);
+    const requested = rows.find((row) => row.id === parsed.data.trialId);
+    if (!requested) {
+      await client.query("rollback");
+      return res.status(404).json({ error: "Digit span trial not found." });
+    }
+
+    if (requested.correct !== null) {
+      await client.query("commit");
+      const response: CognitiveAssessmentDigitSpanAnswerResponse = {
+        accepted: false,
+        alreadyAnswered: true,
+        correct: requested.correct,
+        complete: progress.complete,
+        summary: digitSpanSummary(progress.summary),
+      };
+      return res.json(response);
+    }
+
+    if (!progress.outstanding || progress.outstanding.id !== requested.id) {
+      await client.query("rollback");
+      return res.status(409).json({ error: "This is not the current digit span trial." });
+    }
+
+    const correct = scoreDigitSpanAnswer(progress.outstanding.trial, parsed.data.answer);
+    const consumed = await client.query<{ correct: boolean }>(`
+      update public.cc_session_digit_trials
+      set answered_at = now(),
+          correct = $4
+      where id = $1::uuid
+        and session_id = $2::uuid
+        and user_id = $3
+        and answered_at is null
+      returning correct
+    `, [requested.id, sessionId, userId, correct]);
+
+    // The session lock normally makes this one row. The predicate and re-read
+    // make a repeated or racing request idempotent even if that assumption is
+    // changed later.
+    rows = await loadDigitSpanTrials(client, sessionId);
+    progress = inspectDigitSpanProgress(objectData(pin.content), rows);
+    const settled = rows.find((row) => row.id === requested.id);
+    if (!settled || settled.correct === null) {
+      throw new Error("digit_span answer was not consumed");
+    }
+
+    await client.query("commit");
+    const response: CognitiveAssessmentDigitSpanAnswerResponse = {
+      accepted: Boolean(consumed.rows[0]),
+      alreadyAnswered: !consumed.rows[0],
+      correct: settled.correct,
+      complete: progress.complete,
+      summary: digitSpanSummary(progress.summary),
+    };
+    return res.json(response);
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    const handled = schemaMissingResponse(error, res);
+    if (handled) return handled;
+    console.error("[cognitive-assessment] Digit span answer failed:", error);
+    return res.status(500).json({ error: "The digit span answer could not be saved." });
+  } finally {
+    client.release();
+  }
+});
+
 router.post("/sessions/:sessionId/responses", async (req: Request, res: Response) => {
   const userId = requireMemberId(req, res);
   if (!userId) return;
@@ -1550,8 +1856,8 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
         and abandoned = true
     `, [sessionId]);
 
-    const taskResult = await client.query<{ id: string }>(`
-      select id
+    const taskResult = await client.query<{ id: string; scoring_config: unknown }>(`
+      select id, scoring_config
       from public.cc_task_definitions
       where id = $1
         and is_active = true
@@ -1617,10 +1923,16 @@ router.post("/sessions/:sessionId/responses", async (req: Request, res: Response
       }
     }
 
-    const scoredResponseData = await scoreSavedResponse(userId, session, taskDefinitionId, responseData, {
-      itemBankId,
-      rotationFormId,
-    });
+    const scoredResponseData = taskDefinitionId === "digit_span"
+      ? await digitSpanSavedResponse(client, sessionId, objectData(taskResult.rows[0].scoring_config))
+      : await scoreSavedResponse(userId, session, taskDefinitionId, responseData, {
+        itemBankId,
+        rotationFormId,
+      });
+    if (!scoredResponseData) {
+      await client.query("rollback");
+      return res.status(409).json({ error: "Complete the server-guided digit span trials before saving this step." });
+    }
 
     await client.query(`
       delete from public.cc_task_responses
