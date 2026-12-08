@@ -147,12 +147,12 @@ describe("StudioBrainCoachVoiceRunner", () => {
     const opening = latestPeer!.channel.sent.map((value) => JSON.parse(value) as {
       response?:{instructions?:string;tool_choice?:string};
     }).find((event) => event.response?.instructions);
-    expect(opening?.response?.tool_choice).toBe("none");
-    expect(opening?.response?.instructions).toMatch(/# Spoken Brand/);
-    expect(opening?.response?.instructions).toMatch(/write and say the brand as Viva/);
-    expect(opening?.response?.instructions).toMatch(/Pronounce Viva as VEE-vah/);
-    expect(opening?.response?.instructions).toMatch(/Speak exactly.*“Welcome to Viva Brain Coach\. Would you like to start\?”/);
+    expect(opening?.response).toEqual({
+      instructions:"Welcome to Viva Brain Coach. Would you like to start?",
+      tool_choice:"none",
+    });
     expect(opening?.response?.instructions).not.toMatch(/\bVYVA\b/);
+    expect(opening?.response?.instructions).not.toMatch(/pronounce|model-facing|spoken brand|speak exactly/i);
 
     await runner.stop();
     await running;
@@ -225,8 +225,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
       response?:{instructions?:string;tool_choice?:string};
     });
     const followUp = sent.find((event) => event.response?.instructions?.includes("another practice now"));
-    expect(followUp?.response?.instructions).toMatch(/# Spoken Brand/);
-    expect(followUp?.response?.instructions).toMatch(/Speak exactly.*“That's right\. This Brain Coach practice is complete\. Would you like to do another practice now\?”/);
+    expect(followUp?.response?.instructions).toBe("That's right. This Brain Coach practice is complete. Would you like to do another practice now?");
     expect(followUp?.response?.instructions).not.toMatch(/tell|ask|tool|session|program_key/i);
     expect(followUp?.response?.tool_choice).toBe("none");
 

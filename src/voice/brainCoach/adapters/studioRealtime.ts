@@ -39,18 +39,9 @@ const stepText = (output: Record<string, unknown>): string | null => {
   return [prompt, question].filter(Boolean).join(" ") || null;
 };
 
-const BRAND_PRONUNCIATION = [
-  "# Spoken Brand",
-  "In every model-facing instruction and spoken response, write and say the brand as Viva.",
-  "Pronounce Viva as VEE-vah, one word with two syllables and stress on VEE.",
-].join(" ");
-
 const scriptedResponse = (spokenText: string) => ({
   type:"response.create",
-  response:{
-    instructions:`${BRAND_PRONUNCIATION} Speak exactly this member-facing text and do not rewrite it: “${spokenText}”`,
-    tool_choice:"none",
-  },
+  response:{ instructions:spokenText, tool_choice:"none" },
 });
 
 const waitForIceGathering = async (peer: RTCPeerConnection, timeoutMs = 5_000): Promise<void> => {
