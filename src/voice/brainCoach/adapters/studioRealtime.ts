@@ -82,10 +82,25 @@ export class StudioBrainCoachVoiceRunner {
         type:"conversation.item.create",
         item:{ type:"function_call_output", call_id:event.call_id, output:JSON.stringify(output) },
       });
-      if (output.done === true || output.abandoned === true || event.name === "end_conversation") {
+      if (output.abandoned === true || output.ended === true) {
         this.closeAfterResponse = true;
       }
-      this.send({ type:"response.create" });
+      if (output.done === true && output.ended !== true) {
+        this.send({
+          type:"response.create",
+          response:{
+            instructions:[
+              "Tell the participant their Brain Coach practice is complete.",
+              "Ask whether they want to do another practice now.",
+              `If they say yes, call start_brain_coach_session with program_key ${this.programKey} and continue with only the returned questions.`,
+              "If they say no, say a brief goodbye and call end_conversation with no arguments.",
+              "Do not end the conversation while waiting for their answer.",
+            ].join(" "),
+          },
+        });
+      } else {
+        this.send({ type:"response.create" });
+      }
     }).catch((error) => { void this.finish(true, false, error instanceof Error ? error : new Error("brain_coach_tool_failed")); });
   }
 

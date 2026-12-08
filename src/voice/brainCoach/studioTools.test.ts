@@ -23,7 +23,10 @@ class FakeSession {
   stages:string[]=[];
   abandoned=0;
   async start(program:string){this.starts.push(program);return {done:false,step:first};}
-  async submit(index:number,params:Record<string,unknown>){this.submissions.push({index,params});return {done:false,step:second};}
+  async submit(index:number,params:Record<string,unknown>){
+    this.submissions.push({index,params});
+    return index === 1 ? {done:true,step:null} : {done:false,step:second};
+  }
   async stage(type:string){this.stages.push(type);}
   async abandon(){this.abandoned+=1;}
 }
@@ -57,7 +60,33 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
     expect(session.submissions[1]).toEqual({index:1,params:{answers:{who:"Elsie"}}});
-    expect(result).toMatchObject({ok:true,state:"in_progress"});
+    expect(result).toMatchObject({ok:true,state:"completed",done:true});
+  });
+
+  it("starts another backend session after a completed practice",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
+    await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
+
+    const restarted=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+
+    expect(session.starts).toEqual(["pilot-program","pilot-program"]);
+    expect(restarted).toMatchObject({ok:true,state:"in_progress",done:false,step:first});
+  });
+
+  it("ends a completed conversation without abandoning the recorded practice",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
+    await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
+
+    const ended=await tools.invoke("end_conversation",{});
+
+    expect(ended).toMatchObject({ok:true,state:"completed",done:true,ended:true});
+    expect(session.abandoned).toBe(0);
   });
 
   it("reports failed transcription and abandons explicitly",async()=>{

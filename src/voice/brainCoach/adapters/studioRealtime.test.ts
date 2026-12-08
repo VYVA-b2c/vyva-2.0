@@ -4,6 +4,8 @@ import { StudioBrainCoachVoiceRunner } from "./studioRealtime";
 
 vi.mock("@/lib/queryClient", () => ({ apiFetch: vi.fn() }));
 
+let latestPeer: FakePeerConnection | null = null;
+
 class FakeDataChannel extends EventTarget {
   readyState: RTCDataChannelState = "connecting";
   sent: string[] = [];
@@ -17,6 +19,10 @@ class FakeDataChannel extends EventTarget {
     this.dispatchEvent(new Event("open"));
   }
 
+  receive(value: unknown) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(value) }));
+  }
+
   close() {
     this.readyState = "closed";
   }
@@ -27,6 +33,11 @@ class FakePeerConnection extends EventTarget {
   iceGatheringState: RTCIceGatheringState = "complete";
   localDescription: RTCSessionDescription | null = null;
   readonly channel = new FakeDataChannel();
+
+  constructor() {
+    super();
+    latestPeer = this;
+  }
 
   createDataChannel() {
     return this.channel as unknown as RTCDataChannel;
@@ -82,6 +93,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     stopTrack.mockReset();
+    latestPeer = null;
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: {
@@ -169,5 +181,90 @@ describe("StudioBrainCoachVoiceRunner", () => {
 
     await runner.stop();
     await running;
+  });
+
+  it("keeps the live conversation open after one practice and accepts a same-call restart", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({
+      sdp: "v=0\r\nstudio-answer",
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    const controller = {
+      invoke: vi.fn(async (name: string) => name === "submit_brain_coach_answer"
+        ? { ok:true, state:"completed", done:true }
+        : { ok:true, state:"in_progress", done:false }),
+      stage: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined),
+    };
+    const runner = new StudioBrainCoachVoiceRunner("pilot", vi.fn(), controller as never);
+    const running = runner.run("pilot");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const peer = latestPeer;
+    expect(peer).not.toBeNull();
+    peer!.channel.receive({
+      type:"response.function_call_arguments.done",
+      name:"submit_brain_coach_answer",
+      call_id:"complete-1",
+      arguments:JSON.stringify({ step_index:1, answer:"Elsie" }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const sent = peer!.channel.sent.map((value) => JSON.parse(value) as {
+      type?:string;
+      response?:{instructions?:string};
+    });
+    const followUp = sent.find((event) => event.response?.instructions?.includes("another practice now"));
+    expect(followUp?.response?.instructions).toContain("start_brain_coach_session");
+
+    peer!.channel.receive({ type:"response.done" });
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(peer!.connectionState).toBe("connected");
+
+    peer!.channel.receive({
+      type:"response.function_call_arguments.done",
+      name:"start_brain_coach_session",
+      call_id:"restart-1",
+      arguments:JSON.stringify({ program_key:"pilot" }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controller.invoke).toHaveBeenLastCalledWith("start_brain_coach_session", { program_key:"pilot" });
+
+    await runner.stop();
+    await running;
+  });
+
+  it("closes only after Studio explicitly ends the completed conversation", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({
+      sdp: "v=0\r\nstudio-answer",
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    const controller = {
+      invoke: vi.fn(async () => ({ ok:true, state:"completed", done:true, ended:true })),
+      stage: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined),
+    };
+    const runner = new StudioBrainCoachVoiceRunner("pilot", vi.fn(), controller as never);
+    const running = runner.run("pilot");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const peer = latestPeer;
+    expect(peer).not.toBeNull();
+    peer!.channel.receive({
+      type:"response.function_call_arguments.done",
+      name:"end_conversation",
+      call_id:"end-1",
+      arguments:"{}",
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    peer!.channel.receive({ type:"output_audio_buffer.stopped" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await running;
+    expect(peer!.connectionState).toBe("closed");
+    expect(controller.stop).not.toHaveBeenCalled();
   });
 });

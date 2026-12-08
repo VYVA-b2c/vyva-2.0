@@ -11,6 +11,7 @@ type ToolResult = {
   state?: "not_started" | "in_progress" | "completed" | "abandoned";
   done?: boolean;
   abandoned?: boolean;
+  ended?: boolean;
   program_key?: string;
   step?: BrainCoachVoiceStep | null;
   error?: string;
@@ -87,11 +88,22 @@ export class StudioBrainCoachToolController {
       return { ...this.current(), guidance:"Ask the participant to repeat the same answer; do not skip or advance." };
     }
 
-    if (name === "abandon_brain_coach_session" || name === "end_conversation") {
+    if (name === "abandon_brain_coach_session") {
       await this.session.abandon();
       this.step = null;
       this.state = "abandoned";
       return this.current();
+    }
+
+    // Ending the voice conversation after a completed practice is not an
+    // abandonment. Keep the completed session intact and let the transport
+    // close only after Studio has delivered its goodbye.
+    if (name === "end_conversation") {
+      if (!onlyKeys(args, [])) return { ok:false, error:"This action accepts no arguments." };
+      if (this.state === "in_progress") {
+        return { ok:false, error:"Finish or abandon the active Brain Coach session before ending the conversation." };
+      }
+      return { ...this.current(), ended:true };
     }
 
     if (name === "get_my_programme") return this.current();
