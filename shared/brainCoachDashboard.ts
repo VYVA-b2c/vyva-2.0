@@ -30,6 +30,13 @@ export const VOICE_ACTIVITIES: readonly VoiceActivityDef[] = [
   { key: "remaining_items", label: "Remaining-Item Arithmetic", category: "logic", scored: true },
   { key: "opposites", label: "Opposites", category: "logic", scored: true },
   { key: "curious_minds", label: "Curious Minds", category: "growth", scored: false },
+  // Registered inactive by migration 0133 and not yet promoted, so nothing
+  // renders them today. They are listed anyway because `activityLabel()` falls
+  // back to the raw key and `categoryOf()` returns null for anything missing
+  // here — so the moment they are referenced, a gap would surface as
+  // "odd_one_out" on a member-facing surface.
+  { key: "instruction_follow", label: "Instruction Following", category: "focus", scored: true },
+  { key: "odd_one_out", label: "Odd One Out", category: "logic", scored: true },
 ];
 
 /**
