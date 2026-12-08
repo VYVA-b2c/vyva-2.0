@@ -148,9 +148,7 @@ export class StudioBrainCoachVoiceRunner {
       this.audio = audio;
 
       const opened = new Promise<void>((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error("brain_coach_voice_connect_timeout")), 10_000);
         channel.addEventListener("open", () => {
-          window.clearTimeout(timer);
           this.onConnected();
           this.send({
             type:"response.create",
@@ -159,7 +157,6 @@ export class StudioBrainCoachVoiceRunner {
           resolve();
         }, { once:true });
         channel.addEventListener("error", () => {
-          window.clearTimeout(timer);
           reject(new Error("brain_coach_voice_connect_failed"));
         }, { once:true });
       });
@@ -174,7 +171,22 @@ export class StudioBrainCoachVoiceRunner {
       const result = await response.json().catch(() => null) as OfferResponse | null;
       if (!response.ok || !result?.sdp?.startsWith("v=0")) throw new Error("brain_coach_voice_connect_failed");
       await peer.setRemoteDescription({ type:"answer", sdp:result.sdp });
-      await opened;
+      let openTimer: number | null = null;
+      try {
+        await Promise.race([
+          opened,
+          new Promise<void>((_resolve, reject) => {
+            // The Studio preview may need time to wake and produce its SDP answer.
+            // Only time the peer/data-channel opening after that answer is applied.
+            openTimer = window.setTimeout(
+              () => reject(new Error("brain_coach_voice_connect_timeout")),
+              20_000,
+            );
+          }),
+        ]);
+      } finally {
+        if (openTimer !== null) window.clearTimeout(openTimer);
+      }
     } catch (error) {
       await this.finish(true, false, error instanceof Error ? error : new Error("brain_coach_voice_connect_failed"));
     }
