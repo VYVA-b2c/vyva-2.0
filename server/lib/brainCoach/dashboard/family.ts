@@ -135,8 +135,8 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
   const weekOf = (t: number) => Math.min(PROGRESS_WEEKS - 1, Math.floor((t - from) / (7 * DAY)));
   const weekStart = (w: number) => new Date(from + w * 7 * DAY).toISOString().slice(0, 10);
   const blankPoints = () => Array.from({ length: PROGRESS_WEEKS }, (_, w) => ({ weekStart: weekStart(w), sessions: 0, pct: null as number | null, smooth: null as number | null }));
-  type Line = { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: Position | null };
-  const emptyLine = (sessions: number): Line => ({ activity: null, activityKey: null, level: null, mode: null, status: "building", sessions, weeksWithData: 0, points: blankPoints(), band: null, position: null });
+  type Line = { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; language: string | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: Position | null };
+  const emptyLine = (sessions: number): Line => ({ activity: null, activityKey: null, level: null, mode: null, language: null, status: "building", sessions, weeksWithData: 0, points: blankPoints(), band: null, position: null });
   const lineFor = (k: string, g: FStep[], n: number): Line => {
     const pts = Array.from({ length: PROGRESS_WEEKS }, () => ({ p: 0, m: 0, sess: new Set<string>() }));
     for (const r of g) { const b = pts[weekOf(ids.get(r.sessionId)!)]!; b.p += r.indPts ?? r.confirmedPts; b.m += r.indMax ?? r.confirmedMax; b.sess.add(r.sessionId); }
@@ -145,8 +145,8 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
     const smooth = pts.map((_, w) => { let p = 0, m = 0; for (let i = Math.max(0, w - 2); i <= w; i++) { p += pts[i]!.p; m += pts[i]!.m; } return pts[w]!.m > 0 && m > 0 ? p / m : null; });
     const weeksWithData = raw.filter((v) => v !== null).length;
     const points = pts.map((b, w) => ({ weekStart: weekStart(w), sessions: b.sess.size, pct: raw[w] ?? null, smooth: smooth[w] ?? null }));
-    const [activity, level, , mode] = k.split("|");
-    const base: Line = { ...emptyLine(n), activity: activityLabel(activity!), activityKey: activity!, level: Number(level), mode: (mode === "voice" ? "voice" : "screen") as "voice" | "screen", weeksWithData, points };
+    const [activity, level, language, mode] = k.split("|");
+    const base: Line = { ...emptyLine(n), activity: activityLabel(activity!), activityKey: activity!, level: Number(level), mode: (mode === "voice" ? "voice" : "screen") as "voice" | "screen", language: language || null, weeksWithData, points };
     if (weeksWithData < PROGRESS_MIN_WEEKS || n < PROGRESS_MIN_SESSIONS) return base;
     // usual range = their own earlier weeks; the latest four weeks are compared against it, so a recent dip cannot widen its own range
     const RECENT = 4;

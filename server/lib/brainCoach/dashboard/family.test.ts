@@ -95,6 +95,13 @@ describe("progress over time", () => {
     expect(p.activityKey).toBe("reverse_digits");
     expect(p.lines.length).toBeLessThanOrEqual(3);
   });
+  it("keeps the same activity in two languages as two lines and says which language each is", () => {
+    const en = Array.from({ length: 3 }, (_, w) => mk(w * 7 + 1, 9, "reverse_digits", 3, 4));
+    const de = Array.from({ length: 2 }, (_, w) => mk(w * 7 + 2, 9, "reverse_digits", 2, 4));
+    const p = buildProgress([...en, ...de].map((r) => r.s), [...en.map((r) => ({ ...r.st, language: "en-GB" })), ...de.map((r) => ({ ...r.st, language: "de-DE" }))], now).find((a) => a.area === "memory")!;
+    expect(p.lines.map((l) => l.language)).toEqual(["en-GB", "de-DE"]);
+    expect(p.language).toBe("en-GB");
+  });
   it("gives an empty category no lines", () => {
     const logic = buildProgress([], [], now).find((a) => a.area === "logic")!;
     expect(logic.lines).toEqual([]); expect(logic.status).toBe("building");

@@ -18,7 +18,7 @@ interface Overview {
   timeOfDay: Record<Part, number>;
   trends: { area: Area; label: string; trend: "building" | "similar" | "higher" | "lower"; earlySessions: number; lateSessions: number }[];
   highlights: { id: "streak" | "tod" | "area" | "finish"; n?: number; of?: number; part?: Part; area?: Area }[];
-  progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null; lines: { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[] }[];
+  progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; language: string | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null; lines: { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; language: string | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[] }[];
 }
 interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; area: Area | null; level: number; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
 
@@ -148,7 +148,7 @@ function ProgressCard({ o }: { o: Overview }) {
       {areaData.lines.length > 1 ? (
         <div role="tablist" aria-label={v("progLines")} className="mb-3 flex flex-wrap gap-2">
           {areaData.lines.map((l, i) => (
-            <button key={`${l.activityKey}-${l.level}-${l.mode}`} role="tab" type="button" aria-selected={p === l} onClick={() => setLineIdx(i)}
+            <button key={`${l.activityKey}-${l.level}-${l.mode}-${l.language}`} role="tab" type="button" aria-selected={p === l} onClick={() => setLineIdx(i)}
               className={`min-h-[44px] rounded-full border px-3 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] ${p === l ? "border-[#7130C7] bg-[#F4EFFB] text-[#32183E]" : "border-[#eadff5] text-[#6b5a75]"}`}>
               {l.activity ? act(l.activityKey ?? "", l.activity) : ""} · {v("level", { n: l.level })}{l.mode ? ` · ${v(l.mode === "voice" ? "progModeVoiceShort" : "progModeTouchShort")}` : ""}
             </button>))}
@@ -161,7 +161,7 @@ function ProgressCard({ o }: { o: Overview }) {
       ) : (
         <>
           <p className="text-sm text-[#32183E]"><span className="font-semibold">{first}</span>{p.position === "below" ? ` ${v("posBelowMore")}` : ""}</p>
-          <p className="mt-1 text-xs text-[#6b5a75]">{v("progBasis", { activity: p.activity ? act(p.activityKey ?? "", p.activity) : "", level: p.level, n: p.sessions })}{p.mode ? ` (${v(p.mode === "voice" ? "progModeVoice" : "progModeTouch")})` : ""}</p>
+          <p className="mt-1 text-xs text-[#6b5a75]">{v("progBasis", { activity: p.activity ? act(p.activityKey ?? "", p.activity) : "", level: p.level, n: p.sessions })}{p.mode ? ` (${v(p.mode === "voice" ? "progModeVoice" : "progModeTouch")}${p.language ? `, ${p.language.toUpperCase()}` : ""})` : ""}</p>
           <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={v("progChartAria", { area: v(area), position })}>
             {p.band ? <rect x={L} width={W - L - R} y={y(p.band.high)} height={Math.max(y(p.band.low) - y(p.band.high), 2)} fill={AREA_COLOUR[area]} opacity={0.14} /> : null}
             {[0, 0.5, 1].map((g) => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#eadff5" /><text x={L - 6} y={y(g) + 3} textAnchor="end" fontSize="9" fill="#6b5a75">{Math.round(g * 100)}%</text></g>)}
