@@ -192,7 +192,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
     }));
     const controller = {
       invoke: vi.fn(async (name: string) => name === "submit_brain_coach_answer"
-        ? { ok:true, state:"completed", done:true, feedback:"correct" }
+        ? { ok:true, state:"completed", done:true, feedback:"correct", spoken_feedback:"That's right." }
         : { ok:true, state:"in_progress", done:false }),
       stage: vi.fn(async () => undefined),
       stop: vi.fn(async () => undefined),
@@ -217,7 +217,7 @@ describe("StudioBrainCoachVoiceRunner", () => {
     });
     const followUp = sent.find((event) => event.response?.instructions?.includes("another practice now"));
     expect(followUp?.response?.instructions).toContain("start_brain_coach_session");
-    expect(followUp?.response?.instructions).toContain("That’s right");
+    expect(followUp?.response?.instructions).toContain("Say exactly this sentence once: That's right.");
 
     peer!.channel.receive({ type:"response.done" });
     await vi.advanceTimersByTimeAsync(12_000);

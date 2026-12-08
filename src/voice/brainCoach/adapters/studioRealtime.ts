@@ -19,6 +19,13 @@ const feedbackInstruction = (feedback: unknown): string | null => {
   return null;
 };
 
+const exactSpokenFeedbackInstruction = (output: Record<string, unknown>): string | null => {
+  if (typeof output.spoken_feedback === "string" && output.spoken_feedback.trim()) {
+    return `Say exactly this sentence once: ${output.spoken_feedback.trim()}`;
+  }
+  return feedbackInstruction(output.feedback);
+};
+
 const waitForIceGathering = async (peer: RTCPeerConnection, timeoutMs = 5_000): Promise<void> => {
   if (peer.iceGatheringState === "complete") return;
   await new Promise<void>((resolve) => {
@@ -93,7 +100,7 @@ export class StudioBrainCoachVoiceRunner {
       if (output.ended === true) {
         this.closeAfterResponse = true;
       }
-      const feedback = feedbackInstruction(output.feedback);
+      const feedback = exactSpokenFeedbackInstruction(output);
       if (output.abandoned === true) {
         this.send({
           type:"response.create",
