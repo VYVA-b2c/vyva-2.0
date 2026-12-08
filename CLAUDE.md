@@ -514,8 +514,20 @@ reviewed**. Stories and similarities were LLM-generated and bulk-uploaded with
 the admin "Skip admin review" checkbox, which defaults to on and stamps rows
 `source = 'human_written'`. Production still carries that false label; the
 Development copy is relabelled `ai_generated` with `reviewed_at/by` cleared
-(still active so the runner works). Export for review with
-`node scripts/export-cc-content-audit.mjs en` (Development, using the configured Supabase connection).
+(still active so the runner works).
+
+Export for review with `npm run export:cc-content` (`-- de` for another
+language, `-- --out /tmp/x en` for a path outside the repo). **It writes to the
+gitignored `.review-exports/` and refuses any destination git would track.** It
+used to write into `docs/audits/` and end by telling you to commit the result,
+which would have published the scoring key for the whole instrument — every
+story's idea units, the similarities answer examples and rubric, the
+semantic-fluency acceptable-response reference. No such blob ever reached any
+ref (verified), so that was a latent hazard, not an incident.
+
+The refusal lives in `scripts/exportGuard.mjs` and is the real protection, not
+`check:content-exposure` — see the blind spot recorded under the answer-key
+hard rule below.
 
 ### Development has no story or similarities content — the assessment cannot run there
 
@@ -864,6 +876,32 @@ content reached the tree three times (#1256, #1326, #1329), so it is now
 enforced by `npm run check:content-exposure`, which CI runs before anything
 else. If it fires, move the content to private storage or to the `bc_editorial`
 schema in Development — do not widen its allowlist to get green.
+
+**That check has a measured blind spot: it does not cover Cognitive Compass
+content at all.** Verified 8 Dec 2026 by running `findSignals` over a fixture
+carrying the real key names. None of `idea_units`,
+`abstract_answer_examples`, `concrete_answer_examples`, `scoring_rubric`,
+`acceptable_responses_reference`, `target_times`, `forward_trials` or
+`backward_trials` is in its `SIGNALS` list, so a committed `cc` export passes
+green. Two reasons not to simply widen the list:
+
+- **It could never cover all of it by key name.** A story's text sits under
+  `body` and `title`. Those cannot be signal words without firing on every
+  file in the repository.
+- **Widening it would turn CI permanently red on applied migrations.**
+  `migrations/0050_cognitive_compass_foundation.sql` carries, as JSON values
+  inside `content_static`, the complete digit-span forward and backward trial
+  sequences, the four clock-drawing target times, the phonemic letter examples
+  and the semantic category examples. `0051` and `0105` carry more. These are
+  applied, public and may not be edited, and a delete would not undo
+  publishing — so they are a **standing exposure awaiting Karim's decision**
+  (the remedy is a Support purge, per
+  `docs/security/github-history-purge-request.md`), not something a signal
+  list should be made to fail on.
+
+So for `cc` content the destination refusal in `scripts/exportGuard.mjs` is
+the protection that actually holds. Treat the exposure check as a net under
+the tree and the guard as the lock on the door.
 
 **The engine serves; the client renders.** On the engine path an activity
 renders the values the engine served, adds nothing the engine did not serve,
