@@ -130,6 +130,8 @@ router.post("/voice-offer", async (req: Request, res: Response) => {
       // contain provider details, so log only the HTTP/result shape needed to
       // distinguish authentication, runtime and malformed-SDP failures.
       console.warn("[brainCoach/voice-offer] Studio upstream rejected offer", {
+        upstreamHost: upstreamEndpoint.hostname,
+        upstreamPath: upstreamEndpoint.pathname,
         status: upstream.status,
         contentType: upstream.headers.get("content-type")?.split(";", 1)[0] ?? null,
         hasValidSdp: typeof data?.sdp === "string" && data.sdp.startsWith("v=0"),
