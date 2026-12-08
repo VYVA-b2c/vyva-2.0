@@ -27,6 +27,9 @@ const voiceMocks = vi.hoisted(() => ({
   subscribeAgentAppContext: vi.fn(),
   startSession: vi.fn(),
   recordVoiceTimelineEvent: vi.fn(),
+  loadBrainCoachVoiceLaunch: vi.fn(),
+  brainCoachRun: vi.fn(),
+  brainCoachStop: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -44,6 +47,10 @@ vi.mock("@/lib/queryClient", () => ({
 
 vi.mock("@/lib/voiceTimeline", () => ({
   recordVoiceTimelineEvent: voiceMocks.recordVoiceTimelineEvent,
+}));
+
+vi.mock("@/voice/brainCoach/launch", () => ({
+  loadBrainCoachVoiceLaunch: voiceMocks.loadBrainCoachVoiceLaunch,
 }));
 
 vi.mock("@elevenlabs/client", () => ({
@@ -193,10 +200,22 @@ describe("useVyvaVoice", () => {
     voiceMocks.subscribeAgentAppContext.mockReset();
     voiceMocks.startSession.mockReset();
     voiceMocks.recordVoiceTimelineEvent.mockReset();
+    voiceMocks.loadBrainCoachVoiceLaunch.mockReset();
+    voiceMocks.brainCoachRun.mockReset();
+    voiceMocks.brainCoachStop.mockReset();
 
     voiceMocks.getToken.mockReturnValue(null);
     voiceMocks.getAgentAppContextVariables.mockReturnValue({});
     voiceMocks.subscribeAgentAppContext.mockReturnValue(() => {});
+    voiceMocks.brainCoachRun.mockResolvedValue(undefined);
+    voiceMocks.brainCoachStop.mockResolvedValue(undefined);
+    voiceMocks.loadBrainCoachVoiceLaunch.mockImplementation(async () => ({
+      programKey: "voice-pilot",
+      runner: {
+        run: voiceMocks.brainCoachRun,
+        stop: voiceMocks.brainCoachStop,
+      },
+    }));
     voiceMocks.apiFetch.mockImplementation(async (url: string) => {
       if (url === "/api/voice-readiness") {
         return jsonResponse({ ready: true, agent_id_present: true });
@@ -233,6 +252,67 @@ describe("useVyvaVoice", () => {
       options.onConnect?.();
       return conversation;
     });
+  });
+
+  it("lets the Brain Coach runner acquire the microphone without a disposable preflight stream", async () => {
+    const originalMediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    const getUserMedia = vi.fn(async () => ({
+      getTracks: () => [{ stop: vi.fn() }],
+    }));
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    voiceMocks.brainCoachRun.mockImplementation(async () => {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+    });
+    voiceMocks.apiFetch.mockImplementation(async (url: string) => {
+      if (url === "/api/voice-context") {
+        return jsonResponse({ dynamic_variables: { routing_domain: "brain_coach" } });
+      }
+      if (url === "/api/router") {
+        return jsonResponse({
+          agent_id: null,
+          dynamic_variables: { routing_domain: "brain_coach" },
+          session_data: {
+            domain: "brain_coach",
+            intent_confidence: 1,
+            session_id: "brain-coach-test",
+            turn_count: 1,
+            last_agent: null,
+          },
+        });
+      }
+      throw new Error(`Unexpected voice API request: ${url}`);
+    });
+
+    try {
+      let controller: VoiceController | null = null;
+      render(
+        <VyvaVoiceProvider>
+          <VoiceHarness onController={(nextController) => {
+            controller = nextController;
+          }} />
+        </VyvaVoiceProvider>,
+      );
+      await waitFor(() => expect(controller).not.toBeNull());
+
+      await act(async () => {
+        await controller?.startVoice("Start Brain Coach", undefined, {
+          agentSlug: "brain-coach",
+          autoStartListening: true,
+        });
+      });
+
+      await waitFor(() => expect(voiceMocks.brainCoachRun).toHaveBeenCalledWith("voice-pilot"));
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+    } finally {
+      if (originalMediaDevices) {
+        Object.defineProperty(navigator, "mediaDevices", originalMediaDevices);
+      } else {
+        Reflect.deleteProperty(navigator, "mediaDevices");
+      }
+    }
   });
 
   afterEach(() => {

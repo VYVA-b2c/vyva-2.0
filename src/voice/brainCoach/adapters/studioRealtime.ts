@@ -212,7 +212,11 @@ export class StudioBrainCoachVoiceRunner {
         if (openTimer !== null) window.clearTimeout(openTimer);
       }
     } catch (error) {
-      await this.finish(true, false, error instanceof Error ? error : new Error("brain_coach_voice_connect_failed"));
+      const failure = error instanceof Error ? error : new Error("brain_coach_voice_connect_failed");
+      // Keep the diagnostic local and content-free: never log audio, transcript,
+      // answers, or scoring data.
+      console.warn("[brain-coach/voice] transport failed", failure.message);
+      await this.finish(true, false, failure);
     }
     return completion;
   }

@@ -1618,7 +1618,11 @@ function useVyvaVoiceController() {
       claimVoiceInstance(voiceInstanceIdRef.current);
       setIsConnecting(true);
       setVoiceStatus("connecting");
-      if (!skipMicrophone) {
+      // Brain Coach's Studio runner must acquire and retain the microphone
+      // stream itself. Opening and immediately stopping a generic preflight
+      // stream can leave the device unavailable for the runner's second
+      // getUserMedia call in some embedded browsers.
+      if (!skipMicrophone && !requestedBrainCoach) {
         try {
           updateVoiceDiagnostic("browser_microphone", "running", "Requesting microphone access");
           await requestVoiceMicrophonePermission();
