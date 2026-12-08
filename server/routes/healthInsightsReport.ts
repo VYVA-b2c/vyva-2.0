@@ -12,6 +12,9 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const HERO_MODEL = process.env.HEALTH_INSIGHTS_HERO_MODEL ?? "claude-sonnet-4-20250514";
 const SYNTHESIS_MODEL = process.env.HEALTH_INSIGHTS_SYNTHESIS_MODEL ?? "claude-sonnet-4-20250514";
 
+const authenticatedUserId = (req: Request): string | undefined =>
+  (req as Request & { user?: { id?: string } }).user?.id;
+
 type ReportType = "weekly" | "monthly";
 type DeliveredSurface = "caregiver_dashboard" | "senior_card" | "smart_nudge" | "agewell_plan";
 type ActionOutcome = "done" | "hard" | "skip";
@@ -1606,7 +1609,7 @@ async function optionalQuery<T>(label: string, text: string, params: unknown[] =
 }
 
 async function resolveProfileId(req: Request, res: Response, requestedUserId?: string): Promise<string | null> {
-  const accountUserId = req.user?.id;
+  const accountUserId = authenticatedUserId(req);
   if (!accountUserId) {
     res.status(401).json({ error: "Not authenticated" });
     return null;
@@ -5558,9 +5561,9 @@ async function resolvePendingOutcomes(): Promise<void> {
 }
 
 router.get("/prevention/plan/:userId", async (req: Request, res: Response) => {
-  const profileId = await resolveProfileId(req, res, req.params.userId);
+  const profileId = await resolveProfileId(req, res, String(req.params.userId));
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
   try {
     return res.json(await getFreshPreventionPlan(userId));
   } catch (err) {
@@ -5570,9 +5573,9 @@ router.get("/prevention/plan/:userId", async (req: Request, res: Response) => {
 });
 
 router.get("/prevention/companion/:userId", async (req: Request, res: Response) => {
-  const profileId = await resolveProfileId(req, res, req.params.userId);
+  const profileId = await resolveProfileId(req, res, String(req.params.userId));
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
   const periodStart = daysAgo(14);
   const changeSeed = typeof req.query.changeSeed === "string"
     ? oneLine(req.query.changeSeed).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || null
@@ -5661,9 +5664,9 @@ router.get("/prevention/companion/:userId", async (req: Request, res: Response) 
 });
 
 router.get("/prevention/daily-content/:userId", async (req: Request, res: Response) => {
-  const profileId = await resolveProfileId(req, res, req.params.userId);
+  const profileId = await resolveProfileId(req, res, String(req.params.userId));
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
 
   try {
     const [conditions, profile] = await Promise.all([
@@ -5690,7 +5693,7 @@ router.post("/prevention/feedback", async (req: Request, res: Response) => {
   const rawUserId = typeof req.body?.userId === "string" ? req.body.userId : undefined;
   const profileId = await resolveProfileId(req, res, rawUserId);
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
   const eventType = normalizeLongevityActionEventType(req.body?.eventType);
   const actionKey = oneLine(typeof req.body?.actionKey === "string" ? req.body.actionKey : "");
   const actionTitle = oneLine(typeof req.body?.actionTitle === "string" ? req.body.actionTitle : "");
@@ -5746,7 +5749,7 @@ router.post("/prevention/daily-content/engage", async (req: Request, res: Respon
   const rawUserId = typeof req.body?.userId === "string" ? req.body.userId : undefined;
   const profileId = await resolveProfileId(req, res, rawUserId);
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
   const contentId = typeof req.body?.contentId === "string" ? req.body.contentId : "";
 
   if (!isUuid(contentId)) {
@@ -5768,9 +5771,9 @@ router.post("/prevention/daily-content/engage", async (req: Request, res: Respon
 });
 
 router.get("/prevention/pillar-status/:userId", async (req: Request, res: Response) => {
-  const profileId = await resolveProfileId(req, res, req.params.userId);
+  const profileId = await resolveProfileId(req, res, String(req.params.userId));
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
 
   try {
     const periodStart = daysAgo(14);
@@ -5808,7 +5811,7 @@ router.post("/prevention/refresh", async (req: Request, res: Response) => {
   const rawUserId = typeof req.body?.userId === "string" ? req.body.userId : undefined;
   const profileId = await resolveProfileId(req, res, rawUserId);
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
 
   try {
     const result = await triggerPreventionPlanRefresh({
@@ -5826,9 +5829,9 @@ router.post("/prevention/refresh", async (req: Request, res: Response) => {
 // Longevity is canonical; /agewell remains a compatibility alias for already
 // deployed clients and database delivery records.
 router.get(["/longevity/today/:userId", "/agewell/today/:userId"], async (req: Request, res: Response) => {
-  const profileId = await resolveProfileId(req, res, req.params.userId);
+  const profileId = await resolveProfileId(req, res, String(req.params.userId));
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
 
   try {
     const latestReport = await getLatestReport(userId, "weekly");
@@ -5869,7 +5872,7 @@ router.post(["/longevity/feedback", "/agewell/feedback"], async (req: Request, r
   const { userId: rawUserId, actionId, outcome, reportId } = req.body ?? {};
   const profileId = await resolveProfileId(req, res, rawUserId);
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
 
   if (!["done", "hard", "skip"].includes(outcome) || !isUuid(actionId)) {
     res.status(400).json({ success: false, error: "Invalid feedback payload" });
@@ -5886,9 +5889,9 @@ router.post(["/longevity/feedback", "/agewell/feedback"], async (req: Request, r
 });
 
 router.get("/smart-nudge/current/:userId", async (req: Request, res: Response) => {
-  const profileId = await resolveProfileId(req, res, req.params.userId);
+  const profileId = await resolveProfileId(req, res, String(req.params.userId));
   if (!profileId) return;
-  const userId = storageUserId(profileId, req.user?.id);
+  const userId = storageUserId(profileId, authenticatedUserId(req));
 
   try {
     const missedMed = await checkMissedMedicationToday(userId);
