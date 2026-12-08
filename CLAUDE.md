@@ -561,6 +561,55 @@ Consequences for planning, which cost an hour to rediscover:
 
 Trust a direct query over this table and over any older brief.
 
+### The runner must not hand the member the answer (Stage 0, 8 Dec 2026)
+
+Every scoring key in the instrument used to reach the browser — not drawn on
+screen, but in the JSON the page fetches, so devtools or a proxy read it. The
+worst case was `story_recall_delayed`, which sent the story's `idea_units` to
+the very page asking the member to recall it without looking back. Same bug
+class as the Brain Coach rule *the engine serves, the client renders*, which
+has a contract test; Cognitive Compass had none.
+
+`shared/cognitiveAssessmentRedaction.ts` is that contract. It strips
+`idea_units`, `abstract_answer_examples`, `concrete_answer_examples`,
+`scoring_rubric`, `acceptable_responses_reference`, `target_times` and
+`target_time_options` **recursively**, because `similarities` nests its four
+items' content a level down — a top-level strip misses the rubric, which is
+the largest answer key in the payload.
+
+**Applied at the response boundary ONLY, and that is load-bearing.**
+`cc_session_served_content` pins the task as served and `scoreWithServedContent`
+scores from that pin, so the pin must keep the full content. Redact before the
+pin is written and the server deletes the key it needs to score with.
+`runnerTaskFromPin` is deliberately un-redacted because it feeds scoring as
+well as the response. The route test asserts the pin still contains every
+stripped key; moving the redaction one statement earlier fails that test and
+nothing else.
+
+Two keys were checked rather than assumed, against a recursive walk of every
+key at every depth in the live database:
+
+- `one` / `two` under `similarities` sit **inside** `scoring_rubric`, so they
+  go with their parent. Not siblings of `pair`.
+- `orientation.items[].expected` is non-null on all 100 rows but is a
+  **symbolic resolver token, not an answer** — 100 rows hold 20 distinct
+  values, all matching `^[a-z][a-z0-9_]*$`. The answer is derived at scoring
+  time from `now`, timezone and profile.
+
+`scoring_config` never leaves the server: `runnerTaskBase` omits it, so
+`letter_examples_*`, `category_examples` and `target_time_options` are
+unreachable by this path. The route test asserts that rather than assuming it.
+
+**`digit_span` is NOT covered — deferred to Stage 0b, with a tripwire test in
+both suites that fails when it is fixed.** It is an adaptive ladder, not a
+selection: a correct answer moves to the next longer length, a wrong one
+retries the same length using the *second* sequence. Both per length are in
+use, so a stable per-session pick would change the measurement rather than the
+payload. Bounding it to one trial needs stepwise serving — the client posts an
+answer, the server verifies against the pin and returns the next sequence —
+which is a protocol change. Until then all 28 sequences still reach the
+browser. Don't read the redaction above and conclude otherwise.
+
 ### Key tables
 
 `cc_task_definitions` · `cc_item_bank` · `cc_rotation_forms` ·

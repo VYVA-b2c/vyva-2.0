@@ -27,6 +27,7 @@ import {
   scheduledInteractionFrequencyType,
 } from "../lib/cognitiveAssessmentProgram.js";
 import { markCognitiveAssessmentReminderCompleted } from "../services/cognitiveAssessmentReminders.js";
+import { redactRunnerTaskContent } from "../../shared/cognitiveAssessmentRedaction.js";
 import {
   cognitiveReadinessBlockersForLanguage,
   loadCognitiveAssessmentReadiness,
@@ -895,7 +896,11 @@ async function buildRunnerSession(session: SessionRow): Promise<CognitiveAssessm
     language,
     inputMode: "wizard",
     completedTaskIds,
-    tasks,
+    // Redact AFTER pinning, never before. The pin is what `scoreWithServedContent`
+    // scores from, so it must keep the scoring key; the client must not get it.
+    // `runnerTaskFromPin` above is deliberately left un-redacted for that reason
+    // — it feeds scoring as well as this response.
+    tasks: tasks.map(redactRunnerTaskContent),
   };
 }
 
