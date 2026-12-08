@@ -46,6 +46,15 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     expect(await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true})).toMatchObject({ok:false,confirmation_required:true});
     tools.noteParticipantTurn("light background noise");
     expect(await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true})).toMatchObject({ok:false,confirmation_required:true});
+    tools.noteParticipantTurn();
+    const observedTurnResult=await tools.invoke("start_brain_coach_session",{program_key:"pilot-program",confirmed_opt_in:true});
+    expect(observedTurnResult).toMatchObject({ok:true,state:"in_progress",step:first});
+    expect(session.starts).toEqual(["pilot-program"]);
+  });
+
+  it("accepts an exact opt-in transcript when it arrives before the tool call",async()=>{
+    const session=new FakeSession();
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
     const result=await start(tools);
     expect(session.starts).toEqual(["pilot-program"]);
     expect(result).toMatchObject({ok:true,state:"in_progress",step:first});

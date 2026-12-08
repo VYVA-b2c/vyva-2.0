@@ -156,6 +156,12 @@ describe("StudioBrainCoachVoiceRunner", () => {
     expect(opening?.response?.instructions).not.toMatch(/pronounce|model-facing|spoken brand|speak exactly/i);
 
     latestPeer!.channel.receive({
+      type:"conversation.item.created",
+      item:{ type:"message", role:"user" },
+    });
+    expect(controller.noteParticipantTurn).toHaveBeenCalledWith();
+
+    latestPeer!.channel.receive({
       type:"conversation.item.input_audio_transcription.completed",
       transcript:"yes",
     });

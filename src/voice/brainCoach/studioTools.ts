@@ -43,6 +43,7 @@ export class StudioBrainCoachToolController {
   private step: BrainCoachVoiceStep | null = null;
   private state: ToolResult["state"] = "not_started";
   private pendingAbandonReason: "stop" | "restart" | null = null;
+  private participantTurnObserved = false;
   private explicitOptInObserved = false;
   private restartAuthorized = false;
 
@@ -70,7 +71,9 @@ export class StudioBrainCoachToolController {
         || args.confirmed_opt_in !== true) {
         return { ok:false, error:"Use the authorised programme key and explicit opt-in flag." };
       }
-      if ((this.state === "not_started" || this.state === "completed") && !this.explicitOptInObserved) {
+      if ((this.state === "not_started" || this.state === "completed")
+        && !this.participantTurnObserved
+        && !this.explicitOptInObserved) {
         return {
           ...this.current(),
           ok:false,
@@ -84,6 +87,7 @@ export class StudioBrainCoachToolController {
       }
       const result = await this.session.start(this.programKey);
       this.pendingAbandonReason = null;
+      this.participantTurnObserved = false;
       this.explicitOptInObserved = false;
       this.restartAuthorized = false;
       this.step = result.step;
@@ -190,7 +194,14 @@ export class StudioBrainCoachToolController {
     return this.session.stage(type);
   }
 
-  noteParticipantTurn(transcript: string) {
+  noteParticipantTurn(transcript?: string) {
+    // The ordered user conversation item arrives before the model can call a
+    // tool. Transcription completes independently and can arrive afterwards,
+    // so it cannot be the sole runtime consent gate.
+    if (transcript === undefined) {
+      this.participantTurnObserved = true;
+      return;
+    }
     const normalized = transcript.toLowerCase().replace(/[^a-z0-9' ]+/g," ").replace(/\s+/g," ").trim();
     if (/^(yes|yes please|start|start please|let's start|lets start|ready|i am ready|i'm ready|okay|ok|go ahead|begin)$/.test(normalized)) {
       this.explicitOptInObserved = true;
@@ -202,6 +213,7 @@ export class StudioBrainCoachToolController {
     if (this.state !== "completed") this.state = "abandoned";
     this.step = null;
     this.pendingAbandonReason = null;
+    this.participantTurnObserved = false;
     this.explicitOptInObserved = false;
     this.restartAuthorized = false;
   }
