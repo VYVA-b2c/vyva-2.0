@@ -51,6 +51,8 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     expect(session.submissions).toEqual([{index:0,params:{answer:"869"}}]);
     expect(result).toMatchObject({ok:true,step:second});
     expect(result.feedback).toBe("incorrect");
+    expect(result.spoken_feedback).toBe("Not quite, but good try.");
+    expect(result.guidance).toContain("exactly once");
     expect(JSON.stringify(result)).not.toMatch(/transcript|audio|points|score/i);
   });
 
@@ -62,6 +64,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
     expect(session.submissions[1]).toEqual({index:1,params:{answers:{who:"Elsie"}}});
     expect(result).toMatchObject({ok:true,state:"completed",done:true,feedback:"correct"});
+    expect(result.spoken_feedback).toBe("That's right.");
   });
 
   it("starts another backend session after a completed practice",async()=>{
@@ -96,7 +99,8 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
     const failure=await tools.invoke("report_brain_coach_transcription_failed",{});
     expect(session.stages).toEqual(["transcription_failed"]);
-    expect(failure.guidance).toContain("repeat");
+    expect(failure.guidance).toContain("Never guess");
+    expect(failure.guidance).not.toContain("Did you say");
     expect(await tools.invoke("abandon_brain_coach_session",{})).toMatchObject({abandoned:true,state:"abandoned"});
     expect(session.abandoned).toBe(1);
   });
@@ -120,5 +124,14 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     const result=await tools.invoke("get_my_result",{});
     expect(result).toMatchObject({ok:true,state:"not_started"});
     expect(JSON.stringify(result)).not.toMatch(/"score"|"points"|"accuracy"/i);
+  });
+
+  it("uses an explicit neutral phrase when the server cannot score an answer",async()=>{
+    const session=new FakeSession();
+    session.submit=async()=>({done:false,step:second,feedback:"unavailable" as const});
+    const tools=new StudioBrainCoachToolController("pilot-program",session as never);
+    await tools.invoke("start_brain_coach_session",{program_key:"pilot-program"});
+    const result=await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
+    expect(result.spoken_feedback).toBe("I couldn't score that one reliably.");
   });
 });

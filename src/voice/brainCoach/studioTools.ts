@@ -18,6 +18,7 @@ type ToolResult = {
   error?: string;
   guidance?: string;
   feedback?: VoiceAnswerFeedback;
+  spoken_feedback?: string;
 };
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -25,6 +26,13 @@ const object = (value: unknown): value is Record<string, unknown> =>
 
 const onlyKeys = (value: Record<string, unknown>, allowed: readonly string[]) =>
   Object.keys(value).every((key) => allowed.includes(key));
+
+const spokenFeedback = (feedback: VoiceAnswerFeedback) => {
+  if (feedback === "correct") return "That's right.";
+  if (feedback === "partly_correct") return "You got part of that.";
+  if (feedback === "incorrect") return "Not quite, but good try.";
+  return "I couldn't score that one reliably.";
+};
 
 /** Executes Studio client tools against the authenticated website session.
  * The Studio model never supplies a profile id and never receives scores. */
@@ -81,13 +89,18 @@ export class StudioBrainCoachToolController {
       const result = await this.session.submit(args.step_index as number, params);
       this.step = result.step;
       this.state = result.done ? "completed" : "in_progress";
-      return { ...this.current(), feedback:result.feedback };
+      return {
+        ...this.current(),
+        feedback:result.feedback,
+        spoken_feedback:spokenFeedback(result.feedback),
+        guidance:"Say spoken_feedback exactly once before reading the next returned question. Do not add submission narration or repeat the participant's answer.",
+      };
     }
 
     if (name === "report_brain_coach_transcription_failed") {
       if (!onlyKeys(args, [])) return { ok:false, error:"This action accepts no arguments." };
       await this.session.stage("transcription_failed");
-      return { ...this.current(), guidance:"Ask the participant to repeat the same answer; do not skip or advance." };
+      return { ...this.current(), guidance:"Say only: Sorry, I didn't catch that. Please say it again. Never guess, quote or suggest an answer. Do not skip or advance." };
     }
 
     if (name === "abandon_brain_coach_session") {
