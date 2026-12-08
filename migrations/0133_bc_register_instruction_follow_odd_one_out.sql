@@ -56,6 +56,21 @@
 -- Idempotent via `on conflict (key) do nothing`, so it cannot overwrite a row
 -- someone later activates or re-categorises.
 --
+-- THAT NO-OVERWRITE BEHAVIOUR LEAVES A GAP, CLOSED BY 0134
+--
+-- If a row for either key already exists, the insert is skipped and the
+-- verification below — row count, inactive, scorer agreement — would pass over
+-- a definition this migration did not write. A pre-existing inactive row with
+-- the wrong `area` (which `slotFiller` routes on), `mechanic`, screen flags,
+-- `voice_capable`, `response_fields` or `baseline_relevant` would be accepted
+-- silently. Raised in review on #1367.
+--
+-- `0134_bc_assert_registered_voice_activity_definitions.sql` compares both
+-- stored rows field by field against the complete expected definition, using
+-- `is distinct from` so a stored NULL cannot fail open, and raises naming the
+-- offending field. The no-overwrite behaviour here is unchanged: 0134 asserts,
+-- it does not reconcile.
+--
 -- ROLLBACK — only safe while they are still unreleased and unreferenced:
 --
 --   delete from public.bc_activities
