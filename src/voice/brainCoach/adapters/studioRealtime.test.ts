@@ -144,6 +144,14 @@ describe("StudioBrainCoachVoiceRunner", () => {
 
     expect(onConnected).toHaveBeenCalledTimes(1);
     expect(outcome).toBe("pending");
+    const opening = latestPeer!.channel.sent.map((value) => JSON.parse(value) as {
+      response?:{instructions?:string;tool_choice?:string};
+    }).find((event) => event.response?.instructions);
+    expect(opening?.response).toEqual({
+      instructions:"Would you like to start your Brain Coach practice?",
+      tool_choice:"none",
+    });
+    expect(opening?.response?.instructions).not.toMatch(/VYVA|VAYVA|welcome|participant/i);
 
     await runner.stop();
     await running;
@@ -213,11 +221,12 @@ describe("StudioBrainCoachVoiceRunner", () => {
 
     const sent = peer!.channel.sent.map((value) => JSON.parse(value) as {
       type?:string;
-      response?:{instructions?:string};
+      response?:{instructions?:string;tool_choice?:string};
     });
     const followUp = sent.find((event) => event.response?.instructions?.includes("another practice now"));
-    expect(followUp?.response?.instructions).toContain("start_brain_coach_session");
-    expect(followUp?.response?.instructions).toContain("Say exactly this sentence once: That's right.");
+    expect(followUp?.response?.instructions).toBe("That's right. This Brain Coach practice is complete. Would you like to do another practice now?");
+    expect(followUp?.response?.instructions).not.toMatch(/tell|ask|tool|session|program_key/i);
+    expect(followUp?.response?.tool_choice).toBe("none");
 
     peer!.channel.receive({ type:"response.done" });
     await vi.advanceTimersByTimeAsync(12_000);

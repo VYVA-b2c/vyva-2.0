@@ -11,20 +11,38 @@ type RealtimeEvent = {
 
 type OfferResponse = { sdp?:string };
 
-const feedbackInstruction = (feedback: unknown): string | null => {
-  if (feedback === "correct") return "Say exactly one brief warm response such as: That’s right.";
-  if (feedback === "partly_correct") return "Say exactly one brief warm response such as: You got part of that.";
-  if (feedback === "incorrect") return "Say exactly one brief encouraging response such as: Not quite, but good try.";
-  if (feedback === "unavailable") return "Say exactly one neutral response such as: Thanks. Let’s keep going. Do not claim it was right or wrong.";
+const feedbackText = (output: Record<string, unknown>): string | null => {
+  if (typeof output.spoken_feedback === "string" && output.spoken_feedback.trim()) {
+    return output.spoken_feedback.trim();
+  }
+  if (output.feedback === "correct") return "That's right.";
+  if (output.feedback === "partly_correct") return "You got part of that.";
+  if (output.feedback === "incorrect") return "Not quite, but good try.";
+  if (output.feedback === "unavailable") return "I couldn't score that one reliably.";
   return null;
 };
 
-const exactSpokenFeedbackInstruction = (output: Record<string, unknown>): string | null => {
-  if (typeof output.spoken_feedback === "string" && output.spoken_feedback.trim()) {
-    return `Say exactly this sentence once: ${output.spoken_feedback.trim()}`;
-  }
-  return feedbackInstruction(output.feedback);
+const stepText = (output: Record<string, unknown>): string | null => {
+  const step = output.step;
+  if (!step || typeof step !== "object" || Array.isArray(step)) return null;
+  const content = (step as Record<string, unknown>).content;
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  const payload = (content as Record<string, unknown>).payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const value = payload as Record<string, unknown>;
+  const prompt = typeof value.prompt === "string" ? value.prompt.trim() : "";
+  const firstQuestion = Array.isArray(value.questions)
+    ? value.questions.find((question) => question && typeof question === "object" && !Array.isArray(question)
+      && typeof (question as Record<string, unknown>).question === "string") as Record<string, unknown> | undefined
+    : undefined;
+  const question = typeof firstQuestion?.question === "string" ? firstQuestion.question.trim() : "";
+  return [prompt, question].filter(Boolean).join(" ") || null;
 };
+
+const scriptedResponse = (instructions: string) => ({
+  type:"response.create",
+  response:{ instructions, tool_choice:"none" },
+});
 
 const waitForIceGathering = async (peer: RTCPeerConnection, timeoutMs = 5_000): Promise<void> => {
   if (peer.iceGatheringState === "complete") return;
@@ -100,7 +118,8 @@ export class StudioBrainCoachVoiceRunner {
       if (output.ended === true) {
         this.closeAfterResponse = true;
       }
-      const feedback = exactSpokenFeedbackInstruction(output);
+      const feedback = feedbackText(output);
+      const nextStep = stepText(output);
       if (output.abandoned === true) {
         this.send({
           type:"response.create",
@@ -114,30 +133,19 @@ export class StudioBrainCoachVoiceRunner {
           },
         });
       } else if (output.done === true && output.ended !== true) {
-        this.send({
-          type:"response.create",
-          response:{
-            instructions:[
-              ...(feedback ? [feedback] : []),
-              "Tell the participant their Brain Coach practice is complete.",
-              "Ask whether they want to do another practice now.",
-              `If they say yes, call start_brain_coach_session with program_key ${this.programKey} and continue with only the returned questions.`,
-              "If they say no, say a brief goodbye and call end_conversation with no arguments.",
-              "Do not end the conversation while waiting for their answer.",
-            ].join(" "),
-          },
-        });
+        this.send(scriptedResponse([
+          feedback,
+          "This Brain Coach practice is complete. Would you like to do another practice now?",
+        ].filter(Boolean).join(" ")));
       } else if (feedback) {
-        this.send({
-          type:"response.create",
-          response:{
-            instructions:[
-              feedback,
-              "Then continue naturally with only the exact next prompt or questions returned by the tool.",
-              "Keep it short. Do not mention scoring, points, checking, processing, or tool use.",
-            ].join(" "),
-          },
-        });
+        this.send(scriptedResponse([feedback, nextStep].filter(Boolean).join(" ")));
+      } else if (event.name === "report_brain_coach_transcription_failed") {
+        this.send(scriptedResponse([
+          "Sorry, I didn't catch that. Please say it again.",
+          nextStep,
+        ].filter(Boolean).join(" ")));
+      } else if (nextStep) {
+        this.send(scriptedResponse(nextStep));
       } else {
         this.send({ type:"response.create" });
       }
@@ -223,10 +231,7 @@ export class StudioBrainCoachVoiceRunner {
       const opened = new Promise<void>((resolve, reject) => {
         channel.addEventListener("open", () => {
           this.onConnected();
-          this.send({
-            type:"response.create",
-            response:{ instructions:"Welcome the participant briefly and ask whether they want to start their Brain Coach voice practice. Do not start or read an activity until they explicitly agree." },
-          });
+          this.send(scriptedResponse("Would you like to start your Brain Coach practice?"));
           resolve();
         }, { once:true });
         channel.addEventListener("error", () => {
