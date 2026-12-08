@@ -24,6 +24,8 @@ class FakeDataChannel extends EventTarget {
 
 class FakePeerConnection extends EventTarget {
   connectionState: RTCPeerConnectionState = "new";
+  iceGatheringState: RTCIceGatheringState = "complete";
+  localDescription: RTCSessionDescription | null = null;
   readonly channel = new FakeDataChannel();
 
   createDataChannel() {
@@ -34,7 +36,9 @@ class FakePeerConnection extends EventTarget {
     return { type: "offer", sdp: "v=0\r\nclient-offer" };
   }
 
-  async setLocalDescription() {}
+  async setLocalDescription(description: RTCSessionDescriptionInit) {
+    this.localDescription = description as RTCSessionDescription;
+  }
 
   async setRemoteDescription() {
     this.connectionState = "connected";
@@ -46,6 +50,22 @@ class FakePeerConnection extends EventTarget {
 
   close() {
     this.connectionState = "closed";
+  }
+}
+
+class FakeGatheringPeerConnection extends FakePeerConnection {
+  iceGatheringState: RTCIceGatheringState = "new";
+
+  async setLocalDescription(description: RTCSessionDescriptionInit) {
+    await super.setLocalDescription(description);
+    window.setTimeout(() => {
+      this.localDescription = {
+        type: "offer",
+        sdp: "v=0\r\nclient-offer\r\na=candidate:gathered",
+      } as RTCSessionDescription;
+      this.iceGatheringState = "complete";
+      this.dispatchEvent(new Event("icegatheringstatechange"));
+    }, 3_000);
   }
 }
 
@@ -118,5 +138,36 @@ describe("StudioBrainCoachVoiceRunner", () => {
 
     expect(outcome).toBe("resolved");
     expect(stopTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for ICE gathering and sends the finalized local SDP", async () => {
+    vi.stubGlobal("RTCPeerConnection", FakeGatheringPeerConnection);
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({
+      sdp: "v=0\r\nstudio-answer",
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+
+    const controller = {
+      invoke: vi.fn(),
+      stage: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined),
+    };
+    const runner = new StudioBrainCoachVoiceRunner("pilot", vi.fn(), controller as never);
+    const running = runner.run("pilot");
+
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(apiFetch).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    const request = vi.mocked(apiFetch).mock.calls[0]?.[1];
+    expect(JSON.parse(String(request?.body))).toEqual({
+      sdp: "v=0\r\nclient-offer\r\na=candidate:gathered",
+    });
+
+    await runner.stop();
+    await running;
   });
 });

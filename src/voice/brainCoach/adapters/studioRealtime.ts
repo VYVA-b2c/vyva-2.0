@@ -11,6 +11,24 @@ type RealtimeEvent = {
 
 type OfferResponse = { sdp?:string };
 
+const waitForIceGathering = async (peer: RTCPeerConnection, timeoutMs = 5_000): Promise<void> => {
+  if (peer.iceGatheringState === "complete") return;
+  await new Promise<void>((resolve) => {
+    let timer: number | null = null;
+    const finish = () => {
+      peer.removeEventListener("icegatheringstatechange", handleStateChange);
+      if (timer !== null) window.clearTimeout(timer);
+      resolve();
+    };
+    const handleStateChange = () => {
+      if (peer.iceGatheringState === "complete") finish();
+    };
+    peer.addEventListener("icegatheringstatechange", handleStateChange);
+    timer = window.setTimeout(finish, timeoutMs);
+    handleStateChange();
+  });
+};
+
 export class StudioBrainCoachVoiceRunner {
   private peer: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
@@ -162,10 +180,16 @@ export class StudioBrainCoachVoiceRunner {
       });
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
+      // The Studio endpoint returns one SDP answer and does not receive trickled
+      // ICE candidates. Send the browser's gathered local description rather
+      // than the candidate-free object returned by createOffer().
+      await waitForIceGathering(peer);
+      const localSdp = peer.localDescription?.sdp;
+      if (!localSdp?.startsWith("v=0")) throw new Error("brain_coach_voice_connect_failed");
       const response = await apiFetch("/api/brain-coach/voice-offer", {
         method:"POST",
         headers:{ "content-type":"application/json" },
-        body:JSON.stringify({ sdp:offer.sdp }),
+        body:JSON.stringify({ sdp:localSdp }),
         signal:AbortSignal.timeout(25_000),
       });
       const result = await response.json().catch(() => null) as OfferResponse | null;
