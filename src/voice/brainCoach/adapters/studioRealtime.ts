@@ -11,6 +11,14 @@ type RealtimeEvent = {
 
 type OfferResponse = { sdp?:string };
 
+const feedbackInstruction = (feedback: unknown): string | null => {
+  if (feedback === "correct") return "Say exactly one brief warm response such as: That’s right.";
+  if (feedback === "partly_correct") return "Say exactly one brief warm response such as: You got part of that.";
+  if (feedback === "incorrect") return "Say exactly one brief encouraging response such as: Not quite, but good try.";
+  if (feedback === "unavailable") return "Say exactly one neutral response such as: Thanks. Let’s keep going. Do not claim it was right or wrong.";
+  return null;
+};
+
 const waitForIceGathering = async (peer: RTCPeerConnection, timeoutMs = 5_000): Promise<void> => {
   if (peer.iceGatheringState === "complete") return;
   await new Promise<void>((resolve) => {
@@ -85,6 +93,7 @@ export class StudioBrainCoachVoiceRunner {
       if (output.ended === true) {
         this.closeAfterResponse = true;
       }
+      const feedback = feedbackInstruction(output.feedback);
       if (output.abandoned === true) {
         this.send({
           type:"response.create",
@@ -102,11 +111,23 @@ export class StudioBrainCoachVoiceRunner {
           type:"response.create",
           response:{
             instructions:[
+              ...(feedback ? [feedback] : []),
               "Tell the participant their Brain Coach practice is complete.",
               "Ask whether they want to do another practice now.",
               `If they say yes, call start_brain_coach_session with program_key ${this.programKey} and continue with only the returned questions.`,
               "If they say no, say a brief goodbye and call end_conversation with no arguments.",
               "Do not end the conversation while waiting for their answer.",
+            ].join(" "),
+          },
+        });
+      } else if (feedback) {
+        this.send({
+          type:"response.create",
+          response:{
+            instructions:[
+              feedback,
+              "Then continue naturally with only the exact next prompt or questions returned by the tool.",
+              "Keep it short. Do not mention scoring, points, checking, processing, or tool use.",
             ].join(" "),
           },
         });

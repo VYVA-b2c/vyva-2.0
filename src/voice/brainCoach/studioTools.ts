@@ -1,6 +1,7 @@
 import {
   BrainCoachVoiceSession,
   type BrainCoachVoiceStep,
+  type VoiceAnswerFeedback,
   type VoicePracticeEvent,
 } from "@/lib/brainCoachVoiceSession";
 
@@ -16,6 +17,7 @@ type ToolResult = {
   step?: BrainCoachVoiceStep | null;
   error?: string;
   guidance?: string;
+  feedback?: VoiceAnswerFeedback;
 };
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -79,7 +81,7 @@ export class StudioBrainCoachToolController {
       const result = await this.session.submit(args.step_index as number, params);
       this.step = result.step;
       this.state = result.done ? "completed" : "in_progress";
-      return this.current();
+      return { ...this.current(), feedback:result.feedback };
     }
 
     if (name === "report_brain_coach_transcription_failed") {

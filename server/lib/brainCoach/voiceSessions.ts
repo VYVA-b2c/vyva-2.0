@@ -7,6 +7,7 @@ import type { Area } from "./core/types.js";
 type Row = QueryResultRow;
 type Answer = string | number | null;
 type Detail = { detail_key: string; status: "confirmed" | "pending_review" | "skipped"; points: number; max_points: number };
+export type VoiceAnswerFeedback = "correct" | "partly_correct" | "incorrect" | "unavailable";
 export class VoiceSessionError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
@@ -107,6 +108,16 @@ function publicSession(s: Row) {
 }
 const planIds = (s: Row): string[] => s.metadata.voice_content_ids;
 const isClosed = (s: Row) => !!s.completed_at || s.abandoned;
+
+export function voiceAnswerFeedback(details: Detail[] | undefined): VoiceAnswerFeedback {
+  if (!details?.length || details.some(detail => detail.status !== "confirmed")) return "unavailable";
+  const earned = details.reduce((sum, detail) => sum + Number(detail.points), 0);
+  const available = details.reduce((sum, detail) => sum + Number(detail.max_points), 0);
+  if (!(available > 0) || !Number.isFinite(earned) || !Number.isFinite(available)) return "unavailable";
+  if (earned === available) return "correct";
+  if (earned === 0) return "incorrect";
+  return "partly_correct";
+}
 
 export class VoiceSessions {
   constructor(private readonly pool: Pool) {}
@@ -219,7 +230,8 @@ export class VoiceSessions {
         if (Object.hasOwn(raw,"answer")) answerValue(raw.answer);
         else if (object(raw.answers) && Object.keys(raw.answers).length<=20) Object.values(raw.answers).forEach(answerValue);
         else return invalid("Send only raw answers");
-        return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true},next_step:finalize?await this.current(c,s):null };
+        return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true,
+          feedback:voiceAnswerFeedback(st.raw_response?.voice_details as Detail[] | undefined)},next_step:finalize?await this.current(c,s):null };
       }
       if (isClosed(s)) return conflict("Session is closed");
       const q = await this.question(c,s.language,st.content_item_id);
@@ -239,7 +251,8 @@ export class VoiceSessions {
       await c.query("update public.bc_session_steps set duration_seconds=greatest(0,floor(extract(epoch from (clock_timestamp()-created_at)))::integer) where id=$1",[st.id]);
       await c.query("select public.bc_refresh_step_from_details($1::uuid)",[st.id]);
       for (const d of written.rows) if (d.status === "pending_review") await c.query("select public.bc_emit_event($1,$2::uuid,'awaiting_review',$3,$4,$5,clock_timestamp())",["detail:"+d.id+":awaiting",id,index,st.activity_key,st.level]);
-      return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true},next_step:await this.current(c,s) };
+      return { session:publicSession(s),recorded_step:{step_index:index,activity_key:st.activity_key,completed:true,
+        feedback:voiceAnswerFeedback(details)},next_step:await this.current(c,s) };
     });
   }
 

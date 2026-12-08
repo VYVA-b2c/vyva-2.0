@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Pool } from "pg";
-import { VoiceSessions, ACTIVE_VOICE_QUESTION_SQL, parseVoiceAnswer, voiceStartInput } from "./voiceSessions";
+import { VoiceSessions, ACTIVE_VOICE_QUESTION_SQL, parseVoiceAnswer, voiceAnswerFeedback, voiceStartInput } from "./voiceSessions";
 
 const id="11111111-1111-4111-8111-111111111111", item="22222222-2222-4222-8222-222222222222";
 const otherItem="33333333-3333-4333-8333-333333333333";
@@ -13,6 +13,12 @@ function fake(script: Record<string,unknown>[][]) {
   return {calls,pool:{connect:async()=>c} as unknown as Pool};
 }
 describe("voice API",()=>{
+  it("reduces server scores to bounded member feedback without exposing points",()=>{
+    expect(voiceAnswerFeedback([{detail_key:"response",status:"confirmed",points:1,max_points:1}])).toBe("correct");
+    expect(voiceAnswerFeedback([{detail_key:"a",status:"confirmed",points:1,max_points:1},{detail_key:"b",status:"confirmed",points:0,max_points:1}])).toBe("partly_correct");
+    expect(voiceAnswerFeedback([{detail_key:"response",status:"confirmed",points:0,max_points:1}])).toBe("incorrect");
+    expect(voiceAnswerFeedback([{detail_key:"response",status:"pending_review",points:0,max_points:1}])).toBe("unavailable");
+  });
   it("requires a device and URL-safe start key",()=>{
     expect(voiceStartInput({program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"}).deviceType).toBe("web");
     expect(()=>voiceStartInput({program_key:"test_voice",client_result_id:"voice-attempt-01"})).toThrow();
@@ -81,6 +87,7 @@ describe("voice API",()=>{
     const f=fake([[session],[{...step,raw_response:{voice_details:[detail]}}],[q],[{points:1}],[{id:"d",status:"confirmed"}],[],[],[{...step,completed:true}]]);
     const result=await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:"739"}},true);
     expect(result.next_step).toBeNull();
+    expect(result.recorded_step.feedback).toBe("correct");
     expect(f.calls.filter(c=>c.sql.includes("bc_refresh_step_from_details"))).toHaveLength(1);
     expect(f.calls.find(c=>c.sql.startsWith("insert into public.bc_step_details"))?.params?.[2]).toBe(JSON.stringify([detail]));
   });

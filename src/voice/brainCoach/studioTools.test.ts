@@ -25,7 +25,7 @@ class FakeSession {
   async start(program:string){this.starts.push(program);return {done:false,step:first};}
   async submit(index:number,params:Record<string,unknown>){
     this.submissions.push({index,params});
-    return index === 1 ? {done:true,step:null} : {done:false,step:second};
+    return index === 1 ? {done:true,step:null,feedback:"correct" as const} : {done:false,step:second,feedback:"incorrect" as const};
   }
   async stage(type:string){this.stages.push(type);}
   async abandon(){this.abandoned+=1;}
@@ -50,6 +50,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     expect(session.submissions).toEqual([{index:0,params:{answer:"869"}}]);
     expect(result).toMatchObject({ok:true,step:second});
+    expect(result.feedback).toBe("incorrect");
     expect(JSON.stringify(result)).not.toMatch(/transcript|audio|points|score/i);
   });
 
@@ -60,7 +61,7 @@ describe("VYVA Studio Brain Coach client tools",()=>{
     await tools.invoke("submit_brain_coach_answer",{step_index:0,answer:"869"});
     const result=await tools.invoke("submit_brain_coach_answer",{step_index:1,answer:"Elsie"});
     expect(session.submissions[1]).toEqual({index:1,params:{answers:{who:"Elsie"}}});
-    expect(result).toMatchObject({ok:true,state:"completed",done:true});
+    expect(result).toMatchObject({ok:true,state:"completed",done:true,feedback:"correct"});
   });
 
   it("starts another backend session after a completed practice",async()=>{

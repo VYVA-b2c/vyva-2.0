@@ -14,7 +14,8 @@ export type BrainCoachVoiceStep = {
   };
 };
 type Step = BrainCoachVoiceStep;
-type SessionResponse = { session: {id:string;language?:string;completed_at?:string|null;abandoned?:boolean}; step?:Step|null; next_step?:Step|null };
+export type VoiceAnswerFeedback = "correct" | "partly_correct" | "incorrect" | "unavailable";
+type SessionResponse = { session: {id:string;language?:string;completed_at?:string|null;abandoned?:boolean}; step?:Step|null; next_step?:Step|null; recorded_step?:{feedback?:VoiceAnswerFeedback} };
 type Post = (path:string,body:unknown,keepalive?:boolean)=>Promise<SessionResponse>;
 type Raw = { answer: string|number|null } | { answers: Record<string,string|number|null> };
 const identifier = () => globalThis.crypto.randomUUID();
@@ -129,8 +130,9 @@ export class BrainCoachVoiceSession {
       await this.post(this.path("/steps/"+index),body);
       const result=await this.post(this.path("/steps/"+index+"/details"),body);
       this.step=result.next_step??null;
-      if(!this.step){await this.complete();return {done:true,step:null};}
-      await this.event("listening");return {done:false,step:this.step};
+      const feedback=result.recorded_step?.feedback??"unavailable";
+      if(!this.step){await this.complete();return {done:true,step:null,feedback};}
+      await this.event("listening");return {done:false,step:this.step,feedback};
     });
   }
   private async complete(){

@@ -13,7 +13,8 @@ describe("Brain Coach voice bridge",()=>{
       return {session,step:path===""?step:null,next_step:null};
     },()=>"web",()=>("event-id-"+(++n)));
     await bridge.start("voice-program");
-    await bridge.submit(0,{answer:"123",transcript:"ignored",points:100,audio:"ignored"});
+    const submitted=await bridge.submit(0,{answer:"123",transcript:"ignored",points:100,audio:"ignored"});
+    expect(submitted.feedback).toBe("unavailable");
     expect(calls[0]?.body).toMatchObject({mode:"voice",device_type:"web",client_result_id:"event-id-1"});
     const events=calls.filter(c=>c.path.endsWith("/events"));
     expect(events[0]?.body).toEqual(events[1]?.body);
