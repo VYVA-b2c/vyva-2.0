@@ -5,7 +5,7 @@
   "installCommand": "npm ci",
   "outputDirectory": "dist",
   "functions": {
-    "api/cron/health-insights.ts": {
+    "api/cron/health-insights.js": {
       "maxDuration": 800
     },
     "api/**/*.js": {
