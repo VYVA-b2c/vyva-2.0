@@ -10,6 +10,13 @@ const graph = "https://graph.facebook.com/v27.0/1415540394986232";
 const purpose = "private_studio_brain_coach_invite";
 const hash = (value: string) => createHash("sha256").update(value).digest();
 
+type MetaResponseBody = {
+  error?: { code?: unknown };
+  calling?: { status?: unknown; call_icon_visibility?: unknown };
+  success?: unknown;
+  messages?: Array<{ id?: unknown }>;
+} | null;
+
 export async function postPrivateCallingControl(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
   const access = process.env.VYVA_PRIVATE_CALL_OPERATOR_KEY;
@@ -30,7 +37,7 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    return { ok: response.ok, data: await response.json() };
+    return { ok: response.ok, data: (await response.json()) as MetaResponseBody };
   }
 
   try {
