@@ -52,7 +52,9 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     const publicButtonOff = settings.data?.calling?.call_icon_visibility === "DISABLE_ALL";
     const calling = settings.data?.calling?.status === "ENABLED";
     if (!settings.ok) return res.status(502).json({ reason: "meta_settings_read_failed", code: settings.data?.error?.code });
-    if (action !== "invite") return res.json({ studioReady: true, calling, publicButtonOff });
+    const perCallRehearsal = studio?.perCallRehearsal === true;
+    if (action !== "invite") return res.json({ studioReady: true, calling, publicButtonOff, perCallRehearsal });
+    if (!perCallRehearsal) return res.status(409).json({ reason: "fresh_rehearsal_required" });
     if (!publicButtonOff || !calling) return res.status(409).json({ reason: "private_call_settings_required" });
 
     await assertHealthContactNotOptedOut(`+${tester}`);

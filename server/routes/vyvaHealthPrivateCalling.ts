@@ -18,7 +18,7 @@ const offer = z.object({
   timestamp: z.string().regex(/^\d{10}$/), session: z.object({ sdp_type: z.literal("offer"), sdp }),
 });
 const callValue = z.object({ metadata: z.object({ phone_number_id: z.literal(phoneId) }), calls: z.array(z.unknown()) });
-const studioAnswer = z.object({ answer: sdp });
+const studioAnswer = z.object({ answer: sdp, rehearsalId: z.uuid().optional() });
 
 function equal(a: string, b: string) {
   return timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
@@ -112,7 +112,7 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       const [existing] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.provider_message_id, call.id))).limit(1);
       if (existing) return;
-      const { answer } = studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
+      const { answer, rehearsalId } = studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
       let accepted = false;
       try {
         await metaAction(token, call.id, "pre_accept", answer);
@@ -121,7 +121,8 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       } finally {
         if (!accepted) await metaAction(token, call.id, "terminate").catch(() => undefined);
         await tx.insert(communicationsLog).values({ purpose, provider_message_id: call.id,
-          channel: "whatsapp_call", recipient: "private_test", status: accepted ? "accepted" : "failed" });
+          channel: "whatsapp_call", recipient: "private_test", status: accepted ? "accepted" : "failed",
+          metadata: rehearsalId ? { rehearsalId } : {} });
       }
     });
     return res.sendStatus(204);
