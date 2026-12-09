@@ -163,6 +163,45 @@ describe("Onboarding Agent profile expansion PR B", () => {
     expect(sectionPostCalls("/api/onboarding/section/cognitive")).toHaveLength(0);
   });
 
+  it("self-enrolls in Memory and Focus only after explicit selection and save", async () => {
+    seedOnboardingState();
+    apiFetchMock.mockImplementation(async (url, init) => {
+      if (url === "/api/brain-coach/enrollment" && init?.method === "POST") {
+        return jsonResponse({
+          self_enrollable: true,
+          enrollment: {
+            id: "enrollment-1",
+            program_key: "memory_and_focus",
+            state: "active",
+            sessions_completed: 0,
+            started_at: "2026-12-09T12:00:00.000Z",
+            name: "Memory and Focus",
+            sessions_week: 4,
+            session_target: 32,
+            minutes: 7,
+          },
+        }, 201);
+      }
+      if (url === "/api/brain-coach/enrollment") {
+        return jsonResponse({ enrollment: null, self_enrollable: true });
+      }
+      return jsonResponse({ ok: true });
+    });
+    renderSection(<CognitiveSection />);
+
+    fireEvent.click(await screen.findByTestId("checkbox-join-memory-focus"));
+    expect(sectionPostCalls("/api/brain-coach/enrollment")).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("button-cognitive-save"));
+
+    await waitFor(() => {
+      expect(sectionPostCalls("/api/onboarding/section/cognitive")).toHaveLength(1);
+      expect(sectionPostCalls("/api/brain-coach/enrollment")).toHaveLength(1);
+    });
+    expect(JSON.parse(String(sectionPostCalls("/api/brain-coach/enrollment")[0]?.[1]?.body))).toEqual({
+      program_key: "memory_and_focus",
+    });
+  });
+
   it("supports Hobbies correction/try-again and waits for explicit save", async () => {
     seedOnboardingState();
     renderSection(<HobbiesSection />);

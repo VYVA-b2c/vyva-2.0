@@ -6,6 +6,7 @@ import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
 import { VoiceSessions, VoiceSessionError } from "../lib/brainCoach/voiceSessions.js";
 import { ingestMemberEvent, validateMemberEvent } from "../lib/brainCoach/dashboard/events.js";
+import { getActiveProfileContext } from "../lib/profileAccess.js";
 import type { JsonObject, SessionMode, SessionRecord, SessionStepResult } from "../lib/brainCoach/core/types.js";
 
 /**
@@ -22,6 +23,7 @@ const router = Router();
 router.use("/practice", practiceRouter);
 const engine = createBrainCoachEngine(pool);
 const voiceSessions = new VoiceSessions(pool);
+const MEMBER_SELF_ENROLLABLE_PROGRAMS = new Set(["memory_and_focus"]);
 
 const profileIdOf = (req: Request): string =>
   (req as Request & { user?: { id: string } }).user!.id;
@@ -174,6 +176,120 @@ function fail(res: Response, error: unknown): void {
   if (!conflict) console.error("[brainCoach] request failed");
   res.status(conflict ? 409 : 500).json({ error: conflict ? message : "Brain Coach request failed" });
 }
+
+type EnrollmentRow = {
+  id: string;
+  program_key: string;
+  state: string;
+  sessions_completed: number;
+  started_at: Date | string;
+  name: string;
+  sessions_week: number;
+  session_target: number | null;
+  minutes: number;
+};
+
+function serializeEnrollment(row: EnrollmentRow | undefined) {
+  return row ? {
+    id: row.id,
+    program_key: row.program_key,
+    state: row.state,
+    sessions_completed: row.sessions_completed,
+    started_at: row.started_at,
+    name: row.name,
+    sessions_week: row.sessions_week,
+    session_target: row.session_target,
+    minutes: row.minutes,
+  } : null;
+}
+
+async function selfEnrollmentProfile(req: Request) {
+  const accountUserId = profileIdOf(req);
+  const context = await getActiveProfileContext(accountUserId);
+  const selfEnrollable = Boolean(
+    context.profileId === accountUserId &&
+    !context.needsProfileSetup &&
+    !context.needsProfileSelection &&
+    (context.role === "elder" || context.role === null),
+  );
+  return { accountUserId, profileId: context.profileId, selfEnrollable };
+}
+
+async function activeEnrollment(profileId: string): Promise<EnrollmentRow | undefined> {
+  const result = await pool.query<EnrollmentRow>(`
+    select mp.id, mp.program_key, mp.state, mp.sessions_completed, mp.started_at,
+           p.name, p.sessions_week, p.session_target, p.minutes
+      from public.bc_member_programs mp
+      join public.bc_programs p on p.key = mp.program_key
+     where mp.profile_id = $1 and mp.state = 'active' and p.is_active = true
+     order by mp.started_at desc
+     limit 1
+  `, [profileId]);
+  return result.rows[0];
+}
+
+router.get("/enrollment", async (req: Request, res: Response) => {
+  try {
+    const context = await selfEnrollmentProfile(req);
+    if (!context.selfEnrollable || !context.profileId) {
+      return res.json({ enrollment: null, self_enrollable: false });
+    }
+    return res.json({
+      enrollment: serializeEnrollment(await activeEnrollment(context.profileId)),
+      self_enrollable: true,
+    });
+  } catch {
+    return res.status(500).json({ error: "Could not load Brain Coach enrollment" });
+  }
+});
+
+router.post("/enrollment", async (req: Request, res: Response) => {
+  try {
+    const context = await selfEnrollmentProfile(req);
+    if (!context.selfEnrollable || !context.profileId) {
+      return res.status(403).json({ error: "Brain Coach self-enrollment is available only for your own profile" });
+    }
+
+    const programKey = typeof req.body?.program_key === "string" ? req.body.program_key.trim() : "";
+    if (!programKey) return res.status(400).json({ error: "program_key is required" });
+    if (!MEMBER_SELF_ENROLLABLE_PROGRAMS.has(programKey)) {
+      return res.status(404).json({ error: "Program not found" });
+    }
+
+    const program = engine.programs.find((candidate) => candidate.key === programKey);
+    if (!program) return res.status(404).json({ error: "Program not found" });
+    const member = await engine.storage.getMemberContext(context.profileId);
+    if (!member) return res.status(404).json({ error: "Member not found" });
+    if (program.needsScreen && !member.hasScreen) {
+      return res.status(409).json({ error: "This program currently requires a screen and touch controls" });
+    }
+
+    const available = await pool.query(
+      "select 1 from public.bc_programs where key=$1 and is_active=true",
+      [program.key],
+    );
+    if (!available.rowCount) return res.status(404).json({ error: "Program is not currently available" });
+
+    const inserted = await pool.query(`
+      insert into public.bc_member_programs (profile_id, program_key, state, assigned_by)
+      values ($1, $2, 'active', $1)
+      on conflict (profile_id) where state = 'active' do nothing
+      returning id
+    `, [context.profileId, program.key]);
+    const current = await activeEnrollment(context.profileId);
+    if (!current) return res.status(404).json({ error: "Program is not currently available" });
+    if (current.program_key !== program.key) {
+      return res.status(409).json({ error: "Another Brain Coach program is already active" });
+    }
+
+    return res.status(inserted.rowCount ? 201 : 200).json({
+      enrollment: serializeEnrollment(current),
+      self_enrollable: true,
+    });
+  } catch {
+    return res.status(500).json({ error: "Could not enroll in Brain Coach program" });
+  }
+});
 
 /**
  * Start, or resume. A retry carrying the same `client_result_id` returns the
