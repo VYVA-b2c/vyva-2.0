@@ -54,7 +54,8 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     if (!settings.ok) return res.status(502).json({ reason: "meta_settings_read_failed", code: settings.data?.error?.code });
     const perCallRehearsal = studio?.perCallRehearsal === true;
     if (action !== "invite") {
-      return res.json({ studioReady: true, calling, publicButtonOff, perCallRehearsal, udpBridge: studio?.udpBridge === true });
+      return res.json({ studioReady: true, calling, publicButtonOff, perCallRehearsal, udpBridge: studio?.udpBridge === true,
+        privateTextReady: process.env.VYVA_PRIVATE_TEXT_ENABLED === "1" && studio?.textReply === true });
     }
     if (!perCallRehearsal) return res.status(409).json({ reason: "fresh_rehearsal_required" });
     if (!publicButtonOff || !calling) return res.status(409).json({ reason: "private_call_settings_required" });

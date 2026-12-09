@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { healthDeliveryStatuses, healthInboundMessages, validHealthSignature } from "../lib/vyvaHealthInbound.js";
 import { saveHealthDelivery } from "../services/vyvaHealthDelivery.js";
 import { saveHealthInbound } from "../services/vyvaHealthInbound.js";
+import { privateStudioTextMessages, sendPrivateStudioTextReply } from "../services/vyvaHealthPrivateText.js";
 import { forwardPrivateCallingEvent, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
 
 export async function postVyvaHealthWebhook(req: Request, res: Response) {
@@ -30,6 +31,15 @@ export async function postVyvaHealthWebhook(req: Request, res: Response) {
   if (process.env.VYVA_PRIVATE_CALL_ENABLED === "1" &&
       privateInboundOffers(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "").size) {
     return forwardPrivateCallingEvent(payload, res);
+  }
+  if (process.env.VYVA_PRIVATE_TEXT_ENABLED === "1") {
+    try {
+      for (const message of privateStudioTextMessages(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "")) {
+        await sendPrivateStudioTextReply(message);
+      }
+    } catch {
+      return res.status(503).json({ error: "Private Studio reply temporarily unavailable." });
+    }
   }
   return res.json({ ok: true, received: messages.length, statuses: receipts.length });
 }

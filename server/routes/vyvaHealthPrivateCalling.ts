@@ -75,7 +75,7 @@ export async function postPrivateCallingEvent(req: Request, res: Response) {
   return forwardPrivateCallingEvent(payload, res);
 }
 
-export async function requestPrivateStudio(data: { offer: string } | { probe: true }) {
+export async function requestPrivateStudio(data: { offer: string } | { probe: true } | { text: string }) {
   const bridgeUrl = process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL;
   if (bridgeUrl) {
     const key = process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_SECRET;
