@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Stripe and PostgreSQL test doubles intentionally model partial provider payloads */
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
 import Stripe from "stripe";
 import express from "express";

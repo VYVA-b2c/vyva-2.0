@@ -38,4 +38,3 @@ create index vyva_package_periods_profile_idx on public.vyva_package_periods(pro
 alter table public.vyva_package_checkouts enable row level security;
 alter table public.vyva_package_periods enable row level security;
 revoke all on public.vyva_package_checkouts,public.vyva_package_periods from anon,authenticated;
-
