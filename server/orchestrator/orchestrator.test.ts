@@ -71,7 +71,7 @@ function directApp(legacyHandler: LegacyRouterHandler) {
   return app;
 }
 
-function goldenLegacyHandler(effect: ReturnType<typeof vi.fn>): LegacyRouterHandler {
+function goldenLegacyHandler(effect: (utterance: string) => unknown): LegacyRouterHandler {
   return (req, res) => {
     const body = req.body as {
       user_id?: string;
