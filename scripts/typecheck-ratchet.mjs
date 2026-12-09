@@ -31,9 +31,11 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const PROJECTS = ["tsconfig.app.json", "tsconfig.server.json"];
 const BASELINE = "typecheck-baseline.json";
+const TSC_BIN = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
 
 
 /** `path/to/file.ts(12,34): error TS2322: …` */
@@ -86,7 +88,7 @@ export function classifyRun({ project, status, signal, output, diagnostics }) {
 }
 
 function run(project) {
-  const result = spawnSync("npx", ["tsc", "--noEmit", "-p", project, "--pretty", "false"], {
+  const result = spawnSync(process.execPath, [TSC_BIN, "--noEmit", "-p", project, "--pretty", "false"], {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
@@ -247,7 +249,7 @@ function main() {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     process.exit(main());
   } catch (error) {
