@@ -78,6 +78,7 @@ import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
+import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
 import { scheduledCheckinsRouter } from "./routes/scheduledCheckins.js";
 import { requireEntitlement } from "./middleware/entitlements.js";
 import { languageMiddleware } from "./middleware/language.js";
@@ -203,6 +204,7 @@ app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256k
 const privateCallingWebhook = "/api/webhooks/meta/vyva-health-private-calls";
 app.get(privateCallingWebhook, getPrivateCallingChallenge);
 app.post(privateCallingWebhook, express.raw({ type: "application/json", limit: "128kb" }), postPrivateCallingEvent);
+app.post("/api/internal/whatsapp/vyva-health/private-calling/:action", postPrivateCallingControl);
 
 // Wound scan and home scan receive large base64 image payloads — register before the global JSON parser
 // so the route-specific limit (10mb) takes effect instead of the default ~100kb.

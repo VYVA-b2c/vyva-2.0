@@ -11,7 +11,7 @@ export async function saveHealthDelivery(receipt: HealthDelivery) {
     const [row] = await tx.select().from(communicationsLog).where(and(
       eq(communicationsLog.channel,"whatsapp"), eq(communicationsLog.provider_message_id,receipt.id),
       eq(communicationsLog.recipient,receipt.recipient),
-      inArray(communicationsLog.purpose,["marketing_manual_meta_whatsapp","marketing_manual_meta_whatsapp_self_test"]),
+      inArray(communicationsLog.purpose,["marketing_manual_meta_whatsapp","marketing_manual_meta_whatsapp_self_test","private_studio_brain_coach_invite"]),
       sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,
     )).limit(1).for("update");
     if (!row) return false;

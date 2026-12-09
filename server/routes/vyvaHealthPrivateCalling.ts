@@ -74,6 +74,29 @@ export async function postPrivateCallingEvent(req: Request, res: Response) {
   return forwardPrivateCallingEvent(payload, res);
 }
 
+export async function requestPrivateStudio(data: { offer: string } | { probe: true }) {
+  const studioUrl = process.env.VYVA_PRIVATE_CALL_STUDIO_URL;
+  const relaySecret = process.env.VYVA_BRAIN_COACH_CALL_RELAY_SECRET;
+  const share = process.env.VYVA_STUDIO_PRIVATE_DEPLOYMENT_SHARE;
+  if (!studioUrl || !relaySecret || !share) throw new Error("Studio call configuration unavailable");
+  const url = new URL(studioUrl);
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".vercel.app") || url.username || url.password) {
+    throw new Error("Invalid Studio preview deployment");
+  }
+  const access = new URL("/", url);
+  access.searchParams.set("_vercel_share", share);
+  const grant = await fetch(access, { redirect: "manual", signal: AbortSignal.timeout(3500) });
+  const cookies = grant.headers.getSetCookie().map(value => value.split(";", 1)[0]).join("; ");
+  if (grant.status !== 307 || !cookies) throw new Error("Studio deployment access unavailable");
+  const body = JSON.stringify(data);
+  const signature = createHmac("sha256", relaySecret).update(body).digest("hex");
+  const response = await fetch(url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(14_000),
+    headers: { "content-type": "application/json", "x-vyva-call-signature": `sha256=${signature}`, cookie: cookies },
+  });
+  if (!response.ok) throw new Error("Studio call negotiation failed");
+  return response.json();
+}
+
 export async function forwardPrivateCallingEvent(payload: unknown, res: Response) {
   if (process.env.VYVA_PRIVATE_CALL_ENABLED !== "1") return res.sendStatus(503);
   const matching = privateInboundOffers(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "");
@@ -81,25 +104,15 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
   if (matching.size !== 1) return res.sendStatus(400);
   const call = [...matching.values()][0];
   const token = process.env.META_VYVA_HEALTH_ACCESS_TOKEN;
-  const studioUrl = process.env.VYVA_PRIVATE_CALL_STUDIO_URL;
-  const relaySecret = process.env.VYVA_BRAIN_COACH_CALL_RELAY_SECRET;
-  if (!token || !studioUrl || !relaySecret) return res.sendStatus(503);
+  if (!token) return res.sendStatus(503);
 
   try {
-    const url = new URL(studioUrl);
-    if (url.protocol !== "https:" || url.username || url.password) return res.sendStatus(503);
     await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${purpose}:${call.id}`}))`);
       const [existing] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.provider_message_id, call.id))).limit(1);
       if (existing) return;
-      const body = JSON.stringify({ offer: call.session.sdp });
-      const requestSignature = createHmac("sha256", relaySecret).update(body).digest("hex");
-      const response = await fetch(url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(12_000),
-        headers: { "content-type": "application/json", "x-vyva-call-signature": `sha256=${requestSignature}` },
-      });
-      if (!response.ok) throw new Error("Studio call negotiation failed");
-      const { answer } = studioAnswer.parse(await response.json());
+      const { answer } = studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
       let accepted = false;
       try {
         await metaAction(token, call.id, "pre_accept", answer);
