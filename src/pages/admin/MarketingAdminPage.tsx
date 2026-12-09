@@ -55,6 +55,7 @@ const CHANNELS = [
   "tiktok",
 ] as const;
 const AUDIENCES = ["b2c", "b2b", "both"] as const;
+const AUDIENCE_FILTERS = [...AUDIENCES, "unknown"] as const;
 const TABS = ["dashboard", "social-studio", "journeys", "content", "content-tools", "calendar", "contacts", "settings"] as const;
 const CAMPAIGN_STATUSES = ["draft", "scheduled", "published", "paused", "archived"] as const;
 const JOURNEY_STATUSES = ["draft", "active", "paused", "archived"] as const;
@@ -87,6 +88,7 @@ const BULK_TRANSLATE_LANGUAGES = [
 
 type Channel = (typeof CHANNELS)[number];
 type Audience = (typeof AUDIENCES)[number];
+type AudienceFilter = (typeof AUDIENCE_FILTERS)[number] | "all";
 type Tab = (typeof TABS)[number];
 type ContactView = "contacts" | "create" | "lists";
 type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
@@ -4224,7 +4226,7 @@ export default function MarketingAdminPage() {
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState<Channel | "all">("all");
-  const [audienceFilter, setAudienceFilter] = useState<Audience | "all">("all");
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>("all");
   const [contentSourceFilter, setContentSourceFilter] = useState("all");
   const [contactSourceFilter, setContactSourceFilter] = useState("all");
   const [contactConsentFilter, setContactConsentFilter] = useState("all");
@@ -7192,7 +7194,7 @@ export default function MarketingAdminPage() {
               className={inputClass}
               value={audienceFilter}
               onChange={(event) =>
-                setAudienceFilter(event.target.value as Audience | "all")
+                setAudienceFilter(event.target.value as AudienceFilter)
               }
               aria-label="Audience filter"
               data-testid="select-marketing-audience-filter"
@@ -11875,7 +11877,7 @@ export default function MarketingAdminPage() {
                         </label>
                         <label className="grid gap-1 text-xs font-bold text-[#6d5b66]">
                           Audience
-                          <select className={inputClass} value={audienceFilter} onChange={(event) => setAudienceFilter(event.target.value)} data-testid="select-marketing-contact-audience-filter">
+                          <select className={inputClass} value={audienceFilter} onChange={(event) => setAudienceFilter(event.target.value as AudienceFilter)} data-testid="select-marketing-contact-audience-filter">
                             <option value="all">All audiences ({contacts.length})</option>
                             {AUDIENCE_FILTERS.map((value) => (
                               <option key={value} value={value}>
@@ -12261,17 +12263,17 @@ export default function MarketingAdminPage() {
                                     <td className="px-3 py-2 align-middle">
                                       {tagsAndLists.length ? (
                                         <div className="flex flex-wrap items-center gap-1">
-                                          {tagsAndLists.slice(0, 1).map((segment, index) => (
+                                          {tagsAndLists.slice(0, 2).map((segment, index) => (
                                             <Pill key={`${segment}-${index}`} className="max-w-full truncate bg-purple-50 text-purple-800">{segment}</Pill>
                                           ))}
-                                          {tagsAndLists.length > 1 ? <Pill className="bg-[#f5eee8] text-[#5b4a46]">+{tagsAndLists.length - 1}</Pill> : null}
+                                          {tagsAndLists.length > 2 ? <Pill className="bg-[#f5eee8] text-[#5b4a46]">+{tagsAndLists.length - 2}</Pill> : null}
                                         </div>
                                       ) : <span className="text-xs font-semibold text-[#8b7a73]">No tags</span>}
                                     </td>
                                     <td className="px-3 py-2 align-middle">
                                       <Pill className={statusClass(contact.consentStatus)}>{contact.consentStatus}</Pill>
                                     </td>
-                                    <td className="px-3 py-2 align-middle">
+                                    <td className="px-3 py-2 align-middle" data-testid={`marketing-contact-timeline-${contact.id}`}>
                                       <p className="truncate text-sm font-bold" title={contact.source}>{contact.source}</p>
                                       {timelineParts.length ? <p className="truncate text-xs font-semibold text-[#7d6b65]" title={timelineParts.join(" · ")}>{timelineParts[0]}</p> : null}
                                       <details className="mt-1">
@@ -12296,9 +12298,9 @@ export default function MarketingAdminPage() {
                                           <Pencil size={13} /> Edit
                                         </button>
                                         <button type="button" onClick={() => void deleteContact(contact)} className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 text-xs font-black disabled:cursor-not-allowed disabled:bg-[#f5eee8] ${confirmingContactDeleteId === contact.id ? "border-red-300 bg-red-700 text-white" : "border-red-200 bg-red-50 text-red-700"}`} disabled={contactSaving} data-testid={`button-marketing-delete-contact-${contact.id}`}>
-                                          <Trash2 size={13} /> {confirmingContactDeleteId === contact.id ? "Confirm" : "Delete"}
+                                          <Trash2 size={13} /> {confirmingContactDeleteId === contact.id ? "Confirm delete" : "Delete"}
                                         </button>
-                                        {confirmingContactDeleteId === contact.id ? <p className="rounded-lg bg-red-50 px-2 py-1 text-xs font-black text-red-800" data-testid={`marketing-contact-delete-confirmation-${contact.id}`}>Confirm to remove this contact.</p> : null}
+                                        {confirmingContactDeleteId === contact.id ? <p className="rounded-lg bg-red-50 px-2 py-1 text-xs font-black text-red-800" data-testid={`marketing-contact-delete-confirmation-${contact.id}`}>Click Confirm delete to remove this marketing contact.</p> : null}
                                       </div>
                                     </td>
                                   </tr>
