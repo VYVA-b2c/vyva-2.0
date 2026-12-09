@@ -26,6 +26,11 @@ import {
   parseProfileVoiceCommand,
   type ProfileVoiceDraft,
 } from "@/lib/profileVoiceCompletion";
+import {
+  getBrainCoachEnrollment,
+  joinMemoryAndFocus,
+  type BrainCoachEnrollmentResponse,
+} from "@/lib/brainCoachEnrollment";
 
 type CognitiveForm = {
   memory_difficulties: string;
@@ -95,6 +100,7 @@ export default function CognitiveSection() {
     communication_style: "standard",
   });
   const [saving, setSaving] = useState(false);
+  const [joinMemoryFocus, setJoinMemoryFocus] = useState(false);
   const [speakItOpen, setSpeakItOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<ProfileVoiceDraft | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
@@ -138,6 +144,11 @@ export default function CognitiveSection() {
 
   const { data, isLoading } = useQuery<{ profile: { cognitive?: CognitiveForm } | null }>({
     queryKey: ["/api/onboarding/state"],
+  });
+  const { data: enrollmentData } = useQuery<BrainCoachEnrollmentResponse>({
+    queryKey: ["/api/brain-coach/enrollment"],
+    queryFn: getBrainCoachEnrollment,
+    retry: false,
   });
 
   useEffect(() => {
@@ -322,20 +333,34 @@ export default function CognitiveSection() {
     if (saving) return;
     cancelAutoSave();
     setSaving(true);
-    let res: Response | undefined;
+    let profileResponse: Response | undefined;
+    let profileSaved = false;
     try {
-      res = await apiFetch("/api/onboarding/section/cognitive", {
+      profileResponse = await apiFetch("/api/onboarding/section/cognitive", {
         method: "POST",
         body: JSON.stringify(form),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!profileResponse.ok) throw new Error(`HTTP ${profileResponse.status}`);
+      profileSaved = true;
       await queryClient.invalidateQueries({ queryKey: ["/api/onboarding/state"] });
       setAutoSaveStatus("saved");
+
+      if (joinMemoryFocus && enrollmentData?.self_enrollable && !enrollmentData.enrollment) {
+        const joined = await joinMemoryAndFocus();
+        queryClient.setQueryData(["/api/brain-coach/enrollment"], joined);
+      }
+
       setVoiceGuidance({ voiceStatus: "idle", draftStatus: "saved" });
       navigate("/onboarding/complete/cognitive");
     } catch (err) {
-      const msg = await friendlyError(err, res && !res.ok ? res : undefined);
-      toast({ title: "Could not save cognitive profile", description: msg, variant: "destructive" });
+      const msg = profileSaved
+        ? err instanceof Error ? err.message : "Could not join Memory & Focus"
+        : await friendlyError(err, profileResponse && !profileResponse.ok ? profileResponse : undefined);
+      toast({
+        title: profileSaved ? "Profile saved, but program enrollment failed" : "Could not save cognitive profile",
+        description: msg,
+        variant: "destructive",
+      });
     } finally {
       setSaving(false);
     }
@@ -479,6 +504,34 @@ export default function CognitiveSection() {
             )}
           </div>
         </div>
+
+        {enrollmentData?.self_enrollable ? (
+          <div className="rounded-2xl border border-purple-200 bg-purple-50/70 p-4">
+            <p className="text-[15px] font-extrabold text-gray-800">Optional: Memory &amp; Focus program</p>
+            <p className="mt-1 text-sm leading-6 text-gray-700">
+              A guided screen-and-touch program of about 7 minutes, up to 4 times a week. VYVA saves participation and scores so you can follow your progress.
+            </p>
+            {enrollmentData.enrollment ? (
+              <p className="mt-3 rounded-xl bg-white/80 p-3 text-sm font-bold text-purple-900" data-testid="status-memory-focus-enrolled">
+                You are enrolled in Memory &amp; Focus.
+              </p>
+            ) : (
+              <label htmlFor="join-memory-focus" className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl bg-white/80 p-3">
+                <input
+                  id="join-memory-focus"
+                  type="checkbox"
+                  checked={joinMemoryFocus}
+                  onChange={(event) => setJoinMemoryFocus(event.target.checked)}
+                  data-testid="checkbox-join-memory-focus"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-purple-700"
+                />
+                <span className="text-sm font-bold leading-6 text-gray-800">
+                  Join Memory &amp; Focus when I save these preferences.
+                </span>
+              </label>
+            )}
+          </div>
+        ) : null}
 
         <div className="flex flex-col gap-2 pt-2">
           <OnboardingCompanionTarget targetId="cognitive-review-save">

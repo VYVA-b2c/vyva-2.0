@@ -1,12 +1,22 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MindMemoryScreen from "./MindMemoryScreen";
 import { HOME_MASTER_THEME_STORAGE_KEY } from "@/hooks/useHomeMasterTheme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
+import type { BrainCoachEnrollmentResponse } from "@/lib/brainCoachEnrollment";
 
 const guardPathMock = vi.hoisted(() => vi.fn());
+const enrollmentMocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  join: vi.fn(),
+}));
+
+vi.mock("@/lib/brainCoachEnrollment", () => ({
+  getBrainCoachEnrollment: enrollmentMocks.get,
+  joinMemoryAndFocus: enrollmentMocks.join,
+}));
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
@@ -32,7 +42,8 @@ function LocationProbe() {
   return <div data-testid="current-route">{location.pathname}</div>;
 }
 
-function renderMindMemory(progress?: BrainCoachProgress) {
+function renderMindMemory(progress?: BrainCoachProgress, enrollment?: BrainCoachEnrollmentResponse) {
+  enrollmentMocks.get.mockResolvedValue(enrollment ?? { enrollment: null, self_enrollable: false });
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -58,6 +69,8 @@ function renderMindMemory(progress?: BrainCoachProgress) {
 describe("MindMemoryScreen", () => {
   beforeEach(() => {
     guardPathMock.mockClear();
+    enrollmentMocks.get.mockReset();
+    enrollmentMocks.join.mockReset();
     window.localStorage.setItem(HOME_MASTER_THEME_STORAGE_KEY, "light");
   });
 
@@ -126,5 +139,51 @@ describe("MindMemoryScreen", () => {
 
     fireEvent.click(screen.getByTestId(testId));
     expect(screen.getByTestId("current-route")).toHaveTextContent(route);
+  });
+
+  it("lets an eligible member self-enroll and opens the program", async () => {
+    const joined: BrainCoachEnrollmentResponse = {
+      self_enrollable: true,
+      enrollment: {
+        id: "enrollment-1",
+        program_key: "memory_and_focus",
+        state: "active",
+        sessions_completed: 0,
+        started_at: "2026-12-09T12:00:00.000Z",
+        name: "Memory and Focus",
+        sessions_week: 4,
+        session_target: 32,
+        minutes: 7,
+      },
+    };
+    enrollmentMocks.join.mockResolvedValue(joined);
+    renderMindMemory(undefined, { enrollment: null, self_enrollable: true });
+
+    fireEvent.click(await screen.findByTestId("card-brain-coach-self-enroll"));
+
+    await waitFor(() => expect(enrollmentMocks.join).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId("current-route")).toHaveTextContent("/brain-coach/program/memory_and_focus");
+  });
+
+  it("opens an existing self-enrolled program without enrolling again", async () => {
+    renderMindMemory(undefined, {
+      self_enrollable: true,
+      enrollment: {
+        id: "enrollment-1",
+        program_key: "memory_and_focus",
+        state: "active",
+        sessions_completed: 3,
+        started_at: "2026-12-09T12:00:00.000Z",
+        name: "Memory and Focus",
+        sessions_week: 4,
+        session_target: 32,
+        minutes: 7,
+      },
+    });
+
+    fireEvent.click(await screen.findByTestId("card-brain-coach-active-program"));
+
+    expect(screen.getByTestId("current-route")).toHaveTextContent("/brain-coach/program/memory_and_focus");
+    expect(enrollmentMocks.join).not.toHaveBeenCalled();
   });
 });
