@@ -8,6 +8,7 @@ import { communicationsLog } from "../../shared/schema.js";
 const accountId = "1154439700568227";
 const phoneId = "1415540394986232";
 const purpose = "private_studio_brain_coach_call";
+const developmentMediaBridge = "https://5.222.107.190/private-call";
 const sdp = z.string().startsWith("v=0").max(30_000);
 const calls = z.object({ object: z.literal("whatsapp_business_account"), entry: z.array(z.object({
   id: z.string(), changes: z.array(z.object({ field: z.string(), value: z.unknown() })),
@@ -75,6 +76,19 @@ export async function postPrivateCallingEvent(req: Request, res: Response) {
 }
 
 export async function requestPrivateStudio(data: { offer: string } | { probe: true }) {
+  const bridgeUrl = process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL;
+  if (bridgeUrl) {
+    const key = process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_SECRET;
+    if (bridgeUrl !== developmentMediaBridge || !key) throw new Error("Development media bridge is not configured");
+    const body = JSON.stringify(data);
+    const signature = createHmac("sha256", key).update(body).digest("hex");
+    const response = await fetch(bridgeUrl, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(14_000),
+      headers: { "content-type": "application/json", "x-vyva-call-signature": `sha256=${signature}` },
+    });
+    if (!response.ok) throw new Error("Development media bridge did not accept the request");
+    return response.json();
+  }
+
   const studioUrl = process.env.VYVA_PRIVATE_CALL_STUDIO_URL;
   const relaySecret = process.env.VYVA_BRAIN_COACH_CALL_RELAY_SECRET;
   const share = process.env.VYVA_STUDIO_PRIVATE_DEPLOYMENT_SHARE;
@@ -122,7 +136,7 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
         if (!accepted) await metaAction(token, call.id, "terminate").catch(() => undefined);
         await tx.insert(communicationsLog).values({ purpose, provider_message_id: call.id,
           channel: "whatsapp_call", recipient: "private_test", status: accepted ? "accepted" : "failed",
-          metadata: rehearsalId ? { rehearsalId } : {} });
+          metadata: rehearsalId ? { rehearsalId, udpBridge: process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL === developmentMediaBridge } : {} });
       }
     });
     return res.sendStatus(204);
