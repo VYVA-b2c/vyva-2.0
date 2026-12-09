@@ -77,6 +77,7 @@ import { authRouter } from "./routes/auth.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
+import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
 import { scheduledCheckinsRouter } from "./routes/scheduledCheckins.js";
 import { requireEntitlement } from "./middleware/entitlements.js";
 import { languageMiddleware } from "./middleware/language.js";
@@ -194,6 +195,10 @@ app.post(
 
 // Stripe webhook must receive the raw body before JSON parsing
 app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
+
+const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
+app.get(vyvaHealthWebhook, getPrivateCallingChallenge);
+app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256kb" }), postVyvaHealthWebhook);
 
 const privateCallingWebhook = "/api/webhooks/meta/vyva-health-private-calls";
 app.get(privateCallingWebhook, getPrivateCallingChallenge);

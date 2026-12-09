@@ -69,10 +69,13 @@ export async function postPrivateCallingEvent(req: Request, res: Response) {
   const signature = req.get("x-hub-signature-256");
   if (!metaSecret || !Buffer.isBuffer(req.body) || !signature || !equal(signature,
     `sha256=${createHmac("sha256", metaSecret).update(req.body).digest("hex")}`)) return res.sendStatus(401);
-  if (process.env.VYVA_PRIVATE_CALL_ENABLED !== "1") return res.sendStatus(503);
-
   let payload: unknown;
   try { payload = JSON.parse(req.body.toString("utf8")); } catch { return res.sendStatus(400); }
+  return forwardPrivateCallingEvent(payload, res);
+}
+
+export async function forwardPrivateCallingEvent(payload: unknown, res: Response) {
+  if (process.env.VYVA_PRIVATE_CALL_ENABLED !== "1") return res.sendStatus(503);
   const matching = privateInboundOffers(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "");
   if (!matching.size) return res.sendStatus(204);
   if (matching.size !== 1) return res.sendStatus(400);
