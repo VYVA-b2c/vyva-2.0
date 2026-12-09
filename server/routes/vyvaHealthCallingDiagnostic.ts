@@ -14,7 +14,15 @@ export async function getVyvaHealthCallingDiagnostic(_req: Request, res: Respons
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
-    const data = await response.json();
+    // `response.json()` is `unknown`, so the three reads below do not typecheck
+    // without a shape. Declared rather than cast at each use, and deliberately
+    // `unknown` at the leaves: every field is still validated at runtime below
+    // (Number.isInteger, the status allowlist, the visibility regex), because
+    // this is an external API response and the shape is a claim, not a promise.
+    const data = (await response.json()) as {
+      error?: { code?: unknown } | null;
+      calling?: { status?: unknown; call_icon_visibility?: unknown } | null;
+    } | null;
     if (!response.ok) {
       const code = data?.error?.code;
       return res.status(502).json({ settingsReadable: false, metaHttpStatus: response.status,
