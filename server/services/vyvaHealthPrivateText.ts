@@ -8,7 +8,11 @@ import { assertHealthContactNotOptedOut } from "./vyvaHealthInbound.js";
 
 const pilotPurpose = "private_studio_brain_coach_text_reply";
 const healthAccount = "1154439700568227";
-const studioOutput = z.object({ reply: z.string().trim().min(1).max(2000) });
+const replyText = z.string().trim().min(1).max(2000);
+const studioOutput = z.union([
+  z.object({ reply: replyText, studioEnvironment: z.literal("production"), studioVersion: z.number().int().positive() }),
+  z.object({ reply: replyText, studioEnvironment: z.undefined() }),
+]);
 const graphOutput = z.object({ messages: z.array(z.object({ id: z.string().startsWith("wamid.") })).length(1) });
 
 export function privateStudioTextMessages(payload: unknown, tester: string, now = Date.now()) {
@@ -34,9 +38,10 @@ export async function sendPrivateStudioTextReply(message: HealthInbound) {
   const [existing] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(matching).limit(1);
   if (existing) return;
 
-  const { reply } = studioOutput.parse(await requestPrivateStudio({ text: message.text }));
+  const studio = studioOutput.parse(await requestPrivateStudio({ text: message.text }));
   await assertHealthContactNotOptedOut(message.from);
-  const metadata = { inboundMessageId: message.id, senderPhoneNumberId: HEALTH_PHONE_ID };
+  const metadata = { inboundMessageId: message.id, senderPhoneNumberId: HEALTH_PHONE_ID,
+    ...(studio.studioEnvironment === "production" ? { studioEnvironment: studio.studioEnvironment, studioVersion: studio.studioVersion } : {}) };
   const reservation = await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${pilotPurpose}:${message.id}`}))`);
     const [prior] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(matching).limit(1);
@@ -53,7 +58,7 @@ export async function sendPrivateStudioTextReply(message: HealthInbound) {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(6000),
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: tester, type: "text",
-        context: { message_id: message.id }, text: { preview_url: false, body: reply } }),
+        context: { message_id: message.id }, text: { preview_url: false, body: studio.reply } }),
     });
     const data = await response.json();
     const result = graphOutput.safeParse(data);

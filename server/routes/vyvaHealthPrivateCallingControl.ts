@@ -7,7 +7,6 @@ import { assertHealthContactNotOptedOut } from "../services/vyvaHealthInbound.js
 import { requestPrivateStudio } from "./vyvaHealthPrivateCalling.js";
 
 const graph = "https://graph.facebook.com/v27.0/1415540394986232";
-const purpose = "private_studio_brain_coach_invite";
 const hash = (value: string) => createHash("sha256").update(value).digest();
 
 export async function postPrivateCallingControl(req: Request, res: Response) {
@@ -22,7 +21,8 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     return res.sendStatus(503);
   }
   const action = req.params.action;
-  if (action !== "check" && action !== "enable" && action !== "invite") return res.sendStatus(404);
+  const productionInvite = action === "invite-production";
+  if (action !== "check" && action !== "enable" && action !== "invite" && !productionInvite) return res.sendStatus(404);
 
   async function meta(path: "settings" | "messages", body?: unknown) {
     const response = await fetch(`${graph}/${path}`, { method: body ? "POST" : "GET",
@@ -53,14 +53,18 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     const calling = settings.data?.calling?.status === "ENABLED";
     if (!settings.ok) return res.status(502).json({ reason: "meta_settings_read_failed", code: settings.data?.error?.code });
     const perCallRehearsal = studio?.perCallRehearsal === true;
-    if (action !== "invite") {
+    const productionReady = studio?.studioEnvironment === "production" && studio?.voiceReady === true
+      && Number.isInteger(studio?.studioVersion) && studio.studioVersion > 0;
+    if (action !== "invite" && !productionInvite) {
       return res.json({ studioReady: true, calling, publicButtonOff, perCallRehearsal, udpBridge: studio?.udpBridge === true,
+        ...(productionReady ? { studioEnvironment: "production", studioVersion: studio.studioVersion, privateVoiceReady: true } : {}),
         privateTextReady: process.env.VYVA_PRIVATE_TEXT_ENABLED === "1" && studio?.textReply === true });
     }
-    if (!perCallRehearsal) return res.status(409).json({ reason: "fresh_rehearsal_required" });
+    if (productionInvite ? !productionReady : !perCallRehearsal) return res.status(409).json({ reason: "requested_studio_route_unavailable" });
     if (!publicButtonOff || !calling) return res.status(409).json({ reason: "private_call_settings_required" });
 
     await assertHealthContactNotOptedOut(`+${tester}`);
+    const purpose = productionInvite ? "private_studio_brain_coach_production_invite" : "private_studio_brain_coach_invite";
     const reserved = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${purpose}))`);
       const [prior] = await tx.select({ id: communicationsLog.id, status: communicationsLog.status }).from(communicationsLog)
@@ -74,7 +78,9 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     if (reserved.existing) return res.json({ submitted: reserved.status === "accepted", status: reserved.status });
     const send = await meta("messages", {
       messaging_product: "whatsapp", recipient_type: "individual", to: tester, type: "interactive",
-      interactive: { type: "voice_call", body: { text: "VYVA Health private test. Tap below to try Studio Brain Coach in Development." },
+      interactive: { type: "voice_call", body: {
+        text: `VYVA Health private test. Tap below to try Studio Brain Coach in ${productionInvite ? "Production" : "Development"}.`,
+      },
         action: { name: "voice_call", parameters: { display_text: "Try Brain Coach", ttl_minutes: 20 } } },
     });
     const messageId = send.data?.messages?.[0]?.id;

@@ -19,7 +19,10 @@ const offer = z.object({
   timestamp: z.string().regex(/^\d{10}$/), session: z.object({ sdp_type: z.literal("offer"), sdp }),
 });
 const callValue = z.object({ metadata: z.object({ phone_number_id: z.literal(phoneId) }), calls: z.array(z.unknown()) });
-const studioAnswer = z.object({ answer: sdp, rehearsalId: z.uuid().optional() });
+const studioAnswer = z.union([
+  z.object({ answer: sdp, studioEnvironment: z.literal("production"), studioVersion: z.number().int().positive(), sessionId: z.uuid() }),
+  z.object({ answer: sdp, rehearsalId: z.uuid().optional(), studioEnvironment: z.undefined() }),
+]);
 
 function equal(a: string, b: string) {
   return timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
@@ -126,17 +129,21 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       const [existing] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.provider_message_id, call.id))).limit(1);
       if (existing) return;
-      const { answer, rehearsalId } = studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
+      const studio = studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
+      const udpBridge = process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL === developmentMediaBridge;
+      const metadata = studio.studioEnvironment === "production"
+        ? { studioEnvironment: studio.studioEnvironment, studioVersion: studio.studioVersion, sessionId: studio.sessionId, udpBridge }
+        : studio.rehearsalId ? { rehearsalId: studio.rehearsalId, udpBridge } : {};
       let accepted = false;
       try {
-        await metaAction(token, call.id, "pre_accept", answer);
-        await metaAction(token, call.id, "accept", answer);
+        await metaAction(token, call.id, "pre_accept", studio.answer);
+        await metaAction(token, call.id, "accept", studio.answer);
         accepted = true;
       } finally {
         if (!accepted) await metaAction(token, call.id, "terminate").catch(() => undefined);
         await tx.insert(communicationsLog).values({ purpose, provider_message_id: call.id,
           channel: "whatsapp_call", recipient: "private_test", status: accepted ? "accepted" : "failed",
-          metadata: rehearsalId ? { rehearsalId, udpBridge: process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL === developmentMediaBridge } : {} });
+          metadata });
       }
     });
     return res.sendStatus(204);
