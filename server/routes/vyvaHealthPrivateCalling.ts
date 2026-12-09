@@ -1,0 +1,136 @@
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import type { Request, Response } from "express";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "../db.js";
+import { communicationsLog } from "../../shared/schema.js";
+
+const accountId = "1154439700568227";
+const phoneId = "1415540394986232";
+const purpose = "private_studio_brain_coach_call";
+const sdp = z.string().startsWith("v=0").max(30_000);
+const calls = z.object({ object: z.literal("whatsapp_business_account"), entry: z.array(z.object({
+  id: z.string(), changes: z.array(z.object({ field: z.string(), value: z.unknown() })),
+})) });
+const offer = z.object({
+  id: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/), from: z.string().regex(/^\+?\d{7,15}$/),
+  event: z.literal("connect"), direction: z.literal("USER_INITIATED").optional(),
+  timestamp: z.string().regex(/^\d{10}$/), session: z.object({ sdp_type: z.literal("offer"), sdp }),
+});
+const callValue = z.object({ metadata: z.object({ phone_number_id: z.literal(phoneId) }), calls: z.array(z.unknown()) });
+const studioAnswer = z.object({ answer: sdp });
+
+function equal(a: string, b: string) {
+  return timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+}
+
+export function privateInboundOffers(payload: unknown, tester: string, now = Date.now()) {
+  const parsed = calls.safeParse(payload);
+  const matching = new Map<string, z.infer<typeof offer>>();
+  if (!parsed.success || !/^\d{7,15}$/.test(tester)) return matching;
+  for (const entry of parsed.data.entry) {
+    if (entry.id !== accountId) continue;
+    for (const change of entry.changes) {
+      if (change.field !== "calls") continue;
+      const value = callValue.safeParse(change.value);
+      if (!value.success) continue;
+      for (const candidate of value.data.calls) {
+        const call = offer.safeParse(candidate);
+        if (!call.success || call.data.from.replace(/^\+/, "") !== tester) continue;
+        const age = now - Number(call.data.timestamp) * 1000;
+        if (age >= -5000 && age <= 45_000) matching.set(call.data.id, call.data);
+      }
+    }
+  }
+  return matching;
+}
+
+export function getPrivateCallingChallenge(req: Request, res: Response) {
+  const token = process.env.META_VYVA_HEALTH_VERIFY_TOKEN;
+  const challenge = req.query["hub.challenge"];
+  const submitted = req.query["hub.verify_token"];
+  if (!token || req.query["hub.mode"] !== "subscribe" || typeof submitted !== "string"
+    || !equal(submitted, token) || typeof challenge !== "string" || !/^\d{1,100}$/.test(challenge)) return res.sendStatus(403);
+  return res.type("text/plain").send(challenge);
+}
+
+async function metaAction(token: string, callId: string, action: string, answer?: string) {
+  const response = await fetch(`https://graph.facebook.com/v27.0/${phoneId}/calls`, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(4500),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", call_id: callId, action,
+      ...(answer ? { session: { sdp_type: "answer", sdp: answer } } : {}) }),
+  });
+  // `response.json()` is `unknown`, so `.success` needs a shape. Left as
+  // `unknown` at the leaf and compared with a strict `!== true`, so anything
+  // other than a literal true still throws — same reasoning as the diagnostic
+  // route: an external API's shape is a claim, not a promise.
+  const body = (await response.json()) as { success?: unknown } | null;
+  if (!response.ok || body?.success !== true) throw new Error("Meta call action failed");
+}
+
+export async function postPrivateCallingEvent(req: Request, res: Response) {
+  const metaSecret = process.env.META_VYVA_HEALTH_APP_SECRET;
+  const signature = req.get("x-hub-signature-256");
+  if (!metaSecret || !Buffer.isBuffer(req.body) || !signature || !equal(signature,
+    `sha256=${createHmac("sha256", metaSecret).update(req.body).digest("hex")}`)) return res.sendStatus(401);
+  let payload: unknown;
+  try { payload = JSON.parse(req.body.toString("utf8")); } catch { return res.sendStatus(400); }
+  return forwardPrivateCallingEvent(payload, res);
+}
+
+export async function requestPrivateStudio(data: { offer: string } | { probe: true }) {
+  const studioUrl = process.env.VYVA_PRIVATE_CALL_STUDIO_URL;
+  const relaySecret = process.env.VYVA_BRAIN_COACH_CALL_RELAY_SECRET;
+  const share = process.env.VYVA_STUDIO_PRIVATE_DEPLOYMENT_SHARE;
+  if (!studioUrl || !relaySecret || !share) throw new Error("Studio call configuration unavailable");
+  const url = new URL(studioUrl);
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".vercel.app") || url.username || url.password) {
+    throw new Error("Invalid Studio preview deployment");
+  }
+  const access = new URL("/", url);
+  access.searchParams.set("_vercel_share", share);
+  const grant = await fetch(access, { redirect: "manual", signal: AbortSignal.timeout(3500) });
+  const cookies = grant.headers.getSetCookie().map(value => value.split(";", 1)[0]).join("; ");
+  if (grant.status !== 307 || !cookies) throw new Error("Studio deployment access unavailable");
+  const body = JSON.stringify(data);
+  const signature = createHmac("sha256", relaySecret).update(body).digest("hex");
+  const response = await fetch(url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(14_000),
+    headers: { "content-type": "application/json", "x-vyva-call-signature": `sha256=${signature}`, cookie: cookies },
+  });
+  if (!response.ok) throw new Error("Studio call negotiation failed");
+  return response.json();
+}
+
+export async function forwardPrivateCallingEvent(payload: unknown, res: Response) {
+  if (process.env.VYVA_PRIVATE_CALL_ENABLED !== "1") return res.sendStatus(503);
+  const matching = privateInboundOffers(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "");
+  if (!matching.size) return res.sendStatus(204);
+  if (matching.size !== 1) return res.sendStatus(400);
+  const call = [...matching.values()][0];
+  const token = process.env.META_VYVA_HEALTH_ACCESS_TOKEN;
+  if (!token) return res.sendStatus(503);
+
+  try {
+    await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${purpose}:${call.id}`}))`);
+      const [existing] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
+        .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.provider_message_id, call.id))).limit(1);
+      if (existing) return;
+      const { answer } = studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
+      let accepted = false;
+      try {
+        await metaAction(token, call.id, "pre_accept", answer);
+        await metaAction(token, call.id, "accept", answer);
+        accepted = true;
+      } finally {
+        if (!accepted) await metaAction(token, call.id, "terminate").catch(() => undefined);
+        await tx.insert(communicationsLog).values({ purpose, provider_message_id: call.id,
+          channel: "whatsapp_call", recipient: "private_test", status: accepted ? "accepted" : "failed" });
+      }
+    });
+    return res.sendStatus(204);
+  } catch {
+    return res.sendStatus(503);
+  }
+}
