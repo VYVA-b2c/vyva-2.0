@@ -55,6 +55,7 @@ const CHANNELS = [
   "tiktok",
 ] as const;
 const AUDIENCES = ["b2c", "b2b", "both"] as const;
+const AUDIENCE_FILTERS = [...AUDIENCES, "unknown"] as const;
 const TABS = ["dashboard", "social-studio", "journeys", "content", "content-tools", "calendar", "contacts", "settings"] as const;
 const CAMPAIGN_STATUSES = ["draft", "scheduled", "published", "paused", "archived"] as const;
 const JOURNEY_STATUSES = ["draft", "active", "paused", "archived"] as const;
@@ -87,6 +88,7 @@ const BULK_TRANSLATE_LANGUAGES = [
 
 type Channel = (typeof CHANNELS)[number];
 type Audience = (typeof AUDIENCES)[number];
+type AudienceFilter = (typeof AUDIENCE_FILTERS)[number] | "all";
 type Tab = (typeof TABS)[number];
 type ContactView = "contacts" | "create" | "lists";
 type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
@@ -4224,7 +4226,7 @@ export default function MarketingAdminPage() {
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState<Channel | "all">("all");
-  const [audienceFilter, setAudienceFilter] = useState<Audience | "all">("all");
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>("all");
   const [contentSourceFilter, setContentSourceFilter] = useState("all");
   const [contactSourceFilter, setContactSourceFilter] = useState("all");
   const [contactConsentFilter, setContactConsentFilter] = useState("all");
@@ -7192,7 +7194,7 @@ export default function MarketingAdminPage() {
               className={inputClass}
               value={audienceFilter}
               onChange={(event) =>
-                setAudienceFilter(event.target.value as Audience | "all")
+                setAudienceFilter(event.target.value as AudienceFilter)
               }
               aria-label="Audience filter"
               data-testid="select-marketing-audience-filter"
@@ -11862,6 +11864,72 @@ export default function MarketingAdminPage() {
                       title="Contacts"
                       subtitle={`${visibleContacts.length} visible of ${contacts.length} contacts.`}
                     >
+                      <div className="mb-3 grid gap-3 rounded-xl border border-[#eadfd5] bg-white p-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="marketing-contact-quick-filters">
+                        <label className="grid gap-1 text-xs font-bold text-[#6d5b66]">
+                          Search contacts
+                          <input
+                            className={inputClass}
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Name, organisation, email or phone"
+                            data-testid="input-marketing-contact-search"
+                          />
+                        </label>
+                        <label className="grid gap-1 text-xs font-bold text-[#6d5b66]">
+                          Audience
+                          <select className={inputClass} value={audienceFilter} onChange={(event) => setAudienceFilter(event.target.value as AudienceFilter)} data-testid="select-marketing-contact-audience-filter">
+                            <option value="all">All audiences ({contacts.length})</option>
+                            {AUDIENCE_FILTERS.map((value) => (
+                              <option key={value} value={value}>
+                                {value === "unknown" ? "Unknown" : value === "both" ? "Both audiences" : value.toUpperCase()} ({contacts.filter((contact) => contact.audienceType === value).length})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="grid gap-1 text-xs font-bold text-[#6d5b66]">
+                          Business vertical
+                          <select className={inputClass} value={contactVerticalFilter} onChange={(event) => setContactVerticalFilter(event.target.value)} data-testid="select-marketing-contact-vertical-quick-filter">
+                            <option value="all">All verticals ({contacts.length})</option>
+                            {contactVerticalOptions.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label} ({option.count})</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="grid gap-1 text-xs font-bold text-[#6d5b66]">
+                          Language
+                          <select className={inputClass} value={contactLanguageFilter} onChange={(event) => setContactLanguageFilter(event.target.value)} data-testid="select-marketing-contact-language-quick-filter">
+                            <option value="all">All languages ({contacts.length})</option>
+                            {contactLanguageOptions.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label} ({option.count})</option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 xl:col-span-4">
+                          <p className="text-xs font-bold text-[#6d5b66]" aria-live="polite">
+                            {visibleContacts.length} shown · {Math.max(0, contacts.length - visibleContacts.length)} hidden by current filters
+                            {search || audienceFilter !== "all" || contactFiltersActive ? " · filters combine" : ""}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearch("");
+                              setAudienceFilter("all");
+                              setContactSourceFilter("all");
+                              setContactConsentFilter("all");
+                              setContactLanguageFilter("all");
+                              setContactCategoryFilter("all");
+                              setContactVerticalFilter("all");
+                              setContactMarketFilter("all");
+                              setContactListFilter("all");
+                            }}
+                            disabled={!search && audienceFilter === "all" && !contactFiltersActive}
+                            className="inline-flex min-h-8 items-center justify-center rounded-lg border border-purple-200 bg-white px-3 text-xs font-black text-purple-700 disabled:cursor-not-allowed disabled:text-[#9d8b9d]"
+                            data-testid="button-marketing-reset-contact-filters"
+                          >
+                            Reset filters
+                          </button>
+                        </div>
+                      </div>
                       <details
                         className="group mb-3 rounded-xl border border-[#eadfd5] bg-[#fffaf4] p-3"
                         data-testid="marketing-contact-segmentation-filters"
@@ -12109,36 +12177,36 @@ export default function MarketingAdminPage() {
                         className="overflow-x-auto rounded-xl border border-[#eadfd5]"
                         data-testid="marketing-contacts-table"
                       >
-                        <table className="min-w-[2200px] w-full border-collapse text-left text-sm [&_td:nth-child(12)]:hidden [&_th:nth-child(12)]:hidden">
+                        <table className="min-w-[1480px] w-full table-fixed border-collapse text-left text-sm">
+                          <colgroup>
+                            <col className="w-[19%]" />
+                            <col className="w-[16%]" />
+                            <col className="w-[8%]" />
+                            <col className="w-[12%]" />
+                            <col className="w-[8%]" />
+                            <col className="w-[12%]" />
+                            <col className="w-[8%]" />
+                            <col className="w-[9%]" />
+                            <col className="w-[8%]" />
+                          </colgroup>
                           <thead className="bg-[#fbf8f5] text-xs font-black uppercase tracking-[0.12em] text-[#7d6b65]">
                             <tr>
-                              <th className="w-[20%] px-4 py-3">Contact</th>
-                              <th className="w-[22%] px-4 py-3">Email</th>
-                              <th className="w-[14%] px-4 py-3">Phone</th>
-                              <th className="px-4 py-3">WhatsApp</th>
-                              <th className="w-[10%] px-4 py-3">Audience</th>
-                              <th className="px-4 py-3">Organisation</th>
-                              <th className="px-4 py-3">Title / role</th>
-                              <th className="px-4 py-3">Lang</th>
-                              <th className="px-4 py-3">Category</th>
-                              <th className="px-4 py-3">Vertical</th>
-                              <th className="px-4 py-3">Market</th>
-                              <th className="px-4 py-3">Lovable profile</th>
-                              <th className="w-[16%] px-4 py-3">
-                                Lists & tags
-                              </th>
-                              <th className="w-[10%] px-4 py-3">Consent</th>
-                              <th className="px-4 py-3">Source</th>
-                              <th className="w-[11%] border-l border-[#eadfd5] px-4 py-3">
-                                Actions
-                              </th>
+                              <th className="px-3 py-2.5">Contact</th>
+                              <th className="px-3 py-2.5">Organisation / role</th>
+                              <th className="px-3 py-2.5">Audience</th>
+                              <th className="px-3 py-2.5">Vertical / category</th>
+                              <th className="px-3 py-2.5">Language / market</th>
+                              <th className="px-3 py-2.5">Lists & tags</th>
+                              <th className="px-3 py-2.5">Consent</th>
+                              <th className="px-3 py-2.5">Source</th>
+                              <th className="border-l border-[#eadfd5] px-3 py-2.5">Actions</th>
                             </tr>
                           </thead>
                           <tbody>
                             {visibleContacts.length === 0 ? (
                               <tr>
                                 <td
-                                  colSpan={16}
+                                  colSpan={9}
                                   className="px-4 py-6 text-center font-bold text-[#8b7a73]"
                                   data-testid="marketing-contact-empty-diagnostic"
                                 >
@@ -12162,184 +12230,77 @@ export default function MarketingAdminPage() {
                                 return (
                                   <tr
                                     key={contact.id}
-                                    className={`border-t border-[#f0e7df] align-top ${editingContactId === contact.id ? "bg-purple-50" : ""}`}
+                                    className={`border-t border-[#f0e7df] align-middle ${editingContactId === contact.id ? "bg-purple-50" : ""}`}
                                   >
-                                    <td className="px-4 py-3">
-                                      <p className="font-black">
-                                        {contact.fullName ||
-                                          contact.email ||
-                                          contact.phoneNumber ||
-                                          "Unnamed contact"}
-                                      </p>
-                                    </td>
-                                    <td className="max-w-[220px] px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.email || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.phoneNumber || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.whatsappNumber || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 font-black">
-                                      {(contact.audienceType as string) === "unknown" ? "Unknown" : contact.audienceType.toUpperCase()}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.companyName || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.roleLabel || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.language || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.category || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.vertical || "-"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs font-bold text-[#5b4a46]">
-                                      {contact.market || "-"}
-                                    </td>
-                                    <td className="max-w-[260px] px-4 py-3">
-                                      {profileSignals.length ? (
-                                        <div
-                                          className="flex flex-wrap gap-1.5"
-                                          data-testid={`marketing-contact-profile-signals-${contact.id}`}
-                                        >
-                                          {profileSignals.map((entry) => (
-                                            <Pill
-                                              key={entry.key}
-                                              className={entry.className}
-                                            >
-                                              {entry.label}: {entry.value}
-                                            </Pill>
-                                          ))}
-                                        </div>
-                                      ) : (
-                                        <span className="text-xs font-bold text-[#8b7a73]">
-                                          No profile signals
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="max-w-[320px] px-4 py-3">
-                                      {tagsAndLists.length ? (
-                                        <div className="flex flex-wrap gap-1.5">
-                                          {tagsAndLists
-                                            .slice(0, 2)
-                                            .map((segment, index) => (
-                                              <Pill
-                                                key={`${segment}-${index}`}
-                                                className="bg-purple-50 text-purple-800"
-                                              >
-                                                {segment}
-                                              </Pill>
-                                            ))}
-                                          {tagsAndLists.length > 2 ? (
-                                            <Pill className="bg-[#f5eee8] text-[#5b4a46]">
-                                              +{tagsAndLists.length - 2}
-                                            </Pill>
-                                          ) : null}
-                                        </div>
-                                      ) : (
-                                        <span className="text-xs font-bold text-[#8b7a73]">
-                                          No tags or lists
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="px-4 py-3">
-                                      <Pill
-                                        className={statusClass(
-                                          contact.consentStatus,
-                                        )}
-                                      >
-                                        {contact.consentStatus}
-                                      </Pill>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                      <div className="grid gap-2">
-                                        <p className="font-bold">
-                                          {contact.source}
-                                        </p>
-                                        {contact.lovableExternalId ? (
-                                          <p className="break-all text-xs font-semibold text-[#7d6b65]">
-                                            Lovable ID:{" "}
-                                            {contact.lovableExternalId}
-                                          </p>
-                                        ) : null}
-                                        {contact.profileId ? (
-                                          <p className="break-all text-xs font-semibold text-[#7d6b65]">
-                                            Profile: {contact.profileId}
-                                          </p>
-                                        ) : null}
-                                        {contact.organizationId ? (
-                                          <p className="break-all text-xs font-semibold text-[#7d6b65]">
-                                            Org: {contact.organizationId}
-                                          </p>
-                                        ) : null}
-                                        {timelineParts.length ? (
-                                          <div
-                                            className="grid gap-1"
-                                            data-testid={`marketing-contact-timeline-${contact.id}`}
-                                          >
-                                            {timelineParts.map((part) => (
-                                              <p
-                                                key={part}
-                                                className="text-xs font-semibold text-[#8b7a73]"
-                                              >
-                                                {part}
-                                              </p>
-                                            ))}
+                                    <td className="px-3 py-2 align-middle">
+                                      <p className="truncate font-black" title={contact.fullName}>{contact.fullName || contact.email || contact.phoneNumber || "Unnamed contact"}</p>
+                                      {contact.email ? <p className="truncate text-xs font-semibold text-[#6d5b66]" title={contact.email}>{contact.email}</p> : null}
+                                      {contact.phoneNumber || contact.whatsappNumber ? (
+                                        <details className="mt-1 text-xs">
+                                          <summary className="w-max cursor-pointer font-bold text-purple-700">Contact numbers</summary>
+                                          <div className="mt-1 grid gap-1 font-semibold text-[#5b4a46]">
+                                            {contact.phoneNumber ? <span>Phone: {contact.phoneNumber}</span> : null}
+                                            {contact.whatsappNumber ? <span>WhatsApp: {contact.whatsappNumber}</span> : null}
                                           </div>
-                                        ) : null}
-                                        <MetadataPanel
-                                          title="Imported contact data"
-                                          value={contact.metadata}
-                                          testId={`marketing-contact-metadata-${contact.id}`}
-                                        />
-                                      </div>
+                                        </details>
+                                      ) : null}
                                     </td>
-                                    <td
-                                      className={`w-[120px] border-l border-[#eadfd5] px-3 py-3 ${editingContactId === contact.id || confirmingContactDeleteId === contact.id ? "bg-purple-50" : "bg-white"}`}
-                                    >
-                                      <div className="flex flex-wrap gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            startContactEdit(contact)
-                                          }
-                                          className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-xl border border-[#eadfd5] bg-white px-3 text-xs font-black text-purple-700 disabled:cursor-not-allowed disabled:text-[#9d8b9d]"
-                                          disabled={contactSaving}
-                                          data-testid={`button-marketing-edit-contact-${contact.id}`}
-                                        >
+                                    <td className="px-3 py-2 align-middle">
+                                      <p className="truncate text-sm font-bold text-[#241133]" title={contact.companyName || ""}>{contact.companyName || "—"}</p>
+                                      <p className="truncate text-xs font-semibold text-[#6d5b66]" title={contact.roleLabel || ""}>{contact.roleLabel || "Role not stated"}</p>
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      <Pill className={statusClass(contact.audienceType)}>{(contact.audienceType as string) === "unknown" ? "Unknown" : contact.audienceType.toUpperCase()}</Pill>
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      <p className="truncate text-sm font-bold" title={contact.vertical || ""}>{contact.vertical || "—"}</p>
+                                      {contact.category ? <p className="truncate text-xs font-semibold text-[#6d5b66]" title={contact.category}>{contact.category}</p> : null}
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      <p className="truncate text-sm font-bold">{contact.language || "—"}</p>
+                                      {contact.market ? <p className="truncate text-xs font-semibold text-[#6d5b66]" title={contact.market}>{contact.market}</p> : null}
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      {tagsAndLists.length ? (
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          {tagsAndLists.slice(0, 2).map((segment, index) => (
+                                            <Pill key={`${segment}-${index}`} className="max-w-full truncate bg-purple-50 text-purple-800">{segment}</Pill>
+                                          ))}
+                                          {tagsAndLists.length > 2 ? <Pill className="bg-[#f5eee8] text-[#5b4a46]">+{tagsAndLists.length - 2}</Pill> : null}
+                                        </div>
+                                      ) : <span className="text-xs font-semibold text-[#8b7a73]">No tags</span>}
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      <Pill className={statusClass(contact.consentStatus)}>{contact.consentStatus}</Pill>
+                                    </td>
+                                    <td className="px-3 py-2 align-middle" data-testid={`marketing-contact-timeline-${contact.id}`}>
+                                      <p className="truncate text-sm font-bold" title={contact.source}>{contact.source}</p>
+                                      {timelineParts.length ? <p className="truncate text-xs font-semibold text-[#7d6b65]" title={timelineParts.join(" · ")}>{timelineParts[0]}</p> : null}
+                                      <details className="mt-1">
+                                        <summary className="w-max cursor-pointer whitespace-nowrap text-xs font-black text-purple-700">Imported data</summary>
+                                        <div className="mt-2 grid gap-2">
+                                          {profileSignals.length ? (
+                                            <div className="flex flex-wrap gap-1" data-testid={`marketing-contact-profile-signals-${contact.id}`}>
+                                              {profileSignals.map((entry) => <Pill key={entry.key} className={entry.className}>{entry.label}: {entry.value}</Pill>)}
+                                            </div>
+                                          ) : null}
+                                          {contact.lovableExternalId ? <p className="break-all text-xs font-semibold text-[#7d6b65]">Lovable ID: {contact.lovableExternalId}</p> : null}
+                                          {contact.profileId ? <p className="break-all text-xs font-semibold text-[#7d6b65]">Profile: {contact.profileId}</p> : null}
+                                          {contact.organizationId ? <p className="break-all text-xs font-semibold text-[#7d6b65]">Org: {contact.organizationId}</p> : null}
+                                          {timelineParts.slice(1).map((part) => <p key={part} className="text-xs font-semibold text-[#8b7a73]">{part}</p>)}
+                                          <MetadataPanel title="Imported contact data" value={contact.metadata} testId={`marketing-contact-metadata-${contact.id}`} />
+                                        </div>
+                                      </details>
+                                    </td>
+                                    <td className={`border-l border-[#eadfd5] px-2 py-2 align-middle ${editingContactId === contact.id || confirmingContactDeleteId === contact.id ? "bg-purple-50" : "bg-white"}`}>
+                                      <div className="flex flex-col gap-1">
+                                        <button type="button" onClick={() => startContactEdit(contact)} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[#eadfd5] bg-white px-2 text-xs font-black text-purple-700 disabled:cursor-not-allowed disabled:text-[#9d8b9d]" disabled={contactSaving} data-testid={`button-marketing-edit-contact-${contact.id}`}>
                                           <Pencil size={13} /> Edit
                                         </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void deleteContact(contact)
-                                          }
-                                          className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-black disabled:cursor-not-allowed disabled:bg-[#f5eee8] ${confirmingContactDeleteId === contact.id ? "border-red-300 bg-red-700 text-white" : "border-red-200 bg-red-50 text-red-700"}`}
-                                          disabled={contactSaving}
-                                          data-testid={`button-marketing-delete-contact-${contact.id}`}
-                                        >
-                                          <Trash2 size={13} />{" "}
-                                          {confirmingContactDeleteId ===
-                                          contact.id
-                                            ? "Confirm delete"
-                                            : "Delete"}
+                                        <button type="button" onClick={() => void deleteContact(contact)} className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 text-xs font-black disabled:cursor-not-allowed disabled:bg-[#f5eee8] ${confirmingContactDeleteId === contact.id ? "border-red-300 bg-red-700 text-white" : "border-red-200 bg-red-50 text-red-700"}`} disabled={contactSaving} data-testid={`button-marketing-delete-contact-${contact.id}`}>
+                                          <Trash2 size={13} /> {confirmingContactDeleteId === contact.id ? "Confirm delete" : "Delete"}
                                         </button>
-                                        {confirmingContactDeleteId ===
-                                        contact.id ? (
-                                          <p
-                                            className="basis-full rounded-lg bg-red-50 px-2 py-1 text-xs font-black text-red-800"
-                                            data-testid={`marketing-contact-delete-confirmation-${contact.id}`}
-                                          >
-                                            Click Confirm delete to remove this
-                                            marketing contact.
-                                          </p>
-                                        ) : null}
+                                        {confirmingContactDeleteId === contact.id ? <p className="rounded-lg bg-red-50 px-2 py-1 text-xs font-black text-red-800" data-testid={`marketing-contact-delete-confirmation-${contact.id}`}>Click Confirm delete to remove this marketing contact.</p> : null}
                                       </div>
                                     </td>
                                   </tr>
