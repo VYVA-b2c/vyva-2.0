@@ -61,7 +61,12 @@ async function metaAction(token: string, callId: string, action: string, answer?
     body: JSON.stringify({ messaging_product: "whatsapp", call_id: callId, action,
       ...(answer ? { session: { sdp_type: "answer", sdp: answer } } : {}) }),
   });
-  if (!response.ok || (await response.json()).success !== true) throw new Error("Meta call action failed");
+  // `response.json()` is `unknown`, so `.success` needs a shape. Left as
+  // `unknown` at the leaf and compared with a strict `!== true`, so anything
+  // other than a literal true still throws — same reasoning as the diagnostic
+  // route: an external API's shape is a claim, not a promise.
+  const body = (await response.json()) as { success?: unknown } | null;
+  if (!response.ok || body?.success !== true) throw new Error("Meta call action failed");
 }
 
 export async function postPrivateCallingEvent(req: Request, res: Response) {
