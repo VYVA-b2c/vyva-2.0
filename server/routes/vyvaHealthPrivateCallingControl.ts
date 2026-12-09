@@ -41,7 +41,7 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
   }
 
   try {
-    const studio = await requestPrivateStudio({ probe: true });
+    const studio = (await requestPrivateStudio({ probe: true })) as { ready?: unknown } | null;
     if (studio?.ready !== true) return res.status(503).json({ reason: "studio_unavailable" });
 
     if (action === "enable") {
