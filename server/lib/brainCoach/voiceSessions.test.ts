@@ -22,6 +22,12 @@ describe("voice API",()=>{
     expect(parseVoiceAnswer({raw_response:{answer:"123"}},q)).toEqual({answer:"123"});
     for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
   });
+  it("accepts only bounded JSON numbers for numeric activities",()=>{
+    const numeric={...q,activity_key:"number_sequence",scorer_key:"numeric_match"};
+    expect(parseVoiceAnswer({raw_response:{answer:42}},numeric)).toEqual({answer:42});
+    for(const answer of ["42",-1,1001,1.5]) expect(()=>parseVoiceAnswer({raw_response:{answer}},numeric)).toThrow();
+    expect(ACTIVE_VOICE_QUESTION_SQL).toContain("'numeric_match'");
+  });
   it("starts using the active enrollment and device, redacts the question",async()=>{
     const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[q],[session],[],[q],[]]);
     const result=await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
