@@ -135,6 +135,7 @@ const cognitiveAssessmentWriteLimiter = rateLimit({
   limit: 60,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  keyGenerator: (req) => req.user?.id ?? "unauthenticated",
   message: { error: "Too many assessment requests. Try again shortly." },
 });
 
