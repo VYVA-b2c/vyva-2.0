@@ -51,6 +51,7 @@ import {
   supportsSocialMatching,
 } from "../lib/socialMatching.js";
 import { buildReadingClubDestination } from "../lib/readingClubDestination.js";
+import { parseRawAudioBody } from "../lib/rawAudioBody.js";
 import {
   buildUserConversationContext,
   type ConversationContextSummary,
@@ -2981,9 +2982,13 @@ router.post("/share-dropbox/notes/audio", shareDropboxAudioBody, async (req: Req
   const parsed = shareDropboxAudioQuerySchema.safeParse(req.query ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
-  const audio = Buffer.isBuffer(req.body) ? req.body : null;
-  if (!audio || audio.length < 32) return res.status(400).json({ error: "audio is required" });
-  if (audio.length > SHARE_DROPBOX_AUDIO_MAX_BYTES) return res.status(413).json({ error: "audio is too large" });
+  const parsedAudio = parseRawAudioBody(req.body, { maxBytes: SHARE_DROPBOX_AUDIO_MAX_BYTES });
+  if (parsedAudio.ok === false) {
+    return parsedAudio.reason === "too_large"
+      ? res.status(413).json({ error: "audio is too large" })
+      : res.status(400).json({ error: "audio is required" });
+  }
+  const { audio } = parsedAudio;
 
   const mimeType = shareDropboxAudioMimeType(req);
   try {

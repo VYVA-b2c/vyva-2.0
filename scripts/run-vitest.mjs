@@ -8,7 +8,6 @@ const baseVitestArgs = [
   "run",
   "--pool=forks",
   "--maxWorkers=2",
-  "--minWorkers=1",
   "--reporter=dot",
 ];
 const forwardedArgs = process.argv.slice(2);

@@ -158,6 +158,7 @@ import { dbHealthHandler } from "./routes/dbHealth.js";
 import { db } from "./db.js";
 import vyvaDemoRouter from "./routes/vyvaDemo.js";
 import { getGooglePlacesApiKey, getGooglePlacesApiKeySource } from "./lib/googlePlacesKey.js";
+import { googlePlaceDetailsUrl } from "./lib/googlePlacesUrl.js";
 import {
   CANVAS_FEATURE_FLAG_ENDPOINTS,
   resolveCanvasFeatureFlag,
@@ -451,15 +452,16 @@ app.get("/api/places/details/:placeId", async (req, res) => {
   if (!key) return res.status(503).json({ error: "Places API key not configured" });
 
   try {
-    const { placeId } = req.params;
     const full = req.query.full === "1";
     const fields = full
       ? "displayName,formattedAddress,nationalPhoneNumber,id,types,regularOpeningHours,location,websiteUri,internationalPhoneNumber"
       : "displayName,formattedAddress,nationalPhoneNumber,id,types";
-    const upstream = await fetch(
-      `https://places.googleapis.com/v1/places/${placeId}?fields=${fields}`,
-      { headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": fields } }
-    );
+    const upstreamUrl = googlePlaceDetailsUrl(req.params.placeId, fields);
+    if (!upstreamUrl) return res.status(400).json({ error: "Invalid place ID" });
+
+    const upstream = await fetch(upstreamUrl, {
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": fields },
+    });
     const data = await upstream.json() as unknown;
     return res.status(upstream.status).json(data);
   } catch (err) {

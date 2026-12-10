@@ -1,5 +1,5 @@
 import { StudioVoicePractice } from "@/components/brain/StudioVoicePractice";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Brain } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -18,18 +18,36 @@ import { useReadableTextSize } from "@/hooks/useReadableTextSize";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { cn } from "@/lib/utils";
 import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import { brainCoachSessionBadge, latestCompletedSessionForModule } from "@/games/brainCoachModuleProgress";
+import {
+  getBrainCoachEnrollment,
+  joinMemoryAndFocus,
+  type BrainCoachEnrollmentResponse,
+} from "@/lib/brainCoachEnrollment";
 
 export default function MindMemoryScreen() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { isDark } = useHomeMasterTheme();
   const { size: readableTextSize } = useReadableTextSize();
   const { data: brainCoachProgress } = useQuery<BrainCoachProgress>({
     queryKey: ["/api/games/progress"],
     retry: false,
+  });
+  const { data: enrollmentData } = useQuery<BrainCoachEnrollmentResponse>({
+    queryKey: ["/api/brain-coach/enrollment"],
+    queryFn: getBrainCoachEnrollment,
+    retry: false,
+  });
+  const joinProgram = useMutation({
+    mutationFn: joinMemoryAndFocus,
+    onSuccess: (data) => {
+      queryClient.setQueryData(["/api/brain-coach/enrollment"], data);
+      navigate("/brain-coach/program/memory_and_focus");
+    },
   });
   const mindPresentation = useScreenPresentation({
     screenId: "mind",
@@ -98,12 +116,39 @@ export default function MindMemoryScreen() {
 
         <StudioVoicePractice />
 
+        {joinProgram.isError ? (
+          <p role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-800">
+            {joinProgram.error instanceof Error ? joinProgram.error.message : "Could not join Memory & Focus"}
+          </p>
+        ) : null}
+
         <section
           className={`mt-7 ${MENU_GRID_CLASS}`}
           data-testid="mind-memory-cards"
           data-card-layout="canonical-health-hub-grid"
           aria-label={t("mindMemory.library.chooseSkill", "Choose a skill")}
         >
+          {enrollmentData?.enrollment ? (
+            <CanonicalMenuTile
+              testId="card-brain-coach-active-program"
+              onClick={() => navigate(`/brain-coach/program/${enrollmentData.enrollment!.program_key}`)}
+              title={enrollmentData.enrollment.name}
+              icon={Brain}
+              accent="bridge"
+              isDark={isDark}
+              status={<span className="sr-only">Active program · {enrollmentData.enrollment.sessions_completed} sessions completed</span>}
+            />
+          ) : enrollmentData?.self_enrollable ? (
+            <CanonicalMenuTile
+              testId="card-brain-coach-self-enroll"
+              onClick={() => { if (!joinProgram.isPending) joinProgram.mutate(); }}
+              title={joinProgram.isPending ? "Joining Memory & Focus…" : "Join Memory & Focus"}
+              icon={Brain}
+              accent="bridge"
+              isDark={isDark}
+              status={<span className="sr-only">Optional program · about 7 minutes · four times a week</span>}
+            />
+          ) : null}
           {BRAIN_COACH_MODULES.map((module) => {
             const activityCount = getBrainCoachActivitiesForModule(module.id).length;
             const latestSession = latestCompletedSessionForModule(brainCoachProgress, module.id);

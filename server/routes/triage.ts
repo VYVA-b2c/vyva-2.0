@@ -43,6 +43,7 @@ import {
   type TriageWizardMatrixStage,
 } from "../lib/triageWizardMatrix.js";
 import { languageName, normalizeAppLanguage } from "../../shared/language.js";
+import { parseRawAudioBody } from "../lib/rawAudioBody.js";
 import {
   localizeTriageAnswerLabel,
   localizeTriageQuestion,
@@ -102,10 +103,11 @@ async function activeHealthConditionsFor(userId: string): Promise<string[]> {
 }
 
 export async function transcribeTriageAudioHandler(req: Request, res: Response) {
-  const audio = Buffer.isBuffer(req.body) ? req.body : null;
-  if (!audio || audio.length < 32) {
+  const parsedAudio = parseRawAudioBody(req.body);
+  if (!parsedAudio.ok) {
     return res.status(400).json({ error: "audio is required" });
   }
+  const { audio } = parsedAudio;
 
   const apiKey = process.env.OPENAI_API_KEY ?? "";
   if (!apiKey) {
