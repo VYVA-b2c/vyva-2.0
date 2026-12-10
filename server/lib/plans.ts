@@ -2,8 +2,9 @@ import { and, eq, or } from "drizzle-orm";
 import { db } from "../db.js";
 import { subscriptionPlans, tierEntitlements } from "../../shared/schema.js";
 import { isMissingOnConflictConstraintError, isRelationSchemaUnavailableError } from "./dbCompatibility.js";
+import { PACKAGE_PLANS } from "./packagePlans.js";
 
-export const DEFAULT_PLAN_CATALOG = [
+const BASE_PLAN_CATALOG = [
   {
     plan_id: "free",
     name: "Free",
@@ -74,11 +75,16 @@ export const DEFAULT_PLAN_CATALOG = [
   },
 ] as const;
 
+export const DEFAULT_PLAN_CATALOG = [BASE_PLAN_CATALOG[0], ...Object.entries(PACKAGE_PLANS).map(([id,plan],index) => ({
+  ...BASE_PLAN_CATALOG[1],plan_id:id,name:plan.name,description:`${plan.minutes} minutes of VYVA usage per month`,
+  price_eur:plan.cents,price_gbp:0,trial_days:0,stripe_price_id_eur:plan.priceId,sort_order:index+1,
+  entitlement:{...BASE_PLAN_CATALOG[1].entitlement,tier:id,display_name:plan.name,custom_features:{monthly_minutes:plan.minutes}},
+}))];
+
 export type BillingCurrency = "eur" | "gbp";
 
 const LEGACY_TIER_MAP: Record<string, string> = {
   trial: "free",
-  essential: "premium",
   unlimited: "premium",
 };
 
@@ -173,7 +179,7 @@ export function planPrice(plan: typeof subscriptionPlans.$inferSelect, currency:
 
 export function planStripePriceId(plan: typeof subscriptionPlans.$inferSelect, currency: BillingCurrency): string | null {
   const configured = currency === "gbp" ? plan.stripe_price_id_gbp : plan.stripe_price_id_eur;
-  return configured || process.env.STRIPE_PREMIUM_PRICE_ID || null;
+  return configured || (plan.plan_id === "premium" ? process.env.STRIPE_PREMIUM_PRICE_ID || null : null);
 }
 
 export async function ensureDefaultPlans() {
@@ -186,7 +192,7 @@ export async function ensureDefaultPlans() {
 
   for (const plan of DEFAULT_PLAN_CATALOG) {
     if (!planIds.has(plan.plan_id)) {
-      await upsertPlanWithEntitlement(plan);
+      await upsertPlanWithEntitlement({...plan,features:[...plan.features]});
       continue;
     }
 

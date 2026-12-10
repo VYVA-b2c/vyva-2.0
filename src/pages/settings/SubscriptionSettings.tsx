@@ -32,6 +32,7 @@ type BillingStatus = {
   trial_ends_at?: string | null;
   has_billing_account?: boolean;
   plan?: SubscriptionPlan | null;
+  minute_allowance?: { allowance_minutes: number; period_end: string } | null;
 };
 
 function formatPrice(plan: SubscriptionPlan, currency: "eur" | "gbp") {
@@ -135,6 +136,7 @@ const SubscriptionSettings = () => {
             <p className="font-body text-[17px] font-black text-vyva-text-1" data-testid="text-subscription-current-plan">
               Current plan: <span className="capitalize">{currentPlanName}</span>
             </p>
+            {status?.minute_allowance && <p className="mt-2 text-sm">{status.minute_allowance.allowance_minutes} minutes included in this billing period, ending {new Date(status.minute_allowance.period_end).toLocaleDateString()}.</p>}
             <p className="mt-1 font-body text-[14px] leading-relaxed text-vyva-text-2">
               {status?.status === "trial" && status.trial_days_remaining > 0
                 ? `${status.trial_days_remaining} trial days remaining`
@@ -177,7 +179,7 @@ const SubscriptionSettings = () => {
           )}
           {visiblePlans.map((plan) => {
             const active = currentPlanId === plan.plan_id;
-            const price = formatPrice(plan, currency);
+            const price = formatPrice(plan, ["essential","plus","premium"].includes(plan.plan_id) ? "eur" : currency);
             const features = Array.from(new Set([...(plan.features ?? []), ...entitlementLabels(plan)]));
             const isFree = plan.price_eur === 0 && plan.price_gbp === 0;
 
