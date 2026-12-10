@@ -16,6 +16,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const deviceTypes: readonly string[] = [...DEVICE_TYPES, "other"];
 const markets: Record<string, string> = { en: "en-GB", english: "en-GB", es: "es-ES", spanish: "es-ES", de: "de-DE", german: "de-DE", fr: "fr-FR", french: "fr-FR", pt: "pt-PT", portuguese: "pt-PT" };
+const unmatchedAcceptedPhraseIsWrong = new Set(["instruction_follow", "odd_one_out", "spoken_riddles"]);
 
 function market(...languages: unknown[]): string {
   for (const language of languages) {
@@ -175,6 +176,11 @@ export class VoiceSessions {
       let result: unknown;
       try { result = (await c.query("select bc_editorial.voice_rehearsal_score($1::uuid,$2::text) as points",[q.editorial_id,answer])).rows[0]?.points; }
       catch { throw new VoiceSessionError(503,"Voice scorer is unavailable"); }
+      // These released activities have complete accepted-answer sets and no
+      // review path: raw answers are deliberately never persisted. An
+      // unmatched phrase is therefore a confirmed zero, not an impossible
+      // pending review.
+      if (result === null && q.scorer_key === "accepted_phrase" && unmatchedAcceptedPhraseIsWrong.has(q.activity_key)) result = 0;
       if (result === null) details.push({detail_key:key,status:"pending_review",points:0,max_points:1});
       else if (result !== undefined && (Number(result)===0 || Number(result)===1)) details.push({detail_key:key,status:"confirmed",points:Number(result),max_points:1});
       else throw new VoiceSessionError(503,"Voice scorer returned an invalid result");
