@@ -159,6 +159,7 @@ describe("the contract itself", () => {
       { id: "fluency_semantic", content: semanticContent },
       { id: "fluency_phonemic", content: { letter: "X" } },
       { id: "clock_drawing", content: clockContent },
+      { id: "digit_span", content: { forward_trials: [{ length: 3, sequences: ["0-0-0"] }], backward_trials: [] } },
     ].map(redactRunnerTaskContent);
 
     expect(findScorerOwnedKeys(tasks)).toEqual([]);
@@ -171,25 +172,15 @@ describe("the contract itself", () => {
   });
 });
 
-describe("digit span is NOT covered yet — tripwire for Stage 0b", () => {
-  // Deliberately asserts the gap, so this test fails the moment digit span is
-  // fixed and forces the lists and the docs to be updated together. A silent
-  // pass here would let someone read the redaction above and conclude the whole
-  // instrument is covered.
-  //
-  // Why it is deferred: digit span is an adaptive ladder, not a selection. A
-  // correct answer moves to the next longer length; a wrong one retries the
-  // same length using the SECOND sequence. Both per length are in use, so a
-  // stable per-session pick would change the measurement rather than the
-  // payload. Bounding it to one trial needs stepwise serving.
-  it("still sends the trial sequences, by design, until stepwise serving lands", () => {
+describe("digit span Stage 0b redaction", () => {
+  it("removes both complete trial ladders from the runner task", () => {
     const digitSpan = { forward_trials: [{ length: 3, sequences: ["0-0-0"] }], backward_trials: [] };
     const out = redactScorerOwnedKeys(digitSpan);
-    expect(out).toHaveProperty("forward_trials");
-    expect(out).toHaveProperty("backward_trials");
+    expect(out).not.toHaveProperty("forward_trials");
+    expect(out).not.toHaveProperty("backward_trials");
   });
 
-  it("records the deferred keys so the gap is discoverable in code", () => {
-    expect([...DEFERRED_SCORER_OWNED_CONTENT_KEYS]).toEqual(["forward_trials", "backward_trials"]);
+  it("leaves no known deferred scorer-owned keys", () => {
+    expect([...DEFERRED_SCORER_OWNED_CONTENT_KEYS]).toEqual([]);
   });
 });

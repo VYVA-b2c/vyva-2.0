@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { buildResponseData } from "./CognitiveAssessmentRunnerPage";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+vi.mock("@/lib/queryClient", () => api);
+
+import { buildResponseData, DigitSpanFields } from "./CognitiveAssessmentRunnerPage";
 import type { CognitiveAssessmentRunnerTask } from "../../shared/cognitiveAssessmentRunner";
 
 function storyTask(content: Record<string, unknown>): CognitiveAssessmentRunnerTask {
@@ -29,6 +35,33 @@ function runnerTask(id: string, content: Record<string, unknown>): CognitiveAsse
   };
 }
 
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function DigitSpanHarness() {
+  const [formState, setFormState] = useState<Record<string, unknown>>({
+    forwardSpan: 0,
+    backwardSpan: 0,
+    digitComplete: false,
+  });
+  return (
+    <DigitSpanFields
+      sessionId="11111111-2222-4333-8444-555555555555"
+      content={{ forward_prompt: "Repeat them.", backward_prompt: "Reverse them." }}
+      formState={formState}
+      setFormState={setFormState}
+    />
+  );
+}
+
+beforeEach(() => {
+  api.apiFetch.mockReset();
+});
+
 describe("CognitiveAssessmentRunnerPage response builder", () => {
   // Scores are computed on the server (shared/cognitiveAssessmentScoring.ts).
   const scorerOwnedKeys = ["score", "max_score", "scoring_method", "idea_units_recalled", "longest_span_forward", "unique_responses"];
@@ -51,7 +84,7 @@ describe("CognitiveAssessmentRunnerPage response builder", () => {
     });
   });
 
-  it("sends digit span trials only", () => {
+  it("sends no digit span history, sequences, answers or scores", () => {
     const response = buildResponseData(runnerTask("digit_span", {}), {
       forwardSpan: 4,
       backwardSpan: 3,
@@ -61,7 +94,7 @@ describe("CognitiveAssessmentRunnerPage response builder", () => {
       digitComplete: true,
     });
 
-    expect(response.trials).toHaveLength(1);
+    expect(response).toEqual({});
     for (const key of scorerOwnedKeys) expect(response).not.toHaveProperty(key);
   });
 
@@ -88,5 +121,57 @@ describe("CognitiveAssessmentRunnerPage response builder", () => {
     }), { answers: { phq2_1: "2" } });
 
     expect(response.answers).toEqual([{ id: "phq2_1", value: 2 }, { id: "phq2_2", value: null }]);
+  });
+});
+
+describe("DigitSpanFields Stage 0b client", () => {
+  it("loads one server-issued trial and submits only its opaque id plus raw answer", async () => {
+    api.apiFetch
+      .mockResolvedValueOnce(jsonResponse({
+        complete: false,
+        trial: {
+          id: "aaaaaaaa-1111-4111-8111-111111111111",
+          direction: "forward",
+          length: 3,
+          sequence: "4-8-2",
+        },
+        summary: { longestSpanForward: 0, longestSpanBackward: 0, answeredTrials: 0 },
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        accepted: true,
+        alreadyAnswered: false,
+        correct: true,
+        complete: true,
+        summary: { longestSpanForward: 3, longestSpanBackward: 0, answeredTrials: 1 },
+      }));
+
+    render(<DigitSpanHarness />);
+
+    const show = await screen.findByRole("button", { name: "Show numbers" });
+    expect(api.apiFetch).toHaveBeenNthCalledWith(
+      1,
+      "/api/cognitive-assessment/sessions/11111111-2222-4333-8444-555555555555/digit-span/current",
+      { method: "POST" },
+    );
+    fireEvent.click(show);
+    expect(screen.getByText("4 8 2")).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByPlaceholderText("Type same order")).toBeInTheDocument(), { timeout: 3000 });
+    fireEvent.change(screen.getByPlaceholderText("Type same order"), { target: { value: "482" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+
+    await screen.findByText("Both rounds are complete.");
+    expect(api.apiFetch).toHaveBeenNthCalledWith(
+      2,
+      "/api/cognitive-assessment/sessions/11111111-2222-4333-8444-555555555555/digit-span/answer",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          trialId: "aaaaaaaa-1111-4111-8111-111111111111",
+          answer: "482",
+        }),
+      },
+    );
+    expect(api.apiFetch).toHaveBeenCalledTimes(2);
   });
 });

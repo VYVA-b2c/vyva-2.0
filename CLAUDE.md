@@ -650,8 +650,9 @@ has a contract test; Cognitive Compass had none.
 
 `shared/cognitiveAssessmentRedaction.ts` is that contract. It strips
 `idea_units`, `abstract_answer_examples`, `concrete_answer_examples`,
-`scoring_rubric`, `acceptable_responses_reference`, `target_times` and
-`target_time_options` **recursively**, because `similarities` nests its four
+`scoring_rubric`, `acceptable_responses_reference`, `target_times`,
+`target_time_options`, `forward_trials` and `backward_trials` **recursively**,
+because `similarities` nests its four
 items' content a level down — a top-level strip misses the rubric, which is
 the largest answer key in the payload.
 
@@ -678,15 +679,15 @@ key at every depth in the live database:
 `letter_examples_*`, `category_examples` and `target_time_options` are
 unreachable by this path. The route test asserts that rather than assuming it.
 
-**`digit_span` is NOT covered — deferred to Stage 0b, with a tripwire test in
-both suites that fails when it is fixed.** It is an adaptive ladder, not a
-selection: a correct answer moves to the next longer length, a wrong one
-retries the same length using the *second* sequence. Both per length are in
-use, so a stable per-session pick would change the measurement rather than the
-payload. Bounding it to one trial needs stepwise serving — the client posts an
-answer, the server verifies against the pin and returns the next sequence —
-which is a protocol change. Until then all 28 sequences still reach the
-browser. Don't read the redaction above and conclude otherwise.
+**`digit_span` Stage 0b is implemented but is not live until migration 0135 is
+applied.** The session payload strips both complete ladders. `POST /current`
+issues or replays one durable trial, and `POST /answer` scores the raw digits
+against the immutable pin without storing the answer. Progression is rebuilt
+from server-issued rows only: correct advances, the first failure uses the
+second sequence at that length, and the second failure changes direction or
+ends the task. The generic response save ignores client digit history and
+persists only the server-derived summary. Do not deploy the route/client half
+before 0135: without its table the runner correctly fails closed.
 
 ### Key tables
 
@@ -700,12 +701,13 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0131`
+  `0105` (scoring_config alignment). Series currently ends at `0135`
   (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
   `0125` voice item identity, `0126` activity delivery + voice levels,
   `0127` response review flags, `0128` served-content pin, `0129` story scorer
-  non-answers, `0130` content drift report, `0131` dangling-pointer
-  reporting).
+  non-answers, `0130` content drift report, `0131` dangling-pointer reporting,
+  `0132` superseded-pointer retirement, `0133–0134` inactive voice activity
+  registration assertions, `0135` authoritative digit-span trial state).
 
 **Duplicate prefixes are real and are not a problem to fix by renumbering.**
 Three numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
