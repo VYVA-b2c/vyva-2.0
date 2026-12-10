@@ -46,6 +46,41 @@ export type CognitiveAssessmentSaveResponseResponse = {
   completedTaskIds: string[];
 };
 
+export type CognitiveAssessmentDigitSpanDirection = "forward" | "backward";
+
+export type CognitiveAssessmentDigitSpanSummary = {
+  longestSpanForward: number;
+  longestSpanBackward: number;
+  answeredTrials: number;
+};
+
+export type CognitiveAssessmentDigitSpanTrial = {
+  id: string;
+  direction: CognitiveAssessmentDigitSpanDirection;
+  length: number;
+  sequence: string;
+};
+
+export type CognitiveAssessmentDigitSpanCurrentResponse = {
+  complete: boolean;
+  trial: CognitiveAssessmentDigitSpanTrial | null;
+  summary: CognitiveAssessmentDigitSpanSummary;
+};
+
+export type CognitiveAssessmentDigitSpanAnswerRequest = {
+  trialId: string;
+  /** Raw digits only. The server scores immediately and never stores them. */
+  answer: string;
+};
+
+export type CognitiveAssessmentDigitSpanAnswerResponse = {
+  accepted: boolean;
+  alreadyAnswered: boolean;
+  correct: boolean;
+  complete: boolean;
+  summary: CognitiveAssessmentDigitSpanSummary;
+};
+
 export type CognitiveAssessmentCompleteSessionResponse = {
   sessionId: string;
   reportUrl: string;
