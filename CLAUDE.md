@@ -140,6 +140,16 @@ a wrapper's `exit 0` was read as the ratchet's. Run it bare, or capture
 errors. N pre-existing across M files` — so if that line is absent, the check
 did not pass, whatever the shell reports.
 
+**It cannot run in an agent session, and the failure looks like a branch
+problem.** `prisma generate` needs `binaries.prisma.sh`, which the agent proxy
+refuses with 403, so `@prisma/client`'s generated types never exist and tsc
+reports around 26 errors in `src/lib/vyva-intelligence-service.ts` and
+`server/routes/vyvaDemo.ts`. Found 10 Dec 2026 on #1397, where it first read as
+a regression the branch had introduced; stashing showed the untouched branch
+failed identically. Don't chase those, and don't claim a ratchet pass from such
+a session — CI's run is the real one. Confirm a branch adds nothing by
+inspecting the error list for your own files.
+
 ---
 
 ## Two separate systems — do not conflate them
@@ -470,6 +480,74 @@ en-GB, and **only 78 of those have a runtime door**: `word_order` (30),
 bank is not part of this 105 and should not be counted into it.
 Translating those to the other four locales (420 items) buys far more
 than generating another digit span.
+
+### Spoken Riddles are released in all five locales, with levels unreviewed
+
+Migrations `0138` (en-GB) and `0142` (de-DE, es-ES, fr-FR, pt-PT) promoted the
+whole 1,160-item riddle bank into `public.bc_content_items`: 232 editorial rows
+and 232 active pointers per locale. Karim's decision of 10 Dec 2026, taken with
+the level question still open, because there are no live members and an
+arbitrary difficulty order was a cost he accepted in order to have five working
+languages now.
+
+**Content is approved; the levels are not, and the two must not be conflated.**
+That distinction is carried in the data rather than in a comment:
+
+- `bc_editorial.riddle_bank_items.difficulty_confirmed` is **false** on all 928
+  translated rows and `review_status` is untouched. 0142's verification block
+  asserts `confirmed = 0`, so re-running it cannot quietly claim otherwise.
+- the translated pointers are stamped
+  `owner_content_approval_levels_unreviewed_2026-12-10`, not 0138's
+  `owner_approval_2026-12-10`. The stamp is the only thing that tells the two
+  releases apart at a glance.
+- each seed row records the provenance measured in the audit: de-DE and pt-PT
+  are a sorted block (19/45/64/64/40 ascending), fr-FR a round-robin
+  1-2-3-4-5 repeated nine times. **No item's level reflects a judgement about
+  that item.** Re-release after the native reviews land.
+
+**The four translated sets are original per-locale content, not translations of
+each other or of the Spanish set.** Verified item by item against the source
+workbook; corresponding positions hold unrelated subjects. An earlier audit
+revision claimed de/pt mapped to Spanish by position and was wrong — the two
+signals supporting it were artefacts of mechanically generated level columns
+and a too-weak en-GB control. So there is no cross-locale item mapping, none is
+recorded, and a reviewer package cannot be built by pairing positions.
+
+**`PT-124` and `PT-125` store a primary answer absent from their own accepted
+list.** That violates the CHECK and would score the intended answer 0. 0142
+folds each row's own primary into its accept list — additive, cannot make a
+wrong answer right, and it asserts the fold touches exactly 2 rows. Which side
+is actually wrong is a Portuguese content judgement, still open.
+
+**0142 is applied with no tracking row, like `0126`.** It was applied through
+raw SQL rather than `apply_migration`, so `supabase_migrations.schema_migrations`
+carries a row for 0138 and for the English releases that followed, and none for
+this one. Judge it by its effects, as with `0126`. It is idempotent, so
+re-running it is harmless but changes nothing.
+
+It was renumbered twice while open — 0139, 0140, then 0142 — because the
+English releases kept taking the next number. That was free only because there
+was no tracking row to detach; the usual rule against renumbering an applied
+file still holds everywhere else, and a duplicate prefix would have been
+acceptable too.
+
+Programmes `voice_practice_{de,es,fr,pt}_v1` carry the only three activities
+with content in these languages (`opposites`, `target_count` and `word_order`
+are en-GB only). **English has no riddle slot** — it was added and then removed
+on 10 Dec at Karim's request — so en is the one locale where the riddles are
+released but unreachable.
+
+### `slot.level` is load-bearing in one runtime and inert in the other
+
+Worth knowing before pinning anything. `voiceSessions.ts` honours it as a pin:
+`c.level = coalesce($3::int, (select level from bc_member_area_levels …), 1)`
+with `$3 = slot.level ?? null`. `slotFiller.ts` never reads it — the `Slot`
+type does not even declare it — and always calls
+`getAreaLevel(profileId, activity.area)`.
+
+So the same key changes what a voice session serves and changes nothing on the
+screen path. The riddle slots are deliberately **unpinned** for that reason:
+pinning level 1 would strand 161 of each locale's 232 items on the voice path.
 
 ### 2. Cognitive Compass — the assessment
 
