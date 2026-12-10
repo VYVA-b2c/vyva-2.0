@@ -277,6 +277,8 @@ const BrainCoachReportScreen = lazy(() => import("./pages/BrainCoachReportScreen
 const CompanionsScreen = lazy(() => import("./pages/CompanionsScreen"));
 const HistoryScreen = lazy(() => import("./pages/HistoryScreen"));
 const SubscriptionSettings = lazy(() => import("./pages/settings/SubscriptionSettings"));
+const PackageCheckout = lazy(() => import("./pages/PackageCheckout"));
+const PackageBillingSetup = lazy(() => import("./pages/admin/PackageBillingSetup"));
 const SettingsHome = lazy(() => import("./pages/settings/SettingsHome"));
 const AccountSettings = lazy(() => import("./pages/settings/AccountSettings"));
 const HealthDevicesSettings = lazy(() => import("./pages/settings/HealthDevicesSettings"));
@@ -1334,6 +1336,7 @@ const App = () => (
                 <Route path="/caregiver/register" element={<LoginPage />} />
                 <Route path="/invite" element={<InviteLandingPage />} />
                 <Route path="/admin/login" element={<LoginPage adminOnly />} />
+                <Route path="/admin/package-billing" element={<AdminRoute><PackageBillingSetup /></AdminRoute>} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/access/:token" element={<AccessLinkPage />} />
                 <Route path="/care-team/invite/:token" element={<CareTeamInvitePage />} />
@@ -1446,6 +1449,7 @@ const App = () => (
                 <Route path="/admin/content-index" element={<AdminRoute><AdminContentIndexPage /></AdminRoute>} />
                 <Route path="/admin/room-prompts" element={<AdminRoute><RoomPromptsAdminPage /></AdminRoute>} />
                 <Route element={<ProtectedRoute />}>
+                  <Route path="/subscribe/:plan" element={<PackageCheckout />} />
                   <Route element={<CaregiverRouteGuard />}>
                   <Route path="/profiles/select" element={<ProfileSelectPage />} />
                   <Route element={<OnboardingGuard />}>

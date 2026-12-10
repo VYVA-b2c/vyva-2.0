@@ -66,27 +66,12 @@ export const SCORER_OWNED_CONTENT_KEYS = [
   "acceptable_responses_reference", // semantic fluency: the validity list
   "target_times",             // clock: all four options; only `target_time` is served
   "target_time_options",      // clock: the same four under another name
+  "forward_trials",           // digit span: served one trial at a time by Stage 0b
+  "backward_trials",          // digit span: never return the full ladder
 ] as const;
 
-/**
- * Known gap, deliberately still sent — see the tripwire test.
- *
- * `digit_span` is not a selection but an adaptive ladder: a correct answer
- * moves to the next longer length, and a wrong one retries the same length
- * using the *second* sequence. Both sequences per length are therefore in use,
- * so a stable per-session pick of one-per-length would change the measurement
- * rather than just the payload. Bounding it to a single trial needs stepwise
- * serving — the client posts an answer, the server verifies it against the pin
- * and returns the next sequence — which is a protocol change, split out as
- * Stage 0b.
- *
- * Until then all 28 sequences still reach the browser. This list exists so that
- * nobody reads the redaction above and concludes digit span is covered.
- */
-export const DEFERRED_SCORER_OWNED_CONTENT_KEYS = [
-  "forward_trials",
-  "backward_trials",
-] as const;
+/** Stage 0b closed the last known content-redaction gap. */
+export const DEFERRED_SCORER_OWNED_CONTENT_KEYS: readonly string[] = [];
 
 const DENIED = new Set<string>(SCORER_OWNED_CONTENT_KEYS);
 

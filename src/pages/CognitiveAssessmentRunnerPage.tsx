@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Brain, CheckCircle2, ChevronRight, Clock3, Loader2, PlayCircle, Plus, Timer } from "lucide-react";
@@ -8,6 +8,10 @@ import { apiFetch } from "@/lib/queryClient";
 import { useLanguage } from "@/i18n";
 import type {
   CognitiveAssessmentCompleteSessionResponse,
+  CognitiveAssessmentDigitSpanAnswerRequest,
+  CognitiveAssessmentDigitSpanAnswerResponse,
+  CognitiveAssessmentDigitSpanCurrentResponse,
+  CognitiveAssessmentDigitSpanTrial,
   CognitiveAssessmentLanguage,
   CognitiveAssessmentLoadSessionResponse,
   CognitiveAssessmentRunnerSession,
@@ -74,20 +78,6 @@ function digitsOnly(value: unknown) {
 
 function sequenceDigits(value: unknown) {
   return digitsOnly(value).split("").filter(Boolean);
-}
-
-function digitTrialRows(content: Record<string, unknown>, key: "forward_trials" | "backward_trials") {
-  return asArray(content[key])
-    .map((trial) => asRecord(trial))
-    .flatMap((trial) => {
-      const length = numberValue(trial.length, 0);
-      return asArray(trial.sequences)
-        .map((sequence) => ({
-          length,
-          sequence: text(sequence),
-        }))
-        .filter((trialRow) => trialRow.length > 0 && trialRow.sequence);
-    });
 }
 
 function appendDelimited(current: unknown, next: string) {
@@ -178,7 +168,7 @@ function promptLabel(promptKey: unknown) {
 
 function buildInitialState(task: CognitiveAssessmentRunnerTask | null): FormState {
   if (!task) return {};
-  if (task.id === "digit_span") return { forwardSpan: "", backwardSpan: "", digitTrials: [], digitComplete: false };
+  if (task.id === "digit_span") return { forwardSpan: 0, backwardSpan: 0, digitComplete: false };
   if (task.id === "orientation") return { answers: {} };
   if (["mood_screen", "sleep_energy", "function_iadl", "subjective_concern"].includes(task.id)) return { answers: {} };
   if (task.id === "similarities") return { answers: {} };
@@ -227,9 +217,9 @@ export function buildResponseData(task: CognitiveAssessmentRunnerTask, formState
   }
 
   if (task.id === "digit_span") {
-    return {
-      trials: asArray(formState.digitTrials),
-    };
+    // Stage 0b owns the digit-span response on the server. The browser never
+    // submits a trial history, sequence, verdict or score through this route.
+    return {};
   }
 
   if (task.id === "similarities") {
@@ -766,37 +756,70 @@ function FluencyFields({
 
 type DigitDirection = "forward" | "backward";
 
-function DigitSpanFields({
+export function DigitSpanFields({
+  sessionId,
   content,
   formState,
   setFormState,
 }: {
+  sessionId: string;
   content: Record<string, unknown>;
   formState: FormState;
   setFormState: Dispatch<SetStateAction<FormState>>;
 }) {
-  const forwardTrials = digitTrialRows(content, "forward_trials");
-  const backwardTrials = digitTrialRows(content, "backward_trials");
+  const [trial, setTrial] = useState<CognitiveAssessmentDigitSpanTrial | null>(null);
   const [direction, setDirection] = useState<DigitDirection>("forward");
-  const [trialIndex, setTrialIndex] = useState(0);
   const [showing, setShowing] = useState(false);
   const [hasShown, setHasShown] = useState(false);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
-  const trials = direction === "forward" ? forwardTrials : backwardTrials;
-  const trial = trials[trialIndex] ?? null;
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const forwardSpan = numberValue(formState.forwardSpan, 0);
   const backwardSpan = numberValue(formState.backwardSpan, 0);
   const isComplete = Boolean(formState.digitComplete);
 
+  const applySummary = useCallback((data: {
+    complete: boolean;
+    summary: CognitiveAssessmentDigitSpanCurrentResponse["summary"];
+  }) => {
+    setFormState((current) => ({
+      ...current,
+      forwardSpan: data.summary.longestSpanForward,
+      backwardSpan: data.summary.longestSpanBackward,
+      digitComplete: data.complete,
+    }));
+  }, [setFormState]);
+
+  const loadCurrent = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const response = await apiFetch(`/api/cognitive-assessment/sessions/${sessionId}/digit-span/current`, {
+        method: "POST",
+      });
+      const data = await parseJsonResponse<CognitiveAssessmentDigitSpanCurrentResponse>(response);
+      applySummary(data);
+      setTrial(data.trial);
+      if (data.trial) setDirection(data.trial.direction);
+      if (data.complete) setFeedback("Digit span complete. You can continue.");
+    } catch (requestError) {
+      setLoadError(requestError instanceof Error ? requestError.message : "The next number round could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  }, [applySummary, sessionId]);
+
   useEffect(() => {
+    setTrial(null);
     setDirection("forward");
-    setTrialIndex(0);
     setShowing(false);
     setHasShown(false);
     setAnswer("");
     setFeedback("");
-  }, [content.forward_prompt]);
+    void loadCurrent();
+  }, [loadCurrent]);
 
   useEffect(() => {
     if (!showing || !trial) return;
@@ -805,73 +828,37 @@ function DigitSpanFields({
     return () => window.clearTimeout(timer);
   }, [showing, trial]);
 
-  const finishDirection = () => {
-    if (direction === "forward") {
-      setDirection("backward");
-      setTrialIndex(0);
+  const checkAnswer = async (overrideAnswer?: string) => {
+    if (!trial || isComplete || submitting) return;
+    const rawAnswer = digitsOnly(overrideAnswer ?? answer);
+    const body: CognitiveAssessmentDigitSpanAnswerRequest = { trialId: trial.id, answer: rawAnswer };
+    setSubmitting(true);
+    setLoadError(null);
+    try {
+      const response = await apiFetch(`/api/cognitive-assessment/sessions/${sessionId}/digit-span/answer`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      const data = await parseJsonResponse<CognitiveAssessmentDigitSpanAnswerResponse>(response);
+      applySummary(data);
+      const skipped = overrideAnswer !== undefined && rawAnswer.length === 0;
+      setFeedback(data.complete
+        ? "Digit span complete. You can continue."
+        : data.correct
+        ? "Correct. Try the next one."
+        : skipped
+        ? "No problem. Try one more at this level."
+        : "That one was not exact. Try one more at this level.");
+      setTrial(null);
       setAnswer("");
+      setShowing(false);
       setHasShown(false);
-      setFeedback("Good. Now try the numbers backward.");
-      return;
+      if (!data.complete) await loadCurrent();
+    } catch (requestError) {
+      setLoadError(requestError instanceof Error ? requestError.message : "The answer could not be checked.");
+    } finally {
+      setSubmitting(false);
     }
-    setFeedback("Digit span complete. You can continue.");
-    setFormState((current) => ({ ...current, digitComplete: true }));
-  };
-
-  const moveAfterAnswer = (correct: boolean) => {
-    if (!trial) return;
-    if (correct) {
-      const nextLongerIndex = trials.findIndex((candidate, index) => index > trialIndex && candidate.length > trial.length);
-      if (nextLongerIndex >= 0) {
-        setTrialIndex(nextLongerIndex);
-        return;
-      }
-      finishDirection();
-      return;
-    }
-
-    const retrySameLengthIndex = trials.findIndex((candidate, index) => index > trialIndex && candidate.length === trial.length);
-    if (retrySameLengthIndex >= 0) {
-      setTrialIndex(retrySameLengthIndex);
-      return;
-    }
-    finishDirection();
-  };
-
-  const checkAnswer = (overrideAnswer?: string) => {
-    if (!trial || isComplete) return;
-    const shownDigits = sequenceDigits(trial.sequence);
-    const expectedDigits = direction === "forward" ? shownDigits : [...shownDigits].reverse();
-    const expected = expectedDigits.join("");
-    const actual = digitsOnly(overrideAnswer ?? answer);
-    const correct = actual === expected;
-    const nextSpan = correct ? trial.length : 0;
-    setFormState((current) => {
-      const currentForward = numberValue(current.forwardSpan, 0);
-      const currentBackward = numberValue(current.backwardSpan, 0);
-      return {
-        ...current,
-        forwardSpan: direction === "forward" && correct ? Math.max(currentForward, nextSpan) : current.forwardSpan,
-        backwardSpan: direction === "backward" && correct ? Math.max(currentBackward, nextSpan) : current.backwardSpan,
-        digitTrials: [
-          ...asArray(current.digitTrials),
-          {
-            direction,
-            length: trial.length,
-            sequence: trial.sequence,
-            answer: actual,
-            expected,
-            correct,
-          },
-        ],
-      };
-    });
-    const skipped = overrideAnswer !== undefined && actual.length === 0;
-    setFeedback(correct ? "Correct. Try the next one." : skipped ? "No problem. Try one more at this level." : "That one was not exact. Try one more at this level.");
-    setAnswer("");
-    setShowing(false);
-    setHasShown(false);
-    moveAfterAnswer(correct);
   };
 
   const showNumbers = () => {
@@ -881,10 +868,13 @@ function DigitSpanFields({
     setFeedback("");
   };
 
-  if (forwardTrials.length === 0 || backwardTrials.length === 0) {
+  if (loadError && !trial) {
     return (
-      <div className="rounded-[20px] border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-[15px] font-black text-[#92400E]">
-        Digit span content is not ready for this language yet.
+      <div className="rounded-[20px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[15px] font-black text-[#991B1B]">
+        <p>{loadError}</p>
+        <button type="button" onClick={() => void loadCurrent()} className="mt-3 rounded-full bg-white px-4 py-2 text-sm">
+          Try again
+        </button>
       </div>
     );
   }
@@ -894,8 +884,8 @@ function DigitSpanFields({
       <div className="rounded-[22px] border border-[#DDD6FE] bg-[#F5F3FF] p-4">
         <div className="mb-4 grid grid-cols-3 gap-2 text-center text-[11px] font-black uppercase tracking-[0.08em]">
           {[
-            { key: "forward", label: "Forward", done: forwardSpan > 0 || direction === "backward" || isComplete, active: direction === "forward" && !isComplete },
-            { key: "backward", label: "Backward", done: backwardSpan > 0 || isComplete, active: direction === "backward" && !isComplete },
+            { key: "forward", label: "Forward", done: direction === "backward" || isComplete, active: direction === "forward" && !isComplete },
+            { key: "backward", label: "Backward", done: isComplete, active: direction === "backward" && !isComplete },
             { key: "save", label: "Save", done: isComplete, active: isComplete },
           ].map((step) => (
             <span
@@ -933,7 +923,12 @@ function DigitSpanFields({
       </div>
 
       <div className="rounded-[22px] border border-[#EFE7DE] bg-[#FFFCF8] p-4">
-        {isComplete ? (
+        {loading && !trial && !isComplete ? (
+          <div className="flex min-h-[120px] items-center justify-center gap-3 text-[15px] font-black text-[#6B21A8]">
+            <Loader2 className="animate-spin" size={22} />
+            Loading the next number round…
+          </div>
+        ) : isComplete ? (
           <div className="rounded-[20px] border border-[#BBF7D0] bg-[#ECFDF5] px-4 py-4 text-[#047857]">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white">
@@ -995,15 +990,16 @@ function DigitSpanFields({
                 />
                 <button
                   type="button"
-                  onClick={() => checkAnswer()}
-                  disabled={!answer.trim()}
+                  onClick={() => void checkAnswer()}
+                  disabled={!answer.trim() || submitting}
                   className="min-h-[56px] rounded-[18px] bg-[#7C3AED] px-5 text-[16px] font-black text-white disabled:opacity-50"
                 >
                   Check answer
                 </button>
                 <button
                   type="button"
-                  onClick={() => checkAnswer("")}
+                  onClick={() => void checkAnswer("")}
+                  disabled={submitting}
                   className="min-h-[56px] rounded-[18px] border border-[#E8DED4] bg-white px-5 text-[15px] font-black text-[#62564f]"
                 >
                   I don't remember
@@ -1129,10 +1125,12 @@ function ClockDrawingFields({
 }
 
 function TaskFields({
+  sessionId,
   task,
   formState,
   setFormState,
 }: {
+  sessionId: string;
   task: CognitiveAssessmentRunnerTask;
   formState: FormState;
   setFormState: Dispatch<SetStateAction<FormState>>;
@@ -1165,7 +1163,7 @@ function TaskFields({
 
   if (task.id === "digit_span") {
     return (
-      <DigitSpanFields content={content} formState={formState} setFormState={setFormState} />
+      <DigitSpanFields sessionId={sessionId} content={content} formState={formState} setFormState={setFormState} />
     );
   }
 
@@ -1488,7 +1486,7 @@ function RunnerTaskScreen({
             </p>
           </div>
           <div className="mt-5">
-            <TaskFields task={task} formState={formState} setFormState={setFormState} />
+            <TaskFields sessionId={session.sessionId} task={task} formState={formState} setFormState={setFormState} />
           </div>
         </div>
 

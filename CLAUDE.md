@@ -674,8 +674,9 @@ has a contract test; Cognitive Compass had none.
 
 `shared/cognitiveAssessmentRedaction.ts` is that contract. It strips
 `idea_units`, `abstract_answer_examples`, `concrete_answer_examples`,
-`scoring_rubric`, `acceptable_responses_reference`, `target_times` and
-`target_time_options` **recursively**, because `similarities` nests its four
+`scoring_rubric`, `acceptable_responses_reference`, `target_times`,
+`target_time_options`, `forward_trials` and `backward_trials` **recursively**,
+because `similarities` nests its four
 items' content a level down — a top-level strip misses the rubric, which is
 the largest answer key in the payload.
 
@@ -702,15 +703,29 @@ key at every depth in the live database:
 `letter_examples_*`, `category_examples` and `target_time_options` are
 unreachable by this path. The route test asserts that rather than assuming it.
 
-**`digit_span` is NOT covered — deferred to Stage 0b, with a tripwire test in
-both suites that fails when it is fixed.** It is an adaptive ladder, not a
-selection: a correct answer moves to the next longer length, a wrong one
-retries the same length using the *second* sequence. Both per length are in
-use, so a stable per-session pick would change the measurement rather than the
-payload. Bounding it to one trial needs stepwise serving — the client posts an
-answer, the server verifies against the pin and returns the next sequence —
-which is a protocol change. Until then all 28 sequences still reach the
-browser. Don't read the redaction above and conclude otherwise.
+**`digit_span` Stage 0b is live.** Migration `0135` is applied (tracking row
+`20261209074055`) and #1374 merged on 10 Dec, so the route, the client and the
+table are all in place and the caveat that used to sit here — "do not deploy
+the route/client half before 0135" — no longer applies. The session payload
+strips both complete ladders. `POST /current`
+issues or replays one durable trial, and `POST /answer` scores the raw digits
+against the immutable pin without storing the answer. Progression is rebuilt
+from server-issued rows only: correct advances, the first failure uses the
+second sequence at that length, and the second failure changes direction or
+ends the task. The generic response save ignores client digit history and
+persists only the server-derived summary.
+
+**It was validated against a real deployment, not just its tests**, and that is
+why it merged: an ephemeral HTTPS deployment over an isolated Postgres 18
+database, through the actual Express auth middleware and router. Replay
+returned the same trial; a wrong answer forced the same-length retry with the
+*second* sequence; duplicate consume returned `alreadyAnswered`; a never-issued
+UUID 404'd; forged client progression was ignored; the run completed forward
+span 9 and backward span 8 with 15/15 trials answered; and all 22 distinct
+sequence values were checked absent from the saved response. The route tests
+mock the pool, so they prove the statements issued and not what Postgres does
+with them — the same gap recorded for the abandonment path below. This one was
+closed.
 
 ### Key tables
 
@@ -728,19 +743,17 @@ Deliberate architectural split — don't "fix" it without asking.
   (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
   `0125` voice item identity, `0126` activity delivery + voice levels,
   `0127` response review flags, `0128` served-content pin, `0129` story scorer
-  non-answers, `0130` content drift report, `0131` dangling-pointer
-  reporting, `0132` superseded-pointer retirement, `0133` register
-  `instruction_follow` + `odd_one_out`, `0134` registered-definition
-  assertion, `0136` scorer-declaration correction, `0137` staging for those
-  two, `0138` English riddles released, `0139` English
-  `instruction_follow`/`odd_one_out` released, `0140` numeric voice scorer,
-  `0141` English numeric activities released, `0142` Curious Minds
-  participation + translated riddles).
+  non-answers, `0130` content drift report, `0131` dangling-pointer reporting,
+  `0132` superseded-pointer retirement, `0133–0134` inactive voice activity
+  registration assertions, `0135` authoritative digit-span trial state,
+  `0136` scorer-declaration correction, `0137` staging for
+  `instruction_follow`/`odd_one_out`, `0138` English riddles released,
+  `0139` English `instruction_follow`/`odd_one_out` released, `0140` numeric
+  voice scorer, `0141` English numeric activities released, `0142` Curious
+  Minds participation + translated riddles).
 
-  **`0135` is not missing — it is reserved by an open PR.**
-  `0135_cc_session_digit_trials.sql` is the digit-span trial schema on #1374
-  (Stage 0b), which is green and unmerged. Don't reuse the number; the branch
-  carries both the file and its test.
+  Eight of those nine landed on 10 Dec. If this list looks short against the
+  directory, trust the directory.
 
 **Duplicate prefixes are real and are not a problem to fix by renumbering.**
 Four numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
@@ -751,15 +764,15 @@ Four numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
 `supabase_migrations.schema_migrations` by **timestamp version, not filename
 prefix**, so a duplicate prefix is cosmetic and renumbering an applied file
 would only detach it from its tracking row. Verified 8 Dec 2026: the first six
-are applied. The `0142` pair is applied too, though only one of them has a
+are applied; the `0142` pair is applied too, though only one of them has a
 tracking row — see the riddle release section above.
 
-The `0142` collision is also a worked example of why chasing the next free
-number is not worth it. That release was renumbered 0139 → 0140 → 0142 on 10
-Dec because three English releases merged while its PR was open, each taking
-the number it had just claimed; the fourth collision was left alone. On a
-single-maintainer repo shipping several migrations an hour, the prefix is a
-label, not an ordering.
+The `0142` collision is a worked example of why chasing the next free number is
+not worth it. That release was renumbered 0139 → 0140 → 0142 on 10 Dec because
+three English releases merged while its PR was open, each taking the number it
+had just claimed; the fourth collision was left alone. On a single-maintainer
+repo shipping several migrations an hour, the prefix is a label, not an
+ordering.
 
 **One exception worth knowing.**
 `0126_brain_coach_voice_activities_registered.sql` has **no tracking row under

@@ -250,21 +250,16 @@ describe("the pin keeps what the client loses", () => {
     expect(blob).toContain("abstract_answer_examples");
     expect(blob).toContain("acceptable_responses_reference");
     expect(blob).toContain("target_times");
+    expect(blob).toContain("forward_trials");
+    expect(blob).toContain("backward_trials");
   });
 });
 
-describe("digit span — tripwire, not coverage", () => {
-  it("still sends the trial sequences until Stage 0b lands", async () => {
-    // Deliberate. Digit span is an adaptive ladder: a correct answer moves to
-    // the next longer length, a wrong one retries the same length using the
-    // SECOND sequence, so both per length are in use and a stable per-session
-    // pick would change the measurement. Bounding it to one trial needs
-    // stepwise serving, which is a protocol change.
-    //
-    // When that lands, this test fails and forces the lists, these tests and
-    // the docs to move together.
+describe("digit span Stage 0b boundary", () => {
+  it("does not send either full ladder in the session payload", async () => {
     const content = task(await runnerTasks(), "digit_span");
-    expect(content).toHaveProperty("forward_trials");
-    expect(content).toHaveProperty("backward_trials");
+    expect(content).not.toHaveProperty("forward_trials");
+    expect(content).not.toHaveProperty("backward_trials");
+    expect(content.forward_prompt).toBe("Repeat them.");
   });
 });
