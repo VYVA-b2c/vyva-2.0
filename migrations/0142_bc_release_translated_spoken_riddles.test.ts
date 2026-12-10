@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const sql = readFileSync(
-  new URL("./0140_bc_release_translated_spoken_riddles.sql", import.meta.url),
+  new URL("./0142_bc_release_translated_spoken_riddles.sql", import.meta.url),
   "utf8",
 );
 
@@ -80,6 +80,6 @@ describe("translated Spoken Riddles release", () => {
     expect(sql).toContain("correct_rows <> 928");
     expect(sql).toContain("wrong_rows <> 928");
     expect(sql).toContain("drift_rows <> 0");
-    expect(sql).toContain("0140: verification failed");
+    expect(sql).toContain("0142: verification failed");
   });
 });

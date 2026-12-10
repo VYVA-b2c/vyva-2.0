@@ -184,7 +184,7 @@ export const SCOPED_ALLOWANCES = [
     ],
   },
   {
-    path: "migrations/0140_bc_release_translated_spoken_riddles.sql",
+    path: "migrations/0142_bc_release_translated_spoken_riddles.sql",
     signal: "answer_key",
     count: 1,
     reason:

@@ -483,7 +483,7 @@ than generating another digit span.
 
 ### Spoken Riddles are released in all five locales, with levels unreviewed
 
-Migrations `0138` (en-GB) and `0140` (de-DE, es-ES, fr-FR, pt-PT) promoted the
+Migrations `0138` (en-GB) and `0142` (de-DE, es-ES, fr-FR, pt-PT) promoted the
 whole 1,160-item riddle bank into `public.bc_content_items`: 232 editorial rows
 and 232 active pointers per locale. Karim's decision of 10 Dec 2026, taken with
 the level question still open, because there are no live members and an
@@ -494,7 +494,7 @@ languages now.
 That distinction is carried in the data rather than in a comment:
 
 - `bc_editorial.riddle_bank_items.difficulty_confirmed` is **false** on all 928
-  translated rows and `review_status` is untouched. 0140's verification block
+  translated rows and `review_status` is untouched. 0142's verification block
   asserts `confirmed = 0`, so re-running it cannot quietly claim otherwise.
 - the translated pointers are stamped
   `owner_content_approval_levels_unreviewed_2026-12-10`, not 0138's
@@ -514,18 +514,22 @@ and a too-weak en-GB control. So there is no cross-locale item mapping, none is
 recorded, and a reviewer package cannot be built by pairing positions.
 
 **`PT-124` and `PT-125` store a primary answer absent from their own accepted
-list.** That violates the CHECK and would score the intended answer 0. 0140
+list.** That violates the CHECK and would score the intended answer 0. 0142
 folds each row's own primary into its accept list — additive, cannot make a
 wrong answer right, and it asserts the fold touches exactly 2 rows. Which side
 is actually wrong is a Portuguese content judgement, still open.
 
-**0140 is applied with no tracking row, like `0126`.** It was applied through
+**0142 is applied with no tracking row, like `0126`.** It was applied through
 raw SQL rather than `apply_migration`, so `supabase_migrations.schema_migrations`
-has a row for 0138 and for Karim's `0139_bc_release_reviewed_english_instruction_odd`
-and none for this one. Judge it by its effects, as with `0126`. It is
-idempotent, so re-running it is harmless but changes nothing. Its number is 0140
-and not a second 0139 precisely because there was no tracking row to detach —
-the usual rule against renumbering did not apply.
+carries a row for 0138 and for the English releases that followed, and none for
+this one. Judge it by its effects, as with `0126`. It is idempotent, so
+re-running it is harmless but changes nothing.
+
+It was renumbered twice while open — 0139, 0140, then 0142 — because the
+English releases kept taking the next number. That was free only because there
+was no tracking row to detach; the usual rule against renumbering an applied
+file still holds everywhere else, and a duplicate prefix would have been
+acceptable too.
 
 Programmes `voice_practice_{de,es,fr,pt}_v1` carry the only three activities
 with content in these languages (`opposites`, `target_count` and `word_order`
