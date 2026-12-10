@@ -122,6 +122,145 @@ export const ALLOWED = new Map([
   // matching, so the list cannot quietly rot.
 ]);
 
+/**
+ * SCOPED ALLOWANCES — one signal, in one file, at one exact count, with a
+ * reason, and only while the provenance that makes it harmless still holds.
+ *
+ * Why this exists rather than a path-wide ALLOWED entry. `answer_key` is a real
+ * column in `bc_editorial.voice_practice_items`, so a migration that writes it
+ * must name it, and the global signal has to keep matching — the three
+ * incidents this check was built for all wrote a column with an answer in it.
+ * A path entry in ALLOWED would excuse the file for EVERY signal and for any
+ * number of occurrences, which is exactly the hole: a later commit could add a
+ * literal accepted-answer payload to the same file and the check would stay
+ * green. So the allowance is narrowed on four axes at once:
+ *
+ *   path    exact, so moving the file revokes it
+ *   signal  exact, so a different signal in the same file still fails
+ *   count   exact, so a second answer-bearing INSERT still fails
+ *   reason  mandatory, and it has to say why the match is not an answer
+ *
+ * And it is CONDITIONAL. `requires` patterns must all be present and `forbids`
+ * patterns must all be absent, so the allowance holds only while the value is
+ * still read at execution time from the private source table. Replace the
+ * source-derived expression with a literal and the allowance stops applying —
+ * the file fails with the reason named, rather than passing on a stale excuse.
+ *
+ * An allowance that matches nothing is STALE and fails too. An exemption that
+ * outlives the thing it excused is how an allowlist rots into a blanket.
+ */
+export const SCOPED_ALLOWANCES = [
+  {
+    path: "migrations/0138_bc_release_reviewed_english_spoken_riddles.sql",
+    signal: "answer_key",
+    count: 1,
+    reason:
+      "The occurrence is the real `bc_editorial.voice_practice_items.answer_key` " +
+      "column in an INSERT…SELECT transformation. The migration contains no literal " +
+      "prompts, primary answers or accepted-answer values; those are read at " +
+      "execution time from private Development table " +
+      "`bc_editorial.riddle_bank_items`.",
+    requires: [
+      {
+        pattern: /from\s+bc_editorial\.riddle_bank_items\b/i,
+        description: "the INSERT still sources its rows from bc_editorial.riddle_bank_items",
+      },
+      {
+        pattern:
+          /jsonb_build_object\s*\(\s*'primary'\s*,\s*primary_answer\s*,\s*'accept'\s*,\s*to_jsonb\s*\(\s*accepted_answers\s*\)\s*\)/i,
+        description:
+          "answer_key is still built from the source columns primary_answer and accepted_answers",
+      },
+    ],
+    forbids: [
+      {
+        pattern: /'primary'\s*,\s*'/i,
+        description: "a literal primary answer passed to jsonb_build_object",
+      },
+      {
+        pattern: /'accept'\s*,\s*(?:array\s*\[|'\{|jsonb_build_array\s*\(\s*')/i,
+        description: "a literal accepted-answer list passed to jsonb_build_object",
+      },
+    ],
+  },
+];
+
+/**
+ * A reason that does not say why the match is harmless is not a reason. Short
+ * strings like "ok" or "known" are how the first allowlist in this repository
+ * would have died, so the shape is enforced rather than trusted.
+ */
+export function validateAllowances(allowances = SCOPED_ALLOWANCES) {
+  const problems = [];
+  const seen = new Set();
+  for (const [index, a] of allowances.entries()) {
+    const where = `SCOPED_ALLOWANCES[${index}]`;
+    if (!a.path || typeof a.path !== "string") problems.push(`${where}: path is required`);
+    if (!a.signal || typeof a.signal !== "string") problems.push(`${where}: signal is required`);
+    if (!Number.isInteger(a.count) || a.count < 1) {
+      problems.push(`${where}: count must be a positive integer — an allowance for zero occurrences is a stale allowance`);
+    }
+    if (typeof a.reason !== "string" || a.reason.trim().length < 40) {
+      problems.push(`${where}: reason is required and must say why the match is not an answer key`);
+    }
+    if (a.signal && !SIGNAL_SET.has(String(a.signal).toLowerCase())) {
+      problems.push(`${where}: signal "${a.signal}" is not in SIGNALS, so it can never match`);
+    }
+    const key = `${a.path}\u0000${String(a.signal).toLowerCase()}`;
+    if (seen.has(key)) problems.push(`${where}: duplicate allowance for ${a.path} / ${a.signal}`);
+    seen.add(key);
+  }
+  return problems;
+}
+
+/**
+ * Decide which of a file's matched signals are excused, and why the rest are
+ * not. Pure, so the mutation tests can drive it with fixtures.
+ *
+ * @returns {{excused: Set<string>, problems: Array<{signal: string, detail: string}>, matched: Set<number>}}
+ */
+export function evaluateScopedAllowances(path, text, found, allowances = SCOPED_ALLOWANCES) {
+  const excused = new Set();
+  const problems = [];
+  const matched = new Set();
+
+  for (const [index, a] of allowances.entries()) {
+    if (a.path !== path) continue;
+    const signal = String(a.signal).toLowerCase();
+    const at = found.get(signal);
+    if (!at) continue; // not matched here: stale unless some other file matches it
+
+    matched.add(index);
+
+    if (at.count !== a.count) {
+      problems.push({
+        signal,
+        detail: `appears ${at.count} ${at.count === 1 ? "time" : "times"}, but the scoped allowance covers exactly ${a.count}. A new occurrence is a new place an answer could be written — re-read the file and update the count deliberately, or remove the occurrence`,
+      });
+      continue;
+    }
+
+    const missing = (a.requires ?? []).filter((r) => !r.pattern.test(text));
+    const present = (a.forbids ?? []).filter((f) => f.pattern.test(text));
+
+    if (missing.length > 0 || present.length > 0) {
+      const detail = [
+        ...missing.map((r) => `no longer true: ${r.description}`),
+        ...present.map((f) => `now present: ${f.description}`),
+      ].join("; ");
+      problems.push({
+        signal,
+        detail: `the scoped allowance no longer applies — ${detail}. The allowance holds only while the value is derived from the private source table`,
+      });
+      continue;
+    }
+
+    excused.add(signal);
+  }
+
+  return { excused, problems, matched };
+}
+
 /** Paths under these prefixes are schema metadata, not content. */
 const SCHEMA_META = [/^migrations\/meta\//];
 
@@ -197,6 +336,15 @@ function tracked() {
 function main() {
   const failures = [];
   const unusedAllowances = new Set(ALLOWED.keys());
+  const unusedScoped = new Set(SCOPED_ALLOWANCES.keys());
+
+  const malformed = validateAllowances();
+  if (malformed.length > 0) {
+    console.error("\ncheck-content-exposure FAILED — the allowance list itself is malformed.\n");
+    for (const problem of malformed) console.error(`  ${problem}`);
+    console.error("");
+    return 1;
+  }
 
   for (const path of tracked()) {
     if (!isScanned(path)) continue;
@@ -226,13 +374,33 @@ function main() {
       unusedAllowances.delete(path);
       continue;
     }
-    failures.push({ path, found });
+
+    // Scoped allowances excuse ONE signal each. Every other signal this file
+    // matched still has to answer for itself, which is the whole point of
+    // scoping: the file stays under the scanner, only the named occurrence is
+    // accounted for.
+    const scoped = evaluateScopedAllowances(path, text, found);
+    for (const index of scoped.matched) unusedScoped.delete(index);
+
+    const remaining = new Map([...found].filter(([signal]) => !scoped.excused.has(signal)));
+
+    if (remaining.size === 0 && scoped.problems.length === 0) continue;
+
+    failures.push({
+      path,
+      found: remaining,
+      allowanceProblems: scoped.problems,
+    });
   }
 
   const stale = [...unusedAllowances];
+  const staleScoped = [...unusedScoped].map((index) => SCOPED_ALLOWANCES[index]);
 
-  if (failures.length === 0 && stale.length === 0) {
-    console.log(`check-content-exposure: clean. No answer-bearing content in the tracked tree (${ALLOWED.size} allowed paths, all still matching).`);
+  if (failures.length === 0 && stale.length === 0 && staleScoped.length === 0) {
+    console.log(
+      `check-content-exposure: clean. No answer-bearing content in the tracked tree ` +
+        `(${ALLOWED.size} allowed paths and ${SCOPED_ALLOWANCES.length} scoped allowances, all still matching).`,
+    );
     return 0;
   }
 
@@ -246,6 +414,9 @@ function main() {
       }
       for (const [key, at] of [...failure.found].sort((a, b) => b[1].count - a[1].count)) {
         console.error(`      ${key} — ${at.count} ${at.count === 1 ? "occurrence" : "occurrences"}, first at line ${at.firstLine}`);
+      }
+      for (const problem of failure.allowanceProblems ?? []) {
+        console.error(`      ${problem.signal} — ${problem.detail}`);
       }
     }
     console.error(`
@@ -267,6 +438,19 @@ docs/security/github-history-purge-request.md.
   if (stale.length > 0) {
     console.error("check-content-exposure: these allowances no longer match anything. Remove them from ALLOWED so the list stays honest:\n");
     for (const path of stale) console.error(`  ${path}`);
+    console.error("");
+  }
+
+  if (staleScoped.length > 0) {
+    console.error(
+      "check-content-exposure: these scoped allowances matched nothing. An exemption that\n" +
+        "outlives what it excused is how an allowlist becomes a blanket — remove it from\n" +
+        "SCOPED_ALLOWANCES, or correct its path, signal and count to what the file now holds:\n",
+    );
+    for (const a of staleScoped) {
+      console.error(`  ${a.path}`);
+      console.error(`      expected ${a.signal} x${a.count}, found none`);
+    }
     console.error("");
   }
 
