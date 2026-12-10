@@ -56,6 +56,20 @@ describe("syncProfileEntitlement", () => {
     dbMocks.select.mockReset();
   });
 
+  it.each(["essential","plus"])("does not replace current Stripe %s with historical premium evidence",async tier=>{
+    dbMocks.select.mockReturnValueOnce(queryResolves([{tier:"premium",status:"active"}]))
+      .mockReturnValueOnce(queryResolves([{tier:"premium",status:"succeeded"}]))
+      .mockReturnValueOnce(queryResolves([]));
+    const result=await syncProfileEntitlement({profile:profile({subscription_tier:tier,subscription_status:"active",stripe_subscription_id:"sub_current"})});
+    expect(result.effectiveTier).toBe(tier);expect(result.profileNeedsPremiumRepair).toBe(false);
+  });
+
+  it("does not revive a cancelled Stripe package from historical premium evidence",async()=>{
+    dbMocks.select.mockReturnValueOnce(queryResolves([{tier:"premium",status:"active"}])).mockReturnValueOnce(queryResolves([]));
+    const result=await syncProfileEntitlement({profile:profile({subscription_tier:"free",subscription_status:"cancelled",stripe_subscription_id:"sub_cancelled"})});
+    expect(result.effectiveTier).toBe("free");expect(result.effectiveStatus).toBe("cancelled");
+  });
+
   it("uses profile entitlement when lifecycle evidence tables are unavailable", async () => {
     dbMocks.select
       .mockReturnValueOnce(queryRejects('relation "user_intakes" does not exist'))

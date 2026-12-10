@@ -145,7 +145,7 @@ async function billingEvidenceFor(input: EntitlementSyncInput) {
   }
 
   return [
-    ...(profileHasActiveStripeSubscription ? [{ tier: "premium", status: "active" }] : []),
+    ...(profileHasActiveStripeSubscription ? [{ tier: input.profile!.subscription_tier === "free" ? "premium" : input.profile!.subscription_tier, status: "active" }] : []),
     ...rows,
   ];
 }
@@ -276,7 +276,12 @@ export async function syncProfileEntitlement(input: EntitlementSyncInput): Promi
     ...lifecycleCandidates,
     ...billingCandidates,
   ];
-  const best = candidates.reduce((currentBest, candidate) => (
+  // The current Stripe-bound profile is authoritative; old lifecycle/billing
+  // records must not upgrade Essential/Plus or revive a cancelled package.
+  const stripeAuthoritative = profileForSync?.stripe_subscription_id && (
+    ["essential","plus","premium"].includes(profileTier) || !["active","trial"].includes(profileForSync.subscription_status)
+  );
+  const best = stripeAuthoritative ? candidates[0] : candidates.reduce((currentBest, candidate) => (
     candidateRank(candidate) > candidateRank(currentBest) ? candidate : currentBest
   ), candidates[0]);
   const effectiveStatus = statusForCandidate(best, profileForSync);
