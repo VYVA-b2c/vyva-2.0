@@ -367,28 +367,22 @@ column, a mismatch was never a runtime bug, only a lie in the metadata.
 The largest content store in the project, and the only one no application code
 touches. Verified 6 Dec 2026.
 
-**1,625 canonical editorial items across five locales** (en-GB, de-DE, es-ES,
-fr-FR, pt-PT), plus 1,160 riddles, 455 Curious Minds items and 20,906 scorer
-test cases.
+**Query `bc_editorial.voice_practice_current` for the count — never the base
+table, never a version, and never this file.** As of 10 Dec it holds **2,986
+current items** out of 5,816 rows, because cumulative loads were never retired,
+alongside 20,906 scorer test cases.
 
-**All 1,625 are now servable.** The 27-item gap that made the figure 1,598 —
-`odd_one_out` (15) and `instruction_follow` (12), authored and passing every
-scorer gate but with no `bc_activities` row — was closed by `0133`
-(register) and `0139` (promote). Two earlier versions of this file got this
-number wrong in opposite directions, so state which thing you are counting:
-authored items, items with a `bc_activities` row, or active pointer rows in
-`public.bc_content_items`. They were three different numbers for a week.
+**No figure for this library belongs in this file.** Three different totals
+have been written here in a week — 1,625, then 1,598, then 1,625 again — and
+each was correct for a different question: items authored, items with a
+`bc_activities` row, active pointer rows in `public.bc_content_items`, or rows
+the view calls current. `0142` and `0143` then moved all of them again inside
+one evening. Riddles and Curious Minds used to be described as separate banks;
+they are promoted into this view now, so counting them separately double-counts.
+Run the query, and say which of those four things you are counting.
 
-Query `bc_editorial.voice_practice_current`, never the base table and
-never a version: 4,455 rows hold 1,625 items because five cumulative loads were
-never retired.
-
-| Activity | en-GB | Other four | Scorer |
-|---|---|---|---|
-| `reverse_digits` | 200 | 200 each | `ordered_tokens` |
-| `immediate_story_recall` | 152 | 132 each | `role_responses` v3 |
-| `word_order` · `target_count` | 30 each | — | `accepted_phrase` · `spoken_count` |
-| `opposites` · `odd_one_out` · `instruction_follow` | 18 · 15 · 12 | — | `accepted_phrase` |
+Per-activity supply, released state and locales live in
+`docs/brain-coach-dashboard/content-library-status.md`.
 
 **Why nothing reads it.** Not a permissions problem. The schema has no `USAGE`
 for `anon`, `authenticated` or `service_role` — deliberate, so the Supabase
@@ -492,18 +486,19 @@ superseded one.
 Per-locale supply for everything else is in the content ledger, not here.
 
 **Coverage is lopsided, and that is now the main content gap.**
-`reverse_digits` is 1,000 of the 1,625 items and is the most mechanical task in
-the set — 200 per locale is roughly four years of weekly supply. The five
-activities carrying actual reasoning are 105 items and **all 105 are en-GB
-only**: `word_order` (30), `target_count` (30), `opposites` (18),
-`odd_one_out` (15), `instruction_follow` (12). All five now have a runtime
-door, so the gap is no longer registration — it is that a German, Spanish,
-French or Portuguese member gets digits, stories and riddles and none of the
-reasoning tasks. Spoken Riddles' separate 1,160-item bank is not part of this
-105 and should not be counted into it.
+`reverse_digits` is 1,000 of the current items and is the most mechanical task
+in the set — 200 per locale is roughly four years of weekly supply. The five
+activities carrying actual reasoning are **165 items, and all 165 are en-GB
+only**: `instruction_follow` (72, after `0143` broadened it from 12),
+`word_order` (30), `target_count` (30), `opposites` (18), `odd_one_out` (15).
+All five have a runtime door, so the gap is no longer registration — it is that
+a German, Spanish, French or Portuguese member gets digits, stories and riddles
+and none of the reasoning tasks.
 
-Translating those 105 to the other four locales (420 items) buys far more than
-generating another digit span.
+Translating those 165 to the other four locales buys far more than generating
+another digit span. `0143` is the counter-example worth noting: it quadrupled
+one English activity rather than widening any locale, which deepens the same
+lopsidedness it sits next to.
 
 ### Spoken Riddles are released in all five locales, with levels unreviewed
 
@@ -739,7 +734,7 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0142`
+  `0105` (scoring_config alignment). Series currently ends at `0143`
   (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
   `0125` voice item identity, `0126` activity delivery + voice levels,
   `0127` response review flags, `0128` served-content pin, `0129` story scorer
@@ -750,10 +745,12 @@ Deliberate architectural split — don't "fix" it without asking.
   `instruction_follow`/`odd_one_out`, `0138` English riddles released,
   `0139` English `instruction_follow`/`odd_one_out` released, `0140` numeric
   voice scorer, `0141` English numeric activities released, `0142` Curious
-  Minds participation + translated riddles).
+  Minds participation + translated riddles, `0143` Instruction Following
+  broadened).
 
-  Eight of those nine landed on 10 Dec. If this list looks short against the
-  directory, trust the directory.
+  Nine of those ten landed on 10 Dec. **If this list looks short against the
+  directory, trust the directory** — it went stale twice in one evening while
+  the PR that wrote it was open.
 
 **Duplicate prefixes are real and are not a problem to fix by renumbering.**
 Four numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
