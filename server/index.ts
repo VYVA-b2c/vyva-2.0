@@ -76,6 +76,10 @@ import sendgridWebhooksRouter from "./routes/sendgridWebhooks.js";
 import resendWebhooksRouter from "./routes/resendWebhooks.js";
 import { authRouter } from "./routes/auth.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
+import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
+import { getPrivateCallingChallenge, postPrivateCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
+import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
+import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
 import { scheduledCheckinsRouter } from "./routes/scheduledCheckins.js";
 import { requireEntitlement } from "./middleware/entitlements.js";
 import { languageMiddleware } from "./middleware/language.js";
@@ -155,6 +159,7 @@ import { dbHealthHandler } from "./routes/dbHealth.js";
 import { db } from "./db.js";
 import vyvaDemoRouter from "./routes/vyvaDemo.js";
 import { getGooglePlacesApiKey, getGooglePlacesApiKeySource } from "./lib/googlePlacesKey.js";
+import { googlePlaceDetailsUrl } from "./lib/googlePlacesUrl.js";
 import {
   CANVAS_FEATURE_FLAG_ENDPOINTS,
   resolveCanvasFeatureFlag,
@@ -194,6 +199,15 @@ app.post(
 // Stripe webhook must receive the raw body before JSON parsing
 app.post("/api/billing/packages/webhook", express.raw({ type: "application/json" }), packageBillingWebhook);
 app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
+
+const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
+app.get(vyvaHealthWebhook, getPrivateCallingChallenge);
+app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256kb" }), postVyvaHealthWebhook);
+
+const privateCallingWebhook = "/api/webhooks/meta/vyva-health-private-calls";
+app.get(privateCallingWebhook, getPrivateCallingChallenge);
+app.post(privateCallingWebhook, express.raw({ type: "application/json", limit: "128kb" }), postPrivateCallingEvent);
+app.post("/api/internal/whatsapp/vyva-health/private-calling/:action", postPrivateCallingControl);
 
 // Wound scan and home scan receive large base64 image payloads — register before the global JSON parser
 // so the route-specific limit (10mb) takes effect instead of the default ~100kb.
@@ -309,6 +323,7 @@ app.use("/api/admin/brain-coach-dashboard", authMiddleware, requireAdminUser, ad
 app.use("/api/admin/learning", authMiddleware, requireAdminUser, adminLearningRouter);
 app.use("/api/admin/content-index", authMiddleware, requireAdminUser, adminContentIndexRouter);
 app.use("/api/admin/marketing", authMiddleware, requireAdminUser, adminMarketingRouter);
+app.get("/api/admin/whatsapp/vyva-health/calling-check", authMiddleware, requireAdminUser, getVyvaHealthCallingDiagnostic);
 app.use("/api/admin/home/fast-help-outcomes", authMiddleware, requireAdminUser, adminHomeFastHelpOutcomesRouter);
 app.get("/api/admin/voice/timeline-events", authMiddleware, requireAdminUser, listAdminVoiceTimelineEventsHandler);
 app.get("/api/admin/voice/qa-reviews", authMiddleware, requireAdminUser, listVoiceQaSessionReviewsHandler);
@@ -441,15 +456,16 @@ app.get("/api/places/details/:placeId", async (req, res) => {
   if (!key) return res.status(503).json({ error: "Places API key not configured" });
 
   try {
-    const { placeId } = req.params;
     const full = req.query.full === "1";
     const fields = full
       ? "displayName,formattedAddress,nationalPhoneNumber,id,types,regularOpeningHours,location,websiteUri,internationalPhoneNumber"
       : "displayName,formattedAddress,nationalPhoneNumber,id,types";
-    const upstream = await fetch(
-      `https://places.googleapis.com/v1/places/${placeId}?fields=${fields}`,
-      { headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": fields } }
-    );
+    const upstreamUrl = googlePlaceDetailsUrl(req.params.placeId, fields);
+    if (!upstreamUrl) return res.status(400).json({ error: "Invalid place ID" });
+
+    const upstream = await fetch(upstreamUrl, {
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": fields },
+    });
     const data = await upstream.json() as unknown;
     return res.status(upstream.status).json(data);
   } catch (err) {

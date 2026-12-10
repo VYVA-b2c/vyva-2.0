@@ -1,0 +1,99 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { Request, Response } from "express";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "../db.js";
+import { communicationsLog } from "../../shared/schema.js";
+import { assertHealthContactNotOptedOut } from "../services/vyvaHealthInbound.js";
+import { requestPrivateStudio } from "./vyvaHealthPrivateCalling.js";
+
+const graph = "https://graph.facebook.com/v27.0/1415540394986232";
+const purpose = "private_studio_brain_coach_invite";
+const hash = (value: string) => createHash("sha256").update(value).digest();
+
+type MetaResponseBody = {
+  error?: { code?: unknown };
+  calling?: { status?: unknown; call_icon_visibility?: unknown };
+  success?: unknown;
+  messages?: Array<{ id?: unknown }>;
+} | null;
+
+export async function postPrivateCallingControl(req: Request, res: Response) {
+  res.setHeader("Cache-Control", "no-store");
+  const access = process.env.VYVA_PRIVATE_CALL_OPERATOR_KEY;
+  if (!access || !timingSafeEqual(hash(req.get("authorization") ?? ""), hash(`Bearer ${access}`))) {
+    return res.sendStatus(401);
+  }
+  const token = process.env.META_VYVA_HEALTH_ACCESS_TOKEN;
+  const tester = process.env.VYVA_PRIVATE_CALL_TESTER;
+  if (process.env.VYVA_PRIVATE_CALL_ENABLED !== "1" || !token || !tester || !/^\d{7,15}$/.test(tester)) {
+    return res.sendStatus(503);
+  }
+  const action = req.params.action;
+  if (action !== "check" && action !== "enable" && action !== "invite") return res.sendStatus(404);
+
+  async function meta(path: "settings" | "messages", body?: unknown) {
+    const response = await fetch(`${graph}/${path}`, { method: body ? "POST" : "GET",
+      redirect: "error", signal: AbortSignal.timeout(8500),
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { ok: response.ok, data: (await response.json()) as MetaResponseBody };
+  }
+
+  try {
+    const studio = (await requestPrivateStudio({ probe: true })) as { ready?: unknown } | null;
+    if (studio?.ready !== true) return res.status(503).json({ reason: "studio_unavailable" });
+
+    if (action === "enable") {
+      const current = await meta("settings");
+      if (!current.ok) return res.status(502).json({ reason: "meta_settings_read_failed", code: current.data?.error?.code });
+      if (current.data?.calling?.status !== "ENABLED" || current.data?.calling?.call_icon_visibility !== "DISABLE_ALL") {
+        const updated = await meta("settings", { calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
+        if (!updated.ok || updated.data?.success !== true) {
+          return res.status(502).json({ reason: "meta_settings_update_failed", code: updated.data?.error?.code });
+        }
+      }
+    }
+
+    const settings = await meta("settings");
+    const publicButtonOff = settings.data?.calling?.call_icon_visibility === "DISABLE_ALL";
+    const calling = settings.data?.calling?.status === "ENABLED";
+    if (!settings.ok) return res.status(502).json({ reason: "meta_settings_read_failed", code: settings.data?.error?.code });
+    if (action !== "invite") return res.json({ studioReady: true, calling, publicButtonOff });
+    if (!publicButtonOff || !calling) return res.status(409).json({ reason: "private_call_settings_required" });
+
+    await assertHealthContactNotOptedOut(`+${tester}`);
+    const reserved = await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${purpose}))`);
+      const [prior] = await tx.select({ id: communicationsLog.id, status: communicationsLog.status }).from(communicationsLog)
+        .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, `+${tester}`))).limit(1);
+      if (prior) return { ...prior, existing: true };
+      const [row] = await tx.insert(communicationsLog).values({
+        purpose, recipient: `+${tester}`, channel: "whatsapp", status: "pending",
+      }).returning({ id: communicationsLog.id, status: communicationsLog.status });
+      return { ...row, existing: false };
+    });
+    if (reserved.existing) return res.json({ submitted: reserved.status === "accepted", status: reserved.status });
+    const send = await meta("messages", {
+      messaging_product: "whatsapp", recipient_type: "individual", to: tester, type: "interactive",
+      interactive: { type: "voice_call", body: { text: "VYVA Health private test. Tap below to try Studio Brain Coach in Development." },
+        action: { name: "voice_call", parameters: { display_text: "Try Brain Coach", ttl_minutes: 20 } } },
+    });
+    const messageId = send.data?.messages?.[0]?.id;
+    if (send.ok && typeof messageId === "string" && messageId.startsWith("wamid.")) {
+      await db.update(communicationsLog).set({ status: "accepted", provider_message_id: messageId,
+        sent_at: new Date(), metadata: { senderPhoneNumberId: "1415540394986232" } })
+        .where(eq(communicationsLog.id, reserved.id));
+      return res.json({ submitted: true });
+    }
+    const code = send.data?.error?.code;
+    if (code === 131047) {
+      await db.delete(communicationsLog).where(eq(communicationsLog.id, reserved.id));
+      return res.status(409).json({ reason: "whatsapp_window_closed", code });
+    }
+    await db.update(communicationsLog).set({ status: "failed" }).where(eq(communicationsLog.id, reserved.id));
+    return res.status(502).json({ reason: "meta_invite_rejected", code });
+  } catch {
+    return res.status(503).json({ reason: "private_call_control_unavailable" });
+  }
+}
