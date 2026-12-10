@@ -38,6 +38,9 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // Asserts that the activity's `scoring_type` metadata is not what
           // gates serving — a string and tracked-tree check, no connection.
           "server/lib/brainCoach/voiceScorerContract.test.ts",
+          // Fake-pool coverage for the voice session release and scoring
+          // contract. It never opens a database connection.
+          "server/lib/brainCoach/voiceSessions.test.ts",
         ],
       },
     }]
