@@ -1,6 +1,6 @@
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import cors from "cors";
 import { sql } from "drizzle-orm";
 import path from "path";
@@ -180,7 +180,7 @@ const packageBillingRateLimiter = rateLimit({
   limit: 60,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => req.user?.id ?? "unauthenticated",
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
   message: { error: "Too many billing requests. Try again shortly." },
 });
 const PORT = parseInt(process.env.PORT || "5000", 10);
@@ -310,8 +310,8 @@ app.use("/api/contact-policy", contactPolicyRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
-app.use("/api/billing/packages", authMiddleware, packageBillingRateLimiter, packageBillingRouter);
-app.use("/api/admin/package-billing", authMiddleware, requireAdminUser, packageBillingRateLimiter, packageBillingAdminRouter);
+app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
+app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);
 app.use("/api/admin/lifecycle", authMiddleware, requireAdminUser, adminLifecycleRouter);
 app.use("/api/admin/social", authMiddleware, requireAdminUser, adminSocialRoomsRouter);
