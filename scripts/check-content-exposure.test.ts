@@ -24,6 +24,18 @@ const keys = (found: Found) => [...found.keys()].sort();
  * real thing in order to test it.
  */
 
+/**
+ * The index an allowance occupies in SCOPED_ALLOWANCES is an implementation
+ * detail, and a literal index is brittle in exactly one way that has already
+ * bitten: adding an allowance ahead of another one renumbers it and fails a
+ * test that has nothing to do with the change. Derive it from the path.
+ */
+const allowanceIndex = (path: string): number => {
+  const index = (SCOPED_ALLOWANCES as { path: string }[]).findIndex((a) => a.path === path);
+  if (index < 0) throw new Error(`no scoped allowance for ${path}`);
+  return index;
+};
+
 describe("fires on data, which is what reached the public tree", () => {
   it("catches a seed INSERT carrying route solutions", () => {
     // The shape of schema/spatial_navigator_seed.sql, public from October to December.
@@ -248,7 +260,7 @@ describe("scoped allowances", () => {
     const verdict = judge(MIGRATION, real());
     expect(verdict.excused.has("answer_key")).toBe(true);
     expect(verdict.problems).toEqual([]);
-    expect([...verdict.matched]).toEqual([0]);
+    expect([...verdict.matched]).toEqual([allowanceIndex(MIGRATION)]);
   });
 
   it("MUTATION 1 — a second answer_key occurrence is not excused", () => {
@@ -352,7 +364,7 @@ describe("Curious Minds participation allowance", () => {
     const verdict = judge(real());
     expect(verdict.excused.has("answer_key")).toBe(true);
     expect(verdict.problems).toEqual([]);
-    expect([...verdict.matched]).toEqual([1]);
+    expect([...verdict.matched]).toEqual([allowanceIndex(MIGRATION)]);
   });
 
   it("revokes itself if answer-bearing hooks enter the source", () => {
@@ -424,14 +436,25 @@ describe("the real script, on a scratch repository", () => {
     }
   };
 
-  it("exits 0 on the migration as written", () => {
-    const result = run({ [MIGRATION]: readFileSync(MIGRATION, "utf8") });
+  /**
+   * Every scoped allowance must find its file, or the run fails on staleness.
+   * Building this from SCOPED_ALLOWANCES rather than a hardcoded list means
+   * adding an allowance does not silently break the positive control.
+   */
+  const allAllowanceFiles = (): Record<string, string> =>
+    Object.fromEntries(
+      (SCOPED_ALLOWANCES as { path: string }[]).map((a) => [a.path, readFileSync(a.path, "utf8")]),
+    );
+
+  it("exits 0 with every allowance's file present, as written", () => {
+    const result = run(allAllowanceFiles());
     expect(result.status).toBe(0);
     expect(result.output).toMatch(/clean/);
+    expect(result.output).toMatch(new RegExp(`${SCOPED_ALLOWANCES.length} scoped allowances`));
   });
 
   it("exits 1 when the occurrence is gone, naming the stale allowance", () => {
-    const result = run({
+    const result = run({ ...allAllowanceFiles(),
       [MIGRATION]: readFileSync(MIGRATION, "utf8").replace(/\banswer_key\b/g, "payload_column"),
     });
     expect(result.status).toBe(1);
@@ -447,7 +470,7 @@ select gen_random_uuid(), '{}'::jsonb;
 
 insert into bc_editorial.voice_practice_items`,
     );
-    const result = run({ [MIGRATION]: body });
+    const result = run({ ...allAllowanceFiles(), [MIGRATION]: body });
     expect(result.status).toBe(1);
     expect(result.output).toMatch(/appears 2 times/);
   });
@@ -457,15 +480,14 @@ insert into bc_editorial.voice_practice_items`,
       /jsonb_build_object\s*\(\s*'primary'\s*,\s*primary_answer\s*,\s*'accept'\s*,\s*to_jsonb\s*\(\s*accepted_answers\s*\)\s*\)/i,
       "jsonb_build_object('primary', 'an invented answer', 'accept', array['an invented answer'])",
     );
-    const result = run({ [MIGRATION]: body });
+    const result = run({ ...allAllowanceFiles(), [MIGRATION]: body });
     expect(result.status).toBe(1);
     expect(result.output).toMatch(/literal primary answer/);
   });
 
   it("exits 1 when a same-named copy sits in another directory", () => {
     mkdirSync(path.join(repo, "docs"), { recursive: true });
-    const result = run({
-      [MIGRATION]: readFileSync(MIGRATION, "utf8"),
+    const result = run({ ...allAllowanceFiles(),
       [`docs/${MIGRATION.split("/").pop()}`]: readFileSync(MIGRATION, "utf8"),
     });
     expect(result.status).toBe(1);
