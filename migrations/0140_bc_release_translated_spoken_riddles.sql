@@ -1,4 +1,4 @@
--- 0139 — release the de-DE, es-ES, fr-FR and pt-PT Spoken Riddles banks, and
+-- 0140 — release the de-DE, es-ES, fr-FR and pt-PT Spoken Riddles banks, and
 -- create the four locale voice programmes that can serve them.
 --
 -- WHAT IS AND IS NOT APPROVED HERE. Karim's content approval covers the
@@ -36,7 +36,7 @@ declare locales text[] := array['de-DE','es-ES','fr-FR','pt-PT']; bad int;
 begin
   if (select count(*) from bc_editorial.riddle_bank_items
        where locale = any(locales) and version = '2026-12-03.1') <> 928 then
-    raise exception '0139: expected 928 source rows across four locales';
+    raise exception '0140: expected 928 source rows across four locales';
   end if;
 
   select count(*) into bad
@@ -47,19 +47,19 @@ begin
        or primary_answer is null or btrim(primary_answer) = ''
        or accepted_answers is null or cardinality(accepted_answers) = 0);
   if bad <> 0 then
-    raise exception '0139: % source rows are structurally unusable', bad;
+    raise exception '0140: % source rows are structurally unusable', bad;
   end if;
 
   -- 0138 must already have released English: this reuses its constraint
   -- extension and its scorer behaviour for unrecognised riddle answers.
   if not exists (select 1 from bc_editorial.voice_practice_items
                   where activity_key = 'spoken_riddles' and locale = 'en-GB') then
-    raise exception '0139: apply 0138 first — the English release carries the constraint and scorer changes';
+    raise exception '0140: apply 0138 first — the English release carries the constraint and scorer changes';
   end if;
 
   if exists (select 1 from bc_editorial.voice_practice_items
               where activity_key = 'spoken_riddles' and locale = any(locales)) then
-    raise exception '0139: a translated riddle set is already promoted';
+    raise exception '0140: a translated riddle set is already promoted';
   end if;
 end $$;
 
@@ -81,7 +81,7 @@ begin
     from bc_editorial.riddle_bank_items
    where locale <> 'en-GB' and not (primary_answer = any(accepted_answers));
   if grew <> 2 then
-    raise exception '0139: expected exactly 2 rows needing the primary folded in, found %', grew;
+    raise exception '0140: expected exactly 2 rows needing the primary folded in, found %', grew;
   end if;
 end $$;
 
@@ -231,7 +231,7 @@ begin
      or drift_rows <> 0 or programmes <> 4
      or accept_grew <> 2 or confirmed <> 0 then
     raise exception
-      '0139: verification failed (editorial %, pointers %, correct %, wrong %, drift %, programmes %, accept_grew %, confirmed %)',
+      '0140: verification failed (editorial %, pointers %, correct %, wrong %, drift %, programmes %, accept_grew %, confirmed %)',
       editorial_rows, pointer_rows, correct_rows, wrong_rows, drift_rows, programmes, accept_grew, confirmed;
   end if;
 end $$;
