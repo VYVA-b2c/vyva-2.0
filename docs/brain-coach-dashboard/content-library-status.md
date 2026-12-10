@@ -27,7 +27,7 @@ activity is not considered available merely because source content exists.
 | Opposites | Thinking | released | 18 English items |
 | Instruction Following | Focus | staged inactive by 0137 | 12 English editorial candidates; human release review still required |
 | Odd One Out | Thinking | staged inactive by 0137 | 15 English editorial candidates; human release review still required |
-| Spoken Riddles | Thinking | blocked for native review | 232 items in each of five locales; none promoted |
+| Spoken Riddles | Thinking | English release in 0138; translations remain blocked | 232 reviewed English items; 232 items in each translated locale remain unconfirmed |
 | Curious Minds | Curiosity & Wellbeing | blocked on delivery/scoring contract and review state | 91 items in each of five locales; none promoted |
 | Number Sequences | Thinking | empty placeholder | no source content |
 | Remaining-Item Arithmetic | Thinking | empty placeholder | no source content |
@@ -45,7 +45,8 @@ The initial English library is complete when all of the following hold:
    Touch and Voice performance separate.
 5. `npm run check:bc-drift` remains at or below its reviewed baseline.
 
-Spoken Riddles, Curious Minds, Number Sequences and Remaining-Item Arithmetic
-are explicitly outside that initial finish line. They stay visible in this
-ledger rather than being presented as available. Multilingual release remains
-blocked until the corresponding native-language review is recorded.
+Curious Minds, Number Sequences and Remaining-Item Arithmetic are explicitly
+outside that initial finish line. They stay visible in this ledger rather than
+being presented as available. Spoken Riddles joins the English library through
+0138; its translated sets remain blocked until their difficulty review is
+recorded.
