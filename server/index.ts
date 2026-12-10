@@ -1,5 +1,6 @@
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import cors from "cors";
 import { sql } from "drizzle-orm";
 import path from "path";
@@ -44,6 +45,7 @@ import { drAiVoiceFeatureHandler } from "./routes/drAiVoiceFeature.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import callbackOnboardingRouter from "./routes/callbackOnboarding.js";
 import billingRouter from "./routes/billing.js";
+import { packageBillingRouter, packageBillingWebhook,packageBillingAdminRouter } from "./routes/packageBilling.js";
 import { adminRouter } from "./routes/admin.js";
 import adminSocialRoomsRouter from "./routes/adminSocialRooms.js";
 import adminConciergeShoppingRouter from "./routes/adminConciergeShopping.js";
@@ -173,6 +175,14 @@ import { startProactiveOutreachMonitor } from "./engagement/proactiveOutreachSwe
 const isProduction = process.env.NODE_ENV === "production";
 const isVercel = process.env.VERCEL === "1" || process.env.VYVA_SERVERLESS === "1";
 const app = express();
+const packageBillingRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  message: { error: "Too many billing requests. Try again shortly." },
+});
 const PORT = parseInt(process.env.PORT || "5000", 10);
 const SERVER_BUILD_ID = "hero-messages-admin-2026-05-04";
 
@@ -196,6 +206,7 @@ app.post(
 );
 
 // Stripe webhook must receive the raw body before JSON parsing
+app.post("/api/billing/packages/webhook", express.raw({ type: "application/json" }), packageBillingWebhook);
 app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
@@ -299,6 +310,8 @@ app.use("/api/contact-policy", contactPolicyRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
+app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
+app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);
 app.use("/api/admin/lifecycle", authMiddleware, requireAdminUser, adminLifecycleRouter);
 app.use("/api/admin/social", authMiddleware, requireAdminUser, adminSocialRoomsRouter);
