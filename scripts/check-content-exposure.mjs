@@ -183,6 +183,45 @@ export const SCOPED_ALLOWANCES = [
       },
     ],
   },
+  {
+    path: "migrations/0139_bc_release_translated_spoken_riddles.sql",
+    signal: "answer_key",
+    count: 1,
+    reason:
+      "Same shape as 0138, for the de-DE, es-ES, fr-FR and pt-PT banks: the " +
+      "occurrence is the real `bc_editorial.voice_practice_items.answer_key` " +
+      "column in an INSERT…SELECT. No literal prompt, primary answer or " +
+      "accepted-answer value appears; all are read at execution time from the " +
+      "private Development table `bc_editorial.riddle_bank_items`. The accept " +
+      "list is the source array with the row's own primary folded in, which is " +
+      "why `accept_with_primary` and not a literal.",
+    requires: [
+      {
+        pattern: /from\s+bc_editorial\.riddle_bank_items\b/i,
+        description: "the INSERT still sources its rows from bc_editorial.riddle_bank_items",
+      },
+      {
+        pattern:
+          /jsonb_build_object\s*\(\s*'primary'\s*,\s*primary_answer\s*,\s*'accept'\s*,\s*to_jsonb\s*\(\s*accept_with_primary\s*\)\s*\)/i,
+        description:
+          "answer_key is still built from the source columns primary_answer and accept_with_primary",
+      },
+      {
+        pattern: /unnest\s*\(\s*r\.accepted_answers\s*\|\|\s*r\.primary_answer\s*\)/i,
+        description: "accept_with_primary is still derived from the source accepted_answers column",
+      },
+    ],
+    forbids: [
+      {
+        pattern: /'primary'\s*,\s*'/i,
+        description: "a literal primary answer passed to jsonb_build_object",
+      },
+      {
+        pattern: /'accept'\s*,\s*(?:array\s*\[|'\{|jsonb_build_array\s*\(\s*')/i,
+        description: "a literal accepted-answer list passed to jsonb_build_object",
+      },
+    ],
+  },
 ];
 
 /**
