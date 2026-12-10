@@ -24,6 +24,18 @@ const keys = (found: Found) => [...found.keys()].sort();
  * real thing in order to test it.
  */
 
+/**
+ * The index an allowance occupies in SCOPED_ALLOWANCES is an implementation
+ * detail, and a literal index is brittle in exactly one way that has already
+ * bitten: adding an allowance ahead of another one renumbers it and fails a
+ * test that has nothing to do with the change. Derive it from the path.
+ */
+const allowanceIndex = (path: string): number => {
+  const index = (SCOPED_ALLOWANCES as { path: string }[]).findIndex((a) => a.path === path);
+  if (index < 0) throw new Error(`no scoped allowance for ${path}`);
+  return index;
+};
+
 describe("fires on data, which is what reached the public tree", () => {
   it("catches a seed INSERT carrying route solutions", () => {
     // The shape of schema/spatial_navigator_seed.sql, public from October to December.
@@ -248,7 +260,7 @@ describe("scoped allowances", () => {
     const verdict = judge(MIGRATION, real());
     expect(verdict.excused.has("answer_key")).toBe(true);
     expect(verdict.problems).toEqual([]);
-    expect([...verdict.matched]).toEqual([0]);
+    expect([...verdict.matched]).toEqual([allowanceIndex(MIGRATION)]);
   });
 
   it("MUTATION 1 — a second answer_key occurrence is not excused", () => {
@@ -339,6 +351,40 @@ select 'spoken_riddles', accepted_answers from bc_editorial.riddle_bank_items;
     const verdict = judge("migrations/0139_another_release.sql", other);
     expect(verdict.excused.size).toBe(0);
     expect((findSignals("migrations/0139_another_release.sql", other) as Found).has("answer_key")).toBe(true);
+  });
+});
+
+describe("Curious Minds participation allowance", () => {
+  const MIGRATION = "migrations/0142_bc_release_curious_minds_participation.sql";
+  const real = () => readFileSync(MIGRATION, "utf8");
+  const judge = (text: string) =>
+    evaluateScopedAllowances(MIGRATION, text, findSignals(MIGRATION, text));
+
+  it("excuses exactly the constant participation marker", () => {
+    const verdict = judge(real());
+    expect(verdict.excused.has("answer_key")).toBe(true);
+    expect(verdict.problems).toEqual([]);
+    expect([...verdict.matched]).toEqual([allowanceIndex(MIGRATION)]);
+  });
+
+  it("revokes itself if answer-bearing hooks enter the source", () => {
+    const mutated = real()
+      .replace(/c\.kind='prompt'/g, "c.kind in ('prompt','hook')")
+      .replace(/and c\.answer is null/g, "");
+    const verdict = judge(mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/open-ended prompt rows/);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/excludes every row carrying an answer/);
+  });
+
+  it("revokes itself if another field is added to the marker", () => {
+    const mutated = real().replace(
+      /jsonb_build_object\('participation',true\)/,
+      "jsonb_build_object('participation',true,'answer','leak')",
+    );
+    const verdict = judge(mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/additional fields/);
   });
 });
 

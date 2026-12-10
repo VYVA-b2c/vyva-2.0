@@ -222,6 +222,44 @@ export const SCOPED_ALLOWANCES = [
       },
     ],
   },
+  {
+    path: "migrations/0142_bc_release_curious_minds_participation.sql",
+    signal: "answer_key",
+    count: 1,
+    reason:
+      "The INSERT writes the real answer_key column, but its value is only the " +
+      "constant participation marker. Rows come exclusively from answerless " +
+      "open-ended prompts in the private Curious Minds source table; factual " +
+      "hooks and their answers are excluded.",
+    requires: [
+      {
+        pattern: /from\s+bc_editorial\.curious_minds_items\b/i,
+        description: "the INSERT still sources from the private Curious Minds table",
+      },
+      {
+        pattern: /c\.kind\s*=\s*'prompt'/i,
+        description: "the source is still restricted to open-ended prompt rows",
+      },
+      {
+        pattern: /c\.answer\s+is\s+null/i,
+        description: "the source still excludes every row carrying an answer",
+      },
+      {
+        pattern: /jsonb_build_object\s*\(\s*'participation'\s*,\s*true\s*\)/i,
+        description: "the written key is still the constant participation marker",
+      },
+    ],
+    forbids: [
+      {
+        pattern: /jsonb_build_object\s*\(\s*'participation'\s*,\s*true\s*,/i,
+        description: "additional fields added to the participation marker",
+      },
+      {
+        pattern: /jsonb_build_object\s*\(\s*'participation'\s*,\s*(?!true\b)/i,
+        description: "a participation value other than the literal true marker",
+      },
+    ],
+  },
 ];
 
 /**
