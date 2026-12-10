@@ -1,18 +1,13 @@
 {
-  "recorded": "2026-12-08",
-  "total": 495,
-  "note": "Lowered from 819 by migration 0132, which retired the 162 superseded pointers that had levelled replacements. That is a genuine reduction, not a weakened check: superseded_with_replacement is removed entirely rather than zeroed, so any reappearance is a regression, and alignment_gap fell by the same 162 because those rows were counted in both. Everything still listed is debt that predates the ratchet. Lower it to record a further genuine reduction; raising it to turn a red run green defeats the check. See docs/audits/bc-retire-superseded-pointers-2026-12-08.md.",
+  "recorded": "2026-12-10",
+  "total": 417,
+  "note": "Lowered from 495 after the three stale Voice scorer declarations were corrected by the reviewed activity releases. The remaining 417 findings are bounded: 208 Immediate Story Recall pointers are each counted once as alignment_gap and once as superseded_no_replacement, and Breath Garden contributes the expected active_activity_no_content signature because it is procedural. Raising this baseline to turn a red run green defeats the check.",
   "findings": {
     "superseded_no_replacement": {
       "immediate_story_recall": 208
     },
     "alignment_gap": {
       "immediate_story_recall": 208
-    },
-    "scorer_contract_mismatch": {
-      "word_order": 30,
-      "target_count": 30,
-      "opposites": 18
     },
     "active_activity_no_content": {
       "breath_garden": 1
