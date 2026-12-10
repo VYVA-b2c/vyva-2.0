@@ -1,0 +1,80 @@
+# Brain Coach content library — canonical release ledger
+
+Verified against shared project `atrcywgzhbylcwxzgskt` on 10 December 2026,
+after migrations 0138–0142 and the translated Spoken Riddles release. This file
+is the human-readable ledger; the runtime source of truth is
+`public.bc_content_items` joined to `bc_editorial.voice_practice_items` for
+Voice pointer rows.
+
+An activity is **released** only when its `bc_activities` row is active, it has
+active level rows, and its content/delivery contract is usable. Source rows in
+an editorial or legacy bank do not make an activity available by themselves.
+
+## Touch — released
+
+| Activity | Category | Active runtime items | Locales / notes |
+| --- | --- | ---: | --- |
+| Faces and Names | Memory | 1,200 | 400 each in de, en and es |
+| Remember Later | Memory | 400 | language-neutral |
+| Dual Task | Focus | 1,200 | 400 each in de, en and es |
+| Listen Closely | Focus | 400 | language-neutral |
+| Number Trails | Focus | 1,200 | 400 each in de, en and es |
+| Category Sort | Thinking | 1,200 | 400 each in de, en and es |
+| Breath Garden | Curiosity & Wellbeing | procedural | no item rows by design |
+
+## Voice — released
+
+| Activity | Category | Scoring / reporting | Active runtime supply | Release qualification |
+| --- | --- | --- | ---: | --- |
+| Reverse Digits | Memory | ordered tokens | 1,000 | 200 each in de, en, es, fr and pt |
+| Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
+| Word Position | Memory | accepted phrase | 30 | English |
+| Target Counting | Focus | spoken count | 30 | English |
+| Instruction Following | Focus | accepted phrase | 12 | English, reviewed and released |
+| Opposites | Thinking | accepted phrase | 18 | English |
+| Odd One Out | Thinking | accepted phrase | 15 | English, reviewed and released |
+| Number Sequences | Thinking | numeric match | 50 | English, reviewed and released |
+| Remaining-Item Arithmetic | Thinking | numeric match | 50 | English, reviewed and released |
+| Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; content approved, translated level assignments remain explicitly unconfirmed |
+| Curious Minds | Curiosity & Wellbeing | participation only | 41 | English; never presented as scored performance |
+
+Every registered activity is active: **18 of 18**. The released library is
+seven Touch activities and eleven Voice activities. There are no remaining
+inactive or empty-placeholder activities in the registered catalogue.
+
+## Known, bounded follow-up — not hidden blockers
+
+These do not make an activity inactive, but they must remain visible:
+
+1. **Translated Spoken Riddles levels:** de/es/fr/pt content is released by
+   owner decision, but all 928 translated items retain
+   `difficulty_confirmed = false`. Native level review may improve their
+   distribution; it must not be described as already completed.
+2. **Story Recall reconciliation:** 208 superseded pointers have no levelled
+   replacement. They create 208 `alignment_gap` plus 208
+   `superseded_no_replacement` findings. Removing them would remove unique
+   content, so they remain a separate editorial decision.
+3. **Breath Garden:** its single `active_activity_no_content` finding is the
+   expected signature of a procedural activity, not missing bank content.
+4. **Localization backlog:** most newly released Voice activities are English
+   only. A reviewed Spanish Remaining-Items generator exists in the separate
+   B2B library and may be adapted, but it is not B2C runtime content until it is
+   imported, reviewed against the B2C contract and released. No reviewed
+   de/fr/pt Remaining-Items question bank has been identified.
+
+## Release controls
+
+- Run `npm run check:bc-drift` against the linked database after every content
+  migration. The reviewed baseline is 417 findings: 416 Story Recall findings
+  representing 208 rows, plus the procedural Breath Garden finding.
+- Never promote a source bank merely because it exists. Release requires a
+  named version, scorer compatibility, reviewed status/provenance, active
+  pointers, level coverage and a synthetic session check.
+- Voice clients send raw answers only. They never send transcripts, audio,
+  points or answer keys; the server scores against the item it served.
+- Touch and Voice participation is combined in reporting, while performance is
+  grouped by activity, level, language and mode.
+
+This closes the original activity-release backlog. Future work is localization,
+level calibration and the explicit Story Recall editorial decision—not another
+ambiguous “available activities” list.

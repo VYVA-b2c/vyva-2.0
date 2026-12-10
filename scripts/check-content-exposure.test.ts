@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error - plain .mjs script, no declaration file
-import { ALLOWED, findSignals, isScanned } from "./check-content-exposure.mjs";
+import {
+  ALLOWED,
+  SCOPED_ALLOWANCES,
+  evaluateScopedAllowances,
+  findSignals,
+  isScanned,
+  validateAllowances,
+} from "./check-content-exposure.mjs";
 
 type Found = Map<string, { count: number; firstLine: number }>;
 const scan = (path: string, text: string): Found => findSignals(path, text) as Found;
@@ -12,6 +23,18 @@ const keys = (found: Found) => [...found.keys()].sort();
  * to fire on the shape, and these must never become a reason to commit the
  * real thing in order to test it.
  */
+
+/**
+ * The index an allowance occupies in SCOPED_ALLOWANCES is an implementation
+ * detail, and a literal index is brittle in exactly one way that has already
+ * bitten: adding an allowance ahead of another one renumbers it and fails a
+ * test that has nothing to do with the change. Derive it from the path.
+ */
+const allowanceIndex = (path: string): number => {
+  const index = (SCOPED_ALLOWANCES as { path: string }[]).findIndex((a) => a.path === path);
+  if (index < 0) throw new Error(`no scoped allowance for ${path}`);
+  return index;
+};
 
 describe("fires on data, which is what reached the public tree", () => {
   it("catches a seed INSERT carrying route solutions", () => {
@@ -186,5 +209,295 @@ describe("documents", () => {
 
   it("does not flag prose that happens to say answer", () => {
     expect(scan("docs/note.md", "the answer: it depends on context").size).toBe(0);
+  });
+});
+
+/**
+ * SCOPED ALLOWANCES — mutation tests.
+ *
+ * A scoped allowance excuses ONE signal, in ONE file, at ONE exact count, and
+ * only while the value is still derived from the private source table. Every
+ * test below breaks one of those conditions and requires the check to go red.
+ *
+ * Read `CLAUDE.md`: three checks in a row shipped claiming coverage they did
+ * not have, each verified by running it and seeing green. So the positive
+ * control is here too, but it is the failures that are the evidence.
+ *
+ * The fixtures mutate the REAL migration text read from disk. A hand-written
+ * approximation would prove the logic and not the wiring, which is the lesson
+ * the exportGuard doubles taught at some cost.
+ */
+describe("scoped allowances", () => {
+  const MIGRATION = "migrations/0138_bc_release_reviewed_english_spoken_riddles.sql";
+  const real = () => readFileSync(MIGRATION, "utf8");
+
+  type Problem = { signal: string; detail: string };
+  type Verdict = { excused: Set<string>; problems: Problem[]; matched: Set<number> };
+
+  const judge = (path: string, text: string): Verdict =>
+    evaluateScopedAllowances(path, text, findSignals(path, text)) as Verdict;
+
+  it("the allowance list is well formed, and a reason is mandatory", () => {
+    expect(validateAllowances()).toEqual([]);
+
+    // A missing reason, a stub reason, a zero count, a signal outside SIGNALS
+    // and a duplicate pair must each be rejected.
+    expect(validateAllowances([{ path: "a.sql", signal: "answer_key", count: 1 }]).join(" "))
+      .toMatch(/reason is required/);
+    expect(validateAllowances([{ path: "a.sql", signal: "answer_key", count: 1, reason: "fine" }]).join(" "))
+      .toMatch(/reason is required/);
+    expect(validateAllowances([{ path: "a.sql", signal: "answer_key", count: 0, reason: "x".repeat(60) }]).join(" "))
+      .toMatch(/count must be a positive integer/);
+    expect(validateAllowances([{ path: "a.sql", signal: "not_a_signal", count: 1, reason: "x".repeat(60) }]).join(" "))
+      .toMatch(/is not in SIGNALS/);
+    expect(validateAllowances([
+      { path: "a.sql", signal: "answer_key", count: 1, reason: "x".repeat(60) },
+      { path: "a.sql", signal: "answer_key", count: 1, reason: "y".repeat(60) },
+    ]).join(" ")).toMatch(/duplicate allowance/);
+  });
+
+  it("POSITIVE CONTROL: the migration as written is excused, with no problems", () => {
+    const verdict = judge(MIGRATION, real());
+    expect(verdict.excused.has("answer_key")).toBe(true);
+    expect(verdict.problems).toEqual([]);
+    expect([...verdict.matched]).toEqual([allowanceIndex(MIGRATION)]);
+  });
+
+  it("MUTATION 1 — a second answer_key occurrence is not excused", () => {
+    // A second answer-bearing INSERT into the same table is a second place an
+    // answer could be written, so the count must be exact rather than a floor.
+    const mutated = real().replace(
+      /insert into bc_editorial\.voice_practice_items/i,
+      `insert into bc_editorial.voice_practice_items
+  (id, version, seed_code, locale, activity_key, answer_key)
+select gen_random_uuid(), 'x', 'y', 'en-GB', 'spoken_riddles', '{}'::jsonb;
+
+insert into bc_editorial.voice_practice_items`,
+    );
+    const verdict = judge(MIGRATION, mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems[0].detail).toMatch(/appears 2 times, but the scoped allowance covers exactly 1/);
+  });
+
+  it("MUTATION 2 — accepted_answers in another INSERT is still caught", () => {
+    // The allowance names one signal. Every other signal in the same file must
+    // still answer for itself, or scoping would be a path exemption in disguise.
+    const mutated = `${real()}
+
+insert into public.some_leak (activity_key, accepted_answers)
+select 'spoken_riddles', accepted_answers from bc_editorial.riddle_bank_items;
+`;
+    const found = findSignals(MIGRATION, mutated) as Found;
+    expect(keys(found)).toContain("accepted_answers");
+
+    const verdict = judge(MIGRATION, mutated);
+    expect(verdict.excused.has("answer_key")).toBe(true);   // still excused
+    expect(verdict.excused.has("accepted_answers")).toBe(false); // but this is not
+  });
+
+  it("MUTATION 3 — a literal primary/accept payload revokes the allowance", () => {
+    // The reason the occurrence is harmless is that the values come from the
+    // private table at execution time. Inline them and the reason is false.
+    const mutated = real().replace(
+      /jsonb_build_object\s*\(\s*'primary'\s*,\s*primary_answer\s*,\s*'accept'\s*,\s*to_jsonb\s*\(\s*accepted_answers\s*\)\s*\)/i,
+      "jsonb_build_object('primary', 'an invented answer', 'accept', array['an invented answer'])",
+    );
+    const verdict = judge(MIGRATION, mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems[0].detail).toMatch(/no longer true: answer_key is still built from the source columns/);
+    expect(verdict.problems[0].detail).toMatch(/now present: a literal primary answer/);
+  });
+
+  it("MUTATION 4 — the same file at another path is not excused, and the allowance goes stale", () => {
+    const verdict = judge("migrations/9999_moved_elsewhere.sql", real());
+    expect(verdict.excused.size).toBe(0);
+    expect(verdict.matched.size).toBe(0); // nothing matched -> main() reports it stale
+  });
+
+  it("MUTATION 4b — the SAME FILENAME in another directory is not excused", () => {
+    // The sharp case for exact-path matching. Mutation 4 changes the basename,
+    // so a guard that compared basenames only would still pass it — this was a
+    // real hole in these tests, found by weakening the guard on purpose.
+    const verdict = judge(`docs/${MIGRATION.split("/").pop()}`, real());
+    expect(verdict.excused.size).toBe(0);
+    expect(verdict.matched.size).toBe(0);
+  });
+
+  it("MUTATION 5 — removing the occurrence makes the allowance stale, not silently fine", () => {
+    // The dangerous shape: the allowance survives the thing it excused. Nothing
+    // matches, so `matched` is empty and the run must fail on staleness.
+    const mutated = real().replace(/\banswer_key\b/g, "payload_column");
+    const found = findSignals(MIGRATION, mutated) as Found;
+    expect(keys(found)).not.toContain("answer_key");
+
+    const verdict = judge(MIGRATION, mutated);
+    expect(verdict.matched.size).toBe(0);
+  });
+
+  it("MUTATION 6 — dropping the source table revokes the allowance", () => {
+    // Condition 4 of the brief: the INSERT must keep sourcing from the private
+    // table. A rewrite onto a public table is not covered by this allowance.
+    const mutated = real().replace(/bc_editorial\.riddle_bank_items/g, "public.some_other_table");
+    const verdict = judge(MIGRATION, mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems[0].detail).toMatch(/no longer true: the INSERT still sources its rows from bc_editorial\.riddle_bank_items/);
+  });
+
+  it("MUTATION 7 — a second answer-bearing FILE is not covered by this allowance", () => {
+    const other = `
+      insert into public.another_bank (activity_key, answer_key)
+      select 'spoken_riddles', answer_key from bc_editorial.voice_practice_items;
+    `;
+    const verdict = judge("migrations/0139_another_release.sql", other);
+    expect(verdict.excused.size).toBe(0);
+    expect((findSignals("migrations/0139_another_release.sql", other) as Found).has("answer_key")).toBe(true);
+  });
+});
+
+describe("Curious Minds participation allowance", () => {
+  const MIGRATION = "migrations/0142_bc_release_curious_minds_participation.sql";
+  const real = () => readFileSync(MIGRATION, "utf8");
+  const judge = (text: string) =>
+    evaluateScopedAllowances(MIGRATION, text, findSignals(MIGRATION, text));
+
+  it("excuses exactly the constant participation marker", () => {
+    const verdict = judge(real());
+    expect(verdict.excused.has("answer_key")).toBe(true);
+    expect(verdict.problems).toEqual([]);
+    expect([...verdict.matched]).toEqual([allowanceIndex(MIGRATION)]);
+  });
+
+  it("revokes itself if answer-bearing hooks enter the source", () => {
+    const mutated = real()
+      .replace(/c\.kind='prompt'/g, "c.kind in ('prompt','hook')")
+      .replace(/and c\.answer is null/g, "");
+    const verdict = judge(mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/open-ended prompt rows/);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/excludes every row carrying an answer/);
+  });
+
+  it("revokes itself if another field is added to the marker", () => {
+    const mutated = real().replace(
+      /jsonb_build_object\('participation',true\)/,
+      "jsonb_build_object('participation',true,'answer','leak')",
+    );
+    const verdict = judge(mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/additional fields/);
+  });
+});
+
+/**
+ * The real script, on a scratch repository. The pure function above proves the
+ * logic; only running the executable proves it is wired into the walk, the
+ * failure report and the exit code. `exportGuard` shipped two bypasses that its
+ * injected doubles passed, so this is not belt-and-braces.
+ */
+describe("the real script, on a scratch repository", () => {
+  const MIGRATION = "migrations/0138_bc_release_reviewed_english_spoken_riddles.sql";
+  const script = path.resolve("scripts/check-content-exposure.mjs");
+  let work: string;
+  let repo: string;
+
+  beforeEach(() => {
+    work = mkdtempSync(path.join(tmpdir(), "exposure-"));
+    repo = path.join(work, "repo");
+    mkdirSync(path.join(repo, "migrations"), { recursive: true });
+    mkdirSync(path.join(repo, "scripts"), { recursive: true });
+    copyFileSync(script, path.join(repo, "scripts", "check-content-exposure.mjs"));
+    const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { stdio: "ignore" });
+    git("init", "-q");
+    git("config", "user.email", "t@t.invalid");
+    git("config", "user.name", "t");
+  });
+
+  afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+  /** @returns {status, output} of the real script run inside the scratch repo. */
+  const run = (files: Record<string, string>) => {
+    for (const [name, body] of Object.entries(files)) {
+      writeFileSync(path.join(repo, name), body);
+    }
+    execFileSync("git", ["-C", repo, "add", "-A"], { stdio: "ignore" });
+    try {
+      const output = execFileSync("node", ["scripts/check-content-exposure.mjs"], {
+        cwd: repo,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      return { status: 0, output };
+    } catch (error) {
+      const failure = error as { status?: number; stdout?: string; stderr?: string };
+      return {
+        status: failure.status ?? 1,
+        output: `${failure.stdout ?? ""}${failure.stderr ?? ""}`,
+      };
+    }
+  };
+
+  /**
+   * Every scoped allowance must find its file, or the run fails on staleness.
+   * Building this from SCOPED_ALLOWANCES rather than a hardcoded list means
+   * adding an allowance does not silently break the positive control.
+   */
+  const allAllowanceFiles = (): Record<string, string> =>
+    Object.fromEntries(
+      (SCOPED_ALLOWANCES as { path: string }[]).map((a) => [a.path, readFileSync(a.path, "utf8")]),
+    );
+
+  it("exits 0 with every allowance's file present, as written", () => {
+    const result = run(allAllowanceFiles());
+    expect(result.status).toBe(0);
+    expect(result.output).toMatch(/clean/);
+    expect(result.output).toMatch(new RegExp(`${SCOPED_ALLOWANCES.length} scoped allowances`));
+  });
+
+  it("exits 1 when the occurrence is gone, naming the stale allowance", () => {
+    const result = run({ ...allAllowanceFiles(),
+      [MIGRATION]: readFileSync(MIGRATION, "utf8").replace(/\banswer_key\b/g, "payload_column"),
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toMatch(/scoped allowances matched nothing/);
+    expect(result.output).toMatch(/expected answer_key x1, found none/);
+  });
+
+  it("exits 1 on a second occurrence", () => {
+    const body = readFileSync(MIGRATION, "utf8").replace(
+      /insert into bc_editorial\.voice_practice_items/i,
+      `insert into bc_editorial.voice_practice_items (id, answer_key)
+select gen_random_uuid(), '{}'::jsonb;
+
+insert into bc_editorial.voice_practice_items`,
+    );
+    const result = run({ ...allAllowanceFiles(), [MIGRATION]: body });
+    expect(result.status).toBe(1);
+    expect(result.output).toMatch(/appears 2 times/);
+  });
+
+  it("exits 1 on a literal payload", () => {
+    const body = readFileSync(MIGRATION, "utf8").replace(
+      /jsonb_build_object\s*\(\s*'primary'\s*,\s*primary_answer\s*,\s*'accept'\s*,\s*to_jsonb\s*\(\s*accepted_answers\s*\)\s*\)/i,
+      "jsonb_build_object('primary', 'an invented answer', 'accept', array['an invented answer'])",
+    );
+    const result = run({ ...allAllowanceFiles(), [MIGRATION]: body });
+    expect(result.status).toBe(1);
+    expect(result.output).toMatch(/literal primary answer/);
+  });
+
+  it("exits 1 when a same-named copy sits in another directory", () => {
+    mkdirSync(path.join(repo, "docs"), { recursive: true });
+    const result = run({ ...allAllowanceFiles(),
+      [`docs/${MIGRATION.split("/").pop()}`]: readFileSync(MIGRATION, "utf8"),
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toMatch(/docs\/0138_/);
+  });
+
+  it("exits 1 when the migration is moved to another path", () => {
+    const result = run({ "migrations/9999_moved.sql": readFileSync(MIGRATION, "utf8") });
+    expect(result.status).toBe(1);
+    expect(result.output).toMatch(/9999_moved\.sql/);
+    expect(result.output).toMatch(/scoped allowances matched nothing/);
   });
 });

@@ -22,6 +22,26 @@ describe("voice API",()=>{
     expect(parseVoiceAnswer({raw_response:{answer:"123"}},q)).toEqual({answer:"123"});
     for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
   });
+  it("accepts only bounded JSON numbers for numeric activities",()=>{
+    const numeric={...q,activity_key:"number_sequence",scorer_key:"numeric_match"};
+    expect(parseVoiceAnswer({raw_response:{answer:42}},numeric)).toEqual({answer:42});
+    for(const answer of ["42",-1,1001,1.5]) expect(()=>parseVoiceAnswer({raw_response:{answer}},numeric)).toThrow();
+    expect(ACTIVE_VOICE_QUESTION_SQL).toContain("'numeric_match'");
+  });
+  it("records Curious Minds as participation without scoring or storing the reflection",async()=>{
+    const curious={...q,activity_key:"curious_minds",scorer_key:"engagement_only",max_points:0};
+    const curiousStep={...step,activity_key:"curious_minds"};
+    const reflection="A cup could hold pencils, buttons, or a tiny plant.";
+    expect(parseVoiceAnswer({raw_response:{answer:reflection}},curious)).toEqual({answer:reflection});
+    const f=fake([[session],[curiousStep],[curious],[]]);
+    await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:reflection}},false);
+    expect(f.calls.some(c=>c.sql.includes("voice_rehearsal_score"))).toBe(false);
+    const stored=f.calls.find(c=>c.sql.includes("set raw_response"))?.params?.[1] as string;
+    expect(stored).not.toContain(reflection);
+    expect(JSON.parse(stored).voice_details).toEqual([
+      {detail_key:"response",status:"participated",points:0,max_points:0},
+    ]);
+  });
   it("starts using the active enrollment and device, redacts the question",async()=>{
     const f=fake([[{id:"member",language:"en"}],[],[{id:"enrolled",slots:[{kind:"activity",activityKey:"reverse_digits"}]}],[q],[session],[],[q],[]]);
     const result=await new VoiceSessions(f.pool).start("member",{program_key:"test_voice",client_result_id:"voice-attempt-01",device_type:"web"});
@@ -41,6 +61,16 @@ describe("voice API",()=>{
     const stored=f.calls.find(c=>c.sql.includes("set raw_response"))?.params?.[1] as string;
     expect(stored).not.toContain("739");
     expect(JSON.parse(stored).voice_details[0].points).toBe(1);
+  });
+  it("confirms unmatched reviewed phrase activities as zero",async()=>{
+    const phraseQuestion={...q,activity_key:"odd_one_out",scorer_key:"accepted_phrase"};
+    const phraseStep={...step,activity_key:"odd_one_out"};
+    const f=fake([[session],[phraseStep],[phraseQuestion],[{points:null}],[]]);
+    await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:"not a listed answer"}},false);
+    const stored=f.calls.find(c=>c.sql.includes("set raw_response"))?.params?.[1] as string;
+    expect(JSON.parse(stored).voice_details).toEqual([
+      {detail_key:"response",status:"confirmed",points:0,max_points:1},
+    ]);
   });
   it("requires the step before details; repeats do not score or insert",async()=>{
     const f=fake([[session],[step],[q],[{points:1}]]);
