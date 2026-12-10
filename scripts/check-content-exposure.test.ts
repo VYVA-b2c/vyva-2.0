@@ -342,6 +342,40 @@ select 'spoken_riddles', accepted_answers from bc_editorial.riddle_bank_items;
   });
 });
 
+describe("Curious Minds participation allowance", () => {
+  const MIGRATION = "migrations/0142_bc_release_curious_minds_participation.sql";
+  const real = () => readFileSync(MIGRATION, "utf8");
+  const judge = (text: string) =>
+    evaluateScopedAllowances(MIGRATION, text, findSignals(MIGRATION, text));
+
+  it("excuses exactly the constant participation marker", () => {
+    const verdict = judge(real());
+    expect(verdict.excused.has("answer_key")).toBe(true);
+    expect(verdict.problems).toEqual([]);
+    expect([...verdict.matched]).toEqual([1]);
+  });
+
+  it("revokes itself if answer-bearing hooks enter the source", () => {
+    const mutated = real()
+      .replace(/c\.kind='prompt'/g, "c.kind in ('prompt','hook')")
+      .replace(/and c\.answer is null/g, "");
+    const verdict = judge(mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/open-ended prompt rows/);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/excludes every row carrying an answer/);
+  });
+
+  it("revokes itself if another field is added to the marker", () => {
+    const mutated = real().replace(
+      /jsonb_build_object\('participation',true\)/,
+      "jsonb_build_object('participation',true,'answer','leak')",
+    );
+    const verdict = judge(mutated);
+    expect(verdict.excused.has("answer_key")).toBe(false);
+    expect(verdict.problems.map((p) => p.detail).join(" ")).toMatch(/additional fields/);
+  });
+});
+
 /**
  * The real script, on a scratch repository. The pure function above proves the
  * logic; only running the executable proves it is wired into the walk, the
