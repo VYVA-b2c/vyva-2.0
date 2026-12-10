@@ -61,6 +61,7 @@ export function parseVoiceAnswer(body: unknown, question: Row): { answer: Answer
   const answer = answerValue(raw.answer);
   if (answer !== null && question.scorer_key === "ordered_tokens" && (typeof answer !== "string" || !/^[0-9]{1,40}$/.test(answer))) return invalid("Expected digits, without spaces");
   if (answer !== null && question.scorer_key === "spoken_count" && (typeof answer !== "number" || answer < 0)) return invalid("Expected a non-negative integer count");
+  if (answer !== null && question.scorer_key === "numeric_match" && (typeof answer !== "number" || answer < 0 || answer > 1000)) return invalid("Expected a number from 0 to 1000");
   return { answer };
 }
 
@@ -73,7 +74,7 @@ export const ACTIVE_VOICE_QUESTION_SQL =
   "join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id' and i.activity_key=c.activity_key and i.version=c.content_version and i.engine_level=c.level " +
   "where c.is_active = true and a.is_active = true and a.voice_capable = true and a.needs_screen = false " +
   "and i.delivery_mode='voice' and i.locale=$1 and c.language in ($1,split_part($1,'-',1)) " +
-  "and ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase') and i.max_points=1) or (i.scorer_key='role_responses' and i.scorer_version=3)) ";
+  "and ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase','numeric_match') and i.max_points=1) or (i.scorer_key='role_responses' and i.scorer_version=3)) ";
 
 const voiceLines: Record<string, { greeting:string; retry:string; transition:string; closing:string }> = {
   en: { greeting:"Let's begin this short Brain Coach practice.", retry:"Please say your answer once more.", transition:"Here is the next one.", closing:"This practice is complete." },
@@ -87,7 +88,7 @@ function publicStep(q: Row, index: number, language: string) {
   const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
     params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
-      prompt: q.prompt, answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : "short_answer",
+      prompt: q.prompt, answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : "short_answer",
       questions: q.questions ?? [],
       voice_lines: script,
     } } };
