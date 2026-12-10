@@ -161,11 +161,11 @@ for (const row of byFinding) {
 }
 console.log(`  ${String(total).padStart(5)}  total`);
 console.log("");
-console.log("  370 of these are the known story recall pointers whose editorial rows no longer");
-console.log("  carry a level. 162 have a levelled replacement elsewhere and are safe to retire;");
-console.log("  208 do not, so retiring those removes content that exists nowhere else. The");
-console.log("  voice reader refuses all 370 (it joins on engine_level = level); the engine path");
-console.log("  does not join editorial at all. See migration 0130.");
+console.log("  416 findings represent 208 known Story Recall pointers: every pointer is counted");
+console.log("  once as alignment_gap and once as superseded_no_replacement. Retiring them would");
+console.log("  remove content that exists nowhere else. The Voice reader refuses those pointers");
+console.log("  because it joins on engine_level = level. The remaining finding is Breath Garden's");
+console.log("  expected active_activity_no_content signature: it is procedural by design.");
 
 if (detail) {
   console.log("");

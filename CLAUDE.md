@@ -231,23 +231,16 @@ server project enabled or nothing will tell you it broke.
 
 ### 18 catalogued, 18 registered, 18 active — all but one have content
 
-Verified 10 Dec 2026 by direct query. The six that were registered-but-inactive
-were all released over 8–10 Dec by migrations `0137`–`0142`, so
-`bc_activities` now holds **18 rows, every one `is_active = true`**, and
-`public.bc_content_items` holds **8,734 active pointers**.
+The six that were registered-but-inactive were all released over 8–10 Dec by
+migrations `0137`–`0142`, so `bc_activities` now holds **18 rows, every one
+`is_active = true`**, and only `breath_garden` has no content (procedural by
+design).
 
-| | |
-|---|---|
-| Catalogued · registered · active | 18 · 18 · 18 |
-| Active with no content | 1 — `breath_garden`, procedural by design |
-
-Per-activity active pointers, same query: `category_sort`, `dual_task_walk`,
-`face_name_match` and `number_trails` 1,200 each (3 languages) ·
-`spoken_riddles` 1,160 (5) · `reverse_digits` 1,000 (5) ·
-`immediate_story_recall` 728 (5) · `listen_closely` and `remember_later` 400
-each · `number_sequence` and `remaining_items` 50 each · `curious_minds` 41 ·
-`opposites` 18 · `odd_one_out` 15 · `instruction_follow` 12 ·
-`target_count` and `word_order` 30 each.
+**`docs/brain-coach-dashboard/content-library-status.md` is the canonical
+ledger** for what is released and how much supply each activity has, per
+locale. Read it rather than this file for inventory, and don't copy its numbers
+back here — two places holding the same counts is how the 1,598/1,625 confusion
+started. What stays here is the reasoning the ledger does not carry.
 
 **Registering was never releasing, and that distinction still matters** even
 though nothing is left inactive to demonstrate it. `0133` registered
@@ -299,17 +292,21 @@ Live figures, verified 10 Dec 2026. Baseline total **417**, down from 819.
 | `missing_editorial_source` | 0 | Pointer references an editorial row that does not exist |
 
 **A resolved finding is removed from the baseline, never zeroed.** Both
-reductions above took the key out of `bc-content-drift-baseline.json`
-entirely, so a single returning row is "not in the baseline at all" and goes
-red at one row rather than being absorbed by a stale allowance. That matters
-because the allowance *was* stale for two days: `0136` emptied
-`scorer_contract_mismatch` on 8 Dec and the baseline kept allowing 78 of them
-until 10 Dec. Verified by feeding `compareDrift` one returning `word_order`
-row against the current baseline and watching it come back as a regression.
+reductions took the key out of `bc-content-drift-baseline.json` entirely, so a
+single returning row is "not in the baseline at all" and goes red at one row
+rather than being absorbed by a stale allowance.
+
+That is not a style preference — the allowance *was* stale for two days.
+`0136` emptied `scorer_contract_mismatch` on 8 Dec and the baseline went on
+allowing 78 of them until #1402 lowered it on 10 Dec, so in that window all 78
+could have come back green. **A ratchet whose baseline outlives the fix is a
+ratchet that is no longer holding anything**, and nothing warns you: the run
+reports an improvement, which reads like good news. When a migration resolves a
+finding, lower the baseline in the same PR.
 
 `missing_editorial_source` follows the same rule for the same reason — it is
-empty today (8,734 active pointer rows, 0 unmatched) and has never been in the
-baseline. Don't add it with a zero.
+empty today, 0 unmatched, and has never been in the baseline. Don't add it with
+a zero.
 
 The view is **left-joined** (migration `0131`) and that is load-bearing. The
 reference lives in JSON so no foreign key constrains it, and `0130`'s inner
@@ -481,25 +478,18 @@ this content, the de and es sets want a native reader, and fr/pt before any
 deployment in those languages.
 
 **Review the current rows, not the superseded copies.** Re-verified 10 Dec
-2026 — 8,734 active pointers in all, of which these are the per-language
-figures:
+2026: the German and Spanish native review is **100 story recall items each**,
+and it is now unambiguous — `0132` retired the 38 superseded copies per locale,
+so for de/es/fr/pt active and current are the same 100 rows and there is
+nothing to tell apart. An earlier version of this file said 138 each, and
+another said 414 across languages; both were wrong.
 
-| Language | Active rows | Current-aligned | Story recall active | Story recall current |
-|---|---|---|---|---|
-| de · es | 2,132 each | 532 each | 100 each | **100 each** |
-| fr · pt | 532 each | 532 each | 100 each | **100 each** |
-| en | 2,606 | 798 | 328 | 120 |
+English is the exception: 328 active story recall pointers, 120 current, and
+the 208 difference is the entire remaining drift baseline. There, and only
+there, `bc_content_drift` is still how you tell a reviewable row from a
+superseded one.
 
-So the German and Spanish native review is **100 story recall items each** —
-unchanged, and now unambiguous: `0132` retired the 38 superseded copies per
-locale, so for de/es/fr/pt active and current are the same 100 rows and there
-is nothing to tell apart. English still carries 208 drifted story recall
-pointers, which is the whole remaining drift baseline.
-
-The de/es/en row counts are higher than fr/pt because the four touch activities
-(`category_sort`, `dual_task_walk`, `face_name_match`, `number_trails`) have
-content in those three languages only — 1,600 pointers each. Don't read the
-2,132 as voice content.
+Per-locale supply for everything else is in the content ledger, not here.
 
 **Coverage is lopsided, and that is now the main content gap.**
 `reverse_digits` is 1,000 of the 1,625 items and is the most mechanical task in

@@ -100,20 +100,15 @@ describe("content drift ratchet", () => {
     // notices. The numbers are verified against vyva-b2c-v2; a genuine
     // reduction updates both this and the file, together.
     //
-    // Updated twice, both genuine reductions, both recorded the same way: the
-    // resolved finding is REMOVED rather than set to 0, because an absent key
-    // means any appearance at all is a regression and cannot quietly come
-    // back.
+    // Updated after the reviewed activity releases corrected the three stale
+    // scorer declarations. Two things make the reductions real rather than a
+    // weakened check:
     //
-    //   * 819 -> 495 by migration 0132, which retired the 162 superseded
-    //     pointers that had levelled replacements. `alignment_gap` fell by
-    //     exactly the same 162, because each of those rows was counted in both
-    //     findings. 370 - 162 = 208.
-    //   * 495 -> 417 on 10 Dec, because migration 0136 corrected the three
-    //     stale `scoring_type` declarations and `scorer_contract_mismatch` is
-    //     now empty. The baseline kept allowing 78 of them for two days after
-    //     0136 landed — that gap is the reason this assertion is written out
-    //     by hand rather than generated from the file.
+    //   * `superseded_with_replacement` is REMOVED, not set to 0. An absent
+    //     key means any appearance at all is a regression, so those 162
+    //     cannot quietly come back.
+    //   * `scorer_contract_mismatch` is REMOVED after the declared contracts
+    //     were brought into line with the content the runtime already used.
     const committed = JSON.parse(
       readFileSync(new URL("../bc-content-drift-baseline.json", import.meta.url), "utf8"),
     );
@@ -125,7 +120,7 @@ describe("content drift ratchet", () => {
     });
     expect(committed.total).toBe(417);
 
-    // Each retired finding must be gone, not zeroed.
+    // The retired finding must be gone, not zeroed.
     expect(committed.findings).not.toHaveProperty("superseded_with_replacement");
     expect(committed.findings).not.toHaveProperty("scorer_contract_mismatch");
     // And `missing_editorial_source` stays absent for the same reason (0131).
