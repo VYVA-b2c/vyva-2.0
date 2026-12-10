@@ -30,7 +30,7 @@ an editorial or legacy bank do not make an activity available by themselves.
 | Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
 | Word Position | Memory | accepted phrase | 30 | English |
 | Target Counting | Focus | spoken count | 30 | English |
-| Instruction Following | Focus | accepted phrase | 12 | English, reviewed and released |
+| Instruction Following | Focus | accepted phrase | 72 | English; 60-item broad bank plus the original 12, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
 | Opposites | Thinking | accepted phrase | 18 | English |
 | Odd One Out | Thinking | accepted phrase | 15 | English, reviewed and released |
 | Number Sequences | Thinking | numeric match | 50 | English, reviewed and released |
