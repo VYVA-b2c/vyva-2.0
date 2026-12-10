@@ -229,27 +229,33 @@ Which means: don't "fix" an apparent mismatch between a `logic` key and a
 one of the 232 server tests CI does not run, so change it locally with the
 server project enabled or nothing will tell you it broke.
 
-### 18 catalogued activities, 18 registered — but two still have no content path
+### 18 catalogued, 18 registered, 18 active — all but one have content
 
-The catalogue and `bc_activities` now agree at 18. Migration `0133` registered
-the last two, **`instruction_follow`** and **`odd_one_out`**, deliberately
-`is_active = false`.
+Verified 10 Dec 2026 by direct query. The six that were registered-but-inactive
+were all released over 8–10 Dec by migrations `0137`–`0142`, so
+`bc_activities` now holds **18 rows, every one `is_active = true`**, and
+`public.bc_content_items` holds **8,734 active pointers**.
 
 | | |
 |---|---|
-| Catalogued | 18 |
-| Registered in `bc_activities` | 18 |
-| Registered **and active** | 12 |
-| Registered and inactive | 6 — `curious_minds`, `number_sequence`, `remaining_items`, `spoken_riddles`, and the two above |
+| Catalogued · registered · active | 18 · 18 · 18 |
+| Active with no content | 1 — `breath_garden`, procedural by design |
 
-**Registering was not releasing, and it did not make their 27 items
-reachable.** That is the easy thing to assume and it is wrong. The content for
-both lives only in `bc_editorial` (12 and 15 en-GB items,
-`2026-12-04.6-uk-editorial`, levels 1–5, `accepted_phrase` v2 at
-`max_points = 1`), and there are **zero pointer rows for either key** in
-`public.bc_content_items`. Serving them needs a separate promotion that mints
-those pointers, plus `bc_activity_levels` rows — a content decision, not a
-migration.
+Per-activity active pointers, same query: `category_sort`, `dual_task_walk`,
+`face_name_match` and `number_trails` 1,200 each (3 languages) ·
+`spoken_riddles` 1,160 (5) · `reverse_digits` 1,000 (5) ·
+`immediate_story_recall` 728 (5) · `listen_closely` and `remember_later` 400
+each · `number_sequence` and `remaining_items` 50 each · `curious_minds` 41 ·
+`opposites` 18 · `odd_one_out` 15 · `instruction_follow` 12 ·
+`target_count` and `word_order` 30 each.
+
+**Registering was never releasing, and that distinction still matters** even
+though nothing is left inactive to demonstrate it. `0133` registered
+`instruction_follow` and `odd_one_out` with `is_active = false`; their 27
+en-GB items stayed unreachable until `0139` minted the pointer rows and the
+`bc_activity_levels` entries. A future activity goes the same way: register,
+then promote. Don't read the 18/18/18 above as meaning a registered key is
+servable.
 
 Two things that were easy to get wrong here, recorded so they are not
 rediscovered:
@@ -281,18 +287,29 @@ Run the ratchet with `npm run check:bc-drift` (`-- --detail` to list rows,
 `-- --update` to record a genuine reduction). Baseline:
 `bc-content-drift-baseline.json`.
 
+Live figures, verified 10 Dec 2026. Baseline total **417**, down from 819.
+
 | Finding | Rows | What it means |
 |---|---|---|
-| `superseded_with_replacement` | 162 | Same content levelled elsewhere — retiring the pointer loses nothing |
-| `superseded_no_replacement` | 208 | **No levelled copy anywhere** — retiring the pointer removes the content |
-| `alignment_gap` | 370 | The same rows, flagged for asserting a level the editorial row no longer holds |
-| `scorer_contract_mismatch` | 78 | `word_order`, `target_count`, `opposites` — stale `scoring_type` declarations |
+| `superseded_no_replacement` | 208 | **No levelled copy anywhere** — retiring the pointer removes the content. All `immediate_story_recall`, all English |
+| `alignment_gap` | 208 | The same 208 rows, flagged for asserting a level the editorial row no longer holds |
 | `active_activity_no_content` | 1 | `breath_garden`, procedural by design |
+| `superseded_with_replacement` | 0 | **Resolved by `0132`** — the 162 rows that had levelled replacements were retired |
+| `scorer_contract_mismatch` | 0 | **Resolved by `0136`** — the three declarations now match their editorial scorers |
 | `missing_editorial_source` | 0 | Pointer references an editorial row that does not exist |
 
-**`missing_editorial_source` is deliberately not in the baseline.** It is empty
-today (1,968 active pointer rows, 0 unmatched), and an absent key means any
-appearance at all is a regression. Don't add it with a zero.
+**A resolved finding is removed from the baseline, never zeroed.** Both
+reductions above took the key out of `bc-content-drift-baseline.json`
+entirely, so a single returning row is "not in the baseline at all" and goes
+red at one row rather than being absorbed by a stale allowance. That matters
+because the allowance *was* stale for two days: `0136` emptied
+`scorer_contract_mismatch` on 8 Dec and the baseline kept allowing 78 of them
+until 10 Dec. Verified by feeding `compareDrift` one returning `word_order`
+row against the current baseline and watching it come back as a regression.
+
+`missing_editorial_source` follows the same rule for the same reason — it is
+empty today (8,734 active pointer rows, 0 unmatched) and has never been in the
+baseline. Don't add it with a zero.
 
 The view is **left-joined** (migration `0131`) and that is load-bearing. The
 reference lives in JSON so no foreign key constrains it, and `0130`'s inner
@@ -305,15 +322,16 @@ the member gets a broken session. Two branches had to be guarded on
 `superseded_no_replacement` and `alignment_gap` both evaluate true and would
 mislabel the dangling row. Verified by simulating one.
 
-**The 162/208 split is the whole point.** The first group is cleanup; the
-second is a content decision. An earlier reading of this called all 370 stale
+**The 162/208 split was the whole point, and it is why 208 are still here.**
+The first group was cleanup and `0132` retired it; the second is a content
+decision and remains open. An earlier reading of this called all 370 stale
 duplicates, which would have deleted 208 items that exist nowhere else with a
-level. Judge before retiring.
+level. Judge before retiring — that judgement is what saved these 208.
 
 **Who can actually serve a drifted pointer.** Not the voice reader:
 `ACTIVE_VOICE_QUESTION_SQL` joins on `i.engine_level = c.level`, which a null
-editorial level cannot satisfy, so 0 of the 370 are reachable and 1,598 of
-1,968 active voice rows are genuinely servable. The **engine path can** —
+editorial level cannot satisfy, so none of the 208 is reachable that way. The
+**engine path can** —
 `listContentItems` reads `bc_content_items` with no editorial join, and two
 programs hold unpinned `immediate_story_recall` slots
 (`studio_story_rehearsal_v1` level 2, `voice_practice_en_v1` level 1). At level
@@ -338,11 +356,14 @@ wrong. These are test artifacts to inspect, not product statistics.
 **`bc_activities.scoring_type` is metadata, not a scorer selector.** The
 runtime contract is the editorial row's `scorer_key` and `scorer_version`.
 Nothing in `server/`, `src/`, `shared/` or `scripts/` reads `scoring_type`, and
-`server/lib/brainCoach/voiceScorerContract.test.ts` keeps it that way. Three
-declarations are still stale (`word_order` declares `ordered_tokens` but uses
-`accepted_phrase`; `target_count` declares `count_match`, uses `spoken_count`;
-`opposites` declares `accepted_answers`, uses `accepted_phrase`) — in each the
-editorial row is right. They are reported, not fixed.
+`server/lib/brainCoach/voiceScorerContract.test.ts` keeps it that way.
+
+The three stale declarations are **fixed** by migration `0136` — `word_order`
+and `opposites` now declare `accepted_phrase` and `target_count` declares
+`spoken_count`, each matching the scorer its editorial rows actually use
+(verified against the live view, 10 Dec 2026). They were reported for two days
+before being corrected, which is the right order: because nothing reads the
+column, a mismatch was never a runtime bug, only a lie in the metadata.
 
 ### The voice library — `bc_editorial`, and nothing reads it
 
@@ -353,11 +374,13 @@ touches. Verified 6 Dec 2026.
 fr-FR, pt-PT), plus 1,160 riddles, 455 Curious Minds items and 20,906 scorer
 test cases.
 
-**1,625 is not the servable count — 1,598 is.** The 27-item difference is
-`odd_one_out` (15) and `instruction_follow` (12), which are authored and pass
-every scorer gate but have no `bc_activities` row, so the voice reader can
-never reach them. Don't quote 1,625 as what a member can be served; an earlier
-version of this file did and it propagated.
+**All 1,625 are now servable.** The 27-item gap that made the figure 1,598 —
+`odd_one_out` (15) and `instruction_follow` (12), authored and passing every
+scorer gate but with no `bc_activities` row — was closed by `0133`
+(register) and `0139` (promote). Two earlier versions of this file got this
+number wrong in opposite directions, so state which thing you are counting:
+authored items, items with a `bc_activities` row, or active pointer rows in
+`public.bc_content_items`. They were three different numbers for a week.
 
 Query `bc_editorial.voice_practice_current`, never the base table and
 never a version: 4,455 rows hold 1,625 items because five cumulative loads were
@@ -457,29 +480,40 @@ while there are no live users. Before DRK Germany or Diputación de Zamora see
 this content, the de and es sets want a native reader, and fr/pt before any
 deployment in those languages.
 
-**Review the current rows, not the superseded copies.** Verified 8 Dec 2026 —
-1,968 active voice pointers in all:
+**Review the current rows, not the superseded copies.** Re-verified 10 Dec
+2026 — 8,734 active pointers in all, of which these are the per-language
+figures:
 
-| Locale | Active rows | Current-aligned | Story recall active | Story recall current |
+| Language | Active rows | Current-aligned | Story recall active | Story recall current |
 |---|---|---|---|---|
-| de · es · fr · pt | 338 each | 300 each | 138 each | **100 each** |
-| en | 616 | 398 | 338 | 120 |
+| de · es | 2,132 each | 532 each | 100 each | **100 each** |
+| fr · pt | 532 each | 532 each | 100 each | **100 each** |
+| en | 2,606 | 798 | 328 | 120 |
 
-So the German and Spanish native review is **100 story recall items each**, not
-138 and not 414 across languages (an earlier figure here, now corrected). The
-other 38 per locale are superseded copies whose editorial rows no longer carry
-a level — the voice reader refuses them, so reviewing them buys nothing.
-`bc_content_drift` is how you tell the two apart.
+So the German and Spanish native review is **100 story recall items each** —
+unchanged, and now unambiguous: `0132` retired the 38 superseded copies per
+locale, so for de/es/fr/pt active and current are the same 100 rows and there
+is nothing to tell apart. English still carries 208 drifted story recall
+pointers, which is the whole remaining drift baseline.
 
-**Coverage is lopsided.** `reverse_digits` is 1,000 of the 1,625 items and is
-the most mechanical task in the set — 200 per locale is roughly four years of
-weekly supply. The five activities carrying actual reasoning are 105 items, all
-en-GB, and **only 78 of those have a runtime door**: `word_order` (30),
-`target_count` (30) and `opposites` (18) are registered, while `odd_one_out`
-(15) and `instruction_follow` (12) are not. Spoken Riddles' separate 1,160-item
-bank is not part of this 105 and should not be counted into it.
-Translating those to the other four locales (420 items) buys far more
-than generating another digit span.
+The de/es/en row counts are higher than fr/pt because the four touch activities
+(`category_sort`, `dual_task_walk`, `face_name_match`, `number_trails`) have
+content in those three languages only — 1,600 pointers each. Don't read the
+2,132 as voice content.
+
+**Coverage is lopsided, and that is now the main content gap.**
+`reverse_digits` is 1,000 of the 1,625 items and is the most mechanical task in
+the set — 200 per locale is roughly four years of weekly supply. The five
+activities carrying actual reasoning are 105 items and **all 105 are en-GB
+only**: `word_order` (30), `target_count` (30), `opposites` (18),
+`odd_one_out` (15), `instruction_follow` (12). All five now have a runtime
+door, so the gap is no longer registration — it is that a German, Spanish,
+French or Portuguese member gets digits, stories and riddles and none of the
+reasoning tasks. Spoken Riddles' separate 1,160-item bank is not part of this
+105 and should not be counted into it.
+
+Translating those 105 to the other four locales (420 items) buys far more than
+generating another digit span.
 
 ### Spoken Riddles are released in all five locales, with levels unreviewed
 
@@ -700,22 +734,42 @@ Deliberate architectural split — don't "fix" it without asking.
 ### Where the code lives
 
 - Migrations: `migrations/0050–0053_cognitive_compass_*.sql`, `0060`, `0062`,
-  `0105` (scoring_config alignment). Series currently ends at `0131`
+  `0105` (scoring_config alignment). Series currently ends at `0142`
   (`0122` Brain Coach engine schema, `0123` content seed, `0124` program seed,
   `0125` voice item identity, `0126` activity delivery + voice levels,
   `0127` response review flags, `0128` served-content pin, `0129` story scorer
   non-answers, `0130` content drift report, `0131` dangling-pointer
-  reporting).
+  reporting, `0132` superseded-pointer retirement, `0133` register
+  `instruction_follow` + `odd_one_out`, `0134` registered-definition
+  assertion, `0136` scorer-declaration correction, `0137` staging for those
+  two, `0138` English riddles released, `0139` English
+  `instruction_follow`/`odd_one_out` released, `0140` numeric voice scorer,
+  `0141` English numeric activities released, `0142` Curious Minds
+  participation + translated riddles).
+
+  **`0135` is not missing — it is reserved by an open PR.**
+  `0135_cc_session_digit_trials.sql` is the digit-span trial schema on #1374
+  (Stage 0b), which is green and unmerged. Don't reuse the number; the branch
+  carries both the file and its test.
 
 **Duplicate prefixes are real and are not a problem to fix by renumbering.**
-Three numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
+Four numbers carry two files each: `0126` (`activity_delivery_and_voice_levels`
 + `brain_coach_voice_activities_registered`), `0127` (`cc_response_review_flags`
 + `brain_coach_family_digest`), `0128` (`cc_session_served_content` +
-`bc_activities_category`). Supabase tracks migrations in
+`bc_activities_category`) and `0142` (`bc_release_curious_minds_participation`
++ `bc_release_translated_spoken_riddles`). Supabase tracks migrations in
 `supabase_migrations.schema_migrations` by **timestamp version, not filename
 prefix**, so a duplicate prefix is cosmetic and renumbering an applied file
-would only detach it from its tracking row. Verified 8 Dec 2026: every one of
-those six is applied.
+would only detach it from its tracking row. Verified 8 Dec 2026: the first six
+are applied. The `0142` pair is applied too, though only one of them has a
+tracking row — see the riddle release section above.
+
+The `0142` collision is also a worked example of why chasing the next free
+number is not worth it. That release was renumbered 0139 → 0140 → 0142 on 10
+Dec because three English releases merged while its PR was open, each taking
+the number it had just claimed; the fourth collision was left alone. On a
+single-maintainer repo shipping several migrations an hour, the prefix is a
+label, not an ordering.
 
 **One exception worth knowing.**
 `0126_brain_coach_voice_activities_registered.sql` has **no tracking row under
@@ -725,10 +779,13 @@ warned about below in practice: judge a migration by its effects, not by the
 tracking table. Don't re-run it expecting a change (it is
 `on conflict do nothing` anyway), and don't renumber it.
 
-That file is also where the three stale `scoring_type` declarations come from:
+That file is also where the three stale `scoring_type` declarations came from:
 it writes `count_match` for `target_count`, `accepted_answers` for `opposites`
-and `ordered_tokens` for `word_order`, none of which match the editorial
-scorers those activities actually use. `bc_content_drift` reports them.
+and `ordered_tokens` for `word_order`, none of which matched the editorial
+scorers those activities use. Migration `0136` corrected them and
+`scorer_contract_mismatch` is empty — but `0126`'s own text still says the
+wrong thing, because an applied migration is never edited. Read the live
+column, not this file.
 - Readiness: `server/lib/cognitiveAssessmentReadiness.ts`
 - Runner API: `server/routes/cognitiveAssessment.ts`
 - Runner UI: `src/pages/CognitiveAssessmentRunnerPage.tsx`
