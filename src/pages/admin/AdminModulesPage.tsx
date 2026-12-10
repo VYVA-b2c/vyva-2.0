@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
   BookOpen,
+  Bot,
   Brain,
   CalendarCheck,
   ClipboardCheck,
@@ -72,6 +73,12 @@ const modules: AdminModule[] = [
         label: "Open console",
         path: "/admin?module=console",
         icon: ClipboardCheck,
+      },
+      {
+        label: "Agent Studio",
+        path: "https://www.vyva.life/admin/agent-studio",
+        icon: Bot,
+        newTab: true,
       },
     ],
   },
