@@ -46,6 +46,7 @@ import {
   type VitalsSignalKey,
 } from "../../shared/vitalsSignalCatalog.js";
 import { triggerPreventionPlanRefresh } from "./healthInsightsReport.js";
+import { parseRawAudioBody } from "../lib/rawAudioBody.js";
 import {
   buildProposedVitalsReading,
   normalizeParsedReading,
@@ -980,8 +981,9 @@ router.post("/parse-text", async (req: Request, res: Response) => {
 });
 
 router.post("/parse-audio", parseAudioBody, async (req: Request, res: Response) => {
-  const audio = Buffer.isBuffer(req.body) ? req.body : null;
-  if (!audio || audio.length < 32) return res.status(400).json({ error: "audio is required" });
+  const parsedAudio = parseRawAudioBody(req.body);
+  if (!parsedAudio.ok) return res.status(400).json({ error: "audio is required" });
+  const { audio } = parsedAudio;
 
   const apiKey = process.env.OPENAI_API_KEY ?? "";
   if (!apiKey) return res.status(503).json({ error: "Voice reading is not configured." });

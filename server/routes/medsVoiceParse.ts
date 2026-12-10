@@ -1,6 +1,7 @@
 import { raw } from "express";
 import type { Request, Response } from "express";
 import OpenAI from "openai";
+import { parseRawAudioBody } from "../lib/rawAudioBody.js";
 
 const SYSTEM_PROMPT = `You are a medication data extraction assistant. Extract structured medication information from a user's spoken description.
 
@@ -51,10 +52,11 @@ function emptyResult(): ParsedMedication {
 }
 
 export async function medsVoiceTranscribeHandler(req: Request, res: Response) {
-  const audio = Buffer.isBuffer(req.body) ? req.body : null;
-  if (!audio || audio.length < 32) {
+  const parsedAudio = parseRawAudioBody(req.body);
+  if (!parsedAudio.ok) {
     return res.status(400).json({ error: "audio is required" });
   }
+  const { audio } = parsedAudio;
 
   const apiKey = process.env.OPENAI_API_KEY ?? "";
   if (!apiKey) {
