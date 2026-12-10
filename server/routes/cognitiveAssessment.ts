@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../db.js";
@@ -129,6 +130,13 @@ type Queryable = {
 };
 
 const router = Router();
+const cognitiveAssessmentWriteLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many assessment requests. Try again shortly." },
+});
 
 function routeParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -1609,7 +1617,7 @@ router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
  * Locking the session makes progression and issuance one transaction; the
  * unique constraints in migration 0135 are the fail-closed backstop.
  */
-router.post("/sessions/:sessionId/digit-span/current", async (req: Request, res: Response) => {
+router.post("/sessions/:sessionId/digit-span/current", cognitiveAssessmentWriteLimiter, async (req: Request, res: Response) => {
   const userId = requireMemberId(req, res);
   if (!userId) return;
 
@@ -1698,7 +1706,7 @@ router.post("/sessions/:sessionId/digit-span/current", async (req: Request, res:
 });
 
 /** Scores one issued trial and consumes it exactly once. The raw answer is never stored. */
-router.post("/sessions/:sessionId/digit-span/answer", async (req: Request, res: Response) => {
+router.post("/sessions/:sessionId/digit-span/answer", cognitiveAssessmentWriteLimiter, async (req: Request, res: Response) => {
   const userId = requireMemberId(req, res);
   if (!userId) return;
 
@@ -1803,7 +1811,7 @@ router.post("/sessions/:sessionId/digit-span/answer", async (req: Request, res: 
   }
 });
 
-router.post("/sessions/:sessionId/responses", async (req: Request, res: Response) => {
+router.post("/sessions/:sessionId/responses", cognitiveAssessmentWriteLimiter, async (req: Request, res: Response) => {
   const userId = requireMemberId(req, res);
   if (!userId) return;
 
