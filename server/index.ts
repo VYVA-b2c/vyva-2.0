@@ -1,5 +1,6 @@
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import cors from "cors";
 import { sql } from "drizzle-orm";
 import path from "path";
@@ -174,6 +175,13 @@ import { startProactiveOutreachMonitor } from "./engagement/proactiveOutreachSwe
 const isProduction = process.env.NODE_ENV === "production";
 const isVercel = process.env.VERCEL === "1" || process.env.VYVA_SERVERLESS === "1";
 const app = express();
+const packageBillingRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many billing requests. Try again shortly." },
+});
 const PORT = parseInt(process.env.PORT || "5000", 10);
 const SERVER_BUILD_ID = "hero-messages-admin-2026-05-04";
 
@@ -301,8 +309,8 @@ app.use("/api/contact-policy", contactPolicyRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
-app.use("/api/billing/packages", authMiddleware, packageBillingRouter);
-app.use("/api/admin/package-billing",authMiddleware,requireAdminUser,packageBillingAdminRouter);
+app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
+app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);
 app.use("/api/admin/lifecycle", authMiddleware, requireAdminUser, adminLifecycleRouter);
 app.use("/api/admin/social", authMiddleware, requireAdminUser, adminSocialRoomsRouter);
