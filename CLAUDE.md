@@ -485,20 +485,48 @@ superseded one.
 
 Per-locale supply for everything else is in the content ledger, not here.
 
-**Coverage is lopsided, and that is now the main content gap.**
-`reverse_digits` is 1,000 of the current items and is the most mechanical task
-in the set — 200 per locale is roughly four years of weekly supply. The five
-activities carrying actual reasoning are **165 items, and all 165 are en-GB
-only**: `instruction_follow` (72, after `0143` broadened it from 12),
-`word_order` (30), `target_count` (30), `opposites` (18), `odd_one_out` (15).
-All five have a runtime door, so the gap is no longer registration — it is that
-a German, Spanish, French or Portuguese member gets digits, stories and riddles
-and none of the reasoning tasks.
+**The reasoning-coverage gap is closed. Don't plan from the old version of
+this section.** It used to say the five reasoning activities were 165 items,
+all en-GB only, and that widening them was the main content gap. Migrations
+`0145` (de, es) and `0146` (fr, pt) released all of them, so `word_order`,
+`target_count`, `opposites`, `odd_one_out`, `number_sequence`,
+`remaining_items` and `curious_minds` now carry content in all five locales.
+`0147_bc_release_ai_reviewed_instruction_follow_locales` then closed the last
+one, so **`instruction_follow` reaches all five locales too** — verified 11 Dec
+2026: 72 en plus 60 each in de, es, fr and pt. No reasoning activity is
+English-only any more. Per-activity supply is in the content ledger, not here.
 
-Translating those 165 to the other four locales buys far more than generating
-another digit span. `0143` is the counter-example worth noting: it quadrupled
-one English activity rather than widening any locale, which deepens the same
-lopsidedness it sits next to.
+**Two claims that were written here and are disproven — do not reinstate
+either.** Both came from probing a scoring function in isolation, with input
+the live route rejects:
+
+- **"`spoken_number` knows English only, so `target_count` cannot be served in
+  de/es/fr/pt and would throw."** False. `parseVoiceAnswer` requires a
+  `spoken_count` answer to be a JSON **number**, the server passes the scorer
+  `String(value)`, and `spoken_number` accepts a digit string before it
+  consults locale vocabulary. All 240 non-English items score correctly through
+  that contract — verified 11 Dec 2026, 60 of 60 in each of de, es, fr and pt,
+  zero failures. What is English-only is `rawAnswerFromTranscript` in
+  `src/voice/brainCoach/runner.ts`, whose `digitNames` array holds the English
+  words only: a member saying a number word in another language yields `null`
+  and the runner stages `transcription_failed`, which is a retry prompt, not an
+  error and not a wrong score. Numerals work everywhere, and the Studio
+  client-tool path works whenever it submits a structured number. That adapter
+  also serves `kind: "digits"`, so Reverse Digits has the same limitation.
+- **"An unmatched `accepted_phrase` answer is no decision and fills the review
+  queue."** False. `voiceSessions.ts` coerces null to `0` for
+  `instruction_follow`, `odd_one_out`, `opposites`, `spoken_riddles` and
+  `word_order`, deliberately, because those banks have complete accepted-answer
+  sets and no review path and raw answers are never persisted. So an accent
+  mismatch is recorded as a **wrong answer**, not held. The accent sensitivity
+  is real and the per-locale exposure is in the ledger; the fix is reviewed
+  unaccented and `ss` variants through versioned editorial content, never a
+  silently accent-insensitive global matcher, which would change what the
+  instrument counts as knowing an answer for every locale and activity at once.
+
+The lesson underneath both: **probing a scorer in isolation with input the
+route rejects produces a false negative.** Exercise the route. Same shape as
+the `timestamptz` round-trip trap recorded below, hit from the other side.
 
 ### Spoken Riddles are released in all five locales, with levels unreviewed
 
