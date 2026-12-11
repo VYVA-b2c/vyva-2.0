@@ -229,12 +229,21 @@ Which means: don't "fix" an apparent mismatch between a `logic` key and a
 one of the 232 server tests CI does not run, so change it locally with the
 server project enabled or nothing will tell you it broke.
 
-### 18 catalogued, 18 registered, 18 active — all but one have content
+### Shared engine: 18 registered, 18 active — not the whole website catalogue
 
 The six that were registered-but-inactive were all released over 8–10 Dec by
 migrations `0137`–`0142`, so `bc_activities` now holds **18 rows, every one
 `is_active = true`**, and only `breath_garden` has no content (procedural by
 design).
+
+Do not describe those 18 rows as the complete product catalogue. The website
+Brain Coach catalogue separately has 16 active Touch-side experiences. Eight
+of them — `memory_match`, `association_memory`, `word_recall`, `story_recall`,
+`number_memory`, `sequence_memory`, `spatial_navigator` and `scent_memory` —
+are not in `bc_activities`. `curious_minds` is present there as Voice-capable.
+Only `face_name_match` and `number_trails` are currently wired into the shared
+Touch program runner. The canonical reconciliation is
+`docs/brain-coach-dashboard/touch-catalog-reconciliation.md`.
 
 **`docs/brain-coach-dashboard/content-library-status.md` is the canonical
 ledger** for what is released and how much supply each activity has, per

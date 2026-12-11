@@ -404,7 +404,7 @@ export const BRAIN_COACH_ACTIVITY_CATALOG: BrainCoachActivityDefinition[] = [
     progression: { kind: "levels", maxLevel: BRAIN_COACH_MAX_LEVEL },
   },
   {
-    id: "rhythm_sequence",
+    id: "sequence_memory",
     moduleId: "reflexes",
     kind: "game",
     status: "active",
