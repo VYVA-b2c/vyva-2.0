@@ -39,6 +39,31 @@ describe("Touch memory content staging", () => {
     expect(sequence.payload).not.toHaveProperty("tempoMs");
   });
 
+  it("keeps every generated payload structurally playable", () => {
+    for (const row of rows) {
+      expect(row.payload.title).toEqual(expect.any(String));
+      expect(row.payload.prompt).toEqual(expect.any(String));
+      expect(row.payload.source_variant_id).toEqual(expect.any(String));
+
+      if (row.activity_key === "memory_match") {
+        const pairs = row.payload.pair_items as Array<{ id: string }>;
+        expect(pairs.length).toBeGreaterThanOrEqual(2);
+        expect(new Set(pairs.map((pair) => pair.id)).size).toBe(pairs.length);
+      } else if (row.activity_key === "word_recall") {
+        const words = row.payload.words as string[];
+        const distractors = row.payload.distractors as string[];
+        expect(words.length).toBeGreaterThanOrEqual(2);
+        expect(new Set([...words, ...distractors]).size).toBe(words.length + distractors.length);
+      } else {
+        const tiles = row.payload.tiles as Array<{ id: string }>;
+        const sequence = row.payload.sequence as string[];
+        const tileIds = new Set(tiles.map((tile) => tile.id));
+        expect(sequence.length).toBeGreaterThanOrEqual(2);
+        expect(sequence.every((tileId) => tileIds.has(tileId))).toBe(true);
+      }
+    }
+  });
+
   it("pins one explicit content version and carries no release claim", () => {
     expect(rows.every((row) => row.content_version === TOUCH_MEMORY_CONTENT_VERSION)).toBe(true);
     expect(rows.some((row) => "is_active" in row || "reviewed_by" in row || "reviewed_at" in row)).toBe(false);
