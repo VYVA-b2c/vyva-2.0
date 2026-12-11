@@ -1,4 +1,4 @@
--- 0147: make native approval fail closed when reviewers disagree.
+-- 0148: make native approval fail closed when reviewers disagree.
 --
 -- Additive. Replaces the body of bc_editorial.native_review_status only. It
 -- creates no table, drops nothing, and leaves no rows behind.
@@ -37,6 +37,14 @@
 -- 0144_bc_expand_seven_english_voice_banks, is historical and cosmetic:
 -- Supabase tracks migrations by timestamp version, not filename prefix, so
 -- renaming the applied file would only detach it from its tracking row.
+--
+-- This file was 0147 until 0147_bc_release_ai_reviewed_instruction_follow_locales
+-- merged and took the number while the PR was open. Renumbering THIS file was
+-- free for the one reason renumbering 0144 would not have been: it has no
+-- tracking row yet, because it has never been applied. Same situation as the
+-- 0142 riddle release, which moved 0139 -> 0140 -> 0142 for the same reason.
+-- A duplicate prefix would have been acceptable too; the next free number was
+-- simply cheaper here.
 --
 -- TWO POSTGRES CONSTRAINTS LEARNED IN REHEARSAL, both recorded so the next
 -- change to this view does not rediscover them:
@@ -119,7 +127,7 @@ comment on view bc_editorial.native_review_status is
 -- policy it does not implement.
 do $$
 declare
-  probe_batch     constant text   := 'migration-0147-probe';
+  probe_batch     constant text   := 'migration-0148-probe';
   -- Cleanup is restricted to these three names as well as the batch and the
   -- probe item, so a delete here can never reach a real reviewer's verdict
   -- even if something else were ever tagged with the same batch.
@@ -253,7 +261,7 @@ begin
   end if;
 
   raise notice
-    '0147 verified: conflict policy fails closed, wording changes lapse approval, one row per editorial item (%).',
+    '0148 verified: conflict policy fails closed, wording changes lapse approval, one row per editorial item (%).',
     item_count;
 end $$;
 

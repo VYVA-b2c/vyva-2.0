@@ -491,8 +491,10 @@ all en-GB only, and that widening them was the main content gap. Migrations
 `0145` (de, es) and `0146` (fr, pt) released all of them, so `word_order`,
 `target_count`, `opposites`, `odd_one_out`, `number_sequence`,
 `remaining_items` and `curious_minds` now carry content in all five locales.
-`instruction_follow` is the one that stays English-only. Per-activity supply
-is in the content ledger, not here.
+`0147_bc_release_ai_reviewed_instruction_follow_locales` then closed the last
+one, so **`instruction_follow` reaches all five locales too** — verified 11 Dec
+2026: 72 en plus 60 each in de, es, fr and pt. No reasoning activity is
+English-only any more. Per-activity supply is in the content ledger, not here.
 
 **Two claims that were written here and are disproven — do not reinstate
 either.** Both came from probing a scoring function in isolation, with input

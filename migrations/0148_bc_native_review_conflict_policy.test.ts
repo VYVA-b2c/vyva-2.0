@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const sql = readFileSync(
-  new URL("./0147_bc_native_review_conflict_policy.sql", import.meta.url),
+  new URL("./0148_bc_native_review_conflict_policy.sql", import.meta.url),
   "utf8",
 );
 
-// 0147 is mostly prose: the conflict policy is argued in the header so it can
+// 0148 is mostly prose: the conflict policy is argued in the header so it can
 // be disagreed with. Assertions about what RUNS must therefore read the
 // statements, not the comments. 0144's first "adds no grant" assertion matched
 // its own sentence saying so, and would have passed a file that granted away
@@ -16,7 +16,7 @@ const statements = sql
   .filter((line) => !/^\s*--/.test(line))
   .join("\n");
 
-describe("0147 — native review conflict policy", () => {
+describe("0148 — native review conflict policy", () => {
   it("is additive: it replaces the view and creates or drops nothing", () => {
     expect(statements).toMatch(
       /create\s+or\s+replace\s+view\s+bc_editorial\.native_review_status/i,
@@ -132,7 +132,7 @@ describe("0147 — native review conflict policy", () => {
     // isolate by deleting their own batch-tagged rows between them. The final
     // delete and residue check are what keep the verdict table as it was.
     expect(statements).not.toMatch(/\bsavepoint\b/i);
-    expect(statements).toMatch(/migration-0147-probe/);
+    expect(statements).toMatch(/migration-0148-probe/);
     expect(statements).toMatch(/VERIFY FAILED: % probe rows left behind/);
   });
 
