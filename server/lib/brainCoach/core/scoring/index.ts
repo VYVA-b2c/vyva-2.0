@@ -2,6 +2,7 @@ import type { ContentAsset, JsonObject } from "../types.js";
 import { scoreDualTaskWalk } from "./dualTaskWalk.js";
 import { scoreFaceNameMatch } from "./faceNameMatch.js";
 import { scoreListenClosely } from "./listenClosely.js";
+import { scoreMemoryMatch, scoreSequenceMemory, scoreWordRecall } from "./memoryGames.js";
 import { scoreNumberTrails } from "./numberTrails.js";
 import { scoreRememberLater } from "./rememberLater.js";
 import { unscoreable } from "./types.js";
@@ -26,6 +27,9 @@ export const ACTIVITY_SCORERS: Readonly<Record<string, ActivityScorer>> = {
   number_trails: scoreNumberTrails,
   dual_task_walk: scoreDualTaskWalk,
   listen_closely: scoreListenClosely,
+  memory_match: scoreMemoryMatch,
+  word_recall: scoreWordRecall,
+  sequence_memory: scoreSequenceMemory,
 };
 
 /**
