@@ -1,7 +1,7 @@
 # Brain Coach content library — canonical release ledger
 
-Verified against shared project `atrcywgzhbylcwxzgskt` on 10 December 2026,
-after migrations 0138–0142 and the translated Spoken Riddles release. This file
+Verified against shared project `atrcywgzhbylcwxzgskt` on 11 December 2026,
+after migration 0145 and the German/Spanish seven-activity release. This file
 is the human-readable ledger; the runtime source of truth is
 `public.bc_content_items` joined to `bc_editorial.voice_practice_items` for
 Voice pointer rows.
@@ -28,15 +28,15 @@ an editorial or legacy bank do not make an activity available by themselves.
 | --- | --- | --- | ---: | --- |
 | Reverse Digits | Memory | ordered tokens | 1,000 | 200 each in de, en, es, fr and pt |
 | Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
-| Word Position | Memory | accepted phrase | 90 | English; original 30 plus 60-item broad bank |
-| Target Counting | Focus | spoken count | 90 | English; original 30 plus 60-item broad bank |
+| Word Position | Memory | accepted phrase | 210 | 90 English plus 60 each in German and Spanish |
+| Target Counting | Focus | spoken count | 210 | 90 English plus 60 each in German and Spanish |
 | Instruction Following | Focus | accepted phrase | 72 | English; 60-item broad bank plus the original 12, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
-| Opposites | Thinking | accepted phrase | 78 | English; original 18 plus 60-item broad bank |
-| Odd One Out | Thinking | accepted phrase | 75 | English; original 15 plus 60-item broad bank |
-| Number Sequences | Thinking | numeric match | 110 | English; original 50 plus 60-item broad bank |
-| Remaining-Item Arithmetic | Thinking | numeric match | 110 | English; original 50 plus 60-item broad bank |
+| Opposites | Thinking | accepted phrase | 198 | 78 English plus 60 each in German and Spanish |
+| Odd One Out | Thinking | accepted phrase | 195 | 75 English plus 60 each in German and Spanish |
+| Number Sequences | Thinking | numeric match | 230 | 110 English plus 60 each in German and Spanish |
+| Remaining-Item Arithmetic | Thinking | numeric match | 230 | 110 English plus 60 each in German and Spanish |
 | Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; content approved, translated level assignments remain explicitly unconfirmed |
-| Curious Minds | Curiosity & Wellbeing | participation only | 101 | English; original 41 plus 60-item broad bank; never presented as scored performance |
+| Curious Minds | Curiosity & Wellbeing | participation only | 221 | 101 English plus 60 each in German and Spanish; never presented as scored performance |
 
 Every registered activity is active: **18 of 18**. The released library is
 seven Touch activities and eleven Voice activities. There are no remaining
@@ -56,11 +56,12 @@ These do not make an activity inactive, but they must remain visible:
    content, so they remain a separate editorial decision.
 3. **Breath Garden:** its single `active_activity_no_content` finding is the
    expected signature of a procedural activity, not missing bank content.
-4. **Localization backlog:** most newly released Voice activities are English
-   only. A reviewed Spanish Remaining-Items generator exists in the separate
-   B2B library and may be adapted, but it is not B2C runtime content until it is
-   imported, reviewed against the B2C contract and released. No reviewed
-   de/fr/pt Remaining-Items question bank has been identified.
+4. **Localization provenance:** the seven broad Voice banks now cover English,
+   German and Spanish. The German and Spanish sets received two AI linguistic
+   passes under owner authorization plus exhaustive scorer checks; they do not
+   carry independent native-speaker certification. Instruction Following
+   remains English-only. French and Portuguese remain the next localization
+   backlog for these activities.
 
 ## Release controls
 
