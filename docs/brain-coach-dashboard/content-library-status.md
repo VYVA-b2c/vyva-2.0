@@ -1,7 +1,7 @@
 # Brain Coach content library — canonical release ledger
 
 Verified against shared project `atrcywgzhbylcwxzgskt` on 11 December 2026,
-for migration 0147 and the four-locale Instruction Following release. This file
+for migration 0148 and the translated Spoken Riddles answer refinement. This file
 is the human-readable ledger; the runtime source of truth is
 `public.bc_content_items` joined to `bc_editorial.voice_practice_items` for
 Voice pointer rows.
@@ -46,7 +46,7 @@ an editorial or legacy bank do not make an activity available by themselves.
 | Odd One Out | Thinking | accepted phrase | 315 | 75 English plus 60 each in German, Spanish, French and Portuguese |
 | Number Sequences | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
 | Remaining-Item Arithmetic | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
-| Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; content approved, translated level assignments remain explicitly unconfirmed |
+| Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; 362 translated rows carry 828 conservative speech-recognition variants from 0148; translated level assignments remain explicitly unconfirmed |
 | Curious Minds | Curiosity & Wellbeing | participation only | 341 | 101 English plus 60 each in German, Spanish, French and Portuguese; never presented as scored performance |
 
 Every registered activity is active: **18 of 18**. The released library is
@@ -108,8 +108,8 @@ These do not make an activity inactive, but they must remain visible:
    pt resolve on the website runner. Until the adapter lands, a non-English
    Target Counting slot depends on the member speaking numerals or on the
    Studio tool-call path.
-7. **`accepted_phrase` is accent-sensitive — an ASR and measurement risk, not
-   unusable content.** The scorer takes no locale, and
+7. **`accepted_phrase` remains accent-sensitive globally, so recognition
+   tolerance belongs in versioned content.** The scorer takes no locale, and
    `score_accepted_phrase_key` returns null when key and transcript differ only
    by an accent or `ß`. `voiceSessions.ts` deliberately coerces null to `0` for
    `instruction_follow`, `odd_one_out`, `opposites`, `spoken_riddles` and
@@ -117,23 +117,23 @@ These do not make an activity inactive, but they must remain visible:
    review path, and raw answers are never persisted. The design is sound; the
    risk is that unaccented speech-to-text output then reads as a wrong answer.
 
-   Items whose accept list holds an accented or `ß` form with no unaccented
-   twin, counted 2026-12-11 after 0146:
+   Items whose accept list held an accented or `ß` form with no conservative
+   speech-recognition twin, counted before 0148:
 
    | Bank | de-DE | es-ES | fr-FR | pt-PT |
    | --- | ---: | ---: | ---: | ---: |
    | 0145/0146 seven-activity releases (`odd_one_out`, `opposites`, `word_order`) | 16 | 1 | 17 | 7 |
-   | Spoken Riddles (released 10 Dec) | 65 | 131 | 85 | 79 |
+   | Spoken Riddles (released 10 Dec) | 65 | 131 | 87 | 79 |
 
    The seven-activity authoring supplied unaccented variants for most items, so
-   its own exposure is **41 of 720**. The riddle bank released on 10 December
-   carries **360**, and almost every accented riddle key lacks a twin. So the
-   bulk of this risk predates both localization releases and sits in the
-   riddles, which is also where the levels are unconfirmed — one reviewer pass
-   per locale can settle both.
+   its own bounded exposure remains **41 of 720**. Migration 0148 replaces
+   exactly the 362 affected translated riddle rows and appends 828 conservative
+   recognition variants: German `ae`/`oe`/`ue`/`ss` forms and lowercase
+   diacritic-free variants for Spanish, French and European Portuguese. It
+   leaves prompts, levels and the other 566 translated riddles unchanged.
 
-   **The fix is reviewed unaccented and `ss` variants added through versioned
-   editorial content, not a silently accent-insensitive global matcher.**
+   **The fix is reviewed variants added through versioned editorial content,
+   not a silently accent-insensitive global matcher.**
    Loosening the matcher changes what the instrument counts as knowing an
    answer, for every locale and every activity at once; adding reviewed
    variants keeps that judgement with the content and with a native reviewer.
@@ -154,12 +154,12 @@ These do not make an activity inactive, but they must remain visible:
 This closes the original activity-release and five-locale content-coverage
 backlog. The remaining functional
 gate is a **controlled German and Spanish live Voice session**, not more
-content-bank work — and follow-ups 5 to 7 are what that session should be
+content-bank work — and follow-ups 5 and 6 are what that session should be
 designed to expose: whether a Studio tool call submits a structured number,
 how the website runner behaves when a member speaks a number word, and whether
 unaccented speech-to-text output reads as a wrong answer. Beyond it, the work
-is localization, level calibration, the runner's number-word adapter, reviewed
-unaccented variants and the explicit Story Recall editorial decision—not
+is localization, level calibration, the runner's number-word adapter, the
+remaining 41 accepted-phrase variants and the explicit Story Recall editorial decision—not
 another ambiguous “available activities” list.
 
 ## Inventory queries
