@@ -17,9 +17,28 @@ Served counts are historical usage only — pilots and programme slots
 deliberately restrict selection, so a low number means the pilots were
 narrow, never that the library is unreachable or defective.
 
-An activity is **released** only when its `bc_activities` row is active, it has
-active level rows, and its content/delivery contract is usable. Source rows in
-an editorial or legacy bank do not make an activity available by themselves.
+An activity is **content-released to the shared engine** only when its
+`bc_activities` row is active, it has active level rows, and its content/delivery
+contract is usable. That is narrower than the active website catalogue and is
+not proof that the shared Touch program runner can render it. Source rows in an
+editorial, client or legacy bank do not make an activity engine-assignable by
+themselves.
+
+## Touch catalogue scope correction
+
+The website Brain Coach catalogue contains **16 active Touch-side experiences**:
+12 games, two guided exercises and two reflections. The table below counts only
+the seven Touch activities registered in the shared `bc_activities` engine.
+Eight additional active website experiences are not registered there: Memory
+Match, Connections, Word Recall, Story Recall, Number Memory, Spatial Navigator,
+Rhythm Sequence (`sequence_memory`) and Scent Memory. Curious Minds is the sixteenth website
+experience and is registered in the shared database as Voice-capable.
+
+The shared Touch program runner is narrower again: only Face–Name Match and
+Number Trails are wired end to end. See
+`docs/brain-coach-dashboard/touch-catalog-reconciliation.md` for the complete
+content-source, persistence and release matrix. Therefore **seven must never be
+quoted as the total number of Touch games or website activities**.
 
 ## Touch — released
 
@@ -49,9 +68,11 @@ an editorial or legacy bank do not make an activity available by themselves.
 | Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; 362 translated rows carry 828 conservative speech-recognition variants from 0148; all 928 translated items have an owner-authorized item-by-item AI difficulty review in 0150, without independent native-speaker certification |
 | Curious Minds | Curiosity & Wellbeing | participation only | 341 | 101 English plus 60 each in German, Spanish, French and Portuguese; never presented as scored performance |
 
-Every registered activity is active: **18 of 18**. The released library is
-seven Touch activities and eleven Voice activities. There are no remaining
-inactive or empty-placeholder activities in the registered catalogue.
+Every shared-engine registered activity is active: **18 of 18**. The engine
+content library contains seven Touch registrations and eleven Voice
+registrations. There are no remaining inactive or empty-placeholder activities
+in that engine catalogue; this statement does not include the eight active
+website Touch experiences that have not yet been migrated into it.
 
 ## Known, bounded follow-up — not hidden blockers
 
@@ -153,8 +174,9 @@ These do not make an activity inactive, but they must remain visible:
 - Touch and Voice participation is combined in reporting, while performance is
   grouped by activity, level, language and mode.
 
-This closes the original activity-release and five-locale content-coverage
-backlog. The remaining functional
+This closes the original **Voice** activity-release and five-locale
+content-coverage backlog. It does not close the website Touch catalogue
+reconciliation described above. The remaining Voice functional
 gate is a **controlled German and Spanish live Voice session**, not more
 content-bank work — and follow-ups 5 and 6 are what that session should be
 designed to expose: whether a Studio tool call submits a structured number,

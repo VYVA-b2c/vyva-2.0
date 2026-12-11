@@ -47,7 +47,7 @@ describe("brainCoachCatalog", () => {
     ]);
     expect(getBrainCoachActivitiesForModule("reflexes").map(({ id }) => id)).toEqual([
       "dual_task_walk",
-      "rhythm_sequence",
+      "sequence_memory",
       "listen_closely",
     ]);
     expect(getBrainCoachActivitiesForModule("thinking").map(({ id }) => id)).toEqual([
