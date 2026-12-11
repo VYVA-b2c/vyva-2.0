@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import type { AddressInfo } from "node:net";
 import type { Pool } from "pg";
 
@@ -90,7 +91,8 @@ try {
   (pool as Pool).connect = (async () => localClient) as unknown as Pool["connect"];
 
   const app = express();
-  app.use(express.json(), authMiddleware);
+  const proofLimiter = rateLimit({ windowMs: 60_000, limit: 30 });
+  app.use(express.json(), proofLimiter, authMiddleware);
   app.use("/api/brain-coach", requireUser, brainCoach);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
