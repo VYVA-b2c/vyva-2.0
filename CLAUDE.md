@@ -500,29 +500,30 @@ another digit span. `0143` is the counter-example worth noting: it quadrupled
 one English activity rather than widening any locale, which deepens the same
 lopsidedness it sits next to.
 
-### Spoken Riddles are released in all five locales, with levels unreviewed
+### Spoken Riddles are released in all five locales, with translated levels AI-reviewed
 
 Migrations `0138` (en-GB) and `0142` (de-DE, es-ES, fr-FR, pt-PT) promoted the
 whole 1,160-item riddle bank into `public.bc_content_items`: 232 editorial rows
-and 232 active pointers per locale. Karim's decision of 10 Dec 2026, taken with
-the level question still open, because there are no live members and an
-arbitrary difficulty order was a cost he accepted in order to have five working
-languages now.
+and 232 active pointers per locale. Karim's decision of 10 Dec 2026 initially
+accepted provisional machine-generated ordering so five languages could work
+before the item-level review was complete. Migration `0149` replaces that
+ordering with 928 owner-authorized item-by-item AI difficulty judgements.
 
-**Content is approved; the levels are not, and the two must not be conflated.**
-That distinction is carried in the data rather than in a comment:
+**Content and runtime levels are owner-approved; independent native-speaker
+certification is not claimed.** That distinction is carried in the data rather
+than in a comment:
 
-- `bc_editorial.riddle_bank_items.difficulty_confirmed` is **false** on all 928
-  translated rows and `review_status` is untouched. 0142's verification block
-  asserts `confirmed = 0`, so re-running it cannot quietly claim otherwise.
-- the translated pointers are stamped
-  `owner_content_approval_levels_unreviewed_2026-12-10`, not 0138's
-  `owner_approval_2026-12-10`. The stamp is the only thing that tells the two
-  releases apart at a glance.
-- each seed row records the provenance measured in the audit: de-DE and pt-PT
-  are a sorted block (19/45/64/64/40 ascending), fr-FR a round-robin
-  1-2-3-4-5 repeated nine times. **No item's level reflects a judgement about
-  that item.** Re-release after the native reviews land.
+- `bc_editorial.riddle_bank_items.difficulty_confirmed` remains **false** on
+  all 928 translated source rows and `review_status` is untouched. 0149 asserts
+  `confirmed = 0`, so AI review cannot silently become native certification.
+- 0149 pointers are stamped
+  `owner_authorized_ai_level_review_no_independent_native_2026-12-11`.
+- the reviewed distributions are de-DE `80/85/41/20/6`, es-ES
+  `15/78/79/49/11`, fr-FR `55/80/51/36/10`, and pt-PT
+  `79/86/40/23/4` across levels 1–5. These are review outcomes, not quotas.
+- 0149 changes level metadata only. It copies prompts, answer variants and
+  scorer contracts byte-for-byte from the active rows and verifies identical
+  content hashes before committing.
 
 **The four translated sets are original per-locale content, not translations of
 each other or of the Spanish set.** Verified item by item against the source
