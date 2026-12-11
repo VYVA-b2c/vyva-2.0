@@ -223,7 +223,7 @@ export const SCOPED_ALLOWANCES = [
     ],
   },
   {
-    path: "migrations/0149_bc_release_ai_reviewed_riddle_levels.sql",
+    path: "migrations/0150_bc_release_ai_reviewed_riddle_levels.sql",
     signal: "answer_key",
     count: 1,
     reason:

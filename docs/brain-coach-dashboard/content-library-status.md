@@ -1,7 +1,7 @@
 # Brain Coach content library — canonical release ledger
 
 Verified against shared project `atrcywgzhbylcwxzgskt` on 11 December 2026,
-for migration 0149 and the translated Spoken Riddles difficulty review. This file
+for migration 0150 and the translated Spoken Riddles difficulty review. This file
 is the human-readable ledger; the runtime source of truth is
 `public.bc_content_items` joined to `bc_editorial.voice_practice_items` for
 Voice pointer rows.
@@ -46,7 +46,7 @@ an editorial or legacy bank do not make an activity available by themselves.
 | Odd One Out | Thinking | accepted phrase | 315 | 75 English plus 60 each in German, Spanish, French and Portuguese |
 | Number Sequences | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
 | Remaining-Item Arithmetic | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
-| Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; 362 translated rows carry 828 conservative speech-recognition variants from 0148; all 928 translated items have an owner-authorized item-by-item AI difficulty review in 0149, without independent native-speaker certification |
+| Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; 362 translated rows carry 828 conservative speech-recognition variants from 0148; all 928 translated items have an owner-authorized item-by-item AI difficulty review in 0150, without independent native-speaker certification |
 | Curious Minds | Curiosity & Wellbeing | participation only | 341 | 101 English plus 60 each in German, Spanish, French and Portuguese; never presented as scored performance |
 
 Every registered activity is active: **18 of 18**. The released library is
@@ -59,7 +59,7 @@ These do not make an activity inactive, but they must remain visible:
 
 1. **Translated Spoken Riddles certification:** all 928 de/es/fr/pt items now
    have item-by-item AI-reviewed runtime levels, with distributions recorded
-   and enforced by 0149. The source rows deliberately retain
+   and enforced by 0150. The source rows deliberately retain
    `difficulty_confirmed = false`: this is owner-authorized AI review, not an
    independent native-speaker certification. A later native review may refine
    individual judgements, but the prior machine-generated ordering is closed.

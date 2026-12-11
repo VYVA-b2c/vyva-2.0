@@ -534,7 +534,7 @@ Migrations `0138` (en-GB) and `0142` (de-DE, es-ES, fr-FR, pt-PT) promoted the
 whole 1,160-item riddle bank into `public.bc_content_items`: 232 editorial rows
 and 232 active pointers per locale. Karim's decision of 10 Dec 2026 initially
 accepted provisional machine-generated ordering so five languages could work
-before the item-level review was complete. Migration `0149` replaces that
+before the item-level review was complete. Migration `0150` replaces that
 ordering with 928 owner-authorized item-by-item AI difficulty judgements.
 
 **Content and runtime levels are owner-approved; independent native-speaker
@@ -542,14 +542,14 @@ certification is not claimed.** That distinction is carried in the data rather
 than in a comment:
 
 - `bc_editorial.riddle_bank_items.difficulty_confirmed` remains **false** on
-  all 928 translated source rows and `review_status` is untouched. 0149 asserts
+  all 928 translated source rows and `review_status` is untouched. 0150 asserts
   `confirmed = 0`, so AI review cannot silently become native certification.
-- 0149 pointers are stamped
+- 0150 pointers are stamped
   `owner_authorized_ai_level_review_no_independent_native_2026-12-11`.
 - the reviewed distributions are de-DE `80/85/41/20/6`, es-ES
   `15/78/79/49/11`, fr-FR `55/80/51/36/10`, and pt-PT
   `79/86/40/23/4` across levels 1–5. These are review outcomes, not quotas.
-- 0149 changes level metadata only. It copies prompts, answer variants and
+- 0150 changes level metadata only. It copies prompts, answer variants and
   scorer contracts byte-for-byte from the active rows and verifies identical
   content hashes before committing.
 

@@ -1,4 +1,4 @@
--- 0149 — replace the provisional translated Spoken Riddles level ordering
+-- 0150 — replace the provisional translated Spoken Riddles level ordering
 -- with an item-by-item owner-authorized AI difficulty review.
 --
 -- Scope: level metadata only. Prompts, answer variants and scorer contracts are
@@ -8,7 +8,7 @@
 -- There are no historical translated-riddle steps at release time, which is a
 -- required precondition because the retired editorial rows become unlevelled.
 
-create temp table bc_riddle_level_review_0149 (
+create temp table bc_riddle_level_review_0150 (
   locale text not null,
   source_item_id text not null,
   prior_level smallint not null check (prior_level between 1 and 5),
@@ -17,7 +17,7 @@ create temp table bc_riddle_level_review_0149 (
   primary key (locale, source_item_id)
 ) on commit drop;
 
-insert into bc_riddle_level_review_0149
+insert into bc_riddle_level_review_0150
   (locale,source_item_id,prior_level,reviewed_level,rationale_code)
 values
   ('de-DE','DE-001',1,1,'direct_common'),
@@ -949,7 +949,7 @@ values
   ('pt-PT','PT-231',5,4,'abstract_concept'),
   ('pt-PT','PT-232',5,5,'linguistic_knowledge');
 
-create temp table bc_riddle_level_release_guard_0149 as
+create temp table bc_riddle_level_release_guard_0150 as
 select
   (select count(*) from public.bc_programs where is_active) active_programs,
   (select count(*) from public.bc_member_programs where state='active') active_enrollments;
@@ -961,15 +961,15 @@ declare
   already_staged integer; served integer; unsafe_enrollments integer;
 begin
   select count(*),count(distinct locale) into decisions,locales
-    from bc_riddle_level_review_0149;
+    from bc_riddle_level_review_0150;
   select count(*) into bad_locale_totals
     from (values ('de-DE'),('es-ES'),('fr-FR'),('pt-PT')) expected(locale)
-   where (select count(*) from bc_riddle_level_review_0149 r where r.locale=expected.locale)<>232;
+   where (select count(*) from bc_riddle_level_review_0150 r where r.locale=expected.locale)<>232;
 
   with active_source as (
     select r.locale,r.source_item_id,r.prior_level,r.reviewed_level,
            i.id editorial_id,i.engine_level,i.variant,c.id pointer_id
-      from bc_riddle_level_review_0149 r
+      from bc_riddle_level_review_0150 r
       join bc_editorial.voice_practice_items i
         on i.locale=r.locale and i.activity_key='spoken_riddles'
        and i.derives_from_source_id=r.source_item_id
@@ -1014,7 +1014,7 @@ begin
   if decisions<>928 or locales<>4 or bad_locale_totals<>0 or mapped<>928
      or bad_prior<>0 or duplicate_variants<>0 or already_staged<>0
      or served<>0 or unsafe_enrollments<>0 then
-    raise exception '0149 source gate failed (decisions % locales % bad-locale % mapped % bad-prior % variants % staged % served % unsafe %)',
+    raise exception '0150 source gate failed (decisions % locales % bad-locale % mapped % bad-prior % variants % staged % served % unsafe %)',
       decisions,locales,bad_locale_totals,mapped,bad_prior,duplicate_variants,
       already_staged,served,unsafe_enrollments;
   end if;
@@ -1033,7 +1033,7 @@ select
     'review_method','item-by-item semantic review using prompt, hint, intended answer and locale context',
     'difficulty_status','AI-reviewed; not independently native-speaker certified',
     'owner_authorized_on','2026-12-11')
-from bc_riddle_level_review_0149 r
+from bc_riddle_level_review_0150 r
 join bc_editorial.voice_practice_items i
   on i.locale=r.locale and i.activity_key='spoken_riddles'
  and i.derives_from_source_id=r.source_item_id
@@ -1047,7 +1047,7 @@ group by r.locale;
 -- insert their reviewed successors. No client can observe the intermediate state.
 with source_rows as (
   select i.id
-    from bc_riddle_level_review_0149 r
+    from bc_riddle_level_review_0150 r
     join bc_editorial.voice_practice_items i
       on i.locale=r.locale and i.activity_key='spoken_riddles'
      and i.derives_from_source_id=r.source_item_id
@@ -1062,8 +1062,8 @@ with source_rows as (
          i.prompt,i.scorer_key,i.scorer_version,i.max_points,i.answer_key,
          i.review_status,i.sheet_gid,i.source_row,i.variant,i.derives_from_source_id,
          '2026-12-11.3-riddles-' || lower(split_part(r.locale,'-',1)) || '-owner-authorized-ai-level-reviewed' new_version,
-         md5('0149|' || r.locale || '|' || r.source_item_id)::uuid new_id
-    from bc_riddle_level_review_0149 r
+         md5('0150|' || r.locale || '|' || r.source_item_id)::uuid new_id
+    from bc_riddle_level_review_0150 r
     join bc_editorial.voice_practice_items i
       on i.locale=r.locale and i.activity_key='spoken_riddles'
      and i.derives_from_source_id=r.source_item_id and i.engine_level is null
@@ -1083,7 +1083,7 @@ with retired as (
   select c.id
     from public.bc_content_items c
     join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id'
-    join bc_riddle_level_review_0149 r
+    join bc_riddle_level_review_0150 r
       on r.locale=i.locale and r.source_item_id=i.derives_from_source_id
    where c.is_active and c.activity_key='spoken_riddles' and i.engine_level is null
 )
@@ -1113,7 +1113,7 @@ begin
   select count(*) into retired_rows
     from public.bc_content_items c
     join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id'
-    join bc_riddle_level_review_0149 r
+    join bc_riddle_level_review_0150 r
       on r.locale=i.locale and r.source_item_id=i.derives_from_source_id
    where not c.is_active and c.activity_key='spoken_riddles'
      and i.engine_level is null
@@ -1122,7 +1122,7 @@ begin
   select count(*) into old_still_active
     from public.bc_content_items c
     join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id'
-    join bc_riddle_level_review_0149 r
+    join bc_riddle_level_review_0150 r
       on r.locale=i.locale and r.source_item_id=i.derives_from_source_id
    where c.is_active and c.activity_key='spoken_riddles'
      and c.content_version not like '2026-12-11.3-riddles-%-owner-authorized-ai-level-reviewed';
@@ -1137,7 +1137,7 @@ begin
 
   select count(*) into bad_copy
     from bc_editorial.voice_practice_items n
-    join bc_riddle_level_review_0149 r
+    join bc_riddle_level_review_0150 r
       on r.locale=n.locale and r.source_item_id=n.derives_from_source_id
     join bc_editorial.voice_practice_items o
       on o.locale=r.locale and o.derives_from_source_id=r.source_item_id and o.engine_level is null
@@ -1150,7 +1150,7 @@ begin
 
   select count(*) into bad_distribution from (
     select locale,reviewed_level,count(*) expected
-      from bc_riddle_level_review_0149 group by locale,reviewed_level
+      from bc_riddle_level_review_0150 group by locale,reviewed_level
   ) e where (select count(*) from bc_editorial.voice_practice_items i
               where i.version like '2026-12-11.3-riddles-%-owner-authorized-ai-level-reviewed'
                 and i.locale=e.locale and i.engine_level=e.reviewed_level)<>e.expected;
@@ -1171,16 +1171,16 @@ begin
   select count(*) into drift_rows from public.bc_content_drift where activity_key='spoken_riddles';
   select count(*) into confirmed from bc_editorial.riddle_bank_items
    where locale in ('de-DE','es-ES','fr-FR','pt-PT') and difficulty_confirmed;
-  select count(*) into programmes_changed from bc_riddle_level_release_guard_0149 g
+  select count(*) into programmes_changed from bc_riddle_level_release_guard_0150 g
    where g.active_programs<>(select count(*) from public.bc_programs where is_active);
-  select count(*) into enrollments_changed from bc_riddle_level_release_guard_0149 g
+  select count(*) into enrollments_changed from bc_riddle_level_release_guard_0150 g
    where g.active_enrollments<>(select count(*) from public.bc_member_programs where state='active');
 
   if new_rows<>928 or new_active<>928 or retired_rows<>928 or old_still_active<>0
      or bad_links<>0 or bad_copy<>0 or bad_distribution<>0
      or total_active<>1160 or runtime_rows<>928 or unknown_zero<>928
      or drift_rows<>0 or confirmed<>0 or programmes_changed<>0 or enrollments_changed<>0 then
-    raise exception '0149 release failed (new % active % retired % old-levelled % links % copy % distribution % total % runtime % unknown % drift % confirmed % programmes % enrollments %)',
+    raise exception '0150 release failed (new % active % retired % old-levelled % links % copy % distribution % total % runtime % unknown % drift % confirmed % programmes % enrollments %)',
       new_rows,new_active,retired_rows,old_still_active,bad_links,bad_copy,bad_distribution,
       total_active,runtime_rows,unknown_zero,drift_rows,confirmed,programmes_changed,enrollments_changed;
   end if;

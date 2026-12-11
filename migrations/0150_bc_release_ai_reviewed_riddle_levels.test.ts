@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const path = "migrations/0149_bc_release_ai_reviewed_riddle_levels.sql";
+const path = "migrations/0150_bc_release_ai_reviewed_riddle_levels.sql";
 const sql = readFileSync(path, "utf8");
 const decisions = [...sql.matchAll(/^ {2}\('(de-DE|es-ES|fr-FR|pt-PT)','([^']+)',([1-5]),([1-5]),'([^']+)'\)[,;]?$/gm)]
   .map((match) => ({ locale: match[1], item: match[2], prior: +match[3], reviewed: +match[4], reason: match[5] }));
 
-describe("0149 translated Spoken Riddles level release", () => {
+describe("0150 translated Spoken Riddles level release", () => {
   it("contains exactly one complete decision for every translated item", () => {
     expect(decisions).toHaveLength(928);
     expect(new Set(decisions.map((row) => `${row.locale}|${row.item}`)).size).toBe(928);
