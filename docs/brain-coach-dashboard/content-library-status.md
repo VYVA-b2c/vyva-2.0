@@ -1,7 +1,7 @@
 # Brain Coach content library — canonical release ledger
 
 Verified against shared project `atrcywgzhbylcwxzgskt` on 11 December 2026,
-after migration 0146 and the French/Portuguese seven-activity release. This file
+for migration 0147 and the four-locale Instruction Following release. This file
 is the human-readable ledger; the runtime source of truth is
 `public.bc_content_items` joined to `bc_editorial.voice_practice_items` for
 Voice pointer rows.
@@ -30,7 +30,7 @@ an editorial or legacy bank do not make an activity available by themselves.
 | Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
 | Word Position | Memory | accepted phrase | 330 | 90 English plus 60 each in German, Spanish, French and Portuguese |
 | Target Counting | Focus | spoken count | 330 | 90 English plus 60 each in German, Spanish, French and Portuguese |
-| Instruction Following | Focus | accepted phrase | 72 | English; 60-item broad bank plus the original 12, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
+| Instruction Following | Focus | accepted phrase | 312 | 72 English plus 60 each in German, Spanish, French and Portuguese, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
 | Opposites | Thinking | accepted phrase | 318 | 78 English plus 60 each in German, Spanish, French and Portuguese |
 | Odd One Out | Thinking | accepted phrase | 315 | 75 English plus 60 each in German, Spanish, French and Portuguese |
 | Number Sequences | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
@@ -56,11 +56,10 @@ These do not make an activity inactive, but they must remain visible:
    content, so they remain a separate editorial decision.
 3. **Breath Garden:** its single `active_activity_no_content` finding is the
    expected signature of a procedural activity, not missing bank content.
-4. **Localization provenance:** the seven broad Voice banks now cover English,
+4. **Localization provenance:** all eleven Voice activities now cover English,
    German, Spanish, French and European Portuguese. Every translated set was
    reviewed under owner authorization and checked exhaustively against the live
-   scorer; none carries independent native-speaker certification. Instruction
-   Following remains English-only.
+   scorer; none carries independent native-speaker certification.
 
 ## Release controls
 
@@ -75,6 +74,6 @@ These do not make an activity inactive, but they must remain visible:
 - Touch and Voice participation is combined in reporting, while performance is
   grouped by activity, level, language and mode.
 
-This closes the original activity-release backlog. Future work is localization,
-level calibration and the explicit Story Recall editorial decision—not another
-ambiguous “available activities” list.
+This closes the original activity-release and five-locale coverage backlog.
+Future work is level calibration and the explicit Story Recall editorial
+decision—not another ambiguous “available activities” list.
