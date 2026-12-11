@@ -16,9 +16,10 @@ const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
  * report what the member did — they neither start nor finish the session.
  *
  * Activities appear here only after they can render a server-served item and
- * return a raw trace. Registration is not release: the memory batch below is
- * still inactive in `bc_activities`, has no runtime content pointers and sits
- * in no programme until its private content import and release gate pass.
+ * return a raw trace. Registration is not release: each activity still needs
+ * reviewed active content and an active programme slot before members can run
+ * it. The Touch memory batch is initially released only through its explicit
+ * pilot programme, never through an area slot.
  */
 
 type ActivityProps = {

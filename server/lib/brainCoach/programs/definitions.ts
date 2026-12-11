@@ -29,4 +29,18 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     signatureActivityKey: "breath_garden",
     needsScreen: true,
   },
+  {
+    key: "touch_memory_pilot_v1",
+    name: "Touch Memory Pilot v1",
+    slots: [
+      { kind: "activity", activityKey: "memory_match" },
+      { kind: "activity", activityKey: "word_recall" },
+      { kind: "activity", activityKey: "sequence_memory" },
+    ],
+    sessionsWeek: 3,
+    sessionTarget: 12,
+    minutes: 6,
+    signatureActivityKey: "memory_match",
+    needsScreen: true,
+  },
 ] as const;

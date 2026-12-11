@@ -51,6 +51,13 @@ const NAMED_VOICE_PROGRAM: ProgramDefinition = {
   needsScreen: false,
 };
 
+const CONTROLLED_TOUCH_PROGRAM: ProgramDefinition = {
+  ...MEMORY_AREA_PROGRAM,
+  key: "touch_memory_pilot_v1",
+  name: "Touch Memory Pilot v1",
+  slots: [{ kind: "activity", activityKey: "memory_match" }],
+};
+
 /** The four active memory activities, as bc_activities holds them. */
 const MEMORY_ACTIVITIES: Activity[] = [
   { key: "face_name_match", area: "memory", needsScreen: true, supportsScreen: true, isActive: true },
@@ -127,6 +134,21 @@ async function candidatesFor(member: MemberContext, mode: SessionMode): Promise<
 }
 
 describe("area slot routing respects the session mode", () => {
+  it("keeps an explicit-only pilot activity out of area slots but serves its named slot", async () => {
+    const store = storage();
+    store.addActivity({
+      key: "memory_match", area: "memory", needsScreen: true, supportsScreen: true,
+      areaSlotEligible: false, isActive: true,
+    });
+    store.addLevelParams("memory_match", 1, { difficulty_source: "content_level", delivery: "screen" });
+    store.addContent(content("memory_match", 1));
+
+    expect((await store.listActivitiesByArea("memory")).map((entry) => entry.key)).not.toContain("memory_match");
+    const plan = await new SlotFiller(store, pick(0, 1))
+      .nextStep(withScreen, CONTROLLED_TOUCH_PROGRAM, 0, [], "screen");
+    expect(plan.activity.key).toBe("memory_match");
+  });
+
   it("serves a screen session only the activities that render on screen", async () => {
     // The regression. Before the fix this returned all four, and resolving to
     // either voice activity threw in getLevelParams.
