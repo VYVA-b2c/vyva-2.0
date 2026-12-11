@@ -41,7 +41,7 @@ an editorial or legacy bank do not make an activity available by themselves.
 | Reverse Digits | Memory | ordered tokens | 1,000 | 200 each in de, en, es, fr and pt |
 | Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
 | Word Position | Memory | accepted phrase | 210 | 90 English plus 60 each in German and Spanish |
-| Target Counting | Focus | spoken count | 210 | 90 English plus 60 each in German and Spanish. **The 120 German/Spanish items are pointer-active and Voice-reader eligible but not scorable** — `bc_editorial.spoken_number` has vocabulary for English only. See follow-up 5 |
+| Target Counting | Focus | spoken count | 210 | 90 English plus 60 each in German and Spanish. All 120 German/Spanish items verified scorable through the numeric contract, 0 failures. The website runner's speech-to-number adapter is English-only — see follow-up 5 |
 | Instruction Following | Focus | accepted phrase | 72 | English; 60-item broad bank plus the original 12, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
 | Opposites | Thinking | accepted phrase | 198 | 78 English plus 60 each in German and Spanish |
 | Odd One Out | Thinking | accepted phrase | 195 | 75 English plus 60 each in German and Spanish |
@@ -74,30 +74,53 @@ These do not make an activity inactive, but they must remain visible:
    carry independent native-speaker certification. Instruction Following
    remains English-only. French and Portuguese remain the next localization
    backlog for these activities.
-5. **`spoken_count` has no German or Spanish number vocabulary.** Probed
-   2026-12-11 with a synthetic key:
-   `bc_editorial.score_spoken_count_key('{"count":3}','de-DE','drei')` raises
-   `No spoken-number vocabulary for locale de-DE` from
-   `bc_editorial.spoken_number`. The 120 German/Spanish Target Counting items
-   released by 0145 therefore pass the level-join eligibility check and still
-   cannot be scored: a live session would throw rather than score wrongly.
-   **Eligibility is the level join, not scorer capability** — the two must not
-   be read as one gate. By this ledger's own release definition ("content and
-   delivery contract usable") those 120 items do not qualify; they are left
-   recorded as released pending an owner decision rather than silently
-   reclassified. Number vocabulary is self-contained and should land before any
-   German or Spanish Target Counting slot is served.
-6. **`accepted_phrase` is case-tolerant but not accent-tolerant, and an
-   unmatched answer is recorded as zero, not held.** The scorer takes no
-   locale, and `score_accepted_phrase_key` returns null when key and transcript
-   differ only by an accent or `ß`. `voiceSessions.ts` then coerces null to `0`
-   for `instruction_follow`, `odd_one_out`, `opposites`, `spoken_riddles` and
-   `word_order`, so a correct answer spoken without the accent is recorded as
-   wrong rather than queued for review. That is a measurement-integrity
-   question, not a content one.
+5. **Target Counting scores correctly in German and Spanish. The gap is the
+   website runner's speech-to-number adapter, which knows English only.**
 
-   Exposure counted 2026-12-11 as items whose accept list holds an accented
-   form with no unaccented twin:
+   The scorer is fine, and the contract is why. `parseVoiceAnswer` in
+   `server/lib/brainCoach/voiceSessions.ts` rejects a `spoken_count` answer
+   that is not a JSON **number** (`Expected a non-negative integer count`), the
+   server hands the scorer `String(value)`, and `bc_editorial.spoken_number`
+   accepts a digit string **before** it consults locale vocabulary. Verified
+   2026-12-11 against every released item: **de-DE 60 of 60 and es-ES 60 of 60
+   score 1 on their own count through the numeric contract, 0 failures**, and
+   each scores 0 on a wrong count.
+
+   So the 120 German/Spanish items are released, eligible and scorable, and a
+   live session does not throw on them.
+
+   What is English-only is `rawAnswerFromTranscript` in
+   `src/voice/brainCoach/runner.ts`: its `digitNames` array holds the English
+   words `zero`–`nine`, so a member saying “drei” yields `null` and the runner
+   stages `transcription_failed` — a retry prompt, not an error and not a wrong
+   score. A member saying “3” works in any locale, and the Studio client-tool
+   path succeeds whenever its tool call submits a structured number. The same
+   adapter serves `kind: "digits"`, so Reverse Digits spoken as number words
+   has the identical limitation.
+
+   **This is adapter localization, not broken content and not a database
+   scorer failure.** A caution for anyone re-checking it: probing
+   `score_spoken_count_key` with a spoken word bypasses the contract the API
+   enforces and produces a false negative. Exercise the route, not the SQL
+   function alone.
+6. **Localized adapter tests are the open work.** Needed: German and Spanish
+   Studio tool-call tests for Target Counting, proving a structured numeric
+   submission scores end to end through the real route; and localized unit
+   tests plus a fix for `rawAnswerFromTranscript`, so number words in de, es,
+   fr and pt resolve on the website runner. Until the adapter lands, a German
+   or Spanish Target Counting slot depends on the member speaking numerals or
+   on the Studio tool-call path.
+7. **`accepted_phrase` is accent-sensitive — an ASR and measurement risk, not
+   unusable content.** The scorer takes no locale, and
+   `score_accepted_phrase_key` returns null when key and transcript differ only
+   by an accent or `ß`. `voiceSessions.ts` deliberately coerces null to `0` for
+   `instruction_follow`, `odd_one_out`, `opposites`, `spoken_riddles` and
+   `word_order`, because those banks carry complete accepted-answer sets and no
+   review path, and raw answers are never persisted. The design is sound; the
+   risk is that unaccented speech-to-text output then reads as a wrong answer.
+
+   Items whose accept list holds an accented form with no unaccented twin,
+   counted 2026-12-11:
 
    | Bank | de-DE | es-ES |
    | --- | ---: | ---: |
@@ -106,9 +129,13 @@ These do not make an activity inactive, but they must remain visible:
 
    The 0145 Spanish authoring supplied unaccented variants almost throughout,
    so 0145's own exposure is 17 items of 360 and 16 of those are German. The
-   larger figure sits in the riddle bank released the day before. Loosening the
-   matcher changes what the instrument counts as knowing an answer, so it is a
-   measurement decision to take deliberately — not a quiet widening.
+   larger figure sits in the riddle bank released the day before.
+
+   **The fix is reviewed unaccented and `ss` variants added through versioned
+   editorial content, not a silently accent-insensitive global matcher.**
+   Loosening the matcher changes what the instrument counts as knowing an
+   answer, for every locale and every activity at once; adding reviewed
+   variants keeps that judgement with the content and with a native reviewer.
 
 ## Release controls
 
@@ -125,11 +152,13 @@ These do not make an activity inactive, but they must remain visible:
 
 This closes the original activity-release backlog. The remaining functional
 gate is a **controlled German and Spanish live Voice session**, not more
-content-bank work — and follow-ups 5 and 6 are what that session should be
-designed to expose. Beyond it, the work is localization, level calibration,
-the `spoken_number` vocabulary, the phrase-matching decision and the explicit
-Story Recall editorial decision—not another ambiguous “available activities”
-list.
+content-bank work — and follow-ups 5 to 7 are what that session should be
+designed to expose: whether a Studio tool call submits a structured number,
+how the website runner behaves when a member speaks a number word, and whether
+unaccented speech-to-text output reads as a wrong answer. Beyond it, the work
+is localization, level calibration, the runner's number-word adapter, reviewed
+unaccented variants and the explicit Story Recall editorial decision—not
+another ambiguous “available activities” list.
 
 ## Inventory queries
 
