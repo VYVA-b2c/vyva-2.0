@@ -251,6 +251,131 @@ const FIXTURES: Record<string, Fixture> = {
       },
     ],
   },
+
+  memory_match: {
+    step: {
+      step_index: 0,
+      activity_key: "memory_match",
+      area: "memory",
+      level: 1,
+      params: {},
+      completed: false,
+      content: {
+        id: "fixture-memory-match",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          prompt: "Match only these two served pairs.",
+          pair_items: [
+            { id: "owl", label: "Owl", emoji: "O" },
+            { id: "moon", label: "Moon", emoji: "M" },
+          ],
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "board",
+        shows: ["Match only these two served pairs."],
+        exactly: { prefix: "engine-memory-card-", ids: ["owl-a", "moon-a", "moon-b", "owl-b"] },
+      },
+      {
+        name: "completed",
+        enter: async () => {
+          for (const [first, second] of [["owl-a", "owl-b"], ["moon-a", "moon-b"]]) {
+            fireEvent.click(await screen.findByTestId(`engine-memory-card-${first}`));
+            fireEvent.click(await screen.findByTestId(`engine-memory-card-${second}`));
+            await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+          }
+        },
+      },
+    ],
+  },
+
+  word_recall: {
+    step: {
+      step_index: 0,
+      activity_key: "word_recall",
+      area: "memory",
+      level: 1,
+      params: {},
+      completed: false,
+      content: {
+        id: "fixture-word-recall",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          prompt: "Remember the served words.",
+          words: ["Juniper", "Lantern"],
+          distractors: ["Anchor", "Velvet"],
+          challenge_kind: "recognition",
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      { name: "study", shows: ["Juniper", "Lantern", "Remember the served words."], absent: ["Anchor", "Velvet"] },
+      {
+        name: "recall",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-engine-word-recall")); },
+        exactly: { prefix: "engine-word-choice-", ids: ["0", "1", "2", "3"] },
+      },
+      {
+        name: "submitted",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("engine-word-choice-0"));
+          fireEvent.click(await screen.findByTestId("engine-word-choice-1"));
+          fireEvent.click(await screen.findByTestId("button-engine-word-submit"));
+        },
+      },
+    ],
+  },
+
+  sequence_memory: {
+    step: {
+      step_index: 0,
+      activity_key: "sequence_memory",
+      area: "memory",
+      level: 1,
+      params: {},
+      completed: false,
+      content: {
+        id: "fixture-sequence-memory",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          prompt: "Repeat only the served sequence.",
+          tiles: [{ id: "copper", label: "Copper" }, { id: "indigo", label: "Indigo" }],
+          sequence: ["copper", "indigo"],
+          tempo_ms: 300,
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "ready",
+        shows: ["Repeat only the served sequence."],
+        exactly: { prefix: "engine-sequence-tile-", ids: ["copper", "indigo"] },
+      },
+      {
+        name: "recall",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("button-engine-sequence-start"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(650); });
+        },
+        shows: ["Your turn"],
+      },
+      {
+        name: "submitted",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("engine-sequence-tile-copper"));
+          fireEvent.click(await screen.findByTestId("engine-sequence-tile-indigo"));
+        },
+      },
+    ],
+  },
 };
 
 beforeEach(() => {

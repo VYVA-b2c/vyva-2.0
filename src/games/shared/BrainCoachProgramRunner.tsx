@@ -5,6 +5,7 @@ import type { EngineStep } from "./engineSession";
 
 const NumberTrails = lazy(() => import("../NumberTrails"));
 const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
+const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -14,10 +15,10 @@ const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
  * is handed and passes the trace back. Components take an `engineStep` and
  * report what the member did — they neither start nor finish the session.
  *
- * Phase 2b wires one activity. The rest of the slots are reachable only once
- * their components take the same two props, and until then this says so rather
- * than showing an empty activity: Memory and Focus opens on its memory slot,
- * so the runner is not yet playable end to end.
+ * Activities appear here only after they can render a server-served item and
+ * return a raw trace. Registration is not release: the memory batch below is
+ * still inactive in `bc_activities`, has no runtime content pointers and sits
+ * in no programme until its private content import and release gate pass.
  */
 
 type ActivityProps = {
@@ -35,6 +36,9 @@ type ActivityProps = {
 export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   number_trails: (props) => <NumberTrails {...props} />,
   face_name_match: (props) => <FaceNameMatch {...props} />,
+  memory_match: (props) => <EngineMemoryGame {...props} />,
+  word_recall: (props) => <EngineMemoryGame {...props} />,
+  sequence_memory: (props) => <EngineMemoryGame {...props} />,
   // remember_later is deliberately NOT registered yet, though the component
   // now takes these props and its trace is correct. Its content does not fit
   // what the activity currently tells the member: of 400 items in

@@ -359,6 +359,45 @@ describe("listen_closely", () => {
   });
 });
 
+describe("server-owned memory games", () => {
+  it("scores Memory Match from every reveal and the served pair count", () => {
+    const payload: JsonObject = { pair_items: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+    const result = score("memory_match", payload, {
+      // Three matches and one failed attempt: 3 / (3 served pairs + 1 error).
+      reveals: ["a", "a", "b", "c", "b", "b", "c", "c"],
+      accuracy_pct: 100,
+    });
+    expect(result.accuracyPct).toBe(75);
+    expect(result.score).toBe(75);
+  });
+
+  it("does not credit the same Memory Match pair twice", () => {
+    const payload: JsonObject = { pair_items: [{ id: "a" }, { id: "b" }] };
+    expect(score("memory_match", payload, { reveals: ["a", "a", "a", "a", "b", "b"] }).accuracyPct).toBeCloseTo(66.67, 1);
+  });
+
+  it("scores Word Recall from served words and raw selections", () => {
+    const payload: JsonObject = { words: ["Café", "Garden", "Clock"], challenge_kind: "recognition" };
+    expect(score("word_recall", payload, { selected_words: ["cafe", "Garden", "River"], score: 100 }).accuracyPct).toBe(50);
+  });
+
+  it("adds the served order requirement for an ordered Word Recall item", () => {
+    const payload: JsonObject = { words: ["one", "two", "three"], challenge_kind: "order" };
+    expect(score("word_recall", payload, { selected_words: ["three", "two", "one"] }).accuracyPct).toBe(80);
+    expect(score("word_recall", payload, { selected_words: ["one", "two", "three"] }).accuracyPct).toBe(100);
+  });
+
+  it("scores Sequence Memory against the server-served direction", () => {
+    const payload: JsonObject = { sequence: ["leaf", "sun", "drop"], reverse: true };
+    expect(score("sequence_memory", payload, { taps: ["drop", "sun", "leaf"], correct: 0 }).accuracyPct).toBe(100);
+    expect(score("sequence_memory", payload, { taps: ["leaf", "sun", "drop"], correct: 3 }).accuracyPct).toBeCloseTo(33.33, 1);
+  });
+
+  it("registers all three new scorers", () => {
+    for (const key of ["memory_match", "word_recall", "sequence_memory"]) expect(hasScorer(key)).toBe(true);
+  });
+});
+
 describe("scoreStep", () => {
   it("never returns a client-reported accuracy", () => {
     const payload: JsonObject = { nodes: [{ x: 0, y: 0, label: "1" }] };
