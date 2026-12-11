@@ -18,26 +18,35 @@ const MAX_PRACTICE_PROGRAMS = 20;
 /**
  * The practice programmes this member may start.
  *
- * `BRAIN_COACH_VOICE_PROGRAM_KEYS` is a comma-separated allowlist and
- * `BRAIN_COACH_VOICE_PROGRAM_KEY` remains the single-key fallback, so a
- * deployment that sets only the singular name behaves exactly as before and
- * `practiceProgram` keeps returning that one key.
+ * `BRAIN_COACH_VOICE_PROGRAM_KEYS` is a comma-separated allowlist.
+ * `BRAIN_COACH_VOICE_PROGRAM_KEY` is the single-key fallback and is consulted
+ * **only when the plural variable is genuinely undefined**, so a deployment
+ * that sets only the singular name behaves exactly as before.
+ *
+ * Once the plural variable is defined it is the whole answer, even when its
+ * value is blank or junk. Falling back on a blank plural value would mean an
+ * operator who clears the allowlist to close practice down silently reopens
+ * whatever the legacy singular variable still names — the opposite of what
+ * clearing it looks like. So blank, whitespace-only and wholly malformed
+ * plural values all yield an empty list, and an empty list is a 403 at every
+ * call site. A single malformed entry is dropped without disabling the valid
+ * ones beside it.
  *
  * Every other gate is unchanged and still required: production coach enabled,
  * the provider, and the member's presence in the pilot allowlist. The order of
  * those checks is deliberate — the programme list is never even parsed for a
  * member who is not in the pilot.
- *
- * Fails closed. An empty, whitespace-only or wholly malformed value yields an
- * empty list, and an empty list is a 403 at every call site; a key that does
- * not match PROGRAM_KEY is dropped rather than disabling the ones that do.
  */
 export function practicePrograms(profileId: string, env: NodeJS.ProcessEnv): string[] {
   if (!profileId) return [];
   const members = (env.VYVA_BRAIN_COACH_VOICE_PILOT_USER_IDS ?? "").split(",").map(id => id.trim());
   if (!productionCoachEnabled(env) || env.BRAIN_COACH_VOICE_PROVIDER !== "openai" ||
       !members.includes(profileId)) return [];
-  const configured = env.BRAIN_COACH_VOICE_PROGRAM_KEYS?.trim() || env.BRAIN_COACH_VOICE_PROGRAM_KEY?.trim() || "";
+  // Defined-ness, not truthiness: `BRAIN_COACH_VOICE_PROGRAM_KEYS=""` must not
+  // reach the singular variable.
+  const configured = env.BRAIN_COACH_VOICE_PROGRAM_KEYS !== undefined
+    ? env.BRAIN_COACH_VOICE_PROGRAM_KEYS
+    : (env.BRAIN_COACH_VOICE_PROGRAM_KEY ?? "");
   const keys: string[] = [];
   for (const entry of configured.split(",")) {
     if (keys.length >= MAX_PRACTICE_PROGRAMS) break;

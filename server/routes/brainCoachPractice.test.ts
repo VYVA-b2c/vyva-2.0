@@ -5,7 +5,7 @@ import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { openStudioVoice } from "../lib/brainCoach/studioClient.js";
 import { VoiceSessions } from "../lib/brainCoach/voiceSessions.js";
 import brainCoach from "./brainCoach.js";
-import { practicePrograms } from "./brainCoachPractice.js";
+import { practiceProgram, practicePrograms } from "./brainCoachPractice.js";
 
 // The pool is never used: the profile lookup is mocked and the session start
 // is spied on. Mocking the module keeps this file importable with no
@@ -108,8 +108,11 @@ describe("Studio practice launch", () => {
     await request(app).post("/voice-token").send({ program_key: 7 }).expect(403);
   });
 
-  it("falls back to the singular programme variable, and fails closed on a bad allowlist", () => {
+  it("uses the singular programme variable only when the plural one is undefined", () => {
     // Unchanged deployment: only BRAIN_COACH_VOICE_PROGRAM_KEY is set.
+    expect(practicePrograms(member, process.env)).toEqual([program]);
+    // Explicitly undefined is the same thing, not a special case.
+    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", undefined);
     expect(practicePrograms(member, process.env)).toEqual([program]);
 
     vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", `  ${de} , ${es} ,${de},`);
@@ -120,16 +123,40 @@ describe("Studio practice launch", () => {
     // A malformed entry is dropped without disabling the valid one.
     expect(practicePrograms(member, process.env)).toEqual([es]);
 
-    // Empty, whitespace-only and wholly malformed values fall back or fail
-    // closed, never to an unguarded key.
-    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", "   ");
-    expect(practicePrograms(member, process.env)).toEqual([program]);
-    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", "!!!,???");
-    expect(practicePrograms(member, process.env)).toEqual([]);
-
     // The operator cap bounds what reaches the /status payload.
     vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", Array.from({ length: 30 }, (_, i) => `p_${i}`).join(","));
     expect(practicePrograms(member, process.env)).toHaveLength(20);
+  });
+
+  it("never exposes the legacy singular programme through a defined-but-empty allowlist", async () => {
+    const start = vi.spyOn(VoiceSessions.prototype, "start")
+      .mockResolvedValue({ session: {}, step: null } as Awaited<ReturnType<VoiceSessions["start"]>>);
+    // The singular variable still names a real programme throughout.
+    expect(process.env.BRAIN_COACH_VOICE_PROGRAM_KEY).toBe(program);
+
+    // An operator who clears the allowlist means "closed", not "fall back".
+    for (const blank of ["", " ", "\t\n", ",", " , , ", "!!!,???", "a b, c/d"]) {
+      vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", blank);
+      expect(practicePrograms(member, process.env)).toEqual([]);
+      expect(practiceProgram(member, process.env)).toBeUndefined();
+    }
+
+    // ...and every protected route is closed with it, including for the
+    // programme the singular variable names.
+    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", "");
+    const status = await request(app).get("/practice/status").expect(200);
+    expect(status.body).toEqual({ enabled: false });
+    await request(app).post("/practice/sessions").send({ program_key: program }).expect(403);
+    await request(app).post("/practice/sessions").send({ program_key: de }).expect(403);
+    await request(app).post("/practice/sessions").send({}).expect(403);
+    await request(app).post("/practice/offer").send({ profileId: member, sdp: "v=0 offer" }).expect(403);
+    expect(start).not.toHaveBeenCalled();
+    expect(openStudioVoice).not.toHaveBeenCalled();
+
+    // /voice-token falls through to the legacy handler rather than serving the
+    // singular key off the back of a cleared allowlist.
+    const launch = await request(app).post("/voice-token").send({ program_key: program });
+    expect(launch.body.program_key).not.toBe(program);
   });
 
   it("still requires the provider, the production coach and pilot membership", async () => {
