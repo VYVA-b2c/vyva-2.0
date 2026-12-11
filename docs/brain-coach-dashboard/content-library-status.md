@@ -1,9 +1,8 @@
 # Brain Coach content library — canonical release ledger
 
-Verified against shared project `atrcywgzhbylcwxzgskt` at **2026-12-11
-10:31 UTC**, after migration `20261211102413_bc_release_ai_reviewed_de_es_voice_banks`
-(0145) and the German/Spanish seven-activity release. This file is the
-human-readable ledger; the runtime source of truth is
+Verified against shared project `atrcywgzhbylcwxzgskt` on 11 December 2026,
+after migration 0146 and the French/Portuguese seven-activity release. This file
+is the human-readable ledger; the runtime source of truth is
 `public.bc_content_items` joined to `bc_editorial.voice_practice_items` for
 Voice pointer rows.
 
@@ -40,15 +39,15 @@ an editorial or legacy bank do not make an activity available by themselves.
 | --- | --- | --- | ---: | --- |
 | Reverse Digits | Memory | ordered tokens | 1,000 | 200 each in de, en, es, fr and pt |
 | Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
-| Word Position | Memory | accepted phrase | 210 | 90 English plus 60 each in German and Spanish |
-| Target Counting | Focus | spoken count | 210 | 90 English plus 60 each in German and Spanish. All 120 German/Spanish items verified scorable through the numeric contract, 0 failures. The website runner's speech-to-number adapter is English-only — see follow-up 5 |
+| Word Position | Memory | accepted phrase | 330 | 90 English plus 60 each in German, Spanish, French and Portuguese |
+| Target Counting | Focus | spoken count | 330 | 90 English plus 60 each in German, Spanish, French and Portuguese. All 240 non-English items verified scorable through the numeric contract, 0 failures. The website runner's speech-to-number adapter is English-only — see follow-up 5 |
 | Instruction Following | Focus | accepted phrase | 72 | English; 60-item broad bank plus the original 12, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
-| Opposites | Thinking | accepted phrase | 198 | 78 English plus 60 each in German and Spanish |
-| Odd One Out | Thinking | accepted phrase | 195 | 75 English plus 60 each in German and Spanish |
-| Number Sequences | Thinking | numeric match | 230 | 110 English plus 60 each in German and Spanish |
-| Remaining-Item Arithmetic | Thinking | numeric match | 230 | 110 English plus 60 each in German and Spanish |
+| Opposites | Thinking | accepted phrase | 318 | 78 English plus 60 each in German, Spanish, French and Portuguese |
+| Odd One Out | Thinking | accepted phrase | 315 | 75 English plus 60 each in German, Spanish, French and Portuguese |
+| Number Sequences | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
+| Remaining-Item Arithmetic | Thinking | numeric match | 350 | 110 English plus 60 each in German, Spanish, French and Portuguese |
 | Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; content approved, translated level assignments remain explicitly unconfirmed |
-| Curious Minds | Curiosity & Wellbeing | participation only | 221 | 101 English plus 60 each in German and Spanish; never presented as scored performance |
+| Curious Minds | Curiosity & Wellbeing | participation only | 341 | 101 English plus 60 each in German, Spanish, French and Portuguese; never presented as scored performance |
 
 Every registered activity is active: **18 of 18**. The released library is
 seven Touch activities and eleven Voice activities. There are no remaining
@@ -69,12 +68,11 @@ These do not make an activity inactive, but they must remain visible:
 3. **Breath Garden:** its single `active_activity_no_content` finding is the
    expected signature of a procedural activity, not missing bank content.
 4. **Localization provenance:** the seven broad Voice banks now cover English,
-   German and Spanish. The German and Spanish sets received two AI linguistic
-   passes under owner authorization plus exhaustive scorer checks; they do not
-   carry independent native-speaker certification. Instruction Following
-   remains English-only. French and Portuguese remain the next localization
-   backlog for these activities.
-5. **Target Counting scores correctly in German and Spanish. The gap is the
+   German, Spanish, French and European Portuguese. Every translated set was
+   reviewed under owner authorization and checked exhaustively against the live
+   scorer; none carries independent native-speaker certification. Instruction
+   Following remains English-only.
+5. **Target Counting scores correctly in every released locale. The gap is the
    website runner's speech-to-number adapter, which knows English only.**
 
    The scorer is fine, and the contract is why. `parseVoiceAnswer` in
@@ -82,11 +80,11 @@ These do not make an activity inactive, but they must remain visible:
    that is not a JSON **number** (`Expected a non-negative integer count`), the
    server hands the scorer `String(value)`, and `bc_editorial.spoken_number`
    accepts a digit string **before** it consults locale vocabulary. Verified
-   2026-12-11 against every released item: **de-DE 60 of 60 and es-ES 60 of 60
-   score 1 on their own count through the numeric contract, 0 failures**, and
-   each scores 0 on a wrong count.
+   2026-12-11 against every released non-English item: **de-DE, es-ES, fr-FR
+   and pt-PT each 60 of 60 score 1 on their own count through the numeric
+   contract, 0 failures**, and de/es each score 0 on a wrong count.
 
-   So the 120 German/Spanish items are released, eligible and scorable, and a
+   So all 240 non-English items are released, eligible and scorable, and a
    live session does not throw on them.
 
    What is English-only is `rawAnswerFromTranscript` in
@@ -105,11 +103,12 @@ These do not make an activity inactive, but they must remain visible:
    function alone.
 6. **Localized adapter tests are the open work.** Needed: German and Spanish
    Studio tool-call tests for Target Counting, proving a structured numeric
-   submission scores end to end through the real route; and localized unit
-   tests plus a fix for `rawAnswerFromTranscript`, so number words in de, es,
-   fr and pt resolve on the website runner. Until the adapter lands, a German
-   or Spanish Target Counting slot depends on the member speaking numerals or
-   on the Studio tool-call path.
+   submission scores end to end through the real route — and, now that 0146 has
+   released them, the same for French and Portuguese; plus localized unit tests
+   and a fix for `rawAnswerFromTranscript`, so number words in de, es, fr and
+   pt resolve on the website runner. Until the adapter lands, a non-English
+   Target Counting slot depends on the member speaking numerals or on the
+   Studio tool-call path.
 7. **`accepted_phrase` is accent-sensitive — an ASR and measurement risk, not
    unusable content.** The scorer takes no locale, and
    `score_accepted_phrase_key` returns null when key and transcript differ only
@@ -119,17 +118,20 @@ These do not make an activity inactive, but they must remain visible:
    review path, and raw answers are never persisted. The design is sound; the
    risk is that unaccented speech-to-text output then reads as a wrong answer.
 
-   Items whose accept list holds an accented form with no unaccented twin,
-   counted 2026-12-11:
+   Items whose accept list holds an accented or `ß` form with no unaccented
+   twin, counted 2026-12-11 after 0146:
 
-   | Bank | de-DE | es-ES |
-   | --- | ---: | ---: |
-   | 0145 seven-activity release (`odd_one_out`, `opposites`, `word_order`) | 16 | 1 |
-   | Spoken Riddles (released 10 Dec) | 65 | 131 |
+   | Bank | de-DE | es-ES | fr-FR | pt-PT |
+   | --- | ---: | ---: | ---: | ---: |
+   | 0145/0146 seven-activity releases (`odd_one_out`, `opposites`, `word_order`) | 16 | 1 | 17 | 7 |
+   | Spoken Riddles (released 10 Dec) | 65 | 131 | 85 | 79 |
 
-   The 0145 Spanish authoring supplied unaccented variants almost throughout,
-   so 0145's own exposure is 17 items of 360 and 16 of those are German. The
-   larger figure sits in the riddle bank released the day before.
+   The seven-activity authoring supplied unaccented variants for most items, so
+   its own exposure is **41 of 720**. The riddle bank released on 10 December
+   carries **360**, and almost every accented riddle key lacks a twin. So the
+   bulk of this risk predates both localization releases and sits in the
+   riddles, which is also where the levels are unconfirmed — one reviewer pass
+   per locale can settle both.
 
    **The fix is reviewed unaccented and `ss` variants added through versioned
    editorial content, not a silently accent-insensitive global matcher.**
