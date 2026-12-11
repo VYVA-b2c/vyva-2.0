@@ -147,6 +147,21 @@ export const trace = {
     return { picks: picks.map((pick) => ({ prompt_name: pick.promptName, chosen_persona_id: pick.chosenPersonaId })) };
   },
 
+  /** Every card reveal, in order. Pair identity and efficiency are derived server-side. */
+  memoryMatch(reveals: string[]) {
+    return { reveals: [...reveals] };
+  },
+
+  /** The choices the member made, in selection order. */
+  wordRecall(selectedWords: string[]) {
+    return { selected_words: [...selectedWords] };
+  },
+
+  /** Every tile tapped, in order. The expected order stays in the served payload. */
+  sequenceMemory(taps: string[]) {
+    return { taps: [...taps] };
+  },
+
   /**
    * Filler indices tapped for the ongoing task, plus when each intention
    * fired. Time intentions report seconds, event intentions report the filler
