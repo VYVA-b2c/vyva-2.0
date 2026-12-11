@@ -119,7 +119,13 @@ comment on view bc_editorial.native_review_status is
 -- policy it does not implement.
 do $$
 declare
-  probe_batch  constant text := 'migration-0147-probe';
+  probe_batch     constant text   := 'migration-0147-probe';
+  -- Cleanup is restricted to these three names as well as the batch and the
+  -- probe item, so a delete here can never reach a real reviewer's verdict
+  -- even if something else were ever tagged with the same batch.
+  probe_reviewers constant text[] := array[
+    'probe-reviewer-a', 'probe-reviewer-b', 'probe-reviewer-c'
+  ];
   probe_item   uuid;
   probe_hash   text;
   approved_now boolean;
@@ -161,15 +167,25 @@ begin
     raise exception 'VERIFY FAILED: no editorial item to probe the policy with.';
   end if;
 
-  -- 3a. Unreviewed is not approved.
-  delete from bc_editorial.native_review_verdicts where batch = probe_batch;
+  -- 3a. Refuse to start if anything already carries the probe batch. Clearing
+  --     rows of unknown provenance would be destroying data to make a check
+  --     pass, so this raises instead of cleaning up.
+  select count(*) into residue
+    from bc_editorial.native_review_verdicts where batch = probe_batch;
+  if residue <> 0 then
+    raise exception
+      'VERIFY FAILED: % row(s) already carry batch %. Refusing to clear rows this migration did not create; inspect them first.',
+      residue, probe_batch;
+  end if;
+
+  -- 3b. Unreviewed is not approved.
   select natively_approved into approved_now
     from bc_editorial.native_review_status where editorial_item_id = probe_item;
   if approved_now then
     raise exception 'VERIFY FAILED: an item with no verdicts reads as approved.';
   end if;
 
-  -- 3b. A lone approval on the current wording approves.
+  -- 3c. A lone approval on the current wording approves.
   insert into bc_editorial.native_review_verdicts
     (editorial_item_id, reviewed_hash, reviewer, verdict, batch)
   values (probe_item, probe_hash, 'probe-reviewer-a', 'approved', probe_batch);
@@ -179,7 +195,7 @@ begin
     raise exception 'VERIFY FAILED: a single approval on the current wording did not approve.';
   end if;
 
-  -- 3c. A rejection beside it REVOKES approval. This is what 0144 got wrong.
+  -- 3d. A rejection beside it REVOKES approval. This is what 0144 got wrong.
   insert into bc_editorial.native_review_verdicts
     (editorial_item_id, reviewed_hash, reviewer, verdict, batch)
   values (probe_item, probe_hash, 'probe-reviewer-b', 'rejected', probe_batch);
@@ -192,8 +208,11 @@ begin
     raise exception 'VERIFY FAILED: approval plus rejection did not set review_conflict.';
   end if;
 
-  -- 3d. needs_change blocks approval the same way.
-  delete from bc_editorial.native_review_verdicts where batch = probe_batch;
+  -- 3e. needs_change blocks approval the same way.
+  delete from bc_editorial.native_review_verdicts
+   where editorial_item_id = probe_item
+     and batch = probe_batch
+     and reviewer = any(probe_reviewers);
   insert into bc_editorial.native_review_verdicts
     (editorial_item_id, reviewed_hash, reviewer, verdict, batch)
   values (probe_item, probe_hash, 'probe-reviewer-a', 'approved',     probe_batch),
@@ -204,9 +223,12 @@ begin
     raise exception 'VERIFY FAILED: approval plus needs_change still reads as approved.';
   end if;
 
-  -- 3e. Wording changes lapse approval: an approval against a hash the item no
+  -- 3f. Wording changes lapse approval: an approval against a hash the item no
   --     longer has does not approve, and is counted as lapsed instead.
-  delete from bc_editorial.native_review_verdicts where batch = probe_batch;
+  delete from bc_editorial.native_review_verdicts
+   where editorial_item_id = probe_item
+     and batch = probe_batch
+     and reviewer = any(probe_reviewers);
   insert into bc_editorial.native_review_verdicts
     (editorial_item_id, reviewed_hash, reviewer, verdict, batch)
   values (probe_item, probe_hash || '-superseded', 'probe-reviewer-a', 'approved', probe_batch);
@@ -220,7 +242,10 @@ begin
   end if;
 
   -- 4. Leave nothing behind.
-  delete from bc_editorial.native_review_verdicts where batch = probe_batch;
+  delete from bc_editorial.native_review_verdicts
+   where editorial_item_id = probe_item
+     and batch = probe_batch
+     and reviewer = any(probe_reviewers);
   select count(*) into residue
     from bc_editorial.native_review_verdicts where batch = probe_batch;
   if residue <> 0 then

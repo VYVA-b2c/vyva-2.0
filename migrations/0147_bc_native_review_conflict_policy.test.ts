@@ -136,14 +136,33 @@ describe("0147 — native review conflict policy", () => {
     expect(statements).toMatch(/VERIFY FAILED: % probe rows left behind/);
   });
 
-  it("only ever deletes its own probe rows", () => {
-    // A delete here that was not filtered to the probe batch would discard
-    // real reviewer verdicts.
+  it("only ever deletes its own probe rows, narrowed three ways", () => {
+    // A delete filtered by batch alone would still reach anything else ever
+    // tagged with that batch. Every delete is pinned to the probe item, the
+    // batch AND the three probe reviewer names, so it cannot touch a real
+    // reviewer's verdict.
     const deletes = statements.match(/delete\s+from[\s\S]*?;/gi) ?? [];
     expect(deletes.length).toBeGreaterThan(0);
     for (const statement of deletes) {
-      expect(statement).toMatch(/where\s+batch\s*=\s*probe_batch/i);
+      expect(statement).toMatch(/editorial_item_id\s*=\s*probe_item/i);
+      expect(statement).toMatch(/batch\s*=\s*probe_batch/i);
+      expect(statement).toMatch(/reviewer\s*=\s*any\(probe_reviewers\)/i);
     }
+  });
+
+  it("refuses to start if anything already carries the probe batch", () => {
+    // Clearing rows of unknown provenance would be destroying data to make a
+    // check pass. It raises instead, and names the batch so they can be found.
+    expect(statements).toMatch(
+      /row\(s\) already carry batch[\s\S]*?Refusing to clear rows this migration did not create/,
+    );
+    // And the guard must come before the first insert, or it guards nothing.
+    const guard = statements.indexOf("already carry batch");
+    const firstInsert = statements.search(
+      /insert\s+into\s+bc_editorial\.native_review_verdicts/i,
+    );
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(firstInsert);
   });
 
   it("runs in one transaction", () => {
