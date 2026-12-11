@@ -33,6 +33,7 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import express from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { AddressInfo } from "node:net";
 
 const ref = "atrcywgzhbylcwxzgskt";
@@ -83,7 +84,17 @@ const existing: Array<{ email?: string; password?: string }> = (() => {
 
 try {
   const app = express();
-  app.use(express.json(), authMiddleware);
+  // This harness binds to 127.0.0.1 on an ephemeral port and lives for the
+  // length of the script, but it mounts routes that perform authorization, so
+  // it carries the same limiter shape as server/index.ts rather than being an
+  // unlimited copy of them. The limit is well above what this script issues.
+  app.use(express.json(), rateLimit({
+    windowMs: 60_000,
+    limit: 240,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: req => ipKeyGenerator(req.ip),
+  }), authMiddleware);
   app.use("/api/auth", authRouter);
   app.use("/api/brain-coach", requireUser, brainCoach);
   server = app.listen(0, "127.0.0.1");
