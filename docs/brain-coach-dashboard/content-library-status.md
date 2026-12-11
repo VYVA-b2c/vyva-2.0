@@ -28,15 +28,15 @@ an editorial or legacy bank do not make an activity available by themselves.
 | --- | --- | --- | ---: | --- |
 | Reverse Digits | Memory | ordered tokens | 1,000 | 200 each in de, en, es, fr and pt |
 | Immediate Story Recall | Memory | server-scored story roles | 728 pointers | 520 current servable items across five locales; 208 superseded pointers have no levelled replacement and are deliberately retained but rejected by the Voice reader |
-| Word Position | Memory | accepted phrase | 30 | English |
-| Target Counting | Focus | spoken count | 30 | English |
+| Word Position | Memory | accepted phrase | 90 | English; original 30 plus 60-item broad bank |
+| Target Counting | Focus | spoken count | 90 | English; original 30 plus 60-item broad bank |
 | Instruction Following | Focus | accepted phrase | 72 | English; 60-item broad bank plus the original 12, across direct, selection, conditional, ordered-response, filtering and transformation mechanics |
-| Opposites | Thinking | accepted phrase | 18 | English |
-| Odd One Out | Thinking | accepted phrase | 15 | English, reviewed and released |
-| Number Sequences | Thinking | numeric match | 50 | English, reviewed and released |
-| Remaining-Item Arithmetic | Thinking | numeric match | 50 | English, reviewed and released |
+| Opposites | Thinking | accepted phrase | 78 | English; original 18 plus 60-item broad bank |
+| Odd One Out | Thinking | accepted phrase | 75 | English; original 15 plus 60-item broad bank |
+| Number Sequences | Thinking | numeric match | 110 | English; original 50 plus 60-item broad bank |
+| Remaining-Item Arithmetic | Thinking | numeric match | 110 | English; original 50 plus 60-item broad bank |
 | Spoken Riddles | Thinking | accepted phrase | 1,160 | 232 each in de, en, es, fr and pt; content approved, translated level assignments remain explicitly unconfirmed |
-| Curious Minds | Curiosity & Wellbeing | participation only | 41 | English; never presented as scored performance |
+| Curious Minds | Curiosity & Wellbeing | participation only | 101 | English; original 41 plus 60-item broad bank; never presented as scored performance |
 
 Every registered activity is active: **18 of 18**. The released library is
 seven Touch activities and eleven Voice activities. There are no remaining
