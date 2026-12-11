@@ -2,64 +2,63 @@
 /**
  * Validates the database outcome of a VYVA Studio voice session.
  *
- * WHAT THIS IS FOR
- *
  * A multilingual voice session is driven by the VYVA Studio agent through a
- * microphone, which no automated check can do. This script is the other half:
- * run the natural conversation in Studio, then point this at the session it
- * produced and it reports whether the database says what it should.
+ * microphone, which no automated check can do. This is the other half: run the
+ * natural conversation in Studio, then point this at the session it produced
+ * and it reports whether the database says what it should.
  *
- * It is READ-ONLY. It writes nothing, and it does not create, drive or
- * complete a session.
+ * READ-ONLY. It writes nothing and does not create, drive or complete a
+ * session.
  *
- * WHAT IT CHECKS
+ * WHAT IT REQUIRES
  *
- *   1. Four served steps, completed, in the programme's slot order, each
- *      carrying the content item the server served.
- *   2. Scoring outcomes confirmed rather than left pending review, recorded
- *      per detail with response_mode 'voice'.
- *   3. The session itself completed and not abandoned.
- *   4. The session is visible to caregiver reporting.
- *   5. No transcript, audio or raw answer was persisted anywhere.
+ *   1. bc_sessions.is_synthetic = true. No override.
+ *   2. The intended Voice programme session: mode 'voice',
+ *      metadata.voice_api 'v1', metadata.program_key equal to the programme
+ *      asked for -- not merely the member's newest row.
+ *   3. completed_at set and abandoned false.
+ *   4. Ordered step content_item_ids equal to metadata.voice_content_ids,
+ *      position by position.
+ *   5. EVERY scoring detail status = 'confirmed'. Not "no pending_review":
+ *      'skipped' and 'technical_failure' are real values and neither is a pass.
+ *   6. Served content still active, and aligned on activity, level and
+ *      language, including Voice-reader eligibility (editorial engine_level =
+ *      pointer level).
+ *   7. No transcript, audio or raw answer persisted.
+ *   8. Caregiver visibility, by an authorized HTTP GET when credentials are
+ *      given. Without them the SQL predicate runs instead and is labelled an
+ *      APPROXIMATION; the session is then not reported as certified.
  *
- * SYNTHETIC MEMBERS ONLY
+ * The judgements live in scripts/voiceSessionChecks.mjs, pure and tested with
+ * fixtures for every failure mode above. This file is the database and HTTP
+ * half. Same split as bcContentDrift.mjs.
  *
- * It refuses any session whose profile is not synthetic. The point of the
- * exercise is to validate plumbing, and a real member's session is not a test
- * fixture. `--allow-nonsynthetic` exists only so the refusal can be shown to
- * work; it prints a warning and is not for routine use.
+ * WHY THAT SPLIT
  *
- * CHECK 5 IS THE ONE WORTH HAVING
- *
- * `voiceSessions.ts` is written so raw answers never reach the database:
- * `bc_session_steps.raw_response` carries only `{voice_details: [...]}`, where
- * each detail holds detail_key, status, points and max_points -- server-derived
- * outcomes, with the comment at the point of use saying it must not carry "the
- * answers or a reversible low-entropy answer fingerprint".
- *
- * That is the code's claim. This checks the rows. A transcript leak is the
- * kind of thing that passes every unit test and shows up only in what was
- * actually stored, so this walks every key at every depth of every JSONB
- * column on the session's rows and fails on anything that is not an expected
- * outcome field.
+ * The first version judged inline against live rows, so its negative paths
+ * could never be exercised -- and it shipped rejecting 'pending_review' alone
+ * while 'skipped' and 'technical_failure' sailed through. A verifier that
+ * cannot fail on purpose cannot certify anything.
  *
  * Needs DATABASE_URL set to the Supabase pooler URL -- copy .env.example to
- * .env and set it. Never paste a connection string into a chat or a commit.
+ * .env. Never paste a connection string into a chat or a commit.
  *
  * USAGE
  *
- *   node scripts/verify-voice-session.mjs --session <uuid>
- *   node scripts/verify-voice-session.mjs --profile <profile-id>   # newest session
- *   node scripts/verify-voice-session.mjs --profile <id> --expect-language de
- *   node scripts/verify-voice-session.mjs --session <uuid> --json
+ *   npm run check:voice-session -- --session <uuid> --programme voice_practice_de_v1
+ *   npm run check:voice-session -- --profile <id> --expect-language de
+ *   npm run check:voice-session -- --session <uuid> \
+ *       --caregiver-base-url https://... --caregiver-token "$TOKEN"
+ *   npm run check:voice-session -- --session <uuid> --json
  *
- * Exit code 0 when every check passes, 1 when any fails or the session cannot
- * be read. A failure prints what it expected, what it found, and where.
+ * Exit 0 only when every check passes AND caregiver visibility was really
+ * verified. Exit 1 on any finding, or when it could only be approximated.
  */
 
 import "dotenv/config";
 import pg from "pg";
-import { ALLOWED_RAW_KEYS, unexpectedKeys } from "./voiceSessionLeaks.mjs";
+
+import { langPrefix, runChecks } from "./voiceSessionChecks.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name) => {
@@ -71,17 +70,29 @@ const has = (name) => argv.includes(`--${name}`);
 const sessionArg = flag("session");
 const profileArg = flag("profile");
 const expectLanguage = flag("expect-language");
-const expectSlots = Number(flag("expect-steps") ?? 4);
+const programmeArg = flag("programme");
+const expectedStepCount = Number(flag("expect-steps") ?? 4);
+const caregiverBaseUrl = flag("caregiver-base-url") || process.env.CAREGIVER_BASE_URL || null;
+const caregiverToken = flag("caregiver-token") || process.env.CAREGIVER_TOKEN || null;
 const asJson = has("json");
-const allowNonSynthetic = has("allow-nonsynthetic");
 
 if (!sessionArg && !profileArg) {
   console.error("Give --session <uuid> or --profile <profile-id>.");
-  console.error("  --expect-language de     also assert the session language");
-  console.error("  --expect-steps 4         slot count to require (default 4)");
-  console.error("  --json                   machine-readable output");
+  console.error("  --programme voice_practice_de_v1   require this programme (recommended)");
+  console.error("  --expect-language de               require this session language");
+  console.error("  --expect-steps 4                   slot count to require (default 4)");
+  console.error("  --caregiver-base-url URL           real authorized caregiver GET");
+  console.error("  --caregiver-token TOKEN            bearer token for that GET");
+  console.error("  --json                             machine-readable output");
   process.exit(1);
 }
+
+// A programme can be derived from the language, but only for the voice
+// practice family. Naming it explicitly is better and is what the usage
+// recommends.
+const expectedProgramKey =
+  programmeArg ||
+  (expectLanguage ? `voice_practice_${langPrefix(expectLanguage)}_v1` : null);
 
 const connectionString =
   process.env.DATABASE_URL ||
@@ -95,90 +106,49 @@ if (!connectionString) {
   process.exit(1);
 }
 
-const results = [];
-const record = (ok, check, detail) => {
-  results.push({ ok, check, detail });
-  if (!asJson) {
-    console.log(`${ok ? "  ok  " : " FAIL "} ${check}`);
-    if (detail) console.log(`        ${detail}`);
-  }
-};
-
 const pool = new pg.Pool({ connectionString, max: 2 });
 
 try {
   // ---- Resolve the session -------------------------------------------------
-  const sessionSql = sessionArg
-    ? `select * from public.bc_sessions where id = $1::uuid`
-    : `select * from public.bc_sessions where profile_id = $1
-        order by started_at desc nulls last limit 1`;
-  const sessionRes = await pool.query(sessionSql, [sessionArg ?? profileArg]);
-  const session = sessionRes.rows[0];
+  // Selecting by profile alone would return the member's newest row whatever
+  // it was, so the programme and Voice-API selectors are part of the lookup
+  // rather than only of the verdict.
+  let session;
+  if (sessionArg) {
+    session = (
+      await pool.query(`select * from public.bc_sessions where id = $1::uuid`, [sessionArg])
+    ).rows[0];
+  } else {
+    const conditions = [
+      "profile_id = $1",
+      "mode = 'voice'",
+      "metadata->>'voice_api' = 'v1'",
+    ];
+    const values = [profileArg];
+    if (expectedProgramKey) {
+      conditions.push(`metadata->>'program_key' = $${values.length + 1}`);
+      values.push(expectedProgramKey);
+    }
+    session = (
+      await pool.query(
+        `select * from public.bc_sessions
+          where ${conditions.join(" and ")}
+          order by started_at desc nulls last limit 1`,
+        values,
+      )
+    ).rows[0];
+  }
 
   if (!session) {
     console.error(
       sessionArg
         ? `No session ${sessionArg}.`
-        : `No sessions for profile ${profileArg}.`,
+        : `No voice-API session for profile ${profileArg}${expectedProgramKey ? ` on ${expectedProgramKey}` : ""}.`,
     );
     process.exit(1);
   }
 
-  if (!asJson) {
-    console.log(`session ${session.id}`);
-    console.log(`  profile ${session.profile_id} · language ${session.language ?? "null"} · mode ${session.mode ?? "null"} · channel ${session.channel ?? "null"}`);
-    console.log("");
-  }
-
-  // ---- Synthetic-member gate ----------------------------------------------
-  const synthetic =
-    session.is_synthetic === true ||
-    String(session.profile_id ?? "").startsWith("dev-synthetic-");
-
-  if (!synthetic && !allowNonSynthetic) {
-    console.error("REFUSED: this session's profile is not synthetic.");
-    console.error(`  profile_id      ${session.profile_id}`);
-    console.error(`  is_synthetic    ${session.is_synthetic}`);
-    console.error("  This script validates plumbing against synthetic members only.");
-    console.error("  A real member's session is not a test fixture.");
-    process.exit(1);
-  }
-  record(
-    synthetic,
-    "session belongs to a synthetic member",
-    synthetic
-      ? `is_synthetic=${session.is_synthetic}, profile_id=${session.profile_id}`
-      : `OVERRIDDEN with --allow-nonsynthetic: ${session.profile_id}`,
-  );
-  if (!synthetic) {
-    console.warn("\n  WARNING: running against a non-synthetic profile by explicit override.\n");
-  }
-
-  // ---- Check 3: session completed -----------------------------------------
-  const completed = session.completed_at !== null && session.abandoned !== true;
-  record(
-    completed,
-    "session completed and not abandoned",
-    `completed_at=${session.completed_at ? new Date(session.completed_at).toISOString() : "null"}, abandoned=${session.abandoned}`,
-  );
-
-  if (expectLanguage) {
-    // Three naming schemes meet here and getting this wrong fails a correct
-    // session. bc_editorial keys on `locale` with full tags (de-DE);
-    // bc_content_items keys on `language` with two letters (de);
-    // bc_sessions.language holds full tags for almost everything (de-DE,
-    // es-ES, fr-FR, pt-PT, en-GB) plus 4 legacy rows that are bare `en`.
-    // So compare on the two-letter prefix and report what was actually stored.
-    const prefix = (v) => String(v ?? "").toLowerCase().split(/[-_]/)[0];
-    const matches = prefix(session.language) === prefix(expectLanguage);
-    record(
-      matches,
-      `session language is ${expectLanguage}`,
-      `found ${session.language ?? "null"}${matches && session.language !== expectLanguage ? " (matched on language prefix)" : ""}`,
-    );
-  }
-
-  // ---- Check 1: four served steps in slot order ---------------------------
+  // ---- Load the rows the checks need --------------------------------------
   const steps = (
     await pool.query(
       `select step_index, activity_key, level, content_item_id, content_version,
@@ -189,67 +159,10 @@ try {
     )
   ).rows;
 
-  record(
-    steps.length === expectSlots,
-    `${expectSlots} steps served`,
-    `found ${steps.length}${steps.length ? `: ${steps.map((s) => s.activity_key).join(" | ")}` : ""}`,
-  );
-
-  const allCompleted = steps.length > 0 && steps.every((s) => s.completed === true);
-  record(
-    allCompleted,
-    "every step completed",
-    steps.filter((s) => !s.completed).map((s) => `step ${s.step_index} (${s.activity_key})`).join(", ") || "all complete",
-  );
-
-  const indicesContiguous = steps.every((s, i) => s.step_index === i);
-  record(indicesContiguous, "step indices are contiguous from 0",
-    indicesContiguous ? "" : `found ${steps.map((s) => s.step_index).join(",")}`);
-
-  const servedContent = steps.every((s) => s.content_item_id !== null);
-  record(
-    servedContent,
-    "every step carries the content item the server served",
-    servedContent ? "" : `missing on step(s) ${steps.filter((s) => !s.content_item_id).map((s) => s.step_index).join(",")}`,
-  );
-
-  // Slot order comes from the programme, not from a constant here: hard-coding
-  // the expected order would go stale the next time a slot is added, which is
-  // exactly what 0149 just did.
-  const programme = (
-    await pool.query(
-      `select p.key, p.slots
-         from public.bc_programs p
-         join public.bc_member_programs mp on mp.program_key = p.key
-        where mp.id = $1::uuid`,
-      [session.member_program_id],
-    )
-  ).rows[0];
-
-  if (programme) {
-    const expected = programme.slots
-      .filter((s) => s.kind === "activity")
-      .map((s) => s.activityKey);
-    const actual = steps.map((s) => s.activity_key);
-    const matches = JSON.stringify(expected) === JSON.stringify(actual);
-    record(
-      matches,
-      `steps follow ${programme.key} slot order`,
-      matches ? expected.join(" | ") : `expected ${expected.join(" | ")} but served ${actual.join(" | ")}`,
-    );
-  } else {
-    record(
-      false,
-      "programme resolved for slot-order comparison",
-      `no bc_member_programs row for member_program_id=${session.member_program_id}`,
-    );
-  }
-
-  // ---- Check 2: confirmed scoring outcomes --------------------------------
   const details = (
     await pool.query(
-      `select d.step_id, s.step_index, s.activity_key, d.detail_key, d.status,
-              d.points, d.max_points, d.response_mode, d.failure_reason
+      `select s.step_index, s.activity_key, d.detail_key, d.status, d.points,
+              d.max_points, d.response_mode, d.failure_reason
          from public.bc_step_details d
          join public.bc_session_steps s on s.id = d.step_id
         where d.session_id = $1::uuid
@@ -258,115 +171,108 @@ try {
     )
   ).rows;
 
-  record(details.length > 0, "scoring details recorded", `${details.length} detail row(s)`);
+  // Content alignment, including the Voice reader's own level agreement. The
+  // editorial join is left so a touch row, or a pointer with no editorial
+  // source, still produces a row rather than vanishing from the comparison.
+  const contentRows = steps.length
+    ? (
+        await pool.query(
+          `select c.id as content_item_id, c.activity_key, c.level, c.language,
+                  c.is_active, v.engine_level as editorial_engine_level,
+                  (c.payload ? 'editorial_item_id') as is_voice_pointer
+             from public.bc_content_items c
+             left join bc_editorial.voice_practice_items v
+               on v.id::text = c.payload->>'editorial_item_id'
+            where c.id = any($1::uuid[])`,
+          [steps.map((s) => s.content_item_id).filter(Boolean)],
+        )
+      ).rows
+    : [];
 
-  const stepsWithDetails = new Set(details.map((d) => d.step_index));
-  const everyStepScored = steps.every((s) => stepsWithDetails.has(s.step_index));
-  record(
-    everyStepScored,
-    "every step has at least one scoring detail",
-    everyStepScored ? "" : `no details for step(s) ${steps.filter((s) => !stepsWithDetails.has(s.step_index)).map((s) => s.step_index).join(",")}`,
-  );
+  // ---- Row-level checks ---------------------------------------------------
+  const findings = runChecks({
+    session,
+    steps,
+    details,
+    contentRows,
+    options: { expectedProgramKey, expectedLanguage: expectLanguage, expectedStepCount },
+  });
 
-  const pending = details.filter((d) => d.status === "pending_review");
-  record(
-    pending.length === 0,
-    "no detail left pending review",
-    pending.length
-      ? `${pending.length} pending: ${pending.map((d) => `step ${d.step_index} ${d.activity_key}/${d.detail_key}`).join(", ")}`
-      : "all confirmed",
-  );
+  // ---- Caregiver visibility ----------------------------------------------
+  // The real surface is GET /api/caregiver/brain-coach/:profileId/voice-practice
+  // behind requireUser. With credentials this performs that request. Without
+  // them it runs the SQL predicate and says plainly that it approximated.
+  let caregiver = { mode: "approximation", verified: false, detail: "" };
 
-  const nonVoice = details.filter((d) => d.response_mode !== "voice");
-  record(
-    nonVoice.length === 0,
-    "every detail recorded as a voice response",
-    nonVoice.length ? `${nonVoice.length} with response_mode ${[...new Set(nonVoice.map((d) => d.response_mode))].join(",")}` : "",
-  );
-
-  const badPoints = details.filter(
-    (d) => d.points === null || d.max_points === null || Number(d.points) > Number(d.max_points),
-  );
-  record(
-    badPoints.length === 0,
-    "points are present and within max_points",
-    badPoints.length ? `${badPoints.length} malformed` : "",
-  );
-
-  // ---- Check 4: caregiver-report visibility -------------------------------
-  // The family dashboard reads completed sessions for a profile and aggregates
-  // bc_step_details. This asserts the session satisfies what that surface
-  // needs rather than re-implementing its SQL: a session invisible here is one
-  // a caregiver would never see.
-  const visible = (
-    await pool.query(
-      `select s.id, s.profile_id, s.completed_at, s.language,
-              count(d.id) as detail_rows,
-              sum(d.points) as points, sum(d.max_points) as max_points
-         from public.bc_sessions s
-         left join public.bc_step_details d on d.session_id = s.id
-        where s.id = $1::uuid
-          and s.profile_id is not null
-          and s.completed_at is not null
-          and s.abandoned = false
-        group by s.id, s.profile_id, s.completed_at, s.language`,
-      [session.id],
-    )
-  ).rows[0];
-
-  record(
-    Boolean(visible) && Number(visible.detail_rows) > 0,
-    "session is visible to caregiver reporting with scored details",
-    visible
-      ? `${visible.detail_rows} detail row(s), ${visible.points}/${visible.max_points} points`
-      : "session fails the reporting predicate (needs profile_id, completed_at, abandoned=false)",
-  );
-
-  // ---- Check 5: nothing sensitive persisted -------------------------------
-  const leaks = [];
-  for (const step of steps) {
-    if (step.raw_response === null) continue;
-    for (const path of unexpectedKeys(step.raw_response, "", ALLOWED_RAW_KEYS)) {
-      leaks.push(`bc_session_steps[${step.step_index}].raw_response.${path}`);
+  if (caregiverBaseUrl && caregiverToken) {
+    const url = `${caregiverBaseUrl.replace(/\/$/, "")}/api/caregiver/brain-coach/${encodeURIComponent(session.profile_id)}/voice-practice`;
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${caregiverToken}`, Accept: "application/json" },
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        caregiver = {
+          mode: "http",
+          verified: false,
+          detail: `GET ${url} returned ${res.status}`,
+        };
+        findings.push({ code: "caregiver_http_failed", message: `caregiver GET returned ${res.status}` });
+      } else {
+        const seen = text.includes(session.id);
+        caregiver = {
+          mode: "http",
+          verified: seen,
+          detail: seen
+            ? `session present in the authorized caregiver response (${res.status})`
+            : `session ABSENT from the authorized caregiver response (${res.status})`,
+        };
+        if (!seen) {
+          findings.push({
+            code: "caregiver_session_absent",
+            message: "the authorized caregiver response does not contain this session",
+          });
+        }
+      }
+    } catch (error) {
+      caregiver = {
+        mode: "http",
+        verified: false,
+        detail: `GET ${url} failed: ${error instanceof Error ? error.message : String(error)}`,
+      };
+      findings.push({ code: "caregiver_http_error", message: caregiver.detail });
+    }
+  } else {
+    const row = (
+      await pool.query(
+        `select s.id, count(d.id) as detail_rows
+           from public.bc_sessions s
+           left join public.bc_step_details d on d.session_id = s.id
+          where s.id = $1::uuid
+            and s.profile_id is not null
+            and s.completed_at is not null
+            and s.abandoned = false
+          group by s.id`,
+        [session.id],
+      )
+    ).rows[0];
+    caregiver = {
+      mode: "approximation",
+      verified: false,
+      detail: row && Number(row.detail_rows) > 0
+        ? `SQL predicate satisfied (${row.detail_rows} detail rows) — NOT a check of the caregiver endpoint`
+        : "SQL predicate NOT satisfied (needs profile_id, completed_at, abandoned=false and scored details)",
+    };
+    if (!row || Number(row.detail_rows) === 0) {
+      findings.push({
+        code: "caregiver_predicate_failed",
+        message: "session fails the predicate the caregiver surface depends on",
+      });
     }
   }
 
-  record(
-    leaks.length === 0,
-    "no unexpected keys in any step's raw_response",
-    leaks.length ? leaks.join(", ") : "only voice_details with outcome fields",
-  );
-
-  // The session's own metadata is a second place a transcript could land.
-  const metaLeaks = session.metadata
-    ? unexpectedKeys(session.metadata, "", new Set(Object.keys(session.metadata)))
-        .filter((p) => /transcript|audio|utterance|speech|heard|answer|recording|said/i.test(p))
-    : [];
-  record(
-    metaLeaks.length === 0,
-    "session metadata holds no transcript, audio or answer field",
-    metaLeaks.length ? metaLeaks.join(", ") : "",
-  );
-
-  // And a belt-and-braces scan of the session row's own text columns.
-  const suspiciousColumns = (
-    await pool.query(
-      `select column_name
-         from information_schema.columns
-        where table_schema in ('public')
-          and table_name in ('bc_sessions','bc_session_steps','bc_step_details')
-          and column_name ~* '(transcript|audio|utterance|recording|speech|raw_answer|answer_text)'`,
-    )
-  ).rows.map((r) => r.column_name);
-
-  record(
-    suspiciousColumns.length === 0,
-    "no transcript or audio column exists on the voice session tables",
-    suspiciousColumns.length ? `found ${suspiciousColumns.join(", ")}` : "schema carries no such column",
-  );
-
   // ---- Report -------------------------------------------------------------
-  const failed = results.filter((r) => !r.ok);
+  const certified = findings.length === 0 && caregiver.verified;
 
   if (asJson) {
     console.log(
@@ -375,27 +281,55 @@ try {
           session_id: session.id,
           profile_id: session.profile_id,
           language: session.language,
-          synthetic,
-          passed: failed.length === 0,
-          checks: results,
+          programme: session.metadata?.program_key ?? null,
+          steps: steps.length,
+          details: details.length,
+          findings,
+          caregiver,
+          certified,
         },
         null,
         2,
       ),
     );
   } else {
+    console.log(`session ${session.id}`);
+    console.log(`  profile    ${session.profile_id}`);
+    console.log(`  programme  ${session.metadata?.program_key ?? "null"}`);
+    console.log(`  language   ${session.language ?? "null"}`);
+    console.log(`  steps      ${steps.length} · details ${details.length}`);
     console.log("");
-    if (failed.length === 0) {
-      console.log(`verify-voice-session: all ${results.length} checks passed for ${session.id}.`);
-      console.log("  Four steps served and completed in slot order, outcomes confirmed,");
-      console.log("  session complete, visible to caregiver reporting, nothing sensitive stored.");
+
+    if (findings.length === 0) {
+      console.log(`  ok    every row-level check passed (${steps.length} steps, ${details.length} details all confirmed)`);
     } else {
-      console.log(`verify-voice-session: ${failed.length} of ${results.length} checks FAILED for ${session.id}.`);
-      for (const f of failed) console.log(`  - ${f.check}${f.detail ? `: ${f.detail}` : ""}`);
+      console.log(` FAIL  ${findings.length} finding(s):`);
+      for (const f of findings) console.log(`        [${f.code}] ${f.message}`);
+    }
+
+    console.log("");
+    if (caregiver.mode === "http") {
+      console.log(`  ${caregiver.verified ? "ok   " : "FAIL "} caregiver visibility by authorized HTTP GET`);
+      console.log(`        ${caregiver.detail}`);
+    } else {
+      console.log("  ----  caregiver visibility: APPROXIMATION ONLY");
+      console.log(`        ${caregiver.detail}`);
+      console.log("        Pass --caregiver-base-url and --caregiver-token to check the real");
+      console.log("        authorized endpoint. Until then caregiver visibility is UNVERIFIED.");
+    }
+
+    console.log("");
+    if (certified) {
+      console.log(`verify-voice-session: ${session.id} CERTIFIED.`);
+    } else if (findings.length === 0) {
+      console.log(`verify-voice-session: ${session.id} passed every row-level check but is NOT CERTIFIED`);
+      console.log("  — caregiver visibility was only approximated.");
+    } else {
+      console.log(`verify-voice-session: ${session.id} FAILED. Not certified.`);
     }
   }
 
-  process.exit(failed.length === 0 ? 0 : 1);
+  process.exit(certified ? 0 : 1);
 } catch (error) {
   console.error("verify-voice-session failed to run:");
   console.error(`  ${error instanceof Error ? error.message : String(error)}`);
