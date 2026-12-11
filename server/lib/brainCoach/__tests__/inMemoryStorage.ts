@@ -54,7 +54,8 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
 
   async getActivity(key: string): Promise<Activity | null> { return this.activities.get(key) ?? null; }
   async listActivitiesByArea(area: Area): Promise<Activity[]> {
-    return [...this.activities.values()].filter((entry) => entry.area === area && entry.isActive);
+    return [...this.activities.values()].filter((entry) =>
+      entry.area === area && entry.isActive && entry.areaSlotEligible !== false);
   }
   async getAreaLevel(profileId: string, area: Area): Promise<AreaLevel> {
     return this.areaLevels.get(`${profileId}:${area}`) ?? { level: 1, updatedAt: null };

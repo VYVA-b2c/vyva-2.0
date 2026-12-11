@@ -27,6 +27,12 @@ export interface Activity {
   key: string;
   area: Area;
   /**
+   * Area slots may choose this activity when true. Explicit activity slots
+   * deliberately ignore this flag, which lets a controlled pilot release an
+   * activity without widening every existing programme for the same area.
+   */
+  areaSlotEligible?: boolean;
+  /**
    * The activity cannot run without a screen. A member capability question:
    * guards whether this member could ever be offered it.
    */

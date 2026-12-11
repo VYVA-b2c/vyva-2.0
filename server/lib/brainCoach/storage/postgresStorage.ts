@@ -13,7 +13,9 @@ function asDate(value: Date | string | null): Date | null {
 }
 function activity(row: Row): Activity {
   return { key: row.key as string, area: row.area as Area, needsScreen: row.needs_screen as boolean,
-    supportsScreen: row.supports_screen as boolean, isActive: row.is_active as boolean };
+    supportsScreen: row.supports_screen as boolean,
+    areaSlotEligible: row.area_slot_eligible as boolean,
+    isActive: row.is_active as boolean };
 }
 function content(row: Row): ContentItem {
   return {
@@ -89,11 +91,26 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   }
 
   async getActivity(key: string): Promise<Activity | null> {
-    const result = await this.pool.query(`select key,area,needs_screen,supports_screen,is_active from public.bc_activities where key=$1`, [key]);
+    // Read through to_jsonb so this build remains compatible during the short
+    // deploy-before-migration window: an older row shape has no key and safely
+    // defaults to eligible. Once 0152 lands, the stored false is authoritative.
+    const result = await this.pool.query(`
+      select key,area,needs_screen,supports_screen,
+             coalesce((to_jsonb(a)->>'area_slot_eligible')::boolean,true) as area_slot_eligible,
+             is_active
+        from public.bc_activities a where key=$1
+    `, [key]);
     return result.rows[0] ? activity(result.rows[0]) : null;
   }
   async listActivitiesByArea(area: Area): Promise<Activity[]> {
-    const result = await this.pool.query(`select key,area,needs_screen,supports_screen,is_active from public.bc_activities where area=$1 and is_active=true`, [area]);
+    const result = await this.pool.query(`
+      select key,area,needs_screen,supports_screen,
+             coalesce((to_jsonb(a)->>'area_slot_eligible')::boolean,true) as area_slot_eligible,
+             is_active
+        from public.bc_activities a
+       where area=$1 and is_active=true
+         and coalesce((to_jsonb(a)->>'area_slot_eligible')::boolean,true)=true
+    `, [area]);
     return result.rows.map(activity);
   }
   async getAreaLevel(profileId: string, area: Area): Promise<AreaLevel> {
