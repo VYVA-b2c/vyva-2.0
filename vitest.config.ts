@@ -41,6 +41,14 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // Fake-pool coverage for the voice session release and scoring
           // contract. It never opens a database connection.
           "server/lib/brainCoach/voiceSessions.test.ts",
+          // The practice programme allowlist: which Studio voice programmes a
+          // pilot member may launch, and that an unlisted one is refused. Route
+          // tests, but supertest-only with the profile lookup and the session
+          // start both mocked, so no connection is opened. It is here rather
+          // than in the `server` project because that project is built only
+          // when DATABASE_URL is set, which CI does not do — a gate CI never
+          // runs is decoration.
+          "server/routes/brainCoachPractice.test.ts",
         ],
       },
     }]
