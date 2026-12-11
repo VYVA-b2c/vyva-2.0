@@ -62,9 +62,9 @@ describe("voice API",()=>{
     expect(stored).not.toContain("739");
     expect(JSON.parse(stored).voice_details[0].points).toBe(1);
   });
-  it("confirms unmatched reviewed phrase activities as zero",async()=>{
-    const phraseQuestion={...q,activity_key:"odd_one_out",scorer_key:"accepted_phrase"};
-    const phraseStep={...step,activity_key:"odd_one_out"};
+  it.each(["odd_one_out","opposites","word_order"])("confirms unmatched %s answers as zero",async activityKey=>{
+    const phraseQuestion={...q,activity_key:activityKey,scorer_key:"accepted_phrase"};
+    const phraseStep={...step,activity_key:activityKey};
     const f=fake([[session],[phraseStep],[phraseQuestion],[{points:null}],[]]);
     await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:"not a listed answer"}},false);
     const stored=f.calls.find(c=>c.sql.includes("set raw_response"))?.params?.[1] as string;

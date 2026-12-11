@@ -16,7 +16,16 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const deviceTypes: readonly string[] = [...DEVICE_TYPES, "other"];
 const markets: Record<string, string> = { en: "en-GB", english: "en-GB", es: "es-ES", spanish: "es-ES", de: "de-DE", german: "de-DE", fr: "fr-FR", french: "fr-FR", pt: "pt-PT", portuguese: "pt-PT" };
-const unmatchedAcceptedPhraseIsWrong = new Set(["instruction_follow", "odd_one_out", "spoken_riddles"]);
+// Every released accepted-phrase activity below has a complete answer set and
+// no persisted raw answer. An unmatched response must therefore be a final
+// zero; marking it pending would create an impossible review task.
+const unmatchedAcceptedPhraseIsWrong = new Set([
+  "instruction_follow",
+  "odd_one_out",
+  "opposites",
+  "spoken_riddles",
+  "word_order",
+]);
 
 function market(...languages: unknown[]): string {
   for (const language of languages) {
