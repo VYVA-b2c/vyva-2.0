@@ -495,10 +495,31 @@ All five have a runtime door, so the gap is no longer registration — it is tha
 a German, Spanish, French or Portuguese member gets digits, stories and riddles
 and none of the reasoning tasks.
 
-Translating those 165 to the other four locales buys far more than generating
+Widening those 165 to the other four locales buys far more than generating
 another digit span. `0143` is the counter-example worth noting: it quadrupled
 one English activity rather than widening any locale, which deepens the same
 lopsidedness it sits next to.
+
+**But it is not a translation job, and two scorer gaps sit underneath it.**
+Verified 11 Dec 2026 by probing the live functions with synthetic keys; full
+probes in `docs/audits/reasoning-coverage-scorer-prerequisites-2026-12-11.md`:
+
+- **`spoken_number` knows English only.** `score_spoken_count_key` takes a
+  locale and threads it through, but the vocabulary behind it **raises** for
+  anything else — `No spoken-number vocabulary for locale de-DE`. So the 30
+  `target_count` items cannot be served in de/es/fr/pt at all, and content
+  authored first would throw in a member's session rather than score wrongly.
+- **`accepted_phrase` is case-tolerant but not accent-tolerant**, and takes no
+  locale at all. Key `melón` against spoken `melon` returns null, as does the
+  reverse, as does `el melon` against `melon`. Null is not a wrong answer, it
+  is no decision, so a correct Spanish or Portuguese answer would score nothing
+  and fill the review queue — and unaccented speech-to-text output is the
+  common case, not the edge. That scorer covers 135 of the 165 items.
+
+Sequence it: number vocabulary first (self-contained), then decide what phrase
+matching should normalise — loosening a matcher changes what the instrument
+counts as knowing an answer, so that is a measurement decision — then author,
+gating release on `native_review_status.natively_approved` (`0144`).
 
 ### Spoken Riddles are released in all five locales, with levels unreviewed
 
