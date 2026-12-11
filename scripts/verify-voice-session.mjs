@@ -48,7 +48,7 @@
  *   npm run check:voice-session -- --session <uuid> --programme voice_practice_de_v1
  *   npm run check:voice-session -- --profile <id> --expect-language de
  *   npm run check:voice-session -- --session <uuid> \
- *       --caregiver-base-url https://... --caregiver-token "$TOKEN"
+ *       --caregiver-base-url https://... --caregiver-token-file ~/.vyva-caregiver-token
  *   npm run check:voice-session -- --session <uuid> --json
  *
  * Exit 0 only when every check passes AND caregiver visibility was really
@@ -58,7 +58,16 @@
 import "dotenv/config";
 import pg from "pg";
 
-import { langPrefix, runChecks } from "./voiceSessionChecks.mjs";
+import { readFileSync, statSync } from "node:fs";
+
+import {
+  checkCaregiverBaseUrl,
+  checkCaregiverDay,
+  checkCaregiverOverview,
+  checkCaregiverResponse,
+  langPrefix,
+  runChecks,
+} from "./voiceSessionChecks.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name) => {
@@ -73,7 +82,41 @@ const expectLanguage = flag("expect-language");
 const programmeArg = flag("programme");
 const expectedStepCount = Number(flag("expect-steps") ?? 4);
 const caregiverBaseUrl = flag("caregiver-base-url") || process.env.CAREGIVER_BASE_URL || null;
-const caregiverToken = flag("caregiver-token") || process.env.CAREGIVER_TOKEN || null;
+const caregiverTokenFile = flag("caregiver-token-file") || process.env.CAREGIVER_TOKEN_FILE || null;
+
+/**
+ * The token is NEVER a command-line argument: argv is visible in `ps`, lands
+ * in shell history and is echoed by CI logs. It comes from the environment or
+ * from a file, and it is never printed, not even truncated.
+ */
+function readCaregiverToken() {
+  if (caregiverTokenFile) {
+    try {
+      const st = statSync(caregiverTokenFile);
+      // 0o077 = any permission for group or other.
+      if ((st.mode & 0o077) !== 0) {
+        console.error(`Refusing to read ${caregiverTokenFile}: it is readable by group or other.`);
+        console.error("  chmod 600 the credential file first.");
+        process.exit(1);
+      }
+      const value = readFileSync(caregiverTokenFile, "utf8").trim();
+      return value.length ? value : null;
+    } catch (error) {
+      console.error(`Could not read ${caregiverTokenFile}: ${error instanceof Error ? error.message : String(error)}`);
+      process.exit(1);
+    }
+  }
+  const fromEnv = (process.env.CAREGIVER_TOKEN ?? "").trim();
+  return fromEnv.length ? fromEnv : null;
+}
+
+if (argv.includes("--caregiver-token")) {
+  console.error("--caregiver-token is not accepted: a token on the command line is visible in ps,");
+  console.error("  shell history and CI logs. Use CAREGIVER_TOKEN or --caregiver-token-file <path>.");
+  process.exit(1);
+}
+
+const caregiverToken = readCaregiverToken();
 const asJson = has("json");
 
 if (!sessionArg && !profileArg) {
@@ -81,8 +124,9 @@ if (!sessionArg && !profileArg) {
   console.error("  --programme voice_practice_de_v1   require this programme (recommended)");
   console.error("  --expect-language de               require this session language");
   console.error("  --expect-steps 4                   slot count to require (default 4)");
-  console.error("  --caregiver-base-url URL           real authorized caregiver GET");
-  console.error("  --caregiver-token TOKEN            bearer token for that GET");
+  console.error("  --caregiver-base-url URL           real authorized caregiver GET (https)");
+  console.error("  --caregiver-token-file PATH        chmod 600 file holding the bearer token");
+  console.error("                                     (or set CAREGIVER_TOKEN in the environment)");
   console.error("  --json                             machine-readable output");
   process.exit(1);
 }
@@ -189,58 +233,120 @@ try {
       ).rows
     : [];
 
+  // ---- The real Voice-reader contract ------------------------------------
+  // ACTIVE_VOICE_QUESTION_SQL is thirteen conjuncts. Re-implementing them in
+  // JavaScript would drift from the query the runtime uses, so each conjunct
+  // is evaluated here in SQL against the served rows and the pure module turns
+  // the booleans into findings that name the one that failed.
+  const readerRows = steps.length
+    ? (
+        await pool.query(
+          `select c.id as content_item_id,
+                  i.scorer_key, i.scorer_version, i.max_points,
+                  (i.id is not null)                   as editorial_found,
+                  (i.activity_key = c.activity_key)    as activity_matches,
+                  (i.version = c.content_version)      as version_matches,
+                  (i.engine_level = c.level)           as level_matches,
+                  (a.key is not null)                  as activity_row_found,
+                  c.is_active                          as content_active,
+                  a.is_active                          as activity_active,
+                  a.voice_capable                      as activity_voice_capable,
+                  (a.needs_screen = false)             as activity_no_screen,
+                  (i.delivery_mode = 'voice')          as delivery_mode_voice,
+                  (i.locale = $2)                      as locale_matches,
+                  (c.language in ($2, split_part($2,'-',1))) as language_matches,
+                  ((i.scorer_key in ('ordered_tokens','spoken_count','accepted_phrase','numeric_match') and i.max_points = 1)
+                    or (i.scorer_key = 'role_responses' and i.scorer_version = 3)
+                    or (i.scorer_key = 'engagement_only' and i.max_points = 0)) as scorer_gate_ok
+             from public.bc_content_items c
+             left join public.bc_activities a on a.key = c.activity_key
+             left join bc_editorial.voice_practice_items i
+               on i.id::text = c.payload->>'editorial_item_id'
+            where c.id = any($1::uuid[])`,
+          [steps.map((s) => s.content_item_id).filter(Boolean), session.language],
+        )
+      ).rows
+    : [];
+
   // ---- Row-level checks ---------------------------------------------------
   const findings = runChecks({
     session,
     steps,
     details,
     contentRows,
-    options: { expectedProgramKey, expectedLanguage: expectLanguage, expectedStepCount },
+    options: { expectedProgramKey, expectedLanguage: expectLanguage, expectedStepCount, readerRows },
   });
 
   // ---- Caregiver visibility ----------------------------------------------
-  // The real surface is GET /api/caregiver/brain-coach/:profileId/voice-practice
-  // behind requireUser. With credentials this performs that request. Without
-  // them it runs the SQL predicate and says plainly that it approximated.
-  let caregiver = { mode: "approximation", verified: false, detail: "" };
+  // Both authorized endpoints, parsed as JSON. Without credentials the SQL
+  // predicate runs instead and is labelled an approximation; the session is
+  // then not reported as certified.
+  let caregiver = { mode: "approximation", verified: false, detail: "", endpoints: [] };
+
+  const expectedActivities = [...steps]
+    .sort((a, b) => a.step_index - b.step_index)
+    .map((st) => st.activity_key);
 
   if (caregiverBaseUrl && caregiverToken) {
-    const url = `${caregiverBaseUrl.replace(/\/$/, "")}/api/caregiver/brain-coach/${encodeURIComponent(session.profile_id)}/voice-practice`;
-    try {
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${caregiverToken}`, Accept: "application/json" },
-      });
-      const text = await res.text();
-      if (!res.ok) {
-        caregiver = {
-          mode: "http",
-          verified: false,
-          detail: `GET ${url} returned ${res.status}`,
-        };
-        findings.push({ code: "caregiver_http_failed", message: `caregiver GET returned ${res.status}` });
-      } else {
-        const seen = text.includes(session.id);
-        caregiver = {
-          mode: "http",
-          verified: seen,
-          detail: seen
-            ? `session present in the authorized caregiver response (${res.status})`
-            : `session ABSENT from the authorized caregiver response (${res.status})`,
-        };
-        if (!seen) {
-          findings.push({
-            code: "caregiver_session_absent",
-            message: "the authorized caregiver response does not contain this session",
+    const urlFindings = checkCaregiverBaseUrl(caregiverBaseUrl);
+    if (urlFindings.length) {
+      findings.push(...urlFindings);
+      caregiver = { mode: "http", verified: false, detail: urlFindings[0].message, endpoints: [] };
+    } else {
+      const base = caregiverBaseUrl.replace(/\/$/, "");
+      const profile = encodeURIComponent(session.profile_id);
+      // tz=UTC per the test plan, and the day key is taken in UTC to match.
+      const dayKey = new Date(session.started_at).toISOString().slice(0, 10);
+
+      const get = async (label, path) => {
+        const url = `${base}${path}`;
+        try {
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${caregiverToken}`, Accept: "application/json" },
           });
+          const bodyText = await response.text();
+          const { findings: f, body } = checkCaregiverResponse(label, {
+            status: response.status,
+            contentType: response.headers.get("content-type"),
+            bodyText,
+          });
+          // The path is reported; the token never is.
+          caregiver.endpoints.push({ label, path, status: response.status, ok: f.length === 0 });
+          return { findings: f, body };
+        } catch (error) {
+          const message = `${label} request failed: ${error instanceof Error ? error.message : String(error)}`;
+          caregiver.endpoints.push({ label, path, status: null, ok: false });
+          return { findings: [{ code: `caregiver_${label}_request_failed`, message }], body: null };
         }
-      }
-    } catch (error) {
-      caregiver = {
-        mode: "http",
-        verified: false,
-        detail: `GET ${url} failed: ${error instanceof Error ? error.message : String(error)}`,
       };
-      findings.push({ code: "caregiver_http_error", message: caregiver.detail });
+
+      const overview = await get("overview", `/api/caregiver/brain-coach/${profile}/voice-practice?tz=UTC`);
+      findings.push(...overview.findings);
+      if (overview.body) {
+        findings.push(...checkCaregiverOverview(overview.body, { expectedActivities }));
+      }
+
+      const day = await get(
+        "day",
+        `/api/caregiver/brain-coach/${profile}/voice-practice/day/${dayKey}?tz=UTC`,
+      );
+      findings.push(...day.findings);
+      if (day.body) {
+        findings.push(
+          ...checkCaregiverDay(day.body, { sessionId: session.id, expectedActivities, date: dayKey }),
+        );
+      }
+
+      const bothOk = caregiver.endpoints.length === 2 && caregiver.endpoints.every((e) => e.ok);
+      const noCaregiverFindings = !findings.some((f) => f.code.startsWith("caregiver_"));
+      caregiver = {
+        ...caregiver,
+        mode: "http",
+        verified: bothOk && noCaregiverFindings,
+        detail: bothOk && noCaregiverFindings
+          ? `both authorized endpoints agree: overview reflects the completed voice session and the day view lists ${session.id} as voice, finished, with ${expectedActivities.length} activities`
+          : "one or more caregiver checks failed; see the findings above",
+      };
     }
   } else {
     const row = (
@@ -259,8 +365,9 @@ try {
     caregiver = {
       mode: "approximation",
       verified: false,
+      endpoints: [],
       detail: row && Number(row.detail_rows) > 0
-        ? `SQL predicate satisfied (${row.detail_rows} detail rows) — NOT a check of the caregiver endpoint`
+        ? `SQL predicate satisfied (${row.detail_rows} detail rows) \u2014 NOT a check of either caregiver endpoint`
         : "SQL predicate NOT satisfied (needs profile_id, completed_at, abandoned=false and scored details)",
     };
     if (!row || Number(row.detail_rows) === 0) {
@@ -310,12 +417,16 @@ try {
     console.log("");
     if (caregiver.mode === "http") {
       console.log(`  ${caregiver.verified ? "ok   " : "FAIL "} caregiver visibility by authorized HTTP GET`);
+      for (const e of caregiver.endpoints) {
+        console.log(`        ${e.ok ? "ok  " : "FAIL"} ${e.label} ${e.status ?? "no response"} ${e.path}`);
+      }
       console.log(`        ${caregiver.detail}`);
     } else {
       console.log("  ----  caregiver visibility: APPROXIMATION ONLY");
       console.log(`        ${caregiver.detail}`);
-      console.log("        Pass --caregiver-base-url and --caregiver-token to check the real");
-      console.log("        authorized endpoint. Until then caregiver visibility is UNVERIFIED.");
+      console.log("        Pass --caregiver-base-url plus CAREGIVER_TOKEN or --caregiver-token-file");
+      console.log("        to call both authorized endpoints. Until then caregiver visibility is");
+      console.log("        UNVERIFIED and the session is not certified.");
     }
 
     console.log("");

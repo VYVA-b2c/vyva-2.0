@@ -398,6 +398,226 @@ export function runChecks({ session, steps = [], details = [], contentRows = [],
     ...checkStepPlan(session, steps, options),
     ...checkDetailsConfirmed(steps, details),
     ...checkContentAlignment(session, steps, contentRows),
+    ...checkReaderContract(steps, options.readerRows ?? []),
     ...checkNoLeaks(session, steps),
   ];
+}
+
+// ---------------------------------------------------------------------------
+// 8. The real Voice-reader contract
+// ---------------------------------------------------------------------------
+
+/**
+ * ACTIVE_VOICE_QUESTION_SQL is thirteen conjuncts, not one. Re-implementing
+ * them in JavaScript would drift from the query the runtime actually uses, so
+ * the script evaluates each conjunct IN SQL against the served rows and this
+ * turns the resulting booleans into findings that name the conjunct that
+ * failed. The list is ordered the way the query reads.
+ *
+ * Checking only engine_level, as the first version did, would pass a row the
+ * reader refuses for its version, its locale, its delivery mode, its activity
+ * flags or its scorer.
+ */
+export const READER_CONJUNCTS = Object.freeze([
+  ["editorial_found", "reader_no_editorial_row", "no editorial row for the pointer's editorial_item_id"],
+  ["activity_matches", "reader_activity_mismatch", "editorial activity_key differs from the pointer's"],
+  ["version_matches", "reader_version_mismatch", "editorial version differs from the pointer's content_version"],
+  ["level_matches", "reader_level_mismatch", "editorial engine_level differs from the pointer's level"],
+  ["activity_row_found", "reader_no_activity_row", "no bc_activities row for the activity key"],
+  ["content_active", "reader_content_inactive", "content item is not active"],
+  ["activity_active", "reader_activity_inactive", "activity is not active"],
+  ["activity_voice_capable", "reader_activity_not_voice_capable", "activity is not voice_capable"],
+  ["activity_no_screen", "reader_activity_needs_screen", "activity needs_screen is true"],
+  ["delivery_mode_voice", "reader_delivery_mode_not_voice", "editorial delivery_mode is not 'voice'"],
+  ["locale_matches", "reader_locale_mismatch", "editorial locale does not equal the session locale"],
+  ["language_matches", "reader_language_mismatch", "pointer language is neither the session locale nor its prefix"],
+  ["scorer_gate_ok", "reader_scorer_gate_failed", "scorer_key/scorer_version/max_points fail the reader's scorer gate"],
+]);
+
+/**
+ * `rows` carry one boolean per conjunct per content_item_id, computed by the
+ * script's SQL. A false or null fails, and null is treated as a failure
+ * because a null conjunct means a join produced no row.
+ */
+export function checkReaderContract(steps, rows) {
+  const out = [];
+  const byId = new Map(rows.map((r) => [r.content_item_id, r]));
+
+  for (const step of steps) {
+    const row = byId.get(step.content_item_id);
+    if (!row) {
+      out.push(
+        finding(
+          "reader_contract_unevaluated",
+          `step ${step.step_index}: no reader-contract row for ${step.content_item_id ?? "null"}`,
+        ),
+      );
+      continue;
+    }
+    for (const [field, code, message] of READER_CONJUNCTS) {
+      if (row[field] !== true) {
+        out.push(
+          finding(
+            code,
+            `step ${step.step_index} (${step.activity_key}): ${message}${row.scorer_key ? ` [scorer ${row.scorer_key} v${row.scorer_version} max ${row.max_points}]` : ""}`,
+          ),
+        );
+      }
+    }
+  }
+
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 9. Caregiver responses, over parsed JSON
+// ---------------------------------------------------------------------------
+
+/**
+ * Requires HTTPS for anything that is not plainly local. A caregiver token
+ * must never cross a plaintext hop.
+ */
+export function checkCaregiverBaseUrl(raw) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return [finding("caregiver_base_url_invalid", `caregiver base URL is not a URL: ${raw}`)];
+  }
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  if (url.protocol !== "https:" && !local) {
+    return [
+      finding(
+        "caregiver_base_url_insecure",
+        `caregiver base URL must be https for a non-local host (got ${url.protocol}//${url.hostname})`,
+      ),
+    ];
+  }
+  return [];
+}
+
+/**
+ * Turns a fetch result into findings. Substring matching is never used: the
+ * body is parsed, and an HTML error page or a truncated response fails as
+ * malformed rather than being scanned for an id that might appear anywhere.
+ */
+export function checkCaregiverResponse(label, { status, contentType, bodyText }) {
+  const out = [];
+  if (status === 401 || status === 403) {
+    out.push(finding(`caregiver_${label}_unauthorized`, `${label} returned ${status}; the caregiver is not authorized for this profile`));
+    return { findings: out, body: null };
+  }
+  if (status < 200 || status >= 300) {
+    out.push(finding(`caregiver_${label}_http_${status}`, `${label} returned ${status}`));
+    return { findings: out, body: null };
+  }
+  if (contentType && !/application\/json/i.test(contentType)) {
+    out.push(
+      finding(
+        `caregiver_${label}_not_json`,
+        `${label} returned content-type ${contentType}, expected application/json (an HTML error page is not a pass)`,
+      ),
+    );
+    return { findings: out, body: null };
+  }
+  let body;
+  try {
+    body = JSON.parse(bodyText);
+  } catch (error) {
+    out.push(
+      finding(
+        `caregiver_${label}_malformed`,
+        `${label} body is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    );
+    return { findings: out, body: null };
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    out.push(finding(`caregiver_${label}_not_object`, `${label} body is not a JSON object`));
+    return { findings: out, body: null };
+  }
+  return { findings: out, body };
+}
+
+/**
+ * The overview must succeed and reflect the completed Voice activity. Fields
+ * come from buildFamilyOverview: total.voice, total.completed and
+ * areas[].activities[].key.
+ */
+export function checkCaregiverOverview(body, { expectedActivities = [] } = {}) {
+  const out = [];
+  const total = body?.total;
+  if (!total || typeof total !== "object") {
+    out.push(finding("caregiver_overview_no_total", "overview has no total object"));
+    return out;
+  }
+  if (!(Number(total.voice) >= 1)) {
+    out.push(finding("caregiver_overview_no_voice", `overview total.voice is ${JSON.stringify(total.voice)}, expected at least 1`));
+  }
+  if (!(Number(total.completed) >= 1)) {
+    out.push(finding("caregiver_overview_no_completed", `overview total.completed is ${JSON.stringify(total.completed)}, expected at least 1`));
+  }
+  const seen = new Set();
+  for (const area of Array.isArray(body?.areas) ? body.areas : []) {
+    for (const a of Array.isArray(area?.activities) ? area.activities : []) {
+      if (typeof a?.key === "string") seen.add(a.key);
+    }
+  }
+  for (const key of expectedActivities) {
+    if (!seen.has(key)) {
+      out.push(finding("caregiver_overview_activity_absent", `overview areas do not report ${key}`));
+    }
+  }
+  return out;
+}
+
+/**
+ * The day view must contain the exact session, in voice mode, finished, with
+ * the four expected activities. Fields come from buildFamilyDay.
+ */
+export function checkCaregiverDay(body, { sessionId, expectedActivities = [], date = null } = {}) {
+  const out = [];
+  if (date && body?.date !== date) {
+    out.push(finding("caregiver_day_wrong_date", `day view is for ${JSON.stringify(body?.date)}, expected ${date}`));
+  }
+  const sessions = Array.isArray(body?.sessions) ? body.sessions : null;
+  if (!sessions) {
+    out.push(finding("caregiver_day_no_sessions", "day view has no sessions array"));
+    return out;
+  }
+  // Exact id match on the array entries. An unrelated id elsewhere in the
+  // payload must not satisfy this, which is why nothing here looks at strings.
+  const entry = sessions.find((s) => s?.id === sessionId);
+  if (!entry) {
+    out.push(
+      finding(
+        "caregiver_day_session_absent",
+        `day view lists ${sessions.length} session(s), none with id ${sessionId}`,
+      ),
+    );
+    return out;
+  }
+  if (entry.mode !== "voice") {
+    out.push(finding("caregiver_day_wrong_mode", `session reported as mode ${JSON.stringify(entry.mode)}, expected "voice"`));
+  }
+  if (entry.finished !== true) {
+    out.push(finding("caregiver_day_not_finished", `session reported finished=${JSON.stringify(entry.finished)}, expected true`));
+  }
+  const keys = (Array.isArray(entry.activities) ? entry.activities : [])
+    .map((a) => a?.key)
+    .filter((k) => typeof k === "string");
+  for (const key of expectedActivities) {
+    if (!keys.includes(key)) {
+      out.push(finding("caregiver_day_activity_absent", `session activities do not include ${key} (found ${keys.join(", ") || "none"})`));
+    }
+  }
+  if (expectedActivities.length && keys.length !== expectedActivities.length) {
+    out.push(
+      finding(
+        "caregiver_day_activity_count",
+        `session reports ${keys.length} activities, expected ${expectedActivities.length}`,
+      ),
+    );
+  }
+  return out;
 }
