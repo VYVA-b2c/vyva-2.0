@@ -223,6 +223,39 @@ export const SCOPED_ALLOWANCES = [
     ],
   },
   {
+    path: "migrations/0150_bc_release_ai_reviewed_riddle_levels.sql",
+    signal: "answer_key",
+    count: 1,
+    reason:
+      "The migration contains no literal prompt or answer. It copies the existing " +
+      "private answer_key column byte-for-byte from each currently active translated " +
+      "Spoken Riddles editorial row while replacing only its reviewed difficulty level.",
+    requires: [
+      {
+        pattern: new RegExp("i\\.prompt\\s*,\\s*i\\.scorer_key\\s*,\\s*i\\.scorer_version\\s*,\\s*i\\.max_points\\s*,\\s*i\\.answer_key", "i"),
+        description: "the successor row still copies prompt, scorer contract and answer_key from the private source row",
+      },
+      {
+        pattern: new RegExp("join\\s+public\\.bc_content_items\\s+c[\\s\\S]*?c\\.payload->>'editorial_item_id'=i\\.id::text\\s+and\\s+c\\.is_active", "i"),
+        description: "the copied row is still selected through its currently active runtime pointer",
+      },
+      {
+        pattern: new RegExp("n\\.content_hash<>o\\.content_hash", "i"),
+        description: "post-release verification still requires the successor content to be byte-identical to its retired source",
+      },
+    ],
+    forbids: [
+      {
+        pattern: /'primary'\s*,\s*'/i,
+        description: "a literal primary answer passed to jsonb_build_object",
+      },
+      {
+        pattern: /'accept'\s*,\s*(?:array\s*\[|'\{|jsonb_build_array\s*\(\s*')/i,
+        description: "a literal accepted-answer list",
+      },
+    ],
+  },
+  {
     path: "migrations/0142_bc_release_curious_minds_participation.sql",
     signal: "answer_key",
     count: 1,
@@ -410,7 +443,7 @@ function tracked() {
     .filter(Boolean);
 }
 
-function main() {
+export function main() {
   const failures = [];
   const unusedAllowances = new Set(ALLOWED.keys());
   const unusedScoped = new Set(SCOPED_ALLOWANCES.keys());
