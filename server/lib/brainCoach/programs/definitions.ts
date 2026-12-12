@@ -67,4 +67,14 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     signatureActivityKey: "category_sort",
     needsScreen: true,
   },
+  {
+    key: "touch_faces_pilot_v1",
+    name: "Touch Faces & Names Pilot v1",
+    slots: [{ kind: "activity", activityKey: "face_name_match" }],
+    sessionsWeek: 3,
+    sessionTarget: 12,
+    minutes: 5,
+    signatureActivityKey: "face_name_match",
+    needsScreen: true,
+  },
 ] as const;
