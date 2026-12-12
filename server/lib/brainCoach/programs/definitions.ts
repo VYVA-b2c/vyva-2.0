@@ -57,4 +57,14 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     signatureActivityKey: "number_trails",
     needsScreen: true,
   },
+  {
+    key: "touch_thinking_pilot_v1",
+    name: "Touch Thinking Pilot v1",
+    slots: [{ kind: "activity", activityKey: "category_sort" }],
+    sessionsWeek: 3,
+    sessionTarget: 12,
+    minutes: 5,
+    signatureActivityKey: "category_sort",
+    needsScreen: true,
+  },
 ] as const;

@@ -398,6 +398,97 @@ describe("server-owned memory games", () => {
   });
 });
 
+describe("category_sort", () => {
+  const assets: ContentAsset[] = [
+    ["c1", { color: "red", shape: "circle", size: "small", semantic_class: "animal" }],
+    ["c2", { color: "blue", shape: "square", size: "large", semantic_class: "food" }],
+    ["c3", { color: "green", shape: "star", size: "medium", semantic_class: "tool" }],
+    ["c4", { color: "yellow", shape: "triangle", size: "small", semantic_class: "plant" }],
+    ["c5", { color: "purple", shape: "circle", size: "large", semantic_class: "building" }],
+    ["c6", { color: "orange", shape: "diamond", size: "medium", semantic_class: "nature" }],
+  ].map(([id, attributes]) => ({
+    id: id as string,
+    activityKey: "category_sort",
+    kind: "card",
+    attributes: attributes as JsonObject,
+    labels: {},
+    isActive: true,
+  }));
+  const payload: JsonObject = {
+    card_ids: assets.map((asset) => asset.id),
+    rules: [
+      { rule: "color", switch_after: 2 },
+      { rule: "shape", switch_after: 2 },
+      { rule: "semantic_group", semantic_group_value: "living", switch_after: 2 },
+    ],
+  };
+  const perfect = ["red", "blue", "star", "triangle", "non_living", "non_living"];
+  const choices = (values: string[]) => ({
+    choices: values.map((chosen_category, index) => ({ card_id: assets[index].id, chosen_category })),
+  });
+
+  it("derives a perfect composite and both rule switches server-side", () => {
+    const result = score("category_sort", payload, choices(perfect), assets);
+    expect(result).toEqual({ accuracyPct: 100, score: 1000 });
+  });
+
+  it("uses every served card as the denominator when choices are missing", () => {
+    const result = score("category_sort", payload, choices(perfect.slice(0, 2)), assets);
+    expect(result.accuracyPct).toBeCloseTo(16.67, 2);
+    expect(result.score).toBe(200);
+  });
+
+  it("takes only the first choice per card so retries cannot inflate performance", () => {
+    const raw = choices(perfect);
+    raw.choices.unshift({ card_id: "c1", chosen_category: "blue" });
+    const result = score("category_sort", payload, raw, assets);
+    expect(result.accuracyPct).toBeLessThan(100);
+    expect(result.score).toBeLessThan(1000);
+  });
+
+  it("ignores client verdicts and summary scores", () => {
+    const result = score("category_sort", payload, {
+      choices: [], accuracy_pct: 100, flexibility_pct: 100, score: 1000, correct: true,
+    }, assets);
+    expect(result).toEqual({ accuracyPct: 0, score: 0 });
+  });
+
+  it("derives the nature semantic grouping from card assets", () => {
+    const semanticPayload: JsonObject = {
+      card_ids: ["c3", "c6", "c1", "c2"],
+      rules: [
+        { rule: "semantic_group", semantic_group_value: "nature", switch_after: 2 },
+        { rule: "color", switch_after: 2 },
+      ],
+    };
+    const result = score("category_sort", semanticPayload, { choices: [
+      { card_id: "c3", chosen_category: "man_made" },
+      { card_id: "c6", chosen_category: "nature" },
+      { card_id: "c1", chosen_category: "red" },
+      { card_id: "c2", chosen_category: "blue" },
+    ] }, assets);
+    expect(result).toEqual({ accuracyPct: 100, score: 1000 });
+  });
+
+  it("derives switch handling from the first two cards after a switch", () => {
+    const result = score("category_sort", payload, choices([
+      "red", "blue", "wrong", "wrong", "circle", "diamond",
+    ]), assets);
+    expect(result.accuracyPct).toBeCloseTo(33.34, 2);
+    expect(result.score).toBe(400);
+  });
+
+  it("is unscoreable when a served card asset is missing", () => {
+    const result = score("category_sort", payload, choices(perfect), assets.slice(0, -1));
+    expect(result.accuracyPct).toBeNull();
+    expect(result.unscoreable).toContain("missing");
+  });
+
+  it("is registered as a server-owned scorer", () => {
+    expect(hasScorer("category_sort")).toBe(true);
+  });
+});
+
 describe("scoreStep", () => {
   it("never returns a client-reported accuracy", () => {
     const payload: JsonObject = { nodes: [{ x: 0, y: 0, label: "1" }] };
@@ -411,17 +502,11 @@ describe("scoreStep", () => {
     expect(empty.accuracyPct).toBe(0);
   });
 
-  it("returns null for an activity with no server-side scorer", () => {
-    const result = score("category_sort", { card_ids: ["c1"] }, { accuracy_pct: 100 });
-    expect(result.accuracyPct).toBeNull();
-    expect(result.unscoreable).toContain("category_sort");
-  });
-
   it("covers every scored activity of the two runnable programs", () => {
     // Memory and Focus has an area:focus slot and focus holds three
     // activities, so a gap here means a null-accuracy step whenever the slot
     // filler picks the one that was missed.
-    for (const key of ["face_name_match", "remember_later", "number_trails", "dual_task_walk", "listen_closely"]) {
+    for (const key of ["face_name_match", "remember_later", "number_trails", "dual_task_walk", "listen_closely", "category_sort"]) {
       expect(hasScorer(key), `${key} has no scorer`).toBe(true);
     }
     expect(hasScorer("breath_garden")).toBe(false);

@@ -376,6 +376,51 @@ const FIXTURES: Record<string, Fixture> = {
       },
     ],
   },
+  category_sort: {
+    step: {
+      step_index: 0,
+      activity_key: "category_sort",
+      area: "thinking",
+      level: 1,
+      params: { card_count: { min: 4, max: 4 } },
+      completed: false,
+      content: {
+        id: "fixture-category-sort",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          card_ids: ["c1", "c2", "c3", "c4"],
+          rules: [
+            { rule: "color", switch_after: 2 },
+            { rule: "shape", switch_after: 2 },
+            { rule: "size", switch_after: 2 },
+          ],
+        },
+      },
+      assets: [
+        { id: "c1", kind: "card", labels: { label_en: "Card One" }, attributes: { color: "red", shape: "circle", size: "small", semantic_class: "animal" } },
+        { id: "c2", kind: "card", labels: { label_en: "Card Two" }, attributes: { color: "blue", shape: "square", size: "large", semantic_class: "food" } },
+        { id: "c3", kind: "card", labels: { label_en: "Card Three" }, attributes: { color: "green", shape: "star", size: "medium", semantic_class: "tool" } },
+        { id: "c4", kind: "card", labels: { label_en: "Card Four" }, attributes: { color: "yellow", shape: "triangle", size: "small", semantic_class: "plant" } },
+      ],
+    },
+    phases: [
+      {
+        name: "playing served cards",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-category-sort-start")); },
+        exactly: { prefix: "category-sort-card-", ids: ["c1"] },
+      },
+      {
+        name: "submitted raw choices",
+        enter: async () => {
+          for (const [value, delay] of [["red", 600], ["blue", 2200], ["star", 600], ["triangle", 800]] as const) {
+            fireEvent.click(await screen.findByTestId(`option-category-sort-${value}`));
+            await act(async () => { await vi.advanceTimersByTimeAsync(delay); });
+          }
+        },
+      },
+    ],
+  },
 };
 
 beforeEach(() => {
@@ -433,7 +478,10 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
   const start = async (traces: unknown[]) => {
     fixture.before?.();
     const view = mount(traces);
-    await waitFor(() => expect(screen.queryByText("loading")).toBeNull());
+    // Cold transforms for a newly wired lazy activity can take longer than
+    // Testing Library's 1s default on Windows CI; this waits only for the
+    // actual module boundary and does not advance any activity timers.
+    await waitFor(() => expect(screen.queryByText("loading")).toBeNull(), { timeout: 5000 });
     return view;
   };
 

@@ -6,6 +6,7 @@ import type { EngineStep } from "./engineSession";
 const NumberTrails = lazy(() => import("../NumberTrails"));
 const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
+const CategorySort = lazy(() => import("../CategorySort"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -40,6 +41,7 @@ export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   memory_match: (props) => <EngineMemoryGame {...props} />,
   word_recall: (props) => <EngineMemoryGame {...props} />,
   sequence_memory: (props) => <EngineMemoryGame {...props} />,
+  category_sort: (props) => <CategorySort {...props} />,
   // remember_later is deliberately NOT registered yet, though the component
   // now takes these props and its trace is correct. Its content does not fit
   // what the activity currently tells the member: of 400 items in
