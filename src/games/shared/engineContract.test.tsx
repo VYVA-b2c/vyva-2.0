@@ -62,7 +62,12 @@ const i18n = vi.hoisted(() => ({
   // t() is called both with and without a fallback in this tree. Returning the
   // fallback alone hands the no-fallback callers undefined, and NumberTrails
   // then crashes formatting it.
-  useLanguage: () => ({ language: "en", t: (key: string, fallback?: string) => fallback ?? key }),
+  t: (key: string, fallback?: string, params?: Record<string, unknown>) =>
+    Object.entries(params ?? {}).reduce(
+      (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+      fallback ?? key,
+    ),
+  useLanguage: () => ({ language: "en", t: i18n.t }),
   setLanguage: vi.fn(),
   default: {},
 }));
@@ -417,6 +422,57 @@ const FIXTURES: Record<string, Fixture> = {
             fireEvent.click(await screen.findByTestId(`option-category-sort-${value}`));
             await act(async () => { await vi.advanceTimersByTimeAsync(delay); });
           }
+        },
+      },
+    ],
+  },
+  remember_later: {
+    step: {
+      step_index: 0,
+      activity_key: "remember_later",
+      area: "memory",
+      level: 4,
+      params: { round_type: "dual", filler_item_interval_ms: 1550 },
+      completed: false,
+      content: {
+        id: "fixture-remember-later",
+        content_version: "v1",
+        language: null,
+        payload: {
+          ongoing_task_rule: "shape_triangle",
+          filler_stream: [
+            { type: "shape", value: "square" },
+            { type: "icon", value: "served-key", icon: "key" },
+            { type: "shape", value: "triangle" },
+          ],
+          intentions: [
+            { type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 1 },
+            { type: "time", target_delay_seconds: 3, tolerance_seconds: 1 },
+          ],
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "complete served instructions",
+        shows: ["See the key", "At about 3 seconds"],
+        exactly: { prefix: "remember-later-intention-", ids: ["0", "1"] },
+        absent: ["Later in the round"],
+      },
+      {
+        name: "playing",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("button-rl-start"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+        },
+        shows: ["Reminder due? Touch this button"],
+      },
+      {
+        name: "completed raw trace",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("button-rl-intention"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(6500); });
         },
       },
     ],

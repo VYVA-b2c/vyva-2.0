@@ -416,6 +416,26 @@ describe("RememberLater component", () => {
     vi.mocked(recordCognitiveSession).mockClear();
   });
 
+  it("fails closed instead of substituting local content when an engine item is invalid", async () => {
+    render(<RememberLater
+      userId="synthetic-engine-member"
+      engineStep={{
+        step_index: 0,
+        activity_key: "remember_later",
+        level: 1,
+        params: {},
+        content: { id: "missing-payload" },
+      }}
+      onEngineTrace={vi.fn()}
+      onExit={vi.fn()}
+      countdownStepMs={TEST_COUNTDOWN_STEP_MS}
+    />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This round could not be loaded. Please try again.");
+    expect(screen.queryByText("See a circle")).not.toBeInTheDocument();
+    expect(gameDataMock.from).not.toHaveBeenCalled();
+  });
+
   it("shows the tutorial once, plays a round, saves the session, and records Brain Coach history", async () => {
     const userState = {
       ...getDefaultRememberLaterUserState("user-1"),
