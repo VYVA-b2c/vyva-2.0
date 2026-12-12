@@ -17,6 +17,16 @@ vi.mock("@/i18n", () => ({
 
 vi.mock("@/lib/queryClient", () => ({ apiFetch: mocks.apiFetch }));
 
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback: string) => {
+      if (key === "voicePractice.controlRegion" && mocks.language === "de") return "Sprachübung";
+      if (key === "voicePractice.controlStart" && mocks.language === "de") return "Sprachübung starten";
+      return fallback;
+    },
+  }),
+}));
+
 vi.mock("@/hooks/useVyvaVoice", () => ({
   useVyvaVoice: () => ({
     isPreparing: false,
@@ -57,9 +67,9 @@ describe("StudioVoicePractice", () => {
 
     renderPractice();
 
-    const region = await screen.findByRole("region", { name: "Voice practice" });
+    const region = await screen.findByRole("region", { name: language === "de" ? "Sprachübung" : "Voice practice" });
     expect(region).toHaveAttribute("lang", language);
-    expect(screen.getByRole("button", { name: "Start voice practice" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: language === "de" ? "Sprachübung starten" : "Start voice practice" })).toBeEnabled();
     expect(mocks.apiFetch).toHaveBeenCalledWith("/api/brain-coach/practice/status");
   });
 
@@ -70,6 +80,6 @@ describe("StudioVoicePractice", () => {
     renderPractice();
 
     await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("region", { name: "Voice practice" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Sprachübung" })).not.toBeInTheDocument();
   });
 });

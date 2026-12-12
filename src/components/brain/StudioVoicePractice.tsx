@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { useAppLanguage } from "@/i18n";
 import { useVyvaVoice } from "@/hooks/useVyvaVoice";
 import { apiFetch } from "@/lib/queryClient";
 
 function PracticeControls({ profileId, language }: { profileId: string; language: string }) {
+  const { t } = useTranslation();
   const voice = useVyvaVoice();
   const { stopPracticeForProfile } = voice;
   useEffect(() => () => stopPracticeForProfile(profileId), [profileId, stopPracticeForProfile]);
@@ -13,23 +15,31 @@ function PracticeControls({ profileId, language }: { profileId: string; language
   const practising = owns && busy;
   let status = "";
   if (practising) {
-    if (voice.status !== "connected") status = "Connecting to your coach…";
-    else if (voice.practiceManuallyMuted) status = "Microphone muted.";
-    else status = voice.isMicMuted ? "Listen to the coach." : "Your turn to speak.";
+    if (voice.status !== "connected") status = t("voicePractice.controlConnecting", "Connecting to your coach…");
+    else if (voice.practiceManuallyMuted) status = t("voicePractice.controlMuted", "Microphone muted.");
+    else status = voice.isMicMuted
+      ? t("voicePractice.controlListen", "Listen to the coach.")
+      : t("voicePractice.controlYourTurn", "Your turn to speak.");
   } else if (owns) {
-    status = voice.lastError ? "Voice practice could not continue. Please try again." : "Voice practice ended.";
+    status = voice.lastError
+      ? t("voicePractice.controlError", "Voice practice could not continue. Please try again.")
+      : t("voicePractice.controlEnded", "Voice practice ended.");
   }
 
-  return <section aria-label="Voice practice" lang={language} className="mt-4">
+  return <section aria-label={t("voicePractice.controlRegion", "Voice practice")} lang={language} className="mt-4">
     {practising ? <>
       <button type="button" className="vyva-tap px-3" disabled={voice.status !== "connected"} aria-pressed={voice.practiceManuallyMuted}
         onClick={() => voice.setMicrophoneMuted(!voice.practiceManuallyMuted)}>
-        {voice.practiceManuallyMuted ? "Unmute microphone" : "Mute microphone"}
+        {voice.practiceManuallyMuted
+          ? t("voicePractice.controlUnmute", "Unmute microphone")
+          : t("voicePractice.controlMute", "Mute microphone")}
       </button>
-      <button type="button" className="vyva-tap px-3" onClick={() => stopPracticeForProfile(profileId)}>End practice</button>
+      <button type="button" className="vyva-tap px-3" onClick={() => stopPracticeForProfile(profileId)}>
+        {t("voicePractice.controlEnd", "End practice")}
+      </button>
     </> : <button type="button" className="vyva-tap rounded-full bg-vyva-purple px-4 text-white" disabled={busy}
       onClick={() => void voice.startVoice(undefined, undefined, { agentSlug: "brain-coach", practiceProfileId: profileId })}>
-      Start voice practice
+      {t("voicePractice.controlStart", "Start voice practice")}
     </button>}
     <p role="status">{status}</p>
   </section>;

@@ -54,6 +54,9 @@ const en = {
   actFaceNameMatch: "Face-Name Match", actRememberLater: "Remember Later", actListenClosely: "Listen Closely", actNumberTrails: "Number Trails", actDualTaskWalk: "Dual Task Walk", actCategorySort: "Category Sort", actBreathGarden: "Breath Garden",
   actReverseDigits: "Reverse Digits", actImmediateStoryRecall: "Immediate Story Recall", actWordOrder: "Word Position", actTargetCount: "Target Counting", actSpokenRiddles: "Spoken Riddles",
   actNumberSequence: "Number Sequences", actRemainingItems: "Remaining-Item Arithmetic", actOpposites: "Opposites", actCuriousMinds: "Curious Minds",
+  controlRegion: "Voice practice", controlStart: "Start voice practice", controlMute: "Mute microphone", controlUnmute: "Unmute microphone", controlEnd: "End practice",
+  controlConnecting: "Connecting to your coach…", controlMuted: "Microphone muted.", controlListen: "Listen to the coach.", controlYourTurn: "Your turn to speak.",
+  controlError: "Voice practice could not continue. Please try again.", controlEnded: "Voice practice ended.",
 };
 export type VoicePracticeCopy = typeof en;
 
@@ -106,6 +109,9 @@ const es: VoicePracticeCopy = {
   actFaceNameMatch: "Caras y nombres", actRememberLater: "Recordar más tarde", actListenClosely: "Escuchar con atención", actNumberTrails: "Rutas de números", actDualTaskWalk: "Caminar y pensar", actCategorySort: "Clasificar por categorías", actBreathGarden: "Jardín de respiración",
   actReverseDigits: "Dígitos al revés", actImmediateStoryRecall: "Recuerdo inmediato de un cuento", actWordOrder: "Posición de palabras", actTargetCount: "Contar objetivos", actSpokenRiddles: "Adivinanzas habladas",
   actNumberSequence: "Series de números", actRemainingItems: "Cuentas con lo que queda", actOpposites: "Opuestos", actCuriousMinds: "Mentes curiosas",
+  controlRegion: "Práctica por voz", controlStart: "Empezar práctica por voz", controlMute: "Silenciar micrófono", controlUnmute: "Activar micrófono", controlEnd: "Terminar práctica",
+  controlConnecting: "Conectando con tu coach…", controlMuted: "Micrófono silenciado.", controlListen: "Escucha al coach.", controlYourTurn: "Tu turno para hablar.",
+  controlError: "La práctica por voz no pudo continuar. Inténtalo de nuevo.", controlEnded: "La práctica por voz ha terminado.",
 };
 
 const fr: VoicePracticeCopy = {
@@ -157,6 +163,9 @@ const fr: VoicePracticeCopy = {
   actFaceNameMatch: "Visages et prénoms", actRememberLater: "Se souvenir plus tard", actListenClosely: "Écouter attentivement", actNumberTrails: "Parcours de nombres", actDualTaskWalk: "Marcher et réfléchir", actCategorySort: "Classer par catégories", actBreathGarden: "Jardin de respiration",
   actReverseDigits: "Chiffres à l’envers", actImmediateStoryRecall: "Rappel immédiat d’une histoire", actWordOrder: "Position des mots", actTargetCount: "Compter les cibles", actSpokenRiddles: "Devinettes parlées",
   actNumberSequence: "Suites de nombres", actRemainingItems: "Calcul des éléments restants", actOpposites: "Contraires", actCuriousMinds: "Esprits curieux",
+  controlRegion: "Pratique vocale", controlStart: "Commencer la pratique vocale", controlMute: "Couper le microphone", controlUnmute: "Réactiver le microphone", controlEnd: "Terminer la pratique",
+  controlConnecting: "Connexion à votre coach…", controlMuted: "Microphone coupé.", controlListen: "Écoutez le coach.", controlYourTurn: "À vous de parler.",
+  controlError: "La pratique vocale n’a pas pu continuer. Veuillez réessayer.", controlEnded: "La pratique vocale est terminée.",
 };
 
 const de: VoicePracticeCopy = {
@@ -208,6 +217,9 @@ const de: VoicePracticeCopy = {
   actFaceNameMatch: "Gesichter und Namen", actRememberLater: "Später erinnern", actListenClosely: "Genau zuhören", actNumberTrails: "Zahlenpfade", actDualTaskWalk: "Gehen und denken", actCategorySort: "Nach Kategorien sortieren", actBreathGarden: "Atemgarten",
   actReverseDigits: "Ziffern rückwärts", actImmediateStoryRecall: "Geschichte sofort wiedergeben", actWordOrder: "Wortposition", actTargetCount: "Ziele zählen", actSpokenRiddles: "Gesprochene Rätsel",
   actNumberSequence: "Zahlenfolgen", actRemainingItems: "Rechnen mit dem Rest", actOpposites: "Gegensätze", actCuriousMinds: "Neugierige Köpfe",
+  controlRegion: "Sprachübung", controlStart: "Sprachübung starten", controlMute: "Mikrofon stummschalten", controlUnmute: "Mikrofon einschalten", controlEnd: "Übung beenden",
+  controlConnecting: "Verbindung mit Ihrem Coach wird hergestellt…", controlMuted: "Mikrofon ist stummgeschaltet.", controlListen: "Hören Sie dem Coach zu.", controlYourTurn: "Jetzt sind Sie dran.",
+  controlError: "Die Sprachübung konnte nicht fortgesetzt werden. Bitte versuchen Sie es erneut.", controlEnded: "Die Sprachübung ist beendet.",
 };
 
 const pt: VoicePracticeCopy = {
@@ -259,6 +271,9 @@ const pt: VoicePracticeCopy = {
   actFaceNameMatch: "Rostos e nomes", actRememberLater: "Lembrar mais tarde", actListenClosely: "Ouvir com atenção", actNumberTrails: "Trilhos de números", actDualTaskWalk: "Andar e pensar", actCategorySort: "Classificar por categorias", actBreathGarden: "Jardim da respiração",
   actReverseDigits: "Dígitos ao contrário", actImmediateStoryRecall: "Recordar uma história de imediato", actWordOrder: "Posição das palavras", actTargetCount: "Contar alvos", actSpokenRiddles: "Adivinhas faladas",
   actNumberSequence: "Sequências de números", actRemainingItems: "Contas com o que sobra", actOpposites: "Opostos", actCuriousMinds: "Mentes curiosas",
+  controlRegion: "Prática por voz", controlStart: "Iniciar prática por voz", controlMute: "Silenciar microfone", controlUnmute: "Ativar microfone", controlEnd: "Terminar prática",
+  controlConnecting: "A ligar ao seu coach…", controlMuted: "Microfone silenciado.", controlListen: "Ouça o coach.", controlYourTurn: "É a sua vez de falar.",
+  controlError: "Não foi possível continuar a prática por voz. Tente novamente.", controlEnded: "A prática por voz terminou.",
 };
 
 /** Italian is not provided yet: its keys are tracked in knownMissingTranslations.json. */
