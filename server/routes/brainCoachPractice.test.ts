@@ -7,11 +7,12 @@ import { VoiceSessions } from "../lib/brainCoach/voiceSessions.js";
 import brainCoach from "./brainCoach.js";
 import { practiceProgram, practicePrograms } from "./brainCoachPractice.js";
 
-// The pool is never used: the profile lookup is mocked and the session start
-// is spied on. Mocking the module keeps this file importable with no
+const poolQuery = vi.hoisted(() => vi.fn());
+
+// Mocking the module keeps this file importable with no
 // DATABASE_URL, which is what lets CI run it at all — server/db.ts throws on
 // import when no connection string is configured.
-vi.mock("../db.js", () => ({ pool: {}, db: {} }));
+vi.mock("../db.js", () => ({ pool: { query: poolQuery }, db: {} }));
 vi.mock("../lib/profileAccess.js", () => ({ getActiveProfileContext: vi.fn() }));
 vi.mock("../lib/brainCoach/studioClient.js", async original => ({
   ...await original<typeof import("../lib/brainCoach/studioClient.js")>(), openStudioVoice: vi.fn(),
@@ -38,6 +39,7 @@ describe("Studio practice launch", () => {
     vi.mocked(getActiveProfileContext).mockResolvedValue(
       { profileId: member, role: "elder" } as Awaited<ReturnType<typeof getActiveProfileContext>>,
     );
+    poolQuery.mockResolvedValue({ rows: [{ program_key: program }] });
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
@@ -81,6 +83,7 @@ describe("Studio practice launch", () => {
     const start = vi.spyOn(VoiceSessions.prototype, "start")
       .mockResolvedValue({ session: {}, step: null } as Awaited<ReturnType<VoiceSessions["start"]>>);
     vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", `${de}, ${es}`);
+    poolQuery.mockResolvedValue({ rows: [{ program_key: de }] });
 
     const status = await request(app).get("/practice/status").expect(200);
     expect(status.body.practicePrograms).toEqual([de, es]);
@@ -106,6 +109,18 @@ describe("Studio practice launch", () => {
     expect(unspecified.body.program_key).toBe(de);
     await request(app).post("/voice-token").send({ program_key: "voice_practice_fr_v1" }).expect(403);
     await request(app).post("/voice-token").send({ program_key: 7 }).expect(403);
+  });
+
+  it("defaults voice launch to the member's active allowlisted programme", async () => {
+    vi.stubEnv("BRAIN_COACH_VOICE_PROGRAM_KEYS", `${program},${de},${es}`);
+    poolQuery.mockResolvedValue({ rows: [{ program_key: de }] });
+
+    const status = await request(app).get("/practice/status").expect(200);
+    expect(status.body.practicePrograms).toEqual([program, de, es]);
+    expect(status.body.practiceProgram).toBe(de);
+
+    const launch = await request(app).post("/voice-token").send({}).expect(200);
+    expect(launch.body).toEqual({ provider: "studio", program_key: de, profile_id: member });
   });
 
   it("uses the singular programme variable only when the plural one is undefined", () => {
