@@ -67,7 +67,12 @@ export function practiceProgram(profileId: string, env: NodeJS.ProcessEnv): stri
 /** A requested programme key is honoured only if the allowlist carries it. */
 function allowedProgram(res: Response, requested: unknown): string | null {
   const allowed = (res.locals.practicePrograms ?? []) as string[];
-  if (requested == null) return allowed[0] ?? null;
+  if (requested == null) {
+    const enrolled = res.locals.practiceProgram;
+    return typeof enrolled === "string" && allowed.includes(enrolled)
+      ? enrolled
+      : allowed[0] ?? null;
+  }
   return typeof requested === "string" && allowed.includes(requested) ? requested : null;
 }
 
@@ -85,9 +90,19 @@ export const requireVoicePractice: RequestHandler = async (req, res, next) => {
         !isBrainCoachSelfAccess({ actorUserId: accountId, targetUserId: member.profileId, activeProfileId: member.profileId, activeProfileRole: member.role })) {
       return res.sendStatus(403);
     }
+    const active = await pool.query<{ program_key: string }>(
+      `select program_key
+         from public.bc_member_programs
+        where profile_id = $1
+          and state = 'active'
+          and program_key = any($2::text[])
+        order by started_at desc, id desc
+        limit 1`,
+      [member.profileId, programs],
+    );
     res.locals.practiceProfile = member.profileId;
     res.locals.practicePrograms = programs;
-    res.locals.practiceProgram = programs[0];
+    res.locals.practiceProgram = active.rows[0]?.program_key ?? programs[0];
     next();
   } catch { return res.sendStatus(503); }
 };
