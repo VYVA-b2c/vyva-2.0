@@ -1,5 +1,6 @@
 ﻿import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
 import { setLanguage } from "@/i18n";
 import RememberLater, {
   buildLocalRememberLaterRounds,
@@ -433,6 +434,47 @@ describe("RememberLater component", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This round could not be loaded. Please try again.");
     expect(screen.queryByText("See a circle")).not.toBeInTheDocument();
+    expect(gameDataMock.from).not.toHaveBeenCalled();
+  });
+
+  it("leaves an unfinished engine round for the runner to abandon without submitting a step", async () => {
+    const onEngineTrace = vi.fn();
+    const onExit = vi.fn();
+
+    render(<RememberLater
+      userId="synthetic-engine-member"
+      engineStep={{
+        step_index: 0,
+        activity_key: "remember_later",
+        level: 1,
+        params: { round_type: "dual", filler_item_interval_ms: 5000 },
+        content: {
+          id: "controlled-remember-later",
+          payload: {
+            ongoing_task_rule: "shape_circle",
+            filler_stream: [
+              { type: "shape", value: "square" },
+              { type: "icon", value: "key", icon: "key" },
+              { type: "shape", value: "circle" },
+            ],
+            intentions: [
+              { type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 1 },
+              { type: "time", target_delay_seconds: 30, tolerance_seconds: 1 },
+            ],
+          },
+        },
+      }}
+      onEngineTrace={onEngineTrace}
+      onExit={onExit}
+      countdownStepMs={TEST_COUNTDOWN_STEP_MS}
+    />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start round" }));
+    expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Exit" }));
+
+    expect(onEngineTrace).not.toHaveBeenCalled();
+    await waitFor(() => expect(onExit).toHaveBeenCalledTimes(1));
     expect(gameDataMock.from).not.toHaveBeenCalled();
   });
 

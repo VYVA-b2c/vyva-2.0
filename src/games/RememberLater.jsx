@@ -1366,17 +1366,20 @@ export default function RememberLater({
     });
 
     if (engineStep) {
-      // The trace, never a verdict: filler indices tapped and when each
-      // intention press landed. The server reads these against the payload it
-      // served — it holds the redacted matches_rule and knows which intention
-      // is time-based and which is cued.
-      await onEngineTrace?.({
-        ...trace.rememberLater({
+      // Exiting an unfinished engine round belongs to the runner's abandon
+      // path. Submitting a trace here would record a completed step first and,
+      // for a one-slot program, complete the whole session before onExit can
+      // abandon it.
+      if (!abandoned) {
+        // The trace, never a verdict: filler indices tapped and when each
+        // intention press landed. The server reads these against the payload it
+        // served — it holds the redacted matches_rule and knows which intention
+        // is time-based and which is cued.
+        await onEngineTrace?.(trace.rememberLater({
           ongoingTaps: tapTraceRef.current,
           fires: fireTraceRef.current,
-        }),
-        abandoned,
-      });
+        }));
+      }
       setSessionResult(result);
       setSaving(false);
       if (!abandoned) setScreen("result");
