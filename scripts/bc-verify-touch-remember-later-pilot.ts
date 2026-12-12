@@ -119,7 +119,7 @@ try {
     score: 0,
   });
   assert.equal(Number(recorded.recorded_step.accuracy_pct), 100, "Server did not own Remember Later accuracy");
-  assert.equal(Number(recorded.recorded_step.score), 100, "Server did not own Remember Later score");
+  assert.equal("score" in recorded.recorded_step, false, "Public step response unexpectedly exposed internal score");
   assert.equal(recorded.next_step, null);
   const completed = await call(`/api/brain-coach/sessions/${started.session.id}/complete`, {});
   assert.ok(completed.session.completed_at);
