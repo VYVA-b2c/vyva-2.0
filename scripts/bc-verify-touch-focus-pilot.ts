@@ -11,7 +11,7 @@ import type { Pool } from "pg";
 const projectRef = "atrcywgzhbylcwxzgskt";
 const profileHash = "eee6b6e0031b687131f83fff325f0a4a";
 const programKey = "touch_focus_pilot_v1";
-const releaseStamp = "ai_assisted_controlled_release_2026-12-12";
+const releaseStamp = "ai_assisted_full_bank_review_2026-12-12";
 const expectedActivities = ["number_trails", "dual_task_walk", "listen_closely"] as const;
 const connection = process.env.DATABASE_URL;
 
