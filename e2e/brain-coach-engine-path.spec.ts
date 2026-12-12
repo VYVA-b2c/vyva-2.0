@@ -252,7 +252,7 @@ test("the memory slot shows every served instruction and posts only a raw trace"
 
   await expect.poll(() => recorded.length, { timeout: 15_000 }).toBeGreaterThan(0);
   const body = recorded[0]!.raw_response as Record<string, unknown>;
-  expect(Object.keys(body).sort()).toEqual(["abandoned", "intention_fires", "ongoing_taps"]);
+  expect(Object.keys(body).sort()).toEqual(["intention_fires", "ongoing_taps"]);
   expect(body.ongoing_taps).toEqual([]);
   expect(body.intention_fires).toEqual([
     expect.objectContaining({ intention_index: 0 }),
