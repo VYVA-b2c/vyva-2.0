@@ -43,4 +43,18 @@ export const brainCoachPrograms: readonly ProgramDefinition[] = [
     signatureActivityKey: "memory_match",
     needsScreen: true,
   },
+  {
+    key: "touch_focus_pilot_v1",
+    name: "Touch Focus Pilot v1",
+    slots: [
+      { kind: "activity", activityKey: "number_trails" },
+      { kind: "activity", activityKey: "dual_task_walk" },
+      { kind: "activity", activityKey: "listen_closely" },
+    ],
+    sessionsWeek: 3,
+    sessionTarget: 12,
+    minutes: 7,
+    signatureActivityKey: "number_trails",
+    needsScreen: true,
+  },
 ] as const;

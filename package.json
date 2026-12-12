@@ -7,6 +7,7 @@
     "check:content-exposure": "node scripts/check-content-exposure.mjs",
     "check:bc-drift": "node scripts/check-bc-content-drift.mjs",
     "stage:bc-touch-memory": "tsx scripts/bc-stage-touch-memory-content.ts",
+    "verify:bc-touch-focus": "tsx scripts/bc-verify-touch-focus-pilot.ts",
     "check:voice-session": "node scripts/verify-voice-session.mjs",
     "export:story-review": "node scripts/export-voice-story-review.mjs",
     "postinstall": "prisma generate --schema prisma/schema.prisma",
