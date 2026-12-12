@@ -4,7 +4,7 @@ import { useAppLanguage } from "@/i18n";
 import { useVyvaVoice } from "@/hooks/useVyvaVoice";
 import { apiFetch } from "@/lib/queryClient";
 
-function PracticeControls({ profileId }: { profileId: string }) {
+function PracticeControls({ profileId, language }: { profileId: string; language: string }) {
   const voice = useVyvaVoice();
   const { stopPracticeForProfile } = voice;
   useEffect(() => () => stopPracticeForProfile(profileId), [profileId, stopPracticeForProfile]);
@@ -20,7 +20,7 @@ function PracticeControls({ profileId }: { profileId: string }) {
     status = voice.lastError ? "Voice practice could not continue. Please try again." : "Voice practice ended.";
   }
 
-  return <section aria-label="Voice practice" lang="en-GB" className="mt-4">
+  return <section aria-label="Voice practice" lang={language} className="mt-4">
     {practising ? <>
       <button type="button" className="vyva-tap px-3" disabled={voice.status !== "connected"} aria-pressed={voice.practiceManuallyMuted}
         onClick={() => voice.setMicrophoneMuted(!voice.practiceManuallyMuted)}>
@@ -39,13 +39,16 @@ export function StudioVoicePractice() {
   const { language, profileId } = useAppLanguage();
   const status = useQuery<{ enabled: boolean; profileId?: string }>({
     queryKey: ["/api/brain-coach/practice/status", profileId],
-    enabled: language === "en",
+    // The server allowlist and active enrollment are the release gate. Do not
+    // duplicate that policy with an English-only client gate: it hid valid
+    // de/es/fr/pt programmes even after their content and slots were released.
+    enabled: Boolean(profileId),
     retry: false,
     queryFn: async () => {
       const response = await apiFetch("/api/brain-coach/practice/status");
       return response.ok ? response.json() : { enabled: false };
     },
   });
-  return language === "en" && status.data?.enabled && status.data.profileId
-    ? <PracticeControls key={status.data.profileId} profileId={status.data.profileId} /> : null;
+  return status.data?.enabled && status.data.profileId
+    ? <PracticeControls key={status.data.profileId} profileId={status.data.profileId} language={language} /> : null;
 }
