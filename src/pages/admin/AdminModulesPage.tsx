@@ -80,6 +80,12 @@ const modules: AdminModule[] = [
         icon: Bot,
         newTab: true,
       },
+      {
+        label: "API documentation",
+        path: "https://console.vyva.life/app/admin#api-documentation",
+        icon: BookOpen,
+        newTab: true,
+      },
     ],
   },
   {
