@@ -11,6 +11,7 @@ on:
           - scripts/bc-smoke-session.ts
           - scripts/bc-smoke-scoring.ts
           - scripts/bc-verify-touch-memory-pilot.ts
+          - scripts/bc-verify-touch-focus-pilot.ts
 
 permissions:
   contents: read
