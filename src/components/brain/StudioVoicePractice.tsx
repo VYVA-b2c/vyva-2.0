@@ -46,13 +46,12 @@ function PracticeControls({ profileId, language }: { profileId: string; language
 }
 
 export function StudioVoicePractice() {
-  const { language, profileId } = useAppLanguage();
+  const { language } = useAppLanguage();
   const status = useQuery<{ enabled: boolean; profileId?: string }>({
-    queryKey: ["/api/brain-coach/practice/status", profileId],
+    queryKey: ["/api/brain-coach/practice/status"],
     // The server allowlist and active enrollment are the release gate. Do not
     // duplicate that policy with an English-only client gate: it hid valid
     // de/es/fr/pt programmes even after their content and slots were released.
-    enabled: Boolean(profileId),
     retry: false,
     queryFn: async () => {
       const response = await apiFetch("/api/brain-coach/practice/status");

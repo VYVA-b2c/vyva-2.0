@@ -73,6 +73,20 @@ describe("StudioVoicePractice", () => {
     expect(mocks.apiFetch).toHaveBeenCalledWith("/api/brain-coach/practice/status");
   });
 
+  it("uses the authenticated server profile when the language snapshot has no profile id", async () => {
+    mocks.language = "de";
+    mocks.profileId = null;
+    mocks.apiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ enabled: true, profileId: "profile-1" }),
+    });
+
+    renderPractice();
+
+    expect(await screen.findByRole("button", { name: "Sprachübung starten" })).toBeEnabled();
+    expect(mocks.apiFetch).toHaveBeenCalledWith("/api/brain-coach/practice/status");
+  });
+
   it("keeps the control hidden when the server release gate is closed", async () => {
     mocks.language = "de";
     mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ enabled: false }) });
