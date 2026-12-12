@@ -12,6 +12,7 @@ on:
           - scripts/bc-smoke-scoring.ts
           - scripts/bc-verify-touch-memory-pilot.ts
           - scripts/bc-verify-touch-focus-pilot.ts
+          - scripts/bc-verify-touch-thinking-pilot.ts
 
 permissions:
   contents: read

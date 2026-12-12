@@ -1,4 +1,5 @@
 import type { ContentAsset, JsonObject } from "../types.js";
+import { scoreCategorySort } from "./categorySort.js";
 import { scoreDualTaskWalk } from "./dualTaskWalk.js";
 import { scoreFaceNameMatch } from "./faceNameMatch.js";
 import { scoreListenClosely } from "./listenClosely.js";
@@ -18,8 +19,8 @@ export type { ActivityScorer, ScoreInput, ScoreResult } from "./types.js";
  * `area:focus` slot, and focus holds three activities — the slot filler picks
  * whichever is least recently played, so scoring only `number_trails` left
  * every session with a null-accuracy step whenever it chose one of the others.
- * `category_sort` is the one scored activity still without a scorer; it
- * belongs to no runnable program.
+ * Category Sort is also server-scored before its controlled Thinking pilot is
+ * runnable; its client sends card choices, never verdicts or summary scores.
  */
 export const ACTIVITY_SCORERS: Readonly<Record<string, ActivityScorer>> = {
   face_name_match: scoreFaceNameMatch,
@@ -30,6 +31,7 @@ export const ACTIVITY_SCORERS: Readonly<Record<string, ActivityScorer>> = {
   memory_match: scoreMemoryMatch,
   word_recall: scoreWordRecall,
   sequence_memory: scoreSequenceMemory,
+  category_sort: scoreCategorySort,
 };
 
 /**

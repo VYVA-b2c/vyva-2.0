@@ -351,10 +351,13 @@ function CategoryMarker({ category, rule, compact = false }) {
 export default function CategorySort({
   userId,
   onExit,
+  engineStep = null,
+  onEngineTrace = null,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
 }) {
+  const engineMode = Boolean(engineStep);
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
   const text = useMemo(() => ({
@@ -499,6 +502,7 @@ export default function CategorySort({
 
   const loadUserState = useCallback(async () => {
     const fallback = getDefaultUserState(userId);
+    if (engineMode) return { ...fallback, current_tier: Number(engineStep?.level ?? 1) };
     if (!userId) return readLocalUserState(userId) ?? fallback;
 
     const existing = await gameData
@@ -518,9 +522,34 @@ export default function CategorySort({
 
     if (created.error) throw created.error;
     return created.data ?? fallback;
-  }, [userId]);
+  }, [engineMode, engineStep?.level, userId]);
 
   const loadSequence = useCallback(async (state) => {
+    if (engineMode) {
+      const payload = engineStep?.content?.payload;
+      const cardIds = asArray(payload?.card_ids);
+      const rules = asArray(payload?.rules);
+      if (!engineStep?.content || !cardIds.length || !rules.length) {
+        throw new Error("The engine did not serve a complete Category Sort exercise.");
+      }
+      const assetById = new Map((engineStep.assets ?? []).map((asset) => [asset.id, asset]));
+      const engineCards = cardIds.map((id) => {
+        const asset = assetById.get(id);
+        return asset ? { id: asset.id, ...asset.attributes, ...asset.labels } : null;
+      }).filter(Boolean);
+      if (engineCards.length !== cardIds.length) throw new Error("A served Category Sort card asset is missing.");
+      return {
+        sequence: normalizeSequence({
+          id: engineStep.content.id,
+          difficulty_tier: engineStep.level,
+          card_ids: cardIds,
+          card_count: cardIds.length,
+          language: engineStep.content.language,
+          rules,
+        }),
+        cards: engineCards,
+      };
+    }
     if (!userId) {
       return { sequence: getFallbackSequence(state?.current_tier), cards: FALLBACK_CARDS };
     }
@@ -611,7 +640,7 @@ export default function CategorySort({
     if (orderedCards.length !== cardIds.length) throw new Error("A Category Sort sequence is missing card data.");
 
     return { sequence: normalized, cards: orderedCards };
-  }, [gameLanguage, userId]);
+  }, [engineMode, engineStep, gameLanguage, userId]);
 
   const loadGame = useCallback(async (overrideState) => {
     resetRoundState();
@@ -628,6 +657,11 @@ export default function CategorySort({
       setCards(loaded.cards);
       setScreen("intro");
     } catch (error) {
+      if (engineMode) {
+        console.error("Category Sort could not render the exercise served by the engine.", error);
+        setScreen("unavailable");
+        return;
+      }
       console.warn("Category Sort is using the practice deck because levels could not load.", error);
       const fallbackState = attemptedState ?? getDefaultUserState(userId);
       setUserState(fallbackState);
@@ -636,7 +670,7 @@ export default function CategorySort({
       setLoadNote(text.practiceNote);
       setScreen("intro");
     }
-  }, [loadSequence, loadUserState, resetRoundState, text.practiceNote, userId]);
+  }, [engineMode, loadSequence, loadUserState, resetRoundState, text.practiceNote, userId]);
 
   useEffect(() => {
     void loadGame();
@@ -646,6 +680,7 @@ export default function CategorySort({
   }, [clearTimers, loadGame]);
 
   const saveSession = useCallback(async (result) => {
+    if (engineMode) return;
     if (!userId || sessionSavedRef.current) return;
     sessionSavedRef.current = true;
 
@@ -700,7 +735,7 @@ export default function CategorySort({
         avgResponseMs: result.avg_response_ms,
       },
     });
-  }, [gameLanguage, userId]);
+  }, [engineMode, gameLanguage, userId]);
 
   const updateUserState = useCallback(async (result) => {
     if (result.abandoned) return userState;
@@ -826,6 +861,16 @@ export default function CategorySort({
     clearTimers();
     const result = computeScore(sessionLogRef.current, abandoned);
 
+    if (engineMode) {
+      if (abandoned) return;
+      sessionSavedRef.current = true;
+      setSessionResult(result);
+      await onEngineTrace?.({
+        choices: result.log.map((entry) => ({ card_id: entry.card_id, chosen_category: entry.tapped })),
+      });
+      return;
+    }
+
     if (abandoned) {
       await saveSession(result);
       return;
@@ -843,14 +888,15 @@ export default function CategorySort({
     });
     setScreen("result");
     setIsResolving(false);
-  }, [assessmentPractice, clearTimers, computeScore, onAssessmentPracticeComplete, saveSession, updateUserState]);
+  }, [assessmentPractice, clearTimers, computeScore, engineMode, onAssessmentPracticeComplete, onEngineTrace, saveSession, updateUserState]);
 
   const saveAbandonedIfNeeded = useCallback(async () => {
+    if (engineMode) return;
     if (sessionSavedRef.current) return;
     const shouldSave = latestRef.current.screen === "playing";
     if (!shouldSave) return;
     await finishRound(true);
-  }, [finishRound]);
+  }, [engineMode, finishRound]);
 
   useEffect(() => {
     return () => {
@@ -1054,6 +1100,23 @@ export default function CategorySort({
     );
   }
 
+  if (screen === "unavailable") {
+    return (
+      <BrainCoachActivityShell
+        title={text.title}
+        backLabel={text.back}
+        onBack={handleExit}
+        testId="category-sort-flow-shell"
+        presentationId="brain_coach.activity_session.improve_thinking.category_sort.loading.touch"
+        sceneId="brain_coach.activity_session.improve_thinking.category_sort"
+      >
+        <p className="mx-auto max-w-[34ch] p-8 text-center text-[20px] font-bold" data-testid="category-sort-unavailable">
+          This activity could not be prepared. Please try again.
+        </p>
+      </BrainCoachActivityShell>
+    );
+  }
+
   if (screen === "intro") {
     return (
       <BrainCoachActivityShell
@@ -1109,6 +1172,7 @@ export default function CategorySort({
             <button
               type="button"
               onClick={startRound}
+              data-testid="button-category-sort-start"
               className="min-h-[62px] rounded-full px-5 text-[22px] font-bold text-white shadow-vyva-card sm:min-h-[72px] sm:px-6 sm:text-[26px]"
               style={{ background: BRAND.purple }}
             >
@@ -1254,7 +1318,7 @@ export default function CategorySort({
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
-              <div className="flex h-[clamp(116px,22dvh,178px)] min-h-0 w-full max-w-[400px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+              <div data-testid={`category-sort-card-${currentCard?.id ?? "missing"}`} className="flex h-[clamp(116px,22dvh,178px)] min-h-0 w-full max-w-[400px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
                 <CardFace card={currentCard} language={gameLanguage} showLabel={showSemanticLabel} compact />
               </div>
 
@@ -1394,6 +1458,7 @@ function CategoryButton({ category, rule, onClick, disabled, compact = false }) 
       type="button"
       onClick={() => onClick(category.value)}
       disabled={disabled}
+      data-testid={`option-category-sort-${category.value}`}
       className={`flex w-full items-center rounded-[20px] border bg-white text-left font-black leading-[1.08] shadow-vyva-card transition-transform active:scale-[0.99] disabled:opacity-70 ${compact ? "gap-3 px-3 py-2 text-[20px] sm:px-4 sm:text-[22px]" : "min-h-[72px] gap-4 px-5 py-3 text-[24px]"}`}
       style={{
         borderColor: BRAND.border,
