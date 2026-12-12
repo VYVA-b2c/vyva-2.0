@@ -68,6 +68,21 @@ begin
   if profile_count <> 1 then
     raise exception '0153: expected exactly one approved synthetic profile; found %',profile_count;
   end if;
+  if (select count(*) from public.bc_member_programs
+       where profile_id=pilot_profile_id and program_key='touch_memory_pilot_v1'
+         and state='active') <> 1 then
+    raise exception '0153: expected one active Touch Memory pilot enrollment to hand off';
+  end if;
+  if exists (
+    select 1
+      from public.bc_sessions s
+      join public.bc_member_programs mp on mp.id=s.member_program_id
+     where mp.profile_id=pilot_profile_id
+       and mp.program_key='touch_memory_pilot_v1'
+       and s.completed_at is null and not s.abandoned
+  ) then
+    raise exception '0153: Touch Memory pilot has an open session and cannot be handed off';
+  end if;
 end $$;
 
 insert into bc_touch_focus_selected(id)
@@ -195,6 +210,13 @@ values (
   3,12,7,2,'number_trails',true,true
 );
 
+update public.bc_member_programs
+   set state='closed',ended_at=now()
+ where profile_id=(select id from public.profiles
+                    where md5(id)='eee6b6e0031b687131f83fff325f0a4a')
+   and program_key='touch_memory_pilot_v1'
+   and state='active';
+
 insert into public.bc_member_programs
   (profile_id,program_key,state,sessions_completed,assigned_by)
 select id,'touch_focus_pilot_v1','active',0,'system_touch_focus_pilot_2026-12-12'
@@ -230,10 +252,17 @@ begin
           where program_key='touch_focus_pilot_v1' and state='active') <> 1 then
     raise exception '0153: pilot enrollment is not restricted to the approved synthetic profile';
   end if;
+  if (select count(*) from public.bc_member_programs
+       where program_key='touch_memory_pilot_v1' and state='closed'
+         and ended_at is not null
+         and md5(profile_id)='eee6b6e0031b687131f83fff325f0a4a') <> 1 then
+    raise exception '0153: Touch Memory pilot handoff was not completed';
+  end if;
 end $$;
 
 commit;
 
 -- Rollback (manual, Development only): close the touch_focus_pilot_v1
--- enrollment and program; reactivate the 2,800 import-2026-11-29 rows only if
--- the previous broad legacy release is intentionally being restored.
+-- enrollment and program; reopen the approved synthetic member's most recent
+-- touch_memory_pilot_v1 enrollment; reactivate the 2,800 import-2026-11-29
+-- rows only if the previous broad legacy release is intentionally restored.

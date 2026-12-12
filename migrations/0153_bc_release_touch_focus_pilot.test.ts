@@ -42,6 +42,13 @@ describe("0153 — controlled Touch-focus pilot release", () => {
     expect(statements).toContain("pilot enrollment is not restricted to the approved synthetic profile");
   });
 
+  it("hands the one-active-program synthetic member over from Touch Memory", () => {
+    expect(statements).toContain("expected one active Touch Memory pilot enrollment to hand off");
+    expect(statements).toContain("Touch Memory pilot has an open session and cannot be handed off");
+    expect(statements).toMatch(/set state='closed',ended_at=now\(\)[\s\S]*program_key='touch_memory_pilot_v1'/i);
+    expect(statements).toContain("Touch Memory pilot handoff was not completed");
+  });
+
   it("keeps the runtime definition identical to the database program", () => {
     expect(brainCoachPrograms.find((program) => program.key === "touch_focus_pilot_v1")).toEqual({
       key: "touch_focus_pilot_v1",
