@@ -41,6 +41,9 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // Fake-pool coverage for the voice session release and scoring
           // contract. It never opens a database connection.
           "server/lib/brainCoach/voiceSessions.test.ts",
+          // Fake-pool coverage for the shared Touch persistence contract,
+          // including server-owned step duration. It opens no connection.
+          "server/lib/brainCoach/storage/postgresStorage.test.ts",
           // The practice programme allowlist: which Studio voice programmes a
           // pilot member may launch, and that an unlisted one is refused. Route
           // tests, but supertest-only with the profile lookup and the session

@@ -137,6 +137,8 @@ type Fixture = {
   /** Runs before mount, for state the activity reads at construction. */
   before?: () => void;
   phases: Phase[];
+  /** Exact raw trace for activities whose new wiring is under review. */
+  expectedTrace?: unknown;
 };
 
 /** Test ids present for a prefix, in document order. */
@@ -159,7 +161,13 @@ async function studySecondsOnScreen(): Promise<number> {
 }
 
 vi.mock("./listenCloselyAudio", () => ({
-  createListenCloselyAudioContext: () => new AudioContext(),
+  canUseListenCloselyAudio: () => true,
+  createListenCloselyAudioContext: () => ({
+    currentTime: 0,
+    state: "running",
+    resume: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+  }),
   scheduleListenCloselySoundscape: (ctx:{currentTime:number}, p:{target_sound_character:string}) => {
     expect(["ring","drip"]).toContain(p.target_sound_character);
     setTimeout(()=>{ctx.currentTime=19;},100);
@@ -168,33 +176,6 @@ vi.mock("./listenCloselyAudio", () => ({
 }));
 
 const FIXTURES: Record<string, Fixture> = {
-  dual_task_walk: {
-    step: {step_index: 0, activity_key:"dual_task_walk", params:{round_duration_ms:3000},
-      content:{payload:{start_number:177,answer_count:1,symbol_stream:["A","A"]}}},
-    phases: [{name:"served subtraction",enter:async()=>{
-      fireEvent.click(await screen.findByText("Start"));
-      fireEvent.change(screen.getByRole("spinbutton"),{target:{value:"170"}});
-    }, shows:["177","A"]}, {name:"finish",enter:async()=>{
-      await act(async()=>{ await vi.advanceTimersByTimeAsync(1700); });
-      expect(screen.getByTestId("focus-position")).toHaveTextContent("2 / 2");
-      fireEvent.click(screen.getByText("Repeat"));
-      await act(async()=>{ await vi.advanceTimersByTimeAsync(1500); });
-    }}],
-  },
-  listen_closely: {
-    before:()=>{ vi.stubGlobal("AudioContext",class {
-      currentTime=0;
-      async resume() {}
-      async close() {}
-    }); },
-    step: {step_index:0,activity_key:"listen_closely",params:{duration_seconds:{max:18}},
-      content:{payload:{mode:"find_it",target_sound_character:"ring",target_event_times:[1000]}}},
-    phases:[{name:"served target",shows:["Preview ring"]},{name:"listen",enter:async()=>{
-      fireEvent.click(screen.getByText("Start"));
-      fireEvent.click(await screen.findByText("Heard it"));
-      await act(async()=>{await vi.advanceTimersByTimeAsync(200);});
-    }}],
-  },
   face_name_match: {
     step: {
       step_index: 0,
@@ -513,6 +494,109 @@ const FIXTURES: Record<string, Fixture> = {
       },
     ],
   },
+  dual_task_walk: {
+    step: {
+      step_index: 0,
+      activity_key: "dual_task_walk",
+      area: "focus",
+      level: 1,
+      params: { round_duration_ms: 600, symbol_count: { min: 2, max: 2 } },
+      completed: false,
+      content: {
+        id: "fixture-dual-task",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          start_number: 113,
+          expected_answers: [106],
+          symbol_stream: ["§", "¤"],
+          match_indices: [1],
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "served round",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-dual-task-start")); },
+        absent: ["★", "●", "▲", "■", "♦"],
+        check: async () => {
+          expect(await screen.findByTestId("dual-task-current-symbol")).toHaveTextContent("§");
+          expect(screen.getByTestId("dual-task-math-controls")).toHaveTextContent("113");
+        },
+      },
+      {
+        name: "raw answers submitted",
+        enter: async () => {
+          const decrease = screen.getByRole("button", { name: "brainGames.dualTask.decreaseNumber" });
+          for (let index = 0; index < 7; index += 1) fireEvent.click(decrease);
+          fireEvent.click(screen.getByTestId("button-dual-task-confirm"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+          fireEvent.click(screen.getByTestId("button-dual-task-tap"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+        },
+      },
+    ],
+    expectedTrace: { serial_answers: [106], match_taps: [1] },
+  },
+  listen_closely: {
+    step: {
+      step_index: 0,
+      activity_key: "listen_closely",
+      area: "focus",
+      level: 1,
+      params: { duration_seconds: { min: 8, max: 8 }, response_window_ms: 1500 },
+      completed: false,
+      content: {
+        id: "fixture-listen-closely",
+        content_version: "v1",
+        language: null,
+        payload: {
+          mode: "count_compare",
+          ambient_layer: { type: "soft_room", intensity: "low" },
+          distractor_events: [],
+          target_sound_character: "ring",
+          target_event_times: [1000, 3000],
+          second_target_sound_character: "chime",
+          second_target_event_times: [2000],
+        },
+      },
+      assets: [],
+    },
+    before: () => { window.localStorage.setItem("listenClosely:tutorialSeen:v1:synthetic-contract-test", "true"); },
+    phases: [
+      {
+        name: "served soundscape",
+        shows: ["ring", "chime"],
+        absent: ["drip", "whoosh"],
+      },
+      {
+        name: "listening",
+        enter: async () => {
+          const start = await screen.findByTestId("button-listen-closely-start");
+          await act(async () => {
+            fireEvent.click(start);
+            await Promise.resolve();
+          });
+        },
+        shows: ["ring / chime"],
+      },
+      {
+        name: "raw counts submitted",
+        enter: async () => {
+          // Audio-enabled sessions add a 650ms lead-in before the eight-second
+          // round, plus a short completion cushion.
+          await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+          await act(async () => {
+            fireEvent.change(await screen.findByTestId("listen-count-ring"), { target: { value: "2" } });
+            fireEvent.change(await screen.findByTestId("listen-count-chime"), { target: { value: "1" } });
+          });
+          await act(async () => { fireEvent.click(screen.getByTestId("button-listen-counts-submit")); });
+        },
+      },
+    ],
+    expectedTrace: { counts: { ring: 2, chime: 1 } },
+  },
 };
 
 beforeEach(() => {
@@ -633,13 +717,14 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
 
     await waitFor(() => expect(traces.length, `${activity} posted no trace, so the contract is unverified`).toBeGreaterThan(0));
 
-    if (activity === "dual_task_walk") expect(traces).toEqual([{serial_answers:[170],match_taps:[1]}]);
-    if (activity === "listen_closely") expect(traces).toEqual([{taps_ms:[0]}]);
     for (const trace of traces) {
       expect(
         verdictKeys(trace),
         `${activity} put a verdict in its trace. The server scores from the content it served and throws this away; sending it means the component still thinks it marks the work.`,
       ).toEqual([]);
+    }
+    if (fixture.expectedTrace !== undefined) {
+      expect(traces).toEqual([fixture.expectedTrace]);
     }
   });
 });
@@ -649,15 +734,15 @@ it("returns the reported count for each served sound without marking the answer"
   const post = vi.fn();
   render(<Suspense fallback={null}>{WIRED.listen_closely({
     userId:"synthetic-contract-test",onExit:vi.fn(),onEngineTrace:post,
-    engineStep:{step_index:2,activity_key:"listen_closely",params:{duration_seconds:{max:18}},
+    engineStep:{step_index:2,activity_key:"listen_closely",params:{duration_seconds:{min:8,max:8}},
       content:{payload:{mode:"count_compare",target_sound_character:"drip",target_event_times:[500],
         second_target_sound_character:"chime",second_target_event_times:[900]}}} as never,
   })}</Suspense>);
   fireEvent.click(await screen.findByText("Start"));
-  await act(async()=>{ await vi.advanceTimersByTimeAsync(250); });
-  fireEvent.change(await screen.findByLabelText("drip"),{target:{value:"5"}});
-  fireEvent.change(screen.getByLabelText("chime"),{target:{value:"2"}});
-  fireEvent.click(screen.getByText("Submit"));
+  await act(async()=>{ await vi.advanceTimersByTimeAsync(9000); });
+  fireEvent.change(await screen.findByTestId("listen-count-drip"), { target: { value: "5" } });
+  fireEvent.change(screen.getByTestId("listen-count-chime"), { target: { value: "2" } });
+  fireEvent.click(screen.getByTestId("button-listen-counts-submit"));
   expect(post).toHaveBeenCalledTimes(1);
   expect(post).toHaveBeenCalledWith({counts:{drip:5,chime:2}});
 });

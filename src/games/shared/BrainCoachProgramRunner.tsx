@@ -3,12 +3,13 @@ import { useLanguage } from "@/i18n";
 import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
-const FocusStep = lazy(() => import("./FocusStep"));
 const NumberTrails = lazy(() => import("../NumberTrails"));
 const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
 const CategorySort = lazy(() => import("../CategorySort"));
 const RememberLater = lazy(() => import("../RememberLater"));
+const DualTaskWalk = lazy(() => import("../DualTaskWalk"));
+const ListenClosely = lazy(() => import("../ListenClosely"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -38,8 +39,6 @@ type ActivityProps = {
  * wiring a new activity here fails until its engine contract is covered.
  */
 export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
-  dual_task_walk: (props) => <FocusStep key={props.engineStep.step_index} {...props} />,
-  listen_closely: (props) => <FocusStep key={props.engineStep.step_index} {...props} />,
   number_trails: (props) => <NumberTrails {...props} />,
   face_name_match: (props) => <FaceNameMatch {...props} />,
   memory_match: (props) => <EngineMemoryGame {...props} />,
@@ -47,6 +46,8 @@ export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   sequence_memory: (props) => <EngineMemoryGame {...props} />,
   category_sort: (props) => <CategorySort {...props} />,
   remember_later: (props) => <RememberLater {...props} />,
+  dual_task_walk: (props) => <DualTaskWalk {...props} />,
+  listen_closely: (props) => <ListenClosely {...props} />,
 };
 
 export default function BrainCoachProgramRunner({

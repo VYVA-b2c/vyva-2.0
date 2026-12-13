@@ -125,7 +125,7 @@ const unwiredStep = {
   completed: false, params: {},
   content: {
     id: "44444444-4444-4444-8444-444444444444", content_version: "import-2026-11-29",
-    language: null, payload: { target_sound_character: "drip", target_event_times: [1000] },
+    language: null, payload: {},
   },
   assets: [],
 };
