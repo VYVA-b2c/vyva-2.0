@@ -98,7 +98,9 @@ export default function FocusStep({engineStep, onEngineTrace, onExit}: Props) {
       }}>{t("brainCoach.focus.preview","Preview")} {sound}</button>)}
       <button className="rounded bg-purple-800 p-4 text-white" onClick={begin}>{t("brainCoach.focus.begin","Start")}</button>
     </> : phase==="play" ? <>
-      {dual && <><strong>{String(p.start_number)}</strong><div className="sticky top-0 bg-white text-4xl" data-testid="focus-symbol">{String(symbols[index])}</div></>}
+      {dual && <><strong>{String(p.start_number)}</strong><div className="sticky top-0 bg-white text-4xl" data-testid="focus-symbol"><span key={index} className="inline-block" style={{animation:"focusFlash 160ms ease-out"}}>{String(symbols[index])}</span>
+        <small className="ml-4 text-base" data-testid="focus-position">{index+1} / {symbols.length}</small>
+        <style>{"@keyframes focusFlash{from{opacity:0}to{opacity:1}}"}</style></div></>}
       {!count && <button className="sticky top-12 rounded bg-purple-800 p-4 text-white" onClick={()=>{
         taps.current.push(dual ? index : Math.round(((audio.current?.currentTime ?? origin.current)-origin.current)*1000));
       }}>{dual ? t("brainCoach.focus.repeat","Repeat") : t("brainCoach.focus.heard","Heard it")}</button>}
