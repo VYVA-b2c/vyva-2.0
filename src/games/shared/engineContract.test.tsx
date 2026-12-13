@@ -176,6 +176,7 @@ const FIXTURES: Record<string, Fixture> = {
       fireEvent.change(screen.getByRole("spinbutton"),{target:{value:"170"}});
     }, shows:["177","A"]}, {name:"finish",enter:async()=>{
       await act(async()=>{ await vi.advanceTimersByTimeAsync(1700); });
+      expect(screen.getByTestId("focus-position")).toHaveTextContent("2 / 2");
       fireEvent.click(screen.getByText("Repeat"));
       await act(async()=>{ await vi.advanceTimersByTimeAsync(1500); });
     }}],
