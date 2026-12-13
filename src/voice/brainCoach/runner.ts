@@ -17,27 +17,67 @@ function lines(step: BrainCoachVoiceStep): VoiceLines {
   return step.content.payload.voice_lines ?? {};
 }
 
-const digitNames = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const digitWords: Record<string, string> = {
+  zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9",
+  cero: "0", uno: "1", un: "1", una: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9",
+  zéro: "0", une: "1", deux: "2", trois: "3", quatre: "4", cinq: "5", sept: "7", huit: "8", neuf: "9",
+  null: "0", eins: "1", ein: "1", eine: "1", zwei: "2", drei: "3", vier: "4", fünf: "5", funf: "5", sechs: "6", sieben: "7", acht: "8", neun: "9",
+  um: "1", uma: "1", dois: "2", duas: "2", três: "3", quatro: "4", sete: "7", oito: "8", nove: "9",
+};
+
+const countWords: Record<string, number> = {
+  ...Object.fromEntries(Object.entries(digitWords).map(([word, digit]) => [word, Number(digit)])),
+  ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19, twenty:20,
+  diez:10, once:11, doce:12, trece:13, catorce:14, quince:15, dieciséis:16, dieciseis:16, diecisiete:17, dieciocho:18, diecinueve:19, veinte:20,
+  dix:10, onze:11, douze:12, treize:13, quatorze:14, quinze:15, seize:16, "dix-sept":17, "dix-huit":18, "dix-neuf":19, vingt:20,
+  zehn:10, elf:11, zwölf:12, zwolf:12, dreizehn:13, vierzehn:14, fünfzehn:15, funfzehn:15, sechzehn:16, siebzehn:17, achtzehn:18, neunzehn:19, zwanzig:20,
+  dez:10, doze:12, treze:13, catorze:14, dezasseis:16, dezessete:17, dezoito:18, dezanove:19, vinte:20,
+};
+
+const sequenceJoiners = new Set(["and", "y", "et", "und", "e"]);
+const countFillers = new Set([
+  "i", "counted", "heard", "think", "the", "answer", "is", "there", "were", "was",
+  "conté", "conte", "creo", "que", "la", "respuesta", "es", "había", "habia",
+  "j'ai", "compté", "compte", "je", "pense", "la", "réponse", "reponse", "est", "il", "y", "avait",
+  "ich", "habe", "gezählt", "gezahlt", "denke", "die", "antwort", "ist", "es", "waren",
+  "contei", "acho", "que", "a", "resposta", "é", "e", "havia",
+]);
+
+function transcriptTokens(value: string): string[] {
+  return value.toLocaleLowerCase()
+    .replace(/[.!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/[\s,–—]+/)
+    .filter(Boolean);
+}
 
 export function rawAnswerFromTranscript(kind: Exclude<BrainCoachAnswerKind, "questions">, transcript: string): string | number | null {
   const value = transcript.trim();
   if (!value) return null;
   if (kind === "digits" || kind === "count") {
-    const normal = value.toLowerCase().replace(/[.!?]+$/, "").trim();
-    const tokens = kind === "count" ? [normal] : normal.split(/[\s,–—-]+/).filter(Boolean);
+    // ASR commonly renders a digit sequence as `3-5-2`, while count words
+    // such as French `dix-sept` must remain a single token.
+    const tokens = transcriptTokens(kind === "digits" ? value.replace(/-/g, " ") : value);
     if (!tokens.length) return null;
+    if (kind === "count") {
+      const meaningful = tokens.filter(token => !countFillers.has(token));
+      if (meaningful.length !== 1) return null;
+      const token = meaningful[0]!;
+      if (/^\d+$/.test(token)) {
+        const count = Number(token);
+        return Number.isSafeInteger(count) && count <= 1_000_000 ? count : null;
+      }
+      return countWords[token] ?? null;
+    }
     let digits = "";
     for (const token of tokens) {
+      if (sequenceJoiners.has(token)) continue;
       if (/^\d+$/.test(token)) digits += token;
-      else {
-        const digit = digitNames.indexOf(token);
-        if (digit < 0) return null;
-        digits += String(digit);
-      }
+      else if (digitWords[token] !== undefined) digits += digitWords[token];
+      else return null;
     }
-    if (kind === "digits") return digits.length <= 40 ? digits : null;
-    const count = Number(digits);
-    return Number.isSafeInteger(count) && count <= 1_000_000 ? count : null;
+    return digits.length > 0 && digits.length <= 40 ? digits : null;
   }
   // eslint-disable-next-line no-control-regex -- deliberately rejects control characters in member speech
   if (value.length > 80 || value.split(/\s+/).length > 12 || /[\r\n\u0000-\u001f]/.test(value)) return null;

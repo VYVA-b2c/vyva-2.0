@@ -200,7 +200,10 @@ export class VoiceSessions {
       // review path: raw answers are deliberately never persisted. An
       // unmatched phrase is therefore a confirmed zero, not an impossible
       // pending review.
-      if (result === null && q.scorer_key === "accepted_phrase" && unmatchedAcceptedPhraseIsWrong.has(q.activity_key)) result = 0;
+      if (result === null && (
+        (q.scorer_key === "accepted_phrase" && unmatchedAcceptedPhraseIsWrong.has(q.activity_key))
+        || q.scorer_key === "role_responses"
+      )) result = 0;
       if (result === null) details.push({detail_key:key,status:"pending_review",points:0,max_points:1});
       else if (result !== undefined && (Number(result)===0 || Number(result)===1)) details.push({detail_key:key,status:"confirmed",points:Number(result),max_points:1});
       else throw new VoiceSessionError(503,"Voice scorer returned an invalid result");

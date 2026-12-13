@@ -11,7 +11,7 @@ const dbMock = vi.hoisted(() => ({
 
 vi.mock("../db.js", () => dbMock);
 
-import gamesRouter, { buildBrainCoachProgress, calculateBrainCoachStreak, latestCaregiverNudge, pickScentMemoryPrompt } from "../routes/games.js";
+import gamesRouter, { buildBrainCoachProgress, calculateBrainCoachStreak, latestCaregiverNudge, pickScentMemoryPrompt, voiceProgressSession } from "../routes/games.js";
 import { authMiddleware, requireUser } from "../middleware/auth.js";
 
 function buildApp() {
@@ -543,5 +543,29 @@ describe("brain game API routes", () => {
 
     expect(res.body.error).toContain("Admin access required");
     expect(dbMock.pool.query).not.toHaveBeenCalledWith(expect.stringContaining("UPDATE"), expect.anything());
+  });
+});
+
+describe("Voice Brain Coach member reporting", () => {
+  it("maps one completed multi-activity voice session to one report session", () => {
+    const row = voiceProgressSession({
+      id: "11111111-1111-4111-8111-111111111111",
+      profile_id: "member",
+      completed_at: "2026-12-13T10:24:14.000Z",
+      abandoned: false,
+      duration_seconds: 81,
+      started_at: "2026-12-13T10:22:53.000Z",
+      language: "en-GB",
+      client_result_id: "voice-live-1",
+      activity_types: ["reverse_digits", "target_count", "opposites", "immediate_story_recall"],
+      areas: ["memory", "focus", "words"],
+    });
+    const progress = buildBrainCoachProgress([row], new Date("2026-12-13T12:00:00.000Z"));
+    expect(progress.summary).toMatchObject({ totalSessions: 1, completedSessions: 1, totalDurationSeconds: 81 });
+    expect(progress.history[0]).toMatchObject({ activityType: "voice_practice", source: "voice_program", completed: true });
+    expect(progress.history[0]?.metadata).toMatchObject({
+      mode: "voice",
+      activityTypes: ["reverse_digits", "target_count", "opposites", "immediate_story_recall"],
+    });
   });
 });
