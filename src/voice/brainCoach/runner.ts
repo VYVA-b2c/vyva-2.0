@@ -29,6 +29,8 @@ const countWords: Record<string, number> = {
   ...Object.fromEntries(Object.entries(digitWords).map(([word, digit]) => [word, Number(digit)])),
   ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19, twenty:20,
   diez:10, once:11, doce:12, trece:13, catorce:14, quince:15, dieciséis:16, dieciseis:16, diecisiete:17, dieciocho:18, diecinueve:19, veinte:20,
+  veintiuno:21, veintiuna:21, veintidós:22, veintidos:22, veintitrés:23, veintitres:23,
+  veinticuatro:24, veinticinco:25, veintiséis:26, veintiseis:26, veintisiete:27, veintiocho:28, veintinueve:29,
   dix:10, onze:11, douze:12, treize:13, quatorze:14, quinze:15, seize:16, "dix-sept":17, "dix-huit":18, "dix-neuf":19, vingt:20,
   zehn:10, elf:11, zwölf:12, zwolf:12, dreizehn:13, vierzehn:14, fünfzehn:15, funfzehn:15, sechzehn:16, siebzehn:17, achtzehn:18, neunzehn:19, zwanzig:20,
   dez:10, doze:12, treze:13, catorze:14, dezasseis:16, dezessete:17, dezoito:18, dezanove:19, vinte:20,
@@ -37,10 +39,18 @@ const countWords: Record<string, number> = {
 const sequenceJoiners = new Set(["and", "y", "et", "und", "e"]);
 const countFillers = new Set([
   "i", "counted", "heard", "think", "the", "answer", "is", "there", "were", "was",
-  "conté", "conte", "creo", "que", "la", "respuesta", "es", "había", "habia",
+  "conté", "conte", "creo", "que", "la", "respuesta", "es", "son", "hay", "había", "habia", "vez", "veces",
   "j'ai", "compté", "compte", "je", "pense", "la", "réponse", "reponse", "est", "il", "y", "avait",
   "ich", "habe", "gezählt", "gezahlt", "denke", "die", "antwort", "ist", "es", "waren",
   "contei", "acho", "que", "a", "resposta", "é", "e", "havia",
+]);
+
+const digitFillers = new Set([
+  "the", "digits", "digit", "are", "my", "answer", "is",
+  "los", "las", "dígitos", "digitos", "números", "numeros", "son", "mi", "respuesta", "es",
+  "les", "chiffres", "sont", "ma", "réponse", "reponse", "est",
+  "die", "ziffern", "zahlen", "sind", "meine", "antwort", "ist",
+  "os", "as", "dígitos", "digitos", "números", "numeros", "são", "sao", "minha", "resposta", "é",
 ]);
 
 const englishSmallNumbers: Record<string, number> = {
@@ -75,6 +85,45 @@ function parseEnglishCount(tokens: string[]): number | null {
   return tail === null ? null : multiplier * 100 + tail;
 }
 
+const spanishSmallNumbers: Record<string, number> = {
+  cero:0, uno:1, un:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6, siete:7, ocho:8, nueve:9,
+  diez:10, once:11, doce:12, trece:13, catorce:14, quince:15, dieciséis:16, dieciseis:16,
+  diecisiete:17, dieciocho:18, diecinueve:19,
+  veinte:20, veintiuno:21, veintiuna:21, veintidós:22, veintidos:22, veintitrés:23, veintitres:23,
+  veinticuatro:24, veinticinco:25, veintiséis:26, veintiseis:26, veintisiete:27, veintiocho:28, veintinueve:29,
+};
+
+const spanishTens: Record<string, number> = {
+  treinta:30, cuarenta:40, cincuenta:50, sesenta:60, setenta:70, ochenta:80, noventa:90,
+};
+
+const spanishHundreds: Record<string, number> = {
+  cien:100, ciento:100, doscientos:200, doscientas:200, trescientos:300, trescientas:300,
+  cuatrocientos:400, cuatrocientas:400, quinientos:500, quinientas:500,
+  seiscientos:600, seiscientas:600, setecientos:700, setecientas:700,
+  ochocientos:800, ochocientas:800, novecientos:900, novecientas:900,
+};
+
+function parseSpanishUnderHundred(tokens: string[]): number | null {
+  const normalized = tokens.filter(token => token !== "y");
+  if (normalized.length === 1) return spanishSmallNumbers[normalized[0]!] ?? spanishTens[normalized[0]!] ?? null;
+  if (normalized.length !== 2) return null;
+  const tens = spanishTens[normalized[0]!];
+  const unit = spanishSmallNumbers[normalized[1]!];
+  return tens !== undefined && unit !== undefined && unit > 0 && unit < 10 ? tens + unit : null;
+}
+
+function parseSpanishCount(tokens: string[]): number | null {
+  const hundredAt = tokens.findIndex(token => spanishHundreds[token] !== undefined);
+  if (hundredAt === -1) return parseSpanishUnderHundred(tokens);
+  if (hundredAt !== 0 || tokens.slice(1).some(token => spanishHundreds[token] !== undefined)) return null;
+  const hundred = spanishHundreds[tokens[0]!]!;
+  const remainder = tokens.slice(1);
+  if (!remainder.length) return hundred;
+  const tail = parseSpanishUnderHundred(remainder);
+  return tail === null ? null : hundred + tail;
+}
+
 function transcriptTokens(value: string): string[] {
   return value.toLocaleLowerCase()
     .replace(/[.!?;:]+/g, " ")
@@ -103,11 +152,11 @@ export function rawAnswerFromTranscript(kind: Exclude<BrainCoachAnswerKind, "que
         const singleWordCount = countWords[meaningful[0]!];
         if (singleWordCount !== undefined) return singleWordCount;
       }
-      return parseEnglishCount(meaningful);
+      return parseEnglishCount(meaningful) ?? parseSpanishCount(meaningful);
     }
     let digits = "";
     for (const token of tokens) {
-      if (sequenceJoiners.has(token)) continue;
+      if (sequenceJoiners.has(token) || digitFillers.has(token)) continue;
       if (/^\d+$/.test(token)) digits += token;
       else if (digitWords[token] !== undefined) digits += digitWords[token];
       else return null;
