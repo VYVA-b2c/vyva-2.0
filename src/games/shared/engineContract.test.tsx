@@ -158,7 +158,42 @@ async function studySecondsOnScreen(): Promise<number> {
   return Number(match.textContent?.replace("s", ""));
 }
 
+vi.mock("./listenCloselyAudio", () => ({
+  createListenCloselyAudioContext: () => new AudioContext(),
+  scheduleListenCloselySoundscape: (ctx:{currentTime:number}, p:{target_sound_character:string}) => {
+    expect(["ring","drip"]).toContain(p.target_sound_character);
+    setTimeout(()=>{ctx.currentTime=19;},100);
+  },
+  playListenCloselySound: vi.fn(),
+}));
+
 const FIXTURES: Record<string, Fixture> = {
+  dual_task_walk: {
+    step: {step_index: 0, activity_key:"dual_task_walk", params:{round_duration_ms:3000},
+      content:{payload:{start_number:177,answer_count:1,symbol_stream:["A","A"]}}},
+    phases: [{name:"served subtraction",enter:async()=>{
+      fireEvent.click(await screen.findByText("Start"));
+      fireEvent.change(screen.getByRole("spinbutton"),{target:{value:"170"}});
+    }, shows:["177","A"]}, {name:"finish",enter:async()=>{
+      await act(async()=>{ await vi.advanceTimersByTimeAsync(1700); });
+      fireEvent.click(screen.getByText("Repeat"));
+      await act(async()=>{ await vi.advanceTimersByTimeAsync(1500); });
+    }}],
+  },
+  listen_closely: {
+    before:()=>{ vi.stubGlobal("AudioContext",class {
+      currentTime=0;
+      async resume() {}
+      async close() {}
+    }); },
+    step: {step_index:0,activity_key:"listen_closely",params:{duration_seconds:{max:18}},
+      content:{payload:{mode:"find_it",target_sound_character:"ring",target_event_times:[1000]}}},
+    phases:[{name:"served target",shows:["Preview ring"]},{name:"listen",enter:async()=>{
+      fireEvent.click(screen.getByText("Start"));
+      fireEvent.click(await screen.findByText("Heard it"));
+      await act(async()=>{await vi.advanceTimersByTimeAsync(200);});
+    }}],
+  },
   face_name_match: {
     step: {
       step_index: 0,
@@ -487,6 +522,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   cleanup();
   window.localStorage.clear();
@@ -596,6 +632,8 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
 
     await waitFor(() => expect(traces.length, `${activity} posted no trace, so the contract is unverified`).toBeGreaterThan(0));
 
+    if (activity === "dual_task_walk") expect(traces).toEqual([{serial_answers:[170],match_taps:[1]}]);
+    if (activity === "listen_closely") expect(traces).toEqual([{taps_ms:[0]}]);
     for (const trace of traces) {
       expect(
         verdictKeys(trace),
@@ -603,6 +641,24 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
       ).toEqual([]);
     }
   });
+});
+
+it("returns the reported count for each served sound without marking the answer", async () => {
+  FIXTURES.listen_closely.before?.();
+  const post = vi.fn();
+  render(<Suspense fallback={null}>{WIRED.listen_closely({
+    userId:"synthetic-contract-test",onExit:vi.fn(),onEngineTrace:post,
+    engineStep:{step_index:2,activity_key:"listen_closely",params:{duration_seconds:{max:18}},
+      content:{payload:{mode:"count_compare",target_sound_character:"drip",target_event_times:[500],
+        second_target_sound_character:"chime",second_target_event_times:[900]}}} as never,
+  })}</Suspense>);
+  fireEvent.click(await screen.findByText("Start"));
+  await act(async()=>{ await vi.advanceTimersByTimeAsync(250); });
+  fireEvent.change(await screen.findByLabelText("drip"),{target:{value:"5"}});
+  fireEvent.change(screen.getByLabelText("chime"),{target:{value:"2"}});
+  fireEvent.click(screen.getByText("Submit"));
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith({counts:{drip:5,chime:2}});
 });
 
 describe("the verdict detector itself", () => {
