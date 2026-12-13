@@ -94,7 +94,8 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         if (typeof this.transport === "string") return finish();
         try {
           this.send({ type: "session.update", session: { type: "realtime", tools: [], tool_choice: "none",
-            audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: language.split("-")[0] },
+            audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: language.split("-")[0],
+              prompt: "Transcribe spoken counts as Arabic numerals. For digit sequences, preserve each spoken digit separately and in order. Transcribe all other speech normally." },
               turn_detection: { type: "server_vad", create_response: false, interrupt_response: false } } } } });
         } catch { closed(); }
       };

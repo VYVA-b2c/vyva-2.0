@@ -43,6 +43,38 @@ const countFillers = new Set([
   "contei", "acho", "que", "a", "resposta", "é", "e", "havia",
 ]);
 
+const englishSmallNumbers: Record<string, number> = {
+  zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9,
+  ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16,
+  seventeen:17, eighteen:18, nineteen:19,
+};
+
+const englishTens: Record<string, number> = {
+  twenty:20, thirty:30, forty:40, fifty:50, sixty:60, seventy:70, eighty:80, ninety:90,
+};
+
+function parseEnglishUnderHundred(tokens: string[]): number | null {
+  if (tokens.length === 1) return englishSmallNumbers[tokens[0]!] ?? englishTens[tokens[0]!] ?? null;
+  if (tokens.length !== 2) return null;
+  const tens = englishTens[tokens[0]!];
+  const unit = englishSmallNumbers[tokens[1]!];
+  return tens !== undefined && unit !== undefined && unit > 0 && unit < 10 ? tens + unit : null;
+}
+
+function parseEnglishCount(tokens: string[]): number | null {
+  const normalized = tokens.flatMap(token => token.split("-")).filter(token => token !== "and");
+  if (!normalized.length) return null;
+  const hundredAt = normalized.indexOf("hundred");
+  if (hundredAt === -1) return parseEnglishUnderHundred(normalized);
+  if (hundredAt !== 1 || normalized.lastIndexOf("hundred") !== hundredAt) return null;
+  const multiplier = englishSmallNumbers[normalized[0]!];
+  if (multiplier === undefined || multiplier < 1 || multiplier > 9) return null;
+  const remainder = normalized.slice(2);
+  if (!remainder.length) return multiplier * 100;
+  const tail = parseEnglishUnderHundred(remainder);
+  return tail === null ? null : multiplier * 100 + tail;
+}
+
 function transcriptTokens(value: string): string[] {
   return value.toLocaleLowerCase()
     .replace(/[.!?;:]+/g, " ")
@@ -62,13 +94,16 @@ export function rawAnswerFromTranscript(kind: Exclude<BrainCoachAnswerKind, "que
     if (!tokens.length) return null;
     if (kind === "count") {
       const meaningful = tokens.filter(token => !countFillers.has(token));
-      if (meaningful.length !== 1) return null;
-      const token = meaningful[0]!;
-      if (/^\d+$/.test(token)) {
+      if (meaningful.length === 1 && /^\d+$/.test(meaningful[0]!)) {
+        const token = meaningful[0]!;
         const count = Number(token);
         return Number.isSafeInteger(count) && count <= 1_000_000 ? count : null;
       }
-      return countWords[token] ?? null;
+      if (meaningful.length === 1) {
+        const singleWordCount = countWords[meaningful[0]!];
+        if (singleWordCount !== undefined) return singleWordCount;
+      }
+      return parseEnglishCount(meaningful);
     }
     let digits = "";
     for (const token of tokens) {

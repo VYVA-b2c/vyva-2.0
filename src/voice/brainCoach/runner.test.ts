@@ -151,6 +151,11 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(rawAnswerFromTranscript("count", "Creo que había doce.")).toBe(12);
     expect(rawAnswerFromTranscript("count", "Je pense que la réponse est douze.")).toBe(12);
     expect(rawAnswerFromTranscript("count", "dix-sept")).toBe(17);
+    expect(rawAnswerFromTranscript("count", "twenty three")).toBe(23);
+    expect(rawAnswerFromTranscript("count", "There were thirty-two.")).toBe(32);
+    expect(rawAnswerFromTranscript("count", "I think one hundred and two.")).toBe(102);
+    expect(rawAnswerFromTranscript("count", "one two")).toBeNull();
+    expect(rawAnswerFromTranscript("count", "twenty apples")).toBeNull();
     expect(rawAnswerFromTranscript("count", "-4")).toBeNull();
   });
 
