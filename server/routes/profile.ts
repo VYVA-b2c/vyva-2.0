@@ -1,3 +1,4 @@
+import { withAccountAudit } from '../lib/accountAudit.js';
 import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
@@ -642,10 +643,10 @@ router.post("/active-profile", async (req: Request, res: Response) => {
     ));
 
   try {
-    await db
+    await withAccountAudit(db, async (auditTx) => auditTx
       .update(users)
       .set({ active_profile_id: selected.profileId })
-      .where(eq(users.id, accountUserId));
+      .where(eq(users.id, accountUserId)));
   } catch (err) {
     if (!isMissingAccountProfileLinkColumnError(err)) throw err;
     console.warn("[profile] users.active_profile_id is missing; selected profile is stored via profile_memberships only.");

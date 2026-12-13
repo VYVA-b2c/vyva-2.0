@@ -1,3 +1,5 @@
+import { withAccountAudit } from '../lib/accountAudit.js';
+import { setVerifiedAccountAuditActor } from '../lib/accountAuditContext.js';
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -174,7 +176,7 @@ async function getOrCreateAuthenticatedUser(userId: string, email?: unknown) {
   if (existing) return existing;
 
   const normalizedEmail = normalizeEmail(email);
-  const [created] = await db
+  const [created] = await withAccountAudit(db, async (auditTx) => auditTx
     .insert(users)
     .values({
       id: userId,
@@ -182,7 +184,7 @@ async function getOrCreateAuthenticatedUser(userId: string, email?: unknown) {
       password_hash: "external:supabase",
     })
     .onConflictDoNothing()
-    .returning();
+    .returning());
 
   return created ?? await findUserById(userId);
 }
@@ -362,13 +364,13 @@ async function createInitialSignupProfile(
   }
 
   try {
-    await db
+    await withAccountAudit(db, async (auditTx) => auditTx
       .update(users)
       .set({
         active_profile_id: profileId,
         onboarding_intent: setupFor,
       })
-      .where(eq(users.id, user.id));
+      .where(eq(users.id, user.id)));
   } catch (err) {
     if (!isMissingAccountProfileLinkColumnError(err)) throw err;
     console.warn("[auth/register] users profile link columns are missing; continuing with profile_memberships fallback.");
@@ -811,16 +813,16 @@ authRouter.post("/register", async (req: Request, res: Response) => {
       : null;
 
     const password_hash = await hashPassword(password);
-    const [user] = await db
+    const [user] = await withAccountAudit(db, async (auditTx) => auditTx
       .insert(users)
       .values({ email: contact.email, phone_number: contact.phone, password_hash })
-      .returning();
+      .returning());
 
     if (careTeamInvite) {
-      await db
+      await withAccountAudit(db, async (auditTx) => auditTx
         .update(users)
         .set({ onboarding_intent: "someone_else" })
-        .where(eq(users.id, user.id));
+        .where(eq(users.id, user.id)));
     } else if (parsed.data.setup_for) {
       await createInitialSignupProfile(user, parsed.data.setup_for, language);
     }
@@ -874,12 +876,13 @@ authRouter.post("/login", async (req: Request, res: Response) => {
     return res.status(401).json({ error: "Incorrect email, mobile number, or password." });
   }
 
+  setVerifiedAccountAuditActor(user.id, "password");
   const prevSeenAt = user.last_seen_at ? user.last_seen_at.toISOString() : null;
 
-  await db
+  await withAccountAudit(db, async (auditTx) => auditTx
     .update(users)
     .set({ last_seen_at: new Date() })
-    .where(eq(users.id, user.id));
+    .where(eq(users.id, user.id)));
 
   const token = await issueAuthSessionCookie(res, user.id);
   return res.json({
@@ -934,10 +937,10 @@ authRouter.get("/me", authMiddleware, async (req: Request, res: Response) => {
 
     const prevSeenAt = user.last_seen_at ? user.last_seen_at.toISOString() : null;
 
-    await db
+    await withAccountAudit(db, async (auditTx) => auditTx
       .update(users)
       .set({ last_seen_at: new Date() })
-      .where(eq(users.id, user.id));
+      .where(eq(users.id, user.id)));
 
     const token = await issueAuthSessionCookie(res, user.id);
 
@@ -1034,11 +1037,12 @@ authRouter.post("/magic-login", async (req: Request, res: Response) => {
     return res.status(401).json({ error: "This sign-in link is invalid or expired." });
   }
 
+  setVerifiedAccountAuditActor(user.id, "magic_link");
   const prevSeenAt = user.last_seen_at ? user.last_seen_at.toISOString() : null;
-  await db
+  await withAccountAudit(db, async (auditTx) => auditTx
     .update(users)
     .set({ last_seen_at: new Date() })
-    .where(eq(users.id, user.id));
+    .where(eq(users.id, user.id)));
 
   const token = await issueAuthSessionCookie(res, user.id);
   return res.json({
@@ -1129,7 +1133,7 @@ authRouter.post("/careteam-invites/:token/accept", authMiddleware, async (req: R
 
     if (invitation.status === "accepted") {
       if (invitation.accepted_user_id === authenticatedUser.id) {
-        await db.update(users).set({ active_profile_id: invitation.senior_id }).where(eq(users.id, authenticatedUser.id));
+        await withAccountAudit(db, async (auditTx) => auditTx.update(users).set({ active_profile_id: invitation.senior_id }).where(eq(users.id, authenticatedUser.id)));
         return res.json({
           ok: true,
           status: "accepted",
@@ -1171,7 +1175,7 @@ authRouter.post("/careteam-invites/:token/accept", authMiddleware, async (req: R
 
       if (current.status === "accepted") {
         if (current.accepted_user_id === authenticatedUser.id) {
-          await tx.update(users).set({ active_profile_id: current.senior_id }).where(eq(users.id, authenticatedUser.id));
+          await withAccountAudit(tx, async (auditTx) => auditTx.update(users).set({ active_profile_id: current.senior_id }).where(eq(users.id, authenticatedUser.id)));
           return { alreadyAccepted: true, seniorProfileId: current.senior_id };
         }
         throw new RouteHttpError(409, "This invitation has already been accepted by another account.");
@@ -1243,10 +1247,10 @@ authRouter.post("/careteam-invites/:token/accept", authMiddleware, async (req: R
         })
         .where(eq(teamInvitations.id, current.id));
 
-      await tx
+      await withAccountAudit(tx, async (auditTx) => auditTx
         .update(users)
         .set({ active_profile_id: current.senior_id })
-        .where(eq(users.id, authenticatedUser.id));
+        .where(eq(users.id, authenticatedUser.id)));
 
       return { alreadyAccepted: false, seniorProfileId: current.senior_id };
     });
@@ -1319,6 +1323,7 @@ authRouter.post("/access-link/consume", async (req: Request, res: Response) => {
     return res.status(403).json({ error: "This account is currently disabled." });
   }
 
+  setVerifiedAccountAuditActor(userId, "access_link");
   const now = new Date();
   await db
     .update(accessLinks)
@@ -1350,7 +1355,7 @@ authRouter.post("/access-link/consume", async (req: Request, res: Response) => {
     });
   }
 
-  await db.update(users).set({ last_seen_at: now }).where(eq(users.id, userId));
+  await withAccountAudit(db, async (auditTx) => auditTx.update(users).set({ last_seen_at: now }).where(eq(users.id, userId)));
 
   const token = await issueAuthSessionCookie(res, userId);
   return res.json({
@@ -1397,10 +1402,10 @@ authRouter.post("/reset-request", async (req: Request, res: Response) => {
   const resetToken = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
 
-  await db
+  await withAccountAudit(db, async (auditTx) => auditTx
     .update(users)
     .set({ reset_token: resetToken, reset_token_expires_at: expiresAt })
-    .where(eq(users.id, user.id));
+    .where(eq(users.id, user.id)));
 
   let resetLink: string;
   try {
@@ -1467,10 +1472,11 @@ authRouter.post("/reset-password", async (req: Request, res: Response) => {
 
   const password_hash = await hashPassword(password);
 
-  await db
+  setVerifiedAccountAuditActor(user.id, "password_reset_token");
+  await withAccountAudit(db, async (auditTx) => auditTx
     .update(users)
     .set({ password_hash, reset_token: null, reset_token_expires_at: null })
-    .where(eq(users.id, user.id));
+    .where(eq(users.id, user.id)));
 
   return res.json({ message: "Password has been reset successfully. You can now log in." });
 });
