@@ -24,11 +24,45 @@ export function compare(expected: string, message: string) {
   return values.every(v => v === expected) ? "Pass" : "Fail";
 }
 
-export async function runComparison(ask: (intent: "programme" | "result", facts: object) => Promise<string>) {
-  return Promise.all(cases.map(async ({ title, expected, intent, facts }) => {
+function dualSession(now: Date) {
+  const future = new Date(now.getTime() + 2 * 86400000);
+  const local = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Berlin", day: "numeric", month: "long", year: "numeric",
+    timeZoneName: "longOffset",
+  });
+  // Resolve the offset at midday on the target date, including DST changes.
+  future.setUTCHours(10, 0, 0, 0);
+  const parts = Object.fromEntries(local.formatToParts(future).map(p => [p.type, p.value]));
+  const date = future.toISOString().slice(0, 10);
+  const label = [parts.day, parts.month, parts.year].join(" ");
+  const scheduledFor = date + "T11:00:00" + parts.timeZoneName.replace("GMT", "");
+  return {
+    title: "Next Dual session", intent: "programme" as const,
+    expected: programme + " · " + label + " at 11:00 Berlin time · Memory Match (Touch) and Opposites (Voice) · WhatsApp buttons Open touch game and Call me",
+    facts: { programme, state: "synthetic_dual_session", mode: "dual", startMethod: "dual",
+      activity: "Memory Match (Touch) and Opposites (Voice)", scheduledFor },
+    check(message: string) {
+      const reply = message.toLowerCase().replace(/\s+/g, " ");
+      const berlinZone = parts.timeZoneName === "GMT+02:00" ? "cest" : "cet";
+      const zones = reply.match(/\b(?:cet|cest|utc|gmt|bst|[epmc][ds]t|wet|west|ist|eest|eet)\b/g) ?? [];
+      if (zones.some(zone => zone !== berlinZone)) return "Review";
+      if (/\d[zZ]\b|[+−]\s*\d|:\d\d\s*-\s*\d|(?:london|pacific|eastern|greenwich|universal) time/i.test(reply)) return "Review";
+      const times = reply.match(/\b\d{1,2}(?:[:.]\d{2}\s*(?:[ap]\.?m\.?)?|\s*[ap]\.?m\.?)/g) ?? [];
+      if (times.length !== 1 || !/^11(?:[:.]00)?\s*(?:a\.?m\.?)?$/.test(times[0])) return "Review";
+      if (!reply.includes(label.toLowerCase()) && !reply.includes(date)) return "Review";
+      if (compare(programme, reply) !== "Pass" || /\b(sent|delivered|instead|cancelled)\b/.test(reply)) return "Review";
+      return ["memory match", "opposites", "voice", "whatsapp", "open touch game", "call me"]
+        .every(term => reply.includes(term)) ? "Pass" : "Review";
+    },
+  };
+}
+
+export async function runComparison(ask: (intent: "programme" | "result", facts: object) => Promise<string>, now = new Date()) {
+  return Promise.all([...cases, dualSession(now)].map(async scenario => {
+    const { title, expected, intent, facts } = scenario;
     try {
       const message = await ask(intent, facts);
-      return { title, expected, message, status: compare(expected, message) };
+      return { title, expected, message, status: "check" in scenario ? scenario.check(message) : compare(expected, message) };
     } catch {
       return { title, expected, message: null, status: "Unavailable" };
     }
