@@ -10,7 +10,23 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
   vi.useFakeTimers();
   const tracks = Array.from({ length: 2 }, () => ({ enabled: true, stop: vi.fn() }));
   const stream = { getAudioTracks: () => tracks, getTracks: () => tracks };
-  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream } });
+  const getUserMedia = vi.fn(async () => stream);
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+  class Utterance {
+    lang = "";
+    voice: SpeechSynthesisVoice | null = null;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(readonly text: string) {}
+  }
+  const utterances: Utterance[] = [];
+  const synthesis = {
+    getVoices: vi.fn(() => [{ lang: "fr-FR", name: "French", voiceURI: "fr", localService: true, default: false }]),
+    speak: vi.fn((utterance: Utterance) => { utterances.push(utterance); }),
+    cancel: vi.fn(),
+  };
+  vi.stubGlobal("SpeechSynthesisUtterance", Utterance);
+  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: synthesis });
   const channel = Object.assign(new EventTarget(), {
     readyState: "open", send: vi.fn(), close: vi.fn(),
   });
@@ -43,34 +59,33 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
         audio: { input: { turn_detection: { create_response: true, interrupt_response: true } } } } });
       expect(tracks.every(track => !track.enabled)).toBe(true);
       queueMicrotask(() => event("session.updated", { session: update.session }));
-    } else if (update.type === "response.create") {
-      expect(update.response).toMatchObject({
-        conversation: "none",
-        input: [],
-        output_modalities: ["audio"],
-        instructions: expect.stringMatching(/^Prononcez uniquement/),
-      });
-      expect(update.response.instructions).toContain(JSON.stringify("Test prompt"));
+    } else if (update.type === "input_audio_buffer.clear") {
+      expect(tracks.every(track => !track.enabled)).toBe(true);
     }
   });
   const exchangeOffer = vi.fn().mockResolvedValue("test-answer");
   const provider = new OpenAIRealtimeBrainCoachVoiceProvider(exchangeOffer);
   await provider.connect({ language: "fr-FR", instructions: "Garde vocale stricte" });
   expect(exchangeOffer).toHaveBeenCalledWith("test-offer", expect.any(AbortSignal));
+  expect(getUserMedia).toHaveBeenCalledWith({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
   try {
     let finishedSpeaking = false;
     const prompt = provider.say("Test prompt").then(() => { finishedSpeaking = true; });
-    event("response.done", { response: { status: "completed" } });
     await Promise.resolve();
     expect(finishedSpeaking).toBe(false);
+    expect(utterances).toHaveLength(1);
+    expect(utterances[0]).toMatchObject({ text: "Test prompt", lang: "fr-FR" });
     expect(tracks.map(track => track.enabled)).toEqual([false, false]);
-    event("output_audio_buffer.stopped");
+    expect(channel.send.mock.calls.map(([raw]) => JSON.parse(raw).type)).not.toContain("response.create");
+    utterances[0]!.onend?.();
     await prompt;
 
     const opts = { kind: "short_answer" as const, timeoutMs: 200 };
+    const first = provider.listen(opts);
     provider.setMuted(false);
     expect(tracks.map(track => track.enabled)).toEqual([true, true]);
-    const first = provider.listen(opts);
     event("input_audio_buffer.speech_started", { item_id: "cancelled" });
     provider.setMuted(true);
     await expect(first).resolves.toBeNull();
@@ -79,10 +94,12 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     provider.setMuted(true); // A second click must leave the muted retry available.
     provider.setMuted(false);
     event("conversation.item.input_audio_transcription.completed", { item_id: "cancelled", transcript: "old" });
+    event("conversation.item.input_audio_transcription.failed", { item_id: "cancelled" });
     event("input_audio_buffer.speech_started", { item_id: "current" });
     event("conversation.item.input_audio_transcription.completed", { item_id: "current", transcript: "new" });
     await expect(retry).resolves.toBe("new");
 
+    provider.setMuted(true);
     const timedOut = provider.listen(opts);
     await vi.advanceTimersByTimeAsync(opts.timeoutMs);
     await expect(timedOut).resolves.toBeNull();
@@ -93,4 +110,5 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     await provider.close();
   }
   for (const track of tracks) expect(track.stop).toHaveBeenCalledOnce();
+  expect(synthesis.cancel).toHaveBeenCalled();
 });

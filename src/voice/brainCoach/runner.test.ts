@@ -54,13 +54,24 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(provider.closed).toBe(true);
   });
 
-  it("asks once more, then records transcription failure and null",async()=>{
+  it("asks once more, then fails closed without submitting or advancing",async()=>{
     const provider=new FakeProvider([null,null]);
     const session=new FakeSession([step(0)]);
-    await new BrainCoachVoiceRunner(provider,session as never,10).run("pilot");
+    await expect(new BrainCoachVoiceRunner(provider,session as never,10).run("pilot"))
+      .rejects.toThrow("brain_coach_voice_answer_unheard");
     expect(provider.spoken).toContain("Again.");
     expect(session.stages).toContain("transcription_failed");
-    expect(session.submitted[0]).toEqual({index:0,params:{answer:null}});
+    expect(session.submitted).toHaveLength(0);
+    expect(session.abandoned).toBe(true);
+  });
+
+  it("retries a heard but unparseable answer before advancing", async () => {
+    const provider = new FakeProvider(["maybe seven", "seven"]);
+    const session = new FakeSession([step(0)]);
+    await new BrainCoachVoiceRunner(provider, session as never).run("pilot");
+    expect(provider.spoken).toContain("Again.");
+    expect(session.stages).toContain("transcription_failed");
+    expect(session.submitted).toEqual([{ index: 0, params: { answer: "7" } }]);
   });
 
   it("keeps the transport muted until listening, including while a prompt is playing", async () => {
@@ -139,7 +150,8 @@ describe("VYVA Brain Coach voice runner",()=>{
   it("re-mutes both listen windows when neither yields an answer", async () => {
     const provider = new FakeProvider([null, null]);
     const session = new FakeSession([step(0)]);
-    await new BrainCoachVoiceRunner(provider, session as never).run("pilot");
+    await expect(new BrainCoachVoiceRunner(provider, session as never).run("pilot"))
+      .rejects.toThrow("brain_coach_voice_answer_unheard");
     expect(provider.setMuted.mock.calls.flat()).toEqual([true, false, true, false, true]);
   });
 
@@ -168,6 +180,7 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(rawAnswerFromTranscript("digits", "Mi respuesta es: tres, cinco y dos.")).toBe("352");
     expect(rawAnswerFromTranscript("digits", "Los dígitos son tres, cinco y dos.")).toBe("352");
     expect(rawAnswerFromTranscript("digits", "trois, cinq et deux")).toBe("352");
+    expect(rawAnswerFromTranscript("digits", "Je dirais zéro, un et neuf")).toBe("019");
     expect(rawAnswerFromTranscript("digits", "zero 2 nine")).toBe("029");
     expect(rawAnswerFromTranscript("digits", "007")).toBe("007");
     expect(rawAnswerFromTranscript("digits", "one or two")).toBeNull();
@@ -182,6 +195,7 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(rawAnswerFromTranscript("count", "Je pense que la réponse est douze.")).toBe(12);
     expect(rawAnswerFromTranscript("count", "J'en ai compté deux.")).toBe(2);
     expect(rawAnswerFromTranscript("count", "Il y en avait quatre.")).toBe(4);
+    expect(rawAnswerFromTranscript("count", "deux fois")).toBe(2);
     expect(rawAnswerFromTranscript("count", "dix-sept")).toBe(17);
     expect(rawAnswerFromTranscript("count", "twenty three")).toBe(23);
     expect(rawAnswerFromTranscript("count", "There were thirty-two.")).toBe(32);
