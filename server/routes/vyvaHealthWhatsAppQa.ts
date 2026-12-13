@@ -19,20 +19,22 @@ const release = z.object({
 
 async function requestBridge(input: { probe: true } | { offer: string }) {
   const key = process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_SECRET;
-  if (!key || process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL !== bridgeUrl) throw new Error("QA media bridge unavailable");
+  if (!key || process.env.VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL !== bridgeUrl) throw new Error("qa_media_bridge_unconfigured");
   const body = JSON.stringify(input);
   const signature = createHmac("sha256", key).update(body).digest("hex");
   const reply = await fetch(bridgeUrl, {
     method: "POST", body, redirect: "error", signal: AbortSignal.timeout(14_000),
     headers: { "content-type": "application/json", "x-vyva-call-signature": `sha256=${signature}` },
-  });
-  if (!reply.ok) throw new Error("QA media bridge unavailable");
+  }).catch(() => { throw new Error("qa_media_bridge_connection_failed"); });
+  if (!reply.ok) throw new Error(`qa_media_bridge_http_${reply.status}`);
   return reply.json();
 }
 
 export async function probeQaStudio() {
-  return release.extend({ ready: z.literal(true), voice_key: z.literal(true), udpBridge: z.literal(true) })
-    .parse(await requestBridge({ probe: true }));
+  const result = release.extend({ ready: z.literal(true), voiceReady: z.literal(true), udpBridge: z.literal(true) })
+    .safeParse(await requestBridge({ probe: true }));
+  if (!result.success) throw new Error("qa_studio_voice_not_ready");
+  return result.data;
 }
 
 export async function openQaStudio(offer: string) {

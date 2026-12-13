@@ -36,10 +36,10 @@ it("requires the media relay to confirm published Studio voice before sending an
   vi.stubEnv("VYVA_PRIVATE_CALL_MEDIA_BRIDGE_URL", "https://5.222.107.190/private-call");
   vi.stubEnv("VYVA_PRIVATE_CALL_MEDIA_BRIDGE_SECRET", "test-media-key");
   const fetch = vi.fn()
-    .mockResolvedValueOnce(Response.json({ ready: true, voice_key: true, udpBridge: true }))
-    .mockResolvedValueOnce(Response.json({ ready: true, voice_key: true, udpBridge: true, studioEnvironment: "production", studioVersion: 4 }));
+    .mockResolvedValueOnce(Response.json({ ready: true, perCallRehearsal: true, udpBridge: true }))
+    .mockResolvedValueOnce(Response.json({ ready: true, voiceReady: true, udpBridge: true, studioEnvironment: "production", studioVersion: 4 }));
   vi.stubGlobal("fetch", fetch);
-  await expect(probeQaStudio()).rejects.toThrow();
+  await expect(probeQaStudio()).rejects.toThrow("qa_studio_voice_not_ready");
   await expect(probeQaStudio()).resolves.toMatchObject({ studioVersion: 4 });
 });
 
