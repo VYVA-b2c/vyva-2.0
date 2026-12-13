@@ -28,10 +28,7 @@ describe("AccessLinkPage", () => {
   it("consumes once, refreshes auth state, and reaches the destination under StrictMode", async () => {
     render(
       <StrictMode>
-        <MemoryRouter
-          initialEntries={["/access/one-use-token"]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={["/access/one-use-token"]}>
           <Routes>
             <Route path="/access/:token" element={<AccessLinkPage />} />
             <Route path="/mind-memory" element={<div data-testid="brain-coach-destination" />} />
