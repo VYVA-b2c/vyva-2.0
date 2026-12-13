@@ -11,9 +11,13 @@ const statements = sql
   .join("\n");
 
 describe("0158 — Target Counting formal-register refinement", () => {
-  it("pins the exact active source bank and refuses served content", () => {
+  it("pins the source bank and refuses served or open-session planned content", () => {
     expect(statements).toContain("source_rows<>180");
     expect(statements).toContain("served<>0");
+    expect(statements).toContain("planned_open_sessions<>0");
+    expect(statements).toContain("jsonb_array_elements_text");
+    expect(statements).toContain("s.completed_at is null");
+    expect(statements).toContain("not s.abandoned");
     for (const digest of [
       "aee10cbc47984d4597cffb0811601073",
       "4d896acb6772b1531585f527dbf5214f",

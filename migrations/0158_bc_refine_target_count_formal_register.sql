@@ -19,6 +19,7 @@ declare
   bad_contract integer;
   bad_prompts integer;
   served integer;
+  planned_open_sessions integer;
   already_staged integer;
   de_digest text;
   fr_digest text;
@@ -74,6 +75,33 @@ begin
    where i.activity_key='target_count'
      and i.locale in ('de-DE','fr-FR','pt-PT');
 
+  -- Voice sessions persist the entire ordered plan before materialising step
+  -- rows. Refuse to retire a pointer that an open session will need later.
+  select count(*) into planned_open_sessions
+    from public.bc_sessions s
+   where s.mode='voice'
+     and s.completed_at is null
+     and not s.abandoned
+     and s.metadata->>'voice_api'='v1'
+     and exists (
+       select 1
+         from jsonb_array_elements_text(
+           coalesce(s.metadata->'voice_content_ids','[]'::jsonb)
+         ) planned(content_item_id)
+         join public.bc_content_items c
+           on c.id::text=planned.content_item_id
+         join bc_editorial.voice_practice_items i
+           on i.id::text=c.payload->>'editorial_item_id'
+        where c.is_active
+          and c.activity_key='target_count'
+          and i.locale in ('de-DE','fr-FR','pt-PT')
+          and i.version in (
+            '2026-12-11.2-seven-voice-de-ai-reviewed',
+            '2026-12-11.2-seven-voice-fr-ai-reviewed',
+            '2026-12-11.2-seven-voice-pt-ai-reviewed'
+          )
+     );
+
   select count(*) into already_staged
     from bc_editorial.voice_practice_items
    where version like '2026-12-13.1-target-count-%-formal-register';
@@ -95,12 +123,12 @@ begin
    where c.is_active and c.activity_key='target_count' and i.locale='pt-PT';
 
   if source_rows<>180 or bad_locale_totals<>0 or bad_contract<>0 or bad_prompts<>0
-     or served<>0 or already_staged<>0
+     or served<>0 or planned_open_sessions<>0 or already_staged<>0
      or de_digest<>'aee10cbc47984d4597cffb0811601073'
      or fr_digest<>'4d896acb6772b1531585f527dbf5214f'
      or pt_digest<>'c0d950256e4304191b08d32054b513e5' then
-    raise exception '0158 source gate failed (rows % locale % contract % prompts % served % staged % de % fr % pt %)',
-      source_rows,bad_locale_totals,bad_contract,bad_prompts,served,already_staged,
+    raise exception '0158 source gate failed (rows % locale % contract % prompts % served % open-plans % staged % de % fr % pt %)',
+      source_rows,bad_locale_totals,bad_contract,bad_prompts,served,planned_open_sessions,already_staged,
       de_digest,fr_digest,pt_digest;
   end if;
 end $$;
