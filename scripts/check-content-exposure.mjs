@@ -256,6 +256,39 @@ export const SCOPED_ALLOWANCES = [
     ],
   },
   {
+    path: "migrations/0158_bc_refine_target_count_formal_register.sql",
+    signal: "answer_key",
+    count: 1,
+    reason:
+      "The migration contains no literal prompt answer or accepted-answer list. " +
+      "It copies the private answer_key column from each currently active Target " +
+      "Counting source row while replacing only the locale-specific instruction prefix.",
+    requires: [
+      {
+        pattern: /join\s+bc_editorial\.voice_practice_items\s+i[\s\S]*?i\.id::text=c\.payload->>'editorial_item_id'[\s\S]*?where\s+c\.is_active\s+and\s+c\.activity_key='target_count'/i,
+        description: "the copied row is still selected through an active Target Counting runtime pointer",
+      },
+      {
+        pattern: /scorer_key\s*,\s*scorer_version\s*,\s*max_points\s*,\s*answer_key\s*,\s*review_status/i,
+        description: "the successor still copies its private scorer and answer columns from the source row",
+      },
+      {
+        pattern: /de_digest<>'c49453fcd1a948ad4f7c734fb134202e'/i,
+        description: "the preflight still pins the derived successor content digests",
+      },
+    ],
+    forbids: [
+      {
+        pattern: /'primary'\s*,\s*'/i,
+        description: "a literal primary answer",
+      },
+      {
+        pattern: /'accept'\s*,\s*(?:array\s*\[|'\{|jsonb_build_array\s*\(\s*')/i,
+        description: "a literal accepted-answer list",
+      },
+    ],
+  },
+  {
     path: "migrations/0142_bc_release_curious_minds_participation.sql",
     signal: "answer_key",
     count: 1,
