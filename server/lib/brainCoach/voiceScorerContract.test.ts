@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { ACTIVE_VOICE_QUESTION_SQL } from "./voiceSessions";
 
 /**
@@ -45,7 +46,7 @@ import { ACTIVE_VOICE_QUESTION_SQL } from "./voiceSessions";
  * file. Recorded here because the fixture cannot prove its own sensitivity.
  */
 
-const root = new URL("../../../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 /**
  * Tracked source files that could carry a runtime read.
