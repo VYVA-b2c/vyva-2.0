@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { setToken } from "@/lib/auth";
+import { queryClient } from "@/lib/queryClient";
 
 export default function AccessLinkPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
   const { refreshCurrentUser } = useAuth();
   const [message, setMessage] = useState("Estamos preparando su acceso seguro a VYVA...");
-  const consumePromiseRef = useRef<Promise<string> | null>(null);
+  const consumePromiseRef = useRef<{ token: string; promise: Promise<string> } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -33,6 +34,7 @@ export default function AccessLinkPage() {
       }
 
       setToken(data.token);
+      queryClient.clear();
       await refreshCurrentUser();
       return typeof data.destination === "string" && data.destination.startsWith("/")
         ? data.destination
@@ -41,8 +43,10 @@ export default function AccessLinkPage() {
 
     // React StrictMode replays effects in development. Reuse the same request
     // so a one-use access link is never consumed twice by the page itself.
-    consumePromiseRef.current ??= consumeLink();
-    consumePromiseRef.current
+    if (!consumePromiseRef.current || consumePromiseRef.current.token !== token) {
+      consumePromiseRef.current = { token, promise: consumeLink() };
+    }
+    consumePromiseRef.current.promise
       .then((destination) => {
         if (active) navigate(destination, { replace: true });
       })
