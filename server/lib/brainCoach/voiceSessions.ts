@@ -27,7 +27,7 @@ const unmatchedAcceptedPhraseIsWrong = new Set([
   "word_order",
 ]);
 
-function market(...languages: unknown[]): string {
+export function market(...languages: unknown[]): string {
   for (const language of languages) {
     if (typeof language !== "string") continue;
     const value = language.trim().toLowerCase();
@@ -100,7 +100,7 @@ const voiceLines: Record<string, { greeting:string; retry:string; transition:str
   pt: { greeting:"Vamos começar esta prática breve do Brain Coach.", retry:"Diga a sua resposta mais uma vez, por favor.", transition:"Aqui está a próxima.", closing:"Esta prática terminou." },
 };
 
-function publicStep(q: Row, index: number, language: string) {
+export function publicStep(q: Row, index: number, language: string) {
   const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
     params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
@@ -180,7 +180,7 @@ export class VoiceSessions {
     });
   }
 
-  private async score(c: PoolClient, q: Row, body: unknown): Promise<Detail[]> {
+  async score(c: PoolClient, q: Row, body: unknown): Promise<Detail[]> {
     const raw = parseVoiceAnswer(body, q);
     const entries = "answers" in raw ? Object.entries(raw.answers) : [["response",raw.answer] as const];
     const details: Detail[] = [];

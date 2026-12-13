@@ -1,3 +1,4 @@
+import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
@@ -263,6 +264,8 @@ app.use(
   resendWebhooksRouter,
 );
 
+// Independent machine credential. Never fall through to profile-scoped consumer routes.
+app.post("/api/shared-coach/v1", express.json({limit:"64kb"}), sharedCoach);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
