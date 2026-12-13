@@ -8,7 +8,7 @@ import { redactPayload } from "../lib/brainCoach/publicPayload.js";
 
 // Stateless content and scoring only. No consumer profiles, sessions or enrolment writes.
 const touch = new Set("number_trails face_name_match memory_match word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
-const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles".split(" "));
+const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles curious_minds".split(" "));
 
 export async function sharedCoach(req: Request, res: Response) {
   res.set("Cache-Control", "no-store");
@@ -41,7 +41,9 @@ export async function sharedCoach(req: Request, res: Response) {
         const q = (await pool.query(ACTIVE_VOICE_QUESTION_SQL +
           "and c.activity_key=$2 and c.level=$3 and ($4::text is null or c.id::text=$4) order by random() limit 1",
           [locale,activity,level,scoring?id:null])).rows[0];
-        if (!q || q.scorer_key==="engagement_only" || (scoring && version!==q.content_version)) throw Error();
+        // Engagement-only prompts may be checked and prepared, but never sent
+        // through a performance scorer. The caller records participation only.
+        if (!q || (scoring && (q.scorer_key==="engagement_only" || version!==q.content_version))) throw Error();
         if (action==="check") output.push(entry);
         else if (!scoring) output.push(publicStep(q,index,locale));
         else {

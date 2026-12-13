@@ -16,4 +16,11 @@ POST /api/shared-coach/v1 receives JSON with action check, prepare or score, a s
 
 Voice sends short transcript-matched answer values only. Touch sends the activity trace. These may contain sensitive information. Do not log request bodies. No account IDs, member identifiers, full transcripts or contact details are needed. Score responses carry correct and possible. Touch percentages use a denominator of 100. Voice uses confirmed points. Unconfirmed answers do not contribute a score. Exclude these records from baseline comparisons until calibrated.
 
+Curious Minds is the participation-only exception. The provider permits
+`check` and `prepare` for its reviewed prompt but refuses `score`. Care
+Operations may use a transcript match transiently to confirm that the member
+responded, but it must not send the reflection to this endpoint, persist it in
+the practice result or create a performance line. The activity allowlist still
+controls whether an environment can use it.
+
 This interface covers the existing staff Touch practice flow and programme Voice adapter. The published-coach QA shortcut, independent consumer app sessions and standalone plans retain their separate contracts.
