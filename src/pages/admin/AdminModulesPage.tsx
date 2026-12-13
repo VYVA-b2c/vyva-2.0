@@ -1,3 +1,4 @@
+import BrainCoachTestPanel from "./BrainCoachTestPanel";
 import { Link, useLocation } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -111,6 +112,7 @@ const modules: AdminModule[] = [
       { label: "Learning library", path: "/admin/learning-library", icon: BookOpen },
       { label: "Content review", path: "/admin/content-review", icon: Sparkles },
       { label: "What's On", path: "/admin/curated-activities", icon: CalendarCheck },
+      { label: "Brain Coach test", path: "/admin?module=brain-coach-test", icon: Brain },
       { label: "Brain Coach voice", path: "/admin/brain-coach", icon: Brain },
       { label: "Cognitive assessment", path: "/admin/cognitive-assessment", icon: Brain },
       { label: "Home cards", path: "/admin/home-cards", icon: Home },
@@ -184,6 +186,7 @@ const toneClasses: Record<AdminModule["tone"], { panel: string; icon: string; ac
 export default function AdminModulesPage() {
   const { user } = useAuth();
   const location = useLocation();
+  if (new URLSearchParams(location.search).get("module") === "brain-coach-test") return <BrainCoachTestPanel />;
   const isConsole = new URLSearchParams(location.search).get("module") === "console";
   const isSuperAdmin = user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
   const visibleModules = isConsole ? consoleModules : modules;
