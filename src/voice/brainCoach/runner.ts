@@ -4,7 +4,13 @@ import {
 } from "@/lib/brainCoachVoiceSession";
 import type { BrainCoachAnswerKind, VoiceProvider } from "./types";
 
-const PROVIDER_INSTRUCTIONS = "Read only the exact text supplied by VYVA. Do not add, judge, score, praise, correct, or choose questions.";
+const providerInstructions: Record<string, string> = {
+  en: "Read only the exact text supplied by VYVA. Speak only English. Do not add, judge, score, praise, correct, solve, or choose questions.",
+  es: "Lee únicamente el texto exacto proporcionado por VYVA. Habla solamente en español. No añadas, juzgues, puntúes, elogies, corrijas, resuelvas ni elijas preguntas.",
+  de: "Lies nur den exakten Text vor, den VYVA bereitstellt. Sprich ausschließlich Deutsch. Ergänze, bewerte, lobe, korrigiere oder löse nichts und wähle keine Fragen aus.",
+  fr: "Lisez uniquement le texte exact fourni par VYVA. Parlez seulement en français. N’ajoutez rien, ne jugez pas, ne notez pas, ne félicitez pas, ne corrigez pas, ne résolvez rien et ne choisissez aucune question.",
+  pt: "Leia apenas o texto exato fornecido pela VYVA. Fale somente em português. Não acrescente, julgue, pontue, elogie, corrija, resolva nem escolha perguntas.",
+};
 
 const activityLabels: Record<string, Record<string, string>> = {
   en: {
@@ -228,8 +234,11 @@ export class BrainCoachVoiceRunner {
     if (!this.connected) return null;
     this.listening = true;
     try {
+      // Arm the transcript waiter before opening the microphone. If the member
+      // answers promptly, speech_started must never arrive before a waiter exists.
+      const transcript = this.provider.listen({ kind, timeoutMs: this.timeoutMs });
       this.updateMicrophone();
-      return await this.provider.listen({ kind, timeoutMs: this.timeoutMs });
+      return await transcript;
     } finally {
       this.listening = false;
       if (this.connected) this.updateMicrophone();
@@ -283,7 +292,7 @@ export class BrainCoachVoiceRunner {
       this.provider.onConnection((state) => { void this.session.stage(state).catch(() => {}); });
       await this.provider.connect({
         language: activeStep.content.language,
-        instructions: PROVIDER_INSTRUCTIONS,
+        instructions: providerInstructions[activeStep.content.language.split("-")[0]!] ?? providerInstructions.en!,
       });
       if (this.stopped) return;
       this.connected = true;

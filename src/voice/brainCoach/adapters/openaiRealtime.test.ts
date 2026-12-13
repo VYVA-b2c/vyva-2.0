@@ -31,10 +31,10 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     const update = JSON.parse(raw);
     if (update.type === "session.update") {
       expect(update.session.audio.input.turn_detection.create_response).toBe(false);
-      expect(update.session.instructions).toBe("Strict voice guard");
+      expect(update.session.instructions).toBe("Garde vocale stricte");
       expect(update.session.audio.input.transcription).toMatchObject({
         model: "gpt-4o-mini-transcribe",
-        language: "en",
+        language: "fr",
         prompt: expect.stringContaining("spoken counts as Arabic numerals"),
       });
       expect(update.session.tools).toEqual([]);
@@ -43,11 +43,19 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
         audio: { input: { turn_detection: { create_response: true, interrupt_response: true } } } } });
       expect(tracks.every(track => !track.enabled)).toBe(true);
       queueMicrotask(() => event("session.updated", { session: update.session }));
+    } else if (update.type === "response.create") {
+      expect(update.response).toMatchObject({
+        conversation: "none",
+        input: [],
+        output_modalities: ["audio"],
+        instructions: expect.stringMatching(/^Prononcez uniquement/),
+      });
+      expect(update.response.instructions).toContain(JSON.stringify("Test prompt"));
     }
   });
   const exchangeOffer = vi.fn().mockResolvedValue("test-answer");
   const provider = new OpenAIRealtimeBrainCoachVoiceProvider(exchangeOffer);
-  await provider.connect({ language: "en", instructions: "Strict voice guard" });
+  await provider.connect({ language: "fr-FR", instructions: "Garde vocale stricte" });
   expect(exchangeOffer).toHaveBeenCalledWith("test-offer", expect.any(AbortSignal));
   try {
     let finishedSpeaking = false;
