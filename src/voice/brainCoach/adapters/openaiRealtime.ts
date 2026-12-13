@@ -146,7 +146,13 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
       }
       return;
     }
-    if (event.type === "conversation.item.input_audio_transcription.failed") this.finishListen(null);
+    if (event.type === "conversation.item.input_audio_transcription.failed") {
+      // A failure is scoped to the audio item that opened this listen window.
+      // Late failures from a muted or timed-out attempt must not cancel its retry.
+      if (event.item_id && this.transcriptWaiter?.items.has(event.item_id)) {
+        this.finishListen(null);
+      }
+    }
   };
 
   async connect(opts: { language:string; instructions:string }): Promise<void> {

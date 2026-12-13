@@ -94,6 +94,7 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     provider.setMuted(true); // A second click must leave the muted retry available.
     provider.setMuted(false);
     event("conversation.item.input_audio_transcription.completed", { item_id: "cancelled", transcript: "old" });
+    event("conversation.item.input_audio_transcription.failed", { item_id: "cancelled" });
     event("input_audio_buffer.speech_started", { item_id: "current" });
     event("conversation.item.input_audio_transcription.completed", { item_id: "current", transcript: "new" });
     await expect(retry).resolves.toBe("new");
