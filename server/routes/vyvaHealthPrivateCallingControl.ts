@@ -5,9 +5,9 @@ import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { assertHealthContactNotOptedOut } from "../services/vyvaHealthInbound.js";
 import { requestPrivateStudio } from "./vyvaHealthPrivateCalling.js";
+import { probeQaStudio, qaCallPurpose, qaInviteLifetimeMs, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
 
 const graph = "https://graph.facebook.com/v27.0/1415540394986232";
-const purpose = "private_studio_brain_coach_invite";
 const hash = (value: string) => createHash("sha256").update(value).digest();
 
 type MetaResponseBody = {
@@ -19,7 +19,9 @@ type MetaResponseBody = {
 
 export async function postPrivateCallingControl(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
-  const access = process.env.VYVA_PRIVATE_CALL_OPERATOR_KEY;
+  const action = req.params.action;
+  const qa = action === "qa-invite" || action === "qa-status" || action === "qa-check";
+  const access = qa ? process.env.VYVA_PRIVATE_CALL_QA_TOKEN : process.env.VYVA_PRIVATE_CALL_OPERATOR_KEY;
   if (!access || !timingSafeEqual(hash(req.get("authorization") ?? ""), hash(`Bearer ${access}`))) {
     return res.sendStatus(401);
   }
@@ -28,8 +30,12 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
   if (process.env.VYVA_PRIVATE_CALL_ENABLED !== "1" || !token || !tester || !/^\d{7,15}$/.test(tester)) {
     return res.sendStatus(503);
   }
-  const action = req.params.action;
-  if (action !== "check" && action !== "enable" && action !== "invite") return res.sendStatus(404);
+  if (!qa && action !== "check" && action !== "enable" && action !== "invite") return res.sendStatus(404);
+  const purpose = qa ? qaInvitePurpose : "private_studio_brain_coach_invite";
+  const recipient = `+${tester}`;
+  if (action === "qa-invite" && req.body?.destination !== recipient) {
+    return res.status(403).json({ reason: "destination_not_approved" });
+  }
 
   async function meta(path: "settings" | "messages", body?: unknown) {
     const response = await fetch(`${graph}/${path}`, { method: body ? "POST" : "GET",
@@ -41,7 +47,23 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
   }
 
   try {
-    const studio = (await requestPrivateStudio({ probe: true })) as { ready?: unknown } | null;
+    if (action === "qa-status") {
+      const [invite] = await db.select({ status: communicationsLog.status, sentAt: communicationsLog.sent_at,
+        createdAt: communicationsLog.created_at }).from(communicationsLog)
+        .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient))).limit(1);
+      if (!invite) return res.json({ available: true, receipt: null });
+      const [call] = await db.select({ status: communicationsLog.status, at: communicationsLog.created_at,
+        metadata: communicationsLog.metadata }).from(communicationsLog)
+        .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);
+      const expired = invite.sentAt && Date.now() >= +new Date(invite.sentAt) + qaInviteLifetimeMs;
+      const metadata = call?.metadata as { studioVersion?: number } | undefined;
+      const status = call ? (call.status === "accepted" ? "call_accepted" : "call_failed")
+        : invite.status === "accepted" ? (expired ? "expired" : "sent") : invite.status === "failed" ? "rejected" : "pending";
+      return res.json({ available: true, receipt: { status, at: call?.at ?? invite.sentAt ?? invite.createdAt,
+        language: "en", studioVersion: metadata?.studioVersion ?? null } });
+    }
+
+    const studio = (qa ? await probeQaStudio() : await requestPrivateStudio({ probe: true })) as { ready?: unknown } | null;
     if (studio?.ready !== true) return res.status(503).json({ reason: "studio_unavailable" });
 
     if (action === "enable") {
@@ -59,24 +81,26 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     const publicButtonOff = settings.data?.calling?.call_icon_visibility === "DISABLE_ALL";
     const calling = settings.data?.calling?.status === "ENABLED";
     if (!settings.ok) return res.status(502).json({ reason: "meta_settings_read_failed", code: settings.data?.error?.code });
-    if (action !== "invite") return res.json({ studioReady: true, calling, publicButtonOff });
+    if (action !== "invite" && action !== "qa-invite") return res.json({ studioReady: true, calling, publicButtonOff });
     if (!publicButtonOff || !calling) return res.status(409).json({ reason: "private_call_settings_required" });
 
-    await assertHealthContactNotOptedOut(`+${tester}`);
+    await assertHealthContactNotOptedOut(recipient);
     const reserved = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${purpose}))`);
       const [prior] = await tx.select({ id: communicationsLog.id, status: communicationsLog.status }).from(communicationsLog)
-        .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, `+${tester}`))).limit(1);
+        .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient))).limit(1);
       if (prior) return { ...prior, existing: true };
       const [row] = await tx.insert(communicationsLog).values({
-        purpose, recipient: `+${tester}`, channel: "whatsapp", status: "pending",
+        purpose, recipient, channel: "whatsapp", status: "pending",
       }).returning({ id: communicationsLog.id, status: communicationsLog.status });
       return { ...row, existing: false };
     });
     if (reserved.existing) return res.json({ submitted: reserved.status === "accepted", status: reserved.status });
     const send = await meta("messages", {
       messaging_product: "whatsapp", recipient_type: "individual", to: tester, type: "interactive",
-      interactive: { type: "voice_call", body: { text: "VYVA Health private test. Tap below to try Studio Brain Coach in Development." },
+      interactive: { type: "voice_call", body: { text: qa
+        ? "VYVA Health private test. Tap Try Brain Coach to speak with Studio Brain Coach in English."
+        : "VYVA Health private test. Tap below to try Studio Brain Coach in Development." },
         action: { name: "voice_call", parameters: { display_text: "Try Brain Coach", ttl_minutes: 20 } } },
     });
     const messageId = send.data?.messages?.[0]?.id;
