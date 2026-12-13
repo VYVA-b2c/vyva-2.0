@@ -16,6 +16,7 @@ import {
   BRAIN_COACH_MAX_LEVEL,
 } from "./shared/brainCoachProgression";
 import { normalizeGameLanguage } from "./shared/language";
+import { trace } from "./shared/engineSession";
 
 const SYMBOLS = ["★", "●", "▲", "■", "♦"];
 const BRAND = {
@@ -210,6 +211,20 @@ function normalizeSequence(row) {
   };
 }
 
+function engineSequence(step) {
+  if (!step?.content?.payload) return null;
+  const payload = step.content.payload;
+  const duration = Number(step.params?.round_duration_ms);
+  return normalizeSequence({
+    id: step.content.id,
+    ...payload,
+    symbol_count: Array.isArray(payload.symbol_stream) ? payload.symbol_stream.length : 0,
+    round_duration_ms: Number.isFinite(duration) ? duration : 30000,
+    difficulty_tier: step.level,
+    language: step.content.language,
+  });
+}
+
 function getTapStats(tapLog, sequence) {
   const hits = tapLog.filter((entry) => entry.wasMatch && entry.tapped).length;
   const misses = tapLog.filter((entry) => entry.wasMatch && !entry.tapped).length;
@@ -270,9 +285,11 @@ function NumberPicker({ value, min, max, onChange, ariaLabel, increaseLabel, dec
   );
 }
 
-export default function DualTaskWalk({ userId, onExit, previewResult = false }) {
+export default function DualTaskWalk({ userId, onExit, previewResult = false, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const lang = normalizeGameLanguage(language);
+  const servedSequence = useMemo(() => engineSequence(engineStep), [engineStep]);
+  const engineMode = Boolean(servedSequence && onEngineTrace);
   const text = useMemo(() => ({
     loading: t("brainGames.dualTask.loading"),
     back: t("common.back"),
@@ -328,9 +345,9 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
     tutorialTap: t("brainGames.dualTask.tutorialTap", "Tap repeats"),
   }), [t]);
 
-  const [screen, setScreen] = useState(previewResult ? "result" : "loading");
-  const [sequence, setSequence] = useState(previewResult ? FALLBACK_SEQUENCE : null);
-  const [userState, setUserState] = useState(previewResult ? getDefaultUserState(userId) : null);
+  const [screen, setScreen] = useState(previewResult ? "result" : engineMode ? "intro" : "loading");
+  const [sequence, setSequence] = useState(previewResult ? FALLBACK_SEQUENCE : servedSequence);
+  const [userState, setUserState] = useState(previewResult || engineMode ? getDefaultUserState(userId) : null);
   const [tutorialSeen, setTutorialSeen] = useState(() => readTutorialSeen(userId));
   const [tutorialReturnScreen, setTutorialReturnScreen] = useState("intro");
 
@@ -636,6 +653,20 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
     }
     clearRoundTimers();
 
+    if (engineMode) {
+      if (abandoned) {
+        onExit?.();
+        return;
+      }
+      setIsFinalizing(true);
+      const submitted = onEngineTrace(trace.dualTaskWalk(
+        serial7sLogRef.current.map((entry) => Number(entry.given)),
+        tapLogRef.current.filter((entry) => entry.tapped).map((entry) => Number(entry.index)),
+      ));
+      if (submitted && typeof submitted.then === "function") await submitted;
+      return;
+    }
+
     const result = computeScore(serial7sLogRef.current, tapLogRef.current, seq, abandoned);
     setSessionResult(result);
 
@@ -651,7 +682,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
     } else if (onExit) {
       onExit();
     }
-  }, [clearRoundTimers, computeScore, evaluateTapWindow, onExit, saveSession, updateUserState]);
+  }, [clearRoundTimers, computeScore, engineMode, evaluateTapWindow, onEngineTrace, onExit, saveSession, updateUserState]);
 
   const checkRoundCompletion = useCallback(() => {
     const seq = sequenceRef.current;
@@ -788,6 +819,16 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
 
   useEffect(() => {
     if (previewResult) return undefined;
+    if (engineMode) {
+      setUserState(getDefaultUserState(userId));
+      setSequence(servedSequence);
+      sequenceRef.current = servedSequence;
+      setPickerValue(servedSequence.start_number);
+      setPickerTouched(false);
+      setTutorialReturnScreen("intro");
+      setScreen("intro");
+      return undefined;
+    }
     let active = true;
 
     async function prepare() {
@@ -820,7 +861,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
     return () => {
       active = false;
     };
-  }, [loadSequence, loadUserState, previewResult, userId]);
+  }, [engineMode, loadSequence, loadUserState, previewResult, servedSequence, userId]);
 
   useEffect(() => clearRoundTimers, [clearRoundTimers]);
 
@@ -885,6 +926,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
           <button
             type="button"
             onClick={() => startRound()}
+            data-testid="button-dual-task-start"
             className="min-h-[72px] w-full shrink-0 rounded-full px-6 text-[26px] font-bold text-white shadow-vyva-card sm:px-8 sm:text-[28px]"
             style={{ background: BRAND.purple }}
           >
@@ -1035,6 +1077,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
                   <button
                     type="button"
                     onClick={handleSerial7sConfirm}
+                    data-testid="button-dual-task-confirm"
                     disabled={!pickerTouched}
                     aria-label={text.confirm}
                     title={text.confirm}
@@ -1062,7 +1105,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
                       {previousSymbol}
                     </div>
                     <span className="text-[32px] font-bold text-[#A899B2]" aria-hidden="true">=</span>
-                    <div className="flex size-[88px] shrink-0 items-center justify-center rounded-[28px] border-2 bg-white text-[52px] font-bold leading-none shadow-sm sm:size-[132px] sm:text-[76px]" style={{ borderColor: BRAND.border }}>
+                    <div data-testid="dual-task-current-symbol" className="flex size-[88px] shrink-0 items-center justify-center rounded-[28px] border-2 bg-white text-[52px] font-bold leading-none shadow-sm sm:size-[132px] sm:text-[76px]" style={{ borderColor: BRAND.border }}>
                       {currentSymbol}
                     </div>
                   </>
@@ -1071,6 +1114,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false }) 
               <button
                 type="button"
                 onClick={handleTap}
+                data-testid="button-dual-task-tap"
                 disabled={symbolsComplete}
                 aria-label={text.tapHere}
                 title={text.tapHere}

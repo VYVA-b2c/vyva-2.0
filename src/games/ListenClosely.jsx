@@ -25,6 +25,7 @@ import {
   playListenCloselySound,
   scheduleListenCloselySoundscape,
 } from "./shared/listenCloselyAudio";
+import { trace } from "./shared/engineSession";
 
 const BRAND = {
   purple: "#6B21A8",
@@ -80,6 +81,23 @@ function useLatestRef(value) {
     ref.current = value;
   }, [value]);
   return ref;
+}
+
+function numericEngineParam(value, fallback) {
+  if (Number.isFinite(Number(value))) return Number(value);
+  if (value && typeof value === "object" && Number.isFinite(Number(value.min))) return Number(value.min);
+  return fallback;
+}
+
+function engineSoundscape(step) {
+  if (!step?.content?.payload) return null;
+  return normalizeListenCloselySoundscape({
+    id: step.content.id,
+    difficulty_tier: step.level,
+    ...step.content.payload,
+    duration_seconds: numericEngineParam(step.params?.duration_seconds, 18),
+    response_window_ms: numericEngineParam(step.params?.response_window_ms, 1600),
+  });
 }
 
 function ProgressBar({ value }) {
@@ -141,18 +159,23 @@ function ListenTutorialVisual() {
   );
 }
 
-export default function ListenClosely({ userId, onExit }) {
+export default function ListenClosely({ userId, onExit, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
-  const [screen, setScreen] = useState("loading");
-  const [soundscape, setSoundscape] = useState(null);
-  const [userState, setUserState] = useState(null);
+  const servedSoundscape = useMemo(() => engineSoundscape(engineStep), [engineStep]);
+  const engineMode = Boolean(servedSoundscape && onEngineTrace);
+  const [screen, setScreen] = useState(() => (
+    engineMode ? (readListenCloselyTutorialSeen(userId) ? "intro" : "tutorial") : "loading"
+  ));
+  const [soundscape, setSoundscape] = useState(servedSoundscape);
+  const [userState, setUserState] = useState(engineMode ? getDefaultListenCloselyUserState(userId ?? "") : null);
   const [loadNote, setLoadNote] = useState("");
   const [sessionResult, setSessionResult] = useState(null);
   const [progressPct, setProgressPct] = useState(0);
   const [hitFeedback, setHitFeedback] = useState(false);
   const [saving, setSaving] = useState(false);
   const [audioWarning, setAudioWarning] = useState("");
+  const [comparisonCounts, setComparisonCounts] = useState({});
 
   const audioContextRef = useRef(null);
   const endTimerRef = useRef(null);
@@ -163,6 +186,8 @@ export default function ListenClosely({ userId, onExit }) {
   const finalizingRef = useRef(false);
   const tapTimesRef = useRef([]);
   const consumedPreviewTargetsRef = useRef(new Set());
+  const engineStepKey = engineMode ? `${engineStep?.step_index}:${servedSoundscape.id}` : null;
+  const engineStepKeyRef = useRef(engineStepKey);
   const soundscapeRef = useLatestRef(soundscape);
   const userStateRef = useLatestRef(userState);
 
@@ -312,12 +337,35 @@ export default function ListenClosely({ userId, onExit }) {
   }, [closeAudio, loadSoundscape, loadUserState, stopTimers, t, userId]);
 
   useEffect(() => {
+    if (engineMode) {
+      if (engineStepKeyRef.current === engineStepKey) {
+        return () => {
+          stopTimers();
+          closeAudio();
+        };
+      }
+      engineStepKeyRef.current = engineStepKey;
+      stopTimers();
+      closeAudio();
+      finalizingRef.current = false;
+      sessionSavedRef.current = false;
+      tapTimesRef.current = [];
+      consumedPreviewTargetsRef.current = new Set();
+      setComparisonCounts({});
+      setUserState(getDefaultListenCloselyUserState(userId ?? ""));
+      setSoundscape(servedSoundscape);
+      setScreen(readListenCloselyTutorialSeen(userId) ? "intro" : "tutorial");
+      return () => {
+        stopTimers();
+        closeAudio();
+      };
+    }
     void loadGame();
     return () => {
       stopTimers();
       closeAudio();
     };
-  }, [closeAudio, loadGame, stopTimers]);
+  }, [closeAudio, engineMode, engineStepKey, loadGame, servedSoundscape, stopTimers, userId]);
 
   const saveSession = useCallback(async (result) => {
     if (!userId || sessionSavedRef.current) return null;
@@ -416,6 +464,20 @@ export default function ListenClosely({ userId, onExit }) {
     closeAudio();
     setSaving(true);
 
+    if (engineMode) {
+      if (abandoned) {
+        setSaving(false);
+        return null;
+      }
+      const raw = normalizeListenCloselySoundscape(currentSoundscape).mode === "count_compare"
+        ? trace.listenClosely({ counts: comparisonCounts })
+        : trace.listenClosely({ tapsMs: tapTimesRef.current });
+      const submitted = onEngineTrace(raw);
+      if (submitted && typeof submitted.then === "function") await submitted;
+      setSaving(false);
+      return raw;
+    }
+
     const result = computeListenCloselyResult({
       soundscape: currentSoundscape,
       tapTimesMs: tapTimesRef.current,
@@ -431,7 +493,7 @@ export default function ListenClosely({ userId, onExit }) {
     setSaving(false);
     if (!abandoned) setScreen("result");
     return resultWithState;
-  }, [closeAudio, saveSession, soundscapeRef, stopTimers, updateUserState, userStateRef]);
+  }, [closeAudio, comparisonCounts, engineMode, onEngineTrace, saveSession, soundscapeRef, stopTimers, updateUserState, userStateRef]);
 
   const playSoundSample = useCallback(async (soundCharacter) => {
     const context = await getAudioContext();
@@ -457,6 +519,7 @@ export default function ListenClosely({ userId, onExit }) {
     sessionSavedRef.current = false;
     tapTimesRef.current = [];
     consumedPreviewTargetsRef.current = new Set();
+    setComparisonCounts({});
     setHitFeedback(false);
     setProgressPct(0);
     setScreen("playing");
@@ -509,7 +572,17 @@ export default function ListenClosely({ userId, onExit }) {
     void finishSession(false, choice);
   }, [finishSession]);
 
+  const handleEngineCountsSubmit = useCallback(() => {
+    void finishSession(false);
+  }, [finishSession]);
+
   const handleExit = useCallback(() => {
+    if (engineMode) {
+      stopTimers();
+      closeAudio();
+      onExit?.();
+      return;
+    }
     if (screen === "playing") {
       void finishSession(true).finally(() => onExit?.());
       return;
@@ -517,7 +590,7 @@ export default function ListenClosely({ userId, onExit }) {
     onExit?.();
     stopTimers();
     closeAudio();
-  }, [closeAudio, finishSession, onExit, screen, stopTimers]);
+  }, [closeAudio, engineMode, finishSession, onExit, screen, stopTimers]);
 
   const resultState = sessionResult?.userState ?? userState ?? getDefaultListenCloselyUserState(userId ?? "");
   const resultIsGood = Number(sessionResult?.score ?? 0) >= 650;
@@ -525,11 +598,15 @@ export default function ListenClosely({ userId, onExit }) {
     ? t("games.listenClosely.tapSpecialShort", "Tap only for this sound.")
     : t("games.listenClosely.tapTargetShort", "Tap when you hear it.");
   const compareInstruction = t(
-    "games.listenClosely.instructionCompare",
-    "Listen to both sounds. At the end, choose which one you heard more often.",
+    engineMode ? "games.listenClosely.instructionCountCompare" : "games.listenClosely.instructionCompare",
+    engineMode
+      ? "Listen to both sounds. Count how many times you hear each one."
+      : "Listen to both sounds. At the end, choose which one you heard more often.",
   );
   const tutorialRespond = isCompareMode
-    ? t("games.listenClosely.tutorialChoose", "Choose more")
+    ? engineMode
+      ? t("games.listenClosely.tutorialCountEach", "Count each sound")
+      : t("games.listenClosely.tutorialChoose", "Choose more")
     : t("games.listenClosely.tutorialTap", "Tap when heard");
 
   if (screen === "loading") {
@@ -652,6 +729,7 @@ export default function ListenClosely({ userId, onExit }) {
               <button
                 type="button"
                 onClick={() => void startSession()}
+                data-testid="button-listen-closely-start"
                 className="flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full px-6 text-[19px] font-extrabold text-white shadow-vyva-hero active:scale-[0.99]"
                 style={{ background: BRAND.purple }}
               >
@@ -804,22 +882,59 @@ export default function ListenClosely({ userId, onExit }) {
             <Headphones size={50} />
           </div>
           <h1 className="mt-5 font-display text-[42px] font-bold leading-tight">
-            {t("games.listenClosely.whichMore", "Which sound happened more?")}
+            {engineMode
+              ? t("games.listenClosely.howManyEach", "How many of each sound did you hear?")
+              : t("games.listenClosely.whichMore", "Which sound happened more?")}
           </h1>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {[normalizedSoundscape.target_sound_character, normalizedSoundscape.second_target_sound_character].map((sound) => (
-              <button
-                key={sound}
-                type="button"
-                onClick={() => handleComparisonChoice(sound)}
-                disabled={saving}
-                className="min-h-[104px] rounded-[22px] border bg-white px-5 text-[28px] font-black shadow-sm transition-transform active:scale-[0.99]"
-                style={{ borderColor: BRAND.border, color: BRAND.purple }}
-              >
-                {soundLabel(t, sound)}
-              </button>
+              engineMode ? (
+                <label key={sound} className="rounded-[22px] border bg-white p-5 text-left shadow-sm" style={{ borderColor: BRAND.border }}>
+                  <span className="block text-[22px] font-black" style={{ color: BRAND.purple }}>{soundLabel(t, sound)}</span>
+                  <span className="mt-1 block text-[15px] font-bold" style={{ color: BRAND.muted }}>
+                    {t("games.listenClosely.howMany", "How many did you hear?")}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="99"
+                    inputMode="numeric"
+                    value={comparisonCounts[sound] ?? 0}
+                    onChange={(event) => setComparisonCounts((current) => ({
+                      ...current,
+                      [sound]: Math.max(0, Math.min(99, Number(event.target.value) || 0)),
+                    }))}
+                    data-testid={`listen-count-${sound}`}
+                    className="mt-3 min-h-[64px] w-full rounded-[16px] border px-4 text-center text-[30px] font-black"
+                    style={{ borderColor: BRAND.border, color: BRAND.ink }}
+                  />
+                </label>
+              ) : (
+                <button
+                  key={sound}
+                  type="button"
+                  onClick={() => handleComparisonChoice(sound)}
+                  disabled={saving}
+                  className="min-h-[104px] rounded-[22px] border bg-white px-5 text-[28px] font-black shadow-sm transition-transform active:scale-[0.99]"
+                  style={{ borderColor: BRAND.border, color: BRAND.purple }}
+                >
+                  {soundLabel(t, sound)}
+                </button>
+              )
             ))}
           </div>
+          {engineMode && (
+            <button
+              type="button"
+              onClick={handleEngineCountsSubmit}
+              disabled={saving}
+              data-testid="button-listen-counts-submit"
+              className="mt-5 min-h-[64px] w-full rounded-full px-6 text-[20px] font-extrabold text-white disabled:opacity-60"
+              style={{ background: BRAND.purple }}
+            >
+              {t("common.continue", "Continue")}
+            </button>
+          )}
         </section>
       </BrainCoachActivityShell>
     );

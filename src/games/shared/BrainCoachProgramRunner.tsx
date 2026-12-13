@@ -8,6 +8,8 @@ const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
 const CategorySort = lazy(() => import("../CategorySort"));
 const RememberLater = lazy(() => import("../RememberLater"));
+const DualTaskWalk = lazy(() => import("../DualTaskWalk"));
+const ListenClosely = lazy(() => import("../ListenClosely"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -44,6 +46,8 @@ export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   sequence_memory: (props) => <EngineMemoryGame {...props} />,
   category_sort: (props) => <CategorySort {...props} />,
   remember_later: (props) => <RememberLater {...props} />,
+  dual_task_walk: (props) => <DualTaskWalk {...props} />,
+  listen_closely: (props) => <ListenClosely {...props} />,
 };
 
 export default function BrainCoachProgramRunner({
