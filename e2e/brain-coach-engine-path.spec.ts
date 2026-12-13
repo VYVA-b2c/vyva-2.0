@@ -119,13 +119,13 @@ const faceStep = {
   })),
 };
 
-/** An activity the runner still has no component for. */
+/** A registered activity the runner still has no component for. */
 const unwiredStep = {
-  step_index: 0, activity_key: "listen_closely", area: "calm", level: 1,
+  step_index: 0, activity_key: "breath_garden", area: "calm", level: 1,
   completed: false, params: {},
   content: {
     id: "44444444-4444-4444-8444-444444444444", content_version: "import-2026-11-29",
-    language: null, payload: { target_sound_character: "drip", target_event_times: [1000] },
+    language: null, payload: {},
   },
   assets: [],
 };
@@ -326,14 +326,12 @@ test("an unwired slot says so rather than rendering empty content", async ({ pag
 
   await page.goto(RUNNER);
 
-  // Slot 0 of memory_and_focus is the memory area, which 2b does not wire.
-  // The runner must not hand that step to a trail component.
+  // The route must not hand an activity without an engine component to a
+  // different game merely because both live in the same programme.
   await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
   expect(recorded).toHaveLength(0);
 
-  // Leaving has to close the session. Both programs open on a slot this phase
-  // does not wire, so this is the ordinary way out of the runner, and a
-  // session nobody closes is a row that stays open for good.
+  // Leaving has to close the session; otherwise the row stays open for good.
   await page.getByTestId("button-runner-exit").click();
   await expect.poll(() => abandoned.length, { timeout: 15_000 }).toBe(1);
 });

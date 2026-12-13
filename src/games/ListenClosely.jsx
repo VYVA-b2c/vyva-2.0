@@ -187,7 +187,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   const tapTimesRef = useRef([]);
   const consumedPreviewTargetsRef = useRef(new Set());
   const engineStepKey = engineMode ? `${engineStep?.step_index}:${servedSoundscape.id}` : null;
-  const engineStepKeyRef = useRef(engineStepKey);
+  const servedSoundscapeRef = useLatestRef(servedSoundscape);
   const soundscapeRef = useLatestRef(soundscape);
   const userStateRef = useLatestRef(userState);
 
@@ -337,35 +337,31 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   }, [closeAudio, loadSoundscape, loadUserState, stopTimers, t, userId]);
 
   useEffect(() => {
-    if (engineMode) {
-      if (engineStepKeyRef.current === engineStepKey) {
-        return () => {
-          stopTimers();
-          closeAudio();
-        };
-      }
-      engineStepKeyRef.current = engineStepKey;
+    if (!engineMode || !engineStepKey || !servedSoundscapeRef.current) return undefined;
+    stopTimers();
+    closeAudio();
+    finalizingRef.current = false;
+    sessionSavedRef.current = false;
+    tapTimesRef.current = [];
+    consumedPreviewTargetsRef.current = new Set();
+    setComparisonCounts({});
+    setUserState(getDefaultListenCloselyUserState(userId ?? ""));
+    setSoundscape(servedSoundscapeRef.current);
+    setScreen(readListenCloselyTutorialSeen(userId) ? "intro" : "tutorial");
+    return () => {
       stopTimers();
       closeAudio();
-      finalizingRef.current = false;
-      sessionSavedRef.current = false;
-      tapTimesRef.current = [];
-      consumedPreviewTargetsRef.current = new Set();
-      setComparisonCounts({});
-      setUserState(getDefaultListenCloselyUserState(userId ?? ""));
-      setSoundscape(servedSoundscape);
-      setScreen(readListenCloselyTutorialSeen(userId) ? "intro" : "tutorial");
-      return () => {
-        stopTimers();
-        closeAudio();
-      };
-    }
+    };
+  }, [closeAudio, engineMode, engineStepKey, servedSoundscapeRef, stopTimers, userId]);
+
+  useEffect(() => {
+    if (engineMode) return undefined;
     void loadGame();
     return () => {
       stopTimers();
       closeAudio();
     };
-  }, [closeAudio, engineMode, engineStepKey, loadGame, servedSoundscape, stopTimers, userId]);
+  }, [closeAudio, engineMode, loadGame, stopTimers]);
 
   const saveSession = useCallback(async (result) => {
     if (!userId || sessionSavedRef.current) return null;

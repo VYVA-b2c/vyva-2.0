@@ -1,14 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ListenClosely from "./ListenClosely";
 
-const translate = (_key: string, fallback?: string) => fallback ?? _key;
+const i18n = vi.hoisted(() => ({
+  language: "en",
+  t: (_key: string, fallback?: string) => fallback ?? _key,
+}));
 
 vi.mock("@/i18n", () => ({
-  useLanguage: () => ({
-    language: "en",
-    t: translate,
-  }),
+  useLanguage: () => i18n,
 }));
 
 vi.mock("./shared/brainCoachSessions", () => ({
@@ -17,8 +17,11 @@ vi.mock("./shared/brainCoachSessions", () => ({
 
 describe("Listen Closely", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
     window.localStorage.clear();
+    i18n.language = "en";
+    i18n.t = (_key: string, fallback?: string) => fallback ?? _key;
   });
 
   it("shows the tutorial once and reopens it from Instructions", async () => {
@@ -74,5 +77,55 @@ describe("Listen Closely", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Back" }));
 
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an engine-controlled round running when the language changes", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("listenClosely:tutorialSeen:v1:member-1", "true");
+    const onEngineTrace = vi.fn();
+    const engineStep = {
+      step_index: 2,
+      activity_key: "listen_closely",
+      area: "focus",
+      level: 1,
+      completed: false,
+      params: { duration_seconds: 8, response_window_ms: 1600 },
+      content: {
+        id: "44444444-4444-4444-8444-444444444444",
+        content_version: "test-v1",
+        language: null,
+        payload: { target_sound_character: "drip", target_event_times: [1000] },
+      },
+      assets: [],
+    };
+    const view = render(
+      <ListenClosely
+        userId="member-1"
+        onExit={vi.fn()}
+        engineStep={engineStep}
+        onEngineTrace={onEngineTrace}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("button-listen-closely-start"));
+    });
+    expect(screen.getByText("Tap when you hear it.")).toBeInTheDocument();
+
+    i18n.language = "es";
+    i18n.t = (_key: string, fallback?: string) => fallback ? `[es] ${fallback}` : _key;
+    view.rerender(
+      <ListenClosely
+        userId="member-1"
+        onExit={vi.fn()}
+        engineStep={engineStep}
+        onEngineTrace={onEngineTrace}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_500);
+    });
+    expect(onEngineTrace).toHaveBeenCalledTimes(1);
   });
 });
