@@ -119,9 +119,9 @@ const faceStep = {
   })),
 };
 
-/** A registered activity the runner still has no component for. */
+/** An activity the runner still has no component for. */
 const unwiredStep = {
-  step_index: 0, activity_key: "breath_garden", area: "calm", level: 1,
+  step_index: 0, activity_key: "unsupported_fixture", area: "calm", level: 1,
   completed: false, params: {},
   content: {
     id: "44444444-4444-4444-8444-444444444444", content_version: "import-2026-11-29",
@@ -326,12 +326,11 @@ test("an unwired slot says so rather than rendering empty content", async ({ pag
 
   await page.goto(RUNNER);
 
-  // The route must not hand an activity without an engine component to a
-  // different game merely because both live in the same programme.
+  // Keep the fallback test independent of the growing activity registry.
   await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
   expect(recorded).toHaveLength(0);
 
-  // Leaving has to close the session; otherwise the row stays open for good.
+  // Leaving an unsupported step still closes the session.
   await page.getByTestId("button-runner-exit").click();
   await expect.poll(() => abandoned.length, { timeout: 15_000 }).toBe(1);
 });

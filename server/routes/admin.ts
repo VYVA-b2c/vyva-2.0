@@ -1,3 +1,4 @@
+import { withAccountAudit } from '../lib/accountAudit.js';
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -461,13 +462,13 @@ adminRouter.delete("/proxy-caregiver/:userId", async (req: Request, res: Respons
 
     const revokedUserIds = [...new Set(revokedMemberships.map((member) => member.user_id))];
     if (revokedUserIds.length) {
-      await db
+      await withAccountAudit(db, async (auditTx) => auditTx
         .update(users)
         .set({ active_profile_id: null })
         .where(and(
           inArray(users.id, revokedUserIds),
           eq(users.active_profile_id, userId),
-        ));
+        )));
     }
 
     await db

@@ -1,3 +1,4 @@
+import { withAccountAudit } from '../lib/accountAudit.js';
 import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
@@ -1732,10 +1733,10 @@ async function repairLegacyAccountWithoutActiveProfile(mapping: LoginMapping, pr
     })
     .onConflictDoNothing();
 
-  await db
+  await withAccountAudit(db, async (auditTx) => auditTx
     .update(users)
     .set({ active_profile_id: profileId })
-    .where(eq(users.id, mapping.login_uid));
+    .where(eq(users.id, mapping.login_uid)));
 }
 
 async function recordEvent(input: {
@@ -3236,10 +3237,10 @@ adminLifecycleRouter.patch("/account-subscriptions/:profileId", async (req: Requ
         })
         .onConflictDoNothing();
       if (!account.active_profile_id) {
-        await db
+        await withAccountAudit(db, async (auditTx) => auditTx
           .update(users)
           .set({ active_profile_id: profile.id })
-          .where(eq(users.id, account.id));
+          .where(eq(users.id, account.id)));
         syncedActiveProfileId = profile.id;
       } else {
         syncedActiveProfileId = account.active_profile_id;
@@ -3976,7 +3977,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request
       )).returning({ id: accessLinks.id });
 
       const clearedActiveProfiles = ownedProfileIdList.length
-        ? await tx.update(users).set({ active_profile_id: null }).where(inArray(users.active_profile_id, ownedProfileIdList)).returning({ id: users.id })
+        ? await withAccountAudit(tx, async (auditTx) => auditTx.update(users).set({ active_profile_id: null }).where(inArray(users.active_profile_id, ownedProfileIdList)).returning({ id: users.id }))
         : [];
 
       const deletedPasswordResetTokens = await tx
@@ -3984,7 +3985,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request
         .where(eq(passwordResetTokens.user_id, account.id))
         .returning({ id: passwordResetTokens.id });
 
-      const scrubbedAccounts = await tx.update(users).set({
+      const scrubbedAccounts = await withAccountAudit(tx, async (auditTx) => auditTx.update(users).set({
         email: null,
         phone_number: null,
         password_hash: `revoked:${deletedAt.getTime()}:${randomUUID()}`,
@@ -3992,7 +3993,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request
         onboarding_intent: REVOKED_LEGACY_LOGIN_INTENT,
         reset_token: null,
         reset_token_expires_at: null,
-      }).where(eq(users.id, account.id)).returning({ id: users.id });
+      }).where(eq(users.id, account.id)).returning({ id: users.id }));
       if (scrubbedAccounts.length !== 1) {
         throw new Error("Login account could not be revoked. Refresh and try again.");
       }

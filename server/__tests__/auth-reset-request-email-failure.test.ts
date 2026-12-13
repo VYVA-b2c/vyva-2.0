@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("../db.js", () => ({ db: mocks.db }));
+vi.mock("../lib/accountAudit.js", () => ({ withAccountAudit: async (_db: unknown, operation: (database: unknown) => unknown) => operation(mocks.db) }));
 vi.mock("../lib/email.js", () => ({
   sendMagicLoginEmail: vi.fn(),
   sendPasswordResetEmail: mocks.sendPasswordResetEmail,
