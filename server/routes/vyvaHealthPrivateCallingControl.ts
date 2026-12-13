@@ -117,7 +117,9 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     }
     await db.update(communicationsLog).set({ status: "failed" }).where(eq(communicationsLog.id, reserved.id));
     return res.status(502).json({ reason: "meta_invite_rejected", code });
-  } catch {
-    return res.status(503).json({ reason: "private_call_control_unavailable" });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    const qaFailure = qa && /^(?:qa_media_bridge_(?:unconfigured|connection_failed|http_\d{3})|qa_studio_voice_not_ready)$/.test(code);
+    return res.status(503).json({ reason: qaFailure ? code : "private_call_control_unavailable" });
   }
 }
