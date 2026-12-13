@@ -1,3 +1,4 @@
+import { withAccountAudit } from '../lib/accountAudit.js';
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq } from "drizzle-orm";
@@ -315,13 +316,13 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
     }
 
     try {
-      await db
+      await withAccountAudit(db, async (auditTx) => auditTx
         .update(users)
         .set({
           active_profile_id: profileId,
           onboarding_intent: parsed.data.setup_for,
         })
-        .where(eq(users.id, accountUserId));
+        .where(eq(users.id, accountUserId)));
     } catch (err) {
       if (!isMissingAccountProfileLinkColumnError(err)) throw err;
       console.warn("[onboarding] users profile link columns are missing; continuing with profile_memberships fallback.");

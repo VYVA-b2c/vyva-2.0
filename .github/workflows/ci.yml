@@ -166,6 +166,11 @@ jobs:
             --testTimeout=180000 \
             server/engagement/preventiveWebPushStore.postgres.test.ts
 
+      - name: Verify account-change audit on disposable PostgreSQL
+        # Account audit proof uses only this disposable PostgreSQL service.
+        # It rolls back all fixtures/schema and never connects to production.
+        run: node ./scripts/run-vitest.mjs --testTimeout=180000 migrations/20261213111851_account_change_audit.test.ts
+
       - name: Reset disposable schema before baseline bootstrap
         run: |
           node --input-type=module <<'NODE'
