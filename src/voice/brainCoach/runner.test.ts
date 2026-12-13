@@ -6,6 +6,7 @@ import type { BrainCoachConnectionState, VoiceProvider } from "./types";
 const voiceLines = { greeting:"Begin.", retry:"Again.", transition:"Next.", closing:"Complete." };
 const step = (index:number, kind:BrainCoachVoiceStep["content"]["payload"]["answer_kind"]="digits"):BrainCoachVoiceStep => ({
   step_index:index,
+  activity_key: index === 0 ? "reverse_digits" : "target_count",
   content:{ language:"en-GB", payload:{ prompt:`Prompt ${index}`, answer_kind:kind, questions:[], voice_lines:voiceLines } },
 });
 
@@ -45,7 +46,10 @@ describe("VYVA Brain Coach voice runner",()=>{
       {index:0,params:{answer:"123"}},
       {index:1,params:{answer:4}},
     ]);
-    expect(provider.spoken).toEqual(["Begin.","Prompt 0","Next.","Prompt 1","Complete."]);
+    expect(provider.spoken).toEqual([
+      "Begin.", "Exercise 1: reverse digits.", "Prompt 0",
+      "Exercise 2: target counting.", "Prompt 1", "Complete.",
+    ]);
     expect(provider.closed).toBe(true);
   });
 
@@ -102,7 +106,7 @@ describe("VYVA Brain Coach voice runner",()=>{
     await vi.waitFor(() => expect(listen).toHaveBeenCalledTimes(1));
     expect(runner.setMuted(true)).toBe(true);
     await vi.waitFor(() => expect(listen).toHaveBeenCalledTimes(2));
-    expect(provider.spoken).toEqual(["Begin.", "Prompt 0", "Again."]);
+    expect(provider.spoken).toEqual(["Begin.", "Exercise 1: reverse digits.", "Prompt 0", "Again."]);
     expect(provider.setMuted).toHaveBeenLastCalledWith(true);
     expect(session.submitted).toHaveLength(0);
     expect(runner.setMuted(false)).toBe(true);
@@ -157,6 +161,8 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(rawAnswerFromTranscript("count", "treinta manzanas")).toBeNull();
     expect(rawAnswerFromTranscript("count", "tres o cinco")).toBeNull();
     expect(rawAnswerFromTranscript("count", "Je pense que la réponse est douze.")).toBe(12);
+    expect(rawAnswerFromTranscript("count", "J'en ai compté deux.")).toBe(2);
+    expect(rawAnswerFromTranscript("count", "Il y en avait quatre.")).toBe(4);
     expect(rawAnswerFromTranscript("count", "dix-sept")).toBe(17);
     expect(rawAnswerFromTranscript("count", "twenty three")).toBe(23);
     expect(rawAnswerFromTranscript("count", "There were thirty-two.")).toBe(32);
