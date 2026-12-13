@@ -14,7 +14,8 @@ Results contain the operation/time, changed field names, exact before/after
 values for non-secret account fields, authenticated account ID/auth method,
 server-generated request ID, route template, HTTP method and database principal.
 Use `nextBefore` as the next request's `before` cursor. Responses are not cached.
-Ordinary accounts and anonymous callers cannot read audit history.
+Ordinary accounts and anonymous callers cannot read audit history. Requests are
+rate-limited before authentication and database access (60/minute per client IP).
 
 Operators with authorized database access can also SELECT from the private table.
 It is not exposed to the Supabase anonymous, authenticated or service-role API

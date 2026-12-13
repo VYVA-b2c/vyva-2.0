@@ -1,9 +1,11 @@
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { authMiddleware, requireUser, requireAdminUser } from "../middleware/auth.js";
 
 export const accountAuditRouter = Router();
+accountAuditRouter.use(rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false }));
 accountAuditRouter.use(authMiddleware, requireUser, requireAdminUser);
 accountAuditRouter.get("/", async (req, res) => {
   const accountId = req.query.accountId;

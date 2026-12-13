@@ -36,4 +36,11 @@ describe("restricted account audit history", () => {
     mocks.execute.mockRejectedValue(new Error("unavailable"));
     await request(app).get("/audit?accountId=test").set("x-fixture-role", "admin").expect(503);
   });
+  it("rate-limits requests before authentication/history access", async () => {
+    mocks.execute.mockResolvedValue({ rows: [] });
+    let response: request.Response | undefined;
+    for (let i = 0; i < 61; i++) response = await request(app).get("/audit?accountId=test");
+    expect(response?.status).toBe(429);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
 });
