@@ -142,6 +142,8 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(rawAnswerFromTranscript("digits", "3-5-2")).toBe("352");
     expect(rawAnswerFromTranscript("digits", "one-two-three")).toBe("123");
     expect(rawAnswerFromTranscript("digits", "tres, cinco y dos")).toBe("352");
+    expect(rawAnswerFromTranscript("digits", "Mi respuesta es: tres, cinco y dos.")).toBe("352");
+    expect(rawAnswerFromTranscript("digits", "Los dígitos son tres, cinco y dos.")).toBe("352");
     expect(rawAnswerFromTranscript("digits", "trois, cinq et deux")).toBe("352");
     expect(rawAnswerFromTranscript("digits", "zero 2 nine")).toBe("029");
     expect(rawAnswerFromTranscript("digits", "007")).toBe("007");
@@ -149,6 +151,11 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(rawAnswerFromTranscript("count", "Four.")).toBe(4);
     expect(rawAnswerFromTranscript("count", "There were twelve.")).toBe(12);
     expect(rawAnswerFromTranscript("count", "Creo que había doce.")).toBe(12);
+    expect(rawAnswerFromTranscript("count", "Creo que hay veintitrés veces.")).toBe(23);
+    expect(rawAnswerFromTranscript("count", "La respuesta es treinta y dos.")).toBe(32);
+    expect(rawAnswerFromTranscript("count", "ciento veintitrés")).toBe(123);
+    expect(rawAnswerFromTranscript("count", "treinta manzanas")).toBeNull();
+    expect(rawAnswerFromTranscript("count", "tres o cinco")).toBeNull();
     expect(rawAnswerFromTranscript("count", "Je pense que la réponse est douze.")).toBe(12);
     expect(rawAnswerFromTranscript("count", "dix-sept")).toBe(17);
     expect(rawAnswerFromTranscript("count", "twenty three")).toBe(23);
