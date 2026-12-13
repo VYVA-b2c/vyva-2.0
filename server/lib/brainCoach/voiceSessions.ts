@@ -75,9 +75,12 @@ export function parseVoiceAnswer(body: unknown, question: Row): { answer: Answer
     return { answer: reflection.trim() };
   }
   const answer = answerValue(raw.answer);
-  if (answer !== null && question.scorer_key === "ordered_tokens" && (typeof answer !== "string" || !/^[0-9]{1,40}$/.test(answer))) return invalid("Expected digits, without spaces");
-  if (answer !== null && question.scorer_key === "spoken_count" && (typeof answer !== "number" || answer < 0)) return invalid("Expected a non-negative integer count");
-  if (answer !== null && question.scorer_key === "numeric_match" && (typeof answer !== "number" || answer < 0 || answer > 1000)) return invalid("Expected a number from 0 to 1000");
+  // A null single answer means recognition did not produce an answer. Do not
+  // turn that transport failure into a scored skip or advance the programme.
+  if (answer === null) return invalid("A single-answer voice step requires an answer");
+  if (question.scorer_key === "ordered_tokens" && (typeof answer !== "string" || !/^[0-9]{1,40}$/.test(answer))) return invalid("Expected digits, without spaces");
+  if (question.scorer_key === "spoken_count" && (typeof answer !== "number" || answer < 0)) return invalid("Expected a non-negative integer count");
+  if (question.scorer_key === "numeric_match" && (typeof answer !== "number" || answer < 0 || answer > 1000)) return invalid("Expected a number from 0 to 1000");
   return { answer };
 }
 

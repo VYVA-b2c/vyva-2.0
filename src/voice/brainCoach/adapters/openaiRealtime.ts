@@ -84,6 +84,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         // Studio may publish its defaults before acknowledging this channel's update.
         // Leave the mic gated until practice settings arrive or negotiation times out.
         if (vad?.create_response !== false || vad?.interrupt_response !== false ||
+            vad?.threshold !== 0.35 || vad?.prefix_padding_ms !== 500 || vad?.silence_duration_ms !== 700 ||
             !Array.isArray(event.session?.tools) || event.session.tools.length !== 0 ||
             event.session.tool_choice !== "none" || event.session.instructions !== instructions) return;
         finish();
@@ -95,7 +96,11 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
           this.send({ type: "session.update", session: { type: "realtime", tools: [], tool_choice: "none", instructions,
             audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: language.split("-")[0],
               prompt: "Transcribe spoken counts as Arabic numerals. For digit sequences, preserve each spoken digit separately and in order. Transcribe all other speech normally." },
-              turn_detection: { type: "server_vad", create_response: false, interrupt_response: false } } } } });
+              // Short digit and count replies are easy to miss at the default
+              // activation threshold. Keep enough pre-roll for soft speech and
+              // a deliberate silence window without enabling model responses.
+              turn_detection: { type: "server_vad", threshold: 0.35, prefix_padding_ms: 500,
+                silence_duration_ms: 700, create_response: false, interrupt_response: false } } } } });
         } catch { closed(); }
       };
       const timer = window.setTimeout(() => finish(new Error("brain_coach_voice_connect_timeout")), 30_000);

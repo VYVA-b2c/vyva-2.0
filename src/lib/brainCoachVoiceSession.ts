@@ -61,7 +61,9 @@ export function shapeVoiceAnswer(step:Step, params:Record<string,unknown>):Raw {
     return {answers:Object.fromEntries(keys.map(key=>[key,source[key] as string|number|null]))};
   }
   const answer=params.answer;
-  if(!rawAnswer(answer)|| (answer!==null&&kind==="digits"&&(typeof answer!=="string"||!/^[0-9]{1,40}$/.test(answer))) || (answer!==null&&kind==="count"&&(typeof answer!=="number"||answer<0)))throw Error("raw_answer_required");
+  // A missing single answer is a recognition failure, not a completed skip.
+  // Story details may still use explicit nulls inside `answers`.
+  if(answer===null||!rawAnswer(answer)|| (kind==="digits"&&(typeof answer!=="string"||!/^[0-9]{1,40}$/.test(answer))) || (kind==="count"&&(typeof answer!=="number"||answer<0)))throw Error("raw_answer_required");
   return {answer};
 }
 
