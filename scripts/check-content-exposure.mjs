@@ -322,6 +322,39 @@ export const SCOPED_ALLOWANCES = [
     ],
   },
   {
+    path: "migrations/0160_bc_refine_spoken_riddles_es_formal_register.sql",
+    signal: "answer_key",
+    count: 1,
+    reason:
+      "The migration contains no literal riddle answer or accepted-answer list. " +
+      "It copies the private answer_key column byte-for-byte from seven exact active " +
+      "Spanish Spoken Riddles predecessors while replacing only prompt register.",
+    requires: [
+      {
+        pattern: /join\s+bc_editorial\.voice_practice_items\s+i[\s\S]*?i\.id::text=c\.payload->>'editorial_item_id'[\s\S]*?c\.activity_key='spoken_riddles'/i,
+        description: "the successor source is still reached through an active Spoken Riddles pointer",
+      },
+      {
+        pattern: /i\.scorer_key\s*,\s*i\.scorer_version\s*,\s*i\.max_points\s*,\s*i\.answer_key\s*,\s*i\.review_status/i,
+        description: "the successor still copies its private scorer and answer columns from the source row",
+      },
+      {
+        pattern: /n\.answer_key\s+is\s+distinct\s+from\s+o\.answer_key/i,
+        description: "post-release verification still requires byte-identical answer keys",
+      },
+    ],
+    forbids: [
+      {
+        pattern: /'primary'\s*,\s*'/i,
+        description: "a literal primary answer",
+      },
+      {
+        pattern: /'accept'\s*,\s*(?:array\s*\[|'\{|jsonb_build_array\s*\(\s*')/i,
+        description: "a literal accepted-answer list",
+      },
+    ],
+  },
+  {
     path: "migrations/0142_bc_release_curious_minds_participation.sql",
     signal: "answer_key",
     count: 1,
