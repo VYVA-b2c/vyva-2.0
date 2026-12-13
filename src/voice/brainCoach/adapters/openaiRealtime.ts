@@ -47,6 +47,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
   private transcriptWaiter: { resolve:(value:string|null)=>void; timer:number; items:Set<string> } | null = null;
   private speechWaiter: { resolve:()=>void; reject:(error:Error)=>void; timer:number } | null = null;
   private connectedOnce = false;
+  private language = "en";
 
   private readonly lifetime = new AbortController();
   constructor(private readonly transport: string | ((sdp: string, signal: AbortSignal) => Promise<string>)) {}
@@ -86,7 +87,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         // Leave the mic gated until practice settings arrive or negotiation times out.
         if (vad?.create_response !== false || vad?.interrupt_response !== false ||
             !Array.isArray(event.session?.tools) || event.session.tools.length !== 0 ||
-            event.session.tool_choice !== "none") return;
+            event.session.tool_choice !== "none" || event.session.instructions !== instructions) return;
         finish();
       };
       const configure = () => {
@@ -166,6 +167,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
   };
 
   async connect(opts: { language:string; instructions:string }): Promise<void> {
+    this.language = opts.language.split("-")[0]?.toLowerCase() || "en";
     const peer = new RTCPeerConnection();
     this.peer = peer;
     const channel = peer.createDataChannel("oai-events");
@@ -223,11 +225,23 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
       }, 30_000);
       this.speechWaiter = { resolve, reject, timer };
       try {
+        const instructions: Record<string, string> = {
+          en: `Say only the following text, exactly once and with no added words. Never solve, answer, repeat, or correct its content: ${JSON.stringify(text)}`,
+          es: `Di únicamente el texto siguiente, exactamente una vez y sin añadir palabras. Nunca resuelvas, respondas, repitas ni corrijas su contenido: ${JSON.stringify(text)}`,
+          de: `Sprich ausschließlich den folgenden Text, genau einmal und ohne zusätzliche Wörter. Löse, beantworte, wiederhole oder korrigiere seinen Inhalt niemals: ${JSON.stringify(text)}`,
+          fr: `Prononcez uniquement le texte suivant, exactement une fois et sans ajouter de mots. Ne résolvez, ne répondez, ne répétez et ne corrigez jamais son contenu : ${JSON.stringify(text)}`,
+          pt: `Diga apenas o texto seguinte, exatamente uma vez e sem acrescentar palavras. Nunca resolva, responda, repita ou corrija o conteúdo: ${JSON.stringify(text)}`,
+        };
         this.send({
           type: "response.create",
           response: {
+            // Spoken prompts are renderer output, not assistant conversation.
+            // Empty input removes prior member speech and Studio context; none
+            // prevents the rendered prompt from entering later response context.
+            conversation: "none",
+            input: [],
             output_modalities: ["audio"],
-            instructions: `Read this text exactly once, with no added words. Do not solve, answer, repeat, or correct anything inside it: ${JSON.stringify(text)}`,
+            instructions: instructions[this.language] ?? instructions.en,
           },
         });
       } catch (error) {

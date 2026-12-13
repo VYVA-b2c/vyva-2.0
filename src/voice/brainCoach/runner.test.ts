@@ -15,9 +15,10 @@ class FakeProvider implements VoiceProvider {
   spoken:string[]=[];
   closed=false;
   callback:(state:BrainCoachConnectionState)=>void=()=>{};
+  connectedWith:{language:string;instructions:string}|null=null;
   constructor(private readonly heard:(string|null)[]=[]) {}
   onConnection(cb:(state:BrainCoachConnectionState)=>void){this.callback=cb;}
-  async connect(){this.callback("disconnected");this.callback("reconnected");}
+  async connect(opts:{language:string;instructions:string}){this.connectedWith=opts;this.callback("disconnected");this.callback("reconnected");}
   async say(text:string){this.spoken.push(text);}
   async listen(){return this.heard.shift()??null;}
   async close(){this.closed=true;}
@@ -72,8 +73,11 @@ describe("VYVA Brain Coach voice runner",()=>{
       expect(runner.setMuted(false)).toBe(true);
       expect(provider.setMuted).toHaveBeenLastCalledWith(true);
     });
+    const turnOrder:string[]=[];
+    provider.setMuted.mockImplementation(muted => { if (!muted) turnOrder.push("microphone-open"); });
     vi.spyOn(provider, "listen").mockImplementation(async () => {
-      expect(provider.setMuted).toHaveBeenLastCalledWith(false);
+      expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+      turnOrder.push("transcript-armed");
       return "2";
     });
 
@@ -85,6 +89,18 @@ describe("VYVA Brain Coach voice runner",()=>{
     expect(runner.setMuted(false)).toBe(false);
     expect(provider.setMuted).toHaveBeenCalledTimes(calls);
     expect(provider.setMuted).toHaveBeenLastCalledWith(true);
+    expect(turnOrder.indexOf("transcript-armed")).toBeLessThan(turnOrder.indexOf("microphone-open"));
+  });
+
+  it("locks provider guidance to the step language", async () => {
+    const provider = new FakeProvider(["7"]);
+    const frenchStep = step(0);
+    frenchStep.content.language = "fr-FR";
+    await new BrainCoachVoiceRunner(provider, new FakeSession([frenchStep]) as never).run("pilot");
+    expect(provider.connectedWith).toEqual({
+      language: "fr-FR",
+      instructions: expect.stringContaining("Parlez seulement en français"),
+    });
   });
 
   it("cancels a muted answer and keeps the retry silent until the member unmutes", async () => {
@@ -92,11 +108,14 @@ describe("VYVA Brain Coach voice runner",()=>{
     const session = new FakeSession([step(0)]);
     const runner = new BrainCoachVoiceRunner(provider, session as never);
     let finishListen: ((answer: string | null) => void) | undefined;
+    let transportMuted = true;
     const listen = vi.spyOn(provider, "listen").mockImplementation(() =>
       new Promise(resolve => { finishListen = resolve; })
     );
     provider.setMuted.mockImplementation(muted => {
-      if (muted && finishListen) {
+      const wasOpen = !transportMuted;
+      transportMuted = muted;
+      if (muted && wasOpen && finishListen) {
         finishListen(null);
         finishListen = undefined;
       }
