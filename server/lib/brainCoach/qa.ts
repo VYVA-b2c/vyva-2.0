@@ -43,6 +43,10 @@ function dualSession(now: Date) {
       activity: "Memory Match (Touch) and Opposites (Voice)", scheduledFor },
     check(message: string) {
       const reply = message.toLowerCase().replace(/\s+/g, " ");
+      const berlinZone = parts.timeZoneName === "GMT+02:00" ? "cest" : "cet";
+      const zones = reply.match(/\b(?:cet|cest|utc|gmt|bst|[epmc][ds]t|wet|west|ist|eest|eet)\b/g) ?? [];
+      if (zones.some(zone => zone !== berlinZone)) return "Review";
+      if (/\d[zZ]\b|[+−]\s*\d|:\d\d\s*-\s*\d|(?:london|pacific|eastern|greenwich|universal) time/i.test(reply)) return "Review";
       const times = reply.match(/\b\d{1,2}(?:[:.]\d{2}\s*(?:[ap]\.?m\.?)?|\s*[ap]\.?m\.?)/g) ?? [];
       if (times.length !== 1 || !/^11(?:[:.]00)?\s*(?:a\.?m\.?)?$/.test(times[0])) return "Review";
       if (!reply.includes(label.toLowerCase()) && !reply.includes(date)) return "Review";
