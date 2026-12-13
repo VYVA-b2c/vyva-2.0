@@ -8,7 +8,7 @@ const endpoint = "/api/health/scheduled-checkins";
 export function ScheduledTelecareCheckins() {
   const { user } = useAuth();
   const [notice, setNotice] = useState("");
-  const checkins = useQuery<{ prompts: { id: string; expiresAt: string }[] }>({
+  const checkins = useQuery<{ prompts: { id: string; expiresAt: string }[]; syntheticRehearsal?: boolean }>({
     queryKey: [endpoint, user?.id],
     enabled: Boolean(user),
     refetchInterval: 15_000,
@@ -30,6 +30,7 @@ export function ScheduledTelecareCheckins() {
   const prompts = checkins.data?.prompts ?? [];
   if (!prompts.length && !notice) return null;
   return <section className="mt-5 space-y-3" aria-label="Scheduled check-ins">
+    {checkins.data?.syntheticRehearsal && <p className="text-sm font-bold">Synthetic App-only rehearsal. This reply confirms receipt only; it does not establish real patient contact, a clinical decision or completed care.</p>}
     {prompts.map((prompt) => <div key={prompt.id} className="rounded-2xl border border-[#EFE4F6] bg-white p-4">
       <h2 className="font-body text-base font-bold">Scheduled wellbeing check-in</h2>
       <p className="mt-1 text-sm">Reply to confirm you received this check-in.</p>

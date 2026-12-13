@@ -84,6 +84,14 @@ export default defineConfig({
       },
       ...serverProjects,
       ...databaseFreeBrainCoachProjects,
+      ...(!process.env.DATABASE_URL ? [{
+        extends: true,
+        test: {
+          name: "scheduled-app-checkins",
+          environment: "node",
+          include: ["server/routes/scheduledCheckins.test.ts"],
+        },
+      }] : []),
     ],
   },
   resolve: {
