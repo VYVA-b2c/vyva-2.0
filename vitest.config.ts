@@ -34,6 +34,7 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
         name: "brain-coach-core",
         environment: "node",
         include: [
+          "server/lib/brainCoach/qa.test.ts",
           "server/lib/brainCoach/core/**/*.test.ts",
           // Asserts that the activity's `scoring_type` metadata is not what
           // gates serving — a string and tracked-tree check, no connection.
