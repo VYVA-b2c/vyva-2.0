@@ -54,7 +54,9 @@ async function forwardCheckin(req: Request, res: Response) {
       ...(submitting ? { body: JSON.stringify({ promptId }) } : {}),
     });
     if (!result.ok) throw new Error("Bridge request failed");
-    const body = await result.json();
+    const body: unknown = await result.json();
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      throw new Error("Invalid bridge response");
     res.json(productionRehearsal ? { ...body, syntheticRehearsal: true } : body);
   } catch {
     res.status(503).json({ error: "Scheduled check-ins unavailable" });
