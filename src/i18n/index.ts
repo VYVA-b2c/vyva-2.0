@@ -369,7 +369,8 @@ export function useLanguage() {
     getLanguageSnapshot,
     () => serverLanguageSnapshot,
   );
-  const language = snapshot.language;
+  const language = typeof window !== "undefined" && window.location.pathname === "/shared-coach-frame"
+    ? normalizeLanguage(new URLSearchParams(window.location.search).get("lang")) : snapshot.language;
   const translator = useCallback((path: string, fallback?: string, params?: TranslationParams) => translate(language, path, fallback, params), [language]);
 
   return {
