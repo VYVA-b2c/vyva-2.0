@@ -1,7 +1,8 @@
 # Brain Coach Touch catalogue reconciliation
 
-Verified against `main` and shared project `atrcywgzhbylcwxzgskt` on
-12 December 2026. This document distinguishes three states that had previously
+Verified against `main` at `f9029cad` and shared project
+`atrcywgzhbylcwxzgskt` on 13 December 2026 at 17:50 Europe/Madrid. This
+document distinguishes three states that had previously
 been collapsed into the phrase "Touch activity":
 
 1. **Website catalogue active** — a member can reach a route from the Brain
@@ -13,29 +14,29 @@ been collapsed into the phrase "Touch activity":
    served by the engine and return an unscored trace for server-side scoring.
 
 Those states are not interchangeable. The website catalogue currently has 16
-active experiences. The shared engine has ten active Touch registrations and,
-with the controlled Remember Later change, the Touch runner wires seven of
-them. A wired activity still needs reviewed active content and a program slot.
+active experiences. The shared engine has ten active Touch registrations and
+the Touch runner wires nine of them. A wired activity still needs reviewed
+active content and a program slot.
 
 ## Complete active website catalogue
 
 | Website activity | Kind | Content source | Content / language coverage | Session persistence | Shared engine | Shared runner |
 | --- | --- | --- | --- | --- | --- | --- |
 | Remember Later | game | `public.remember_later_rounds` | 400 reviewed language-neutral rounds; controlled release is 20 (4/level) | dedicated table off engine; engine session on shared path | active | **wired**; exact event and timed instructions shown |
-| Memory Match | game | shared engine controlled bank; website retains client fallback | controlled reviewed English level-1 release | normalized index off engine; engine session on shared path | active | **wired** |
+| Memory Match | game | shared engine controlled bank; website retains client fallback | 100 active pointers; 20 each in de/en/es/fr/pt | normalized index off engine; engine session on shared path | active; not area-slot eligible | **wired** |
 | Connections (`association_memory`) | game | client `memoryGameRegistry` | 20 levels, 120 variants; de/en/es/fr/it/pt | normalized index, local fallback | absent | absent |
-| Word Recall | game | shared engine controlled bank; website retains client fallback | controlled reviewed English level-1 release | normalized index off engine; engine session on shared path | active | **wired** |
+| Word Recall | game | shared engine controlled bank; website retains client fallback | 100 active pointers; 20 each in de/en/es/fr/pt | normalized index off engine; engine session on shared path | active; not area-slot eligible | **wired** |
 | Story Recall | game | client `memoryGameRegistry` | 20 levels, 320 variants; de/en/es/fr/it/pt | normalized index, local fallback | absent | absent |
 | Number Memory | game | client `memoryGameRegistry` | 30 levels, 360 variants; de/en/es/fr/it/pt | normalized index, local fallback | absent | absent |
 | Spatial Navigator | game | `public.spatial_nav_maps`, with client fallback | 10 runtime tiers; **0 active database maps at verification time** | dedicated table + normalized index | absent | absent |
 | Face–Name Match | game | shared engine bank | 200 reviewed canonical English exercises; controlled release is 20 (4/level) | dedicated table off engine; engine session on shared path | active | **wired** |
-| Dual Task Walk | exercise | shared engine bank | 1,200 active pointers | dedicated table + normalized index off engine | active | absent |
-| Rhythm Sequence | game | shared engine controlled bank; website retains client registry | controlled reviewed English level-1 release | normalized index off engine; engine session on shared path | active as `sequence_memory` | **wired** |
-| Listen Closely | game | shared engine bank | 400 active pointers | dedicated table + normalized index off engine | active | absent |
-| Number Trails | game | shared engine bank | 1,200 active pointers | dedicated table off engine; engine session on shared path | active | **wired** |
-| Category Sort | game | shared engine bank | controlled reviewed release | dedicated table + normalized index off engine; engine session on shared path | active | **wired** |
+| Dual Task Walk | exercise | shared engine bank | 20 active English pointers; 1,180 reviewed surplus rows remain closed | dedicated table + normalized index off engine; engine session on shared path | active | **wired** |
+| Rhythm Sequence | game | shared engine controlled bank; website retains client registry | 100 active pointers; 20 each in de/en/es/fr/pt | normalized index off engine; engine session on shared path | active as `sequence_memory`; not area-slot eligible | **wired** |
+| Listen Closely | game | shared engine bank | 20 active language-neutral pointers; 380 reviewed surplus rows remain closed | dedicated table + normalized index off engine; engine session on shared path | active | **wired** |
+| Number Trails | game | shared engine bank | 20 active English pointers; 1,180 reviewed surplus rows remain closed | dedicated table off engine; engine session on shared path | active | **wired** |
+| Category Sort | game | shared engine bank | 20 active English pointers; 1,180 reviewed surplus rows remain closed | dedicated table + normalized index off engine; engine session on shared path | active | **wired** |
 | Curious Minds | reflection | Voice editorial/shared bank plus dedicated Touch route | released in Voice; Touch route has its own content/session contract | dedicated table + normalized index | active as Voice | not a Touch engine activity |
-| Breath Garden | exercise | procedural | no item rows by design | dedicated table + normalized index off engine | active | absent |
+| Breath Garden | exercise | procedural | no item rows by design | dedicated table + normalized index off engine | active | **not wired** |
 | Scent Memory | reflection | `public.scent_memory_prompts`, with localized fallback | **0 active reviewed database prompts at verification time** | dedicated table + normalized index | absent | absent |
 
 `routine_memory` also exists in the client registry, but its website catalogue
@@ -66,8 +67,9 @@ making them assignable or playable through the shared engine.
    was aligned before any indexed sessions existed.
 2. **First memory-engine batch complete.** Memory Match, Word Recall and
    Rhythm Sequence now use server-owned content, engine adapters and contract
-   fixtures. Connections, Story Recall and Number Memory still require that
-   same conversion. Do not copy client-computed scores into the engine trace.
+   fixtures across de/en/es/fr/pt. They remain outside automatic area-slot
+   filling. Connections, Story Recall and Number Memory still require that same
+   conversion. Do not copy client-computed scores into the engine trace.
 3. **Spatial Navigator.** Seed reviewed maps into the database, remove release
    dependence on local fallback, then add its engine adapter and contract
    fixture.
@@ -81,5 +83,5 @@ making them assignable or playable through the shared engine.
 Until those gates pass, the accurate product wording is:
 
 > 16 active website Brain Coach experiences; ten Touch activities registered
-> in the shared engine; seven wired end to end through its Touch runner once
-> the controlled Remember Later release is applied.
+> in the shared engine; nine wired end to end through its Touch runner; five
+> website experiences still outside the shared engine.

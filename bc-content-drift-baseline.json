@@ -1,14 +1,8 @@
 {
-  "recorded": "2026-12-10",
-  "total": 417,
-  "note": "Lowered from 495 after the three stale Voice scorer declarations were corrected by the reviewed activity releases. The remaining 417 findings are bounded: 208 Immediate Story Recall pointers are each counted once as alignment_gap and once as superseded_no_replacement, and Breath Garden contributes the expected active_activity_no_content signature because it is procedural. Raising this baseline to turn a red run green defeats the check.",
+  "recorded": "2026-12-13",
+  "total": 1,
+  "note": "Lowered from 417 after migration 0160 retired 208 obsolete Immediate Story Recall shadow pointers without removing any of the 520 level-matched servable items. Breath Garden contributes the sole expected active_activity_no_content signature because it is procedural. Raising this baseline to turn a red run green defeats the check.",
   "findings": {
-    "superseded_no_replacement": {
-      "immediate_story_recall": 208
-    },
-    "alignment_gap": {
-      "immediate_story_recall": 208
-    },
     "active_activity_no_content": {
       "breath_garden": 1
     }
