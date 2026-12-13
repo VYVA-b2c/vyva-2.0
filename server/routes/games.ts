@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import type { Pool } from "pg";
 import { NON_GAME_ACTIVITY_TYPES, areaForDomain } from "../../shared/brainCoachAreas.js";
 import { buildBrainCoachPerformance } from "../lib/brainCoachPerformance.js";
 import { isBrainCoachPerformanceEnabled } from "../brainCoach/brainCoachFeatureFlag.js";
@@ -605,7 +606,7 @@ function queryLimit(value: unknown, fallback: number, max: number): number {
 
 async function loadCognitiveSessionDb() {
   const [
-    { db },
+    { db, pool },
     {
       cognitiveSessionIndex,
       profiles,
@@ -631,6 +632,7 @@ async function loadCognitiveSessionDb() {
   ]);
   return {
     db,
+    pool,
     cognitiveSessionIndex,
     profiles,
     cognitiveDailyPlans,
@@ -654,6 +656,70 @@ async function loadCognitiveSessionDb() {
     inArray,
     lt,
   };
+}
+
+type VoiceProgressRow = {
+  id: string;
+  profile_id: string;
+  completed_at: Date | string | null;
+  abandoned: boolean | null;
+  duration_seconds: number | string | null;
+  started_at: Date | string;
+  language: string | null;
+  client_result_id: string | null;
+  activity_types: string[] | null;
+  areas: string[] | null;
+};
+
+export function voiceProgressSession(row: VoiceProgressRow): BrainCoachSessionLike {
+  const areas = [...new Set((row.areas ?? []).filter(Boolean))];
+  const activityTypes = [...new Set((row.activity_types ?? []).filter(Boolean))];
+  return {
+    id: `voice:${row.id}`,
+    userId: row.profile_id,
+    activityType: "voice_practice",
+    domain: areas.length === 1 ? areas[0]! : "mixed",
+    difficulty: 1,
+    difficultyScale: "level",
+    completed: Boolean(row.completed_at),
+    abandoned: Boolean(row.abandoned),
+    score: 0,
+    accuracyPct: null,
+    speedPct: null,
+    durationSeconds: row.duration_seconds,
+    playedAt: row.started_at,
+    language: row.language,
+    source: "voice_program",
+    sourceTable: "bc_sessions",
+    sourceSessionId: row.id,
+    clientResultId: row.client_result_id,
+    metadata: { mode: "voice", activityTypes, areas },
+  };
+}
+
+async function loadVoiceProgressRows(
+  pool: Pool,
+  userId: string,
+  options: { limit: number; days?: number },
+) {
+  const since = typeof options.days === "number" && options.days > 0
+    ? new Date(Date.now() - options.days * 24 * 60 * 60 * 1000)
+    : null;
+  const result = await pool.query<VoiceProgressRow>(
+    `select s.id::text, s.profile_id, s.completed_at, s.abandoned, s.duration_seconds,
+            s.started_at, s.language, s.client_result_id,
+            coalesce(array_agg(distinct st.activity_key) filter (where st.activity_key is not null), '{}') as activity_types,
+            coalesce(array_agg(distinct st.area) filter (where st.area is not null), '{}') as areas
+       from public.bc_sessions s
+       left join public.bc_session_steps st on st.session_id = s.id
+      where s.profile_id = $1 and s.mode = 'voice' and s.metadata->>'voice_api' = 'v1'
+        and ($2::timestamptz is null or s.started_at >= $2)
+      group by s.id
+      order by s.started_at desc
+      limit $3`,
+    [userId, since, options.limit],
+  );
+  return result.rows.map(voiceProgressSession);
 }
 
 type CognitiveSessionDb = Awaited<ReturnType<typeof loadCognitiveSessionDb>>;
@@ -1699,20 +1765,23 @@ export async function brainCoachProgressHandler(req: Request, res: Response) {
   const days = queryNumber(req.query.days);
 
   try {
-    const { db, cognitiveSessionIndex, and, desc, eq, gte } = await loadCognitiveSessionDb();
+    const { db, pool, cognitiveSessionIndex, and, desc, eq, gte } = await loadCognitiveSessionDb();
     const conditions = [eq(cognitiveSessionIndex.userId, req.user!.id)];
     if (days !== null && days > 0) {
       conditions.push(gte(cognitiveSessionIndex.playedAt, new Date(Date.now() - days * 24 * 60 * 60 * 1000)));
     }
 
-    const rows = await db
-      .select()
-      .from(cognitiveSessionIndex)
-      .where(and(...conditions))
-      .orderBy(desc(cognitiveSessionIndex.playedAt))
-      .limit(limit);
+    const [rows, voiceRows] = await Promise.all([
+      db
+        .select()
+        .from(cognitiveSessionIndex)
+        .where(and(...conditions))
+        .orderBy(desc(cognitiveSessionIndex.playedAt))
+        .limit(limit),
+      loadVoiceProgressRows(pool, req.user!.id, { limit, days: days ?? undefined }),
+    ]);
 
-    return res.json(buildBrainCoachProgress(rows));
+    return res.json(buildBrainCoachProgress([...rows, ...voiceRows]));
   } catch (error) {
     console.error("[games] Brain Coach progress failed:", error);
     return res.status(500).json({ error: "Brain Coach progress could not be loaded." });
@@ -1720,20 +1789,24 @@ export async function brainCoachProgressHandler(req: Request, res: Response) {
 }
 
 export async function loadBrainCoachProgressForUser(userId: string, options: { limit?: number; days?: number } = {}) {
-  const { db, cognitiveSessionIndex, and, desc, eq, gte } = await loadCognitiveSessionDb();
+  const { db, pool, cognitiveSessionIndex, and, desc, eq, gte } = await loadCognitiveSessionDb();
   const conditions = [eq(cognitiveSessionIndex.userId, userId)];
   if (typeof options.days === "number" && options.days > 0) {
     conditions.push(gte(cognitiveSessionIndex.playedAt, new Date(Date.now() - options.days * 24 * 60 * 60 * 1000)));
   }
 
-  const rows = await db
-    .select()
-    .from(cognitiveSessionIndex)
-    .where(and(...conditions))
-    .orderBy(desc(cognitiveSessionIndex.playedAt))
-    .limit(options.limit ?? 500);
+  const limit = options.limit ?? 500;
+  const [rows, voiceRows] = await Promise.all([
+    db
+      .select()
+      .from(cognitiveSessionIndex)
+      .where(and(...conditions))
+      .orderBy(desc(cognitiveSessionIndex.playedAt))
+      .limit(limit),
+    loadVoiceProgressRows(pool, userId, { limit, days: options.days }),
+  ]);
 
-  return buildBrainCoachProgress(rows);
+  return buildBrainCoachProgress([...rows, ...voiceRows]);
 }
 
 export async function brainCoachDailyPlanHandler(req: Request, res: Response) {
