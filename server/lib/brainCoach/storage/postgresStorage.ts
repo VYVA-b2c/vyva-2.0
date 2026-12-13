@@ -222,7 +222,11 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   }): Promise<{ step: SessionStep; newlyCompleted: boolean }> {
     const result = await this.pool.query(`
       update public.bc_session_steps
-         set raw_response=$3::jsonb, accuracy_pct=$4, score=$5, completed=true
+         set raw_response=$3::jsonb,
+             accuracy_pct=$4,
+             score=$5,
+             completed=true,
+             duration_seconds=greatest(0,floor(extract(epoch from (clock_timestamp()-created_at)))::integer)
        where session_id=$1 and step_index=$2 and completed=false
       returning *
     `, [input.sessionId,input.stepIndex,JSON.stringify(input.rawResponse),input.accuracyPct,input.score ?? null]);
