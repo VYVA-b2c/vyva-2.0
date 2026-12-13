@@ -53,6 +53,10 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // when DATABASE_URL is set, which CI does not do — a gate CI never
           // runs is decoration.
           "server/routes/brainCoachPractice.test.ts",
+          // Signed shared-provider route coverage, including the boundary that
+          // participation-only Voice content may be prepared but never scored.
+          // The pool and engine storage are fully mocked.
+          "server/routes/sharedCoach.test.ts",
         ],
       },
     }]
