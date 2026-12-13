@@ -220,7 +220,7 @@ app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256k
 const privateCallingWebhook = "/api/webhooks/meta/vyva-health-private-calls";
 app.get(privateCallingWebhook, getPrivateCallingChallenge);
 app.post(privateCallingWebhook, express.raw({ type: "application/json", limit: "128kb" }), postPrivateCallingEvent);
-app.post("/api/internal/whatsapp/vyva-health/private-calling/:action", postPrivateCallingControl);
+app.post("/api/internal/whatsapp/vyva-health/private-calling/:action", express.json({ limit: "1kb" }), postPrivateCallingControl);
 
 // Wound scan and home scan receive large base64 image payloads — register before the global JSON parser
 // so the route-specific limit (10mb) takes effect instead of the default ~100kb.
