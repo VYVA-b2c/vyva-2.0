@@ -36,6 +36,7 @@ describe("Brain Coach voice bridge",()=>{
   it("does not accept long answers or invalid digit strings",()=>{
     expect(()=>shapeVoiceAnswer(step,{answer:"I think 123"})).toThrow();
     expect(()=>shapeVoiceAnswer(step,{answer:"1".repeat(81)})).toThrow();
+    expect(()=>shapeVoiceAnswer(step,{answer:null})).toThrow("raw_answer_required");
   });
   it("maps ordered story answers to the exact returned question ids",()=>{
     const story:BrainCoachVoiceStep={step_index:1,activity_key:"immediate_story_recall",content:{language:"en",payload:{prompt:"Synthetic story",answer_kind:"questions",questions:[{id:"who",question:"Who?"},{id:"where",question:"Where?"}]}}};
