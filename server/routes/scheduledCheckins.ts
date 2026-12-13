@@ -14,9 +14,15 @@ async function forwardCheckin(req: Request, res: Response) {
   }
   const { TELECARE_APP_CHECKIN_SIMULATION, VYVA_ENVIRONMENT, TELECARE_BRIDGE_URL,
     TELECARE_BRIDGE_ACCOUNT_ID, CONSUMER_BRIDGE_JWT_SECRET } = process.env;
-  const config = TELECARE_APP_CHECKIN_SIMULATION === "true" &&
+  const legacySimulation = TELECARE_APP_CHECKIN_SIMULATION === "true" &&
     process.env.VERCEL_ENV !== "production" &&
-    ["staging", "development", "test"].includes(VYVA_ENVIRONMENT ?? "") &&
+    ["staging", "development", "test"].includes(VYVA_ENVIRONMENT ?? "");
+  // Production rehearsals use an actual authenticated, freshly provisioned
+  // synthetic Consumer account. Never derive identity or tenant from the body.
+  const productionRehearsal = process.env.TELECARE_APP_CHECKIN_REHEARSAL === "true" &&
+    /^synthetic_app_[a-zA-Z0-9_-]{12,100}$/.test(user.id) &&
+    (process.env.TELECARE_APP_CHECKIN_REHEARSAL_SUBJECTS ?? "").split(",").map(id => id.trim()).includes(user.id);
+  const config = (legacySimulation || productionRehearsal) &&
     TELECARE_BRIDGE_URL && TELECARE_BRIDGE_ACCOUNT_ID && CONSUMER_BRIDGE_JWT_SECRET &&
     CONSUMER_BRIDGE_JWT_SECRET.length >= 32;
   const submitting = req.method === "POST";
@@ -31,6 +37,8 @@ async function forwardCheckin(req: Request, res: Response) {
   }
   try {
     const url = new URL(`/api/v1/bridge/person/${encodeURIComponent(user.id)}/scheduled-checkins`, TELECARE_BRIDGE_URL);
+    if (productionRehearsal && url.origin !== "https://console.vyva.life")
+      throw new Error("Production rehearsal requires the canonical Care Operations bridge");
     if (url.protocol !== "https:" && !(url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)))
       throw new Error("Invalid bridge address");
     const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -46,7 +54,10 @@ async function forwardCheckin(req: Request, res: Response) {
       ...(submitting ? { body: JSON.stringify({ promptId }) } : {}),
     });
     if (!result.ok) throw new Error("Bridge request failed");
-    res.json(await result.json());
+    const body: unknown = await result.json();
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      throw new Error("Invalid bridge response");
+    res.json(productionRehearsal ? { ...body, syntheticRehearsal: true } : body);
   } catch {
     res.status(503).json({ error: "Scheduled check-ins unavailable" });
   }

@@ -6,7 +6,7 @@ import { scheduledCheckinsRouter } from "./scheduledCheckins.js";
 
 vi.mock("../middleware/auth.js", () => ({
   authMiddleware: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    req.user = { id: "linked-user", ...(req.headers.authorization ? { authProvider: "legacy" as const } : {}) };
+    req.user = { id: String(req.headers["x-fixture-subject"] ?? "linked-user"), ...(req.headers.authorization ? { authProvider: "legacy" as const } : {}) };
     next();
   },
   requireUser: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
@@ -104,4 +104,59 @@ test("returns a safe unavailable response on upstream failure", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private upstream details")));
   await request(appFixture()).get(path).set("Authorization", "Bearer fixture")
     .expect("Cache-Control", "private, no-store").expect(503, { error: "Scheduled check-ins unavailable" });
+});
+
+const rehearsalSubject = "synthetic_app_20261213_consumer_b1";
+function productionRehearsal() {
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VYVA_ENVIRONMENT", "production");
+  vi.stubEnv("TELECARE_APP_CHECKIN_SIMULATION", "false");
+  vi.stubEnv("TELECARE_APP_CHECKIN_REHEARSAL", "true");
+  vi.stubEnv("TELECARE_APP_CHECKIN_REHEARSAL_SUBJECTS", rehearsalSubject);
+  vi.stubEnv("TELECARE_BRIDGE_URL", "https://console.vyva.life");
+}
+test("production forwards only the authenticated allowlisted synthetic identity and returns the synthetic qualification", async () => {
+  productionRehearsal();
+  const upstream = vi.fn(async (_url: URL, options: RequestInit) => options.method === "GET"
+    ? Response.json({ prompts: [{ id: "app_ab", expiresAt: "2099-01-01" }] })
+    : Response.json({ recorded: true }));
+  vi.stubGlobal("fetch", upstream);
+  const app = appFixture();
+  await request(app).get(path).set("Authorization", "Bearer fixture").set("x-fixture-subject", rehearsalSubject)
+    .expect(200, { prompts: [{ id: "app_ab", expiresAt: "2099-01-01" }], syntheticRehearsal: true });
+  await request(app).post(path).set("Authorization", "Bearer fixture").set("x-fixture-subject", rehearsalSubject)
+    .send({ promptId: "app_ab", subject: "another-user", accountId: "another-account" })
+    .expect(200, { recorded: true, syntheticRehearsal: true });
+  expect(upstream.mock.calls[1][0].pathname).toContain(`/person/${rehearsalSubject}/`);
+  expect(upstream.mock.calls[1][1].body).toBe(JSON.stringify({ promptId: "app_ab" }));
+});
+test.each(["ordinary-user", "synthetic_app_some_other_fixture"])("production refuses non-allowlisted identity %s without contacting the bridge", async subject => {
+  productionRehearsal();
+  const upstream = vi.fn(); vi.stubGlobal("fetch", upstream);
+  await request(appFixture()).post(path).set("Authorization", "Bearer fixture").set("x-fixture-subject", subject)
+    .send({ promptId: "app_ab", subject: rehearsalSubject }).expect(200, { recorded: false });
+  expect(upstream).not.toHaveBeenCalled();
+});
+test("production refuses an ordinary account even if an operator mistakenly allowlists it", async () => {
+  productionRehearsal(); vi.stubEnv("TELECARE_APP_CHECKIN_REHEARSAL_SUBJECTS", "linked-user");
+  const upstream = vi.fn(); vi.stubGlobal("fetch", upstream);
+  await request(appFixture()).get(path).set("Authorization", "Bearer fixture").expect(200, { prompts: [] });
+  expect(upstream).not.toHaveBeenCalled();
+});
+test.each([
+  ["TELECARE_APP_CHECKIN_REHEARSAL", "false"],
+  ["TELECARE_APP_CHECKIN_REHEARSAL_SUBJECTS", ""],
+])("production requires its explicit rehearsal configuration: %s", async (key, value) => {
+  productionRehearsal(); vi.stubEnv(key, value);
+  const upstream = vi.fn(); vi.stubGlobal("fetch", upstream);
+  await request(appFixture()).get(path).set("Authorization", "Bearer fixture").set("x-fixture-subject", rehearsalSubject)
+    .expect(200, { prompts: [] });
+  expect(upstream).not.toHaveBeenCalled();
+});
+test("production refuses a different HTTPS bridge origin", async () => {
+  productionRehearsal(); vi.stubEnv("TELECARE_BRIDGE_URL", "https://unrelated.invalid");
+  const upstream = vi.fn(); vi.stubGlobal("fetch", upstream);
+  await request(appFixture()).get(path).set("Authorization", "Bearer fixture").set("x-fixture-subject", rehearsalSubject)
+    .expect(503, { error: "Scheduled check-ins unavailable" });
+  expect(upstream).not.toHaveBeenCalled();
 });
