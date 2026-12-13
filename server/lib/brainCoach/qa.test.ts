@@ -8,9 +8,26 @@ describe("synthetic coach comparison", () => {
       if ("score" in facts && facts.score === 2) throw Error("private provider details");
       return "You got 50 out of 100.";
     });
-    expect(results.map(r => r.status)).toEqual(["Pass", "Unavailable", "Pass"]);
+    expect(results.map(r => r.status)).toEqual(["Pass", "Unavailable", "Pass", "Review"]);
     expect(results[2].message).toBe("You got 50 out of 100.");
     expect(JSON.stringify(results)).not.toContain("private provider");
+  });
+  it("checks a single Berlin time across the daylight saving change", async () => {
+    const now = new Date("2026-03-27T14:00:00Z");
+    const reply = "Memory support on 29 March 2026 at 11:00 offers Memory Match (Touch) and Opposites (Voice). Use Open touch game or Call me in WhatsApp.";
+    async function check(message: string) {
+      let scheduled;
+      const rows = await runComparison(async (_, facts) => {
+        if ("startMethod" in facts) scheduled = facts;
+        return message;
+      }, now);
+      expect(scheduled).toMatchObject({ scheduledFor: "2026-03-29T11:00:00+02:00", startMethod: "dual" });
+      return rows[3].status;
+    }
+    expect(await check(reply)).toBe("Pass");
+    for (const bad of [reply + " Or 12:00", reply.replace("11:00", "09:00"),
+      reply.replace("29 March", "30 March"), reply.replace("Opposites", "Other"),
+      reply.replace("Call me", "Play")]) expect(await check(bad)).toBe("Review");
   });
   it("flags mismatched, missing and contradictory results", () => {
     expect(compare("2/3", "2/3")).toBe("Pass");
