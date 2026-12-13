@@ -5,6 +5,12 @@ export const qaInvitePurpose = "private_studio_brain_coach_qa_invite";
 export const qaCallPurpose = "private_studio_brain_coach_qa_call";
 export const qaInviteLifetimeMs = 20 * 60 * 1000;
 
+export function qaInviteForCall(sentAt: number, callStartedAt: number) {
+  // Meta reports the start time in whole seconds.
+  if (!sentAt || callStartedAt < sentAt - 1000) return "legacy";
+  return callStartedAt < sentAt + qaInviteLifetimeMs ? "valid" : "expired";
+}
+
 const bridgeUrl = "https://5.222.107.190/private-call";
 const release = z.object({
   studioEnvironment: z.literal("production"),

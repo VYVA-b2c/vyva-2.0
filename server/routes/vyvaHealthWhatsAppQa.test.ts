@@ -6,7 +6,7 @@ vi.mock("../db.js", () => ({ db: {} }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
-import { probeQaStudio } from "./vyvaHealthWhatsAppQa.js";
+import { probeQaStudio, qaInviteForCall, qaInviteLifetimeMs } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -41,4 +41,13 @@ it("requires the media relay to confirm published Studio voice before sending an
   vi.stubGlobal("fetch", fetch);
   await expect(probeQaStudio()).rejects.toThrow();
   await expect(probeQaStudio()).resolves.toMatchObject({ studioVersion: 4 });
+});
+
+it("uses call initiation time at the QA invitation boundaries", () => {
+  const sentAt = 1_798_000_000_300;
+  expect(qaInviteForCall(0, sentAt)).toBe("legacy");
+  expect(qaInviteForCall(sentAt, sentAt - 1300)).toBe("legacy");
+  expect(qaInviteForCall(sentAt, sentAt - 300)).toBe("valid");
+  expect(qaInviteForCall(sentAt, sentAt + qaInviteLifetimeMs - 300)).toBe("valid");
+  expect(qaInviteForCall(sentAt, sentAt + qaInviteLifetimeMs + 700)).toBe("expired");
 });

@@ -4,7 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
-import { openQaStudio, qaCallPurpose, qaInviteLifetimeMs, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
+import { openQaStudio, qaCallPurpose, qaInviteForCall, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
 
 const accountId = "1154439700568227";
 const phoneId = "1415540394986232";
@@ -120,11 +120,13 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       if (existing) return;
       const recipient = `+${call.from.replace(/^\+/, "")}`;
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${qaCallPurpose}:${recipient}`}))`);
-      const [invite] = await tx.select({ id: communicationsLog.id, sentAt: communicationsLog.sent_at }).from(communicationsLog)
+      const [invite] = await tx.select({ sentAt: communicationsLog.sent_at }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, qaInvitePurpose), eq(communicationsLog.recipient, recipient),
           eq(communicationsLog.status, "accepted"))).limit(1);
       const sentAt = invite?.sentAt ? +new Date(invite.sentAt) : 0;
-      const isQa = !!invite && Date.now() < sentAt + qaInviteLifetimeMs && Number(call.timestamp) * 1000 >= sentAt - 1000;
+      const qaWindow = qaInviteForCall(sentAt, Number(call.timestamp) * 1000);
+      if (qaWindow === "expired") return;
+      const isQa = qaWindow === "valid";
       if (isQa) {
         const [used] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
           .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);
@@ -135,7 +137,7 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       let metadata = {};
       try {
         const studio = isQa ? await openQaStudio(call.session.sdp) : null;
-        if (studio) metadata = { inviteId: invite.id, studioVersion: studio.studioVersion, sessionId: studio.sessionId, language: "en" };
+        if (studio) metadata = { studioVersion: studio.studioVersion, sessionId: studio.sessionId, language: "en" };
         const { answer } = studio ?? studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
         await metaAction(token, call.id, "pre_accept", answer);
         await metaAction(token, call.id, "accept", answer);
