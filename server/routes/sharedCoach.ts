@@ -1,0 +1,81 @@
+import { createHmac, timingSafeEqual, randomInt } from "node:crypto";
+import type { Request, Response } from "express";
+import { pool } from "../db.js";
+import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
+import { scoreStep, hasScorer } from "../lib/brainCoach/core/scoring/index.js";
+import { ACTIVE_VOICE_QUESTION_SQL, market, publicStep, VoiceSessions } from "../lib/brainCoach/voiceSessions.js";
+import { redactPayload } from "../lib/brainCoach/publicPayload.js";
+
+// Stateless content and scoring only. No consumer profiles, sessions or enrolment writes.
+const touch = new Set("number_trails face_name_match memory_match word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
+const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles".split(" "));
+
+export async function sharedCoach(req: Request, res: Response) {
+  res.set("Cache-Control", "no-store");
+  const key = process.env.BRAIN_COACH_ENGINE_SECRET;
+  const stamp = req.get("x-coach-time") ?? "";
+  const sig = req.get("x-coach-signature") ?? "";
+  if (process.env.BRAIN_COACH_ENGINE_ENABLED !== "true" || !key || key.length < 32 ||
+      !/^\d{13}$/.test(stamp) || Math.abs(Date.now()-Number(stamp)) > 30000 ||
+      !/^[a-f0-9]{64}$/.test(sig) || !req.body ||
+      !timingSafeEqual(Buffer.from(sig,"hex"), createHmac("sha256",key)
+        .update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(req.body)).digest())) {
+    return res.sendStatus(403);
+  }
+  const { action, mode, language, slots } = req.body;
+  if (!["check","prepare","score"].includes(action) || !["touch","voice"].includes(mode) ||
+      !["en","de","fr","es","pt"].includes(language) || !Array.isArray(slots) ||
+      !slots.length || slots.length > 50 || JSON.stringify(req.body).length>65536) return res.sendStatus(400);
+  const approved = new Set((process.env.BRAIN_COACH_ENGINE_ACTIVITIES ?? "").split(",").map(k=>k.trim()));
+  const storage = createBrainCoachEngine(pool).storage;
+  const scoring = action === "score";
+  const output = [];
+  try {
+    for (const [index,slot] of slots.entries()) {
+      const {activity,level,id,version,raw} = slot;
+      if (!approved.has(activity) || !(mode==="touch"?touch:voice).has(activity) || !Number.isInteger(level) || level<1 || level>5 ||
+          (scoring && (typeof id!=="string" || typeof version!=="string"))) throw Error();
+      const entry = {activity,level};
+      if (mode==="voice") {
+        const locale = market(language);
+        const q = (await pool.query(ACTIVE_VOICE_QUESTION_SQL +
+          "and c.activity_key=$2 and c.level=$3 and ($4::text is null or c.id::text=$4) order by random() limit 1",
+          [locale,activity,level,scoring?id:null])).rows[0];
+        if (!q || q.scorer_key==="engagement_only" || (scoring && version!==q.content_version)) throw Error();
+        if (action==="check") output.push(entry);
+        else if (!scoring) output.push(publicStep(q,index,locale));
+        else {
+          const client = await pool.connect();
+          try {
+            const details = await new VoiceSessions(pool).score(client,q,{raw_response:raw});
+            const confirmed = details.filter(d=>d.status==="confirmed");
+            output.push({...entry,id,version,correct:confirmed.reduce((n,d)=>n+d.points,0),possible:confirmed.length});
+          } finally { client.release(); }
+        }
+        continue;
+      }
+      const def = await storage.getActivity(activity);
+      if (!def?.isActive || !def.supportsScreen || !hasScorer(activity)) throw Error();
+      const items = await storage.listContentItems(activity,level,language);
+      const item = scoring ? items.find(i=>i.id===id && i.contentVersion===version) :
+        items.length ? items[randomInt(items.length)] : undefined;
+      if (!item) throw Error();
+      const params = await storage.getLevelParams(activity,level);
+      const assetIds = [item.payload.persona_ids,item.payload.card_ids].flatMap(a=>
+        Array.isArray(a) ? a.filter((v): v is string=>typeof v==="string") : []);
+      const assets = assetIds.length ? await storage.listContentAssets([...new Set(assetIds)]) : [];
+      if (new Set(assetIds).size !== assets.length) throw Error();
+      if (action==="check") output.push(entry);
+      else if (!scoring) output.push({step_index:index,activity_key:activity,area:def.area,level,params,completed:false,
+        content:{id:item.id,content_version:item.contentVersion,language:item.language,payload:redactPayload(activity,item.payload)},
+        assets:assets.map(({id,kind,attributes,labels})=>({id,kind,attributes,labels}))});
+      else {
+        const result = scoreStep({activityKey:activity,payload:item.payload,assets,params,language,raw});
+        output.push({...entry,id,version,correct:result.accuracyPct ?? 0,possible:result.accuracyPct===null ? 0 : 100});
+      }
+    }
+    return res.json({slots:output});
+  } catch {
+    return res.status(422).json({error:"Requested activity, content version or response unavailable"});
+  }
+}
