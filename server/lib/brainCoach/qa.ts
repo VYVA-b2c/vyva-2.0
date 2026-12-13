@@ -44,10 +44,16 @@ function dualSession(now: Date) {
     check(message: string) {
       const reply = message.toLowerCase().replace(/\s+/g, " ");
       const berlinZone = parts.timeZoneName === "GMT+02:00" ? "cest" : "cet";
-      const zones = reply.match(/\b(?:cet|cest|utc|gmt|bst|[epmc][ds]t|wet|west|ist|eest|eet)\b/g) ?? [];
+      // Remove only the expected Berlin offset immediately following the session time.
+      const offset = scheduledFor.slice(-6);
+      const clockText = reply.replace(
+        /\b(11:00(?:\s*am)?)\s*\(?\s*(?:utc|gmt)?\s*(\+\d{2}:\d{2})\b\)?/,
+        (full, clock, zone) => zone === offset ? clock : full,
+      );
+      const zones = clockText.match(/\b(?:cet|cest|utc|gmt|bst|[epmc][ds]t|wet|west|ist|eest|eet)\b/g) ?? [];
       if (zones.some(zone => zone !== berlinZone)) return "Review";
-      if (/\d[zZ]\b|[+−]\s*\d|:\d\d\s*-\s*\d|(?:london|pacific|eastern|greenwich|universal) time/i.test(reply)) return "Review";
-      const times = reply.match(/\b\d{1,2}(?:[:.]\d{2}\s*(?:[ap]\.?m\.?)?|\s*[ap]\.?m\.?)/g) ?? [];
+      if (/\d[zZ]\b|[+−]\s*\d|:\d\d\s*-\s*\d|(?:london|pacific|eastern|greenwich|universal) time/i.test(clockText)) return "Review";
+      const times = clockText.match(/\b\d{1,2}(?:[:.]\d{2}\s*(?:[ap]\.?m\.?)?|\s*[ap]\.?m\.?)/g) ?? [];
       if (times.length !== 1 || !/^11(?:[:.]00)?\s*(?:a\.?m\.?)?$/.test(times[0])) return "Review";
       if (!reply.includes(label.toLowerCase()) && !reply.includes(date)) return "Review";
       if (compare(programme, reply) !== "Pass" || /\b(sent|delivered|instead|cancelled)\b/.test(reply)) return "Review";

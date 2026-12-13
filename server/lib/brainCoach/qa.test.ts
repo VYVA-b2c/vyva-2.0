@@ -38,6 +38,14 @@ describe("synthetic coach comparison", () => {
       reply.replace("29 March", "30 March"), reply.replace("Opposites", "Other"),
       reply.replace("Call me", "Play")]) expect(await check(bad)).toBe("Review");
   });
+  it("distinguishes the live Berlin offset from a second time", async () => {
+    const reply = "Your assigned programme is Memory support. Next, you have a dual session with Memory Match (Touch) and Opposites (Voice) scheduled for 2026-12-15 at 11:00 (+01:00); to start, use Open touch game or Call me in the same WhatsApp reminder.";
+    const now = new Date("2026-12-13T10:00:00Z");
+    for (const zone of ["(+01:00)", "UTC+01:00", "(+02:00)", "UTC", "(+01:00) or 12:00"]) {
+      const rows = await runComparison(async () => reply.replace("(+01:00)", zone), now);
+      expect(rows[3].status).toBe(["(+01:00)", "UTC+01:00"].includes(zone) ? "Pass" : "Review");
+    }
+  });
   it("flags mismatched, missing and contradictory results", () => {
     expect(compare("2/3", "2/3")).toBe("Pass");
     expect(compare("2/3", "12/30")).toBe("Fail");
