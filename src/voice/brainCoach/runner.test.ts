@@ -138,15 +138,25 @@ describe("VYVA Brain Coach voice runner",()=>{
 
   it("preserves spoken digits, their order and leading zeroes for scoring", () => {
     expect(rawAnswerFromTranscript("digits", "One, two, three.")).toBe("123");
+    expect(rawAnswerFromTranscript("digits", "three, five and two")).toBe("352");
+    expect(rawAnswerFromTranscript("digits", "3-5-2")).toBe("352");
+    expect(rawAnswerFromTranscript("digits", "one-two-three")).toBe("123");
+    expect(rawAnswerFromTranscript("digits", "tres, cinco y dos")).toBe("352");
+    expect(rawAnswerFromTranscript("digits", "trois, cinq et deux")).toBe("352");
     expect(rawAnswerFromTranscript("digits", "zero 2 nine")).toBe("029");
     expect(rawAnswerFromTranscript("digits", "007")).toBe("007");
     expect(rawAnswerFromTranscript("digits", "one or two")).toBeNull();
     expect(rawAnswerFromTranscript("count", "Four.")).toBe(4);
+    expect(rawAnswerFromTranscript("count", "There were twelve.")).toBe(12);
+    expect(rawAnswerFromTranscript("count", "Creo que había doce.")).toBe(12);
+    expect(rawAnswerFromTranscript("count", "Je pense que la réponse est douze.")).toBe(12);
+    expect(rawAnswerFromTranscript("count", "dix-sept")).toBe(17);
     expect(rawAnswerFromTranscript("count", "-4")).toBeNull();
   });
 
-  it("does not turn a conversational phrase into a count",()=>{
-    expect(rawAnswerFromTranscript("count","I think four")).toBeNull();
+  it("accepts a bounded natural count but rejects unrelated words",()=>{
+    expect(rawAnswerFromTranscript("count","I think four")).toBe(4);
+    expect(rawAnswerFromTranscript("count","I think four apples")).toBeNull();
     expect(rawAnswerFromTranscript("short_answer","Liz at the market")).toBe("Liz at the market");
   });
 });

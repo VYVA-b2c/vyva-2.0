@@ -89,6 +89,7 @@ const activityLabels: Record<string, string> = {
   sequence_memory: "Rhythm tap",
   spatial_navigator: "Spatial navigator",
   word_recall: "Word recall",
+  voice_practice: "Voice practice",
 };
 
 function humanizeKey(value?: string | null) {

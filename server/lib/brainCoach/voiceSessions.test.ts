@@ -72,6 +72,16 @@ describe("voice API",()=>{
       {detail_key:"response",status:"confirmed",points:0,max_points:1},
     ]);
   });
+  it("confirms unmatched story details as zero because no reviewable answer is retained",async()=>{
+    const storyQuestion={...q,activity_key:"immediate_story_recall",scorer_key:"role_responses",questions:[{id:"who"}]};
+    const storyStep={...step,activity_key:"immediate_story_recall"};
+    const f=fake([[session],[storyStep],[storyQuestion],[{points:null}],[]]);
+    await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answers:{who:"not remembered"}}},false);
+    const stored=f.calls.find(c=>c.sql.includes("set raw_response"))?.params?.[1] as string;
+    expect(JSON.parse(stored).voice_details).toEqual([
+      {detail_key:"who",status:"confirmed",points:0,max_points:1},
+    ]);
+  });
   it("requires the step before details; repeats do not score or insert",async()=>{
     const f=fake([[session],[step],[q],[{points:1}]]);
     await expect(new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:"739"}},true)).rejects.toThrow("Record the step");
