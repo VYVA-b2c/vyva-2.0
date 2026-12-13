@@ -3,6 +3,7 @@ import { useLanguage } from "@/i18n";
 import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
+const FocusStep = lazy(() => import("./FocusStep"));
 const NumberTrails = lazy(() => import("../NumberTrails"));
 const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
@@ -37,6 +38,8 @@ type ActivityProps = {
  * wiring a new activity here fails until its engine contract is covered.
  */
 export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
+  dual_task_walk: (props) => <FocusStep key={props.engineStep.step_index} {...props} />,
+  listen_closely: (props) => <FocusStep key={props.engineStep.step_index} {...props} />,
   number_trails: (props) => <NumberTrails {...props} />,
   face_name_match: (props) => <FaceNameMatch {...props} />,
   memory_match: (props) => <EngineMemoryGame {...props} />,

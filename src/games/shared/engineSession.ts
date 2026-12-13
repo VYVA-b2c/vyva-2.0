@@ -182,7 +182,7 @@ export const trace = {
   },
 
   /** Serial-sevens answers in order, and the indices tapped as repeats. */
-  dualTaskWalk(serialAnswers: number[], matchTaps: number[]) {
+  dualTaskWalk(serialAnswers: (number | null)[], matchTaps: number[]) {
     return { serial_answers: serialAnswers, match_taps: matchTaps };
   },
 
