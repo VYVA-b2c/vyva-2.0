@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- manual script reading untyped JSON from the server under test */
 /**
- * Development-only setup for the controlled German and Spanish Studio test.
+ * Development-only setup for the controlled German, Spanish and French Studio test.
  *
- * It creates two fully authenticatable synthetic accounts *through the
+ * It creates three fully authenticatable synthetic accounts *through the
  * supported application flow* — POST /api/auth/register, the same route a real
  * signup uses — and never inserts into any auth table. `setup_for: "self"`
  * makes the profile id equal the user id, which is what the practice route's
@@ -13,7 +13,7 @@
  * /practice/status reports enabled with the right allowlist, and a session can
  * actually start for each programme.
  *
- * Secrets: the two passwords come from the environment and are never printed,
+ * Secrets: the three passwords come from the environment and are never printed,
  * written to a file, or stored anywhere by this script. It generates no
  * credentials of its own, so there is nothing for it to leak and nothing for a
  * later run to have to find. Emails, profile ids and the Vercel variable
@@ -38,6 +38,7 @@
  *
  *   NODE_ENV=development MULTILINGUAL_VOICE_PILOT=true DATABASE_URL=... \
  *     VOICE_PILOT_DE_PASSWORD=... VOICE_PILOT_ES_PASSWORD=... \
+ *     VOICE_PILOT_FR_PASSWORD=... \
  *     npx tsx scripts/bc-setup-multilingual-voice-pilot.ts
  */
 import assert from "node:assert/strict";
@@ -58,6 +59,10 @@ const members = [
     language: "es", programKey: "voice_practice_es_v1",
     email: "dev-synthetic-voice-es@vyva.invalid", passwordVar: "VOICE_PILOT_ES_PASSWORD",
   },
+  {
+    language: "fr", programKey: "voice_practice_fr_v1",
+    email: "dev-synthetic-voice-fr@vyva.invalid", passwordVar: "VOICE_PILOT_FR_PASSWORD",
+  },
 ] as const;
 
 const connection = process.env.DATABASE_URL;
@@ -70,7 +75,7 @@ const approved = database.hostname === `db.${ref}.supabase.co` ||
 if (!approved) throw Error("Refusing any database except the approved Development project");
 
 /**
- * Both passwords must be supplied explicitly. The script neither invents one
+ * All passwords must be supplied explicitly. The script neither invents one
  * nor remembers one, so the operator owns them and a re-run of an existing
  * account signs in with the same value rather than resetting anything. The
  * length floor is the register route's own (registerSchema, min 8); checking it
@@ -88,7 +93,7 @@ for (const member of members) {
 
 process.env.JWT_SECRET ??= randomUUID();
 
-// The route gates stay in force; this only satisfies them for the two
+// The route gates stay in force; this only satisfies them for the three
 // synthetic ids, in this process, so /status and the start path can be proven.
 process.env.VERCEL_ENV = "production";
 process.env.VYVA_BRAIN_COACH_PRODUCT_TOKEN ??= randomBytes(32).toString("hex");
@@ -150,7 +155,7 @@ try {
          from public.bc_programs where key = any($1::text[])`,
       [members.map(m => m.programKey)],
     )).rows;
-    assert.equal(programmes.length, members.length, "both voice programmes must exist");
+    assert.equal(programmes.length, members.length, "all voice programmes must exist");
     for (const programme of programmes) {
       assert.equal(programme.is_active, true, `${programme.key} must be active`);
       assert.equal(programme.needs_screen, false, `${programme.key} must be voice-deliverable`);
@@ -254,7 +259,7 @@ try {
 
       // An unlisted programme must still be refused for this very member.
       const refused = await post("/api/brain-coach/practice/sessions", {
-        program_key: "voice_practice_fr_v1", mode: "voice", device_type: "web", client_result_id: randomUUID(),
+        program_key: "voice_practice_pt_v1", mode: "voice", device_type: "web", client_result_id: randomUUID(),
       }, token);
       assert.equal(refused.status, 403, "an unlisted programme must be refused");
 
@@ -272,7 +277,7 @@ try {
     }
 
     // Every probe closed, by the row rather than by the response that claimed
-    // it, and no session of either synthetic member left open by anything.
+    // it, and no session of any synthetic member left open by anything.
     const closed = (await pool.query(
       "select id, abandoned, completed_at from public.bc_sessions where id = any($1::uuid[])",
       [probes.map(p => p.sessionId)],
@@ -290,7 +295,7 @@ try {
     )).rows;
     assert.equal(
       open.length, 0,
-      `neither synthetic member may be left with an open session, found: ${JSON.stringify(open)}`,
+      `no synthetic member may be left with an open session, found: ${JSON.stringify(open)}`,
     );
 
     console.log("Multilingual voice pilot ready.\n");

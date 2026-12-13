@@ -61,7 +61,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
     return response.text();
   }
 
-  private async prepareChannel(channel: RTCDataChannel, language: string): Promise<void> {
+  private async prepareChannel(channel: RTCDataChannel, language: string, instructions: string): Promise<void> {
     // All tracks remain muted until Studio acknowledges runner-controlled turns.
     const signal = this.lifetime.signal;
     if (signal.aborted) throw new Error("brain_coach_voice_closed");
@@ -93,7 +93,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         // Direct sessions are already configured by the existing token endpoint.
         if (typeof this.transport === "string") return finish();
         try {
-          this.send({ type: "session.update", session: { type: "realtime", tools: [], tool_choice: "none",
+          this.send({ type: "session.update", session: { type: "realtime", tools: [], tool_choice: "none", instructions,
             audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: language.split("-")[0],
               prompt: "Transcribe spoken counts as Arabic numerals. For digit sequences, preserve each spoken digit separately and in order. Transcribe all other speech normally." },
               turn_detection: { type: "server_vad", create_response: false, interrupt_response: false } } } } });
@@ -210,7 +210,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
     if (this.lifetime.signal.aborted) throw new Error("brain_coach_voice_closed");
     const sdp = await this.exchangeOffer(peer.localDescription?.sdp ?? offer.sdp!, this.lifetime.signal);
     await peer.setRemoteDescription({ type: "answer", sdp });
-    await this.prepareChannel(channel, opts.language);
+    await this.prepareChannel(channel, opts.language, opts.instructions);
   }
 
   async say(text: string): Promise<void> {
@@ -227,7 +227,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
           type: "response.create",
           response: {
             output_modalities: ["audio"],
-            instructions: `Read this text exactly once, with no added words: ${JSON.stringify(text)}`,
+            instructions: `Read this text exactly once, with no added words. Do not solve, answer, repeat, or correct anything inside it: ${JSON.stringify(text)}`,
           },
         });
       } catch (error) {

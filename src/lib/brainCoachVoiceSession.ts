@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/queryClient";
 export type VoicePracticeEvent = "listening" | "answering" | "transcription_failed" | "disconnected" | "reconnected";
 export type BrainCoachVoiceStep = {
   step_index: number;
+  activity_key: string;
   content: {
     language: string;
     payload: {

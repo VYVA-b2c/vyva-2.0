@@ -2,7 +2,7 @@
 import { describe,it,expect,vi } from "vitest";
 import { BrainCoachVoiceSession, shapeVoiceAnswer, type BrainCoachVoiceStep } from "./brainCoachVoiceSession";
 
-const step:BrainCoachVoiceStep={step_index:0,content:{language:"en",payload:{prompt:"Synthetic",answer_kind:"digits",questions:[]}}};
+const step:BrainCoachVoiceStep={step_index:0,activity_key:"reverse_digits",content:{language:"en",payload:{prompt:"Synthetic",answer_kind:"digits",questions:[]}}};
 const session={id:"test-session"};
 describe("Brain Coach voice bridge",()=>{
   it("posts only raw answers, preserves stage IDs and completes after details",async()=>{
@@ -38,7 +38,7 @@ describe("Brain Coach voice bridge",()=>{
     expect(()=>shapeVoiceAnswer(step,{answer:"1".repeat(81)})).toThrow();
   });
   it("maps ordered story answers to the exact returned question ids",()=>{
-    const story:BrainCoachVoiceStep={step_index:1,content:{language:"en",payload:{prompt:"Synthetic story",answer_kind:"questions",questions:[{id:"who",question:"Who?"},{id:"where",question:"Where?"}]}}};
+    const story:BrainCoachVoiceStep={step_index:1,activity_key:"immediate_story_recall",content:{language:"en",payload:{prompt:"Synthetic story",answer_kind:"questions",questions:[{id:"who",question:"Who?"},{id:"where",question:"Where?"}]}}};
     expect(shapeVoiceAnswer(story,{answers:["Liz",null]})).toEqual({answers:{who:"Liz",where:null}});
     expect(shapeVoiceAnswer(story,{answers:'{"who":"Liz","where":null}'})).toEqual({answers:{who:"Liz",where:null}});
   });

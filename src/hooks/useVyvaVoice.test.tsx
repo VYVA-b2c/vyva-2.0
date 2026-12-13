@@ -262,7 +262,7 @@ describe("useVyvaVoice", () => {
       .mockResolvedValue({ provider, programKey: "pilot" });
     const start = vi.spyOn(BrainCoachVoiceSession.prototype, "start").mockResolvedValue({
       done: false,
-      step: { step_index: 0, content: { language: "en", payload: {
+      step: { step_index: 0, activity_key: "reverse_digits", content: { language: "en", payload: {
         prompt: "Test question", answer_kind: "digits", questions: [],
       } } },
     });

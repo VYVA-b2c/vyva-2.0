@@ -6,6 +6,33 @@ import type { BrainCoachAnswerKind, VoiceProvider } from "./types";
 
 const PROVIDER_INSTRUCTIONS = "Read only the exact text supplied by VYVA. Do not add, judge, score, praise, correct, or choose questions.";
 
+const activityLabels: Record<string, Record<string, string>> = {
+  en: {
+    reverse_digits: "reverse digits", target_count: "target counting",
+    immediate_story_recall: "short story recall", spoken_riddles: "spoken riddle",
+  },
+  es: {
+    reverse_digits: "dígitos en orden inverso", target_count: "contar una palabra",
+    immediate_story_recall: "recordar una historia breve", spoken_riddles: "acertijo hablado",
+  },
+  de: {
+    reverse_digits: "Ziffern rückwärts", target_count: "ein Zielwort zählen",
+    immediate_story_recall: "eine kurze Geschichte erinnern", spoken_riddles: "gesprochenes Rätsel",
+  },
+  fr: {
+    reverse_digits: "chiffres à l’envers", target_count: "compter un mot cible",
+    immediate_story_recall: "rappel d’une courte histoire", spoken_riddles: "énigme parlée",
+  },
+  pt: {
+    reverse_digits: "dígitos ao contrário", target_count: "contar uma palavra-alvo",
+    immediate_story_recall: "recordar uma história curta", spoken_riddles: "adivinha falada",
+  },
+};
+
+const exerciseWords: Record<string, string> = {
+  en: "Exercise", es: "Ejercicio", de: "Übung", fr: "Exercice", pt: "Exercício",
+};
+
 type VoiceLines = {
   greeting?: string;
   retry?: string;
@@ -41,6 +68,7 @@ const countFillers = new Set([
   "i", "counted", "heard", "think", "the", "answer", "is", "there", "were", "was",
   "conté", "conte", "creo", "que", "la", "respuesta", "es", "son", "hay", "había", "habia", "vez", "veces",
   "j'ai", "compté", "compte", "je", "pense", "la", "réponse", "reponse", "est", "il", "y", "avait",
+  "j'en", "en", "ai",
   "ich", "habe", "gezählt", "gezahlt", "denke", "die", "antwort", "ist", "es", "waren",
   "contei", "acho", "que", "a", "resposta", "é", "e", "havia",
 ]);
@@ -236,6 +264,13 @@ export class BrainCoachVoiceRunner {
     return { answer };
   }
 
+  private introduction(step: BrainCoachVoiceStep): string | undefined {
+    const language = step.content.language.split("-")[0] ?? "en";
+    const label = activityLabels[language]?.[step.activity_key];
+    if (!label) return undefined;
+    return `${exerciseWords[language] ?? exerciseWords.en} ${step.step_index + 1}${language === "fr" ? " :" : ":"} ${label}.`;
+  }
+
   async run(programKey: string): Promise<void> {
     if (this.running) throw new Error("brain_coach_voice_already_running");
     this.running = true;
@@ -258,6 +293,8 @@ export class BrainCoachVoiceRunner {
       const firstLines = lines(activeStep);
       if (firstLines.greeting) await this.provider.say(firstLines.greeting);
       while (activeStep && !this.stopped) {
+        const introduction = this.introduction(activeStep);
+        if (introduction) await this.provider.say(introduction);
         await this.provider.say(activeStep.content.payload.prompt);
         const raw = await this.answer(activeStep);
         if (this.stopped) break;
@@ -265,7 +302,7 @@ export class BrainCoachVoiceRunner {
         if (this.stopped) break;
         const previousLines = lines(activeStep);
         activeStep = result.step;
-        if (activeStep && previousLines.transition) await this.provider.say(previousLines.transition);
+        if (activeStep && previousLines.transition && !this.introduction(activeStep)) await this.provider.say(previousLines.transition);
         if (!activeStep && previousLines.closing) await this.provider.say(previousLines.closing);
       }
     } catch (error) {

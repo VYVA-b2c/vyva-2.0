@@ -31,6 +31,7 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     const update = JSON.parse(raw);
     if (update.type === "session.update") {
       expect(update.session.audio.input.turn_detection.create_response).toBe(false);
+      expect(update.session.instructions).toBe("Strict voice guard");
       expect(update.session.audio.input.transcription).toMatchObject({
         model: "gpt-4o-mini-transcribe",
         language: "en",
@@ -46,7 +47,7 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
   });
   const exchangeOffer = vi.fn().mockResolvedValue("test-answer");
   const provider = new OpenAIRealtimeBrainCoachVoiceProvider(exchangeOffer);
-  await provider.connect({ language: "en", instructions: "" });
+  await provider.connect({ language: "en", instructions: "Strict voice guard" });
   expect(exchangeOffer).toHaveBeenCalledWith("test-offer", expect.any(AbortSignal));
   try {
     let finishedSpeaking = false;
