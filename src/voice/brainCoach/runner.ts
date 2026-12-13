@@ -56,7 +56,9 @@ export function rawAnswerFromTranscript(kind: Exclude<BrainCoachAnswerKind, "que
   const value = transcript.trim();
   if (!value) return null;
   if (kind === "digits" || kind === "count") {
-    const tokens = transcriptTokens(value);
+    // ASR commonly renders a digit sequence as `3-5-2`, while count words
+    // such as French `dix-sept` must remain a single token.
+    const tokens = transcriptTokens(kind === "digits" ? value.replace(/-/g, " ") : value);
     if (!tokens.length) return null;
     if (kind === "count") {
       const meaningful = tokens.filter(token => !countFillers.has(token));
