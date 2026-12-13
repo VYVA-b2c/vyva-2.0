@@ -74,7 +74,7 @@ const countFillers = new Set([
   "i", "counted", "heard", "think", "the", "answer", "is", "there", "were", "was",
   "conté", "conte", "creo", "que", "la", "respuesta", "es", "son", "hay", "había", "habia", "vez", "veces",
   "j'ai", "compté", "compte", "je", "pense", "la", "réponse", "reponse", "est", "il", "y", "avait",
-  "j'en", "en", "ai",
+  "j'en", "en", "ai", "fois",
   "ich", "habe", "gezählt", "gezahlt", "denke", "die", "antwort", "ist", "es", "waren",
   "contei", "acho", "que", "a", "resposta", "é", "e", "havia",
 ]);
@@ -83,6 +83,7 @@ const digitFillers = new Set([
   "the", "digits", "digit", "are", "my", "answer", "is",
   "los", "las", "dígitos", "digitos", "números", "numeros", "son", "mi", "respuesta", "es",
   "les", "chiffres", "sont", "ma", "réponse", "reponse", "est",
+  "je", "dirais", "dis", "voilà", "voila", "c'est", "donc",
   "die", "ziffern", "zahlen", "sind", "meine", "antwort", "ist",
   "os", "as", "dígitos", "digitos", "números", "numeros", "são", "sao", "minha", "resposta", "é",
 ]);
@@ -245,14 +246,19 @@ export class BrainCoachVoiceRunner {
     }
   }
 
-  private async hear(kind: BrainCoachAnswerKind, retryLine?: string): Promise<string | null> {
-    const first = await this.listen(kind);
-    if (this.stopped || first?.trim()) return first;
-    if (retryLine) await this.provider.say(retryLine);
-    return this.listen(kind);
+  private async hear(kind: Exclude<BrainCoachAnswerKind, "questions">, retryLine?: string): Promise<string | number | null> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const transcript = await this.listen(kind);
+      if (this.stopped) return null;
+      const raw = transcript ? rawAnswerFromTranscript(kind, transcript) : null;
+      if (raw !== null) return raw;
+      await this.session.stage("transcription_failed");
+      if (attempt === 0 && retryLine) await this.provider.say(retryLine);
+    }
+    return null;
   }
 
-  private async answer(step: BrainCoachVoiceStep): Promise<Record<string, unknown>> {
+  private async answer(step: BrainCoachVoiceStep): Promise<Record<string, unknown> | null> {
     const payload = step.content.payload;
     const retryLine = lines(step).retry;
     if (payload.answer_kind === "questions") {
@@ -260,16 +266,14 @@ export class BrainCoachVoiceRunner {
       for (const question of payload.questions) {
         if (this.stopped) return { answers };
         await this.provider.say(question.question);
-        const transcript = await this.hear("short_answer", retryLine);
-        const raw = transcript ? rawAnswerFromTranscript("short_answer", transcript) : null;
-        if (!this.stopped && raw === null) await this.session.stage("transcription_failed");
+        const raw = await this.hear("short_answer", retryLine);
+        if (raw === null) return null;
         answers[question.id] = raw;
       }
       return { answers };
     }
-    const transcript = await this.hear(payload.answer_kind, retryLine);
-    const answer = transcript ? rawAnswerFromTranscript(payload.answer_kind, transcript) : null;
-    if (!this.stopped && answer === null) await this.session.stage("transcription_failed");
+    const answer = await this.hear(payload.answer_kind, retryLine);
+    if (answer === null) return null;
     return { answer };
   }
 
@@ -307,6 +311,10 @@ export class BrainCoachVoiceRunner {
         await this.provider.say(activeStep.content.payload.prompt);
         const raw = await this.answer(activeStep);
         if (this.stopped) break;
+        // Never convert an unheard or unparseable response into a scored skip,
+        // and never advance as though the member answered. Fail closed so the
+        // member can restart the same server-owned programme cleanly.
+        if (raw === null) throw new Error("brain_coach_voice_answer_unheard");
         const result = await this.session.submit(activeStep.step_index, raw);
         if (this.stopped) break;
         const previousLines = lines(activeStep);
