@@ -47,6 +47,14 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     const update = JSON.parse(raw);
     if (update.type === "session.update") {
       expect(update.session.audio.input.turn_detection.create_response).toBe(false);
+      expect(update.session.audio.input.turn_detection).toMatchObject({
+        type: "server_vad",
+        threshold: 0.35,
+        prefix_padding_ms: 500,
+        silence_duration_ms: 700,
+        create_response: false,
+        interrupt_response: false,
+      });
       expect(update.session.instructions).toBe("Garde vocale stricte");
       expect(update.session.audio.input.transcription).toMatchObject({
         model: "gpt-4o-mini-transcribe",

@@ -20,8 +20,16 @@ describe("voice API",()=>{
     expect(ACTIVE_VOICE_QUESTION_SQL).toContain("c.is_active = true");
     expect(ACTIVE_VOICE_QUESTION_SQL).toContain("a.is_active = true");
     expect(parseVoiceAnswer({raw_response:{answer:"123"}},q)).toEqual({answer:"123"});
-    for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
+    for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}},{raw_response:{answer:null}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
   });
+  it.each(["ordered_tokens","spoken_count","numeric_match","accepted_phrase"])(
+    "rejects a null single answer for %s instead of completing a skipped step",
+    scorerKey => {
+      expect(() => parseVoiceAnswer({raw_response:{answer:null}}, {...q,scorer_key:scorerKey})).toThrow(
+        "A single-answer voice step requires an answer",
+      );
+    },
+  );
   it("accepts only bounded JSON numbers for numeric activities",()=>{
     const numeric={...q,activity_key:"number_sequence",scorer_key:"numeric_match"};
     expect(parseVoiceAnswer({raw_response:{answer:42}},numeric)).toEqual({answer:42});
@@ -74,6 +82,7 @@ describe("voice API",()=>{
   });
   it("confirms unmatched story details as zero because no reviewable answer is retained",async()=>{
     const storyQuestion={...q,activity_key:"immediate_story_recall",scorer_key:"role_responses",questions:[{id:"who"}]};
+    expect(parseVoiceAnswer({raw_response:{answers:{who:null}}},storyQuestion)).toEqual({answers:{who:null}});
     const storyStep={...step,activity_key:"immediate_story_recall"};
     const f=fake([[session],[storyStep],[storyQuestion],[{points:null}],[]]);
     await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answers:{who:"not remembered"}}},false);
