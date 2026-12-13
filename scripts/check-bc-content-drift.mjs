@@ -161,11 +161,9 @@ for (const row of byFinding) {
 }
 console.log(`  ${String(total).padStart(5)}  total`);
 console.log("");
-console.log("  416 findings represent 208 known Story Recall pointers: every pointer is counted");
-console.log("  once as alignment_gap and once as superseded_no_replacement. Retiring them would");
-console.log("  remove content that exists nowhere else. The Voice reader refuses those pointers");
-console.log("  because it joins on engine_level = level. The remaining finding is Breath Garden's");
-console.log("  expected active_activity_no_content signature: it is procedural by design.");
+console.log("  The expected baseline is one active_activity_no_content finding for Breath Garden:");
+console.log("  it is procedural by design. Story Recall shadow pointers were retired by migration");
+console.log("  0160; any alignment_gap or superseded_no_replacement finding is now a regression.");
 
 if (detail) {
   console.log("");
