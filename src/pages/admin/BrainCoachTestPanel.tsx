@@ -28,7 +28,7 @@ export default function BrainCoachTestPanel() {
       <section className="mt-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h2 className="text-lg font-semibold">Memory support</h2>
-            <p className="mt-1 text-sm text-stone-600">Remember Later · 2/3 &nbsp; · &nbsp; Word Recall · 50/100</p>
+            <p className="mt-1 text-sm text-stone-600">Remember Later · 2/3 &nbsp; · &nbsp; Word Recall · 50/100 · Upcoming Dual session</p>
           </div>
           <button type="button" disabled={busy} onClick={run} className="rounded-lg bg-violet-700 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">
             {busy ? "Checking replies…" : results.length ? "Run again" : "Run comparison"}
@@ -46,7 +46,7 @@ export default function BrainCoachTestPanel() {
             <blockquote className="whitespace-pre-wrap break-words rounded-lg bg-stone-50 p-4">{row.message ?? "No reply received. Try again."}</blockquote>
           </article>)}
         </div>
-        {!!results.length && <p className="mt-5 text-xs text-stone-600">Pass checks the programme name or numeric score only. Review means the wording needs a human check.</p>}
+        {!!results.length && <p className="mt-5 text-xs text-stone-600">Pass checks the programme name, score or key Dual session details. Check the exact wording below each result. Review means the wording needs a human check.</p>}
       </section>
     </div>
   </main>;
