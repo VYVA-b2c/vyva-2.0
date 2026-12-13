@@ -31,6 +31,11 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     const update = JSON.parse(raw);
     if (update.type === "session.update") {
       expect(update.session.audio.input.turn_detection.create_response).toBe(false);
+      expect(update.session.audio.input.transcription).toMatchObject({
+        model: "gpt-4o-mini-transcribe",
+        language: "en",
+        prompt: expect.stringContaining("spoken counts as Arabic numerals"),
+      });
       expect(update.session.tools).toEqual([]);
       // Studio can report its initial configuration before echoing our update.
       event("session.updated", { session: { tools: [{ type: "function" }], tool_choice: "auto",
