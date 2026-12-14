@@ -121,7 +121,8 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       const recipient = `+${call.from.replace(/^\+/, "")}`;
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${qaCallPurpose}:${recipient}`}))`);
       const callStartedAt = Number(call.timestamp) * 1000;
-      const [invite] = await tx.select({ sentAt: communicationsLog.sent_at }).from(communicationsLog)
+      const [invite] = await tx.select({ id: communicationsLog.id, sentAt: communicationsLog.sent_at,
+        metadata: communicationsLog.metadata }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, qaInvitePurpose), eq(communicationsLog.recipient, recipient),
           eq(communicationsLog.status, "accepted"), lte(communicationsLog.sent_at, new Date(callStartedAt + 1000))))
         .orderBy(desc(communicationsLog.sent_at)).limit(1);
@@ -129,17 +130,20 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       const qaWindow = qaInviteForCall(sentAt, callStartedAt);
       if (qaWindow === "expired") return;
       const isQa = qaWindow === "valid";
+      const practiceEnabled = isQa && (invite?.metadata as { qaPractice?: boolean } | null)?.qaPractice === true;
       if (isQa) {
         const [used] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
-          .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);
+          .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient),
+            practiceEnabled ? sql`${communicationsLog.metadata}->>'inviteId'=${invite.id}`
+              : sql`coalesce(${communicationsLog.metadata}->>'practiceEnabled','false')!='true'`)).limit(1);
         if (used) return;
       }
 
       let accepted = false;
-      let metadata = {};
+      let metadata = isQa ? { inviteId: invite.id, practiceEnabled, language: "en" } : {};
       try {
         const studio = isQa ? await openQaStudio(call.session.sdp) : null;
-        if (studio) metadata = { studioVersion: studio.studioVersion, sessionId: studio.sessionId, language: "en" };
+        if (studio) metadata = { ...metadata, studioVersion: studio.studioVersion, sessionId: studio.sessionId };
         const { answer } = studio ?? studioAnswer.parse(await requestPrivateStudio({ offer: call.session.sdp }));
         await metaAction(token, call.id, "pre_accept", answer);
         await metaAction(token, call.id, "accept", answer);

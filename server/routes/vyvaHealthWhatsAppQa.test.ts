@@ -6,7 +6,7 @@ vi.mock("../db.js", () => ({ db: {} }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
-import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
+import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -74,4 +74,15 @@ it("allows a third attempt only for a newer verified reply with an open chat win
   expect(qaInviteCanResend([second, first], false, now, first.sentAt.getTime())).toBe(false);
   expect(qaInviteCanResend([second, first], false, now + 86_400_000, fresh)).toBe(false);
   expect(qaInviteCanResend([second, second, first], false, now, fresh)).toBe(false);
+});
+
+it("offers one separate practice invite without consuming an earlier call receipt", () => {
+  const sentAt = new Date("2026-12-14T21:38:50Z");
+  const replyAt = Date.parse("2026-12-14T21:12:52Z");
+  const now = sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+  const conversation = { status: "accepted", sentAt, metadata: {} };
+  expect(qaPracticeInviteAvailable([conversation], replyAt, now)).toBe(true);
+  expect(qaPracticeInviteAvailable([conversation], replyAt, now - 1)).toBe(false);
+  expect(qaPracticeInviteAvailable([conversation], NaN, now)).toBe(false);
+  expect(qaPracticeInviteAvailable([{ ...conversation, metadata: { qaPractice: true } }], replyAt, now)).toBe(false);
 });
