@@ -5,9 +5,32 @@ import type { BrainCoachAnswerKind, BrainCoachConnectionState, VoiceProvider } f
 type RealtimeEvent = {
   type?: string;
   transcript?: string;
+  delta?: string;
   item_id?: string;
+  response_id?: string;
+  response?: { id?: string; status?: string; metadata?: Record<string, string> };
   error?: { message?: string };
 };
+
+type SpeechWaiter = {
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timer: number;
+  speechId: string;
+  expected: string;
+  transcript: string;
+  responseId?: string;
+  transcriptDone: boolean;
+  responseDone: boolean;
+  playbackStopped: boolean;
+};
+
+function comparableSpeech(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 export async function loadBrainCoachVoiceLaunch(profileId?: string): Promise<{
   programKey: string; provider: VoiceProvider; practiceProfileId?: string;
@@ -41,9 +64,11 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
   private peer: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
   private microphone: MediaStream | null = null;
+  private audio: HTMLAudioElement | null = null;
   private connectionCallback: (state: BrainCoachConnectionState) => void = () => {};
   private transcriptWaiter: { resolve:(value:string|null)=>void; timer:number; items:Set<string> } | null = null;
-  private speechWaiter: { resolve:()=>void; reject:(error:Error)=>void; timer:number } | null = null;
+  private speechWaiter: SpeechWaiter | null = null;
+  private speechSequence = 0;
   private connectedOnce = false;
   private language = "en-US";
 
@@ -135,6 +160,32 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
     this.channel.send(JSON.stringify(event));
   }
 
+  private finishSpeech(): void {
+    const waiter = this.speechWaiter;
+    if (!waiter || !waiter.transcriptDone || !waiter.responseDone || !waiter.playbackStopped) return;
+    this.speechWaiter = null;
+    window.clearTimeout(waiter.timer);
+    waiter.resolve();
+  }
+
+  private failSpeech(message: string): void {
+    const waiter = this.speechWaiter;
+    if (!waiter) return;
+    this.speechWaiter = null;
+    window.clearTimeout(waiter.timer);
+    try {
+      if (waiter.responseId) this.send({ type: "response.cancel", response_id: waiter.responseId });
+      this.send({ type: "output_audio_buffer.clear" });
+    } catch { /* the original failure is the useful one */ }
+    waiter.reject(new Error(message));
+  }
+
+  private speechEventMatches(event: RealtimeEvent, waiter: SpeechWaiter): boolean {
+    if (event.response_id && waiter.responseId) return event.response_id === waiter.responseId;
+    if (event.response?.id && waiter.responseId) return event.response.id === waiter.responseId;
+    return true;
+  }
+
   private handleEvent = (message: MessageEvent<string>) => {
     let event: RealtimeEvent;
     try { event = JSON.parse(message.data) as RealtimeEvent; } catch { return; }
@@ -157,6 +208,49 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
       if (event.item_id && this.transcriptWaiter?.items.has(event.item_id)) {
         this.finishListen(null);
       }
+      return;
+    }
+    const speech = this.speechWaiter;
+    if (!speech) return;
+    if (event.type === "response.created") {
+      if (event.response?.metadata?.brain_coach_speech_id !== speech.speechId) return;
+      speech.responseId = event.response.id;
+      return;
+    }
+    if (!this.speechEventMatches(event, speech)) return;
+    if (event.type === "response.output_audio_transcript.delta") {
+      speech.transcript += event.delta ?? "";
+      const actual = comparableSpeech(speech.transcript);
+      const expected = comparableSpeech(speech.expected);
+      if (actual && !expected.startsWith(actual)) this.failSpeech("brain_coach_voice_prompt_changed");
+      return;
+    }
+    if (event.type === "response.output_audio_transcript.done") {
+      speech.transcript = event.transcript ?? speech.transcript;
+      if (comparableSpeech(speech.transcript) !== comparableSpeech(speech.expected)) {
+        this.failSpeech("brain_coach_voice_prompt_changed");
+        return;
+      }
+      speech.transcriptDone = true;
+      this.finishSpeech();
+      return;
+    }
+    if (event.type === "response.done") {
+      if (event.response?.status !== "completed") {
+        this.failSpeech("brain_coach_voice_provider_error");
+        return;
+      }
+      speech.responseDone = true;
+      this.finishSpeech();
+      return;
+    }
+    if (event.type === "output_audio_buffer.stopped") {
+      speech.playbackStopped = true;
+      this.finishSpeech();
+      return;
+    }
+    if (event.type === "error") {
+      this.failSpeech(event.error?.message || "brain_coach_voice_provider_error");
     }
   };
 
@@ -178,6 +272,11 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
       track.enabled = false;
       peer.addTrack(track, microphone);
     });
+    const audio = new Audio();
+    audio.autoplay = true;
+    peer.addEventListener("track", event => {
+      audio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+    });
     channel.addEventListener("message", this.handleEvent);
     peer.addEventListener("connectionstatechange", () => {
       if (["disconnected", "failed"].includes(peer.connectionState)) this.connectionCallback("disconnected");
@@ -186,6 +285,7 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
         this.connectedOnce = true;
       }
     });
+    this.audio = audio;
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
     // Studio takes one offer. Include gathered candidates when they are ready.
@@ -210,35 +310,41 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
   async say(text: string): Promise<void> {
     if (this.speechWaiter) throw new Error("brain_coach_voice_speech_busy");
     if (this.lifetime.signal.aborted || this.channel?.readyState !== "open") throw new Error("brain_coach_voice_closed");
-    const synthesis = window.speechSynthesis;
-    if (!synthesis || typeof SpeechSynthesisUtterance === "undefined") {
-      throw new Error("brain_coach_voice_speech_unavailable");
-    }
     await new Promise<void>((resolve, reject) => {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = this.language;
-      const language = this.language.toLowerCase();
-      const localeVoice = synthesis.getVoices().find(voice => voice.lang.toLowerCase() === language)
-        ?? synthesis.getVoices().find(voice => voice.lang.toLowerCase().split("-")[0] === language.split("-")[0]);
-      if (localeVoice) utterance.voice = localeVoice;
-      const finish = (error?: Error) => {
-        const waiter = this.speechWaiter;
-        if (!waiter) return;
-        window.clearTimeout(waiter.timer);
-        this.speechWaiter = null;
-        if (error) reject(error); else resolve();
-      };
       const timer = window.setTimeout(() => {
-        synthesis.cancel();
-        finish(new Error("brain_coach_voice_speech_timeout"));
+        this.failSpeech("brain_coach_voice_speech_timeout");
       }, 30_000);
-      this.speechWaiter = { resolve, reject, timer };
-      utterance.onend = () => finish();
-      utterance.onerror = () => finish(new Error("brain_coach_voice_speech_failed"));
-      // Exercise prompts are deterministic content. A local speech renderer can
-      // pronounce the supplied string but cannot invent an answer, switch copy,
-      // or continue the conversation on its own.
-      synthesis.speak(utterance);
+      const speechId = `brain-coach-${Date.now()}-${++this.speechSequence}`;
+      this.speechWaiter = {
+        resolve, reject, timer, speechId, expected: text, transcript: "",
+        transcriptDone: false, responseDone: false, playbackStopped: false,
+      };
+      const language = this.language.split("-")[0]?.toLowerCase() || "en";
+      const instructions: Record<string, string> = {
+        en: `Speak the exact quoted text once. Output no other words before or after it. Do not solve, answer, explain or correct it. Your entire spoken transcript must equal: ${JSON.stringify(text)}`,
+        es: `Pronuncia una vez el texto exacto entre comillas. No digas ninguna otra palabra antes ni después. No lo resuelvas, respondas, expliques ni corrijas. Toda tu transcripción debe ser exactamente: ${JSON.stringify(text)}`,
+        de: `Sprich den exakt zitierten Text einmal. Sage davor und danach kein weiteres Wort. Löse, beantworte, erkläre oder korrigiere ihn nicht. Dein gesamtes gesprochenes Transkript muss exakt lauten: ${JSON.stringify(text)}`,
+        fr: `Prononcez une fois le texte exact entre guillemets. Ne dites aucun autre mot avant ou après. Ne le résolvez pas, n’y répondez pas, ne l’expliquez pas et ne le corrigez pas. Votre transcription complète doit être exactement : ${JSON.stringify(text)}`,
+        pt: `Pronuncie uma vez o texto exato entre aspas. Não diga nenhuma outra palavra antes ou depois. Não o resolva, responda, explique ou corrija. A transcrição completa deve ser exatamente: ${JSON.stringify(text)}`,
+      };
+      try {
+        this.send({
+          type: "response.create",
+          response: {
+            conversation: "none",
+            input: [],
+            output_modalities: ["audio"],
+            tools: [],
+            tool_choice: "none",
+            metadata: { brain_coach_speech_id: speechId },
+            instructions: instructions[language] ?? instructions.en,
+          },
+        });
+      } catch (error) {
+        window.clearTimeout(timer);
+        this.speechWaiter = null;
+        reject(error);
+      }
     });
   }
 
@@ -260,10 +366,10 @@ export class OpenAIRealtimeBrainCoachVoiceProvider implements VoiceProvider {
       this.speechWaiter.reject(new Error("brain_coach_voice_closed"));
       this.speechWaiter = null;
     }
-    window.speechSynthesis?.cancel();
     this.microphone?.getTracks().forEach(track => track.stop());
     this.channel?.close();
     this.peer?.close();
-    this.microphone = null; this.channel = null; this.peer = null;
+    if (this.audio) this.audio.srcObject = null;
+    this.microphone = null; this.channel = null; this.peer = null; this.audio = null;
   }
 }
