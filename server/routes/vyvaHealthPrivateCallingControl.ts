@@ -3,9 +3,10 @@ import type { Request, Response } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
-import { assertHealthContactNotOptedOut } from "../services/vyvaHealthInbound.js";
+import { assertHealthContactNotOptedOut, latestVerifiedHealthReplyAt } from "../services/vyvaHealthInbound.js";
+import { record } from "../lib/vyvaHealthInbound.js";
 import { requestPrivateStudio } from "./vyvaHealthPrivateCalling.js";
-import { probeQaStudio, qaCallPurpose, qaInviteCanResend, qaInviteLifetimeMs, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
+import { probeQaStudio, qaCallPurpose, qaInviteCanResend, qaInviteLifetimeMs, qaInvitePurpose, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 const graph = "https://graph.facebook.com/v27.0/1415540394986232";
 const hash = (value: string) => createHash("sha256").update(value).digest();
@@ -49,9 +50,9 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
   try {
     if (action === "qa-status") {
       const invites = await db.select({ status: communicationsLog.status, sentAt: communicationsLog.sent_at,
-        createdAt: communicationsLog.created_at }).from(communicationsLog)
+        createdAt: communicationsLog.created_at, metadata: communicationsLog.metadata }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient)))
-        .orderBy(desc(communicationsLog.created_at)).limit(2);
+        .orderBy(desc(communicationsLog.created_at)).limit(3);
       const [invite, previous] = invites;
       if (!invite) return res.json({ available: true, receipt: null });
       const [call] = await db.select({ status: communicationsLog.status, at: communicationsLog.created_at,
@@ -59,11 +60,16 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
         .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);
       const expired = invite.sentAt && Date.now() >= +new Date(invite.sentAt) + qaInviteLifetimeMs;
       const metadata = call?.metadata as { studioVersion?: number } | undefined;
+      const delivery = record(invite.metadata).deliveryStatus;
+      const deliveryStatus = delivery === "sent" || delivery === "delivered" || delivery === "read" || delivery === "failed" ? delivery : null;
       const status = call ? (call.status === "accepted" ? "call_accepted" : "call_failed")
-        : invite.status === "accepted" ? (expired ? "expired" : "sent") : invite.status === "failed" ? "rejected" : "pending";
+        : invite.status === "failed" || deliveryStatus === "failed" ? "rejected"
+        : invite.status === "accepted" ? (expired ? "expired" : "sent") : "pending";
+      const replyAt = await latestVerifiedHealthReplyAt(recipient);
       return res.json({ available: true, receipt: { status, at: call?.at ?? invite.sentAt ?? invite.createdAt,
-        language: "en", studioVersion: metadata?.studioVersion ?? null },
-        canResend: qaInviteCanResend(invites, Boolean(call)),
+        language: "en", studioVersion: metadata?.studioVersion ?? null, deliveryStatus,
+        deliveryAt: record(invite.metadata).deliveryStatusAt ?? null },
+        canResend: qaReplyWindowOpen(replyAt) && qaInviteCanResend(invites, Boolean(call), Date.now(), replyAt),
         previousInviteAt: previous?.sentAt ?? null });
     }
 
@@ -89,25 +95,27 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     if (!publicButtonOff || !calling) return res.status(409).json({ reason: "private_call_settings_required" });
 
     await assertHealthContactNotOptedOut(recipient);
+    const replyAt = qa ? await latestVerifiedHealthReplyAt(recipient) : NaN;
     const reserved = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${purpose}))`);
       if (qa) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${qaCallPurpose}:${recipient}`}))`);
+      if (qa && !qaReplyWindowOpen(replyAt)) return { blocked: "whatsapp_window_closed" } as const;
       const invites = await tx.select({ id: communicationsLog.id, status: communicationsLog.status,
         sentAt: communicationsLog.sent_at }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient)))
-        .orderBy(desc(communicationsLog.created_at)).limit(2);
+        .orderBy(desc(communicationsLog.created_at)).limit(3);
       const [prior] = invites;
       if (qa && req.body?.resend === true) {
         const [call] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
           .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);
-        if (!qaInviteCanResend(invites, Boolean(call))) return { blocked: true } as const;
+        if (!qaInviteCanResend(invites, Boolean(call), Date.now(), replyAt)) return { blocked: "qa_resend_unavailable" } as const;
       } else if (prior) return { ...prior, existing: true };
       const [row] = await tx.insert(communicationsLog).values({
         purpose, recipient, channel: "whatsapp", status: "pending",
       }).returning({ id: communicationsLog.id, status: communicationsLog.status });
       return { ...row, existing: false };
     });
-    if ("blocked" in reserved) return res.status(409).json({ reason: "qa_resend_unavailable" });
+    if ("blocked" in reserved) return res.status(409).json({ reason: reserved.blocked });
     if (reserved.existing) return res.json({ submitted: reserved.status === "accepted", status: reserved.status });
     const send = await meta("messages", {
       messaging_product: "whatsapp", recipient_type: "individual", to: tester, type: "interactive",

@@ -6,10 +6,16 @@ export const qaCallPurpose = "private_studio_brain_coach_qa_call";
 export const qaInviteLifetimeMs = 20 * 60 * 1000;
 export const privateCallMaximumAgeMs = 45_000;
 
-export function qaInviteCanResend(invites: { status: string; sentAt: Date | null }[], hasCall: boolean, now = Date.now()) {
-  const first = invites[0];
-  return invites.length === 1 && !hasCall && first.status === "accepted" && first.sentAt !== null
-    && now >= first.sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+export function qaReplyWindowOpen(replyAt: number, now = Date.now()) {
+  return replyAt <= now && now < replyAt + 24 * 60 * 60 * 1000;
+}
+
+export function qaInviteCanResend(invites: { status: string; sentAt: Date | null }[], hasCall: boolean, now = Date.now(), replyAt = NaN) {
+  const [latest] = invites;
+  if (!latest || hasCall || latest.status !== "accepted" || !latest.sentAt) return false;
+  const sentAt = latest.sentAt.getTime();
+  return now >= sentAt + qaInviteLifetimeMs + privateCallMaximumAgeMs
+    && (invites.length === 1 || (invites.length === 2 && replyAt > sentAt && qaReplyWindowOpen(replyAt, now)));
 }
 
 export function qaInviteForCall(sentAt: number, callStartedAt: number) {
