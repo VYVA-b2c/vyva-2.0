@@ -6,7 +6,7 @@ vi.mock("../db.js", () => ({ db: {} }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
-import { probeQaStudio, qaInviteForCall, qaInviteLifetimeMs } from "./vyvaHealthWhatsAppQa.js";
+import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -50,4 +50,15 @@ it("uses call initiation time at the QA invitation boundaries", () => {
   expect(qaInviteForCall(sentAt, sentAt - 300)).toBe("valid");
   expect(qaInviteForCall(sentAt, sentAt + qaInviteLifetimeMs - 300)).toBe("valid");
   expect(qaInviteForCall(sentAt, sentAt + qaInviteLifetimeMs + 700)).toBe("expired");
+});
+
+it("allows just one resend after the original invite and webhook window end without a call", () => {
+  const first = { status: "accepted", sentAt: new Date("2026-12-14T06:44:00Z") };
+  const eligibleAt = first.sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+  expect(qaInviteCanResend([first], false, eligibleAt - 1)).toBe(false);
+  expect(qaInviteCanResend([first], false, eligibleAt)).toBe(true);
+  expect(qaInviteCanResend([first], true, eligibleAt)).toBe(false);
+  expect(qaInviteCanResend([{ status: "pending", sentAt: null }, first], false, eligibleAt)).toBe(false);
+  expect(qaInviteCanResend([{ status: "pending", sentAt: null }], false, eligibleAt)).toBe(false);
+  expect(qaInviteCanResend([], false, eligibleAt)).toBe(false);
 });

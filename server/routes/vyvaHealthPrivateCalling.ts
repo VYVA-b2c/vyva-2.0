@@ -1,10 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
-import { openQaStudio, qaCallPurpose, qaInviteForCall, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
+import { openQaStudio, privateCallMaximumAgeMs, qaCallPurpose, qaInviteForCall, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
 
 const accountId = "1154439700568227";
 const phoneId = "1415540394986232";
@@ -39,7 +39,7 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
         const call = offer.safeParse(candidate);
         if (!call.success || call.data.from.replace(/^\+/, "") !== tester) continue;
         const age = now - Number(call.data.timestamp) * 1000;
-        if (age >= -5000 && age <= 45_000) matching.set(call.data.id, call.data);
+        if (age >= -5000 && age <= privateCallMaximumAgeMs) matching.set(call.data.id, call.data);
       }
     }
   }
@@ -120,11 +120,13 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       if (existing) return;
       const recipient = `+${call.from.replace(/^\+/, "")}`;
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${qaCallPurpose}:${recipient}`}))`);
+      const callStartedAt = Number(call.timestamp) * 1000;
       const [invite] = await tx.select({ sentAt: communicationsLog.sent_at }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, qaInvitePurpose), eq(communicationsLog.recipient, recipient),
-          eq(communicationsLog.status, "accepted"))).limit(1);
+          eq(communicationsLog.status, "accepted"), lte(communicationsLog.sent_at, new Date(callStartedAt + 1000))))
+        .orderBy(desc(communicationsLog.sent_at)).limit(1);
       const sentAt = invite?.sentAt ? +new Date(invite.sentAt) : 0;
-      const qaWindow = qaInviteForCall(sentAt, Number(call.timestamp) * 1000);
+      const qaWindow = qaInviteForCall(sentAt, callStartedAt);
       if (qaWindow === "expired") return;
       const isQa = qaWindow === "valid";
       if (isQa) {
