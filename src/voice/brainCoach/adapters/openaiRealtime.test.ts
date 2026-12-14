@@ -12,9 +12,30 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
   const stream = { getAudioTracks: () => tracks, getTracks: () => tracks };
   const getUserMedia = vi.fn(async () => stream);
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
-  const remoteAudio = { autoplay: false, srcObject: null as MediaStream | null };
-  vi.stubGlobal("Audio", class { autoplay = false; srcObject: MediaStream | null = null;
+  const remoteAudio = {
+    preload: "", src: "", onended: null as (() => void) | null, onerror: null as (() => void) | null,
+    play: vi.fn(async () => { queueMicrotask(() => remoteAudio.onended?.()); }),
+    pause: vi.fn(),
+    removeAttribute: vi.fn((name: string) => { if (name === "src") remoteAudio.src = ""; }),
+  };
+  vi.stubGlobal("Audio", class { preload = ""; src = "";
     constructor() { return remoteAudio; } });
+  vi.stubGlobal("URL", {
+    createObjectURL: vi.fn(() => "blob:studio-prompt"),
+    revokeObjectURL: vi.fn(),
+  });
+  class Recorder extends EventTarget {
+    state: RecordingState = "inactive";
+    readonly mimeType = "audio/webm";
+    start() { this.state = "recording"; }
+    stop() {
+      if (this.state === "inactive") return;
+      this.state = "inactive";
+      this.dispatchEvent(Object.assign(new Event("dataavailable"), { data: new Blob(["studio-audio"]) }));
+      this.dispatchEvent(new Event("stop"));
+    }
+  }
+  vi.stubGlobal("MediaRecorder", Recorder);
   const channel = Object.assign(new EventTarget(), {
     readyState: "open", send: vi.fn(), close: vi.fn(),
   });
@@ -26,7 +47,10 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     addTrack(track: { enabled: boolean }) { expect(track.enabled).toBe(false); }
     async createOffer() { return { sdp: "test-offer" }; }
     async setLocalDescription() {}
-    async setRemoteDescription() { channel.dispatchEvent(new Event("open")); }
+    async setRemoteDescription() {
+      this.dispatchEvent(Object.assign(new Event("track"), { streams: [stream], track: tracks[0] }));
+      channel.dispatchEvent(new Event("open"));
+    }
     close() {}
   });
   vi.stubGlobal("fetch", async () => new Response("test-answer"));
@@ -90,7 +114,26 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     event("output_audio_buffer.stopped");
     await prompt;
     expect(finishedSpeaking).toBe(true);
-    expect(remoteAudio.autoplay).toBe(true);
+    expect(remoteAudio.play).toHaveBeenCalledOnce();
+    expect(URL.createObjectURL).toHaveBeenCalledOnce();
+
+    const numbered = provider.say("Exercice 1 : chiffres à l’envers.");
+    await Promise.resolve();
+    const numberedCreate = channel.send.mock.calls.map(([raw]) => JSON.parse(raw))
+      .filter(message => message.type === "response.create").at(-1);
+    const numberedSpeechId = numberedCreate.response.metadata.brain_coach_speech_id;
+    event("response.created", { response: { id: "response-numbered", status: "in_progress",
+      metadata: { brain_coach_speech_id: numberedSpeechId } } });
+    event("response.output_audio_transcript.delta", {
+      response_id: "response-numbered", delta: "Exercice un : chiffres à l'envers.",
+    });
+    event("response.output_audio_transcript.done", {
+      response_id: "response-numbered", transcript: "Exercice un : chiffres à l'envers.",
+    });
+    event("response.done", { response: { id: "response-numbered", status: "completed" } });
+    event("output_audio_buffer.stopped");
+    await numbered;
+    expect(remoteAudio.play).toHaveBeenCalledTimes(2);
 
     const changed = provider.say("What has keys but no locks?");
     await Promise.resolve();
@@ -105,6 +148,7 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
       { type: "response.cancel", response_id: "response-2" },
       { type: "output_audio_buffer.clear" },
     ]));
+    expect(remoteAudio.play).toHaveBeenCalledTimes(2);
 
     const opts = { kind: "short_answer" as const, timeoutMs: 200 };
     const first = provider.listen(opts);
@@ -134,5 +178,5 @@ it("gates the outgoing tracks and discards late transcripts across mute, timeout
     await provider.close();
   }
   for (const track of tracks) expect(track.stop).toHaveBeenCalledOnce();
-  expect(remoteAudio.srcObject).toBeNull();
+  expect(remoteAudio.pause).toHaveBeenCalled();
 });
