@@ -160,3 +160,16 @@ test("production refuses a different HTTPS bridge origin", async () => {
     .expect(503, { error: "Scheduled check-ins unavailable" });
   expect(upstream).not.toHaveBeenCalled();
 });
+
+test("member proof binds only the signed-in user and invitation", async () => {
+  const app=express().use(express.json()).use(scheduledCheckinsRouter);
+  const ticket="d".repeat(64), secret="x".repeat(32);
+  vi.stubEnv("BC_MEMBER_SECRET",secret);
+  await request(app).post("/brain-coach").send({ticket}).expect(401);
+  await request(app).post("/brain-coach").set("authorization","Bearer fixture").send({ticket:"bad"}).expect(400);
+  const {body}=await request(app).post("/brain-coach").set("authorization","Bearer fixture")
+    .send({ticket,subject:"someone-else"}).expect(200);
+  expect(body.proof).toBe(createHmac("sha256",secret)
+    .update(JSON.stringify(["scheduled-touch-v1",ticket,"linked-user",body.expires])).digest("hex"));
+  expect(body.expires).toBeGreaterThan(Date.now());
+});
