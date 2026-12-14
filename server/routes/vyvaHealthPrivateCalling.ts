@@ -140,7 +140,7 @@ export async function forwardPrivateCallingEvent(payload: unknown, res: Response
       }
 
       let accepted = false;
-      let metadata: { inviteId?: string; practiceEnabled?: boolean; language?: "en"; studioVersion?: string; sessionId?: string } =
+      let metadata: { inviteId?: string; practiceEnabled?: boolean; language?: "en"; studioVersion?: number; sessionId?: string } =
         isQa ? { inviteId: invite.id, practiceEnabled, language: "en" } : {};
       try {
         const studio = isQa ? await openQaStudio(call.session.sdp) : null;
