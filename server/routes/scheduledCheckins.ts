@@ -65,3 +65,17 @@ async function forwardCheckin(req: Request, res: Response) {
 
 scheduledCheckinsRouter.get("/", forwardCheckin);
 scheduledCheckinsRouter.post("/", forwardCheckin);
+
+// The app signs its own authenticated subject only. The console resolves the
+// opaque ticket and independently checks the active member link and consent.
+scheduledCheckinsRouter.post("/brain-coach", (req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  const user=req.user, ticket=req.body?.ticket, key=process.env.BC_MEMBER_SECRET;
+  if(!user?.authProvider || !user.id) return void res.sendStatus(401);
+  if(!key || key.length<32) return void res.sendStatus(503);
+  if(typeof ticket!=="string" || !/^[a-f0-9]{64}$/.test(ticket)) return void res.sendStatus(400);
+  const expires=Date.now()+55*60_000;
+  const proof=createHmac("sha256",key)
+    .update(JSON.stringify(["scheduled-touch-v1",ticket,user.id,expires])).digest("hex");
+  res.json({expires,proof});
+});
