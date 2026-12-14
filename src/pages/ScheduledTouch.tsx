@@ -9,7 +9,7 @@ export default function ScheduledTouch(){
   const [failed,setFailed]=useState(false);
   if(!/^[a-f0-9]{64}$/.test(ticket))return <main>Open the activity from your WhatsApp reminder.</main>;
   if(isLoading)return <main>Opening Brain Coach…</main>;
-  if(!user)return <Navigate replace to={"/login?returnTo="+encodeURIComponent("/brain-coach/scheduled#"+ticket)} />;
+  if(!user)return <Navigate replace to="/login" state={{from:"/brain-coach/scheduled#"+ticket}} />;
   async function open(){
     setBusy(true);
     setFailed(false);
