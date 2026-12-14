@@ -4,6 +4,13 @@ import { z } from "zod";
 export const qaInvitePurpose = "private_studio_brain_coach_qa_invite";
 export const qaCallPurpose = "private_studio_brain_coach_qa_call";
 export const qaInviteLifetimeMs = 20 * 60 * 1000;
+export const privateCallMaximumAgeMs = 45_000;
+
+export function qaInviteCanResend(invites: { status: string; sentAt: Date | null }[], hasCall: boolean, now = Date.now()) {
+  const first = invites[0];
+  return invites.length === 1 && !hasCall && first.status === "accepted" && first.sentAt !== null
+    && now >= first.sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+}
 
 export function qaInviteForCall(sentAt: number, callStartedAt: number) {
   // Meta reports the start time in whole seconds.
