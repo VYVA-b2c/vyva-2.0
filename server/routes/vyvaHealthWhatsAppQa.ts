@@ -18,6 +18,13 @@ export function qaInviteCanResend(invites: { status: string; sentAt: Date | null
     && (invites.length === 1 || (invites.length === 2 && replyAt > sentAt && qaReplyWindowOpen(replyAt, now)));
 }
 
+export function qaPracticeInviteAvailable(invites: { status: string; sentAt: Date | null; metadata: unknown }[], replyAt: number, now = Date.now()) {
+  const [last] = invites;
+  return qaReplyWindowOpen(replyAt, now) && last?.status === "accepted" && !!last.sentAt
+    && now >= last.sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs
+    && invites.every(invite => (invite.metadata as { qaPractice?: boolean } | null)?.qaPractice !== true);
+}
+
 export function qaInviteForCall(sentAt: number, callStartedAt: number) {
   // Meta reports the start time in whole seconds.
   if (!sentAt || callStartedAt < sentAt - 1000) return "legacy";

@@ -84,6 +84,7 @@ import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagno
 import { getPrivateCallingChallenge, postPrivateCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
 import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
+import { postWhatsAppQaPractice } from "./routes/vyvaHealthWhatsAppPractice.js";
 import { scheduledCheckinsRouter } from "./routes/scheduledCheckins.js";
 import { requireEntitlement } from "./middleware/entitlements.js";
 import { languageMiddleware } from "./middleware/language.js";
@@ -187,6 +188,13 @@ const packageBillingRateLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip),
   message: { error: "Too many billing requests. Try again shortly." },
 });
+const whatsAppPracticeRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
 const PORT = parseInt(process.env.PORT || "5000", 10);
 const SERVER_BUILD_ID = "hero-messages-admin-2026-05-04";
 
@@ -220,6 +228,8 @@ app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256k
 const privateCallingWebhook = "/api/webhooks/meta/vyva-health-private-calls";
 app.get(privateCallingWebhook, getPrivateCallingChallenge);
 app.post(privateCallingWebhook, express.raw({ type: "application/json", limit: "128kb" }), postPrivateCallingEvent);
+app.post("/api/internal/whatsapp/vyva-health/private-calling/qa-practice", whatsAppPracticeRateLimiter,
+  express.json({ limit: "1kb" }), postWhatsAppQaPractice);
 app.post("/api/internal/whatsapp/vyva-health/private-calling/:action", express.json({ limit: "1kb" }), postPrivateCallingControl);
 
 // Wound scan and home scan receive large base64 image payloads — register before the global JSON parser
