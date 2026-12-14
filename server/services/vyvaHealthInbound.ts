@@ -70,6 +70,18 @@ export async function assertHealthContactNotOptedOut(recipient:string) {
   if (result.rows?.[0]?.blocked === true) throw new Error("This recipient requested no further WhatsApp messages. Resolve the opt-out before sending.");
 }
 
+export async function latestVerifiedHealthReplyAt(recipient: string) {
+  const [latest] = await db.select({ receivedAt: sql<string>`${marketingContentAssets.metadata}->>'receivedAt'` })
+    .from(marketingContentAssets).where(and(
+      sql`${marketingContentAssets.metadata}->>'inboundProvider'='meta'`,
+      sql`${marketingContentAssets.metadata}->>'webhookSignatureVerified'='true'`,
+      sql`${marketingContentAssets.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,
+      sql`${marketingContentAssets.metadata}->>'recipientPhone'=${recipient}`,
+      sql`${marketingContentAssets.metadata}->>'receivedAt' is not null`,
+    )).orderBy(sql`${marketingContentAssets.metadata}->>'receivedAt' desc`).limit(1);
+  return Date.parse(latest?.receivedAt ?? "");
+}
+
 export async function verifyHealthReplyWindow(metadata: Record<string,unknown>, recipient: string, now=Date.now()) {
   if (metadata.inboundProvider !== "meta" || typeof metadata.inboundMessageId !== "string") throw new Error("This reply needs verified incoming evidence from VYVA health.");
   const [latest] = await db.select().from(marketingContentAssets).where(and(sql`${marketingContentAssets.metadata}->>'inboundProvider'='meta'`,sql`${marketingContentAssets.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,sql`${marketingContentAssets.metadata}->>'recipientPhone'=${recipient}`)).orderBy(sql`${marketingContentAssets.metadata}->>'receivedAt' desc`,desc(marketingContentAssets.created_at)).limit(1);

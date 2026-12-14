@@ -6,7 +6,7 @@ vi.mock("../db.js", () => ({ db: {} }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
-import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs } from "./vyvaHealthWhatsAppQa.js";
+import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -61,4 +61,17 @@ it("allows just one resend after the original invite and webhook window end with
   expect(qaInviteCanResend([{ status: "pending", sentAt: null }, first], false, eligibleAt)).toBe(false);
   expect(qaInviteCanResend([{ status: "pending", sentAt: null }], false, eligibleAt)).toBe(false);
   expect(qaInviteCanResend([], false, eligibleAt)).toBe(false);
+});
+
+it("allows a third attempt only for a newer verified reply with an open chat window", () => {
+  const first = { status: "accepted", sentAt: new Date("2026-12-14T06:44:00Z") };
+  const second = { status: "accepted", sentAt: new Date("2026-12-14T21:07:00Z") };
+  const now = Date.parse("2026-12-14T21:30:00Z");
+  const fresh = Date.parse("2026-12-14T21:12:52Z");
+  expect(qaReplyWindowOpen(fresh, now)).toBe(true);
+  expect(qaReplyWindowOpen(Date.parse("2026-12-09T19:45:58Z"), now)).toBe(false);
+  expect(qaInviteCanResend([second, first], false, now, fresh)).toBe(true);
+  expect(qaInviteCanResend([second, first], false, now, first.sentAt.getTime())).toBe(false);
+  expect(qaInviteCanResend([second, first], false, now + 86_400_000, fresh)).toBe(false);
+  expect(qaInviteCanResend([second, second, first], false, now, fresh)).toBe(false);
 });
