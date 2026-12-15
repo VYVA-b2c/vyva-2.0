@@ -6,6 +6,7 @@ import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { openQaStudio, privateCallMaximumAgeMs, qaCallPurpose, qaInviteForCall, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
 import { claimScheduledQaCall, scheduledQaPermit } from "./vyvaHealthScheduledQa.js";
+import { claimScheduledLiveCall, liveScheduledRelayKey } from "./vyvaHealthScheduledLive.js";
 
 const accountId = "1154439700568227";
 const phoneId = "1415540394986232";
@@ -50,6 +51,7 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
 
 export async function forwardScheduledCallingOffers(payload: unknown, secret: string, send = globalThis.fetch) {
   const live = process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED === "1";
+  const liveKey = liveScheduledRelayKey();
   const qa = scheduledQaPermit();
   if (!live && !qa) return false;
   const parsed = calls.safeParse(payload);
@@ -74,21 +76,29 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
             await forwardScheduledEnvelope([call.data], qa.token, "x-vyva-qa-signature", send);
             qaForwarded = true;
           }
-        } else if (live) scheduled.push(call.data);
+        } else if (live) {
+          if (liveKey) {
+            const age = Date.now() - Number(call.data.timestamp) * 1000;
+            if (!ticket || age < -5000 || age > privateCallMaximumAgeMs ||
+                !await claimScheduledLiveCall(liveKey, ticket, call.data.id, "+" + call.data.from.replace(/^\+/, ""))) continue;
+          }
+          scheduled.push(call.data);
+        }
       }
     }
   }
   if (!scheduled.length) return qaForwarded;
-  await forwardScheduledEnvelope(scheduled, secret, "x-hub-signature-256", send);
+  await forwardScheduledEnvelope(scheduled, liveKey ?? secret, liveKey ? "x-vyva-live-webhook" : "x-hub-signature-256", send);
   return true;
 }
 
 async function forwardScheduledEnvelope(scheduled: z.infer<typeof offer>[], secret: string,
-    header: "x-vyva-qa-signature" | "x-hub-signature-256", send: typeof globalThis.fetch) {
+    header: "x-vyva-qa-signature" | "x-vyva-live-webhook" | "x-hub-signature-256", send: typeof globalThis.fetch) {
   const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: accountId, changes: [
     { field: "calls", value: { metadata: { phone_number_id: phoneId }, calls: scheduled } },
   ] }] });
-  const signature = createHmac("sha256", secret).update(body).digest("hex");
+  const signature = createHmac("sha256", secret)
+    .update(header === "x-vyva-live-webhook" ? "scheduled-live-webhook-v1:" + body : body).digest("hex");
   const response = await send("https://console.vyva.life/api/brain-coach/scheduled/calls", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(24_000),
     headers: { "content-type": "application/json", [header]: `sha256=${signature}` }, body,

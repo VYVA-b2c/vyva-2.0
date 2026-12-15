@@ -65,9 +65,13 @@ export async function saveHealthInbound(message: HealthInbound) {
   });
 }
 
-export async function assertHealthContactNotOptedOut(recipient:string) {
+export async function healthContactOptedOut(recipient:string) {
   const result=await db.execute(sql`select exists(select 1 from marketing_content_assets where metadata->>'inboundProvider'='meta' and metadata->>'senderPhoneNumberId'=${HEALTH_PHONE_ID} and metadata->>'recipientPhone'=${recipient} and metadata->>'optOut'='true') as blocked`);
-  if (result.rows?.[0]?.blocked === true) throw new Error("This recipient requested no further WhatsApp messages. Resolve the opt-out before sending.");
+  return result.rows?.[0]?.blocked === true;
+}
+
+export async function assertHealthContactNotOptedOut(recipient:string) {
+  if (await healthContactOptedOut(recipient)) throw new Error("This recipient requested no further WhatsApp messages. Resolve the opt-out before sending.");
 }
 
 export async function latestVerifiedHealthReplyAt(recipient: string) {
