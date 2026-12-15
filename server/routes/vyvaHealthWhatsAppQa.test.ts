@@ -100,4 +100,10 @@ it("allows only one retry for an expired practice invite without a call", () => 
   expect(qaPracticeInviteAvailable([invite, invite], replyAt, pilotCall, now)).toBe(true);
   expect(qaPracticeInviteAvailable([invite, invite, invite], replyAt, pilotCall, now)).toBe(false);
   expect(qaPracticeInviteAvailable([invite, invite], replyAt, { ...pilotCall, metadata: { voicePractice: { scores: [] } } }, now)).toBe(false);
+  const freshReply = sentAt.getTime() + 1_000;
+  const unfinished = { ...pilotCall, metadata: { voicePractice: { scores: [0] } } };
+  expect(qaPracticeInviteAvailable([invite, invite, invite], replyAt, unfinished, now)).toBe(false);
+  expect(qaPracticeInviteAvailable([invite, invite, invite], freshReply, unfinished, now)).toBe(true);
+  const finished = { ...pilotCall, metadata: { voicePractice: { scores: [0, 1] } } };
+  expect(qaPracticeInviteAvailable([invite, invite, invite], freshReply, finished, now)).toBe(false);
 });
