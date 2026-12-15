@@ -92,7 +92,7 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
             inArray(sql<string>`${communicationsLog.metadata}->>'inviteId'`, recentPractice.map(row => row.id)))) : [],
         assignmentId ? db.select({ id: communicationsLog.id }).from(communicationsLog).where(pilotScope).limit(1) : [],
       ]);
-      const callsByInvite = new Map(historyCalls.map(row => [record(row.metadata).inviteId, row]));
+      const callsByInvite = new Map(historyCalls.map(row => [record(row.metadata).inviteId, row] as const));
       const history = recentPractice.flatMap(row => {
         const taggedAssignment = record(row.metadata).pilotAssignmentId;
         if (taggedAssignment && taggedAssignment !== assignmentId) return [];
