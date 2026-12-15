@@ -85,6 +85,7 @@ import { getPrivateCallingChallenge, postPrivateCallingEvent } from "./routes/vy
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
 import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
 import { postScheduledQa } from "./routes/vyvaHealthScheduledQa.js";
+import { postScheduledLive } from "./routes/vyvaHealthScheduledLive.js";
 import { postWhatsAppQaPractice } from "./routes/vyvaHealthWhatsAppPractice.js";
 import { scheduledCheckinsRouter } from "./routes/scheduledCheckins.js";
 import { requireEntitlement } from "./middleware/entitlements.js";
@@ -232,6 +233,7 @@ app.post(privateCallingWebhook, express.raw({ type: "application/json", limit: "
 app.post("/api/internal/whatsapp/vyva-health/private-calling/qa-practice", whatsAppPracticeRateLimiter,
   express.json({ limit: "1kb" }), postWhatsAppQaPractice);
 app.post("/api/internal/whatsapp/vyva-health/private-calling/scheduled-qa", express.json({ limit: "128kb" }), postScheduledQa);
+app.post("/api/internal/whatsapp/vyva-health/scheduled", express.raw({ type: "application/json", limit: "128kb" }), postScheduledLive);
 app.post("/api/internal/whatsapp/vyva-health/private-calling/:action", express.json({ limit: "1kb" }), postPrivateCallingControl);
 
 // Wound scan and home scan receive large base64 image payloads — register before the global JSON parser
