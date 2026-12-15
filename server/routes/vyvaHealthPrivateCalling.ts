@@ -16,6 +16,7 @@ const calls = z.object({ object: z.literal("whatsapp_business_account"), entry: 
 const offer = z.object({
   id: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/), from: z.string().regex(/^\+?\d{7,15}$/),
   event: z.literal("connect"), direction: z.literal("USER_INITIATED").optional(),
+  cta_payload: z.string().max(512).optional(),
   timestamp: z.string().regex(/^\d{10}$/), session: z.object({ sdp_type: z.literal("offer"), sdp }),
 });
 const callValue = z.object({ metadata: z.object({ phone_number_id: z.literal(phoneId) }), calls: z.array(z.unknown()) });
@@ -37,13 +38,45 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
       if (!value.success) continue;
       for (const candidate of value.data.calls) {
         const call = offer.safeParse(candidate);
-        if (!call.success || call.data.from.replace(/^\+/, "") !== tester) continue;
+        if (!call.success || call.data.cta_payload?.startsWith("bc1_") || call.data.from.replace(/^\+/, "") !== tester) continue;
         const age = now - Number(call.data.timestamp) * 1000;
         if (age >= -5000 && age <= privateCallMaximumAgeMs) matching.set(call.data.id, call.data);
       }
     }
   }
   return matching;
+}
+
+export async function forwardScheduledCallingOffers(payload: unknown, secret: string, send = globalThis.fetch) {
+  if (process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED !== "1") return false;
+  const parsed = calls.safeParse(payload);
+  if (!parsed.success) return false;
+  const scheduled = [];
+  for (const entry of parsed.data.entry) {
+    if (entry.id !== accountId) continue;
+    for (const change of entry.changes) {
+      if (change.field !== "calls") continue;
+      const value = callValue.safeParse(change.value);
+      if (!value.success) continue;
+      for (const candidate of value.data.calls) {
+        const call = offer.safeParse(candidate);
+        if (!call.success || call.data.direction !== "USER_INITIATED" ||
+            !/^bc1_[a-f0-9]{64}$/.test(call.data.cta_payload ?? "")) continue;
+        scheduled.push(call.data);
+      }
+    }
+  }
+  if (!scheduled.length) return false;
+  const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: accountId, changes: [
+    { field: "calls", value: { metadata: { phone_number_id: phoneId }, calls: scheduled } },
+  ] }] });
+  const signature = createHmac("sha256", secret).update(body).digest("hex");
+  const response = await send("https://console.vyva.life/api/brain-coach/scheduled/calls", {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(24_000),
+    headers: { "content-type": "application/json", "x-hub-signature-256": `sha256=${signature}` }, body,
+  });
+  if (response.status !== 204) throw new Error("Scheduled call webhook did not confirm delivery");
+  return true;
 }
 
 export function getPrivateCallingChallenge(req: Request, res: Response) {
@@ -77,6 +110,10 @@ export async function postPrivateCallingEvent(req: Request, res: Response) {
     `sha256=${createHmac("sha256", metaSecret).update(req.body).digest("hex")}`)) return res.sendStatus(401);
   let payload: unknown;
   try { payload = JSON.parse(req.body.toString("utf8")); } catch { return res.sendStatus(400); }
+  try {
+    if (await forwardScheduledCallingOffers(payload, metaSecret) &&
+        !privateInboundOffers(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "").size) return res.sendStatus(204);
+  } catch { return res.sendStatus(503); }
   return forwardPrivateCallingEvent(payload, res);
 }
 

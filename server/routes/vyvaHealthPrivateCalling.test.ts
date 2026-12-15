@@ -3,7 +3,7 @@ import request from "supertest";
 import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("../db.js", () => ({ db: { transaction: vi.fn() } }));
-import { getPrivateCallingChallenge, postPrivateCallingEvent, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
+import { forwardScheduledCallingOffers, getPrivateCallingChallenge, postPrivateCallingEvent, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
 
 const app = express();
 app.get("/hook", getPrivateCallingChallenge);
@@ -28,6 +28,27 @@ it("ignores ordinary messages and events for other assets", () => {
   expect(privateInboundOffers(envelope([incoming], "messages"), tester, now).size).toBe(0);
   expect(privateInboundOffers(envelope([incoming], "calls", "12345"), tester, now).size).toBe(0);
   expect(privateInboundOffers(envelope([incoming], "calls", undefined, "6789"), tester, now).size).toBe(0);
+});
+
+it("routes only ticketed inbound calls to the campaign and leaves private calls on their current path", async () => {
+  const scheduled = { ...incoming, id: "wacid.scheduled", direction: "USER_INITIATED", cta_payload: "bc1_" + "a".repeat(64) };
+  const mixed = envelope([incoming, scheduled, { ...scheduled, id: "wacid.bad", cta_payload: "bc1_invalid" }]);
+  const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "0");
+  expect(await forwardScheduledCallingOffers(mixed, "fixture-secret", send)).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  expect(await forwardScheduledCallingOffers(mixed, "fixture-secret", send)).toBe(true);
+  expect(await forwardScheduledCallingOffers(envelope([scheduled], "calls", "wrong"), "fixture-secret", send)).toBe(false);
+  expect(send).toHaveBeenCalledTimes(1);
+  const [url, options] = send.mock.calls[0];
+  const raw = String(options?.body);
+  expect(url).toBe("https://console.vyva.life/api/brain-coach/scheduled/calls");
+  expect(options?.headers).toMatchObject({
+    "x-hub-signature-256": "sha256=" + createHmac("sha256", "fixture-secret").update(raw).digest("hex"),
+  });
+  expect(JSON.parse(raw)).toEqual(envelope([scheduled]));
+  expect([...privateInboundOffers(mixed, tester, now).keys()]).toEqual([incoming.id]);
 });
 
 it("verifies only the configured Meta challenge", async () => {
