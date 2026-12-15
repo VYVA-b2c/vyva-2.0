@@ -1,9 +1,12 @@
 import express from "express";
 import request from "supertest";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("../db.js", () => ({ db: {} }));
+const db = vi.hoisted(() => ({ transaction: vi.fn(), update: vi.fn() }));
+vi.mock("../db.js", () => ({ db }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
@@ -11,8 +14,46 @@ import { postScheduledQa } from "./vyvaHealthScheduledQa.js";
 import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaPilotInviteAvailable, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
+  db.transaction.mockReset();
+  db.update.mockReset();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+it("allows a new scheduled QA ticket for the same recipient and sends each ticket once", async () => {
+  const key = "test-scheduled-qa-authentication".repeat(2);
+  vi.stubEnv("VYVA_PRIVATE_CALL_QA_TOKEN", key);
+  vi.stubEnv("VYVA_PRIVATE_CALL_TESTER", "15555550123");
+  vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "test-meta");
+  vi.stubEnv("VYVA_SCHEDULED_QA_DUE", new Date().toISOString());
+  const priorTicket = "a".repeat(64), newTicket = "b".repeat(64);
+  const digest = (ticket: string) => createHash("sha256").update(ticket).digest("hex");
+  const receipts = new Set([digest(priorTicket)]);
+  const dialect = new PgDialect();
+  db.transaction.mockImplementation(async (run) => run({
+    execute: async () => undefined,
+    select: () => ({ from: () => ({ where: (scope: SQL) => ({ limit: async () => {
+      const { params } = dialect.sqlToQuery(scope);
+      expect(params.slice(0, 2)).toEqual(["scheduled_studio_brain_coach_qa", "+15555550123"]);
+      return receipts.has(String(params[2])) ? [{ id: "existing" }] : [];
+    } }) }) }),
+    insert: () => ({ values: ({ metadata }: { metadata: { scheduledTicketHash: string } }) => ({
+      returning: async () => { receipts.add(metadata.scheduledTicketHash); return [{ id: "created" }]; },
+    }) }),
+  }));
+  db.update.mockReturnValue({ set: () => ({ where: async () => undefined }) });
+  const graph = vi.fn(async () => Response.json({ messages: [{ id: "wamid.qa" }] }));
+  vi.stubGlobal("fetch", graph);
+  const app = express();
+  app.post("/scheduled-qa", express.json(), postScheduledQa);
+  const send = () => request(app).post("/scheduled-qa").set("Authorization", "Bearer " + key).send({ type: "invite" });
+  vi.stubEnv("VYVA_SCHEDULED_QA_TICKET", priorTicket);
+  expect((await send()).status).toBe(409);
+  vi.stubEnv("VYVA_SCHEDULED_QA_TICKET", newTicket);
+  expect((await send()).status).toBe(200);
+  expect((await send()).status).toBe(409);
+  expect(receipts.size).toBe(2);
+  expect(graph).toHaveBeenCalledTimes(1);
 });
 
 it("limits the QA token to QA operations and rejects any other destination before network access", async () => {

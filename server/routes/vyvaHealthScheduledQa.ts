@@ -51,8 +51,9 @@ export async function postScheduledQa(req: Request, res: Response) {
   if (!parsed.success || !token) return res.sendStatus(400);
   const input = parsed.data;
   const recipient = "+" + permit.phone;
+  const scheduledTicketHash = sha(permit.schedule).toString("hex");
   const scope = and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient),
-    sql`${communicationsLog.metadata}->>'scheduledTicketHash'=${sha(permit.schedule).toString("hex")}`);
+    sql`${communicationsLog.metadata}->>'scheduledTicketHash'=${scheduledTicketHash}`);
   const headers = { authorization: "Bearer " + token, "content-type": "application/json" };
   const graph = (path: string, body?: unknown) => fetch("https://graph.facebook.com/v27.0/" + path, {
     headers, method: body ? "POST" : "GET", ...(body ? { body: JSON.stringify(body) } : {}),
@@ -92,12 +93,11 @@ export async function postScheduledQa(req: Request, res: Response) {
     if (Date.now() < permit.due || Date.now() >= permit.due + 10 * 60000) return res.sendStatus(409);
     const row = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${purpose}))`);
-      const [prior] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
-        .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient))).limit(1);
+      const [prior] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(scope).limit(1);
       if (prior) return null;
       const [reserved] = await tx.insert(communicationsLog).values({
         purpose, recipient, channel: "whatsapp", status: "pending",
-        metadata: { scheduledTicketHash: sha(permit.schedule).toString("hex") },
+        metadata: { scheduledTicketHash },
       }).returning({ id: communicationsLog.id });
       return reserved;
     });

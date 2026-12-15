@@ -57,6 +57,7 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // participation-only Voice content may be prepared but never scored.
           // The pool and engine storage are fully mocked.
           "server/routes/sharedCoach.test.ts",
+          "server/routes/vyvaHealthWhatsAppQa.test.ts",
         ],
       },
     }]
