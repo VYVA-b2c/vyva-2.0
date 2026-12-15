@@ -1,5 +1,6 @@
 import express from "express";
 import request from "supertest";
+import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("../db.js", () => ({ db: {} }));
@@ -63,6 +64,36 @@ it("keeps scheduled QA disabled without a current one-time permit", async () => 
   expect((await request(app).post("/scheduled-qa").set("Authorization", "Bearer " + key)
     .send({ type: "invite" })).status).toBe(409);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("allows a signed readiness probe to inspect the exact Meta account without granting send access", async () => {
+  const ticket = "a".repeat(64);
+  vi.stubEnv("VYVA_PRIVATE_CALL_QA_TOKEN", "test-scheduled-qa-authentication".repeat(2));
+  vi.stubEnv("VYVA_PRIVATE_CALL_TESTER", "15555550123");
+  vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "test-meta");
+  vi.stubEnv("VYVA_SCHEDULED_QA_TICKET", ticket);
+  vi.stubEnv("VYVA_SCHEDULED_QA_DUE", new Date().toISOString());
+  const graph = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+    expect(init?.method).toBe("GET");
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/1415540394986232/settings")) {
+      return Response.json({ calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
+    }
+    expect(path).toBe("/v27.0/1154439700568227/message_templates");
+    return Response.json({ data: [{ name: "vyva_brain_coach_voice_utility_v1", language: "en_GB",
+      status: "APPROVED", category: "UTILITY" }] });
+  });
+  vi.stubGlobal("fetch", graph);
+  const app = express();
+  app.post("/scheduled-qa", express.json(), postScheduledQa);
+  const stamp = String(Date.now());
+  const signature = createHmac("sha256", ticket).update("scheduled-qa-readiness-v1:" + stamp).digest("hex");
+  const send = (type: string) => request(app).post("/scheduled-qa").set("x-vyva-qa-time", stamp)
+    .set("x-vyva-qa-readiness", signature).send({ type });
+  expect((await send("preflight")).body).toEqual({ ready: true });
+  expect((await send("invite")).status).toBe(401);
+  expect((await send("call")).status).toBe(401);
+  expect(graph).toHaveBeenCalledTimes(2);
 });
 
 it("uses call initiation time at the QA invitation boundaries", () => {
