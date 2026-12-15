@@ -78,7 +78,7 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
         language: "en", studioVersion: metadata?.studioVersion ?? null, deliveryStatus,
         deliveryAt: record(invite.metadata).deliveryStatusAt ?? null, practiceResult },
         canResend: !practiceInvite && qaReplyWindowOpen(replyAt) && qaInviteCanResend(invites, Boolean(call), Date.now(), replyAt),
-        canPractice: practiceConfigured && qaPracticeInviteAvailable(invites, replyAt),
+        canPractice: practiceConfigured && qaPracticeInviteAvailable(invites, replyAt, practiceInvite && Boolean(call)),
         previousInviteAt: previous?.sentAt ?? null });
     }
 
@@ -115,7 +115,13 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
         .orderBy(desc(communicationsLog.created_at)).limit(4);
       const [prior] = invites;
       if (practice) {
-        if (!practiceConfigured || !qaPracticeInviteAvailable(invites, replyAt)) return { blocked: "qa_resend_unavailable" } as const;
+        if (!practiceConfigured || !qaPracticeInviteAvailable(invites, replyAt, false)) return { blocked: "qa_resend_unavailable" } as const;
+        if (prior && record(prior.metadata).qaPractice === true) {
+          const [call] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
+            .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient),
+              sql`${communicationsLog.metadata}->>'inviteId'=${prior.id}`)).limit(1);
+          if (call) return { blocked: "qa_resend_unavailable" } as const;
+        }
       } else if (qa && req.body?.resend === true) {
         const [call] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
           .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);

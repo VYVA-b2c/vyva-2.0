@@ -81,8 +81,19 @@ it("offers one separate practice invite without consuming an earlier call receip
   const replyAt = Date.parse("2026-12-14T21:12:52Z");
   const now = sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
   const conversation = { status: "accepted", sentAt, metadata: {} };
-  expect(qaPracticeInviteAvailable([conversation], replyAt, now)).toBe(true);
-  expect(qaPracticeInviteAvailable([conversation], replyAt, now - 1)).toBe(false);
-  expect(qaPracticeInviteAvailable([conversation], NaN, now)).toBe(false);
-  expect(qaPracticeInviteAvailable([{ ...conversation, metadata: { qaPractice: true } }], replyAt, now)).toBe(false);
+  expect(qaPracticeInviteAvailable([conversation], replyAt, false, now)).toBe(true);
+  expect(qaPracticeInviteAvailable([conversation], replyAt, false, now - 1)).toBe(false);
+  expect(qaPracticeInviteAvailable([conversation], NaN, false, now)).toBe(false);
+});
+
+it("allows only one retry for an expired practice invite without a call", () => {
+  const sentAt = new Date("2026-12-14T22:32:00Z");
+  const replyAt = Date.parse("2026-12-14T21:12:52Z");
+  const now = sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+  const invite = { status: "accepted", sentAt, metadata: { qaPractice: true } };
+  expect(qaPracticeInviteAvailable([invite], replyAt, false, now)).toBe(true);
+  expect(qaPracticeInviteAvailable([invite], replyAt, true, now)).toBe(false);
+  expect(qaPracticeInviteAvailable([invite], replyAt, false, now - 1)).toBe(false);
+  expect(qaPracticeInviteAvailable([invite, invite], replyAt, false, now)).toBe(false);
+  expect(qaPracticeInviteAvailable([invite], replyAt, false, now + 86_400_000)).toBe(false);
 });
