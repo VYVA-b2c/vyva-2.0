@@ -26,8 +26,9 @@ test("only the designated production release reads template access", async () =>
 });
 
 test("never report unknown errors as a missing grant", async () => {
+  assert.equal(await inspectAccess("sample",async()=>Response.json({error:{code:100,error_subcode:33,message:"private"}},{status:400})),"http-400-code-100-sub-33");
   assert.equal(await inspectAccess(""), "missing");
-  for (const [code,result] of [[190,"invalid-credential"],[200,"permission-denied"],[100,"inconclusive"]])
+  for (const [code,result] of [[190,"invalid-credential"],[200,"permission-denied"],[100,"http-400-code-100-sub-0"]])
     assert.equal(await inspectAccess("sample",async()=>Response.json({error:{code}},{status:400})),result);
   assert.equal(await inspectAccess("sample",async()=>{throw Error("private")}),"inconclusive");
 });
