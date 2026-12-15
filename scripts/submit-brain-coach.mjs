@@ -5,19 +5,17 @@ const key = t => t.name + "/" + t.language;
 const status = s => /^(PENDING|APPROVED|REJECTED|PAUSED|DISABLED|IN_APPEAL|PENDING_DELETION|LIMIT_EXCEEDED)$/.test(s) ? s : "UNKNOWN";
 const numeric = n => Number.isInteger(n) ? n : 0;
 
-// One bounded release. Never send messages, update existing entries or follow paging URLs.
-export async function submit(env, request, report, now = Date.now()) {
+// Read only the three known template names. Never follow paging URLs.
+export async function review(env, request, report) {
   if (env.VERCEL_ENV !== "production" || env.VERCEL_GIT_COMMIT_REF !== "main" ||
-      env.VERCEL_GIT_COMMIT_MESSAGE?.split("\n")[0] !== "Submit VYVA health Brain Coach v1 templates for review" ||
-      now >= Date.parse("2026-12-16T00:00:00Z")) return;
+      env.VERCEL_GIT_COMMIT_MESSAGE?.split("\n")[0] !== "Review VYVA health Brain Coach template status") return;
   const token = env.META_VYVA_HEALTH_ACCESS_TOKEN?.trim();
   if (!token || templates.length !== 15 || new Set(templates.map(key)).size !== 15) return report("BC1 blocked");
-  const call = async (suffix, template) => {
+  const call = async (suffix) => {
     try {
       const res = await request(endpoint + suffix, {
-        method: template ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(10000),
+        method: "GET", redirect: "error", signal: AbortSignal.timeout(10000),
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: template ? JSON.stringify(template) : undefined
       });
       const json = await res.json();
       if (res.ok && json && !json.error) return json;
@@ -33,15 +31,7 @@ export async function submit(env, request, report, now = Date.now()) {
     return new Map(data.data.filter(t=>t.name===name).map(t=>[key(t),t]));
   }
   for (const name of new Set(templates.map(t=>t.name))) {
-    const before = await list(name);
-    if (!before) return;
     const batch = templates.filter(t=>t.name===name);
-    for (const t of batch) {
-      if (before.has(key(t))) continue;
-      const result = await call("", t);
-      report("BC1 create " + key(t) + " " + (result.id ? status(result.status) : result.failure || "unconfirmed"));
-      if (!result.id && !result.failure?.startsWith("400-")) break;
-    }
     const after = await list(name);
     if (after) for (const t of batch) {
       const found = after.get(key(t));
