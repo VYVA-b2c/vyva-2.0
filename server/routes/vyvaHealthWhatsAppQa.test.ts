@@ -43,6 +43,27 @@ it("requires the media relay to confirm published Studio voice before sending an
   await expect(probeQaStudio()).resolves.toMatchObject({ studioVersion: 4 });
 });
 
+it("keeps scheduled QA disabled without a current one-time permit", async () => {
+  const key = "test-scheduled-qa-authentication".repeat(2);
+  vi.stubEnv("VYVA_PRIVATE_CALL_QA_TOKEN", key);
+  vi.stubEnv("VYVA_PRIVATE_CALL_TESTER", "15555550123");
+  vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "test-meta");
+  vi.stubEnv("VYVA_SCHEDULED_QA_TICKET", "a".repeat(64));
+  vi.stubEnv("VYVA_SCHEDULED_QA_DUE", new Date(Date.now() - 96 * 60000).toISOString());
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const app = express();
+  app.post("/:action", express.json(), postPrivateCallingControl);
+  expect((await request(app).post("/scheduled-qa").set("Authorization", "Bearer " + key)
+    .send({ type: "invite" })).status).toBe(401);
+  vi.stubEnv("VYVA_SCHEDULED_QA_DUE", new Date(Date.now() + 180000).toISOString());
+  expect((await request(app).post("/scheduled-qa").set("Authorization", "Bearer wrong")
+    .send({ type: "invite" })).status).toBe(401);
+  expect((await request(app).post("/scheduled-qa").set("Authorization", "Bearer " + key)
+    .send({ type: "invite" })).status).toBe(409);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("uses call initiation time at the QA invitation boundaries", () => {
   const sentAt = 1_798_000_000_300;
   expect(qaInviteForCall(0, sentAt)).toBe("legacy");

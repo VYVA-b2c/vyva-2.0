@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { openQaStudio, privateCallMaximumAgeMs, qaCallPurpose, qaInviteForCall, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
+import { claimScheduledQaCall, scheduledQaPermit } from "./vyvaHealthScheduledQa.js";
 
 const accountId = "1154439700568227";
 const phoneId = "1415540394986232";
@@ -48,10 +49,13 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
 }
 
 export async function forwardScheduledCallingOffers(payload: unknown, secret: string, send = globalThis.fetch) {
-  if (process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED !== "1") return false;
+  const live = process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED === "1";
+  const qa = scheduledQaPermit();
+  if (!live && !qa) return false;
   const parsed = calls.safeParse(payload);
   if (!parsed.success) return false;
   const scheduled = [];
+  let qaForwarded = false;
   for (const entry of parsed.data.entry) {
     if (entry.id !== accountId) continue;
     for (const change of entry.changes) {
@@ -62,21 +66,34 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
         const call = offer.safeParse(candidate);
         if (!call.success || call.data.direction !== "USER_INITIATED" ||
             !/^bc1_[a-f0-9]{64}$/.test(call.data.cta_payload ?? "")) continue;
-        scheduled.push(call.data);
+        const ticket = call.data.cta_payload?.slice(4);
+        if (qa && ticket === qa.schedule) {
+          const age = Date.now() - Number(call.data.timestamp) * 1000;
+          if (age >= -5000 && age <= privateCallMaximumAgeMs &&
+              await claimScheduledQaCall(ticket, call.data.id, call.data.from.replace(/^\+/, ""))) {
+            await forwardScheduledEnvelope([call.data], qa.token, "x-vyva-qa-signature", send);
+            qaForwarded = true;
+          }
+        } else if (live) scheduled.push(call.data);
       }
     }
   }
-  if (!scheduled.length) return false;
+  if (!scheduled.length) return qaForwarded;
+  await forwardScheduledEnvelope(scheduled, secret, "x-hub-signature-256", send);
+  return true;
+}
+
+async function forwardScheduledEnvelope(scheduled: z.infer<typeof offer>[], secret: string,
+    header: "x-vyva-qa-signature" | "x-hub-signature-256", send: typeof globalThis.fetch) {
   const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: accountId, changes: [
     { field: "calls", value: { metadata: { phone_number_id: phoneId }, calls: scheduled } },
   ] }] });
   const signature = createHmac("sha256", secret).update(body).digest("hex");
   const response = await send("https://console.vyva.life/api/brain-coach/scheduled/calls", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(24_000),
-    headers: { "content-type": "application/json", "x-hub-signature-256": `sha256=${signature}` }, body,
+    headers: { "content-type": "application/json", [header]: `sha256=${signature}` }, body,
   });
   if (response.status !== 204) throw new Error("Scheduled call webhook did not confirm delivery");
-  return true;
 }
 
 export function getPrivateCallingChallenge(req: Request, res: Response) {
