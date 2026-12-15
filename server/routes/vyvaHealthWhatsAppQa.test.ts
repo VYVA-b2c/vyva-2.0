@@ -80,7 +80,7 @@ it("allows a signed readiness probe to inspect the exact Meta account without gr
       return Response.json({ calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
     }
     expect(path).toBe("/v27.0/1154439700568227/message_templates");
-    return Response.json({ data: [{ name: "vyva_brain_coach_voice_utility_v1", language: "en_GB",
+    return Response.json({ data: [{ name: "vyva_brain_coach_voice_v1", language: "en_GB",
       status: "APPROVED", category: "UTILITY" }] });
   });
   vi.stubGlobal("fetch", graph);

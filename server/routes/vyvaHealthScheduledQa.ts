@@ -8,7 +8,7 @@ import { assertHealthContactNotOptedOut } from "../services/vyvaHealthInbound.js
 
 const accountId = "1154439700568227";
 const sender = "1415540394986232";
-const template = "vyva_brain_coach_voice_utility_v1";
+const template = "vyva_brain_coach_voice_v1";
 const purpose = "scheduled_studio_brain_coach_qa";
 const sha = (value: string) => createHash("sha256").update(value).digest();
 const callId = z.string().regex(/^wacid\.[\w+=/-]{1,250}$/);
