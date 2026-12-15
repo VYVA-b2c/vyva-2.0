@@ -1,5 +1,5 @@
 // Server-side release diagnostic. Never emit response bodies, IDs, errors or tokens.
-const endpoint = "https://graph.facebook.com/v27.0/4117963831682670/message_templates?fields=id&limit=1";
+const endpoint = "https://graph.facebook.com/v27.0/1154439700568227/message_templates?fields=id&limit=1";
 
 export async function inspectAccess(token, request = fetch) {
   if (!token?.trim()) return "missing";
