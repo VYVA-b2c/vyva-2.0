@@ -20,7 +20,7 @@ test("only the designated production release reads template access", async () =>
   await checkRelease(env,request,report);
   assert.equal(calls.length, 2);
   for (const call of calls) assert.deepEqual(call, [
-    "https://graph.facebook.com/v27.0/4117963831682670/message_templates?fields=id&limit=1","GET","error"
+    "https://graph.facebook.com/v27.0/1154439700568227/message_templates?fields=id&limit=1","GET","error"
   ]);
   assert.deepEqual(reports, ["WhatsApp template access: health=granted general=granted"]);
 });
