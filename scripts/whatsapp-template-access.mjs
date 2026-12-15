@@ -11,13 +11,17 @@ export async function inspectAccess(token, request = fetch) {
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
     });
-    const body = await response.json();
+    const status = Number.isInteger(response.status) ? response.status : 0;
+    const body = await response.json().catch(() => null);
     if (response.ok && Array.isArray(body?.data) && !body.error) return "granted";
     const code = body?.error?.code;
     if (code === 190) return "invalid-credential";
     if (code === 10 || code === 200) return "permission-denied";
-    return "inconclusive";
-  } catch {
+    const sub = body?.error?.error_subcode;
+    return `http-${status}-code-${Number.isInteger(code) ? code : 0}-sub-${Number.isInteger(sub) ? sub : 0}`;
+  } catch (error) {
+    if (error?.name === "TimeoutError") return "timeout";
+    if (error instanceof TypeError) return "request-failed";
     return "inconclusive";
   }
 }
