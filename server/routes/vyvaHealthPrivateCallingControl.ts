@@ -6,7 +6,6 @@ import { communicationsLog } from "../../shared/schema.js";
 import { assertHealthContactNotOptedOut, latestVerifiedHealthReplyAt } from "../services/vyvaHealthInbound.js";
 import { record } from "../lib/vyvaHealthInbound.js";
 import { requestPrivateStudio } from "./vyvaHealthPrivateCalling.js";
-import { postScheduledQa } from "./vyvaHealthScheduledQa.js";
 import { probeQaStudio, qaCallPurpose, qaInviteCanResend, qaInviteLifetimeMs, qaInvitePurpose, qaPilotInviteAvailable, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 const graph = "https://graph.facebook.com/v27.0/1415540394986232";
@@ -29,7 +28,6 @@ function practiceResult(metadata: unknown) {
 export async function postPrivateCallingControl(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
   const action = req.params.action;
-  if (action === "scheduled-qa") return postScheduledQa(req, res);
   const qa = action === "qa-invite" || action === "qa-status" || action === "qa-check";
   const practice = action === "qa-invite" && req.body?.practice === true;
   const pilot = practice && req.body?.pilot === true;

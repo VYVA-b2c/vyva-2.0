@@ -6,6 +6,7 @@ vi.mock("../db.js", () => ({ db: {} }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
+import { postScheduledQa } from "./vyvaHealthScheduledQa.js";
 import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaPilotInviteAvailable, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
@@ -53,7 +54,7 @@ it("keeps scheduled QA disabled without a current one-time permit", async () => 
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const app = express();
-  app.post("/:action", express.json(), postPrivateCallingControl);
+  app.post("/scheduled-qa", express.json(), postScheduledQa);
   expect((await request(app).post("/scheduled-qa").set("Authorization", "Bearer " + key)
     .send({ type: "invite" })).status).toBe(401);
   vi.stubEnv("VYVA_SCHEDULED_QA_DUE", new Date(Date.now() + 180000).toISOString());
