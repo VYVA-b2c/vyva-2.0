@@ -1,12 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { assertHealthContactNotOptedOut, latestVerifiedHealthReplyAt } from "../services/vyvaHealthInbound.js";
 import { record } from "../lib/vyvaHealthInbound.js";
 import { requestPrivateStudio } from "./vyvaHealthPrivateCalling.js";
-import { probeQaStudio, qaCallPurpose, qaInviteCanResend, qaInviteLifetimeMs, qaInvitePurpose, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
+import { probeQaStudio, qaCallPurpose, qaInviteCanResend, qaInviteLifetimeMs, qaInvitePurpose, qaPilotInviteAvailable, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 const graph = "https://graph.facebook.com/v27.0/1415540394986232";
 const hash = (value: string) => createHash("sha256").update(value).digest();
@@ -18,11 +18,21 @@ type MetaResponseBody = {
   messages?: Array<{ id?: unknown }>;
 } | null;
 
+function practiceResult(metadata: unknown) {
+  const scores = record(record(metadata).voicePractice).scores;
+  if (!Array.isArray(scores) || !scores.length || scores.length > 2 || !scores.every(value => value === 0 || value === 1 || value === null)) return null;
+  return { correct: scores.filter(value => value === 1).length, answered: scores.filter(value => value !== null).length,
+    skipped: scores.filter(value => value === null).length, completed: scores.length === 2 };
+}
+
 export async function postPrivateCallingControl(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
   const action = req.params.action;
   const qa = action === "qa-invite" || action === "qa-status" || action === "qa-check";
   const practice = action === "qa-invite" && req.body?.practice === true;
+  const pilot = practice && req.body?.pilot === true;
+  const requestedAssignment = req.body?.assignmentId;
+  const assignmentId = typeof requestedAssignment === "string" && /^cpa_[a-z0-9]{12,64}$/.test(requestedAssignment) ? requestedAssignment : null;
   const practiceConfigured = (process.env.VYVA_WHATSAPP_PRACTICE_TOKEN?.length ?? 0) >= 48;
   const access = qa ? process.env.VYVA_PRIVATE_CALL_QA_TOKEN : process.env.VYVA_PRIVATE_CALL_OPERATOR_KEY;
   if (!access || !timingSafeEqual(hash(req.get("authorization") ?? ""), hash(`Bearer ${access}`))) {
@@ -39,6 +49,10 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
   if (action === "qa-invite" && req.body?.destination !== recipient) {
     return res.status(403).json({ reason: "destination_not_approved" });
   }
+  if (pilot && !assignmentId) return res.sendStatus(400);
+
+  const pilotScope = and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient),
+    sql`${communicationsLog.metadata}->>'pilotAssignmentId'=${assignmentId}`);
 
   async function meta(path: "settings" | "messages", body?: unknown) {
     const response = await fetch(`${graph}/${path}`, { method: body ? "POST" : "GET",
@@ -54,7 +68,7 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
       const invites = await db.select({ id: communicationsLog.id, status: communicationsLog.status, sentAt: communicationsLog.sent_at,
         createdAt: communicationsLog.created_at, metadata: communicationsLog.metadata }).from(communicationsLog)
         .where(and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient)))
-        .orderBy(desc(communicationsLog.created_at)).limit(4);
+        .orderBy(desc(communicationsLog.created_at)).limit(8);
       const [invite, previous] = invites;
       if (!invite) return res.json({ available: true, receipt: null });
       const practiceInvite = record(invite.metadata).qaPractice === true;
@@ -71,15 +85,33 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
         : invite.status === "failed" || deliveryStatus === "failed" ? "rejected"
         : invite.status === "accepted" ? (expired ? "expired" : "sent") : "pending";
       const replyAt = await latestVerifiedHealthReplyAt(recipient);
-      const scores = record(record(call?.metadata).voicePractice).scores;
-      const practiceResult = Array.isArray(scores) && scores.length > 0 && scores.length <= 2 && scores.every(value => value === 0 || value === 1 || value === null)
-        ? { correct: scores.filter(value => value === 1).length, answered: scores.filter(value => value !== null).length, completed: scores.length === 2 } : null;
+      const recentPractice = assignmentId ? invites.filter(row => record(row.metadata).qaPractice === true) : [];
+      const [historyCalls, priorPilot] = await Promise.all([
+        recentPractice.length ? db.select({ status: communicationsLog.status, at: communicationsLog.created_at, metadata: communicationsLog.metadata })
+          .from(communicationsLog).where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient),
+            inArray(sql<string>`${communicationsLog.metadata}->>'inviteId'`, recentPractice.map(row => row.id)))) : [],
+        assignmentId ? db.select({ id: communicationsLog.id }).from(communicationsLog).where(pilotScope).limit(1) : [],
+      ]);
+      const callsByInvite = new Map(historyCalls.map(row => [record(row.metadata).inviteId, row]));
+      const history = recentPractice.flatMap(row => {
+        const taggedAssignment = record(row.metadata).pilotAssignmentId;
+        if (taggedAssignment && taggedAssignment !== assignmentId) return [];
+        const attempt = callsByInvite.get(row.id);
+        const result = practiceResult(attempt?.metadata);
+        const outcome = result?.completed ? result.answered === 0 ? "skipped" : "completed"
+          : attempt?.status === "accepted" && Date.now() - attempt.at.getTime() < 180_000 ? "in_progress"
+          : attempt || row.status === "failed" ? "retry"
+          : row.sentAt && Date.now() >= row.sentAt.getTime() + qaInviteLifetimeMs ? "expired" : "awaiting_call";
+        return [{ id: row.id, at: attempt?.at ?? row.sentAt ?? row.createdAt, outcome, practiceResult: result, pilot: taggedAssignment === assignmentId }];
+      });
+      const result = practiceResult(call?.metadata);
       return res.json({ available: true, receipt: { status, at: call?.at ?? invite.sentAt ?? invite.createdAt,
         language: "en", studioVersion: metadata?.studioVersion ?? null, deliveryStatus,
-        deliveryAt: record(invite.metadata).deliveryStatusAt ?? null, practiceResult },
-        canResend: !practiceInvite && qaReplyWindowOpen(replyAt) && qaInviteCanResend(invites, Boolean(call), Date.now(), replyAt),
-        canPractice: practiceConfigured && qaPracticeInviteAvailable(invites, replyAt, practiceInvite ? call : undefined),
-        previousInviteAt: previous?.sentAt ?? null });
+        deliveryAt: record(invite.metadata).deliveryStatusAt ?? null, practiceResult: result },
+        canResend: !practiceInvite && qaReplyWindowOpen(replyAt) && qaInviteCanResend(invites.slice(0, 4), Boolean(call), Date.now(), replyAt),
+        canPractice: practiceConfigured && qaPracticeInviteAvailable(invites.slice(0, 4), replyAt, practiceInvite ? call : undefined),
+        canPilot: Boolean(assignmentId && practiceConfigured && qaPilotInviteAvailable(invite, replyAt, result?.completed === true, priorPilot.length > 0)),
+        previousInviteAt: previous?.sentAt ?? null, history });
     }
 
     const studio = (qa ? await probeQaStudio() : await requestPrivateStudio({ probe: true })) as { ready?: unknown } | null;
@@ -120,14 +152,20 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
             .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient),
               sql`${communicationsLog.metadata}->>'inviteId'=${prior.id}`)).limit(1)
           : [];
-        if (!practiceConfigured || !qaPracticeInviteAvailable(invites, replyAt, call)) return { blocked: "qa_resend_unavailable" } as const;
+        if (!practiceConfigured) return { blocked: "qa_resend_unavailable" } as const;
+        if (pilot) {
+          const [existingPilot] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
+            .where(pilotScope).limit(1);
+          if (!qaPilotInviteAvailable(prior, replyAt, practiceResult(call?.metadata)?.completed === true, Boolean(existingPilot)))
+            return { blocked: "qa_resend_unavailable" } as const;
+        } else if (!qaPracticeInviteAvailable(invites, replyAt, call)) return { blocked: "qa_resend_unavailable" } as const;
       } else if (qa && req.body?.resend === true) {
         const [call] = await tx.select({ id: communicationsLog.id }).from(communicationsLog)
           .where(and(eq(communicationsLog.purpose, qaCallPurpose), eq(communicationsLog.recipient, recipient))).limit(1);
         if (!qaInviteCanResend(invites, Boolean(call), Date.now(), replyAt)) return { blocked: "qa_resend_unavailable" } as const;
       } else if (prior) return { ...prior, existing: true };
       const [row] = await tx.insert(communicationsLog).values({
-        purpose, recipient, channel: "whatsapp", status: "pending", metadata: practice ? { qaPractice: true } : {},
+        purpose, recipient, channel: "whatsapp", status: "pending", metadata: practice ? { qaPractice: true, ...(pilot ? { pilotAssignmentId: assignmentId } : {}) } : {},
       }).returning({ id: communicationsLog.id, status: communicationsLog.status });
       return { ...row, existing: false };
     });
@@ -145,7 +183,8 @@ export async function postPrivateCallingControl(req: Request, res: Response) {
     const messageId = send.data?.messages?.[0]?.id;
     if (send.ok && typeof messageId === "string" && messageId.startsWith("wamid.")) {
       await db.update(communicationsLog).set({ status: "accepted", provider_message_id: messageId,
-        sent_at: new Date(), metadata: { senderPhoneNumberId: "1415540394986232", ...(practice ? { qaPractice: true } : {}) } })
+        sent_at: new Date(), metadata: { senderPhoneNumberId: "1415540394986232", ...(practice ? { qaPractice: true } : {}),
+          ...(pilot ? { pilotAssignmentId: assignmentId } : {}) } })
         .where(eq(communicationsLog.id, reserved.id));
       return res.json({ submitted: true });
     }

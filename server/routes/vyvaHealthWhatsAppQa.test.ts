@@ -6,7 +6,7 @@ vi.mock("../db.js", () => ({ db: {} }));
 vi.mock("../services/vyvaHealthInbound.js", () => ({ assertHealthContactNotOptedOut: vi.fn() }));
 
 import { postPrivateCallingControl } from "./vyvaHealthPrivateCallingControl.js";
-import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
+import { privateCallMaximumAgeMs, probeQaStudio, qaInviteCanResend, qaInviteForCall, qaInviteLifetimeMs, qaPilotInviteAvailable, qaPracticeInviteAvailable, qaReplyWindowOpen } from "./vyvaHealthWhatsAppQa.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -106,4 +106,16 @@ it("allows only one retry for an expired practice invite without a call", () => 
   expect(qaPracticeInviteAvailable([invite, invite, invite], freshReply, unfinished, now)).toBe(true);
   const finished = { ...pilotCall, metadata: { voicePractice: { scores: [0, 1] } } };
   expect(qaPracticeInviteAvailable([invite, invite, invite], freshReply, finished, now)).toBe(false);
+});
+
+it("allows a single campaign pilot after completed practice within the verified reply window", () => {
+  const sentAt = new Date("2026-12-15T09:37:00Z");
+  const invite = { status: "accepted", sentAt };
+  const replyAt = sentAt.getTime() - 60_000;
+  const eligibleAt = sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+  expect(qaPilotInviteAvailable(invite, replyAt, true, false, eligibleAt)).toBe(true);
+  expect(qaPilotInviteAvailable(invite, replyAt, true, false, eligibleAt - 1)).toBe(false);
+  expect(qaPilotInviteAvailable(invite, replyAt, false, false, eligibleAt)).toBe(false);
+  expect(qaPilotInviteAvailable(invite, replyAt, true, true, eligibleAt)).toBe(false);
+  expect(qaPilotInviteAvailable(invite, replyAt, true, false, replyAt + 86_400_000)).toBe(false);
 });
