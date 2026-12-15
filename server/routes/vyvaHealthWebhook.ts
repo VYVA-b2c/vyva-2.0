@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { healthDeliveryStatuses, healthInboundMessages, validHealthSignature } from "../lib/vyvaHealthInbound.js";
 import { saveHealthDelivery } from "../services/vyvaHealthDelivery.js";
 import { saveHealthInbound } from "../services/vyvaHealthInbound.js";
-import { forwardPrivateCallingEvent, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
+import { forwardPrivateCallingEvent, forwardScheduledCallingOffers, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
 
 export async function postVyvaHealthWebhook(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
@@ -27,6 +27,7 @@ export async function postVyvaHealthWebhook(req: Request, res: Response) {
   } catch {
     return res.status(503).json({ error: "Incoming message storage unavailable. Retry required." });
   }
+  try { await forwardScheduledCallingOffers(payload, secret); } catch { return res.sendStatus(503); }
   if (process.env.VYVA_PRIVATE_CALL_ENABLED === "1" &&
       privateInboundOffers(payload, process.env.VYVA_PRIVATE_CALL_TESTER ?? "").size) {
     return forwardPrivateCallingEvent(payload, res);
