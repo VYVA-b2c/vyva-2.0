@@ -36,6 +36,13 @@ export function qaPracticeInviteAvailable(invites: { status: string; sentAt: Dat
     (replyAt > sentAt && (practice == null || (Array.isArray(practice.scores) && practice.scores.length < 2)));
 }
 
+export function qaPilotInviteAvailable(invite: { status: string; sentAt: Date | null } | undefined, replyAt: number,
+  completed: boolean, alreadyInvited: boolean, now = Date.now()) {
+  const sentAt = invite?.sentAt?.getTime();
+  return invite?.status === "accepted" && sentAt !== undefined && completed && !alreadyInvited &&
+    qaReplyWindowOpen(replyAt, now) && now >= sentAt + qaInviteLifetimeMs + privateCallMaximumAgeMs;
+}
+
 export function qaInviteForCall(sentAt: number, callStartedAt: number) {
   // Meta reports the start time in whole seconds.
   if (!sentAt || callStartedAt < sentAt - 1000) return "legacy";
