@@ -23,13 +23,17 @@ export function qaPracticeInviteAvailable(invites: { status: string; sentAt: Dat
   const [last] = invites;
   const isPractice = (invite: typeof last) => (invite.metadata as { qaPractice?: boolean } | null)?.qaPractice === true;
   const practiceCount = invites.filter(isPractice).length;
-  const exerciseNeverStarted = call?.status === "accepted"
-    && (call.metadata as { voicePractice?: unknown } | null)?.voicePractice == null;
-  return qaReplyWindowOpen(replyAt, now) && last?.status === "accepted" && !!last.sentAt
-    && now >= last.sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs
-    && (practiceCount === 0 || (isPractice(last) && (
-      (practiceCount === 1 && !call) || (practiceCount <= 2 && exerciseNeverStarted)
-    )));
+  if (!qaReplyWindowOpen(replyAt, now) || last?.status !== "accepted" || !last.sentAt) return false;
+  const sentAt = last.sentAt.getTime();
+  if (now < sentAt + qaInviteLifetimeMs + privateCallMaximumAgeMs) return false;
+  if (practiceCount === 0) return true;
+  if (!isPractice(last)) return false;
+  if (practiceCount === 1 && !call) return true;
+  if (call?.status !== "accepted") return false;
+
+  const practice = (call.metadata as { voicePractice?: { scores?: unknown } } | null)?.voicePractice;
+  return (practiceCount <= 2 && practice == null) ||
+    (replyAt > sentAt && (practice == null || (Array.isArray(practice.scores) && practice.scores.length < 2)));
 }
 
 export function qaInviteForCall(sentAt: number, callStartedAt: number) {
