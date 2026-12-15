@@ -18,13 +18,18 @@ export function qaInviteCanResend(invites: { status: string; sentAt: Date | null
     && (invites.length === 1 || (invites.length === 2 && replyAt > sentAt && qaReplyWindowOpen(replyAt, now)));
 }
 
-export function qaPracticeInviteAvailable(invites: { status: string; sentAt: Date | null; metadata: unknown }[], replyAt: number, hasPracticeCall: boolean, now = Date.now()) {
+export function qaPracticeInviteAvailable(invites: { status: string; sentAt: Date | null; metadata: unknown }[], replyAt: number,
+  call: { status: string; metadata: unknown } | undefined, now = Date.now()) {
   const [last] = invites;
   const isPractice = (invite: typeof last) => (invite.metadata as { qaPractice?: boolean } | null)?.qaPractice === true;
-  const practiceInvites = invites.filter(isPractice);
+  const practiceCount = invites.filter(isPractice).length;
+  const exerciseNeverStarted = call?.status === "accepted"
+    && (call.metadata as { voicePractice?: unknown } | null)?.voicePractice == null;
   return qaReplyWindowOpen(replyAt, now) && last?.status === "accepted" && !!last.sentAt
     && now >= last.sentAt.getTime() + qaInviteLifetimeMs + privateCallMaximumAgeMs
-    && (practiceInvites.length === 0 || (practiceInvites.length === 1 && isPractice(last) && !hasPracticeCall));
+    && (practiceCount === 0 || (isPractice(last) && (
+      (practiceCount === 1 && !call) || (practiceCount <= 2 && exerciseNeverStarted)
+    )));
 }
 
 export function qaInviteForCall(sentAt: number, callStartedAt: number) {
