@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -31,10 +31,21 @@ export function scheduledQaPermit() {
   return { token, phone, schedule, due };
 }
 
+function validReadinessProof(req: Request, ticket: string) {
+  const stamp = req.get("x-vyva-qa-time") ?? "";
+  const signature = req.get("x-vyva-qa-readiness") ?? "";
+  if (!/^\d{13}$/.test(stamp) || Math.abs(Date.now() - Number(stamp)) >= 30000 ||
+      !/^[a-f0-9]{64}$/.test(signature)) return false;
+  const expected = createHmac("sha256", ticket).update("scheduled-qa-readiness-v1:" + stamp).digest();
+  return timingSafeEqual(Buffer.from(signature, "hex"), expected);
+}
+
 export async function postScheduledQa(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
   const permit = scheduledQaPermit();
-  if (!permit || !timingSafeEqual(sha(req.get("authorization") ?? ""), sha("Bearer " + permit.token))) return res.sendStatus(401);
+  if (!permit) return res.sendStatus(401);
+  const authorised = timingSafeEqual(sha(req.get("authorization") ?? ""), sha("Bearer " + permit.token));
+  if (!authorised && !(req.body?.type === "preflight" && validReadinessProof(req, permit.schedule))) return res.sendStatus(401);
   const parsed = action.safeParse(req.body);
   const token = process.env.META_VYVA_HEALTH_ACCESS_TOKEN;
   if (!parsed.success || !token) return res.sendStatus(400);
@@ -47,17 +58,25 @@ export async function postScheduledQa(req: Request, res: Response) {
     headers, method: body ? "POST" : "GET", ...(body ? { body: JSON.stringify(body) } : {}),
     redirect: "error", signal: AbortSignal.timeout(6000),
   });
+  let phase = "opt_out";
   try {
     await assertHealthContactNotOptedOut(recipient);
     if (input.type === "preflight") {
-      const settings = await graph(sender + "/settings");
-      const templates = await graph(accountId + "/message_templates?name=" + template + "&fields=name,status,language,category");
+      phase = "meta_read";
+      const [settings, templates] = await Promise.all([
+        graph(sender + "/settings"),
+        graph(accountId + "/message_templates?name=" + template + "&fields=name,status,language,category&limit=100"),
+      ]);
       const current = await settings.json() as { calling?: { status?: string; call_icon_visibility?: string } };
       const approved = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
-      return settings.ok && templates.ok && current.calling?.status === "ENABLED" &&
-        current.calling.call_icon_visibility === "DISABLE_ALL" && approved.data?.some(row => row.name === template &&
-          row.language === "en_GB" && row.category === "UTILITY" && row.status === "APPROVED")
-        ? res.json({ ready: true }) : res.sendStatus(503);
+      if (!settings.ok) return res.status(503).json({ reason: "meta_settings_http", status: settings.status });
+      if (current.calling?.status !== "ENABLED" || current.calling.call_icon_visibility !== "DISABLE_ALL")
+        return res.status(503).json({ reason: "meta_calling_settings" });
+      if (!templates.ok) return res.status(503).json({ reason: "meta_templates_http", status: templates.status });
+      if (!approved.data?.some(row => row.name === template && row.language === "en_GB" &&
+        row.category === "UTILITY" && row.status === "APPROVED"))
+        return res.status(503).json({ reason: "meta_template_not_approved" });
+      return res.json({ ready: true });
     }
     if (input.type === "call") {
       const [row] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(scope,
@@ -98,7 +117,11 @@ export async function postScheduledQa(req: Request, res: Response) {
     await db.update(communicationsLog).set({ status: "accepted", provider_message_id: message.id, sent_at: new Date() })
       .where(eq(communicationsLog.id, row.id));
     return res.json({ messages: [message] });
-  } catch {
+  } catch (error) {
+    if (input.type === "preflight") {
+      const reason = error instanceof Error && error.name === "TimeoutError" ? "meta_timeout" : phase;
+      return res.status(503).json({ reason });
+    }
     return res.sendStatus(503);
   }
 }
