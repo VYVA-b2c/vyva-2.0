@@ -1,3 +1,4 @@
+import MemberLink from "./pages/MemberLink";
 import ScheduledTouch from "./pages/ScheduledTouch";
 import React, { lazy, Suspense } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -1332,6 +1333,7 @@ const App = () => (
                       <Suspense fallback={<RouteLoadingScreen />}>
                       <Routes>
                 <Route path="/" element={<RootRoute />} />
+                <Route path="/brain-coach/link" element={<MemberLink />} />
                 <Route path="/brain-coach/scheduled" element={<ScheduledTouch />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/caregiver/login" element={<LoginPage />} />
