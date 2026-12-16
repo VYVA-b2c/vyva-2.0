@@ -8,14 +8,16 @@ import { assertHealthContactNotOptedOut } from "../services/vyvaHealthInbound.js
 
 const accountId = "1154439700568227";
 const sender = "1415540394986232";
-const template = "vyva_brain_coach_voice_v1";
+import { privateDual, matchesPrivateButtons } from "./privateDual.js";
+import { scheduledInviteBody } from "./vyvaHealthScheduledLive.js";
+const commitment = z.string().regex(/^[a-f0-9]{64}$/).optional();
 const purpose = "scheduled_studio_brain_coach_qa";
 const sha = (value: string) => createHash("sha256").update(value).digest();
 const callId = z.string().regex(/^wacid\.[\w+=/-]{1,250}$/);
 const answer = z.string().startsWith("v=0").max(65536);
 const action = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("preflight") }),
-  z.object({ type: z.literal("invite") }),
+  z.object({ type: z.literal("preflight"), commitment }).strict(),
+  z.object({ type: z.literal("invite"), commitment }).strict(),
   z.object({ type: z.literal("call"), callId, operation: z.enum(["pre_accept", "accept", "terminate"]), answer: answer.optional() }),
 ]);
 
@@ -51,6 +53,11 @@ export async function postScheduledQa(req: Request, res: Response) {
   if (!parsed.success || !token) return res.sendStatus(400);
   const input = parsed.data;
   const recipient = "+" + permit.phone;
+  const dual = process.env.VYVA_SCHEDULED_QA_MODE === "dual"
+    ? privateDual(permit.token,permit.schedule,recipient,permit.due) : null;
+  if (input.type !== "call" && (dual?.commitment !== input.commitment || (dual && !authorised)))
+    return res.sendStatus(403);
+  const template = dual ? "vyva_brain_coach_dual_v1" : "vyva_brain_coach_voice_v1";
   const scheduledTicketHash = sha(permit.schedule).toString("hex");
   const scope = and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.recipient, recipient),
     sql`${communicationsLog.metadata}->>'scheduledTicketHash'=${scheduledTicketHash}`);
@@ -62,22 +69,22 @@ export async function postScheduledQa(req: Request, res: Response) {
   let phase = "opt_out";
   try {
     await assertHealthContactNotOptedOut(recipient);
-    if (input.type === "preflight") {
+    if (input.type === "preflight" || (dual && input.type === "invite")) {
       phase = "meta_read";
       const [settings, templates] = await Promise.all([
         graph(sender + "/settings"),
-        graph(accountId + "/message_templates?name=" + template + "&fields=name,status,language,category&limit=100"),
+        graph(accountId + "/message_templates?name=" + template + "&fields=name,status,language,category,components&limit=100"),
       ]);
       const current = await settings.json() as { calling?: { status?: string; call_icon_visibility?: string } };
-      const approved = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
+      const approved = await templates.json() as { data?: { name: string; language: string; status: string; category: string; components?: unknown }[] };
       if (!settings.ok) return res.status(503).json({ reason: "meta_settings_http", status: settings.status });
       if (current.calling?.status !== "ENABLED" || current.calling.call_icon_visibility !== "DISABLE_ALL")
         return res.status(503).json({ reason: "meta_calling_settings" });
       if (!templates.ok) return res.status(503).json({ reason: "meta_templates_http", status: templates.status });
       if (!approved.data?.some(row => row.name === template && row.language === "en_GB" &&
-        row.category === "UTILITY" && row.status === "APPROVED"))
+        row.category === "UTILITY" && row.status === "APPROVED" && (!dual || matchesPrivateButtons(row.components))))
         return res.status(503).json({ reason: "meta_template_not_approved" });
-      return res.json({ ready: true });
+      if (input.type === "preflight") return res.json({ ready: true, ...(dual ? {commitment:dual.commitment} : {}) });
     }
     if (input.type === "call") {
       const [row] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(scope,
@@ -102,14 +109,10 @@ export async function postScheduledQa(req: Request, res: Response) {
       return reserved;
     });
     if (!row) return res.sendStatus(409);
-    const reply = await graph(sender + "/messages", {
-      messaging_product: "whatsapp", to: permit.phone, type: "template",
-      template: { name: template, language: { code: "en_GB" }, components: [
-        { type: "button", sub_type: "voice_call", index: "0", parameters: [
-          { type: "ttl_minutes", ttl_minutes: 60 }, { type: "payload", payload: "bc1_" + permit.schedule },
-        ] },
-      ] },
-    });
+    const body = scheduledInviteBody({type:"invite",occurrence:scheduledTicketHash,phone:recipient,
+      template:{mode:dual?"dual":"voice",language:"en_GB"},voice:permit.schedule,touch:dual?.touch});
+    if(!body) return res.sendStatus(409);
+    const reply = await graph(sender + "/messages", body);
     const result = await reply.json() as { messages?: { id?: string; message_status?: string }[] };
     const message = result.messages?.[0];
     if (!reply.ok || !message?.id?.startsWith("wamid.") ||
