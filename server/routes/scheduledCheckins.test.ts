@@ -6,7 +6,7 @@ import { scheduledCheckinsRouter } from "./scheduledCheckins.js";
 
 vi.mock("../middleware/auth.js", () => ({
   authMiddleware: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    req.user = { id: String(req.headers["x-fixture-subject"] ?? "linked-user"), ...(req.headers.authorization ? { authProvider: "legacy" as const } : {}) };
+    req.user = { email:"member@example.invalid", id: String(req.headers["x-fixture-subject"] ?? "linked-user"), ...(req.headers.authorization ? { authProvider: "legacy" as const } : {}) };
     next();
   },
   requireUser: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
@@ -172,4 +172,26 @@ test("member proof binds only the signed-in user and invitation", async () => {
   expect(body.proof).toBe(createHmac("sha256",secret)
     .update(JSON.stringify(["scheduled-touch-v1",ticket,"linked-user",body.expires])).digest("hex"));
   expect(body.expires).toBeGreaterThan(Date.now());
+});
+
+test("member linking needs a signed-in user and binds the approval to that user", async()=>{
+  const key="x".repeat(48);
+  vi.stubEnv("BC_MEMBER_SECRET",key);
+  const upstream=vi.fn(async (_url:string,_options:RequestInit)=>Response.json({verified:true}));
+  vi.stubGlobal("fetch",upstream);
+  const app=express();
+  app.use(express.json());
+  app.use(scheduledCheckinsRouter);
+  const ticket="eil_"+"a".repeat(32)+"."+"b".repeat(43);
+  const post=()=>request(app).post("/member-link").set("Origin","https://v2.vyva.life");
+  await post().send({ticket,action:"approve"}).expect(401);
+  await post().set("Authorization","Bearer fixture").send({ticket,action:"send"}).expect(400);
+  expect(upstream).not.toHaveBeenCalled();
+  await post().set("Authorization","Bearer fixture").send({ticket,action:"approve",subject:"other"}).expect(200);
+  const [url,options]=upstream.mock.calls[0];
+  expect(url).toBe("https://console.vyva.life/api/v1/bridge/links/member");
+  const raw=String(options.body);
+  expect(JSON.parse(raw).subject).toBe("linked-user");
+  expect(raw).not.toContain("member@example.invalid");
+  expect(options.headers).toMatchObject({"x-vyva-member-proof":createHmac("sha256",key).update("member-link-v1:"+raw).digest("hex")});
 });
