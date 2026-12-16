@@ -1,8 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate } from "react-router-dom";
 
 export default function ScheduledTouch(){
+  const ticket=location.hash.slice(1);
+  return /^bc0200aa11ff[a-f0-9]{52}$/.test(ticket)
+    ? <DirectActivity ticket={ticket}/> : <LinkedActivity/>;
+}
+
+function DirectActivity({ticket}:{ticket:string}){
+  useEffect(()=>{
+    location.replace("https://console.vyva.life/member/brain-coach#"+ticket);
+  },[ticket]);
+  return <main>Opening Brain Coach…</main>;
+}
+
+function LinkedActivity(){
   const {user,token,isLoading}=useAuth();
   const ticket=location.hash.slice(1);
   const [busy,setBusy]=useState(false);
