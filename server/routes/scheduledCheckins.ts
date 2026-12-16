@@ -84,7 +84,7 @@ scheduledCheckinsRouter.post("/member-link",async(req,res)=>{
   res.set("Cache-Control","private, no-store");
   const user=req.user, key=process.env.BC_MEMBER_SECRET;
   const {ticket,action}=req.body??{};
-  if(!user?.authProvider || !user.id || !user.email) return void res.sendStatus(401);
+  if(!user?.authProvider || !user.id || typeof user.email !== "string" || !user.email.trim()) return void res.sendStatus(401);
   if(!key || key.length<32) return void res.sendStatus(503);
   if(req.headers.origin!=="https://v2.vyva.life" || !req.is("application/json") ||
      !["preview","approve"].includes(action) || typeof ticket!=="string" ||
