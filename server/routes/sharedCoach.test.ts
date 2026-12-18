@@ -75,3 +75,17 @@ it("reports both parts of Level 2 Remember Later without trusting client scores"
     expect((await request(body)).slots[0]).toMatchObject({correct,possible:100});
   }
 });
+
+it("lists only public content and pins exact versions in both modes",async()=>{
+  for (const [mode,activity,id] of [["voice","opposites","v"],["touch","remember_later","rl"]] as const){
+    const slot={activity,level:1};
+    const body={mode,language:"en",slots:[slot],action:"catalog"};
+    const result=await request(body);
+    expect(result.slots[0]).toMatchObject({candidates:[{id,version:"1"}]});
+    expect(JSON.stringify(result)).not.toMatch(/matches_rule|scorer_key|answer_key/);
+    const pin={...body,action:"pin",slots:[{...slot,id,version:"1"}]};
+    expect((await request(pin)).slots[0]).toMatchObject({content:{id,content_version:"1"}});
+    expect((await request({...pin,slots:[{...slot,id,version:"obsolete"}]})).status).toBe(422);
+    expect((await request(body,false)).status).toBe(403);
+  }
+});
