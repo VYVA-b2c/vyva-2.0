@@ -6,7 +6,7 @@ const inventory = `select level,count(*) filter(where is_active)::int n,count(*)
  min(reviewed_at) since from public.bc_content_items where reviewed_by='automatic_bank19_validated'
  and activity_key=$1 and language is not distinct from $2 group by level`;
 
-export default async function handler(req: any,res: any) {
+export default async function handler(req: {method?:string,headers:{authorization?:string}},res: {status(code:number):{end():void,json(value:unknown):void}}) {
   if(req.method!=='GET'||process.env.VERCEL_ENV!=='production'||!process.env.CRON_SECRET||
     req.headers.authorization!=='Bearer '+process.env.CRON_SECRET)return res.status(403).end();
   const started=Date.now(), failed:string[]=[];
