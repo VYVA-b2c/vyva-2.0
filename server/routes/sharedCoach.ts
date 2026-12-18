@@ -73,7 +73,10 @@ export async function sharedCoach(req: Request, res: Response) {
         assets:assets.map(({id,kind,attributes,labels})=>({id,kind,attributes,labels}))});
       else {
         const result = scoreStep({activityKey:activity,payload:item.payload,assets,params,language,raw});
-        output.push({...entry,id,version,correct:result.accuracyPct ?? 0,possible:result.accuracyPct===null ? 0 : 100});
+        // Remember Later's accuracy covers intentions alone. Its server score
+        // also credits the concurrent target taps, net of false alarms.
+        const points = activity === "remember_later" ? result.score : result.accuracyPct;
+        output.push({...entry,id,version,correct:points ?? 0,possible:points===null ? 0 : 100});
       }
     }
     return res.json({slots:output});

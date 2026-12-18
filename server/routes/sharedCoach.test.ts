@@ -13,14 +13,17 @@ vi.mock("../db.js",()=>({pool:{
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
-  listContentItems:async()=>[{id:"t",language:"en",contentVersion:"1",payload:{words:["ant","boat"]}}],
+  listContentItems:async(activity:string)=>activity==="remember_later" ? [{id:"rl",language:"en",contentVersion:"1",payload:{
+    filler_stream:[{matches_rule:true},{matches_rule:true},{matches_rule:false}],
+    intentions:[{type:"event",cue_position_index:1,response_window_items:1}]
+  }}] : [{id:"t",language:"en",contentVersion:"1",payload:{words:["ant","boat"]}}],
   getLevelParams:async()=>({})
 }})}));
 const secret="synthetic-only-secret-for-local-test";
 async function request(body:object,valid=true){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
-  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds");
+  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later");
   const stamp=String(Date.now());
   const signature=createHmac("sha256",secret).update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(body)).digest("hex");
   let status=200;
@@ -58,4 +61,17 @@ it("prepares Curious Minds for participation but refuses performance scoring",as
     prompt:"What surprised you today?",answer_kind:"reflection"
   }}});
   expect((await request({...body,action:"score",slots:[{...slot,id:"c",version:"1",raw:{answer:"A bird"}}]})).status).toBe(422);
+});
+
+it("reports both parts of Level 2 Remember Later without trusting client scores",async()=>{
+  const slot={activity:"remember_later",level:2,id:"rl",version:"1"};
+  const hit=[{intention_index:0,at_filler_index:1}];
+  for(const [ongoing_taps,intention_fires,correct] of [
+    [[],[],0], [[0],[],15], [[0,0],[],15], [[0,2],[],0],
+    [[0,1],[],30], [[],hit,70], [[0,1],hit,100]
+  ] as const){
+    const raw={ongoing_taps,intention_fires,score:100};
+    const body={action:"score",mode:"touch",language:"en",slots:[{...slot,raw}]};
+    expect((await request(body)).slots[0]).toMatchObject({correct,possible:100});
+  }
 });
