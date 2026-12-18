@@ -70,20 +70,20 @@ const trailStep = (trailType: "numeric" | "alternating", stepIndex = 0) => ({
 const memoryStep = {
   step_index: 0, activity_key: "remember_later", area: "memory", level: 4,
   completed: false,
-  params: { round_type: "dual", filler_item_interval_ms: 1550, round_duration_seconds: 5 },
+  params: { round_type: "event_based", filler_item_interval_ms: 1550, round_duration_seconds: 5 },
   content: {
     id: "33333333-3333-4333-8333-333333333333", content_version: "import-2026-11-29",
     language: null,
     payload: {
       ongoing_task_rule: "number_even",
       intentions: [
-        { type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 1 },
-        { type: "time", target_delay_seconds: 3, tolerance_seconds: 1 },
+        { type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 0 },
+        { type: "event", cue_icon: "bell", cue_position_index: 2, response_window_items: 0 },
       ],
       filler_stream: [
         { type: "number", value: 4 },
         { type: "icon", value: "cue", icon: "key", cue: true },
-        { type: "number", value: 2 },
+        { type: "icon", value: "cue", icon: "cue", cue: true },
       ],
     },
   },
@@ -237,12 +237,12 @@ test("the memory slot shows every served instruction and posts only a raw trace"
   await page.goto(RUNNER);
 
   const eventInstruction = page.getByTestId("remember-later-intention-0");
-  const timeInstruction = page.getByTestId("remember-later-intention-1");
+  const secondInstruction = page.getByTestId("remember-later-intention-1");
   await expect(eventInstruction).toBeVisible({ timeout: 15_000 });
-  await expect(timeInstruction).toBeVisible();
+  await expect(secondInstruction).toBeVisible();
   await expect(eventInstruction.locator(".lucide-key-round")).toBeVisible();
-  await expect(timeInstruction.locator(".lucide-clock")).toBeVisible();
-  await expect(timeInstruction).toContainText("3");
+  await expect(secondInstruction.locator(".lucide-bell")).toBeVisible();
+  await expect(page.locator(".lucide-clock")).toHaveCount(0);
 
   await page.getByTestId("button-rl-start").click();
   const reminder = page.getByTestId("button-rl-intention");
