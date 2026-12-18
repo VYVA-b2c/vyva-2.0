@@ -279,7 +279,14 @@ app.use(
 );
 
 // Independent machine credential. Never fall through to profile-scoped consumer routes.
-app.post("/api/shared-coach/v1", express.json({limit:"64kb"}), sharedCoach);
+const sharedCoachLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+app.post("/api/shared-coach/v1", sharedCoachLimiter, express.json({limit:"64kb"}), sharedCoach);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 

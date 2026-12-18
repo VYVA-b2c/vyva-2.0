@@ -23,27 +23,40 @@ export async function sharedCoach(req: Request, res: Response) {
     return res.sendStatus(403);
   }
   const { action, mode, language, slots } = req.body;
-  if (!["check","prepare","score"].includes(action) || !["touch","voice"].includes(mode) ||
+  if (!["check","prepare","score","catalog","pin"].includes(action) || !["touch","voice"].includes(mode) ||
       !["en","de","fr","es","pt"].includes(language) || !Array.isArray(slots) ||
       !slots.length || slots.length > 50 || JSON.stringify(req.body).length>65536) return res.sendStatus(400);
+  if (action==="catalog" && (slots.length>11 || new Set(slots.map(s=>s?.activity)).size!==slots.length))
+    return res.sendStatus(400);
   const approved = new Set((process.env.BRAIN_COACH_ENGINE_ACTIVITIES ?? "").split(",").map(k=>k.trim()));
   const storage = createBrainCoachEngine(pool).storage;
   const scoring = action === "score";
+  const pinned = scoring || action === "pin";
   const output = [];
   try {
     for (const [index,slot] of slots.entries()) {
       const {activity,level,id,version,raw} = slot;
       if (!approved.has(activity) || !(mode==="touch"?touch:voice).has(activity) || !Number.isInteger(level) || level<1 || level>5 ||
-          (scoring && (typeof id!=="string" || typeof version!=="string"))) throw Error();
+          (pinned && (typeof id!=="string" || typeof version!=="string"))) throw Error();
       const entry = {activity,level};
       if (mode==="voice") {
         const locale = market(language);
+        // Only the signed server can request inventory. Do not return answer keys.
+        if (action==="catalog") {
+          const rows = (await pool.query(ACTIVE_VOICE_QUESTION_SQL +
+            "and c.activity_key=$2 and c.level=$3 order by c.id limit 1001", [locale,activity,level])).rows;
+          if (rows.length>1000) throw Error();
+          output.push({...entry,candidates:rows.map(row=>({
+            id:row.id,version:row.content_version,payload:{prompt:row.prompt}
+          }))});
+          continue;
+        }
         const q = (await pool.query(ACTIVE_VOICE_QUESTION_SQL +
           "and c.activity_key=$2 and c.level=$3 and ($4::text is null or c.id::text=$4) order by random() limit 1",
-          [locale,activity,level,scoring?id:null])).rows[0];
+          [locale,activity,level,pinned?id:null])).rows[0];
         // Engagement-only prompts may be checked and prepared, but never sent
         // through a performance scorer. The caller records participation only.
-        if (!q || (scoring && (q.scorer_key==="engagement_only" || version!==q.content_version))) throw Error();
+        if (!q || (pinned && version!==q.content_version) || (scoring && q.scorer_key==="engagement_only")) throw Error();
         if (action==="check") output.push(entry);
         else if (!scoring) output.push(publicStep(q,index,locale));
         else {
@@ -59,7 +72,14 @@ export async function sharedCoach(req: Request, res: Response) {
       const def = await storage.getActivity(activity);
       if (!def?.isActive || !def.supportsScreen || !hasScorer(activity)) throw Error();
       const items = await storage.listContentItems(activity,level,language);
-      const item = scoring ? items.find(i=>i.id===id && i.contentVersion===version) :
+      if (action==="catalog") {
+        if (items.length>1000) throw Error();
+        output.push({...entry,candidates:items.map(item=>({
+          id:item.id,version:item.contentVersion,payload:redactPayload(activity,item.payload)
+        }))});
+        continue;
+      }
+      const item = pinned ? items.find(i=>i.id===id && i.contentVersion===version) :
         items.length ? items[randomInt(items.length)] : undefined;
       if (!item) throw Error();
       const params = await storage.getLevelParams(activity,level);
