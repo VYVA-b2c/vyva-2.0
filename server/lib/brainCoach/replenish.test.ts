@@ -7,6 +7,7 @@ const pools={category_sort:ids,face_name_match:ids};
 for(const locale of locales)for(const k of [...voiceKeys,...touchKeys]){
   it('validates '+k+' '+locale,()=>{
     const rows=build(k,locale,pools,140);
+    expect(build(k,locale,pools,110)).toEqual(rows.slice(0,550));
     for(let level=1;level<=5;level++){
       const group=rows.filter(r=>r.l===level);
       expect(new Set(group.map(r=>r.p??JSON.stringify(r.b))).size).toBe(140);

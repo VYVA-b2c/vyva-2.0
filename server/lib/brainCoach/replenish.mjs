@@ -198,16 +198,19 @@ export const neutral=['remember_later','listen_closely','number_trails','dual_ta
 export function build(k,locale,assets,amount=110,start=0,levels=[1,2,3,4,5]){
  if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!Number.isInteger(start)||start<0||start>900000||!Number.isInteger(amount)||amount<1||amount>140) throw Error('Invalid release');
  const seen=new Set(),rows=[];
- for(const l of levels){
-   let count=0;
-   for(let i=start;count<amount&&i<start+9000;i++){
+ // Interleave levels so expanding the bank never shifts earlier selections.
+ const next=new Map(levels.map(l=>[l,start]));
+ for(let round=0;round<amount;round++)for(const l of levels){
+   let i=next.get(l);
+   for(;i<start+9000;i++){
      const x=generate(k,l,locale,i,assets);
      if(!x||seen.has(x.identity))continue;
      seen.add(x.identity);
      rows.push({l,i,p:x.prompt,b:x.key??x.payload});
-     count++;
+     next.set(l,i+1);
+     break;
    }
-   if(count!==amount)throw Error('Insufficient material '+k+' '+l);
+   if(i===start+9000)throw Error('Insufficient material '+k+' '+l);
  }
  return rows;
 }
