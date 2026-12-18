@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { sharedCoach } from "./sharedCoach.js";
+import { exposurePayload, sharedCoach } from "./sharedCoach.js";
 
 vi.mock("../db.js",()=>({pool:{
   query:async(_:string,args:string[])=>({rows:[args[1]==="curious_minds"
@@ -88,4 +88,19 @@ it("lists only public content and pins exact versions in both modes",async()=>{
     expect((await request({...pin,slots:[{...slot,id,version:"obsolete"}]})).status).toBe(422);
     expect((await request(body,false)).status).toBe(403);
   }
+});
+
+it("identifies replayed memory exercises independently of metadata and tempo", () => {
+  const tiles = { sequence: ["cup","spoon"], tempo_ms: 860 };
+  const cards = [{ emoji: "🍎", label: "apple" }, { emoji: "🍐", label: "pear" }];
+  expect(exposurePayload("memory_match", { pair_items: cards })).toEqual(
+    exposurePayload("memory_match", { pair_items: [...cards].reverse(), source_variant_id: "new" }));
+  expect(exposurePayload("sequence_memory", tiles)).toEqual(
+    exposurePayload("sequence_memory", { ...tiles, tempo_ms: 780 }));
+  expect(exposurePayload("sequence_memory", tiles)).not.toEqual(
+    exposurePayload("sequence_memory", { ...tiles, reverse: true }));
+  expect(exposurePayload("word_recall", { words: ["a","b"] })).toEqual(
+    exposurePayload("word_recall", { words: ["b","a"], source_legacy_level: 5 }));
+  expect(exposurePayload("word_recall", { words: ["a","b"], challenge_kind: "order" })).not.toEqual(
+    exposurePayload("word_recall", { words: ["b","a"], challenge_kind: "order" }));
 });
