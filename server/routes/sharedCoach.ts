@@ -6,6 +6,27 @@ import { scoreStep, hasScorer } from "../lib/brainCoach/core/scoring/index.js";
 import { ACTIVE_VOICE_QUESTION_SQL, market, publicStep, VoiceSessions } from "../lib/brainCoach/voiceSessions.js";
 import { redactPayload } from "../lib/brainCoach/publicPayload.js";
 
+// The catalogue is used for per-member exposure fingerprints only. Pinning
+// and scoring still use the complete original row. A new source ID, label
+// for the difficulty band or a change of pace cannot refresh a puzzle.
+export function exposurePayload(activity: string, payload: Record<string, unknown>) {
+  if (activity === "memory_match" && Array.isArray(payload.pair_items)) {
+    const cards = payload.pair_items.map(card =>
+      JSON.stringify([card.visual ?? card.emoji, payload.show_labels === false ? null : card.label])
+    ).sort();
+    return { cards };
+  }
+  if (activity === "word_recall" && Array.isArray(payload.words)) {
+    const words = [...payload.words];
+    if (payload.challenge_kind !== "order" && payload.challenge_kind !== "first") words.sort();
+    return { words, challenge_kind: payload.challenge_kind };
+  }
+  if (activity === "sequence_memory" && Array.isArray(payload.sequence)) {
+    return { sequence: payload.sequence, reverse: payload.reverse === true };
+  }
+  return redactPayload(activity, payload);
+}
+
 // Stateless content and scoring only. No consumer profiles, sessions or enrolment writes.
 const touch = new Set("number_trails face_name_match memory_match word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
 const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles curious_minds".split(" "));
@@ -75,7 +96,7 @@ export async function sharedCoach(req: Request, res: Response) {
       if (action==="catalog") {
         if (items.length>1000) throw Error();
         output.push({...entry,candidates:items.map(item=>({
-          id:item.id,version:item.contentVersion,payload:redactPayload(activity,item.payload)
+          id:item.id,version:item.contentVersion,payload:exposurePayload(activity,item.payload)
         }))});
         continue;
       }

@@ -3,7 +3,7 @@ import {
   Bell,
   Check,
   Circle,
-  Clock,
+  Star,
   Flag,
   Heart,
   KeyRound,
@@ -190,6 +190,7 @@ const CUE_ICON_COMPONENTS = {
   leaf: Leaf,
   heart: Heart,
   sparkle: Sparkles,
+  star: Star,
   flag: Flag,
   music: Music,
 };
@@ -311,16 +312,14 @@ function localShuffle(random, items) {
 
 function getLocalRoundSettings(tier) {
   const difficultyTier = clamp(Number(tier ?? DEFAULT_ENTRY_TIER), 1, MAX_TIER);
-  const roundType = difficultyTier <= 4 ? "event_based" : difficultyTier <= 8 ? "time_based" : "dual";
 
   return {
     tier: difficultyTier,
-    roundType,
+    roundType: "event_based",
     duration: Math.min(90, 24 + (difficultyTier * 4)),
     items: Math.min(54, 8 + (difficultyTier * 3)),
     interval: Math.max(1250, 1725 - (difficultyTier * 25)),
     responseWindow: difficultyTier <= 4 ? 3 : difficultyTier <= 14 ? 2 : 1,
-    tolerance: difficultyTier <= 8 ? 8 : difficultyTier <= 14 ? 6 : 4,
   };
 }
 
@@ -331,12 +330,7 @@ function localMiddleIndexRange(itemCount) {
   };
 }
 
-function localMiddleDelayRange(durationSeconds) {
-  return {
-    min: Math.max(10, Math.ceil(durationSeconds * 0.45)),
-    max: Math.max(12, Math.floor(durationSeconds * 0.7)),
-  };
-}
+
 
 function localItemForRule(rule, shouldMatch, random) {
   const [kind, targetValue] = String(rule).split("_");
@@ -404,26 +398,21 @@ export function buildLocalRememberLaterRounds(tier, variantCount = LOCAL_VARIANT
     const ongoingRule = LOCAL_ONGOING_RULES[(settings.tier + variant - 2) % LOCAL_ONGOING_RULES.length];
     const cueIcon = LOCAL_CUE_ICONS[(variant - 1) % LOCAL_CUE_ICONS.length];
     const intentions = [];
-    let cuePositionIndex = null;
+    const { min, max } = localMiddleIndexRange(settings.items);
+    const cuePositionIndex = localIntegerBetween(random, min, max);
+    intentions.push({
+      type: "event",
+      cue_icon: cueIcon,
+      cue_position_index: cuePositionIndex,
+      response_window_items: settings.responseWindow,
+    });
 
-    if (settings.roundType === "event_based" || settings.roundType === "dual") {
-      const { min, max } = localMiddleIndexRange(settings.items);
-      cuePositionIndex = localIntegerBetween(random, min, max);
-      intentions.push({
-        type: "event",
-        cue_icon: cueIcon,
-        cue_position_index: cuePositionIndex,
-        response_window_items: settings.responseWindow,
-      });
-    }
-
-    if (settings.roundType === "time_based" || settings.roundType === "dual") {
-      const { min, max } = localMiddleDelayRange(settings.duration);
-      intentions.push({
-        type: "time",
-        target_delay_seconds: localIntegerBetween(random, min, max),
-        tolerance_seconds: settings.tolerance,
-      });
+    const stream = buildLocalFillerStream(settings, ongoingRule, cuePositionIndex, random);
+    if (settings.tier > 8) {
+      const pos = cuePositionIndex < stream.length / 2 ? Math.floor(stream.length * 0.8) : Math.floor(stream.length / 5);
+      stream[pos] = { type: "icon", value: "cue", icon: "cue", matches_rule: false, cue: true };
+      intentions.push({ type: "event", cue_icon: LOCAL_CUE_ICONS[variant % LOCAL_CUE_ICONS.length],
+        cue_position_index: pos, response_window_items: settings.responseWindow });
     }
 
     rounds.push(normalizeRememberLaterRound({
@@ -432,7 +421,7 @@ export function buildLocalRememberLaterRounds(tier, variantCount = LOCAL_VARIANT
       difficulty_tier: settings.tier,
       round_duration_seconds: settings.duration,
       ongoing_task_rule: ongoingRule,
-      filler_stream: buildLocalFillerStream(settings, ongoingRule, cuePositionIndex, random),
+      filler_stream: stream,
       filler_item_count: settings.items,
       filler_item_interval_ms: settings.interval,
       intentions,
@@ -452,14 +441,7 @@ export function isRememberLaterCountedRound(result) {
   );
 }
 
-function getLatestTimedIntentionSeconds(intentions) {
-  return intentions.reduce((latestSeconds, intention) => {
-    if (intention?.type !== "time") return latestSeconds;
-    const targetSeconds = Number(intention.target_delay_seconds ?? 0);
-    const toleranceSeconds = Number(intention.tolerance_seconds ?? 0);
-    return Math.max(latestSeconds, targetSeconds + toleranceSeconds);
-  }, 0);
-}
+
 
 function tuneFillerStreamForTier(fillerStream, intentions, tier, intervalMs) {
   const tuning = getRememberLaterRoundTuning(tier);
@@ -474,7 +456,6 @@ function tuneFillerStreamForTier(fillerStream, intentions, tier, intervalMs) {
     Math.max(
       tuning.maxItems,
       lastRequiredCueIndex + 1,
-      Math.ceil((getLatestTimedIntentionSeconds(intentions) * 1000) / intervalMs) + 1,
     ),
   );
 
@@ -499,8 +480,22 @@ export function getDefaultRememberLaterUserState(userId) {
 }
 
 export function normalizeRememberLaterRound(row) {
-  const fillerStream = asArray(row?.filler_stream);
-  const intentions = asArray(row?.intentions);
+  // Legacy practice rows may still contain elapsed-time reminders.
+  const fillerStream = [...asArray(row?.filler_stream)];
+  const source = asArray(row?.intentions);
+  const first = source.find((item) => item.type === "event");
+  const intentions = source.map((item) => {
+    if (item.type !== "time") return item;
+    const n = fillerStream.length;
+    const seed = Number(item.target_delay_seconds ?? 0);
+    const pos = first
+      ? Math.floor(first.cue_position_index < Math.floor(n / 2) ? n * 0.8 : n / 5)
+      : Math.floor(n / 3) + seed % Math.max(1, Math.floor(n / 3));
+    const icon = LOCAL_CUE_ICONS[seed % LOCAL_CUE_ICONS.length];
+    fillerStream[pos] = { type: "icon", value: "cue", icon: "cue", matches_rule: false, cue: true };
+    return { type: "event", cue_position_index: pos, response_window_items: 2,
+      cue_icon: first?.cue_icon === icon ? LOCAL_CUE_ICONS[(seed + 1) % LOCAL_CUE_ICONS.length] : icon };
+  });
   const difficultyTier = clamp(Number(row?.difficulty_tier ?? 1), 1, MAX_TIER);
   const tuning = getRememberLaterRoundTuning(difficultyTier);
   const intervalMs = Math.max(Number(row?.filler_item_interval_ms ?? 1600), tuning.minIntervalMs);
@@ -511,16 +506,14 @@ export function normalizeRememberLaterRound(row) {
     ? fillerStream
     : tuneFillerStreamForTier(fillerStream, intentions, difficultyTier, intervalMs);
   const streamDurationSeconds = Math.ceil((tunedFillerStream.length * intervalMs) / 1000);
-  const timedIntentionSeconds = getLatestTimedIntentionSeconds(intentions);
   const durationSeconds = Math.max(
     1,
     streamDurationSeconds + tuning.tailSeconds,
-    timedIntentionSeconds > 0 ? Math.ceil(timedIntentionSeconds + tuning.tailSeconds) : 0,
   );
 
   return {
     ...row,
-    round_type: row?.round_type ?? "event_based",
+    round_type: "event_based",
     difficulty_tier: difficultyTier,
     round_duration_seconds: durationSeconds,
     ongoing_task_rule: row?.ongoing_task_rule ?? "shape_circle",
@@ -1627,18 +1620,7 @@ export default function RememberLater({
         }
       }
 
-      if (intention.type === "time") {
-        const target = Number(intention.target_delay_seconds);
-        const tolerance = Number(intention.tolerance_seconds);
-        if (elapsedSeconds >= target - tolerance && elapsedSeconds <= target + tolerance) {
-          anyHit = true;
-          return {
-            ...state,
-            hit: true,
-            timing_error_seconds: Number((elapsedSeconds - target).toFixed(2)),
-          };
-        }
-      }
+
 
       return state;
     });
@@ -1679,7 +1661,7 @@ export default function RememberLater({
       ? t("games.rememberLater.matchColorButtonLabel", "Tap when the color is {color}", { color: ongoingRuleLabel })
       : t("games.rememberLater.matchButtonLabel", "Tap when you see {rule}", { rule: ongoingRuleLabel })
     : t("games.rememberLater.tapButtonShort", "Tap when it matches");
-  const firstIntention = normalizedRound?.intentions[0] ?? null;
+
   const servedIntentions = normalizedRound?.intentions ?? [];
   const firstCueLabel = cueLabel(firstCueIcon, t);
   const firstCuePromptLabel = sentenceCase(firstCueLabel);
@@ -1695,9 +1677,7 @@ export default function RememberLater({
     : t("games.rememberLater.targetCueFallback", "See the target");
   const starActionLabel = servedIntentions.length > 1
     ? t("games.rememberLater.starActionMultiple", "Reminder due? Touch this button")
-    : firstIntention?.type === "event"
-      ? t("games.rememberLater.starActionEvent", "{cue}? Touch this button", { cue: firstCuePromptLabel })
-      : t("games.rememberLater.starActionTime", "Later? Touch this button");
+    : t("games.rememberLater.starActionEvent", "{cue}? Touch this button", { cue: firstCuePromptLabel });
   const progressWinsNeeded = Math.max(0, 3 - progressWins);
   const resultCountsForLevel = isRememberLaterCountedRound(sessionResult);
   const promotedThisRound = Boolean(sessionResult && resultCountsForLevel && nextTier > sessionResult.difficulty_tier);
@@ -1820,15 +1800,11 @@ export default function RememberLater({
                 <div className="space-y-3" data-testid="remember-later-served-intentions">
                   {servedIntentions.map((intention, index) => {
                     const eventCue = cueLabel(intention.cue_icon ?? "bell", t);
-                    const instruction = intention.type === "event"
-                      ? t("games.rememberLater.reminderCueLabel", "See the {cue}", { cue: eventCue })
-                      : t("games.rememberLater.reminderExactTimeLabel", "At about {seconds} seconds", {
-                        seconds: Number(intention.target_delay_seconds),
-                      });
+                    const instruction = t("games.rememberLater.reminderCueLabel", "See the {cue}", { cue: eventCue });
                     return (
                       <div className="flex min-h-[96px] items-center gap-4" key={`${intention.type}-${index}`} data-testid={`remember-later-intention-${index}`}>
                         <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[20px] bg-white" style={{ color: "#B45309" }}>
-                          {intention.type === "event" ? <CueIcon icon={intention.cue_icon} size={42} /> : <Clock size={42} />}
+                          <CueIcon icon={intention.cue_icon} size={42} />
                         </div>
                         <div>
                           <p className="text-[18px] font-extrabold leading-tight" style={{ color: BRAND.muted }}>{instruction}</p>
@@ -1915,7 +1891,7 @@ export default function RememberLater({
               ) : null}
 
               <div className="flex min-h-[280px] flex-col items-center justify-center rounded-[26px] border bg-[#FFFEFC] sm:min-h-[320px]" style={{ borderColor: BRAND.border }}>
-                <Stimulus item={currentItem} cueIcon={firstCueIcon} />
+                <Stimulus item={currentItem} cueIcon={servedIntentions.find((cue) => cue.cue_position_index === currentIndex)?.cue_icon ?? firstCueIcon} />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1956,11 +1932,7 @@ export default function RememberLater({
                 >
                   <span className="flex items-center gap-4">
                     <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(180,83,9,0.12)]" style={{ color: BRAND.gold }}>
-                      {servedIntentions.length > 1
-                        ? <Sparkles size={32} />
-                        : firstIntention?.type === "event"
-                          ? <CueIcon icon={firstIntention.cue_icon} size={32} />
-                          : <Clock size={32} />}
+                      {servedIntentions.map((cue) => <CueIcon key={cue.cue_position_index} icon={cue.cue_icon} size={servedIntentions.length > 1 ? 24 : 32} />)}
                     </span>
                     <span className="min-w-0">
                       <span className="block text-[22px] font-black leading-tight sm:text-[23px]" style={{ color: "#92400E" }}>{starActionLabel}</span>

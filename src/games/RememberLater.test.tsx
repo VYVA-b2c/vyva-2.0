@@ -846,3 +846,48 @@ describe("RememberLater component", () => {
     expect(screen.getByRole("button", { name: "Next round" })).toBeInTheDocument();
   }, 10_000);
 });
+
+describe("visual reminders", () => {
+  it.each([1, 2, 3, 4, 5])("uses reachable symbols at level %i", (level) => {
+    const rounds = buildLocalRememberLaterRounds(level);
+    const legacy = normalizeRememberLaterRound({
+      difficulty_tier: level, engine_served: true, round_type: "time_based",
+      intentions: [{ type: "time", target_delay_seconds: 30 }],
+      filler_stream: Array.from({ length: 32 }, () => ({ type: "number", value: 2 })),
+    });
+    expect(legacy.round_type).toBe("event_based");
+    rounds.push(legacy);
+    for (const round of rounds) {
+      expect(round.intentions.length).toBeGreaterThan(0);
+      for (const cue of round.intentions) {
+        expect(cue.type).toBe("event");
+        expect(round.filler_stream[cue.cue_position_index].cue).toBe(true);
+      }
+    }
+  });
+
+  it("replaces a clock with a distinct visible symbol and scores by position", async () => {
+    const { scoreRememberLater } = await import("../../server/lib/brainCoach/core/scoring/rememberLater");
+    const stream = Array.from({ length: 50 }, (_, index) => ({
+      type: "number", value: index === 0 ? 1 : 2, matches_rule: index === 0, cue: index === 12,
+    }));
+    const round = normalizeRememberLaterRound({
+      engine_served: true, filler_stream: stream, ongoing_task_rule: "number_odd",
+      intentions: [
+        { type: "event", cue_icon: "moon", cue_position_index: 12, response_window_items: 2 },
+        { type: "time", target_delay_seconds: 41 },
+      ],
+    });
+    expect(round.intentions.map((cue) => cue.cue_icon)).toEqual(["moon", "key"]);
+    expect(round.filler_stream[40].cue).toBe(true);
+    const input = { payload: round, params: {}, assets: [], language: "en" };
+    const play = (position: number) => scoreRememberLater(input, {
+      ongoing_taps: [0], intention_fires: [
+        { intention_index: 0, at_filler_index: 12 },
+        { intention_index: 1, at_filler_index: position, at_seconds: 41 },
+      ],
+    });
+    expect(play(40).accuracyPct).toBe(100);
+    expect(play(39).accuracyPct).toBe(50);
+  });
+});
