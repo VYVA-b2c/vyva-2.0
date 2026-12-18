@@ -215,54 +215,7 @@ export function sqlFor(k,locale,rows,dry=true){
  if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!rows.length)throw Error('Invalid cohort');
  const lang=neutral.includes(k)?'null':"'"+locale.slice(0,2)+"'";
  const data=JSON.stringify(rows).replaceAll("'","''");
- if(data.includes('$bank"select *,md5('bank19/"+k+"/"+(neutral.includes(k)?'shared':locale)+"/'||l||'/'||i)::uuid uid from jsonb_to_recordset('"+data+"'::jsonb) r(l int,i int,p text,b jsonb)";
- const flag='automatic_bank19_validated';
- const insert="insert into public.bc_content_items(id,activity_key,level,language,payload,is_active,content_version,reviewed_at,reviewed_by) ";
- const voice=voiceKeys.includes(k);
- const load=voice?`
- with src as (${source}), model as (
-  select distinct on (engine_level) engine_level,version,seed_code,scorer_key,scorer_version,max_points
-  from bc_editorial.voice_practice_items i join public.bc_content_items c
-  on c.payload->>'editorial_item_id'=i.id::text and c.is_active and i.version=c.content_version
-  where i.locale='${locale}' and i.activity_key='${k}' and c.level=i.engine_level
-  order by engine_level,version desc,i.id
- )
- insert into bc_editorial.voice_practice_items(id,version,seed_code,locale,activity_key,delivery_mode,engine_level,prompt,scorer_key,scorer_version,max_points,answer_key,review_status,variant)
- select uid,version,seed_code,'${locale}','${k}','voice',l,p,scorer_key,scorer_version,max_points,b,'editorial_prototype',l*1000000+i
- from src join model on engine_level=l
- where not exists(select from bc_editorial.voice_practice_items old where old.locale='${locale}' and old.activity_key='${k}' and lower(old.prompt)=lower(p))
- on conflict do nothing;
- with src as (${source})
- ${insert}
- select md5('public/'||uid)::uuid,'${k}',l,${lang},jsonb_build_object('editorial_item_id',uid),true,version,now(),'${flag}'
- from src join bc_editorial.voice_practice_items m on m.id=src.uid and m.prompt=src.p and m.answer_key=src.b and m.engine_level=src.l
- on conflict(id) do nothing;
- `:`
- with src as (${source})
- ${insert}
- select uid,'${k}',l,${lang},b,true,'bank19-v1',now(),'${flag}' from src
- where not exists(select from public.bc_content_items old where old.activity_key='${k}' and old.payload=src.b and (old.language is null or old.language='${locale.slice(0,2)}'))
- on conflict(id) do nothing;
- `;
- const scores=voice&&k!=='curious_minds'?`
- select count(*) into bad from bc_editorial.voice_practice_items i join public.bc_content_items c on c.payload->>'editorial_item_id'=i.id::text
- where c.reviewed_by='${flag}' and c.is_active and i.activity_key='${k}' and i.locale='${locale}' and (
- bc_editorial.voice_rehearsal_score(i.id,case i.scorer_key
- when 'role_responses' then (select jsonb_object_agg(d->>'id',d#>>'{variants,0}')::text from jsonb_array_elements(i.answer_key->'details') d)
- when 'ordered_tokens' then (select string_agg(x,'' order by n) from jsonb_array_elements_text(i.answer_key->'sequence') with ordinality u(x,n))
- else coalesce(i.answer_key->>'primary',i.answer_key->>'number',i.answer_key->>'count') end)
- is distinct from i.max_points);
- if bad>0 then raise exception 'Scorer failed for % items',bad; end if;
- `:'';
- return `begin;
- do $bank$ declare bad int; begin
- ${load}
- ${scores}
- end $bank$;
- select level,count(*) n from public.bc_content_items where activity_key='${k}' and is_active and reviewed_by='${flag}' and language is not distinct from ${lang} group by level order by level;
- ${dry?'rollback':'commit'};`;
-}
-)||data.includes('\\u0000'))throw Error('Invalid data');
+ if(data.includes('$bank$')||data.includes('\\u0000'))throw Error('Invalid data');
  const source="select *,md5('bank19/"+k+"/"+(neutral.includes(k)?'shared':locale)+"/'||l||'/'||i)::uuid uid from jsonb_to_recordset('"+data+"'::jsonb) r(l int,i int,p text,b jsonb)";
  const flag='automatic_bank19_validated';
  const insert="insert into public.bc_content_items(id,activity_key,level,language,payload,is_active,content_version,reviewed_at,reviewed_by) ";
