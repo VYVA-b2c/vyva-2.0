@@ -87,7 +87,7 @@ export function parseVoiceAnswer(body: unknown, question: Row): { answer: Answer
 // Editorial questions are never read independently of the release gate.
 // No answer key, expected answer, or scorer parameters are serialized.
 export const ACTIVE_VOICE_QUESTION_SQL =
-  "select c.id, c.activity_key, c.content_version, c.level, a.area, i.id as editorial_id, i.prompt, i.scorer_key, i.max_points, " +
+  "select c.id, c.activity_key, c.content_version, c.level, a.area, i.id as editorial_id, i.locale, i.prompt, i.scorer_key, i.max_points, " +
   "case when i.scorer_key='role_responses' then (select jsonb_agg(jsonb_build_object('id',d->>'id','question',d->>'question') order by ord) from jsonb_array_elements(i.answer_key->'details') with ordinality as x(d,ord)) else '[]'::jsonb end as questions " +
   "from public.bc_content_items c join public.bc_activities a on a.key=c.activity_key " +
   "join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id' and i.activity_key=c.activity_key and i.version=c.content_version and i.engine_level=c.level " +
@@ -195,9 +195,33 @@ export class VoiceSessions {
       }
       // The legacy SQL scorer's parameter is named transcript. Its input here
       // is exclusively a short raw answer, or a full role-id map with other roles null.
-      const answer = "answers" in raw ? JSON.stringify(Object.fromEntries(entries.map((e)=>[e[0],e[0]===key?value:null] as [string, unknown]))) : String(value);
+      const score = async (candidate: Answer) => {
+        const answer = "answers" in raw
+          ? JSON.stringify(Object.fromEntries(entries.map(e => [e[0], e[0] === key ? candidate : null] as [string, Answer])))
+          : String(candidate);
+        return (await c.query("select bc_editorial.voice_rehearsal_score($1::uuid,$2::text) as points",[q.editorial_id,answer])).rows[0]?.points;
+      };
       let result: unknown;
-      try { result = (await c.query("select bc_editorial.voice_rehearsal_score($1::uuid,$2::text) as points",[q.editorial_id,answer])).rows[0]?.points; }
+      try {
+        result = await score(value);
+        // Keep the full answer authoritative. For unmatched English story details
+        // remove only a neutral lead-in; the entire remainder must still match.
+        if (result === null && q.scorer_key === "role_responses" && q.activity_key === "immediate_story_recall" &&
+            q.locale === "en-GB" && typeof value === "string" && "answers" in raw) {
+          const removeOpening = (text: string, openings: string[]) => {
+            const lower = text.toLowerCase();
+            const opening = openings.find(prefix => lower.startsWith(prefix));
+            return opening ? text.slice(opening.length).trim() : "";
+          };
+          const rest = removeOpening(value.trim(), ["it was ", "it is ", "it's ", "it’s ", "the answer is ",
+            "the answer was ", "i think it was ", "i think it is "]);
+          if (rest) {
+            result = await score(rest);
+            const noun = removeOpening(rest, ["a ", "an ", "the "]);
+            if (result === null && noun) result = await score(noun);
+          }
+        }
+      }
       catch { throw new VoiceSessionError(503,"Voice scorer is unavailable"); }
       // These released activities have complete accepted-answer sets and no
       // review path: raw answers are deliberately never persisted. An
