@@ -108,3 +108,25 @@ describe("voice API",()=>{
     expect(f.calls.find(c=>c.sql.startsWith("insert into public.bc_step_details"))?.params?.[2]).toBe(JSON.stringify([detail]));
   });
 });
+
+it("accepts English story lead-ins only when the complete answer still matches the reviewed variant",async()=>{
+  const question={...q,activity_key:"immediate_story_recall",locale:"en-GB",scorer_key:"role_responses",questions:[{id:"what"},{id:"where"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const inputs:string[]=[];
+  const client={query:async (_sql:string,args:string[])=>{
+    const v=JSON.parse(args[1]!);
+    expect(v.where).toBeNull();
+    inputs.push(v.what);
+    return {rows:[{points:v.what==="violin"?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (what:string,locale="en-GB")=>(await voice.score(client,{...question,locale},
+    {raw_response:{answers:{what,where:null}}}))[0]?.points;
+  expect(await check("violin")).toBe(1);
+  expect(inputs).toEqual(["violin"]);
+  for(const answer of ["It was violin","It was a violin","The answer is the violin","It’s violin"])
+    expect(await check(answer)).toBe(1);
+  for(const answer of ["It was not a violin","violin or flute","It was a violin or flute","It was a flute","I forgot"])
+    expect(await check(answer)).toBe(0);
+  expect(await check("It was violin","fr-FR")).toBe(0);
+});
