@@ -208,10 +208,16 @@ export class VoiceSessions {
         // remove only a neutral lead-in; the entire remainder must still match.
         if (result === null && q.scorer_key === "role_responses" && q.activity_key === "immediate_story_recall" &&
             q.locale === "en-GB" && typeof value === "string" && "answers" in raw) {
-          const rest = /^(?:it was|it is|it['’]s|the answer is|the answer was|i think it was|i think it is)\s+(.+)$/iu.exec(value.trim())?.[1];
+          const removeOpening = (text: string, openings: string[]) => {
+            const lower = text.toLowerCase();
+            const opening = openings.find(prefix => lower.startsWith(prefix));
+            return opening ? text.slice(opening.length).trim() : "";
+          };
+          const rest = removeOpening(value.trim(), ["it was ", "it is ", "it's ", "it’s ", "the answer is ",
+            "the answer was ", "i think it was ", "i think it is "]);
           if (rest) {
             result = await score(rest);
-            const noun = /^(?:a|an|the)\s+(.+)$/iu.exec(rest)?.[1];
+            const noun = removeOpening(rest, ["a ", "an ", "the "]);
             if (result === null && noun) result = await score(noun);
           }
         }
