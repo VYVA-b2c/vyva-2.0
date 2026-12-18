@@ -449,7 +449,7 @@ const FIXTURES: Record<string, Fixture> = {
       activity_key: "remember_later",
       area: "memory",
       level: 4,
-      params: { round_type: "dual", filler_item_interval_ms: 1550 },
+      params: { round_type: "event_based", filler_item_interval_ms: 1550 },
       completed: false,
       content: {
         id: "fixture-remember-later",
@@ -458,13 +458,13 @@ const FIXTURES: Record<string, Fixture> = {
         payload: {
           ongoing_task_rule: "shape_triangle",
           filler_stream: [
-            { type: "shape", value: "square" },
-            { type: "icon", value: "served-key", icon: "key" },
+            { type: "icon", value: "cue", icon: "cue", cue: true },
+            { type: "icon", value: "cue", icon: "cue", cue: true },
             { type: "shape", value: "triangle" },
           ],
           intentions: [
-            { type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 1 },
-            { type: "time", target_delay_seconds: 3, tolerance_seconds: 1 },
+            { type: "event", cue_icon: "key", cue_position_index: 0, response_window_items: 0 },
+            { type: "event", cue_icon: "bell", cue_position_index: 1, response_window_items: 1 },
           ],
         },
       },
@@ -473,9 +473,9 @@ const FIXTURES: Record<string, Fixture> = {
     phases: [
       {
         name: "complete served instructions",
-        shows: ["See the key", "At about 3 seconds"],
+        shows: ["See the key", "See the bell"],
         exactly: { prefix: "remember-later-intention-", ids: ["0", "1"] },
-        absent: ["Later in the round"],
+        absent: ["Later in the round", "At about 3 seconds"],
       },
       {
         name: "playing",
