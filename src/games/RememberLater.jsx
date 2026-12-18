@@ -312,11 +312,10 @@ function localShuffle(random, items) {
 
 function getLocalRoundSettings(tier) {
   const difficultyTier = clamp(Number(tier ?? DEFAULT_ENTRY_TIER), 1, MAX_TIER);
-  const roundType = "event_based";
 
   return {
     tier: difficultyTier,
-    roundType,
+    roundType: "event_based",
     duration: Math.min(90, 24 + (difficultyTier * 4)),
     items: Math.min(54, 8 + (difficultyTier * 3)),
     interval: Math.max(1250, 1725 - (difficultyTier * 25)),
@@ -399,18 +398,14 @@ export function buildLocalRememberLaterRounds(tier, variantCount = LOCAL_VARIANT
     const ongoingRule = LOCAL_ONGOING_RULES[(settings.tier + variant - 2) % LOCAL_ONGOING_RULES.length];
     const cueIcon = LOCAL_CUE_ICONS[(variant - 1) % LOCAL_CUE_ICONS.length];
     const intentions = [];
-    let cuePositionIndex = null;
-
-    if (settings.roundType === "event_based" || settings.roundType === "dual") {
-      const { min, max } = localMiddleIndexRange(settings.items);
-      cuePositionIndex = localIntegerBetween(random, min, max);
-      intentions.push({
-        type: "event",
-        cue_icon: cueIcon,
-        cue_position_index: cuePositionIndex,
-        response_window_items: settings.responseWindow,
-      });
-    }
+    const { min, max } = localMiddleIndexRange(settings.items);
+    const cuePositionIndex = localIntegerBetween(random, min, max);
+    intentions.push({
+      type: "event",
+      cue_icon: cueIcon,
+      cue_position_index: cuePositionIndex,
+      response_window_items: settings.responseWindow,
+    });
 
     const stream = buildLocalFillerStream(settings, ongoingRule, cuePositionIndex, random);
     if (settings.tier > 8) {

@@ -850,6 +850,13 @@ describe("RememberLater component", () => {
 describe("visual reminders", () => {
   it.each([1, 2, 3, 4, 5])("uses reachable symbols at level %i", (level) => {
     const rounds = buildLocalRememberLaterRounds(level);
+    const legacy = normalizeRememberLaterRound({
+      difficulty_tier: level, engine_served: true, round_type: "time_based",
+      intentions: [{ type: "time", target_delay_seconds: 30 }],
+      filler_stream: Array.from({ length: 32 }, () => ({ type: "number", value: 2 })),
+    });
+    expect(legacy.round_type).toBe("event_based");
+    rounds.push(legacy);
     for (const round of rounds) {
       expect(round.intentions.length).toBeGreaterThan(0);
       for (const cue of round.intentions) {

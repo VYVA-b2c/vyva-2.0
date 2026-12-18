@@ -30,6 +30,7 @@ and level between 1 and 5 and nullif(trim(payload->>'prompt'),'') is not null
 and case activity_key
  when 'memory_match' then jsonb_array_length(payload->'pair_items') >=2 and
  (select count(distinct nullif(trim(t->>'id'),''))=count(*) and bool_and(coalesce(nullif(t->>'emoji',''),t#>>'{visual,kind}') is not null)
+ and count(distinct (coalesce(t->'visual',t->'emoji'),case when payload->>'show_labels'='true' then t->>'label' end))=count(*)
  from jsonb_array_elements(payload->'pair_items') t)
  when 'sequence_memory' then jsonb_array_length(payload->'sequence')>=2 and
  (select count(distinct t->>'id')=count(*) from jsonb_array_elements(payload->'tiles') t) and
@@ -68,6 +69,10 @@ and case activity_key
  update public.bc_content_items c set payload=t.updated,content_version='visual-cue-v1'
  from transformed t where c.id=t.id;
 
+ update public.bc_activity_levels
+ set params=jsonb_set(params,'{round_type}','"event_based"'::jsonb)
+ where activity_key='remember_later' and params->>'round_type' in ('time_based','dual');
+
  update public.bc_content_items set is_active=true
  where not is_active and reviewed_at is not null and (activity_key in ('number_trails','dual_task_walk','listen_closely') and reviewed_by='ai_assisted_full_bank_review_2026-12-12'
 or activity_key='remember_later' and reviewed_by='ai_assisted_remember_later_review_2026-12-12'
@@ -80,6 +85,7 @@ and level between 1 and 5 and nullif(trim(payload->>'prompt'),'') is not null
 and case activity_key
  when 'memory_match' then jsonb_array_length(payload->'pair_items') >=2 and
  (select count(distinct nullif(trim(t->>'id'),''))=count(*) and bool_and(coalesce(nullif(t->>'emoji',''),t#>>'{visual,kind}') is not null)
+ and count(distinct (coalesce(t->'visual',t->'emoji'),case when payload->>'show_labels'='true' then t->>'label' end))=count(*)
  from jsonb_array_elements(payload->'pair_items') t)
  when 'sequence_memory' then jsonb_array_length(payload->'sequence')>=2 and
  (select count(distinct t->>'id')=count(*) from jsonb_array_elements(payload->'tiles') t) and
@@ -91,7 +97,8 @@ and case activity_key
  update public.bc_content_items c set is_active=true,reviewed_at=now(),reviewed_by='automated_structure_check_visual_v1'
  from validated v where c.id=v.id and not c.is_active and c.reviewed_by is null and c.reviewed_at is null;
 
- if (select count(*) from public.bc_content_items where is_active)<>11526
+ if (select count(*) from public.bc_activity_levels where activity_key='remember_later' and params->>'round_type'='event_based')<>5
+ or (select count(*) from public.bc_content_items where is_active)<>11526
  or exists(select from public.bc_content_items where activity_key='remember_later' and payload @> '{"intentions":[{"type":"time"}]}'::jsonb) then
    raise exception 'Release postcondition failed';
  end if;
