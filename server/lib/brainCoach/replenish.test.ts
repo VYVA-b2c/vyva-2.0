@@ -17,3 +17,9 @@ for(const locale of locales)for(const k of [...voiceKeys,...touchKeys]){
     expect(sqlFor(k,locale,rows.slice(0,1))).toMatch(/rollback;$/);
   },30000);
 }
+
+it('excludes compound answers that also match a rejected Portuguese word',()=>{
+  const rows=build('word_order','pt-PT',pools,140);
+  expect(rows.some(({b})=>b.primary==='chave-de-fendas'&&b.reject.includes('chave'))).toBe(false);
+  expect(sqlFor('word_order','pt-PT',rows.slice(0,1))).toContain('from targets i');
+});
