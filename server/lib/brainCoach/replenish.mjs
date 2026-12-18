@@ -195,6 +195,7 @@ export function generate(k,l,lang,index,assets={}) {
 export const voiceKeys='immediate_story_recall reverse_digits word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles curious_minds'.split(' ');
 export const touchKeys='face_name_match remember_later memory_match word_recall sequence_memory dual_task_walk listen_closely number_trails category_sort'.split(' ');
 export const neutral=['remember_later','listen_closely','number_trails','dual_task_walk','face_name_match','category_sort'];
+const tokens=value=>' '+value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
 export function build(k,locale,assets,amount=110,start=0,levels=[1,2,3,4,5]){
  if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!Number.isInteger(start)||start<0||start>900000||!Number.isInteger(amount)||amount<1||amount>140) throw Error('Invalid release');
  const seen=new Set(),rows=[];
@@ -205,6 +206,9 @@ export function build(k,locale,assets,amount=110,start=0,levels=[1,2,3,4,5]){
    for(;i<start+9000;i++){
      const x=generate(k,l,locale,i,assets);
      if(!x||seen.has(x.identity))continue;
+     // The phrase scorer tokenizes punctuation before checking distractors.
+     // Reject collisions such as Portuguese chave vs chave-de-fendas.
+     if(x.key?.reject?.some(v=>tokens(x.key.primary).includes(tokens(v))))continue;
      seen.add(x.identity);
      rows.push({l,i,p:x.prompt,b:x.key??x.payload});
      next.set(l,i+1);
@@ -249,8 +253,10 @@ export function sqlFor(k,locale,rows,dry=true){
  on conflict(id) do nothing;
  `;
  const scores=voice&&k!=='curious_minds'?`
- select count(*) into bad from bc_editorial.voice_practice_items i join public.bc_content_items c on c.payload->>'editorial_item_id'=i.id::text
- where c.reviewed_by='${flag}' and c.is_active and i.activity_key='${k}' and i.locale='${locale}' and (
+ with targets as materialized (
+ select i.id,i.scorer_key,i.answer_key,i.max_points from bc_editorial.voice_practice_items i join public.bc_content_items c on c.payload->>'editorial_item_id'=i.id::text
+ where c.reviewed_by='${flag}' and c.is_active and i.activity_key='${k}' and i.locale='${locale}' and c.activity_key=i.activity_key)
+ select count(*) into bad from targets i where (
  bc_editorial.voice_rehearsal_score(i.id,case i.scorer_key
  when 'role_responses' then (select jsonb_object_agg(d->>'id',d#>>'{variants,0}')::text from jsonb_array_elements(i.answer_key->'details') d)
  when 'ordered_tokens' then (select string_agg(x,'' order by n) from jsonb_array_elements_text(i.answer_key->'sequence') with ordinality u(x,n))
