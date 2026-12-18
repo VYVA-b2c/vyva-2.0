@@ -26,6 +26,8 @@ export async function sharedCoach(req: Request, res: Response) {
   if (!["check","prepare","score","catalog","pin"].includes(action) || !["touch","voice"].includes(mode) ||
       !["en","de","fr","es","pt"].includes(language) || !Array.isArray(slots) ||
       !slots.length || slots.length > 50 || JSON.stringify(req.body).length>65536) return res.sendStatus(400);
+  if (action==="catalog" && (slots.length>11 || new Set(slots.map(s=>s?.activity)).size!==slots.length))
+    return res.sendStatus(400);
   const approved = new Set((process.env.BRAIN_COACH_ENGINE_ACTIVITIES ?? "").split(",").map(k=>k.trim()));
   const storage = createBrainCoachEngine(pool).storage;
   const scoring = action === "score";
@@ -42,7 +44,8 @@ export async function sharedCoach(req: Request, res: Response) {
         // Only the signed server can request inventory. Do not return answer keys.
         if (action==="catalog") {
           const rows = (await pool.query(ACTIVE_VOICE_QUESTION_SQL +
-            "and c.activity_key=$2 and c.level=$3 order by c.id", [locale,activity,level])).rows;
+            "and c.activity_key=$2 and c.level=$3 order by c.id limit 1001", [locale,activity,level])).rows;
+          if (rows.length>1000) throw Error();
           output.push({...entry,candidates:rows.map(row=>({
             id:row.id,version:row.content_version,payload:{prompt:row.prompt}
           }))});
@@ -70,6 +73,7 @@ export async function sharedCoach(req: Request, res: Response) {
       if (!def?.isActive || !def.supportsScreen || !hasScorer(activity)) throw Error();
       const items = await storage.listContentItems(activity,level,language);
       if (action==="catalog") {
+        if (items.length>1000) throw Error();
         output.push({...entry,candidates:items.map(item=>({
           id:item.id,version:item.contentVersion,payload:redactPayload(activity,item.payload)
         }))});
