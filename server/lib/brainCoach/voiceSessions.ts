@@ -197,7 +197,7 @@ export class VoiceSessions {
       // is exclusively a short raw answer, or a full role-id map with other roles null.
       const score = async (candidate: Answer) => {
         const answer = "answers" in raw
-          ? JSON.stringify(Object.fromEntries(entries.map(([id]) => [id, id === key ? candidate : null])))
+          ? JSON.stringify(Object.fromEntries(entries.map(e => [e[0], e[0] === key ? candidate : null] as [string, Answer])))
           : String(candidate);
         return (await c.query("select bc_editorial.voice_rehearsal_score($1::uuid,$2::text) as points",[q.editorial_id,answer])).rows[0]?.points;
       };
