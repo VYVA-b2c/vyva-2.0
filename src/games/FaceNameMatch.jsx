@@ -138,7 +138,7 @@ function buildRecallQueue(personas, previousPersonaId = null) {
 
 function normalizeFaceLanguage(language) {
   if (language === "de") return "de";
-  if (language === "en") return "en";
+  if (["en", "pt", "fr"].includes(language)) return "en";
   return "es";
 }
 

@@ -1,0 +1,19 @@
+import {it,expect} from 'vitest';
+import {build,locales,voiceKeys,touchKeys,sqlFor} from './replenish.mjs';
+import {verifyTouch} from './verifyTouch.mjs';
+const ids=Array.from({length:60},(_,i)=>'id'+i);
+const assets=ids.map(id=>({id,labels:{name_en:id},attributes:{color:'red',shape:'circle',size:'small'}}));
+const pools={category_sort:ids,face_name_match:ids};
+for(const locale of locales)for(const k of [...voiceKeys,...touchKeys]){
+  it('validates '+k+' '+locale,()=>{
+    const rows=build(k,locale,pools,140);
+    expect(build(k,locale,pools,110)).toEqual(rows.slice(0,550));
+    for(let level=1;level<=5;level++){
+      const group=rows.filter(r=>r.l===level);
+      expect(new Set(group.map(r=>r.p??JSON.stringify(r.b))).size).toBe(140);
+    }
+    if(touchKeys.includes(k))verifyTouch(k,rows,assets,locale.slice(0,2));
+    else expect(rows.every(r=>r.p&&!r.p.includes('undefined')&&r.b)).toBe(true);
+    expect(sqlFor(k,locale,rows.slice(0,1))).toMatch(/rollback;$/);
+  },30000);
+}
