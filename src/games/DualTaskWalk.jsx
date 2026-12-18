@@ -211,13 +211,23 @@ function normalizeSequence(row) {
   };
 }
 
-function engineSequence(step) {
+export function engineSequence(step) {
   if (!step?.content?.payload) return null;
   const payload = step.content.payload;
+  // The shared API sends a count and symbols, never the scoring keys.
+  // Derive the visible serial-sevens progression and immediate tap feedback.
+  const count = payload.answer_count;
+  const symbols = asArray(payload.symbol_stream);
+  const shared = Number.isSafeInteger(count) && count > 0 && count <= 100
+    && Number.isFinite(payload.start_number) && symbols.length > 0;
   const duration = Number(step.params?.round_duration_ms);
   return normalizeSequence({
     id: step.content.id,
     ...payload,
+    ...(shared ? {
+      expected_answers: Array.from({ length: count }, (_, i) => payload.start_number - 7 * (i + 1)),
+      match_indices: symbols.flatMap((symbol, i) => i > 0 && symbol === symbols[i - 1] ? [i] : []),
+    } : {}),
     symbol_count: Array.isArray(payload.symbol_stream) ? payload.symbol_stream.length : 0,
     round_duration_ms: Number.isFinite(duration) ? duration : 30000,
     difficulty_tier: step.level,
