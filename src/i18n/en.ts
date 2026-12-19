@@ -1529,6 +1529,10 @@ const en = {
       saveWarning: "Your reflection is shown here, but saving may need to be retried.",
     },
     listenClosely: {
+      tutorialCountEach: "Count each sound",
+      howManyEach: "How many of each sound did you hear?",
+      howMany: "How many did you hear?",
+      currentLevel: "Current level",
       preparing: "Preparing the sounds...",
       practiceFallback: "We will use a short practice soundscape.",
       title: "Listen Closely",
@@ -1656,6 +1660,9 @@ const en = {
       tryThisTrail: "Try this trail again",
     },
     rememberLater: {
+      engineLoadFailed: "This round could not be loaded. Please try again.",
+      starActionMultiple: "When you see a reminder, tap here",
+      finish: "Finish",
       preparing: "Preparing the reminder...",
       practiceFallback: "We will use a short practice round.",
       title: "Remember Later",

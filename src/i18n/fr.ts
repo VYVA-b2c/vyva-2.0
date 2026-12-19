@@ -1291,6 +1291,10 @@ const fr = {
       saveWarning: "Votre souvenir apparaît ici, mais l'enregistrement devra peut-être être réessaye.",
     },
     listenClosely: {
+      tutorialCountEach: "Comptez chaque son",
+      howManyEach: "Combien de fois avez-vous entendu chaque son ?",
+      howMany: "Combien en avez-vous entendu ?",
+      currentLevel: "Niveau actuel",
       preparing: "Préparation des sons...",
       practiceFallback: "Nous utiliserons un court paysage sonore d'entraînement.",
       title: "Écoute attentive",
@@ -1418,6 +1422,8 @@ const fr = {
       tryThisTrail: "Reprendre ce parcours",
     },
     rememberLater: {
+      engineLoadFailed: "Impossible de charger cette partie. Veuillez réessayer.",
+      starActionMultiple: "Quand un rappel apparaît, touchez ici",
       preparing: "Préparation du rappel...",
       practiceFallback: "Nous utiliserons une courte ronde d'entraînement.",
       title: "S'en souvenir plus tard",
