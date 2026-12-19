@@ -43,7 +43,7 @@ export async function sharedCoach(req: Request, res: Response) {
         .update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(req.body)).digest())) {
     return res.sendStatus(403);
   }
-  const { action, mode, language, slots } = req.body;
+  const { action, mode, language, slots, reviewAnswer } = req.body;
   if (!["check","prepare","score","catalog","pin","demand"].includes(action) || !["touch","voice"].includes(mode) ||
       !["en","de","fr","es","pt"].includes(language) || !Array.isArray(slots) ||
       !slots.length || slots.length > 50 || JSON.stringify(req.body).length>65536) return res.sendStatus(400);
@@ -102,7 +102,17 @@ export async function sharedCoach(req: Request, res: Response) {
           try {
             const details = await new VoiceSessions(pool).score(client,q,{raw_response:raw});
             const confirmed = details.filter(d=>d.status==="confirmed");
-            output.push({...entry,id,version,correct:confirmed.reduce((n,d)=>n+d.points,0),possible:confirmed.length});
+            // Only a signed, explicit request for a scored riddle may receive
+            // its reviewed answer. Never expose it during preparation or pinning.
+            let solution: string | undefined;
+            if (reviewAnswer === true && activity === "spoken_riddles" && confirmed.length === 1) {
+              const answer = (await client.query(
+                "select answer_key->>'primary' as answer from bc_editorial.voice_practice_items where id=$1 and version=$2",
+                [q.editorial_id, version])).rows[0]?.answer;
+              if (typeof answer === "string" && answer.trim() && answer.length <= 160 && !/[\r\n]/.test(answer)) solution = answer.trim();
+            }
+            output.push({...entry,id,version,correct:confirmed.reduce((n,d)=>n+d.points,0),possible:confirmed.length,
+              ...(solution ? { reviewAnswer: solution } : {})});
           } finally { client.release(); }
         }
         continue;
