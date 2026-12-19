@@ -31,6 +31,23 @@ export function exposurePayload(activity: string, payload: Record<string, unknow
 const touch = new Set("number_trails face_name_match memory_match word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
 const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles curious_minds".split(" "));
 
+/** A reviewed answer for only the question that has just been scored. */
+export function reviewedAnswer(key: Record<string, unknown>, scorer: string, detailKey: string): string | undefined {
+  let answer: unknown;
+  if (scorer === "accepted_phrase") answer = key.primary;
+  else if (scorer === "numeric_match") answer = key.number;
+  else if (scorer === "spoken_count") answer = key.count;
+  else if (scorer === "ordered_tokens" && Array.isArray(key.sequence) && key.sequence.length &&
+      key.sequence.every(value => /^[0-9]$/.test(String(value)))) answer = key.sequence.join(", ");
+  else if (scorer === "role_responses" && Array.isArray(key.details)) {
+    const detail = key.details.find(value => value && typeof value === "object" && value.id === detailKey);
+    answer = Array.isArray(detail?.variants) ? detail.variants[0] : undefined;
+  }
+  if (typeof answer === "number" && Number.isSafeInteger(answer)) answer = String(answer);
+  return typeof answer === "string" && answer.trim() && answer.length <= 160 && !/[\r\n]/.test(answer)
+    ? answer.trim() : undefined;
+}
+
 export async function sharedCoach(req: Request, res: Response) {
   res.set("Cache-Control", "no-store");
   const key = process.env.BRAIN_COACH_ENGINE_SECRET;
@@ -102,14 +119,14 @@ export async function sharedCoach(req: Request, res: Response) {
           try {
             const details = await new VoiceSessions(pool).score(client,q,{raw_response:raw});
             const confirmed = details.filter(d=>d.status==="confirmed");
-            // Only a signed, explicit request for a scored riddle may receive
-            // its reviewed answer. Never expose it during preparation or pinning.
+            // Only a signed, explicit request for one scored voice answer may
+            // receive its solution. Never expose it during preparation or pinning.
             let solution: string | undefined;
-            if (reviewAnswer === true && activity === "spoken_riddles" && confirmed.length === 1) {
-              const answer = (await client.query(
-                "select answer_key->>'primary' as answer from bc_editorial.voice_practice_items where id=$1 and version=$2",
-                [q.editorial_id, version])).rows[0]?.answer;
-              if (typeof answer === "string" && answer.trim() && answer.length <= 160 && !/[\r\n]/.test(answer)) solution = answer.trim();
+            if (reviewAnswer === true && confirmed.length === 1 && (confirmed[0].points===0 || activity==="spoken_riddles")) {
+              const answerKey = (await client.query(
+                "select answer_key from bc_editorial.voice_practice_items where id=$1 and version=$2",
+                [q.editorial_id, version])).rows[0]?.answer_key;
+              if (answerKey && typeof answerKey === "object") solution = reviewedAnswer(answerKey,q.scorer_key,confirmed[0].detail_key);
             }
             output.push({...entry,id,version,correct:confirmed.reduce((n,d)=>n+d.points,0),possible:confirmed.length,
               ...(solution ? { reviewAnswer: solution } : {})});

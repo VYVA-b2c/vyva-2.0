@@ -394,6 +394,8 @@ const FIXTURES: Record<string, Fixture> = {
         enter: async () => {
           fireEvent.click(await screen.findByTestId("engine-sequence-tile-copper"));
           fireEvent.click(await screen.findByTestId("engine-sequence-tile-indigo"));
+          const submit=await screen.findByTestId("button-engine-sequence-submit");
+          await act(async()=>{fireEvent.click(submit);});
         },
       },
     ],

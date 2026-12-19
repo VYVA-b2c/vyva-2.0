@@ -237,6 +237,19 @@ export class VoiceSessions {
       let result: unknown;
       try {
         result = await score(value);
+        // A proper name can be transcribed as an ordinary phrase. Accept the
+        // complete English homophone only when the reviewed answer is Hugo.
+        // Never extract it from a competing or negated answer.
+        if (result !== 1 && q.activity_key === "spoken_riddles" && q.scorer_key === "accepted_phrase" &&
+            q.locale === "en-GB" && typeof value === "string") {
+          const words=value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+          const candidate=words.replace(/^(?:(?:i think|i said|the answer is|it is|it s) )/,"");
+          if (/^(?:you go|hugh go|ugo|yougo|hughgo)$/.test(candidate)) {
+            const primary=(await c.query("select answer_key->>'primary' as answer from bc_editorial.voice_practice_items where id=$1 and version=$2",
+              [q.editorial_id,q.content_version])).rows[0]?.answer;
+            if (typeof primary === "string" && primary.toLowerCase() === "hugo") result=await score(primary);
+          }
+        }
         // Keep the full answer authoritative. For unmatched English story details
         // remove only a neutral lead-in; the entire remainder must still match.
         if (result === null && q.scorer_key === "role_responses" && q.activity_key === "immediate_story_recall" &&

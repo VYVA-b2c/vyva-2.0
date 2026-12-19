@@ -80,6 +80,23 @@ describe("voice API",()=>{
       {detail_key:"response",status:"confirmed",points:0,max_points:1},
     ]);
   });
+  it.each(["you go", "Hugh go", "Ugo", "I think you go"])("accepts a complete Hugo transcription variant: %s",async answer=>{
+    const riddle={...q,activity_key:"spoken_riddles",locale:"en-GB",scorer_key:"accepted_phrase"};
+    const f=fake([[{points:0}],[{answer:"Hugo"}],[{points:1}]]);
+    const voice=new VoiceSessions(f.pool);
+    const result=await voice.score(await f.pool.connect(),riddle,{raw_response:{answer}});
+    expect(result[0].points).toBe(1);
+    expect(f.calls.at(-1)?.params).toEqual([item,"Hugo"]);
+  });
+  it("does not credit a competing name or a homophone of the wrong reviewed name",async()=>{
+    const riddle={...q,activity_key:"spoken_riddles",locale:"en-GB",scorer_key:"accepted_phrase"};
+    for (const [answer,script] of [["you go or Noah",[[{points:0}]]],["you go",[[{points:0}],[{answer:"Noah"}]]]] as const) {
+      const f=fake(script.map(rows=>[...rows]));
+      const result=await new VoiceSessions(f.pool).score(await f.pool.connect(),riddle,{raw_response:{answer}});
+      expect(result[0].points).toBe(0);
+      expect(f.calls.filter(call=>call.sql.includes("voice_rehearsal_score"))).toHaveLength(1);
+    }
+  });
   it("confirms unmatched story details as zero because no reviewable answer is retained",async()=>{
     const storyQuestion={...q,activity_key:"immediate_story_recall",scorer_key:"role_responses",questions:[{id:"who"}]};
     expect(parseVoiceAnswer({raw_response:{answers:{who:null}}},storyQuestion)).toEqual({answers:{who:null}});

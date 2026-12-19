@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { exposurePayload, sharedCoach } from "./sharedCoach.js";
+import { exposurePayload, reviewedAnswer, sharedCoach } from "./sharedCoach.js";
 
 vi.mock("../db.js",()=>({pool:{
   query:async(_:string,args:string[])=>({rows:[args[1]==="curious_minds"
@@ -11,8 +11,8 @@ vi.mock("../db.js",()=>({pool:{
       scorer_key:"accepted_phrase",prompt:"What keeps you dry in the rain?",editorial_id:"riddle",questions:[]}
     : {id:"v",content_version:"1",activity_key:"opposites",level:1,
       scorer_key:"accepted_phrase",prompt:"Opposite of hot?",editorial_id:"sample",questions:[]}]}),
-  connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.includes("answer_key->>'primary'")
-    ? {answer:"raincoat"} : {points:args[1]==="cold"?1:0}]})})
+  connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.startsWith("select answer_key from")
+    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : {points:args[1]==="cold"?1:0}]})})
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
@@ -62,6 +62,21 @@ it("reveals the reviewed riddle answer only for an explicitly requested signed s
   expect(JSON.stringify(await request({...body,action:"score"}))).not.toContain("raincoat");
   expect((await request({...body,action:"score",reviewAnswer:true},false)).status).toBe(403);
   expect((await request({...body,action:"score",reviewAnswer:true})).slots[0]).toMatchObject({correct:0,possible:1,reviewAnswer:"raincoat"});
+});
+it("returns the correction for another confirmed incorrect voice answer",async()=>{
+  const body={action:"score",mode:"voice",language:"en",reviewAnswer:true,slots:[{activity:"opposites",level:1,id:"v",version:"1",raw:{answer:"warm"}}]};
+  expect((await request(body)).slots[0]).toMatchObject({correct:0,possible:1,reviewAnswer:"cold"});
+  const correct=await request({...body,slots:[{...body.slots[0],raw:{answer:"cold"}}]});
+  expect(correct.slots[0]).not.toHaveProperty("reviewAnswer");
+});
+it("speaks only the verified answer for the scored voice question",()=>{
+  expect(reviewedAnswer({count:3},"spoken_count","response")).toBe("3");
+  expect(reviewedAnswer({number:12},"numeric_match","response")).toBe("12");
+  expect(reviewedAnswer({sequence:["1","0","2"]},"ordered_tokens","response")).toBe("1, 0, 2");
+  const story={details:[{id:"first",variants:["garden"]},{id:"second",variants:["a pot","pot"]}]};
+  expect(reviewedAnswer(story,"role_responses","second")).toBe("a pot");
+  expect(reviewedAnswer(story,"role_responses","unknown")).toBeUndefined();
+  expect(reviewedAnswer({primary:"line\nbreak"},"accepted_phrase","response")).toBeUndefined();
 });
 it("prepares Curious Minds for participation but refuses performance scoring",async()=>{
   const slot={activity:"curious_minds",level:1};
