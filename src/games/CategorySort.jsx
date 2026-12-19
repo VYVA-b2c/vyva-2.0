@@ -40,12 +40,12 @@ const LEVEL_DOWN_ACCURACY_PCT = 45;
 const LOCAL_STATE_PREFIX = "vyva_category_sort_user_state";
 
 const RULE_LABELS = {
-  color: { es: "Color", en: "Colour", fr: "Couleur", de: "Farbe" },
-  shape: { es: "Forma", en: "Shape", fr: "Forme", de: "Form" },
-  size: { es: "Tamano", en: "Size", fr: "Taille", de: "Grosse" },
-  semantic_living: { es: "Vivo", en: "Living", fr: "Vivant", de: "Lebendig" },
-  semantic_food: { es: "Comida", en: "Food", fr: "Aliment", de: "Essen" },
-  semantic_group: { es: "Categoria", en: "Category", fr: "Categorie", de: "Kategorie" },
+  color: { es: "Color", en: "Colour", fr: "Couleur", de: "Farbe", pt: "Cor" },
+  shape: { es: "Forma", en: "Shape", fr: "Forme", de: "Form", pt: "Forma" },
+  size: { es: "Tamaño", en: "Size", fr: "Taille", de: "Größe", pt: "Tamanho" },
+  semantic_living: { es: "Vivo", en: "Living", fr: "Vivant", de: "Lebendig", pt: "Ser vivo" },
+  semantic_food: { es: "Comida", en: "Food", fr: "Aliment", de: "Essen", pt: "Alimento" },
+  semantic_group: { es: "Categoría", en: "Category", fr: "Catégorie", de: "Kategorie", pt: "Categoria" },
 };
 
 function labelForRule(rule, language) {

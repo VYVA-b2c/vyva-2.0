@@ -13,17 +13,17 @@ vi.mock("../db.js",()=>({pool:{
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
-  listContentItems:async(activity:string)=>activity==="remember_later" ? [{id:"rl",language:"en",contentVersion:"1",payload:{
+  listContentItems:async(activity:string)=>activity==="listen_closely"?[{id:"lc",language:"en",contentVersion:"1",payload:{mode:"single",target_event_times:[2000,5000],target_sound_character:"bell"}}]:activity==="remember_later" ? [{id:"rl",language:"en",contentVersion:"1",payload:{
     filler_stream:[{matches_rule:true},{matches_rule:true},{matches_rule:false}],
     intentions:[{type:"event",cue_position_index:1,response_window_items:1}]
   }}] : [{id:"t",language:"en",contentVersion:"1",payload:{words:["ant","boat"]}}],
-  getLevelParams:async()=>({})
+  getLevelParams:async()=>({response_window_ms:500})
 }})}));
 const secret="synthetic-only-secret-for-local-test";
 async function request(body:object,valid=true){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
-  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later");
+  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely");
   const stamp=String(Date.now());
   const signature=createHmac("sha256",secret).update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(body)).digest("hex");
   let status=200;
@@ -103,4 +103,12 @@ it("identifies replayed memory exercises independently of metadata and tempo", (
     exposurePayload("word_recall", { words: ["b","a"], source_legacy_level: 5 }));
   expect(exposurePayload("word_recall", { words: ["a","b"], challenge_kind: "order" })).not.toEqual(
     exposurePayload("word_recall", { words: ["b","a"], challenge_kind: "order" }));
+});
+
+it("credits hits and deducts false alarms for listening tasks",async()=>{
+ const slot={activity:"listen_closely",level:1,id:"lc",version:"1"};
+ for(const [taps_ms,correct] of [[[2000,5000],100],[[2000,5000,7000],50],[[2000,5000,7000,8000],0]] as const){
+  const response=await request({action:"score",mode:"touch",language:"en",slots:[{...slot,raw:{taps_ms}}]});
+  expect(response.slots[0]).toMatchObject({correct,possible:100});
+ }
 });

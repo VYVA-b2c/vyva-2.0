@@ -1084,6 +1084,10 @@ const it = {
       saveWarning: "Il tuo ricordo appare qui, ma il salvataggio potrebbe dover essere riprovato.",
     },
     listenClosely: {
+      tutorialCountEach: "Conta ogni suono",
+      howManyEach: "Quante volte hai sentito ciascun suono?",
+      howMany: "Quanti ne hai sentiti?",
+      currentLevel: "Livello attuale",
       preparing: "Preparazione dei suoni...",
       practiceFallback: "Useremo un breve paesaggio sonoro di pratica.",
       title: "Ascolta Bene",
@@ -1211,6 +1215,9 @@ const it = {
       tryThisTrail: "Riprova questo percorso",
     },
     rememberLater: {
+      engineLoadFailed: "Impossibile caricare il turno. Riprova.",
+      starActionMultiple: "Quando compare un promemoria, tocca qui",
+      finish: "Termina",
       preparing: "Preparazione del promemoria...",
       practiceFallback: "Useremo una breve prova di pratica.",
       title: "Ricorda piu tardi",

@@ -140,7 +140,7 @@ export async function sharedCoach(req: Request, res: Response) {
         const result = scoreStep({activityKey:activity,payload:item.payload,assets,params,language,raw});
         // Remember Later's accuracy covers intentions alone. Its server score
         // also credits the concurrent target taps, net of false alarms.
-        const points = activity === "remember_later" ? result.score : result.accuracyPct;
+        const points = ["remember_later","listen_closely"].includes(activity) ? result.score ?? result.accuracyPct : result.accuracyPct;
         output.push({...entry,id,version,correct:points ?? 0,possible:points===null ? 0 : 100});
       }
     }

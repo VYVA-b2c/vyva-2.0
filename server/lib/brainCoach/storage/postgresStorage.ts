@@ -275,10 +275,16 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
   }
   async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<CompletedAreaStep[]> {
     const result = await this.pool.query(`
-      select st.area, st.accuracy_pct, st.created_at
+      select st.area,
+        case when st.activity_key in ('listen_closely','remember_later')
+          then coalesce(st.score,st.accuracy_pct) else st.accuracy_pct end as accuracy_pct,
+        st.created_at
       from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id
-      where s.profile_id=$1 and st.area=$2 and st.completed=true
-      order by st.created_at desc limit $3
+      left join public.bc_member_area_levels lv on lv.profile_id=s.profile_id and lv.area=st.area
+      where s.profile_id=$1 and st.area=$2 and st.completed=true and not s.is_synthetic
+        and st.level=coalesce(lv.level,1) and (lv.updated_at is null or st.created_at>lv.updated_at)
+        and st.accuracy_pct between 0 and 100
+      order by st.created_at desc,st.id desc limit $3
     `, [profileId,area,limit]);
     return result.rows.map((row) => ({
       area: row.area as Area, accuracyPct: row.accuracy_pct == null ? null : Number(row.accuracy_pct), createdAt: asDate(row.created_at as Date | string)!,

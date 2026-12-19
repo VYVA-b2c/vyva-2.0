@@ -261,11 +261,11 @@ describe("Brain Coach engine core", () => {
   it("raises a level once after four 90% steps and enforces the seven-day cooldown", async () => {
     const storage = setup();
     const leveller = new Leveller(storage);
-    const now = new Date("2026-11-30T12:00:00.000Z");
+    const now = new Date();
     storage.seedScorableSteps(member.profileId, "memory", [90, 90, 90, 90], new Date(now.getTime() - 10000));
     const first = await leveller.evaluate(member.profileId, ["memory"], now);
     expect(first[0]?.level).toBe(2);
-    storage.seedScorableSteps(member.profileId, "memory", [92, 90, 88, 90], new Date(now.getTime() + 100));
+    storage.seedScorableSteps(member.profileId, "memory", [92, 90, 88, 90], new Date(now.getTime() + 10000));
     const second = await leveller.evaluate(member.profileId, ["memory"], new Date(now.getTime() + 1000));
     expect(second[0]?.level).toBe(2);
     expect(second[0]?.reason).toBe("cooldown");
@@ -377,4 +377,17 @@ describe("Brain Coach engine core", () => {
     expect(start.currentStep!.step.activityKey).toBe("remember_later");
     expect(start.currentStep!.assets).toEqual([]);
   });
+});
+
+it("requires fresh scored steps after a level change, even after cooldown",async()=>{
+ const storage=setup();
+ const now=new Date();
+ storage.seedScorableSteps(member.profileId,"memory",[100,100,100,100],new Date(now.getTime()-2000));
+ storage.setLevel(member.profileId,"memory",2,now);
+ const later=new Date(now.getTime()+8*86400000);
+ const leveller=new Leveller(storage);
+ const [held]=await leveller.evaluate(member.profileId,["memory"],later);
+ expect(held).toMatchObject({level:2,reason:"insufficient_data"});
+ storage.seedScorableSteps(member.profileId,"memory",[90,90,90,90],new Date(now.getTime()+1000));
+ expect((await leveller.evaluate(member.profileId,["memory"],later))[0]?.level).toBe(3);
 });
