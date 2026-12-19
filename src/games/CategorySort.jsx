@@ -1212,9 +1212,9 @@ export default function CategorySort({
         sceneKind="tutorial"
         sceneLayout="rule_example"
       >
-        <div className="relative pb-6">
+        <div className="category-sort-board relative pb-6">
         {tutorialOverlay && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
+          <div className="category-sort-rule-change absolute inset-0 z-30 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
             <div>
               <Shapes className="mx-auto h-20 w-20 text-white" />
               <p className="mt-6 text-[38px] font-black leading-[1.08] text-white">
@@ -1230,14 +1230,14 @@ export default function CategorySort({
           </header>
 
           <main className="flex min-h-0 flex-1 flex-col justify-center gap-2 py-2">
-            <div className="rounded-[22px] border px-3 py-2 text-center shadow-vyva-card" style={{ borderColor: BRAND.border, background: BRAND.gold }}>
+            <div className="category-sort-rule rounded-[22px] border px-3 py-2 text-center shadow-vyva-card" style={{ borderColor: BRAND.border, background: BRAND.gold }}>
               <p className="inline-flex items-center gap-3 text-[22px] font-black leading-[1.1] text-white sm:text-[24px]">
                 <TutorialRuleIcon size={30} />
                 {text.sortBy}: {ruleLabel(tutorialRule, gameLanguage)}
               </p>
             </div>
 
-            <div className="mx-auto flex h-[clamp(116px,22dvh,176px)] min-h-0 w-full max-w-[380px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+            <div className="category-sort-card mx-auto flex h-[clamp(116px,22dvh,176px)] min-h-0 w-full max-w-[380px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
               <CardFace card={tutorialCard} language={gameLanguage} showLabel={false} compact />
             </div>
 
@@ -1245,7 +1245,7 @@ export default function CategorySort({
               {tutorialRuleIndex === 0 ? text.tutorialColorHint : text.tutorialShapeHint}
             </p>
 
-            <div className="grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
+            <div className="category-sort-options grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
               {tutorialCategories.map((category) => (
                 <CategoryButton
                   key={category.value}
@@ -1287,9 +1287,9 @@ export default function CategorySort({
         sceneKind="playing"
         sceneLayout="sorting_board"
       >
-        <div className="relative pb-6">
+        <div className="category-sort-board relative pb-6">
         {showRuleChange && ruleChangeRule && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
+          <div className="category-sort-rule-change absolute inset-0 z-40 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
             <div>
               <RuleChangeIcon className="mx-auto h-20 w-20 text-white" />
               <p className="mt-6 text-[38px] font-black leading-[1.08] text-white">
@@ -1310,7 +1310,7 @@ export default function CategorySort({
           </header>
 
           <main className="flex min-h-0 flex-1 flex-col gap-2">
-            <section className="rounded-[22px] border px-4 py-3 text-center shadow-vyva-card" style={{ borderColor: "#D97706", background: BRAND.gold }}>
+            <section className="category-sort-rule rounded-[22px] border px-4 py-3 text-center shadow-vyva-card" style={{ borderColor: "#D97706", background: BRAND.gold }}>
               <p className="inline-flex items-center justify-center gap-3 text-[22px] font-black leading-[1.1] text-white sm:text-[24px]">
                 <RuleIcon size={30} />
                 {text.sortBy}: {ruleLabel(currentRule, gameLanguage)}
@@ -1318,7 +1318,7 @@ export default function CategorySort({
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
-              <div data-testid={`category-sort-card-${currentCard?.id ?? "missing"}`} className="flex h-[clamp(116px,22dvh,178px)] min-h-0 w-full max-w-[400px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+              <div data-testid={`category-sort-card-${currentCard?.id ?? "missing"}`} className="category-sort-card flex h-[clamp(116px,22dvh,178px)] min-h-0 w-full max-w-[400px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
                 <CardFace card={currentCard} language={gameLanguage} showLabel={showSemanticLabel} compact />
               </div>
 
@@ -1335,7 +1335,7 @@ export default function CategorySort({
               </div>
             </section>
 
-            <section className="grid shrink-0 grid-cols-2 gap-2 pb-1 sm:gap-3">
+            <section className="category-sort-options grid shrink-0 grid-cols-2 gap-2 pb-1 sm:gap-3">
               {categories.map((category) => (
                 <CategoryButton
                   key={category.value}
@@ -1459,7 +1459,7 @@ function CategoryButton({ category, rule, onClick, disabled, compact = false }) 
       onClick={() => onClick(category.value)}
       disabled={disabled}
       data-testid={`option-category-sort-${category.value}`}
-      className={`flex w-full items-center rounded-[20px] border bg-white text-left font-black leading-[1.08] shadow-vyva-card transition-transform active:scale-[0.99] disabled:opacity-70 ${compact ? "gap-3 px-3 py-2 text-[20px] sm:px-4 sm:text-[22px]" : "min-h-[72px] gap-4 px-5 py-3 text-[24px]"}`}
+      className={`category-sort-option flex w-full items-center rounded-[20px] border bg-white text-left font-black leading-[1.08] shadow-vyva-card transition-transform active:scale-[0.99] disabled:opacity-70 ${compact ? "gap-3 px-3 py-2 text-[20px] sm:px-4 sm:text-[22px]" : "min-h-[72px] gap-4 px-5 py-3 text-[24px]"}`}
       style={{
         borderColor: BRAND.border,
         color: BRAND.ink,
@@ -1467,7 +1467,7 @@ function CategoryButton({ category, rule, onClick, disabled, compact = false }) 
       }}
     >
       <CategoryMarker category={category} rule={rule} compact={compact} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{category.label}</span>
+      <span className="category-sort-label min-w-0 [overflow-wrap:anywhere]">{category.label}</span>
     </button>
   );
 }

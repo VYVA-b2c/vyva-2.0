@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { WIRED } from "./BrainCoachProgramRunner";
 import type { EngineStep } from "./engineSession";
+import "./sharedCoachFrame.css";
 
 // This frame only renders a single presented step. It cannot start a consumer session.
 const parentOrigin = import.meta.env.VITE_BRAIN_COACH_CONSOLE_ORIGIN;
@@ -8,6 +9,7 @@ export default function SharedFrame() {
   const [step, setStep] = useState<EngineStep | null>(null);
   const started = useRef(false);
   const sent = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!parentOrigin || !parentOrigin.startsWith("https://") || window.parent === window) return;
     function receive(event: MessageEvent) {
@@ -20,6 +22,22 @@ export default function SharedFrame() {
     window.parent.postMessage({type:"coach.ready"},parentOrigin);
     return () => window.removeEventListener("message",receive);
   },[]);
+  useEffect(() => {
+    const element = content.current;
+    if (!step || !element || !parentOrigin || window.parent === window) return;
+    let lastHeight = 0;
+    function reportSize() {
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      if (height <= 0 || height === lastHeight) return;
+      lastHeight = height;
+      window.parent.postMessage({type:"coach.size", height}, parentOrigin);
+    }
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reportSize);
+    observer.observe(element);
+    reportSize();
+    return () => observer.disconnect();
+  }, [step]);
   if (!step) return null;
   const render = WIRED[step.activity_key];
   if (!render) return null;
@@ -28,6 +46,8 @@ export default function SharedFrame() {
     sent.current = true;
     window.parent.postMessage({type:"coach.trace", raw},parentOrigin);
   }
-  return <Suspense fallback={<p>…</p>}>{render({engineStep:step,userId:"shared-practice",
-    onEngineTrace:submit,onExit:()=>submit()})}</Suspense>;
+  return <div ref={content} className="shared-coach-frame">
+    <Suspense fallback={<p role="status">…</p>}>{render({engineStep:step,userId:"shared-practice",
+      onEngineTrace:submit,onExit:()=>submit()})}</Suspense>
+  </div>;
 }
