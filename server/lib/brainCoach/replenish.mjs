@@ -198,7 +198,7 @@ export const touchKeys='face_name_match remember_later memory_match word_recall 
 export const neutral=['remember_later','listen_closely','number_trails','dual_task_walk','face_name_match','category_sort'];
 const tokens=value=>' '+value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
 export function build(k,locale,assets,amount=110,start=0,levels=[1,2,3,4,5]){
- if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!Number.isInteger(start)||start<0||start>900000||!Number.isInteger(amount)||amount<1||amount>350) throw Error('Invalid release');
+ if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!Number.isInteger(start)||start<0||!Number.isSafeInteger(start+9000)||!Number.isInteger(amount)||amount<1||amount>1000) throw Error('Invalid release');
  const seen=new Set(),rows=[];
  // Interleave levels so expanding the bank never shifts earlier selections.
  const next=new Map(levels.map(l=>[l,start]));
@@ -224,7 +224,7 @@ export function sqlFor(k,locale,rows,dry=true){
  const lang=neutral.includes(k)?'null':"'"+locale.slice(0,2)+"'";
  const data=JSON.stringify(rows).replaceAll("'","''");
  if(data.includes('$bank$')||data.includes('\\u0000'))throw Error('Invalid data');
- const source="select *,md5('bank19/"+k+"/"+(neutral.includes(k)?'shared':locale)+"/'||l||'/'||i)::uuid uid from jsonb_to_recordset('"+data+"'::jsonb) r(l int,i int,p text,b jsonb)";
+ const source="select *,md5('bank19/"+k+"/"+(neutral.includes(k)?'shared':locale)+"/'||l||'/'||i)::uuid uid from jsonb_to_recordset('"+data+"'::jsonb) r(l int,i bigint,p text,b jsonb)";
  const flag='automatic_bank19_validated';
  const insert="insert into public.bc_content_items(id,activity_key,level,language,payload,is_active,content_version,reviewed_at,reviewed_by) ";
  const voice=voiceKeys.includes(k);
@@ -237,7 +237,7 @@ export function sqlFor(k,locale,rows,dry=true){
   order by engine_level,version desc,i.id
  )
  insert into bc_editorial.voice_practice_items(id,version,seed_code,locale,activity_key,delivery_mode,engine_level,prompt,scorer_key,scorer_version,max_points,answer_key,review_status,variant)
- select uid,version,seed_code,'${locale}','${k}','voice',l,p,scorer_key,scorer_version,max_points,b,'editorial_prototype',l*1000000+i
+ select uid,version,seed_code,'${locale}','${k}','voice',l,p,scorer_key,scorer_version,max_points,b,'editorial_prototype',(select coalesce(max(variant),0) from bc_editorial.voice_practice_items where locale='${locale}' and activity_key='${k}')+row_number() over(order by l,i)
  from src join model on engine_level=l
  where not exists(select from bc_editorial.voice_practice_items old where old.locale='${locale}' and old.activity_key='${k}' and lower(old.prompt)=lower(p))
  on conflict do nothing;
@@ -272,4 +272,39 @@ export function sqlFor(k,locale,rows,dry=true){
  end $bank$;
  select level,count(*) n from public.bc_content_items where activity_key='${k}' and is_active and reviewed_by='${flag}' and language is not distinct from ${lang} group by level order by level;
  ${dry?'rollback':'commit'};`;
+}
+
+export function demandSize(remaining,stock,current){
+  if(![remaining,stock,current].every(n=>Number.isSafeInteger(n)&&n>=0)||remaining>stock||
+     remaining>=100||current!==stock)return 0;
+  return 100;
+}
+
+function stable(x){
+ if(Array.isArray(x))return x.map(stable);
+ if(x&&typeof x==='object')return Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])]));
+ return x;
+}
+export function signature(k,p,b){
+ if(p)return p.normalize('NFKC').toLowerCase().replace(/[\s!?.;“”‘’]+/gu,'');
+ if(k==='memory_match'&&Array.isArray(b.pair_items))return JSON.stringify(b.pair_items.map(x=>x.visual??x.emoji??x.id).sort());
+ if(k==='sequence_memory')return JSON.stringify([b.sequence,!!b.reverse]);
+ if(k==='word_recall'&&Array.isArray(b.words))return JSON.stringify([...b.words].sort());
+ if(k==='face_name_match'||k==='category_sort')return JSON.stringify([...(b.persona_ids??b.card_ids??[])].sort());
+ if(k==='dual_task_walk')return JSON.stringify([b.start_number,b.symbol_stream]);
+ return JSON.stringify(stable(b));
+}
+
+// A bounded search per invocation. New batches have no cumulative inventory ceiling.
+export function freshBatch(k,locale,assets,l,existing,amount,seed){
+ const seen=new Set(existing.map(({p,b})=>signature(k,p,b)));
+ const rows=[],tasks=new Set();
+ for(let i=seed;i<seed+6000&&rows.length<amount;i++){
+   const x=generate(k,l,locale,i,assets,true);
+   if(!x||tasks.has(x.identity)||x.key?.reject?.some(v=>tokens(x.key.primary).includes(tokens(v))))continue;
+   const p=x.prompt,b=x.key??x.payload,id=signature(k,p,b);
+   if(seen.has(id))continue;
+   seen.add(id);tasks.add(x.identity);rows.push({l,i,p,b});
+ }
+ return rows;
 }

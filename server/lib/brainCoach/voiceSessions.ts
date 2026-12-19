@@ -172,7 +172,7 @@ export class VoiceSessions {
         if (slot.kind !== "activity" || typeof slot.activityKey !== "string" || (slot.deliveryMode && slot.deliveryMode !== "voice")) return conflict("Voice program requires explicit voice activity slots");
         const q = (await c.query(ACTIVE_VOICE_QUESTION_SQL +
           "and c.activity_key=$2 and c.level=coalesce($3::int,(select level from public.bc_member_area_levels where profile_id=$4 and area=a.area),1) and not(c.id=any($5::uuid[])) " +
-          "order by (select max(st.created_at) from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id where s.profile_id=$4 and st.content_item_id=c.id) asc nulls first,c.id limit 1 for share of c,a,i",
+          "and not exists(select from public.bc_sessions s where s.profile_id=$4 and ((s.metadata->'voice_content_ids') ? c.id::text or exists(select from public.bc_session_steps st where st.session_id=s.id and st.content_item_id=c.id))) order by c.id limit 1 for share of c,a,i",
           [locale,slot.activityKey,slot.level ?? null,profileId,ids])).rows[0];
         if (!q) return conflict("No active released question for a voice program slot");
         ids.push(q.id);
