@@ -1,0 +1,80 @@
+.shared-coach-frame {
+  display: flow-root;
+  background: #f9f5fc;
+  color: #28163b;
+  color-scheme: light;
+}
+
+.shared-coach-frame .brain-coach-activity-shell {
+  background: #f9f5fc;
+}
+
+.shared-coach-frame .min-h-\[100dvh\] {
+  min-height: 0;
+}
+
+.shared-coach-frame button:focus-visible {
+  outline: 3px solid #6b21a8;
+  outline-offset: 3px;
+}
+
+.shared-coach-frame .category-sort-board {
+  padding-bottom: 4px;
+}
+
+.shared-coach-frame .category-sort-rule {
+  background: #eee3fa !important;
+  border-color: #d3b9eb !important;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.shared-coach-frame .category-sort-rule p {
+  color: #4c1d75;
+}
+
+.shared-coach-frame .category-sort-card {
+  height: auto;
+  min-height: 128px;
+  border-radius: 16px;
+  box-shadow: none;
+  padding: 8px;
+}
+
+.shared-coach-frame .category-sort-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+  gap: 8px;
+}
+
+.shared-coach-frame .category-sort-option {
+  min-height: 56px !important;
+  min-width: 0;
+  gap: 7px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border-color: #d4c3e3 !important;
+  box-shadow: none;
+  font-size: 18px !important;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.shared-coach-frame .category-sort-option > :first-child {
+  flex-shrink: 0;
+  width: 23px;
+  height: 23px;
+}
+
+.shared-coach-frame .category-sort-label {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.shared-coach-frame .category-sort-option:active {
+  background: #eee3fa;
+}
+
+.shared-coach-frame .category-sort-rule-change {
+  background: #6b21a8 !important;
+  border-radius: 14px;
+}
