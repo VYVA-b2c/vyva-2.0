@@ -18,6 +18,33 @@
   outline-offset: 3px;
 }
 
+.shared-coach-frame [data-testid="engine-memory-game"] {
+  min-height: 0;
+  padding: 6px;
+  background: #f9f5fc;
+}
+
+.shared-coach-frame .engine-memory-body {
+  padding: 12px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.shared-coach-frame .engine-memory-body > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 12px;
+}
+
+.shared-coach-frame .engine-memory-header h1,
+.shared-coach-frame .engine-memory-exit,
+.shared-coach-frame .engine-memory-header:not(:has(p)) {
+  display: none;
+}
+
+.shared-coach-frame .engine-memory-header p {
+  margin-top: 0;
+  line-height: 1.4;
+}
+
 .shared-coach-frame .category-sort-board {
   padding-bottom: 4px;
 }
