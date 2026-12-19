@@ -7,9 +7,12 @@ vi.mock("../db.js",()=>({pool:{
   query:async(_:string,args:string[])=>({rows:[args[1]==="curious_minds"
     ? {id:"c",content_version:"1",activity_key:"curious_minds",level:1,scorer_key:"engagement_only",
       max_points:0,prompt:"What surprised you today?",editorial_id:"reflection",questions:[]}
+    : args[1]==="spoken_riddles" ? {id:"r",content_version:"1",activity_key:"spoken_riddles",level:1,
+      scorer_key:"accepted_phrase",prompt:"What keeps you dry in the rain?",editorial_id:"riddle",questions:[]}
     : {id:"v",content_version:"1",activity_key:"opposites",level:1,
       scorer_key:"accepted_phrase",prompt:"Opposite of hot?",editorial_id:"sample",questions:[]}]}),
-  connect:async()=>({release(){},query:async(_:string,args:string[])=>({rows:[{points:args[1]==="cold"?1:0}]})})
+  connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.includes("answer_key->>'primary'")
+    ? {answer:"raincoat"} : {points:args[1]==="cold"?1:0}]})})
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
@@ -23,7 +26,7 @@ const secret="synthetic-only-secret-for-local-test";
 async function request(body:object,valid=true){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
-  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely");
+  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles");
   const stamp=String(Date.now());
   const signature=createHmac("sha256",secret).update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(body)).digest("hex");
   let status=200;
@@ -51,6 +54,14 @@ it("uses the voice scorer and omits editorial metadata from steps",async()=>{
   expect(JSON.stringify(result)).not.toContain("editorial_id");
   const score=await request({...body,action:"score",slots:[{...slot,id:"v",version:"1",raw:{answer:"cold"}}]});
   expect(score.slots[0]).toMatchObject({correct:1,possible:1});
+});
+it("reveals the reviewed riddle answer only for an explicitly requested signed score",async()=>{
+  const slot={activity:"spoken_riddles",level:1,id:"r",version:"1",raw:{answer:"umbrella"}};
+  const body={mode:"voice",language:"en",slots:[slot]};
+  expect(JSON.stringify(await request({...body,action:"prepare",reviewAnswer:true}))).not.toContain("raincoat");
+  expect(JSON.stringify(await request({...body,action:"score"}))).not.toContain("raincoat");
+  expect((await request({...body,action:"score",reviewAnswer:true},false)).status).toBe(403);
+  expect((await request({...body,action:"score",reviewAnswer:true})).slots[0]).toMatchObject({correct:0,possible:1,reviewAnswer:"raincoat"});
 });
 it("prepares Curious Minds for participation but refuses performance scoring",async()=>{
   const slot={activity:"curious_minds",level:1};
