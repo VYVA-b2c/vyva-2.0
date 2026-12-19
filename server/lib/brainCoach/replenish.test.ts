@@ -6,12 +6,13 @@ const assets=ids.map(id=>({id,labels:{name_en:id},attributes:{color:'red',shape:
 const pools={category_sort:ids,face_name_match:ids};
 for(const locale of locales)for(const k of [...voiceKeys,...touchKeys]){
   it('validates '+k+' '+locale,()=>{
-    const rows=build(k,locale,pools,140);
-    expect(build(k,locale,pools,110)).toEqual(rows.slice(0,550));
+    const rows=build(k,locale,pools,350);
+    expect(build(k,locale,pools,140)).toEqual(rows.slice(0,700));
     for(let level=1;level<=5;level++){
       const group=rows.filter(r=>r.l===level);
-      expect(new Set(group.map(r=>r.p??JSON.stringify(r.b))).size).toBe(140);
+      expect(new Set(group.map(r=>r.p??JSON.stringify(r.b))).size).toBe(350);
     }
+    expect(rows.every(r=>r.b.number===undefined||(r.b.number>=0&&r.b.number<=1000))).toBe(true);
     if(touchKeys.includes(k))verifyTouch(k,rows,assets,locale.slice(0,2));
     else expect(rows.every(r=>r.p&&!r.p.includes('undefined')&&r.b)).toBe(true);
     expect(sqlFor(k,locale,rows.slice(0,1))).toMatch(/rollback;$/);

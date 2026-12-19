@@ -42,7 +42,7 @@ function shuffled(pool,r) {
  for(let i=a.length-1;i>0;i--){const j=r(i+1);[a[i],a[j]]=[a[j],a[i]]}
  return a;
 }
-export function generate(k,l,lang,index,assets={}) {
+export function generate(k,l,lang,index,assets={},expanded=false) {
  const j=locales.indexOf(lang),r=random(k+'/'+l+'/'+index), t=(...values)=>values[j];
  if(j<0||![1,2,3,4,5].includes(l))throw Error('unsupported bank');
  const pick=a=>a[r(a.length)],take=(a,n)=>shuffled(a,r).slice(0,n);
@@ -98,18 +98,19 @@ export function generate(k,l,lang,index,assets={}) {
    return phrase(t('Which word means the opposite of ','¿Qué palabra significa lo contrario de ','Welches Wort ist das Gegenteil von ','Quel est le contraire de ','Qual é o contrário de ')+target+'? '+list(options)+'?',answer,other,target+'/'+list([...options].sort()));
  }
  if(k==='number_sequence'){
-   const start=1+r(20*l+15),step=1+r(l*3+3),change=l>3?1+r(l-2):0;
+   const start=1+r(20*l+(expanded?55:15)),step=1+r(l*3+3),change=l>3?1+r(l-2):0;
    const seq=Array.from({length:5+l},(_,i)=>start+i*step+change*i*(i-1)/2);
    const number=seq.pop();
    return say(t('What number comes next? ','¿Qué número sigue? ','Welche Zahl folgt? ','Quel nombre vient ensuite ? ','Que número vem a seguir? ')+list(seq)+'?',{number});
  }
  if(k==='remaining_items'){
-   const start=6+r([20,34,50,68,95][l-1]),sub=1+r(start-3),more=l>2?1+r(start-sub-1):0;
+   const start=6+r((expanded?[33,48,64,80,100]:[20,34,50,68,95])[l-1]),sub=1+r(start-3),more=l>2?1+r(start-sub-1):0;
    const prompt=t('There are '+start+' tickets. You sell '+sub,'Hay '+start+' entradas. Vendes '+sub,'Es gibt '+start+' Karten. Du verkaufst '+sub,'Il y a '+start+' billets. Vous en vendez '+sub,'Há '+start+' bilhetes. Vende '+sub)+(more?t(' and later another ',' y después otras ',' und später noch ',' puis encore ',' e depois mais ')+more:'')+t('. How many are left?','. ¿Cuántas quedan?','. Wie viele bleiben übrig?','. Combien en reste-t-il ?','. Quantos ficam?');
    return say(prompt,{number:start-sub-more});
  }
  if(k==='curious_minds'){
-   const a=pick(subjects[j]),b=pick(places[j]);
+   const extra=t('at the harbour|at the town hall|at the castle|at the aquarium|in the courtyard|in the square|at the stadium|at the fair|at the hotel|in the gallery','en el puerto|en el ayuntamiento|en el castillo|en el acuario|en el patio|en la plaza|en el estadio|en la feria|en el hotel|en la galería','am Hafen|im Rathaus|im Schloss|im Aquarium|im Hof|auf dem Platz|im Stadion|auf der Messe|im Hotel|in der Galerie','au port|à la mairie|au château|à l’aquarium|dans la cour|sur la place|au stade|à la foire|à l’hôtel|dans la galerie','no porto|na câmara municipal|no castelo|no aquário|no pátio|na praça|no estádio|na feira|no hotel|na galeria').split('|');
+   const a=pick(subjects[j]),b=pick(expanded?[...places[j],...extra]:places[j]);
    return say(t('Imagine an exhibition about '+a+' '+b+'. Suggest ','Imagina una exposición sobre '+a+' '+b+'. Propón ','Stell dir '+b+' eine Ausstellung zum Thema „'+a+'“ vor. Nenne ','Imaginez une exposition sur les '+a+' '+b+'. Proposez ','Imagine uma exposição sobre '+a+' '+b+'. Sugira ')+(l+1)+t(' things visitors could do.',' actividades para los visitantes.',' Aktivitäten für die Besucher.',' activités pour les visiteurs.',' atividades para os visitantes.'),{participation:true});
  }
  if(k==='spoken_riddles'){
@@ -197,14 +198,14 @@ export const touchKeys='face_name_match remember_later memory_match word_recall 
 export const neutral=['remember_later','listen_closely','number_trails','dual_task_walk','face_name_match','category_sort'];
 const tokens=value=>' '+value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
 export function build(k,locale,assets,amount=110,start=0,levels=[1,2,3,4,5]){
- if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!Number.isInteger(start)||start<0||start>900000||!Number.isInteger(amount)||amount<1||amount>140) throw Error('Invalid release');
+ if(![...voiceKeys,...touchKeys].includes(k)||!locales.includes(locale)||!Number.isInteger(start)||start<0||start>900000||!Number.isInteger(amount)||amount<1||amount>350) throw Error('Invalid release');
  const seen=new Set(),rows=[];
  // Interleave levels so expanding the bank never shifts earlier selections.
  const next=new Map(levels.map(l=>[l,start]));
  for(let round=0;round<amount;round++)for(const l of levels){
    let i=next.get(l);
    for(;i<start+9000;i++){
-     const x=generate(k,l,locale,i,assets);
+     const x=generate(k,l,locale,i,assets,round>=140);
      if(!x||seen.has(x.identity))continue;
      // The phrase scorer tokenizes punctuation before checking distractors.
      // Reject collisions such as Portuguese chave vs chave-de-fendas.

@@ -27,16 +27,16 @@ export default async function handler(req: {method?:string,headers:{authorizatio
         }
         const {rows}=await db.query(inventory,params);
         const age=rows.length?Math.max(0,Date.now()-Math.min(...rows.map(r=>+new Date(r.since)))):0;
-        const goal=Math.min(135,110+5*Math.floor(age/604800000));
+        const goal=Math.min(345,300+5*Math.floor(age/604800000));
         if(rows.length!==5||rows.some(r=>r.n<goal)){
-          const amount=Math.min(140,goal+Math.max(0,...rows.map(r=>r.issued-r.n),...rows.filter(r=>r.n<goal).map(r=>r.issued-goal+5)));
+          const amount=Math.min(350,goal+Math.max(0,...rows.map(r=>r.issued-r.n),...rows.filter(r=>r.n<goal).map(r=>r.issued-goal+5)));
           const items=build(k,locale,pools,amount);
           if(touchKeys.includes(k))for(const lang of shared?locales:[locale]){
             verifyTouch(k,items,assets.filter(a=>a.activity_key===k),lang.slice(0,2));
           }
           await db.query(sqlFor(k,locale,items,false).replace(/^begin;/,'').replace(/commit;$/,''));
           const after=(await db.query(inventory,params)).rows;
-          if(after.length!==5||after.some(r=>r.n<100))throw Error('Insufficient coverage');
+          if(after.length!==5||after.some(r=>r.n<300))throw Error('Insufficient coverage');
           if(after.some(r=>r.n<goal))pending=true;
         }
         await db.query('commit');ready++;
@@ -47,5 +47,6 @@ export default async function handler(req: {method?:string,headers:{authorizatio
       }
     }
   } finally {db.release();}
+  console.info("Brain Coach inventory",{ready,pending,failed:failed.length});
   return res.status(failed.length?500:200).json({ready,pending,failed});
 }
