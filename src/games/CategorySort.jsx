@@ -358,6 +358,7 @@ export default function CategorySort({
   onAssessmentPracticeReturn = null,
 }) {
   const engineMode = Boolean(engineStep);
+  const sharedPractice = typeof window !== "undefined" && window.location.pathname === "/shared-coach-frame";
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
   const text = useMemo(() => ({
@@ -1200,6 +1201,7 @@ export default function CategorySort({
     const tutorialCard = tutorialCards[tutorialCardIndex % tutorialCards.length];
     const tutorialCategories = getCategoriesForRule(tutorialRule, tutorialCards);
     const TutorialRuleIcon = iconForRule(tutorialRule);
+    const tutorialHint = tutorialRuleIndex === 0 ? text.tutorialColorHint : text.tutorialShapeHint;
 
     return (
       <BrainCoachActivityShell
@@ -1225,7 +1227,7 @@ export default function CategorySort({
         )}
 
         <div className="mx-auto flex h-full w-full max-w-[820px] flex-col">
-          <header className="flex min-h-[52px] shrink-0 items-center gap-3 border-b-2" style={{ borderColor: BRAND.border }}>
+          <header className={sharedPractice ? "sr-only" : "flex min-h-[52px] shrink-0 items-center gap-3 border-b-2"} style={{ borderColor: BRAND.border }}>
             <h1 className="min-w-0 text-[22px] font-bold leading-[1.1] sm:text-[26px]">{text.tutorialTitle}</h1>
           </header>
 
@@ -1233,7 +1235,7 @@ export default function CategorySort({
             <div className="category-sort-rule rounded-[22px] border px-3 py-2 text-center shadow-vyva-card" style={{ borderColor: BRAND.border, background: BRAND.gold }}>
               <p className="inline-flex items-center gap-3 text-[22px] font-black leading-[1.1] text-white sm:text-[24px]">
                 <TutorialRuleIcon size={30} />
-                {text.sortBy}: {ruleLabel(tutorialRule, gameLanguage)}
+                {sharedPractice ? tutorialHint : `${text.sortBy}: ${ruleLabel(tutorialRule, gameLanguage)}`}
               </p>
             </div>
 
@@ -1241,9 +1243,11 @@ export default function CategorySort({
               <CardFace card={tutorialCard} language={gameLanguage} showLabel={false} compact />
             </div>
 
-            <p className="text-center text-[20px] font-bold leading-[1.15] sm:text-[22px]" style={{ color: BRAND.muted }}>
-              {tutorialRuleIndex === 0 ? text.tutorialColorHint : text.tutorialShapeHint}
-            </p>
+            {!sharedPractice && (
+              <p className="text-center text-[20px] font-bold leading-[1.15] sm:text-[22px]" style={{ color: BRAND.muted }}>
+                {tutorialHint}
+              </p>
+            )}
 
             <div className="category-sort-options grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
               {tutorialCategories.map((category) => (
