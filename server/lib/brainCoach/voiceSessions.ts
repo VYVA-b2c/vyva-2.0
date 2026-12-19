@@ -17,8 +17,8 @@ const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v ===
 const deviceTypes: readonly string[] = [...DEVICE_TYPES, "other"];
 const markets: Record<string, string> = { en: "en-GB", english: "en-GB", es: "es-ES", spanish: "es-ES", de: "de-DE", german: "de-DE", fr: "fr-FR", french: "fr-FR", pt: "pt-PT", portuguese: "pt-PT" };
 // Every released accepted-phrase activity below has a complete answer set and
-// no persisted raw answer. An unmatched response must therefore be a final
-// zero; marking it pending would create an impossible review task.
+// no persisted raw answer. Native sessions treat unmatched answers as zero.
+// Shared choice sessions can preserve uncertainty for immediate clarification.
 const unmatchedAcceptedPhraseIsWrong = new Set([
   "instruction_follow",
   "odd_one_out",
@@ -26,6 +26,12 @@ const unmatchedAcceptedPhraseIsWrong = new Set([
   "spoken_riddles",
   "word_order",
 ]);
+const recognisedChoiceRequired = new Set(["opposites", "odd_one_out", "word_order"]);
+
+function wholeAnswer(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()
+    .replace(/^(?:(?:i think|i said|the answer is|the opposite is|it is|it s) )/,"");
+}
 
 export function market(...languages: unknown[]): string {
   for (const language of languages) {
@@ -216,7 +222,7 @@ export class VoiceSessions {
     });
   }
 
-  async score(c: PoolClient, q: Row, body: unknown): Promise<Detail[]> {
+  async score(c: PoolClient, q: Row, body: unknown, { unclearChoices = false } = {}): Promise<Detail[]> {
     const raw = parseVoiceAnswer(body, q);
     const entries = "answers" in raw ? Object.entries(raw.answers) : [["response",raw.answer] as const];
     const details: Detail[] = [];
@@ -242,13 +248,21 @@ export class VoiceSessions {
         // Never extract it from a competing or negated answer.
         if (result !== 1 && q.activity_key === "spoken_riddles" && q.scorer_key === "accepted_phrase" &&
             q.locale === "en-GB" && typeof value === "string") {
-          const words=value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
-          const candidate=words.replace(/^(?:(?:i think|i said|the answer is|it is|it s) )/,"");
+          const candidate=wholeAnswer(value);
           if (/^(?:you go|hugh go|ugo|yougo|hughgo)$/.test(candidate)) {
             const primary=(await c.query("select answer_key->>'primary' as answer from bc_editorial.voice_practice_items where id=$1 and version=$2",
               [q.editorial_id,q.content_version])).rows[0]?.answer;
             if (typeof primary === "string" && primary.toLowerCase() === "hugo") result=await score(primary);
           }
+        }
+        // These are natural answers to the opposite of slow. Confirm the
+        // released primary answer before accepting a complete synonym.
+        if (result !== 1 && q.activity_key === "opposites" && q.scorer_key === "accepted_phrase" &&
+            q.locale === "en-GB" && typeof value === "string" && /\bopposite of slow\b/i.test(q.prompt) &&
+            /^(?:quick|faster|quickly|speedy|rapid)$/.test(wholeAnswer(value))) {
+          const primary=(await c.query("select answer_key->>'primary' as answer from bc_editorial.voice_practice_items where id=$1 and version=$2",
+            [q.editorial_id,q.content_version])).rows[0]?.answer;
+          if (typeof primary === "string" && primary.toLowerCase() === "fast") result=await score(primary);
         }
         // Keep the full answer authoritative. For unmatched English story details
         // remove only a neutral lead-in; the entire remainder must still match.
@@ -269,12 +283,13 @@ export class VoiceSessions {
         }
       }
       catch { throw new VoiceSessionError(503,"Voice scorer is unavailable"); }
-      // These released activities have complete accepted-answer sets and no
-      // review path: raw answers are deliberately never persisted. An
-      // unmatched phrase is therefore a confirmed zero, not an impossible
-      // pending review.
+      // These released activities ordinarily complete unmatched answers as
+      // zero. The shared choice runner can instead keep unrecognised answers
+      // unscored and ask the caller to repeat. Explicit rejected choices still
+      // score zero, and no raw speech is persisted.
       if (result === null && (
-        (q.scorer_key === "accepted_phrase" && unmatchedAcceptedPhraseIsWrong.has(q.activity_key))
+        (q.scorer_key === "accepted_phrase" && unmatchedAcceptedPhraseIsWrong.has(q.activity_key) &&
+          !(unclearChoices && recognisedChoiceRequired.has(q.activity_key)))
         || q.scorer_key === "role_responses"
       )) result = 0;
       if (result === null) details.push({detail_key:key,status:"pending_review",points:0,max_points:1});
