@@ -99,14 +99,8 @@ export class SlotFiller {
       servedAt.set(serve.contentItemId, Math.max(previous, serve.servedAt.getTime()));
     }
     const unserved = eligible.filter((item) => !servedAt.has(item.id));
-    let contentItem: ContentItem;
-    if (unserved.length) {
-      contentItem = choose(unserved, this.random);
-    } else {
-      const oldest = Math.min(...eligible.map((item) => servedAt.get(item.id) ?? Number.POSITIVE_INFINITY));
-      contentItem = choose(eligible.filter((item) => servedAt.get(item.id) === oldest), this.random);
-    }
-    return { activity, level, params, contentItem };
+    if (!unserved.length) throw new Error("No unseen exercise available for this activity and level");
+    return { activity, level, params, contentItem: choose(unserved, this.random) };
   }
 
   private async resolveActivity(
