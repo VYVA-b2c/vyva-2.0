@@ -181,6 +181,9 @@ describe("Brain Coach engine core", () => {
     };
     const runner = new SessionRunner(storage, new SlotFiller(storage, () => 0), [oneSlot]);
     storage.setMemberProgram(member.profileId, oneSlot.key);
+    for(let level=1;level<=5;level++)for(let index=3;index<20;index++){
+      storage.addContent(makeItem("remember_later",level,index));
+    }
     const servedByLevel = new Map<number, string[]>();
     for (let index = 0; index < 20; index += 1) {
       const opened = await runner.startSession(member, oneSlot, "screen", `pool-${index}`);
@@ -199,6 +202,13 @@ describe("Brain Coach engine core", () => {
       const poolSize = (await storage.listContentItems("remember_later", level, "es")).length;
       expect(ids.slice(0, poolSize).length).toBe(new Set(ids.slice(0, poolSize)).size);
     }
+  });
+
+  it("never replays an exhausted pool",async()=>{
+    const storage=setup();
+    storage.listContentServes=async(_profile,key,level)=>(await storage.listContentItems(key,level,"es"))
+      .map(item=>({contentItemId:item.id,servedAt:new Date()}));
+    await expect(new SlotFiller(storage,()=>0).nextStep(member,memoryProgram,0,[],"screen")).rejects.toThrow("No unseen exercise");
   });
 
   it("supports generated breathing content without a content item", async () => {

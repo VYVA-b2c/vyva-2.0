@@ -44,7 +44,7 @@ export async function sharedCoach(req: Request, res: Response) {
     return res.sendStatus(403);
   }
   const { action, mode, language, slots } = req.body;
-  if (!["check","prepare","score","catalog","pin"].includes(action) || !["touch","voice"].includes(mode) ||
+  if (!["check","prepare","score","catalog","pin","demand"].includes(action) || !["touch","voice"].includes(mode) ||
       !["en","de","fr","es","pt"].includes(language) || !Array.isArray(slots) ||
       !slots.length || slots.length > 50 || JSON.stringify(req.body).length>65536) return res.sendStatus(400);
   if (action==="catalog" && (slots.length>11 || new Set(slots.map(s=>s?.activity)).size!==slots.length))
@@ -60,13 +60,30 @@ export async function sharedCoach(req: Request, res: Response) {
       if (!approved.has(activity) || !(mode==="touch"?touch:voice).has(activity) || !Number.isInteger(level) || level<1 || level>5 ||
           (pinned && (typeof id!=="string" || typeof version!=="string"))) throw Error();
       const entry = {activity,level};
+      if(action==="demand"){
+        const {stock,remaining}=slot;
+        if(!Number.isSafeInteger(stock)||!Number.isInteger(remaining)||remaining<0||remaining>=100||remaining>stock)throw Error();
+        await pool.query(`insert into bc_editorial.refill_demand(activity,lang,lvl,stock,remaining)
+          values($1,$2,$3,$4,$5) on conflict(activity,lang,lvl) do update set
+          stock=excluded.stock,remaining=excluded.remaining,requested_at=now()
+          where refill_demand.stock<>excluded.stock or refill_demand.remaining>excluded.remaining`,
+          [activity,language,level,stock,remaining]);
+        output.push(entry);
+        continue;
+      }
+      const paged=action==="catalog"&&req.body.paged===true;
+      const after=paged?slot.after??null:null;
+      const pageSize=mode==="touch"?Math.max(32,Math.floor(420/slots.length)):300;
       if (mode==="voice") {
         const locale = market(language);
         // Only the signed server can request inventory. Do not return answer keys.
         if (action==="catalog") {
           const rows = (await pool.query(ACTIVE_VOICE_QUESTION_SQL +
-            "and c.activity_key=$2 and c.level=$3 order by c.id limit 1001", [locale,activity,level])).rows;
-          if (rows.length>1000) throw Error();
+            "and c.activity_key=$2 and c.level=$3 and ($4::uuid is null or c.id>$4) order by c.id limit $5", [locale,activity,level,after,paged?pageSize+1:null])).rows;
+          if(paged&&rows.length>pageSize){
+            rows.pop();
+            Object.assign(entry,{next:rows[rows.length-1].id});
+          }
           output.push({...entry,candidates:rows.map(row=>({
             id:row.id,version:row.content_version,payload:{prompt:row.prompt}
           }))});
@@ -94,7 +111,14 @@ export async function sharedCoach(req: Request, res: Response) {
       if (!def?.isActive || !def.supportsScreen || !hasScorer(activity)) throw Error();
       const items = await storage.listContentItems(activity,level,language);
       if (action==="catalog") {
-        if (items.length>1000) throw Error();
+        if(paged){
+          items.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+          if(after)items.splice(0,items.filter(i=>i.id<=after).length);
+          if(items.length>pageSize){
+            items.length=pageSize;
+            Object.assign(entry,{next:items[pageSize-1].id});
+          }
+        }
         output.push({...entry,candidates:items.map(item=>({
           id:item.id,version:item.contentVersion,payload:exposurePayload(activity,item.payload)
         }))});
