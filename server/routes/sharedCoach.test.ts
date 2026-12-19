@@ -12,7 +12,7 @@ vi.mock("../db.js",()=>({pool:{
     : {id:"v",content_version:"1",activity_key:"opposites",level:1,
       scorer_key:"accepted_phrase",prompt:"Opposite of hot?",editorial_id:"sample",questions:[]}]}),
   connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.startsWith("select answer_key from")
-    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : {points:args[1]==="cold"?1:0}]})})
+    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : {points:args[1]==="cold"?1:args[1]==="past"?null:0}]})})
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
@@ -68,6 +68,9 @@ it("returns the correction for another confirmed incorrect voice answer",async()
   expect((await request(body)).slots[0]).toMatchObject({correct:0,possible:1,reviewAnswer:"cold"});
   const correct=await request({...body,slots:[{...body.slots[0],raw:{answer:"cold"}}]});
   expect(correct.slots[0]).not.toHaveProperty("reviewAnswer");
+  const unclear=await request({...body,slots:[{...body.slots[0],raw:{answer:"past"}}]});
+  expect(unclear.slots[0]).toMatchObject({correct:0,possible:0});
+  expect(unclear.slots[0]).not.toHaveProperty("reviewAnswer");
 });
 it("speaks only the verified answer for the scored voice question",()=>{
   expect(reviewedAnswer({count:3},"spoken_count","response")).toBe("3");

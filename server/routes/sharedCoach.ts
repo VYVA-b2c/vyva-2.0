@@ -117,7 +117,7 @@ export async function sharedCoach(req: Request, res: Response) {
         else {
           const client = await pool.connect();
           try {
-            const details = await new VoiceSessions(pool).score(client,q,{raw_response:raw});
+            const details = await new VoiceSessions(pool).score(client,q,{raw_response:raw},{unclearChoices:true});
             const confirmed = details.filter(d=>d.status==="confirmed");
             // Only a signed, explicit request for one scored voice answer may
             // receive its solution. Never expose it during preparation or pinning.

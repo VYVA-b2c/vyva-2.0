@@ -80,6 +80,21 @@ describe("voice API",()=>{
       {detail_key:"response",status:"confirmed",points:0,max_points:1},
     ]);
   });
+  it("keeps an unrecognised spoken choice unscored and keeps clear choices authoritative",async()=>{
+    const question={...q,activity_key:"opposites",locale:"en-GB",prompt:"Which word means the opposite of slow? sweet, fast?",scorer_key:"accepted_phrase"};
+    for (const [answer,points,status] of [["past",null,"pending_review"],["first",null,"pending_review"],["sweet",0,"confirmed"],["fast",1,"confirmed"]] as const) {
+      const f=fake([[{points}]]);
+      const result=await new VoiceSessions(f.pool).score(await f.pool.connect(),question,{raw_response:{answer}},{unclearChoices:true});
+      expect(result[0]).toMatchObject({status,points:points??0});
+    }
+  });
+  it.each(["quick","faster","the opposite is speedy"])("accepts the natural opposite of slow: %s",async answer=>{
+    const question={...q,activity_key:"opposites",locale:"en-GB",prompt:"Which word means the opposite of slow? sweet, fast?",scorer_key:"accepted_phrase"};
+    const f=fake([[{points:null}],[{answer:"fast"}],[{points:1}]]);
+    const result=await new VoiceSessions(f.pool).score(await f.pool.connect(),question,{raw_response:{answer}},{unclearChoices:true});
+    expect(result[0]).toMatchObject({status:"confirmed",points:1});
+    expect(f.calls.at(-1)?.params).toEqual([item,"fast"]);
+  });
   it.each(["you go", "Hugh go", "Ugo", "I think you go"])("accepts a complete Hugo transcription variant: %s",async answer=>{
     const riddle={...q,activity_key:"spoken_riddles",locale:"en-GB",scorer_key:"accepted_phrase"};
     const f=fake([[{points:0}],[{answer:"Hugo"}],[{points:1}]]);
