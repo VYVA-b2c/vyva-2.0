@@ -1,3 +1,5 @@
+import {exercisePrompt} from './voiceSessions.js';
+import {scoreStep} from './core/scoring/index.js';
 import {it,expect} from 'vitest';
 import {freshBatch,signature,demandSize,build,locales,voiceKeys,touchKeys,sqlFor} from './replenish.mjs';
 import {verifyTouch} from './verifyTouch.mjs';
@@ -10,6 +12,17 @@ for(const locale of locales)for(const k of [...voiceKeys,...touchKeys]){
     expect(build(k,locale,pools,140)).toEqual(rows.slice(0,700));
     for(let level=1;level<=5;level++){
       const group=rows.filter(r=>r.l===level);
+      if(touchKeys.includes(k)){
+        const raw={taps:[],match_taps:[],serial_answers:[],picks:[],choices:[],selected_words:[],reveals:[],taps_ms:[],intention_fires:[],ongoing_taps:[],score:100};
+        const result=scoreStep({activityKey:k,language:locale.slice(0,2),assets:[],payload:group[0].b,params:{response_window_ms:850},raw});
+        expect(result.accuracyPct??0).toBe(0);
+      }else if(k==='remaining_items'){
+        for(const row of group){
+          const spoken=exercisePrompt(k,row.p,'00000003-aaaa',locale);
+          const [total,sold,more=0]=spoken.match(/\d+/g)!.map(Number);
+          if(total-sold-more!==row.b.number)throw Error('Incorrect arithmetic prompt');
+        }
+      }
       expect(new Set(group.map(r=>r.p??JSON.stringify(r.b))).size).toBe(350);
     }
     expect(rows.every(r=>r.b.number===undefined||(r.b.number>=0&&r.b.number<=1000))).toBe(true);
@@ -36,4 +49,9 @@ it('refills only current low stock, never a stale or shared fulfilled request',(
  expect(demandSize(0,1001,1001)).toBe(100);
  expect(demandSize(98,300,400)).toBe(0);
  expect(demandSize(-1,300,300)).toBe(0);
+});
+
+it('adds meaning to ambiguous opposites without changing the choices',()=>{
+ expect(exercisePrompt('opposites','Which word means the opposite of hard? easy, soft?', 'id','en')).toMatch(/cushion.*easy, soft/);
+ expect(exercisePrompt('opposites','Welches Wort ist das Gegenteil von leicht? schwierig, schwer?', 'id','de')).toMatch(/Gewicht.*schwierig, schwer/);
 });

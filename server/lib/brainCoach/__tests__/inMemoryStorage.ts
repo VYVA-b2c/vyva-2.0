@@ -46,7 +46,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     });
     accuracies.forEach((accuracyPct, index) => this.steps.set(`${sessionId}:${index}`, {
       id: `seed-step-${this.sequence}-${index}`, sessionId, stepIndex: index,
-      activityKey: "seed_activity", area, level: 1, contentItemId: null,
+      activityKey: "seed_activity", area, level: this.areaLevels.get(`${profileId}:${area}`)?.level ?? 1, contentItemId: null,
       contentVersion: null, rawResponse: {}, accuracyPct, completed: true,
       createdAt: new Date(createdAt.getTime() + index),
     }));
@@ -154,12 +154,13 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     return saved;
   }
   async getLastCompletedSteps(profileId: string, area: Area, limit: number): Promise<CompletedAreaStep[]> {
+    const current=await this.getAreaLevel(profileId,area);
     return [...this.steps.values()]
-      .filter((entry) => entry.completed
+      .filter((entry) => entry.completed && entry.level===current.level && (!current.updatedAt || entry.createdAt>current.updatedAt)
         && entry.area === area && this.sessions.get(entry.sessionId)?.profileId === profileId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit)
-      .map((entry) => ({ area: entry.area, accuracyPct: entry.accuracyPct, createdAt: entry.createdAt }));
+      .map((entry) => ({ area: entry.area, accuracyPct: ["remember_later","listen_closely"].includes(entry.activityKey) ? entry.score ?? entry.accuracyPct : entry.accuracyPct, createdAt: entry.createdAt }));
   }
   async setAreaLevel(profileId: string, area: Area, level: number): Promise<void> {
     this.areaLevels.set(`${profileId}:${area}`, { level, updatedAt: new Date() });

@@ -103,11 +103,44 @@ const voiceLines: Record<string, { greeting:string; retry:string; transition:str
   pt: { greeting:"Vamos começar esta prática breve do Brain Coach.", retry:"Diga a sua resposta mais uma vez, por favor.", transition:"Aqui está a próxima.", closing:"Esta prática terminou." },
 };
 
+// Keep the catalogue fingerprint and answer key stable. Context disambiguates
+// homonyms; story objects vary without changing quantities or arithmetic.
+export function exercisePrompt(activity: string, prompt: string, id: string, language: string) {
+  const lang=language.split('-')[0];
+  if(activity==='opposites'){
+    const cues:Record<string,string>={
+      'Which word means the opposite of hard?':'Think about how a cushion feels. Which word means the opposite of hard?',
+      'Which word means the opposite of light?':'Think about weight. Which word means the opposite of light?',
+      'Which word means the opposite of old?':'Think about a person’s age. Which word means the opposite of old?',
+      'Welches Wort ist das Gegenteil von leicht?':'Denken Sie an das Gewicht. Welches Wort ist das Gegenteil von leicht?',
+      'Welches Wort ist das Gegenteil von schwer?':'Denken Sie an das Gewicht. Welches Wort ist das Gegenteil von schwer?',
+      '¿Qué palabra significa lo contrario de ligero?':'Piensa en el peso. ¿Qué palabra significa lo contrario de ligero?',
+      'Quel est le contraire de léger?':'Pensez au poids. Quel est le contraire de léger ?',
+      'Qual é o contrário de leve?':'Pense no peso. Qual é o contrário de leve?'
+    };
+    for(const [lead,cue] of Object.entries(cues))if(prompt.startsWith(lead))return cue+prompt.slice(lead.length);
+  }
+  if(activity==='remaining_items'){
+    const nouns:Record<string,string[]>={
+      en:['tickets','books','oranges','postcards','flowers'],
+      es:['entradas','revistas','naranjas','postales','flores'],
+      de:['Karten','Bücher','Orangen','Postkarten','Blumen'],
+      fr:['billets','livres','oranges','cartes postales','fleurs'],
+      pt:['bilhetes','livros','limões','postais','ramos de flores']
+    };
+    const pool=nouns[lang];
+    if(pool&&/^[a-f0-9]{8}-/i.test(id)&&/^(There are|Hay|Es gibt|Il y a|Há) \d+ /u.test(prompt)){
+      const noun=pool[parseInt(id.slice(0,8),16)%pool.length];
+      return prompt.replace(' '+pool[0]+'.',' '+noun+'.');
+    }
+  }
+  return prompt;
+}
 export function publicStep(q: Row, index: number, language: string) {
   const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
     params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
-      prompt: q.prompt, answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : q.scorer_key === "engagement_only" ? "reflection" : "short_answer",
+      prompt: exercisePrompt(q.activity_key,q.prompt,q.id,language), answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : q.scorer_key === "engagement_only" ? "reflection" : "short_answer",
       questions: q.questions ?? [],
       voice_lines: script,
     } } };
