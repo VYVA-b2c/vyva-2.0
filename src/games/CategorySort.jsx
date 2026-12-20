@@ -1,3 +1,4 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleHelp, Layers, Palette, Ruler, Shapes } from "lucide-react";
 import { useLanguage } from "@/i18n";
@@ -1055,7 +1056,6 @@ export default function CategorySort({
   const currentSequence = sequence ?? FALLBACK_SEQUENCE;
   const currentCard = cards[currentCardIndex];
   const currentRule = currentSequence.rules[currentRuleIndex] ?? currentSequence.rules[0];
-  const currentBand = getBrainCoachLevelBand(currentSequence.difficulty_tier ?? 1);
   const categories = getCategoriesForRule(currentRule, cards);
   const progress = cards.length ? ((currentCardIndex + 1) / cards.length) * 100 : 0;
   const RuleIcon = iconForRule(currentRule);
@@ -1130,66 +1130,33 @@ export default function CategorySort({
         sceneKind="intro"
         sceneLayout="rule_preview"
       >
-        <div className="pb-6" data-testid="category-sort-intro">
-        <div className="mx-auto grid w-full max-w-[760px] gap-5 rounded-[28px] border border-[#EEE8F1] bg-white p-5 shadow-vyva-card sm:p-6">
-          <header className="flex shrink-0 justify-center">
-            <div className="flex min-h-[48px] shrink-0 items-center rounded-full bg-[#FEF3C7] px-4 text-[18px] font-bold text-[#92400E] sm:min-h-[58px] sm:px-5 sm:text-[21px]">
-              {text.level} {currentSequence.difficulty_tier} - {currentBand.label}
-            </div>
-          </header>
-
-          <main className="flex min-h-0 flex-col justify-start gap-4 sm:gap-5">
-            <div className="text-center">
-              <p className="mx-auto max-w-[34ch] text-[19px] font-bold leading-[1.3] sm:text-[23px]" style={{ color: BRAND.muted }}>{text.subtitle}</p>
-              {loadNote && (
-                <p className="mx-auto mt-3 inline-flex max-w-full rounded-full bg-[#FFF7ED] px-4 py-2 text-center text-[17px] font-bold leading-[1.15] text-[#9A3412] sm:text-[20px]">
-                  {loadNote}
-                </p>
-              )}
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" data-testid="category-sort-rule-strip">
-              {currentSequence.rules.slice(0, 3).map((rule, index) => {
-                const Icon = iconForRule(rule);
-                return (
-                  <div
-                    key={`${rule.rule}-${index}`}
-                    className="grid min-h-[58px] grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[22px] border bg-white px-3 py-2 shadow-vyva-card sm:min-h-[104px] sm:grid-cols-1 sm:items-start sm:p-4"
-                    style={{ borderColor: BRAND.border }}
-                    data-testid="category-sort-rule-card"
-                  >
-                    <Icon className="h-7 w-7 sm:h-9 sm:w-9" style={{ color: index === 1 ? BRAND.gold : BRAND.purple }} />
-                    <p className="min-w-0 text-[19px] font-extrabold leading-[1.08] [overflow-wrap:anywhere] sm:mt-2 sm:text-[22px]">{ruleLabel(rule, gameLanguage)}</p>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-black sm:hidden" style={{ background: BRAND.softPurple, color: BRAND.purple }}>
-                      {index + 1}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </main>
-
-          <footer className="grid shrink-0 gap-2 pb-1 sm:grid-cols-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={startRound}
-              data-testid="button-category-sort-start"
-              className="min-h-[62px] rounded-full px-5 text-[22px] font-bold text-white shadow-vyva-card sm:min-h-[72px] sm:px-6 sm:text-[26px]"
-              style={{ background: BRAND.purple }}
-            >
-              {text.start}
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen("tutorial")}
-              className="min-h-[58px] rounded-full border bg-white px-5 text-[21px] font-bold shadow-vyva-card sm:min-h-[72px] sm:px-6 sm:text-[26px]"
-              style={{ borderColor: BRAND.border, color: BRAND.purple }}
-            >
+        <CoachIntro
+          testId="category-sort-intro"
+          level={currentSequence.difficulty_tier}
+          action={text.start}
+          onStart={startRound}
+          startTestId="button-category-sort-start"
+          notice={loadNote}
+          secondary={
+            <button type="button" onClick={() => setScreen("tutorial")} className="mt-1 min-h-11 w-full text-center text-[17px] font-bold text-[#6B21A8]">
               {text.example}
             </button>
-          </footer>
-        </div>
-        </div>
+          }
+        >
+          <p className="text-balance text-center text-[19px] font-bold leading-snug">{text.subtitle}</p>
+          <div data-testid="category-sort-rule-strip" className="space-y-2">
+            {currentSequence.rules.slice(0, 3).map((rule, index) => {
+              const Icon = iconForRule(rule);
+              return (
+                <div key={index} data-testid="category-sort-rule-card" className="flex items-center gap-3 rounded-2xl bg-[#F3E8FF] px-3 py-2">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-[#6B21A8]"><Icon size={24} aria-hidden="true" /></span>
+                  <span className="flex-1 text-[18px] font-extrabold leading-tight">{ruleLabel(rule, gameLanguage)}</span>
+                  <span className="text-[16px] font-bold text-[#715589]">{index + 1}</span>
+                </div>
+              );
+            })}
+          </div>
+        </CoachIntro>
       </BrainCoachActivityShell>
     );
   }

@@ -1,3 +1,4 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { gameData } from "./shared/gameDataApi";
@@ -27,7 +28,6 @@ import {
 const PURPLE = "#6B21A8";
 const GOLD = "#F59E0B";
 const GREEN = "#16A34A";
-const TEAL_SOFT = "#D5F5F5";
 const BORDER = "#EDE5DB";
 const FACE_NAME_SCENE_ID = "brain_coach.activity_session.memory.face_name_match";
 
@@ -1064,47 +1064,14 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   if (screen === "intro") {
     return (
       <FaceNameScreen title={text.title} onExit={handleExit} backLabel={text.back} sceneKey="intro" sceneKind="intro" sceneLayout="people_preview">
-
-        <main className="flex min-h-0 flex-1 flex-col py-4">
-          <section className="rounded-[28px] border bg-white p-5 shadow-vyva-card" style={{ borderColor: BORDER }}>
-            <p className="text-center text-[22px] font-bold leading-[1.3] text-vyva-text-2">{text.subtitle}</p>
-
-            {loadNote && (
-              <div className="mt-4 rounded-[20px] px-4 py-3 text-[20px] font-extrabold" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                {loadNote}
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap gap-3">
-              <span className="rounded-full bg-[#FEF3C7] px-5 py-3 text-[21px] font-extrabold text-[#92400E]">
-                {text.level} {currentTier}
-              </span>
-              <span className="rounded-full px-5 py-3 text-[21px] font-extrabold" style={{ background: TEAL_SOFT, color: "#0F766E" }}>
-                {faceCount} {text.people}
-              </span>
-            </div>
-
-            <div className="mt-5 overflow-hidden rounded-[24px] border bg-[#FFFDF9] p-3" style={{ borderColor: BORDER }}>
-              <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar">
-              {personas.map((persona) => (
-                <div key={persona.id} className="flex-shrink-0">
-                  <FaceAvatar config={persona.avatar_config} size={72} />
-                </div>
-              ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={beginStudy}
-              data-testid="button-face-name-start"
-              className="mt-5 min-h-[72px] w-full rounded-full px-8 text-[27px] font-extrabold text-white shadow-vyva-card"
-              style={{ background: PURPLE }}
-            >
-              {text.start}
-            </button>
-          </section>
-        </main>
+        <CoachIntro level={currentTier} action={text.start} onStart={beginStudy} startTestId="button-face-name-start" notice={loadNote}>
+          <div className="flex flex-wrap justify-center gap-2 rounded-[20px] bg-[#F3E8FF] p-3" aria-hidden="true">
+            {personas.map((persona) => (
+              <FaceAvatar key={persona.id} config={persona.avatar_config} size={64} />
+            ))}
+          </div>
+          <p className="text-balance text-center text-[20px] font-bold leading-snug">{text.subtitle}</p>
+        </CoachIntro>
       </FaceNameScreen>
     );
   }

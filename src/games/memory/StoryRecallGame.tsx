@@ -1,5 +1,6 @@
+import { coachActionClass } from "../shared/CoachIntro";
 import { useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { ArrowLeft, Headphones, Loader2, Pause, Play, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, Headphones, Loader2, Pause, Play, RotateCcw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import type { LanguageCode } from "@/i18n/languages";
 import { useAIScoring } from "@/games/shared/useAIScoring";
@@ -22,12 +23,12 @@ type StoryCopy = Record<string, string>;
 type Translate = Props["t"];
 
 const uiCopy: Record<LanguageCode, Record<string, string>> = {
-  en: { choose: "Choose your story", chooseHint: "Pick a theme and the amount of challenge that feels right today.", surprise: "Surprise me", challenge: "Challenge", gentle: "Gentle", recommended: "Medium", stretch: "Stretch", start: "Start story", step: "Step", of: "of", themes: "themes explored", listen: "Listen", pause: "Pause", resume: "Resume", restart: "Restart", noRecall: "I can't recall", allRemember: "That's all I remember", prompts: "Helpful prompts", newTheme: "Choose a new theme", sameTheme: "Another in this theme", stamp: "Theme stamp collected", calm: "Take your time. This practice is untimed." },
-  es: { choose: "Elige tu historia", chooseHint: "Escoge un tema y el reto que te resulte cómodo hoy.", surprise: "Sorpréndeme", challenge: "Dificultad", gentle: "Suave", recommended: "Media", stretch: "Un reto", start: "Empezar historia", step: "Paso", of: "de", themes: "temas explorados", listen: "Escuchar", pause: "Pausar", resume: "Continuar", restart: "Reiniciar", noRecall: "No lo recuerdo", allRemember: "Eso es todo lo que recuerdo", prompts: "Pistas útiles", newTheme: "Elegir otro tema", sameTheme: "Otra de este tema", stamp: "Sello de tema conseguido", calm: "Tómate tu tiempo. Esta práctica no tiene reloj." },
-  fr: { choose: "Choisissez votre histoire", chooseHint: "Choisissez un thème et le niveau d'effort qui vous convient aujourd'hui.", surprise: "Surprenez-moi", challenge: "Difficulté", gentle: "Douce", recommended: "Moyenne", stretch: "Défi", start: "Commencer", step: "Étape", of: "sur", themes: "thèmes explorés", listen: "Écouter", pause: "Pause", resume: "Reprendre", restart: "Recommencer", noRecall: "Je ne me souviens pas", allRemember: "C'est tout ce dont je me souviens", prompts: "Repères utiles", newTheme: "Choisir un autre thème", sameTheme: "Une autre de ce thème", stamp: "Tampon de thème obtenu", calm: "Prenez votre temps. Cet exercice n'est pas chronométré." },
-  de: { choose: "Wählen Sie Ihre Geschichte", chooseHint: "Wählen Sie ein Thema und die Herausforderung, die heute gut passt.", surprise: "Überraschen Sie mich", challenge: "Schwierigkeit", gentle: "Sanft", recommended: "Mittel", stretch: "Herausfordernd", start: "Geschichte starten", step: "Schritt", of: "von", themes: "Themen entdeckt", listen: "Anhören", pause: "Pause", resume: "Fortsetzen", restart: "Neu starten", noRecall: "Ich kann mich nicht erinnern", allRemember: "Das ist alles, woran ich mich erinnere", prompts: "Hilfreiche Hinweise", newTheme: "Anderes Thema wählen", sameTheme: "Noch eine zu diesem Thema", stamp: "Themenstempel gesammelt", calm: "Nehmen Sie sich Zeit. Es gibt keine Uhr." },
-  it: { choose: "Scegli la tua storia", chooseHint: "Scegli un tema e la difficoltà più adatta a oggi.", surprise: "Sorprendimi", challenge: "Difficoltà", gentle: "Dolce", recommended: "Media", stretch: "Sfida", start: "Inizia la storia", step: "Passo", of: "di", themes: "temi esplorati", listen: "Ascolta", pause: "Pausa", resume: "Continua", restart: "Ricomincia", noRecall: "Non ricordo", allRemember: "Questo è tutto ciò che ricordo", prompts: "Suggerimenti utili", newTheme: "Scegli un altro tema", sameTheme: "Un'altra di questo tema", stamp: "Timbro del tema ottenuto", calm: "Prenditi il tuo tempo. Non c'è un timer." },
-  pt: { choose: "Escolha a sua história", chooseHint: "Escolha um tema e o desafio que lhe pareça certo hoje.", surprise: "Surpreenda-me", challenge: "Dificuldade", gentle: "Suave", recommended: "Média", stretch: "Desafio", start: "Começar história", step: "Passo", of: "de", themes: "temas explorados", listen: "Ouvir", pause: "Pausar", resume: "Continuar", restart: "Reiniciar", noRecall: "Não me lembro", allRemember: "É tudo o que me lembro", prompts: "Pistas úteis", newTheme: "Escolher outro tema", sameTheme: "Outra deste tema", stamp: "Selo do tema conquistado", calm: "Leve o tempo que precisar. Não há relógio." },
+  en: { choose: "Choose your story", themeLabel: "Theme", surprise: "Surprise me", challenge: "Challenge", gentle: "Gentle", recommended: "Medium", stretch: "Stretch", start: "Start story", step: "Step", of: "of", themes: "themes explored", listen: "Listen", pause: "Pause", resume: "Resume", restart: "Restart", noRecall: "I can't recall", allRemember: "That's all I remember", prompts: "Helpful prompts", newTheme: "Choose a new theme", sameTheme: "Another in this theme", stamp: "Theme stamp collected", calm: "Take your time. This practice is untimed." },
+  es: { choose: "Elige tu historia", themeLabel: "Tema", surprise: "Sorpréndeme", challenge: "Dificultad", gentle: "Suave", recommended: "Media", stretch: "Un reto", start: "Empezar historia", step: "Paso", of: "de", themes: "temas explorados", listen: "Escuchar", pause: "Pausar", resume: "Continuar", restart: "Reiniciar", noRecall: "No lo recuerdo", allRemember: "Eso es todo lo que recuerdo", prompts: "Pistas útiles", newTheme: "Elegir otro tema", sameTheme: "Otra de este tema", stamp: "Sello de tema conseguido", calm: "Tómate tu tiempo. Esta práctica no tiene reloj." },
+  fr: { choose: "Choisissez votre histoire", themeLabel: "Thème", surprise: "Surprenez-moi", challenge: "Difficulté", gentle: "Douce", recommended: "Moyenne", stretch: "Défi", start: "Commencer", step: "Étape", of: "sur", themes: "thèmes explorés", listen: "Écouter", pause: "Pause", resume: "Reprendre", restart: "Recommencer", noRecall: "Je ne me souviens pas", allRemember: "C'est tout ce dont je me souviens", prompts: "Repères utiles", newTheme: "Choisir un autre thème", sameTheme: "Une autre de ce thème", stamp: "Tampon de thème obtenu", calm: "Prenez votre temps. Cet exercice n'est pas chronométré." },
+  de: { choose: "Wählen Sie Ihre Geschichte", themeLabel: "Thema", surprise: "Überraschen Sie mich", challenge: "Schwierigkeit", gentle: "Sanft", recommended: "Mittel", stretch: "Herausfordernd", start: "Geschichte starten", step: "Schritt", of: "von", themes: "Themen entdeckt", listen: "Anhören", pause: "Pause", resume: "Fortsetzen", restart: "Neu starten", noRecall: "Ich kann mich nicht erinnern", allRemember: "Das ist alles, woran ich mich erinnere", prompts: "Hilfreiche Hinweise", newTheme: "Anderes Thema wählen", sameTheme: "Noch eine zu diesem Thema", stamp: "Themenstempel gesammelt", calm: "Nehmen Sie sich Zeit. Es gibt keine Uhr." },
+  it: { choose: "Scegli la tua storia", themeLabel: "Tema", surprise: "Sorprendimi", challenge: "Difficoltà", gentle: "Dolce", recommended: "Media", stretch: "Sfida", start: "Inizia la storia", step: "Passo", of: "di", themes: "temi esplorati", listen: "Ascolta", pause: "Pausa", resume: "Continua", restart: "Ricomincia", noRecall: "Non ricordo", allRemember: "Questo è tutto ciò che ricordo", prompts: "Suggerimenti utili", newTheme: "Scegli un altro tema", sameTheme: "Un'altra di questo tema", stamp: "Timbro del tema ottenuto", calm: "Prenditi il tuo tempo. Non c'è un timer." },
+  pt: { choose: "Escolha a sua história", themeLabel: "Tema", surprise: "Surpreenda-me", challenge: "Dificuldade", gentle: "Suave", recommended: "Média", stretch: "Desafio", start: "Começar história", step: "Passo", of: "de", themes: "temas explorados", listen: "Ouvir", pause: "Pausar", resume: "Continuar", restart: "Reiniciar", noRecall: "Não me lembro", allRemember: "É tudo o que me lembro", prompts: "Pistas úteis", newTheme: "Escolher outro tema", sameTheme: "Outra deste tema", stamp: "Selo do tema conquistado", calm: "Leve o tempo que precisar. Não há relógio." },
 };
 
 function getDurationSeconds(startedAt: number) { return Math.max(1, Math.round((Date.now() - startedAt) / 1000)); }
@@ -164,7 +165,52 @@ function SetupScreen({ language, copy, t, themeChoice, setThemeChoice, difficult
   difficultyChoice: StoryDifficultyChoice; setDifficultyChoice: Dispatch<SetStateAction<StoryDifficultyChoice>>; band: string; step: number;
   loading: boolean; onStart: () => void; onBack?: () => void;
 }) {
-  return <div className="mx-auto w-full max-w-[760px] px-4 pb-8 pt-2">{onBack ? <button onClick={onBack} className="mb-3 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-4 text-[16px] font-bold shadow-vyva-card"><ArrowLeft size={18} />{t("common.back")}</button> : null}<section className="rounded-[30px] border border-[#E9DDF4] bg-white p-5 shadow-vyva-card sm:p-7"><div className="flex items-start gap-4"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] bg-[#F5EEFF] text-[28px]" aria-hidden="true">📖</span><div><h1 className="font-display text-[30px] leading-tight text-vyva-text-1">{copy.choose}</h1><p className="mt-1 text-[16px] leading-relaxed text-vyva-text-2">{copy.chooseHint}</p></div></div><fieldset className="mt-6"><legend className="text-[14px] font-black uppercase tracking-[0.06em] text-vyva-text-2">{t("storyRecall.readLabel", "Story theme")}</legend><div className="mt-3 grid grid-cols-2 gap-3"><button type="button" aria-pressed={themeChoice === "surprise"} onClick={() => setThemeChoice("surprise")} className={`min-h-[60px] rounded-[18px] border-2 px-3 text-[16px] font-black ${themeChoice === "surprise" ? "border-vyva-purple bg-[#F5EEFF] text-vyva-purple" : "border-vyva-border bg-white text-vyva-text-1"}`}><Sparkles className="mr-2 inline" size={19} />{copy.surprise}</button>{STORY_THEMES.map((theme) => <button key={theme.id} type="button" aria-pressed={themeChoice === theme.id} onClick={() => setThemeChoice(theme.id)} className="min-h-[60px] rounded-[18px] border-2 px-3 text-[16px] font-black" style={{ borderColor: themeChoice === theme.id ? theme.accent : theme.border, background: themeChoice === theme.id ? theme.surface : "white", color: theme.accent }}><span className="mr-2" aria-hidden="true">{theme.emoji}</span>{theme.label[language]}</button>)}</div></fieldset><fieldset className="mt-6"><legend className="text-[14px] font-black uppercase tracking-[0.06em] text-vyva-text-2">{copy.challenge}</legend><div className="mt-3 grid grid-cols-3 gap-2 rounded-[20px] bg-[#F7F2FA] p-2">{(["gentle", "recommended", "stretch"] as const).map((choice) => <button key={choice} type="button" aria-pressed={difficultyChoice === choice} onClick={() => setDifficultyChoice(choice)} className={`min-h-[54px] rounded-[15px] px-1 text-[14px] font-black ${difficultyChoice === choice ? "bg-white text-vyva-purple shadow-sm" : "text-vyva-text-2"}`}>{copy[choice]}</button>)}</div><div className="mt-3 rounded-[18px] bg-[#FFF9F1] px-4 py-3 text-center"><p className="text-[18px] font-black text-vyva-text-1">{band} · {copy.step} {step} {copy.of} 5</p><p className="mt-1 text-[14px] text-vyva-text-2">{copy.calm}</p></div></fieldset><button type="button" onClick={onStart} disabled={loading} className="mt-6 inline-flex min-h-[64px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-5 text-[20px] font-black text-white shadow-vyva-card disabled:opacity-60">{loading ? <Loader2 className="animate-spin" size={21} /> : <Play size={21} fill="currentColor" />}{copy.start}</button></section></div>;
+  return (
+    <div className="mx-auto w-full max-w-[500px]">
+      {onBack && (
+        <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 font-bold shadow-vyva-card">
+          <ArrowLeft size={18} />{t("common.back")}
+        </button>
+      )}
+      <section className="rounded-[26px] border border-[#E7D8F3] bg-white p-4 text-vyva-text-1 shadow-vyva-card sm:p-6">
+        <h1 className="font-display text-[25px] font-semibold leading-tight">{copy.choose}</h1>
+        <label className="mt-4 block text-[17px] font-bold">
+          {copy.themeLabel}
+          <select
+            className="mt-2 min-h-14 w-full rounded-2xl border border-[#DEC6F2] bg-[#F3E8FF] px-3 text-[18px] text-vyva-purple"
+            value={themeChoice}
+            onChange={(event) => setThemeChoice(event.target.value as StoryThemeChoice)}
+          >
+            <option value="surprise">✨ {copy.surprise}</option>
+            {STORY_THEMES.map((theme) => (
+              <option key={theme.id} value={theme.id}>{theme.emoji} {theme.label[language]}</option>
+            ))}
+          </select>
+        </label>
+        <fieldset className="mt-4">
+          <legend className="text-[17px] font-bold">{copy.challenge}</legend>
+          <div className="mt-2 flex flex-wrap gap-1 rounded-[20px] bg-[#F7F2FA] p-1.5">
+            {(["gentle", "recommended", "stretch"] as const).map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={difficultyChoice === choice}
+                onClick={() => setDifficultyChoice(choice)}
+                className="min-h-12 flex-auto rounded-2xl px-2 text-[16px] font-bold text-vyva-text-2 aria-pressed:bg-white aria-pressed:text-vyva-purple aria-pressed:shadow-sm"
+              >
+                {copy[choice]}
+              </button>
+            ))}
+          </div>
+          <p aria-live="polite" className="mt-3 text-center font-semibold text-vyva-text-2">{band} · {copy.step} {step} {copy.of} 5</p>
+        </fieldset>
+        <button type="button" onClick={onStart} disabled={loading} className={coachActionClass + " mt-4"}>
+          {loading ? <Loader2 className="animate-spin" size={21} /> : <Play aria-hidden="true" size={21} fill="currentColor" />}
+          {copy.start}
+        </button>
+      </section>
+    </div>
+  );
 }
 
 function AudioControls({ copy, story, language, isSpeaking, isLoading, speak, stop, border, accent }: {

@@ -1,5 +1,6 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Ear, Headphones, Info, MousePointerClick, Play, Volume2, Waves } from "lucide-react";
+import { Check, Headphones, Volume2, Waves } from "lucide-react";
 import { useLanguage } from "@/i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import { gameData } from "./shared/gameDataApi";
@@ -38,30 +39,6 @@ const BRAND = {
   teal: "#0F766E",
   tealPale: "#DDF7F1",
 };
-
-const LISTEN_CLOSELY_TUTORIAL_KEY = "listenClosely:tutorialSeen:v1";
-
-function tutorialStorageKey(userId) {
-  return userId ? `${LISTEN_CLOSELY_TUTORIAL_KEY}:${userId}` : LISTEN_CLOSELY_TUTORIAL_KEY;
-}
-
-function readListenCloselyTutorialSeen(userId) {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(tutorialStorageKey(userId)) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function writeListenCloselyTutorialSeen(userId) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(tutorialStorageKey(userId), "true");
-  } catch {
-    // Tutorial persistence is helpful but should never block the game.
-  }
-}
 
 function localDayBounds(date = new Date()) {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -132,41 +109,12 @@ function ListeningOrb({ active, hitFeedback }) {
   );
 }
 
-function ListenTutorialVisual() {
-  return (
-    <div className="relative mx-auto h-[160px] w-full max-w-[540px] overflow-hidden rounded-[22px] border sm:h-[180px]" style={{ borderColor: BRAND.border, background: BRAND.softPurple }}>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.95),rgba(255,255,255,0.35))]" />
-      {[0, 1, 2].map((ring) => (
-        <div
-          key={ring}
-          className="absolute left-1/2 top-1/2 rounded-full border-2"
-          style={{
-            height: 72 + ring * 48,
-            width: 72 + ring * 48,
-            transform: "translate(-50%, -50%)",
-            borderColor: ring === 1 ? BRAND.gold : BRAND.purple,
-            opacity: 0.14 + ring * 0.04,
-          }}
-        />
-      ))}
-      <div className="absolute left-1/2 top-1/2 flex h-[76px] w-[76px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-white shadow-vyva-hero sm:h-[84px] sm:w-[84px]" style={{ background: BRAND.purple }}>
-        <Headphones size={40} strokeWidth={2.2} aria-hidden="true" />
-      </div>
-      <div className="absolute bottom-[18%] right-[10%] flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-vyva-card" style={{ color: BRAND.gold }}>
-        <Check size={24} strokeWidth={3} aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
-
 export default function ListenClosely({ userId, onExit, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
   const servedSoundscape = useMemo(() => engineSoundscape(engineStep), [engineStep]);
   const engineMode = Boolean(servedSoundscape && onEngineTrace);
-  const [screen, setScreen] = useState(() => (
-    engineMode ? (readListenCloselyTutorialSeen(userId) ? "intro" : "tutorial") : "loading"
-  ));
+  const [screen, setScreen] = useState(engineMode ? "intro" : "loading");
   const [soundscape, setSoundscape] = useState(servedSoundscape);
   const [userState, setUserState] = useState(engineMode ? getDefaultListenCloselyUserState(userId ?? "") : null);
   const [loadNote, setLoadNote] = useState("");
@@ -198,7 +146,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   const isCompareMode = normalizedSoundscape?.mode === "count_compare";
   const targetLabel = soundLabel(t, normalizedSoundscape?.target_sound_character);
   const secondTargetLabel = soundLabel(t, normalizedSoundscape?.second_target_sound_character);
-  const currentTier = userState?.current_tier ?? normalizedSoundscape?.difficulty_tier ?? 1;
+  const currentTier = normalizedSoundscape?.difficulty_tier ?? userState?.current_tier ?? 1;
 
   const stopTimers = useCallback(() => {
     if (endTimerRef.current) window.clearTimeout(endTimerRef.current);
@@ -321,18 +269,16 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       const state = preferredState ?? await loadUserState();
       const tier = Math.max(1, Math.min(BRAIN_COACH_MAX_LEVEL, Number(state.current_tier ?? 1)));
       const selected = await loadSoundscape(tier);
-      const hasSeenTutorial = readListenCloselyTutorialSeen(userId);
       setUserState(state);
       setSoundscape(selected);
-      setScreen(hasSeenTutorial ? "intro" : "tutorial");
+      setScreen("intro");
     } catch (error) {
       console.warn("Listen Closely could not load from the database.", error);
       const fallbackState = preferredState ?? getDefaultListenCloselyUserState(userId ?? "");
-      const hasSeenTutorial = readListenCloselyTutorialSeen(userId);
       setUserState(fallbackState);
       setSoundscape(selectListenCloselySoundscape(LISTEN_CLOSELY_FALLBACK_SOUNDSCAPES, fallbackState.current_tier ?? 1));
       setLoadNote(t("games.listenClosely.practiceFallback", "We will use a short practice soundscape."));
-      setScreen(hasSeenTutorial ? "intro" : "tutorial");
+      setScreen("intro");
     }
   }, [closeAudio, loadSoundscape, loadUserState, stopTimers, t, userId]);
 
@@ -347,7 +293,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     setComparisonCounts({});
     setUserState(getDefaultListenCloselyUserState(userId ?? ""));
     setSoundscape(servedSoundscapeRef.current);
-    setScreen(readListenCloselyTutorialSeen(userId) ? "intro" : "tutorial");
+    setScreen("intro");
     return () => {
       stopTimers();
       closeAudio();
@@ -497,15 +443,6 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     playListenCloselySound(context, soundCharacter, context.currentTime + 0.04, { volume: 0.28 });
   }, [getAudioContext]);
 
-  const closeTutorial = useCallback(() => {
-    writeListenCloselyTutorialSeen(userId);
-    setScreen("intro");
-  }, [userId]);
-
-  const openInstructions = useCallback(() => {
-    setScreen("tutorial");
-  }, []);
-
   const startSession = useCallback(async () => {
     if (!normalizedSoundscape) return;
     const context = await getAudioContext();
@@ -596,14 +533,11 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   const compareInstruction = t(
     engineMode ? "games.listenClosely.instructionCountCompare" : "games.listenClosely.instructionCompare",
     engineMode
-      ? "Listen to both sounds. Count how many times you hear each one."
-      : "Listen to both sounds. At the end, choose which one you heard more often.",
+      ? "Count how often you hear each sound."
+      : "Choose the sound you hear most often.",
   );
-  const tutorialRespond = isCompareMode
-    ? engineMode
-      ? t("games.listenClosely.tutorialCountEach", "Count each sound")
-      : t("games.listenClosely.tutorialChoose", "Choose more")
-    : t("games.listenClosely.tutorialTap", "Tap when heard");
+  const samples = [[targetLabel, normalizedSoundscape?.target_sound_character]];
+  if (isCompareMode) samples.push([secondTargetLabel, normalizedSoundscape?.second_target_sound_character]);
 
   if (screen === "loading") {
     return (
@@ -634,160 +568,35 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
         sceneKind="intro"
         sceneLayout="instruction_panel"
       >
-        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5">
-          <section className="rounded-[28px] border bg-white p-5 text-center shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-7" style={{ borderColor: "#EEE8F1" }}>
-            <div className="flex items-center justify-between gap-3">
-              <span className="rounded-full px-4 py-2 text-[14px] font-extrabold" style={{ background: BRAND.softPurple, color: BRAND.purple }}>
-                {t("common.level", "Level")} {currentTier}
-              </span>
-              <button
-                type="button"
-                onClick={openInstructions}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-[14px] font-extrabold"
-                style={{ borderColor: BRAND.border, color: BRAND.purple }}
-              >
-                <Info size={18} aria-hidden="true" />
-                {t("games.listenClosely.instructions", "Instructions")}
-              </button>
-            </div>
-
-            <div className="mx-auto mt-3 flex size-20 items-center justify-center rounded-full" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
-              <Headphones size={42} strokeWidth={2.2} aria-hidden="true" />
-            </div>
-            <h1 className="mt-3 font-display text-[28px] font-semibold leading-tight tracking-[-0.03em] sm:text-[34px]">
-              {isCompareMode
-                ? t("games.listenClosely.whichMore", "Which sound happened more?")
-                : t("games.listenClosely.previewTarget", "Hear your target sound")}
-            </h1>
-            <p className="mx-auto mt-2 max-w-[560px] text-[16px] font-semibold leading-relaxed" style={{ color: BRAND.muted }}>
-              {isCompareMode ? compareInstruction : introInstruction}
-            </p>
-
-            <div className="mt-4">
-              {isCompareMode ? (
-                  <div className="mx-auto grid max-w-[560px] gap-3 sm:grid-cols-2">
-                    {[
-                      [targetLabel, normalizedSoundscape.target_sound_character],
-                      [secondTargetLabel, normalizedSoundscape.second_target_sound_character],
-                    ].map(([label, soundCharacter]) => (
-                      <button
-                        type="button"
-                        key={soundCharacter}
-                        onClick={() => void playSoundSample(soundCharacter)}
-                        disabled={!canUseListenCloselyAudio()}
-                        className="flex min-h-[72px] items-center justify-center gap-3 rounded-[20px] border-2 bg-white px-4 py-3 text-[19px] font-extrabold leading-tight shadow-sm active:scale-[0.99] disabled:opacity-60"
-                        style={{ borderColor: BRAND.border, color: BRAND.purple }}
-                      >
-                        <Volume2 size={25} aria-hidden="true" />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-              ) : (
-                  <button
-                    type="button"
-                    onClick={() => void playSoundSample(normalizedSoundscape.target_sound_character)}
-                    disabled={!canUseListenCloselyAudio()}
-                    className="mx-auto flex min-h-[88px] w-full max-w-[560px] items-center justify-center gap-4 rounded-[22px] border-2 px-5 text-left shadow-sm active:scale-[0.99] disabled:opacity-60"
-                    style={{ borderColor: BRAND.purple, background: BRAND.softPurple, color: BRAND.purple }}
-                  >
-                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white"><Volume2 size={27} aria-hidden="true" /></span>
-                    <span className="font-display text-[25px] font-semibold leading-tight">
-                    {targetLabel}
-                    </span>
-                  </button>
-              )}
-            </div>
-
-            <div className={`mx-auto mt-5 grid max-w-[560px] gap-2 ${isCompareMode ? "grid-cols-3" : "grid-cols-2"}`}>
-              {[
-                [Ear, t("games.listenClosely.tutorialListen", "Listen")],
-                ...(isCompareMode ? [[Check, t("games.listenClosely.stepCount", "Count")]] : []),
-                [MousePointerClick, isCompareMode ? t("games.listenClosely.tutorialChoose", "Choose more") : t("games.listenClosely.tutorialTap", "Tap when heard")],
-              ].map(([Icon, label], index) => (
-                <div key={label} className="flex min-w-0 flex-col items-center gap-2 rounded-[18px] bg-[#FAF7FC] px-2 py-3">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-white font-black shadow-sm" style={{ color: BRAND.purple }}>
-                    <Icon size={21} aria-hidden="true" />
-                  </span>
-                  <span className="text-[13px] font-extrabold leading-tight" style={{ color: BRAND.muted }}>{index + 1}. {label}</span>
-                </div>
-              ))}
-            </div>
-
-            {loadNote && (
-              <p className="mx-auto mt-4 inline-flex rounded-full px-4 py-2 text-[18px] font-extrabold" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
-                {t("games.listenClosely.practiceLabel", "Practice round")}
-              </p>
-            )}
-            {audioWarning && <p className="mt-4 text-[20px] font-semibold" style={{ color: "#92400E" }}>{audioWarning}</p>}
-
-            <div className="mt-5">
-              <button
-                type="button"
-                onClick={() => void startSession()}
-                data-testid="button-listen-closely-start"
-                className="flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full px-6 text-[19px] font-extrabold text-white shadow-vyva-hero active:scale-[0.99]"
-                style={{ background: BRAND.purple }}
-              >
-                <Play size={20} fill="currentColor" />
-                {t("games.listenClosely.start", "Start")}
-              </button>
-            </div>
-          </section>
-        </div>
-      </BrainCoachActivityShell>
-    );
-  }
-
-  if (screen === "tutorial") {
-    return (
-      <BrainCoachActivityShell
-        title={t("games.listenClosely.title", "Listen Closely")}
-        backLabel={t("common.back", "Back")}
-        onBack={handleExit}
-        testId="listen-closely-flow-shell"
-        presentationId="brain_coach.activity_session.sharpen_senses.listen_closely.tutorial.touch"
-        sceneId="brain_coach.activity_session.sharpen_senses.listen_closely"
-        sceneKind="tutorial"
-        sceneLayout="example_panel"
-      >
-        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5">
-          <section className="rounded-[28px] border bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-5" style={{ borderColor: "#EEE8F1" }}>
-            <ListenTutorialVisual />
-            <h1 className="mt-3 font-display text-[24px] font-semibold leading-tight tracking-[-0.03em] sm:text-[27px]">
-              {t("games.listenClosely.tutorialSubtitle", "Hear the sound. Then respond.")}
-            </h1>
-
-            <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-              {[
-                { label: t("games.listenClosely.tutorialListen", "Listen"), Icon: Headphones },
-                { label: tutorialRespond, Icon: isCompareMode ? Check : Waves },
-                { label: t("games.listenClosely.tutorialResult", "See result"), Icon: Check },
-              ].map(({ label, Icon }) => (
-                <div key={label} className="min-h-[72px] rounded-[18px] px-2 py-2.5" style={{ background: BRAND.softPurple, color: BRAND.purple }}>
-                  <Icon className="mx-auto" size={22} aria-hidden="true" />
-                  <span className="mt-1.5 block text-[13px] font-black leading-tight sm:text-[14px]">{label}</span>
-                </div>
-              ))}
-            </div>
-
-            <p className="mx-auto mt-3 max-w-[560px] text-[13px] font-bold leading-snug sm:text-[14px]" style={{ color: BRAND.muted }}>
-              {t("games.listenClosely.tutorialPace", "Take your time. One steady round is enough.")}
-            </p>
-
+        <CoachIntro
+          level={currentTier}
+          action={t("games.listenClosely.start", "Start")}
+          onStart={() => void startSession()}
+          startTestId="button-listen-closely-start"
+          notice={loadNote ? t("games.listenClosely.practiceLabel", "Practice round") : undefined}
+        >
+          <p className="text-center text-[17px] font-semibold text-[#5B4A61]">
+            {t("games.listenClosely.previewTarget", "Tap to hear a sample.")}
+          </p>
+          {samples.map(([label, soundCharacter]) => (
             <button
               type="button"
-              onClick={closeTutorial}
-              className="mt-4 min-h-[52px] w-full rounded-full px-6 text-[17px] font-extrabold text-white shadow-vyva-card"
-              style={{ background: BRAND.purple }}
+              key={soundCharacter}
+              onClick={() => void playSoundSample(soundCharacter)}
+              disabled={!canUseListenCloselyAudio()}
+              className="flex min-h-[68px] w-full items-center gap-3 rounded-[20px] bg-[#F3E8FF] p-3 text-left text-[20px] font-extrabold leading-tight text-[#6B21A8] disabled:opacity-60"
             >
-              {t("common.continue", "Continue")}
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white"><Volume2 aria-hidden="true" size={26} /></span>
+              {label}
             </button>
-          </section>
-        </div>
+          ))}
+          <p className="text-balance text-center text-[19px] font-bold leading-snug">{isCompareMode ? compareInstruction : introInstruction}</p>
+          {audioWarning && <p role="status" className="text-center font-semibold text-[#92400E]">{audioWarning}</p>}
+        </CoachIntro>
       </BrainCoachActivityShell>
     );
   }
+
 
   if (screen === "playing") {
     return (
@@ -808,7 +617,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
               <div>
                 <h1 className="font-display text-[28px] font-semibold leading-[1.1]" style={{ color: BRAND.muted }}>
                   {isCompareMode
-                    ? t("games.listenClosely.justListen", "Just listen.")
+                    ? compareInstruction
                     : t("games.listenClosely.tapWhenHeard", "Tap when you hear it.")}
                 </h1>
               </div>

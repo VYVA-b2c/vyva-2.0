@@ -24,53 +24,20 @@ describe("Listen Closely", () => {
     i18n.t = (_key: string, fallback?: string) => fallback ?? _key;
   });
 
-  it("shows the tutorial once and reopens it from Instructions", async () => {
+  it("offers a sound preview and Start on the first screen", async () => {
     render(<ListenClosely userId="" onExit={vi.fn()} />);
-
-    expect(await screen.findByText("Hear the sound. Then respond.")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    expect(window.localStorage.getItem("listenClosely:tutorialSeen:v1")).toBe("true");
-    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
-
-    expect(await screen.findByText("Hear the sound. Then respond.")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
-  });
-
-  it("renders the senior-friendly intro and starts the listening screen", async () => {
-    window.localStorage.setItem("listenClosely:tutorialSeen:v1", "true");
-    const onExit = vi.fn();
-    render(<ListenClosely userId="" onExit={onExit} />);
-
-    expect(await screen.findByRole("heading", { name: /Hear your target sound|Which sound happened more\?/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Listen Closely", level: 1 })).toBeInTheDocument();
-    if (screen.queryByText("Which sound happened more?")) {
-      // The compare instruction (translated copy or its fallback) and the extra counting step.
-      expect(screen.getByText(/choose (which one you heard more often|the one you hear most)/)).toBeInTheDocument();
-      expect(screen.getByText("2. Count")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Hear sounds" })).not.toBeInTheDocument();
-      // One preview button per sound; which two sounds is random.
-      const soundButtons = screen.getAllByRole("button").filter((button) => button.textContent && !/^(Instructions|Start)$/.test(button.textContent));
-      expect(soundButtons).toHaveLength(2);
-    }
+    expect(await screen.findByRole("heading", { name: "How to play" })).toBeVisible();
+    expect(screen.getByText("Tap to hear a sample.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toHaveClass("min-h-[60px]");
-    expect(screen.getByText("1. Listen")).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     expect(
-      await screen.findAllByText(/Tap when you hear it\.|Just listen\.|Listen to both sounds/),
+      await screen.findAllByText(/Tap when you hear it\.|Choose the sound|Listen to both sounds/),
     ).not.toHaveLength(0);
   });
 
   it("exits through the provided callback from the intro", async () => {
-    window.localStorage.setItem("listenClosely:tutorialSeen:v1", "true");
     const onExit = vi.fn();
     render(<ListenClosely userId="" onExit={onExit} />);
 
@@ -81,7 +48,6 @@ describe("Listen Closely", () => {
 
   it("keeps an engine-controlled round running when the language changes", async () => {
     vi.useFakeTimers();
-    window.localStorage.setItem("listenClosely:tutorialSeen:v1:member-1", "true");
     const onEngineTrace = vi.fn();
     const engineStep = {
       step_index: 2,

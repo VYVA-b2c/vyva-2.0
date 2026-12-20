@@ -44,6 +44,8 @@ describe("DualTaskWalk", () => {
 
     expect(await screen.findByTestId("dual-task-intro")).toBeInTheDocument();
     expect(screen.getByTestId("dual-task-walk-flow-shell").querySelector("h1")).toHaveTextContent("Dual Task");
+    expect(screen.getByText("Subtract 7 each time. Tap ✓ to confirm.")).toBeVisible();
+    expect(screen.getByText("Tap = when the symbols match.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Start exercise" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "How it works" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Instructions" })).not.toBeInTheDocument();
