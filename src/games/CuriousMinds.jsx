@@ -1,3 +1,4 @@
+import { CoachIntro, CoachCue } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, Check, CircleHelp, MessageCircle, PartyPopper, RefreshCw, Sparkles } from "lucide-react";
 import { useLanguage } from "@/i18n";
@@ -405,37 +406,15 @@ export default function CuriousMinds({
     >
       <div className="mx-auto w-full max-w-[720px] pb-[calc(7rem+env(safe-area-inset-bottom))]" style={{ color: BRAND.ink }}>
         {screen === "tutorial" ? (
-          <section className="mt-6 rounded-[28px] border bg-white p-5 text-center shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <h2 className="font-display text-[36px] leading-tight sm:text-[42px]">{t("games.curiousMinds.tutorialTitle", "How it works")}</h2>
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {[
-                { Icon: Sparkles, label: t("games.curiousMinds.tutorialGuess", "Guess first"), bg: "#FAF7FF" },
-                { Icon: MessageCircle, label: t("games.curiousMinds.tutorialIdeas", "Share ideas"), bg: "#F0FDFA" },
-                { Icon: RefreshCw, label: t("games.curiousMinds.tutorialRemember", "Remember later"), bg: "#FFF7ED" },
-              ].map(({ Icon, label, bg }, index) => (
-                <div key={label} className="relative rounded-[22px] px-4 py-5" style={{ background: bg }}>
-                  <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-black text-white" style={{ background: BRAND.purple }}>
-                    {index + 1}
-                  </span>
-                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-vyva-purple">
-                    <Icon size={28} aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 text-[20px] font-black leading-tight text-vyva-text-1">{label}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mx-auto mt-5 max-w-[28ch] text-[20px] font-bold leading-snug" style={{ color: BRAND.muted }}>
-              {t("games.curiousMinds.tutorialPace", "There are no wrong answers. Take your time.")}
-            </p>
-            <button
-              type="button"
-              onClick={closeTutorial}
-              className="mt-7 min-h-[72px] w-full rounded-full px-6 text-[24px] font-black text-white shadow-vyva-card"
-              style={{ background: BRAND.purple }}
-            >
-              {t("games.curiousMinds.tutorialUnderstand", "I understand")}
-            </button>
-          </section>
+          <CoachIntro
+            title={t("games.curiousMinds.tutorialTitle", "How it works")}
+            action={t("games.curiousMinds.tutorialUnderstand", "I understand")}
+            onStart={closeTutorial}
+          >
+            <CoachCue icon={<Sparkles size={27} />}>{t("games.curiousMinds.tutorialGuess", "Guess first")}</CoachCue>
+            <CoachCue icon={<MessageCircle size={27} />} gold>{t("games.curiousMinds.tutorialIdeas", "Share ideas")}</CoachCue>
+            <CoachCue icon={<RefreshCw size={27} />}>{t("games.curiousMinds.tutorialRemember", "Remember later")}</CoachCue>
+          </CoachIntro>
         ) : null}
 
         {screen === "error" ? (

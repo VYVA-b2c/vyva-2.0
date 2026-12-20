@@ -565,11 +565,10 @@ const FIXTURES: Record<string, Fixture> = {
       },
       assets: [],
     },
-    before: () => { window.localStorage.setItem("listenClosely:tutorialSeen:v1:synthetic-contract-test", "true"); },
     phases: [
       {
         name: "served soundscape",
-        shows: ["ring", "chime"],
+        shows: ["ring", "chime", "Count how often you hear each sound."],
         absent: ["drip", "whoosh"],
       },
       {

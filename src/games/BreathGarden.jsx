@@ -659,14 +659,14 @@ export default function BreathGarden({
       <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col" style={{ color: BRAND.ink }}>
         {screen === "setup" ? (
           <section className="rounded-[28px] border border-[#EEE8F1] bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-6">
-            <div className="mx-auto h-[160px] w-full max-w-[590px] overflow-hidden rounded-[24px] sm:h-[190px]">
+            <div className="mx-auto h-[116px] w-full max-w-[590px] overflow-hidden rounded-[24px] sm:h-[190px]">
               <GardenVisual />
             </div>
             <h2 className="mt-4 font-display text-[25px] font-semibold leading-tight tracking-[-0.03em] sm:text-[28px]">
               {t("games.breathGarden.setupTitle", "A quiet moment to breathe")}
             </h2>
-            <p className="mx-auto mt-1.5 max-w-[470px] text-[14px] font-semibold leading-relaxed sm:text-[15px]" style={{ color: BRAND.muted }}>
-              {t("games.breathGarden.setupGuidance", "Breathe comfortably—there is no need to match the circle perfectly.")}
+            <p className="mx-auto mt-1.5 max-w-[470px] text-[16px] font-semibold leading-snug" style={{ color: BRAND.muted }}>
+              {t("games.breathGarden.setupGuidance", "Follow the circle at your own pace.")}
             </p>
             <fieldset className="mx-auto mt-4 max-w-[360px]">
               <legend className="mb-2 text-[13px] font-extrabold" style={{ color: BRAND.muted }}>
@@ -682,7 +682,7 @@ export default function BreathGarden({
               <legend className="mb-2 text-[13px] font-extrabold" style={{ color: BRAND.muted }}>
                 {t("games.breathGarden.chooseGuidance", "Guidance")}
               </legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 <GuidanceChoice
                   mode="guided"
                   selected={guidanceMode === "guided"}

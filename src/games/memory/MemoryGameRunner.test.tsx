@@ -321,8 +321,7 @@ describe("MemoryGameRunner word recall", () => {
     renderMemoryGame("/memory-games/number_memory?level=6&variant=number_memory-l6-v1");
 
     expect(await screen.findByText("Level 6")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Remember in the same order" })).toBeInTheDocument();
-    expect(screen.getByText("Watch or listen, then repeat the numbers in the same order.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Repeat the numbers in the same order." })).toBeInTheDocument();
     expect(screen.queryByText(/Example:/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -353,7 +352,7 @@ describe("MemoryGameRunner word recall", () => {
     expect(await screen.findByRole("heading", { name: "Find the pairs" })).toBeInTheDocument();
     expect(screen.queryByText("Turn over two cards at a time.")).not.toBeInTheDocument();
     expect(screen.queryByText("Different pictures? Both cards turn back. Try another pair.")).not.toBeInTheDocument();
-    expect(screen.getByText("Find all 3 pairs to finish. There is no timer.")).toBeInTheDocument();
+    expect(screen.getByText("Matching cards stay open.")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Start Level 1" }));

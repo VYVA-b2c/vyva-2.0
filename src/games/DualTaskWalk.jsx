@@ -1,3 +1,4 @@
+import { CoachIntro, CoachCue } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Brain,
@@ -904,46 +905,16 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
         sceneKind="intro"
         sceneLayout="dual_task_preview"
       >
-        <div className="pb-6" data-testid="dual-task-intro">
-        <div className="mx-auto flex w-full max-w-[820px] flex-col rounded-[28px] border border-[#EEE8F1] bg-white p-5 shadow-vyva-card sm:p-6">
-          <div className="flex shrink-0 items-center justify-center gap-3">
-            <div className="flex min-h-[56px] items-center rounded-full bg-[#FEF3C7] px-5 text-[21px] font-bold text-[#92400E]">
-              {text.level} {currentSequence.difficulty_tier}
-            </div>
-          </div>
-
-          <main className="flex min-h-0 flex-1 flex-col justify-center py-5">
-            <div className="text-center">
-              <p className="mx-auto max-w-[26ch] text-[22px] font-bold leading-[1.35] text-[#5B4B71]">{text.subtitle}</p>
-            </div>
-
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 md:mt-7">
-              <div className="flex min-h-[124px] items-center gap-4 rounded-[24px] border bg-white p-5 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-                <div className="flex h-[64px] w-[64px] flex-shrink-0 items-center justify-center rounded-[20px]" style={{ background: BRAND.softPurple }}>
-                  <Brain className="h-10 w-10" style={{ color: BRAND.purple }} />
-                </div>
-                <p className="text-[24px] font-bold leading-[1.2]">{text.countBack}</p>
-              </div>
-              <div className="flex min-h-[124px] items-center gap-4 rounded-[24px] border bg-white p-5 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-                <div className="flex h-[64px] w-[64px] flex-shrink-0 items-center justify-center rounded-[20px] bg-[#FFF7ED]">
-                  <Eye className="h-10 w-10" style={{ color: BRAND.gold }} />
-                </div>
-                <p className="text-[24px] font-bold leading-[1.2]">{text.tapMatch}</p>
-              </div>
-            </div>
-          </main>
-
-          <button
-            type="button"
-            onClick={() => startRound()}
-            data-testid="button-dual-task-start"
-            className="min-h-[72px] w-full shrink-0 rounded-full px-6 text-[26px] font-bold text-white shadow-vyva-card sm:px-8 sm:text-[28px]"
-            style={{ background: BRAND.purple }}
-          >
-            {text.start}
-          </button>
-        </div>
-        </div>
+        <CoachIntro
+          testId="dual-task-intro"
+          level={currentSequence.difficulty_tier}
+          action={text.start}
+          onStart={() => startRound()}
+          startTestId="button-dual-task-start"
+        >
+          <CoachCue icon="−7">{text.countBack}</CoachCue>
+          <CoachCue icon="=" gold>{text.tapMatch}</CoachCue>
+        </CoachIntro>
       </BrainCoachActivityShell>
     );
   }
