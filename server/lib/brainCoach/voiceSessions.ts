@@ -40,11 +40,11 @@ function storyWords(value: string) {
 function storyContextPhrase(value: string, prompt: string, locale: string) {
   const language = locale.split("-")[0]!;
   const leadIns: Record<string, RegExp> = {
-    en: /^(?:i think |i said |the answer is |the answer was )?(?:it was |it is |it s )?/,
-    de: /^(?:ich glaube |die antwort ist )?(?:es war |es waren |es ist |es sind )?/,
-    es: /^(?:creo que |la respuesta es )?(?:era |eran |es |son )?/,
-    fr: /^(?:je pense que |la réponse est )?(?:c était |c est |ce sont |c étaient )?/,
-    pt: /^(?:acho que |a resposta é )?(?:era |eram |é |são )?/,
+    en: /^(?:(?:i think |i said |the answer is |the answer was )(?:it was |it is |it s )?|it was |it is |it s )/,
+    de: /^(?:(?:ich glaube |die antwort ist )(?:es war |es waren |es ist |es sind )?|es war |es waren |es ist |es sind )/,
+    es: /^(?:(?:creo que |la respuesta es )(?:era |eran |es |son )?|era |eran |es |son )/,
+    fr: /^(?:(?:je pense que |la réponse est )(?:c était |c est |ce sont |c étaient )?|c était |c est |ce sont |c étaient )/,
+    pt: /^(?:(?:acho que |a resposta é )(?:era |eram |é |são )?|era |eram |é |são )/,
   };
   const ambiguous: Record<string, RegExp> = {
     en: /\b(?:not|no|or|either|rather|without)\b/,
@@ -53,7 +53,9 @@ function storyContextPhrase(value: string, prompt: string, locale: string) {
     fr: /\b(?:pas|non|ni|ou|sans)\b/,
     pt: /\b(?:não|nem|ou|sem)\b/,
   };
-  const phrase = storyWords(value).replace(leadIns[language] ?? /$^/, "").trim();
+  const spoken = storyWords(value);
+  const leadIn = leadIns[language];
+  const phrase = (leadIn ? spoken.replace(leadIn, "") : spoken).trim();
   if (!phrase || ambiguous[language]?.test(phrase)) return null;
   // The added detail must come from the actual story. Word boundaries prevent
   // matching fragments of words, and no free-text keyword matching is used.
