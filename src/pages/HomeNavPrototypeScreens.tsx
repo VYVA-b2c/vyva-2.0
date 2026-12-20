@@ -470,6 +470,7 @@ export function PrototypeSymptomAssessmentShell({
   onInteractionModeChange,
   onBack,
   shellContract,
+  headerTitle,
   inlineVoiceControl = false,
 }: {
   children: ReactNode;
@@ -477,6 +478,7 @@ export function PrototypeSymptomAssessmentShell({
   onInteractionModeChange: (mode: "voice" | "touch") => void;
   onBack: () => void;
   shellContract: SymptomAssessmentShellContract;
+  headerTitle?: string;
   inlineVoiceControl?: boolean;
 }) {
   const { t } = useLanguage();
@@ -484,7 +486,8 @@ export function PrototypeSymptomAssessmentShell({
     <CanonicalDetailFlowShell
       shellTestId="prototype-symptom-assessment-screen"
       contentTestId="prototype-symptom-assessment-content"
-      shellContract={{ ...shellContract, headerTitle: t("health.symptomCheck.title", shellContract.headerTitle) }}
+      frameClassName={headerTitle ? "[@media(max-width:360px)]:!px-4" : undefined}
+      shellContract={{ ...shellContract, headerTitle: headerTitle ?? t("health.symptomCheck.title", shellContract.headerTitle) }}
       interactionMode={interactionMode}
       onInteractionModeChange={onInteractionModeChange}
       inlineVoiceControl={inlineVoiceControl}

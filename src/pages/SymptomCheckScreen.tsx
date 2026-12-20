@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, Brain, Calendar, Car, ChevronLeft, Share2, CheckCircle, AlertTriangle, ArrowRight, Droplets, Eye, ClipboardList, FileText, Gauge, Heart, HeartPulse, Home, Keyboard, Loader2, Mail, Mic, PhoneCall, Pill, RefreshCw, Send, ShieldCheck, ShoppingBasket, Square, Stethoscope, Users, Wind, type LucideIcon } from "lucide-react";
+import { Activity, Brain, Calendar, Car, ChevronDown, ChevronLeft, Share2, CheckCircle, AlertTriangle, ArrowRight, Droplets, Eye, ClipboardList, FileText, Gauge, Heart, HeartPulse, Home, Keyboard, Loader2, Mail, Mic, PhoneCall, Pill, RefreshCw, Send, ShieldCheck, ShoppingBasket, Square, Stethoscope, Users, Wind, type LucideIcon } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import TriageChat, { stepBackTriageDraft, type TriageChatDraft } from "@/components/TriageChat";
 import { useProfile } from "@/contexts/ProfileContext";
@@ -2535,6 +2535,7 @@ export function ReportScreen({
   latestVitalReadings = [],
   refinementStatus,
   onRefineVital,
+  fromReports = false,
   onDone,
 }: {
   summary: TriageSummary;
@@ -2549,10 +2550,11 @@ export function ReportScreen({
   emergencyContact?: EmergencyContact | null;
   latestVitalReadings?: LatestVitalReading[];
   refinementStatus: RefinementStatus;
+  fromReports?: boolean;
   onRefineVital?: (config: RefinementVitalConfig, rawValue: string) => Promise<void>;
   onDone: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { isDark } = useHomeMasterTheme();
   const { toast } = useToast();
@@ -2957,7 +2959,9 @@ export function ReportScreen({
   const remainingRecommendations = visibleRecommendations.slice(2);
   const visibleWatchSigns = uniqueLines(summary.watchSigns ?? []).slice(0, 2);
   const visiblePatterns = (summary.possiblePatterns ?? []).slice(0, 3);
-  const visibleChangeTriggers = uniqueLines(summary.changePlanTriggers ?? summary.watchSigns ?? []).slice(0, 3);
+  const visibleChangeTriggers = fromReports
+    ? uniqueLines([...(summary.changePlanTriggers ?? []), ...(summary.watchSigns ?? [])])
+    : uniqueLines(summary.changePlanTriggers ?? summary.watchSigns ?? []).slice(0, 3);
   const contextNotes = uniqueLines([...(summary.profileConsiderations ?? []), ...(summary.vitalsNotes ?? []), ...(summary.scanNotes ?? [])]);
   const reportContextConfidence = summary.contextConfidence;
   const reportConfidenceScore = typeof reportContextConfidence?.score === "number"
@@ -3194,6 +3198,270 @@ export function ReportScreen({
   };
   const PrimaryActionIcon = primaryAction.Icon;
 
+  const warnings = (
+    <>
+        {!isEmergency && visibleChangeTriggers.length ? (
+          <div className={`flex items-start gap-3 rounded-[20px] border px-3 py-3 ${isDark ? "border-[#6A4B25] bg-[#2B2118] text-[#F7E4BE] shadow-[0_10px_24px_rgba(0,0,0,0.18)]" : "border-[#FED7AA] bg-[#FFF7ED] text-[#9A3412] shadow-[0_8px_20px_rgba(154,52,18,0.07)]"}`} data-testid="card-report-watch-highlight">
+            <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[13px] ${isDark ? "bg-[#3B2B19] text-[#F8AE1B]" : "bg-[#FFEDD5] text-[#C2410C]"}`}>
+              <AlertTriangle size={17} />
+            </span>
+            <span className="min-w-0">
+              <span className={`block font-body text-[11px] font-black uppercase tracking-[0.09em] ${isDark ? "text-[#F8AE1B]" : "text-[#C2410C]"}`}>
+                {t("health.symptomCheck.report.changePlanIf", "Change the plan if")}
+              </span>
+              <span className={`mt-0.5 block font-body text-[14px] font-black leading-snug ${isDark ? "text-[#F7E4BE]" : "text-[#9A3412]"}`}>
+                {visibleChangeTriggers.join(" ")}
+              </span>
+            </span>
+          </div>
+        ) : null}
+
+        {isEmergency ? (
+          <section className="rounded-[20px] border-2 border-[#DC2626] bg-[#FEF2F2] p-4 text-[#991B1B] shadow-[0_10px_24px_rgba(220,38,38,0.12)]" data-testid="card-report-emergency">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={18} />
+              <p className="font-body text-[12px] font-extrabold uppercase tracking-[0.1em]">
+                {t("health.symptomCheck.report.emergencyDoNotWait", "Do not wait")}
+              </p>
+            </div>
+            <p className="mt-2 font-body text-[15px] font-bold leading-snug">{emergencyBody}</p>
+          </section>
+        ) : null}
+    </>
+  );
+
+  const findings = (
+    <>
+        {summary.interpretation ? (
+          <section className={`mt-4 border-t px-1 pt-4 sm:px-2 ${isDark ? "border-white/[0.12]" : "border-[#E7DCF8]"}`} data-testid="card-report-interpretation">
+            <div className="flex items-start gap-3">
+              <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[13px] ${isDark ? "bg-[#45325E]" : "bg-[#F5F3FF]"}`}>
+                <VyvaIcon icon={Brain} accent="step" size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className={`font-body text-[11px] font-extrabold uppercase tracking-[0.1em] ${isDark ? "text-[#D8B4FE]" : "text-vyva-purple"}`}>
+                  {t("health.symptomCheck.report.whatAnswersMean", "What your answers mean")}
+                </p>
+                <p className="mt-1 font-body text-[14px] font-bold leading-relaxed text-vyva-text-2 sm:text-[15px]">{summary.interpretation}</p>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {visiblePatterns.length ? (
+          <section className={`mt-4 border-t px-1 pt-4 sm:px-2 ${isDark ? "border-white/[0.12]" : "border-[#E7DCF8]"}`} data-testid="card-report-possible-patterns">
+            <p className="font-body text-[12px] font-extrabold uppercase tracking-[0.1em] text-vyva-text-3">{t("health.symptomCheck.report.possibleSituations", "Possible situations")}</p>
+            <p className="mt-1 font-body text-[13px] font-bold leading-snug text-vyva-text-2">{t("health.symptomCheck.report.notDiagnosis", "These are patterns your answers can sometimes fit, not a diagnosis.")}</p>
+            <div className="mt-3 grid gap-2">
+              {visiblePatterns.map((pattern, index) => (
+                <article key={pattern.id} className={`rounded-[16px] px-3 py-3 ${isDark ? "bg-white/[0.055]" : "bg-[#FFFCF8]"}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="font-body text-[15px] font-black leading-snug text-vyva-text-1">{pattern.label}</h2>
+                    <span className={`flex-shrink-0 rounded-full px-2 py-1 font-body text-[10px] font-black uppercase tracking-[0.06em] ${isDark ? "bg-[#45325E] text-[#D8B4FE]" : "bg-[#F5F3FF] text-vyva-purple"}`}>
+                      {index === 0
+                        ? t("health.symptomCheck.report.moreConsistent", "More consistent")
+                        : t("health.symptomCheck.report.alsoPossible", "Also possible")}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-body text-[13px] font-semibold leading-relaxed text-vyva-text-2">{pattern.explanation}</p>
+                  {(pattern.supportingAnswers.length || pattern.clarifyingSigns.length) ? (
+                    <details className="group mt-2">
+                      <summary className="cursor-pointer list-none font-body text-[12px] font-black text-vyva-purple">
+                        {t("health.symptomCheck.report.whyThisSituation", "Why?")}
+                      </summary>
+                      <div className={`mt-2 border-t pt-2 ${isDark ? "border-white/[0.1]" : "border-[#EEE5DC]"}`}>
+                        {pattern.supportingAnswers.length ? <p className="font-body text-[12px] font-bold leading-snug text-vyva-text-3">{t("health.symptomCheck.report.basedOn", "Based on")}: {pattern.supportingAnswers.join("; ")}</p> : null}
+                        {pattern.clarifyingSigns.length ? <p className="mt-1 font-body text-[12px] font-bold leading-snug text-vyva-text-2">{t("health.symptomCheck.report.helpNarrow", "What would help narrow it")}: {pattern.clarifyingSigns.join("; ")}</p> : null}
+                      </div>
+                    </details>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {!isEmergency && reportMissingSignals.length ? (
+          <section className={`mt-3 flex items-start gap-3 rounded-[16px] px-3 py-3 ${isDark ? "bg-[#30243A]" : "bg-[#F5F3FF]"}`} data-testid="card-report-actionable-uncertainty">
+            <Activity size={18} className="mt-0.5 flex-shrink-0 text-vyva-purple" />
+            <div className="min-w-0">
+              <p className="font-body text-[11px] font-black uppercase tracking-[0.09em] text-vyva-purple">
+                {t("health.symptomCheck.report.makeMorePrecise", "To make this more precise")}
+              </p>
+              <p className="mt-1 font-body text-[13px] font-bold leading-relaxed text-vyva-text-2">
+                {t("health.symptomCheck.report.missingReadingsActionable", "A {{readings}} reading would help VYVA refine this assessment.", {
+                  readings: reportMissingSignals.slice(0, 2).join(` ${t("common.and", "and")} `),
+                })}
+              </p>
+            </div>
+          </section>
+        ) : null}
+    </>
+  );
+
+  const plan = (
+    <>
+          <div className="mt-3 grid gap-3 sm:gap-4">
+            <ol className="grid gap-2 sm:gap-3">
+            {planSteps.map((recommendation, index) => (
+              <li key={`${recommendation}-${index}`} className={`flex items-start gap-3 rounded-[16px] border p-2.5 sm:rounded-[20px] sm:p-3 ${isDark ? "border-white/[0.1] bg-[#352842]" : "border-[#F1E8DE] bg-[#FFFCF8]"}`}>
+                <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-vyva-purple font-body text-[12px] font-black text-white sm:h-8 sm:w-8 sm:text-[13px]">
+                  {index + 1}
+                </span>
+                <span className="min-w-0 pt-0.5 font-body text-[14px] font-bold leading-snug text-vyva-text-1 sm:text-[16px]">
+                  {recommendation}
+                </span>
+              </li>
+            ))}
+            </ol>
+            {supportActions.length ? (
+            <div className={`rounded-[22px] border p-3 ${isDark ? "border-white/[0.14] bg-[#3B294C]" : "border-[#E7DCF8] bg-[#F8F5FF]"}`} data-testid="report-support-actions">
+              <p className={`font-body text-[12px] font-bold uppercase tracking-[0.1em] ${isDark ? "text-[#D8B4FE]" : "text-vyva-purple"}`}>
+                {t("health.symptomCheck.report.supportOptions", "Useful support")}
+              </p>
+              <div className="mt-3 grid min-w-0 gap-2 lg:grid-cols-3">
+                {supportActions.map((action) => {
+                  const Icon = action.Icon;
+                  const className = `vyva-tap inline-flex min-h-[48px] w-full min-w-0 items-center justify-center gap-2 rounded-[16px] border px-3 py-3 text-center font-body text-[14px] font-semibold leading-[1.4] tracking-[-0.005em] shadow-sm ${isDark ? "border-white/[0.14] bg-[#2D2038] text-[#D8B4FE]" : "border-[#E7DCF8] bg-white text-vyva-purple"}`;
+                  if (action.href) {
+                    return (
+                      <a key={action.kind} href={action.href} aria-label={action.ariaLabel} data-testid={`button-report-support-${action.kind}`} className={className}>
+                        <Icon size={18} className="flex-shrink-0" />
+                        <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{action.label}</span>
+                      </a>
+                    );
+                  }
+                  return (
+                    <button key={action.kind} type="button" onClick={action.onClick} aria-label={action.ariaLabel} data-testid={`button-report-support-${action.kind}`} className={className}>
+                      <Icon size={18} className="flex-shrink-0" />
+                      <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{action.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            ) : null}
+          </div>
+    </>
+  );
+
+  const footer = (
+    <>
+        {doctorShareHref ? (
+          <a
+            href={doctorShareHref}
+            aria-label={t("health.symptomCheck.report.shareWithDoctor", "Share with doctor")}
+            title={doctorShareTarget?.name}
+            data-testid="link-report-share-doctor"
+            className="vyva-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[16px] bg-vyva-purple px-4 text-center font-body text-[14px] font-black leading-tight text-white shadow-[0_10px_22px_rgba(107,33,168,0.18)]"
+          >
+            <Send size={17} className="flex-shrink-0" />
+            {t("health.symptomCheck.report.shareWithDoctor", "Share with doctor")}
+          </a>
+        ) : null}
+
+        <div className="grid min-w-0 grid-cols-2 gap-2" data-testid="report-footer-actions">
+          <button
+            type="button"
+            onClick={onDone}
+            data-testid="button-report-done"
+            className={`vyva-tap min-h-[48px] min-w-0 rounded-[16px] border px-3 text-center font-body text-[14px] font-black leading-tight ${isDark ? "border-[#4A3657] bg-[#24182E] text-[#EEE4F8]" : "border-[#E7DCF8] bg-[#FBF8FF] text-vyva-purple"}`}
+          >
+            {fromReports ? t("informes.title", "My Reports") : t("health.symptomCheck.report.returnToHealth", "Return to My Health")}
+          </button>
+          <button
+            type="button"
+            onClick={handleShare}
+            data-testid="button-report-share-footer"
+            className="vyva-tap inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-[16px] bg-vyva-purple px-3 text-center font-body text-[14px] font-black leading-tight text-white shadow-[0_10px_22px_rgba(107,33,168,0.18)]"
+          >
+            <Share2 size={17} className="flex-shrink-0" />
+            {t("health.symptomCheck.report.shareShort", "Share")}
+          </button>
+        </div>
+
+        <p className="px-3 text-center font-body text-[11px] leading-relaxed text-vyva-text-3 sm:px-8">
+          {t("health.symptomCheck.report.disclaimer")}
+        </p>
+    </>
+  );
+
+  if (fromReports) {
+    const tone = isDark ? darkHeroVisual : lightHeroVisual;
+    const panel = `group rounded-[22px] border px-4 shadow-sm ${isDark ? "border-white/15 bg-[#2B2038]" : "border-[#EADDF4] bg-white"}`;
+    const heading = "flex min-h-14 cursor-pointer list-none items-center gap-2 py-2 text-[18px] font-bold leading-tight [&::-webkit-details-marker]:hidden";
+    return (
+      <div className="symptom-canonical-report flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="symptom-check-report">
+        <div ref={reportTopRef} />
+        <div className="mx-auto w-full max-w-[760px] space-y-2 pb-40 font-body [overflow-wrap:anywhere]">
+          <section data-testid="card-report-overview" data-approved-frame="summary.share_or_save">
+            <div className="rounded-[24px] border p-4" style={{ background: tone.background, borderColor: tone.border }}>
+              <div data-testid="card-report-answer" data-theme-surface={isDark ? "canonical-dark" : "canonical-light"} data-recommendation-tone={recommendationTone}>
+                <div className="flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full" style={{ background: tone.iconBg }}>
+                    <VyvaIcon icon={UrgencyIcon} accent={urgencyIconAccent} size={25} tone={isDark ? "inverse" : "brand"} />
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 leading-tight">
+                      <p className="text-[16px] font-bold" style={{ color: tone.accent }}>{urgencyQualifierText}</p>
+                      {savedReport?.created_at && (
+                        <time className="text-[15px] font-medium opacity-85" dateTime={savedReport.created_at}>
+                          {new Date(savedReport.created_at).toLocaleDateString(i18n?.resolvedLanguage, { day: "numeric", month: "short", year: "numeric" })}
+                        </time>
+                      )}
+                    </div>
+                    <h2 className="mt-1 text-[21px] font-bold leading-tight">{summary.chiefComplaint || t("health.symptomCheck.report.checkComplete", "Your check is complete")}</h2>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 space-y-3 border-t pt-3" style={{ borderColor: tone.border }} data-testid="card-report-do-now">
+                <p className="text-[21px] font-bold leading-tight">{nextStepDisplayText}</p>
+                {summary.reassessmentWindow && (
+                  <p className="text-[16px] font-semibold leading-snug" data-testid="report-reassessment-window">
+                    {t("health.symptomCheck.report.whenToReassess", "When to reassess")} · {summary.reassessmentWindow}
+                  </p>
+                )}
+                <button type="button" onClick={primaryAction.onClick} disabled={isEmergency && !emergencyContact?.telHref}
+                  data-testid={primaryAction.testId}
+                  className={`vyva-tap flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-[18px] font-bold ${primaryAction.className}`}>
+                  <PrimaryActionIcon size={20} className="shrink-0" />
+                  {primaryAction.label}
+                </button>
+              </div>
+            </div>
+          </section>
+          {warnings}
+          <details className={panel} data-testid="card-report-plan-details">
+            <summary className={heading}>
+              <VyvaIcon icon={ClipboardList} accent="step" tone={isDark ? "inverse" : "brand"} size={23} />
+              {t("reportUI.carePlan", "Your plan")}
+              <ChevronDown size={20} className="ml-auto shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="pb-4">{plan}</div>
+          </details>
+          <details className={panel} data-testid="saved-report-details">
+            <summary className={heading}>
+              <VyvaIcon icon={FileText} accent="spark" tone={isDark ? "inverse" : "brand"} size={23} />
+              {t("reportUI.reportDetails", "Report details")}
+              <ChevronDown size={20} className="ml-auto shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 pb-4 text-[16px] leading-snug">
+              <p>{recommendationExplanation}</p>
+              {findings}
+              {vitalsSummaryItems.length ? (
+                <section className={`border-t pt-3 ${isDark ? "border-white/15" : "border-[#EADDF4]"}`} data-testid="card-report-vitals-summary">
+                  <h3 className="mb-1 font-bold">{t("health.symptomCheck.report.readingsUsed", "Readings used")}</h3>
+                  {vitalsSummaryItems.map((reading) => <p key={reading}>{reading}</p>)}
+                </section>
+              ) : null}
+            </div>
+          </details>
+          <div className="space-y-2 [&_button]:!rounded-full [&_button]:!text-[16px] [&>a]:!rounded-full [&>a]:!bg-transparent [&>a]:!text-inherit [&>a]:!text-[16px] [&>a]:!shadow-none [&>p]:!text-[14px] [&>p]:!text-inherit [&>p]:opacity-85">{footer}</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="symptom-canonical-report flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="symptom-check-report">
       <div ref={reportTopRef} />
@@ -3301,71 +3569,7 @@ export function ReportScreen({
           </div>
         </section>
 
-        {summary.interpretation ? (
-          <section className={`mt-4 border-t px-1 pt-4 sm:px-2 ${isDark ? "border-white/[0.12]" : "border-[#E7DCF8]"}`} data-testid="card-report-interpretation">
-            <div className="flex items-start gap-3">
-              <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[13px] ${isDark ? "bg-[#45325E]" : "bg-[#F5F3FF]"}`}>
-                <VyvaIcon icon={Brain} accent="step" size={18} />
-              </span>
-              <div className="min-w-0">
-                <p className={`font-body text-[11px] font-extrabold uppercase tracking-[0.1em] ${isDark ? "text-[#D8B4FE]" : "text-vyva-purple"}`}>
-                  {t("health.symptomCheck.report.whatAnswersMean", "What your answers mean")}
-                </p>
-                <p className="mt-1 font-body text-[14px] font-bold leading-relaxed text-vyva-text-2 sm:text-[15px]">{summary.interpretation}</p>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {visiblePatterns.length ? (
-          <section className={`mt-4 border-t px-1 pt-4 sm:px-2 ${isDark ? "border-white/[0.12]" : "border-[#E7DCF8]"}`} data-testid="card-report-possible-patterns">
-            <p className="font-body text-[12px] font-extrabold uppercase tracking-[0.1em] text-vyva-text-3">{t("health.symptomCheck.report.possibleSituations", "Possible situations")}</p>
-            <p className="mt-1 font-body text-[13px] font-bold leading-snug text-vyva-text-2">{t("health.symptomCheck.report.notDiagnosis", "These are patterns your answers can sometimes fit, not a diagnosis.")}</p>
-            <div className="mt-3 grid gap-2">
-              {visiblePatterns.map((pattern, index) => (
-                <article key={pattern.id} className={`rounded-[16px] px-3 py-3 ${isDark ? "bg-white/[0.055]" : "bg-[#FFFCF8]"}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-body text-[15px] font-black leading-snug text-vyva-text-1">{pattern.label}</h2>
-                    <span className={`flex-shrink-0 rounded-full px-2 py-1 font-body text-[10px] font-black uppercase tracking-[0.06em] ${isDark ? "bg-[#45325E] text-[#D8B4FE]" : "bg-[#F5F3FF] text-vyva-purple"}`}>
-                      {index === 0
-                        ? t("health.symptomCheck.report.moreConsistent", "More consistent")
-                        : t("health.symptomCheck.report.alsoPossible", "Also possible")}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-body text-[13px] font-semibold leading-relaxed text-vyva-text-2">{pattern.explanation}</p>
-                  {(pattern.supportingAnswers.length || pattern.clarifyingSigns.length) ? (
-                    <details className="group mt-2">
-                      <summary className="cursor-pointer list-none font-body text-[12px] font-black text-vyva-purple">
-                        {t("health.symptomCheck.report.whyThisSituation", "Why?")}
-                      </summary>
-                      <div className={`mt-2 border-t pt-2 ${isDark ? "border-white/[0.1]" : "border-[#EEE5DC]"}`}>
-                        {pattern.supportingAnswers.length ? <p className="font-body text-[12px] font-bold leading-snug text-vyva-text-3">{t("health.symptomCheck.report.basedOn", "Based on")}: {pattern.supportingAnswers.join("; ")}</p> : null}
-                        {pattern.clarifyingSigns.length ? <p className="mt-1 font-body text-[12px] font-bold leading-snug text-vyva-text-2">{t("health.symptomCheck.report.helpNarrow", "What would help narrow it")}: {pattern.clarifyingSigns.join("; ")}</p> : null}
-                      </div>
-                    </details>
-                  ) : null}
-                </article>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {!isEmergency && reportMissingSignals.length ? (
-          <section className={`mt-3 flex items-start gap-3 rounded-[16px] px-3 py-3 ${isDark ? "bg-[#30243A]" : "bg-[#F5F3FF]"}`} data-testid="card-report-actionable-uncertainty">
-            <Activity size={18} className="mt-0.5 flex-shrink-0 text-vyva-purple" />
-            <div className="min-w-0">
-              <p className="font-body text-[11px] font-black uppercase tracking-[0.09em] text-vyva-purple">
-                {t("health.symptomCheck.report.makeMorePrecise", "To make this more precise")}
-              </p>
-              <p className="mt-1 font-body text-[13px] font-bold leading-relaxed text-vyva-text-2">
-                {t("health.symptomCheck.report.missingReadingsActionable", "A {{readings}} reading would help VYVA refine this assessment.", {
-                  readings: reportMissingSignals.slice(0, 2).join(` ${t("common.and", "and")} `),
-                })}
-              </p>
-            </div>
-          </section>
-        ) : null}
-
+        {findings}
         <section className={`mt-4 border-t px-1 pt-4 sm:px-2 ${isDark ? "border-white/[0.12]" : "border-[#E7DCF8]"}`} data-testid="card-report-plan-details">
           <div className="flex items-center gap-3">
             <span className="flex min-w-0 items-center gap-3">
@@ -3380,80 +3584,13 @@ export function ReportScreen({
               </span>
             </span>
           </div>
-          <div className="mt-3 grid gap-3 sm:gap-4">
-            <ol className="grid gap-2 sm:gap-3">
-            {planSteps.map((recommendation, index) => (
-              <li key={`${recommendation}-${index}`} className={`flex items-start gap-3 rounded-[16px] border p-2.5 sm:rounded-[20px] sm:p-3 ${isDark ? "border-white/[0.1] bg-[#352842]" : "border-[#F1E8DE] bg-[#FFFCF8]"}`}>
-                <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-vyva-purple font-body text-[12px] font-black text-white sm:h-8 sm:w-8 sm:text-[13px]">
-                  {index + 1}
-                </span>
-                <span className="min-w-0 pt-0.5 font-body text-[14px] font-bold leading-snug text-vyva-text-1 sm:text-[16px]">
-                  {recommendation}
-                </span>
-              </li>
-            ))}
-            </ol>
-            {supportActions.length ? (
-            <div className={`rounded-[22px] border p-3 ${isDark ? "border-white/[0.14] bg-[#3B294C]" : "border-[#E7DCF8] bg-[#F8F5FF]"}`} data-testid="report-support-actions">
-              <p className={`font-body text-[12px] font-bold uppercase tracking-[0.1em] ${isDark ? "text-[#D8B4FE]" : "text-vyva-purple"}`}>
-                {t("health.symptomCheck.report.supportOptions", "Useful support")}
-              </p>
-              <div className="mt-3 grid min-w-0 gap-2 lg:grid-cols-3">
-                {supportActions.map((action) => {
-                  const Icon = action.Icon;
-                  const className = `vyva-tap inline-flex min-h-[48px] w-full min-w-0 items-center justify-center gap-2 rounded-[16px] border px-3 py-3 text-center font-body text-[14px] font-semibold leading-[1.4] tracking-[-0.005em] shadow-sm ${isDark ? "border-white/[0.14] bg-[#2D2038] text-[#D8B4FE]" : "border-[#E7DCF8] bg-white text-vyva-purple"}`;
-                  if (action.href) {
-                    return (
-                      <a key={action.kind} href={action.href} aria-label={action.ariaLabel} data-testid={`button-report-support-${action.kind}`} className={className}>
-                        <Icon size={18} className="flex-shrink-0" />
-                        <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{action.label}</span>
-                      </a>
-                    );
-                  }
-                  return (
-                    <button key={action.kind} type="button" onClick={action.onClick} aria-label={action.ariaLabel} data-testid={`button-report-support-${action.kind}`} className={className}>
-                      <Icon size={18} className="flex-shrink-0" />
-                      <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{action.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            ) : null}
-          </div>
+          {plan}
         </section>
       </section>
 
       <div className="mx-auto mt-3 flex w-[calc(100%_-_28px)] max-w-[330px] flex-col gap-3 pb-[152px] sm:max-w-[760px] sm:pb-[168px]">
 
-        {!isEmergency && visibleChangeTriggers.length ? (
-          <div className={`flex items-start gap-3 rounded-[20px] border px-3 py-3 ${isDark ? "border-[#6A4B25] bg-[#2B2118] text-[#F7E4BE] shadow-[0_10px_24px_rgba(0,0,0,0.18)]" : "border-[#FED7AA] bg-[#FFF7ED] text-[#9A3412] shadow-[0_8px_20px_rgba(154,52,18,0.07)]"}`} data-testid="card-report-watch-highlight">
-            <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[13px] ${isDark ? "bg-[#3B2B19] text-[#F8AE1B]" : "bg-[#FFEDD5] text-[#C2410C]"}`}>
-              <AlertTriangle size={17} />
-            </span>
-            <span className="min-w-0">
-              <span className={`block font-body text-[11px] font-black uppercase tracking-[0.09em] ${isDark ? "text-[#F8AE1B]" : "text-[#C2410C]"}`}>
-                {t("health.symptomCheck.report.changePlanIf", "Change the plan if")}
-              </span>
-              <span className={`mt-0.5 block font-body text-[14px] font-black leading-snug ${isDark ? "text-[#F7E4BE]" : "text-[#9A3412]"}`}>
-                {visibleChangeTriggers.join(" ")}
-              </span>
-            </span>
-          </div>
-        ) : null}
-
-        {isEmergency ? (
-          <section className="rounded-[20px] border-2 border-[#DC2626] bg-[#FEF2F2] p-4 text-[#991B1B] shadow-[0_10px_24px_rgba(220,38,38,0.12)]" data-testid="card-report-emergency">
-            <div className="flex items-center gap-2">
-              <AlertTriangle size={18} />
-              <p className="font-body text-[12px] font-extrabold uppercase tracking-[0.1em]">
-                {t("health.symptomCheck.report.emergencyDoNotWait", "Do not wait")}
-              </p>
-            </div>
-            <p className="mt-2 font-body text-[15px] font-bold leading-snug">{emergencyBody}</p>
-          </section>
-        ) : null}
-
+        {warnings}
         {vitalsSummaryItems.length ? (
           <section className={`rounded-[20px] border p-3 ${isDark ? "border-white/[0.12] bg-[#24182E]" : "border-[#E8DED4] bg-white"}`} data-testid="card-report-vitals-summary">
             <div className="flex items-center gap-3">
@@ -3472,42 +3609,7 @@ export function ReportScreen({
           </section>
         ) : null}
 
-        {doctorShareHref ? (
-          <a
-            href={doctorShareHref}
-            aria-label={t("health.symptomCheck.report.shareWithDoctor", "Share with doctor")}
-            title={doctorShareTarget?.name}
-            data-testid="link-report-share-doctor"
-            className="vyva-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[16px] bg-vyva-purple px-4 text-center font-body text-[14px] font-black leading-tight text-white shadow-[0_10px_22px_rgba(107,33,168,0.18)]"
-          >
-            <Send size={17} className="flex-shrink-0" />
-            {t("health.symptomCheck.report.shareWithDoctor", "Share with doctor")}
-          </a>
-        ) : null}
-
-        <div className="grid min-w-0 grid-cols-2 gap-2" data-testid="report-footer-actions">
-          <button
-            type="button"
-            onClick={onDone}
-            data-testid="button-report-done"
-            className={`vyva-tap min-h-[48px] min-w-0 rounded-[16px] border px-3 text-center font-body text-[14px] font-black leading-tight ${isDark ? "border-[#4A3657] bg-[#24182E] text-[#EEE4F8]" : "border-[#E7DCF8] bg-[#FBF8FF] text-vyva-purple"}`}
-          >
-            {t("health.symptomCheck.report.returnToHealth", "Return to My Health")}
-          </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            data-testid="button-report-share-footer"
-            className="vyva-tap inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-[16px] bg-vyva-purple px-3 text-center font-body text-[14px] font-black leading-tight text-white shadow-[0_10px_22px_rgba(107,33,168,0.18)]"
-          >
-            <Share2 size={17} className="flex-shrink-0" />
-            {t("health.symptomCheck.report.shareShort", "Share")}
-          </button>
-        </div>
-
-        <p className="px-3 text-center font-body text-[11px] leading-relaxed text-vyva-text-3 sm:px-8">
-          {t("health.symptomCheck.report.disclaimer")}
-        </p>
+        {footer}
       </div>
 
     </div>

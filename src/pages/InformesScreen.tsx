@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { HomeMasterDetailShell } from "@/components/health/HomeMasterDetailShell";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -11,6 +13,8 @@ import {
   Calendar,
   Car,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ChevronLeft,
   ClipboardList,
   Droplets,
@@ -25,7 +29,6 @@ import {
   ShoppingBasket,
   Stethoscope,
   Thermometer,
-  TrendingUp,
   Users,
   Wind,
   Zap,
@@ -39,7 +42,6 @@ import { ReportScreen } from "@/pages/SymptomCheckScreen";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import {
   translatedArea,
-  formatBrainCoachDate,
   hasBrainCoachData,
   strongestBrainCoachDomain,
 } from "@/lib/brainCoachReport";
@@ -189,43 +191,6 @@ function sourceLabel(source?: string | null) {
   return vitalsEvidenceFor(source).displayLabel;
 }
 
-function reportSignal(summary?: Summary | null) {
-  if (!summary) return { tone: "neutral", text: "No report data yet" };
-  const { latestTriage, latestVitals, latestSignals = [], todayMeds } = summary;
-  if (latestTriage?.urgency === "urgent") return { tone: "urgent", text: "Needs attention" };
-  if (latestTriage?.urgency === "routine") return { tone: "routine", text: "Routine follow-up" };
-  const signalMap = new Map(latestSignals.map((reading) => [reading.signal_type, Number(reading.value)]));
-  if ((signalMap.get("oxygen_saturation") ?? 100) <= 92) return { tone: "routine", text: "Oxygen to review" };
-  if ((signalMap.get("temperature_c") ?? 0) >= 38) return { tone: "routine", text: "Temperature to review" };
-  if ((signalMap.get("pain_score") ?? 0) >= 8) return { tone: "routine", text: "Pain to review" };
-  if (latestVitals && (latestVitals.bpm < 55 || latestVitals.bpm > 100)) return { tone: "routine", text: "Vitals to review" };
-  if ((signalMap.get("resting_hr_bpm") ?? 72) < 55 || (signalMap.get("resting_hr_bpm") ?? 72) > 100) return { tone: "routine", text: "Pulse to review" };
-  if (todayMeds.total > 0 && todayMeds.taken < todayMeds.total) return { tone: "routine", text: "Medication pending" };
-  if (latestTriage || latestVitals || latestSignals.length > 0 || todayMeds.total > 0) return { tone: "good", text: "Looks steady" };
-  return { tone: "neutral", text: "Ready for first report" };
-}
-
-function SummaryPhrase({ summary }: { summary: Summary }) {
-  const { t } = useTranslation();
-  const latestSignals = summary.latestSignals ?? [];
-  if (!summary.latestTriage && !summary.latestVitals && latestSignals.length === 0 && summary.todayMeds.total === 0) {
-    return <p className="font-body text-[15px] leading-relaxed text-white/86">{t("informes.summaryEmpty")}</p>;
-  }
-
-  let phrase = t("informes.summaryGood");
-  if (summary.latestTriage?.urgency === "urgent") phrase = t("informes.summaryUrgent");
-  else if (summary.latestTriage?.urgency === "routine") phrase = t("informes.summaryRoutine");
-  else if (summary.todayMeds.total > 0 && summary.todayMeds.taken < summary.todayMeds.total) {
-    phrase = t("informes.summaryMedsPending", { pending: summary.todayMeds.total - summary.todayMeds.taken });
-  } else {
-    const latestPulse = Number(latestSignals.find((reading) => reading.signal_type === "resting_hr_bpm")?.value ?? summary.latestVitals?.bpm);
-    if (Number.isFinite(latestPulse) && latestPulse > 100) phrase = t("informes.summaryHighHR");
-    else if (Number.isFinite(latestPulse) && latestPulse < 55) phrase = t("informes.summaryLowHR");
-  }
-
-  return <p className="font-body text-[17px] font-semibold leading-relaxed text-white">{phrase}</p>;
-}
-
 function LineChart({ values, color }: { values: number[]; color: string }) {
   if (values.length < 2) return null;
   const min = Math.min(...values);
@@ -310,6 +275,7 @@ function reportDoctorNote(report: TriageReport, t: ReturnType<typeof useTranslat
 }
 
 export function DetailView({ report, onBack }: { report: TriageReport; onBack: () => void }) {
+  const { t } = useTranslation();
   const [interactionMode, setInteractionMode] = useState<"touch" | "voice">("touch");
   const { data: profileContacts } = useQuery<ProfileContactsResponse>({
     queryKey: ["/api/profile"],
@@ -322,6 +288,7 @@ export function DetailView({ report, onBack }: { report: TriageReport; onBack: (
       interactionMode={interactionMode}
       onInteractionModeChange={setInteractionMode}
       onBack={onBack}
+      headerTitle={t("reportUI.check", "Symptom check")}
       shellContract={presentation.shell}
     >
       <div
@@ -366,7 +333,7 @@ export function DetailView({ report, onBack }: { report: TriageReport; onBack: (
           careTeamMembers={[]}
           emergencyContact={emergencyContact}
           refinementStatus={{ state: "idle" }}
-          onVoiceClick={() => setInteractionMode("voice")}
+          fromReports
           onDone={onBack}
         />
       </div>
@@ -760,15 +727,50 @@ function uniqueReportActions(actions: ReportAction[]) {
   });
 }
 
-const overviewActionClass = "vyva-tap inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[17px] border border-[#E7DCF8] bg-white px-4 py-3 text-center font-body text-[14px] font-black leading-tight text-vyva-purple shadow-sm";
+function ReportGlyph({ icon, color = "bg-[#F4EFFF]" }: { icon: LucideIcon; color?: string }) {
+  return (
+    <span className={`grid size-11 shrink-0 place-items-center rounded-full ${color}`} aria-hidden="true">
+      <VyvaIcon icon={icon} size={25} accent="spark" />
+    </span>
+  );
+}
+
+function Trend({ title, unit, values, color }: { title: string; unit: string; values: number[]; color: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2 py-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-1">
+        <h3 className="text-[17px] font-bold">{title}</h3>
+        <span className="text-[15px] opacity-80">{t("informes.trends.readings", { count: values.length })}</span>
+      </div>
+      <LineChart values={values} color={color} />
+      <div className="flex flex-wrap justify-between gap-1 text-[15px] font-semibold">
+        <span>{t("informes.trends.min")} {Math.min(...values)} {unit}</span>
+        <span>{t("informes.trends.max")} {Math.max(...values)} {unit}</span>
+      </div>
+    </div>
+  );
+}
+
+const reportRow = "flex min-h-[80px] w-full cursor-pointer list-none items-center gap-3 px-4 py-3 text-left leading-tight [&::-webkit-details-marker]:hidden";
+const rowTitle = "block text-[19px] font-bold";
+const rowSummary = "mt-1 block text-[16px] font-medium leading-snug opacity-85";
+const primaryAction = "vyva-tap flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#6B21A8] px-4 py-2 text-center text-[17px] font-bold text-white";
 
 export function InformesMain() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { id: urlId } = useParams<{ id?: string }>();
-  const [selectedReportId, setSelectedReportId] = useState<string | null>(urlId ?? null);
+  const { isDark } = useHomeMasterTheme();
+  const { id: selectedReportId } = useParams<{ id?: string }>();
+  const shortDate = (iso: string) => {
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return "—";
+    return date.toLocaleDateString(i18n?.resolvedLanguage, {
+      day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    });
+  };
 
-  const { data: summary, isLoading: summaryLoading } = useQuery<Summary>({
+  const { data: summary, isLoading: summaryLoading, refetch: refetchSummary } = useQuery<Summary>({
     queryKey: ["/api/reports/summary"],
   });
   const { data: vitalsHistory } = useQuery<VitalsHistory>({
@@ -788,7 +790,6 @@ export function InformesMain() {
   });
 
   const handleBack = () => {
-    setSelectedReportId(null);
     navigate("/informes");
   };
 
@@ -803,9 +804,9 @@ export function InformesMain() {
       .map((reading) => Number(reading.value))
       .filter(Number.isFinite);
   const oldRespValues = vitalsHistory?.readings
-    .filter((reading) => reading.respiratory_rate != null)
+    ?.filter((reading) => reading.respiratory_rate != null)
     .map((reading) => reading.respiratory_rate!) ?? [];
-  const oldBpmValues = vitalsHistory?.readings.map((reading) => reading.bpm) ?? [];
+  const oldBpmValues = vitalsHistory?.readings?.map((reading) => reading.bpm) ?? [];
   const respSignalValues = signalHistoryValues("respiratory_rate");
   const bpmSignalValues = signalHistoryValues("resting_hr_bpm");
   const respValues = respSignalValues.length >= 2 ? respSignalValues : oldRespValues;
@@ -814,14 +815,11 @@ export function InformesMain() {
   const hasBpmHistory = bpmValues.length >= 2;
   const latestSignals = summary?.latestSignals ?? [];
   const primarySignal = latestSignals[0] ?? null;
-  const hasData = summary && (summary.latestTriage || summary.latestVitals || latestSignals.length > 0 || summary.todayMeds.total > 0);
-  const signal = reportSignal(summary);
   const pendingMeds = summary?.todayMeds.total ? Math.max(summary.todayMeds.total - summary.todayMeds.taken, 0) : 0;
   const brainCoachHasProgress = hasBrainCoachData(brainCoachProgress);
   const showFirstGame = !loadingProgress && !progressError && !brainCoachHasProgress;
   const brainCoachSummary = brainCoachProgress?.summary;
   const brainCoachStrongestDomain = strongestBrainCoachDomain(brainCoachProgress);
-  const statusTone = signal.tone === "urgent" ? "#B91C1C" : signal.tone === "routine" ? "#B45309" : signal.tone === "good" ? "#047857" : "#6B7280";
   const latestTriage = summary?.latestTriage ?? null;
   const latestDoctorNote = latestTriage ? reportDoctorNote(latestTriage, t) : "";
   const latestVitals = summary?.latestVitals ?? null;
@@ -867,7 +865,6 @@ export function InformesMain() {
 
   const openLatestReport = () => {
     if (!latestTriage) return;
-    setSelectedReportId(latestTriage.id);
     navigate(`/informes/${latestTriage.id}`);
   };
 
@@ -1081,23 +1078,37 @@ export function InformesMain() {
     return <DetailView report={directReport} onBack={handleBack} />;
   }
 
-  return (
-    <HealthWizardShell
-      testId="reports-overview-shell"
-      contentClassName="max-w-[1180px] px-4 pb-36 sm:px-6 lg:px-8 lg:pb-16"
-    >
-      <HealthWizardTopBar
-        title={t("informes.subtitle")}
-        kicker={t("informes.title")}
-        onBack={handleOverviewBack}
-        backLabel={t("informes.back")}
-        action={(
-          <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EFF6FF] text-[#1D4ED8] shadow-sm">
-            <ClipboardList size={22} />
-          </span>
-        )}
-      />
+  const hasReadings = Boolean(latestVitals || latestSignals.length);
+  const reviewSignals = latestSignals.filter(({ signal_type, value }) => {
+    const n = Number(value);
+    return (signal_type === "oxygen_saturation" && n <= 92)
+      || (signal_type === "temperature_c" && n >= 38)
+      || (signal_type === "pain_score" && n >= 8)
+      || (signal_type === "resting_hr_bpm" && (n < 55 || n > 100));
+  });
+  const sameSourceAndDate = primarySignal && latestSignals.every((reading) =>
+    reading.source === primarySignal.source && shortDate(reading.recorded_at) === shortDate(primarySignal.recorded_at),
+  );
+  const needsReview = latestVitalsNeedReview || reviewSignals.length > 0;
+  const emergencyAction = latestReportActions.find((action) => action.kind === "call_emergency");
+  const careActions = latestReportActions.filter((action) => action.kind !== "call_emergency");
+  const isEmergency = latestTriage?.next_step_level === "emergency" || Boolean(emergencyAction);
+  const urgent = isEmergency || latestTriage?.urgency === "urgent";
+  const reportCard = `overflow-hidden rounded-[24px] border shadow-sm ${isDark ? "border-white/15 bg-[#2B2038]" : "border-[#EADDF4] bg-white"}`;
+  const accent = isDark ? "text-[#E0CEFF]" : "text-vyva-purple";
+  const border = isDark ? "border-white/15" : "border-[#EEE6F5]";
+  const actionClass = `vyva-tap flex min-h-12 items-center justify-center gap-2 rounded-[16px] border px-3 py-2 text-center text-[16px] font-bold leading-tight ${accent} ${border}`;
+  const chevron = `ml-auto shrink-0 group-open:rotate-180 ${accent}`;
+  const actionTitle = t("reportUI.options", "Care options");
 
+  return (
+    <HomeMasterDetailShell
+      testId="reports-overview-shell"
+      title={<span className="[@media(max-width:370px)]:text-[19px]">{t("informes.title", "My Reports")}</span>}
+      onBack={handleOverviewBack}
+      backLabel={t("informes.back")}
+      action={<ReportGlyph icon={ClipboardList} />}
+    >
       <VoiceActionFulfillmentPanel
         domain="reports"
         actionTypes={["reports.history"]}
@@ -1106,197 +1117,122 @@ export function InformesMain() {
         highlights={voiceHighlights}
         className="mb-4"
       />
-
-      {summaryLoading && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((item) => (
-            <div key={item} className="h-32 animate-pulse rounded-[24px] bg-white shadow-[0_8px_24px_rgba(63,45,35,0.06)]" />
-          ))}
+      {summaryLoading ? (
+        <div className="grid gap-3" aria-busy="true">
+          {[0, 1, 2, 3].map((item) => <div key={item} className={`h-24 animate-pulse ${reportCard}`} />)}
         </div>
-      )}
-
-      {!summaryLoading && summary && (
-        <>
-          <section className="relative overflow-hidden rounded-[30px] bg-[#3D0D82] p-5 text-white shadow-[0_16px_36px_rgba(91,18,160,0.24)]" data-testid="banner-today-summary">
-            <div className="absolute -right-14 -top-14 h-44 w-44 rounded-full bg-white/10" />
-            <div className="relative">
-              <div className="mb-5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-body text-[12px] font-bold uppercase tracking-[0.14em] text-white/64">
-                    {t("informes.todaySummary")}
-                  </p>
-                  <h2 className="mt-1 font-display text-[30px] italic leading-tight text-white">
-                    {signal.text}
-                  </h2>
-                </div>
-                <span className="rounded-full bg-white px-3 py-1 font-body text-[12px] font-bold" style={{ color: statusTone }}>
-                  {formatTime(summary.latestTriage?.created_at ?? primarySignal?.recorded_at ?? summary.latestVitals?.recorded_at)}
-                </span>
-              </div>
-              {hasData ? <SummaryPhrase summary={summary} /> : <p className="font-body text-[15px] text-white/86">{t("informes.summaryEmpty")}</p>}
-              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/15 pt-4">
-                <div>
-                  <p className="font-body text-[20px] font-bold text-white">{summary.latestTriage ? "1" : "0"}</p>
-                  <p className="font-body text-[11px] leading-tight text-white/66">{t("informes.cards.symptom.title")}</p>
-                </div>
-                <div>
-                  <p className="font-body text-[20px] font-bold text-white">{primarySignal ? signalDisplay(primarySignal).split(" ")[0] : summary.latestVitals ? summary.latestVitals.bpm : "--"}</p>
-                  <p className="font-body text-[11px] leading-tight text-white/66">{primarySignal ? signalMeta(primarySignal.signal_type).label : "bpm"}</p>
-                </div>
-                <div>
-                  <p className="font-body text-[20px] font-bold text-white">{summary.todayMeds.total ? `${summary.todayMeds.taken}/${summary.todayMeds.total}` : "--"}</p>
-                  <p className="font-body text-[11px] leading-tight text-white/66">{t("informes.cards.meds.title")}</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <SectionLabel>{t("informes.latestReports")}</SectionLabel>
-
-          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3" data-testid="reports-latest-grid">
-            {summary.latestTriage ? (
-              <section
-                data-testid="card-symptom-report"
-                className={`${cardShell} w-full p-5 text-left`}
-              >
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F3FF] text-[#6B21A8]">
-                      <Activity size={21} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-body text-[16px] font-bold leading-tight text-vyva-text-1">{t("informes.cards.symptom.title")}</p>
-                      <p className="font-body text-[12px] text-vyva-text-2">{formatDate(summary.latestTriage.created_at)}</p>
-                    </div>
-                  </div>
-                  <span className="rounded-full px-3 py-1 font-body text-[11px] font-bold" style={{ background: urgencyConfig(summary.latestTriage.urgency).bg, color: urgencyConfig(summary.latestTriage.urgency).text }} data-testid="badge-symptom-urgency">
-                    {t(`informes.urgency.${summary.latestTriage.urgency}`)}
+      ) : !summary ? (
+        <div role="alert" className={`space-y-3 p-5 text-center ${reportCard}`}>
+          <p className="text-[19px] font-bold">{t("informes.errorTitle")}</p>
+          <button type="button" className={primaryAction} onClick={() => refetchSummary()}>
+            {t("reportUI.retry", "Try again")}
+          </button>
+        </div>
+      ) : (
+        <div className="font-body [overflow-wrap:anywhere]">
+          <div className="grid items-start gap-3 lg:grid-cols-2 lg:[&>section:last-child]:col-start-2 lg:[&>section:last-child]:row-start-1" data-testid="reports-latest-grid">
+            {latestTriage ? (
+              <section className={`rounded-[26px] text-white shadow-vyva-card ${urgent ? "bg-[#991B36]" : "bg-gradient-to-br from-[#7627B7] to-[#491582]"}`} data-testid="card-symptom-report">
+                <button type="button" onClick={openLatestReport} data-testid="button-open-latest-symptom-report"
+                  className="vyva-tap block w-full rounded-[26px] p-4 text-left leading-tight">
+                  <span className="flex items-center gap-3">
+                    <ReportGlyph icon={Activity} color="bg-white" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-white/90">{t("reportUI.check", "Symptom check")} · {shortDate(latestTriage.created_at)}</span>
+                      <span className="mt-1 block text-[22px] font-bold">{latestTriage.chief_complaint || latestTriage.ai_summary || t("informes.cards.symptom.title")}</span>
+                    </span>
+                    <ChevronRight className="shrink-0" size={23} aria-hidden="true" />
                   </span>
-                </div>
-                <p className="line-clamp-2 font-body text-[14px] leading-relaxed text-vyva-text-2">
-                  {summary.latestTriage.ai_summary || summary.latestTriage.chief_complaint}
-                </p>
-                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {summary.latestTriage.bpm != null && <span className="font-body text-[12px] font-bold text-vyva-text-2">{summary.latestTriage.bpm} bpm</span>}
-                    {summary.latestTriage.respiratory_rate != null && <span className="font-body text-[12px] font-bold text-vyva-text-2">{summary.latestTriage.respiratory_rate} breaths/min</span>}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={openLatestReport}
-                    data-testid="button-open-latest-symptom-report"
-                    className="vyva-tap inline-flex min-h-[42px] items-center gap-1 rounded-full bg-[#F5F3FF] px-4 font-body text-[12px] font-bold text-[#6B21A8]"
-                  >
-                    {t("informes.cards.symptom.cta")}
-                    <ArrowRight size={15} />
-                  </button>
-                </div>
-                {latestReportActions.length ? (
-                  <div className="mt-4 border-t border-[#E8DED4] pt-4" data-testid="latest-report-service-actions">
-                    <p className="mb-2 font-body text-[12px] font-black uppercase tracking-[0.12em] text-vyva-purple">
-                      {t("informes.fastServiceAccess", "Fast service access")}
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {latestReportActions.map((action) => {
-                        const ActionIcon = action.Icon;
-                        const className = "vyva-tap inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[17px] border border-[#E7DCF8] bg-white px-4 py-3 text-center font-body text-[14px] font-black leading-tight text-vyva-purple shadow-sm";
-                        if (action.href) {
-                          return (
-                            <a
-                              key={action.kind}
-                              href={action.href}
-                              aria-label={action.ariaLabel}
-                              data-testid={`button-latest-report-service-${action.kind}`}
-                              className={className}
-                            >
-                              <ActionIcon size={18} />
-                              <span>{action.label}</span>
-                            </a>
-                          );
-                        }
-                        return (
-                          <button
-                            key={action.kind}
-                            type="button"
-                            onClick={action.onClick}
-                            aria-label={action.ariaLabel}
-                            data-testid={`button-latest-report-service-${action.kind}`}
-                            className={className}
-                          >
-                            <ActionIcon size={18} />
-                            <span>{action.label}</span>
-                          </button>
-                        );
+                  <span className="mt-3 flex items-center gap-2 border-t border-white/25 pt-3 text-[17px] font-bold" data-testid="badge-symptom-urgency">
+                    {latestTriage.urgency === "monitor" && !isEmergency ? <CheckCircle2 className="shrink-0" size={20} /> : <AlertTriangle className="shrink-0 text-[#FFE195]" size={20} />}
+                    {latestTriage.next_step_label || t(`informes.urgency.${latestTriage.urgency}`)}
+                  </span>
+                  <span className="sr-only">{t("informes.cards.symptom.cta")}</span>
+                </button>
+                {isEmergency && (emergencyAction?.href || emergencyContact?.telHref) && (
+                  <a href={emergencyAction?.href || emergencyContact?.telHref} data-testid="button-latest-report-service-call_emergency"
+                    className="vyva-tap mx-4 mb-3 flex min-h-14 items-center justify-center gap-2 rounded-full bg-white px-3 text-[19px] font-bold text-[#991B36]">
+                    <PhoneCall size={20} />{latestActionLabels.call_emergency}
+                  </a>
+                )}
+                {careActions.length > 0 && (
+                  <details className="group mx-4 border-t border-white/20" data-testid="latest-report-service-actions">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-[16px] font-bold [&::-webkit-details-marker]:hidden">
+                      {actionTitle}<ChevronDown size={20} className="group-open:rotate-180" />
+                    </summary>
+                    <div className="grid gap-2 pb-4 sm:grid-cols-2">
+                      {careActions.map(({ kind, href, onClick, label, ariaLabel, Icon }) => {
+                        const props = {
+                          "data-testid": `button-latest-report-service-${kind}`,
+                          "aria-label": ariaLabel,
+                          className: "vyva-tap flex min-h-12 items-center justify-center gap-2 rounded-[16px] bg-white px-3 py-2 text-center text-[16px] font-bold text-vyva-purple",
+                        };
+                        const content = <><Icon size={19} aria-hidden="true" />{label}</>;
+                        return href ? <a key={kind} href={href} {...props}>{content}</a>
+                          : <button key={kind} type="button" onClick={onClick} {...props}>{content}</button>;
                       })}
                     </div>
-                  </div>
-                ) : null}
+                  </details>
+                )}
               </section>
             ) : (
-              <EmptyCard icon={Activity} title={t("informes.cards.symptom.title")} body={t("informes.cards.symptom.empty")} />
+              <button type="button" className={`${reportCard} ${reportRow}`} onClick={() => navigate("/health/symptom-check?fresh=1")}>
+                <ReportGlyph icon={Activity} />
+                <span className="flex-1">
+                  <span className={rowTitle}>{t("reportUI.check", "Symptom check")}</span>
+                  <span className={`${rowSummary} ${accent}`}>{t("reportUI.start", "Start a check")}</span>
+                </span>
+                <ChevronRight className={accent} size={21} />
+              </button>
             )}
 
-            {summary.latestVitals || latestSignals.length ? (
-              <section className={`${cardShell} p-5`} data-testid="card-vitals">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#FFF1F2] text-[#BE123C]">
-                      <Heart size={21} />
-                    </div>
-                    <div>
-                      <p className="font-body text-[16px] font-bold text-vyva-text-1">{t("informes.cards.vitals.title")}</p>
-                      <p className="font-body text-[12px] text-vyva-text-2">{formatDate(primarySignal?.recorded_at ?? summary.latestVitals?.recorded_at)}</p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-[#ECFDF5] px-3 py-1 font-body text-[11px] font-bold text-[#047857]">
-                    {latestVitalsNeedReview
-                      ? t("informes.cards.vitals.statusReview")
-                      : primarySignal
-                        ? sourceLabel(primarySignal.source)
-                        : t("informes.cards.vitals.statusNormal")}
+            <details className={`group ${reportCard}`} data-testid="card-vitals">
+              <summary className={reportRow}>
+                <ReportGlyph icon={Heart} color="bg-[#FFF0F4]" />
+                <span className="min-w-0 flex-1">
+                  <span className={rowTitle}>{t("reportUI.vitals", "Vital signs")}</span>
+                  <span className={rowSummary}>
+                    {needsReview ? t("reportUI.attention", "Review needed") : hasReadings || hasBpmHistory || hasRespHistory
+                      ? t("reportUI.readings", "Readings & trends") : t("reportUI.noVitals", "No readings yet")}
                   </span>
-                </div>
-                {latestSignals.length ? (
-                  <div className="grid grid-cols-2 gap-3">
-                    {latestSignals.slice(0, 6).map((reading) => {
+                </span>
+                {needsReview && <AlertTriangle className="shrink-0 text-amber-600" size={21} />}
+                <ChevronDown className={chevron} size={21} />
+              </summary>
+              <div className={`mx-4 space-y-3 border-t pb-4 pt-3 ${border}`}>
+                {hasReadings && (
+                  <div className="space-y-2">
+                    {sameSourceAndDate && <p className="text-[15px] opacity-80">{shortDate(primarySignal.recorded_at)} · {sourceLabel(primarySignal.source)}</p>}
+                    {latestSignals.length ? latestSignals.map((reading) => {
                       const meta = signalMeta(reading.signal_type);
-                      const Icon = meta.Icon;
                       return (
-                        <div key={`${reading.signal_type}-${reading.recorded_at}`} className="rounded-[18px] p-4" style={{ background: meta.bg }}>
-                          <div className="flex items-center justify-between gap-2">
-                            <Icon size={16} style={{ color: meta.color }} />
-                            <span className="rounded-full bg-white/80 px-2 py-1 font-body text-[10px] font-bold" style={{ color: meta.color }}>
-                              {sourceLabel(reading.source)}
-                            </span>
+                        <div key={reading.signal_type + reading.recorded_at} className="flex flex-wrap items-center justify-between gap-1">
+                          <div>
+                            <p className="text-[17px] font-bold">{t("reportUI." + reading.signal_type, meta.label)}</p>
+                            {!sameSourceAndDate && <p className="text-[14px] opacity-80">{shortDate(reading.recorded_at)} · {sourceLabel(reading.source)}</p>}
                           </div>
-                          <p className="mt-3 font-body text-[12px] font-bold text-vyva-text-2">{meta.label}</p>
-                          <p className="font-body text-[24px] font-bold leading-none text-vyva-text-1">{signalDisplay(reading)}</p>
+                          <span className="rounded-xl px-2 py-1 text-[17px] font-bold" style={{ background: meta.bg, color: meta.color }}>
+                            {reviewSignals.includes(reading) && <AlertTriangle size={17} className="mr-1 inline" />}
+                            {signalDisplay(reading)}
+                          </span>
                         </div>
                       );
-                    })}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-[18px] bg-[#FFF7F8] p-4">
-                      <Heart size={16} style={{ color: "#BE123C" }} />
-                      <p className="mt-3 font-body text-[30px] font-bold leading-none text-vyva-text-1">{summary.latestVitals?.bpm}<span className="ml-1 text-[13px] text-vyva-text-2">bpm</span></p>
-                    </div>
-                    <div className="rounded-[18px] bg-[#EFF6FF] p-4">
-                      <Wind size={16} style={{ color: "#0369A1" }} />
-                      <p className="mt-3 font-body text-[30px] font-bold leading-none text-vyva-text-1">{summary.latestVitals?.respiratory_rate ?? "--"}<span className="ml-1 text-[13px] text-vyva-text-2">breaths/min</span></p>
-                    </div>
+                    }) : latestVitals && (
+                      <>
+                        <p>{shortDate(latestVitals.recorded_at)}</p>
+                        <p className="font-bold">{t("informes.trends.heartRate")} · {latestVitals.bpm} bpm</p>
+                        {latestVitals.respiratory_rate != null && <p className="font-bold">{t("informes.trends.respiratoryRate")} · {latestVitals.respiratory_rate}/min</p>}
+                      </>
+                    )}
                   </div>
                 )}
-                <div className="mt-4 border-t border-[#E8DED4] pt-4" data-testid="reports-vitals-service-actions">
-                  <p className="mb-2 font-body text-[12px] font-black uppercase tracking-[0.12em] text-vyva-purple">
-                    {t("informes.fastServiceAccess", "Fast service access")}
-                  </p>
+                <div data-testid="reports-vitals-service-actions">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button
                       type="button"
-                      onClick={() => navigate("/health/vitals")}
+                      onClick={() => navigate("/health/vitals", { state: { fromReports: true } })}
                       data-testid="button-reports-vitals-review"
-                      className={overviewActionClass}
+                      className={primaryAction + " sm:col-span-2"}
                     >
                       <Activity size={18} />
                       <span>{t("informes.actions.reviewVitals", "Review vitals")}</span>
@@ -1307,7 +1243,7 @@ export function InformesMain() {
                           <a
                             href={telHref}
                             data-testid="button-reports-vitals-call-gp"
-                            className={overviewActionClass}
+                            className={actionClass}
                           >
                             <PhoneCall size={18} />
                             <span>{callGpLabel}</span>
@@ -1317,7 +1253,7 @@ export function InformesMain() {
                           <a
                             href={vitalsMailtoHref}
                             data-testid="button-reports-vitals-email-gp"
-                            className={overviewActionClass}
+                            className={actionClass}
                           >
                             <Mail size={18} />
                             <span>{t("health.symptomCheck.report.actions.emailGp", "Email GP")}</span>
@@ -1327,7 +1263,7 @@ export function InformesMain() {
                           type="button"
                           onClick={openVitalsDoctorHelp}
                           data-testid="button-reports-vitals-doctor"
-                          className={overviewActionClass}
+                          className={actionClass}
                         >
                           <Stethoscope size={18} />
                           <span>{t("informes.actions.doctorHelp", "Doctor help")}</span>
@@ -1336,7 +1272,7 @@ export function InformesMain() {
                           type="button"
                           onClick={() => openVitalsConciergePrefill("appointment")}
                           data-testid="button-reports-vitals-appointment"
-                          className={overviewActionClass}
+                          className={actionClass}
                         >
                           <Calendar size={18} />
                           <span>{t("informes.actions.bookAppointment", "Appointment")}</span>
@@ -1345,7 +1281,7 @@ export function InformesMain() {
                           type="button"
                           onClick={() => openVitalsConciergePrefill("ride")}
                           data-testid="button-reports-vitals-ride"
-                          className={overviewActionClass}
+                          className={actionClass}
                         >
                           <Car size={18} />
                           <span>{t("informes.actions.bookRide", "Find transport")}</span>
@@ -1354,133 +1290,129 @@ export function InformesMain() {
                     ) : null}
                   </div>
                 </div>
-              </section>
-            ) : (
-              <EmptyCard icon={Heart} title={t("informes.cards.vitals.title")} body={t("informes.cards.vitals.empty")} />
-            )}
+                {(hasBpmHistory || hasRespHistory) && (
+                  <div className={`grid gap-3 border-t pt-2 ${border}`} data-testid="reports-trends-grid">
+                    {hasBpmHistory && <div data-testid="chart-heart-rate"><Trend title={t("informes.trends.heartRate")} values={bpmValues} unit="bpm" color={isDark ? "#FDA4AF" : "#BE123C"} /></div>}
+                    {hasRespHistory && <div data-testid="chart-respiratory-rate"><Trend title={t("informes.trends.respiratoryRate")} values={respValues} unit="/min" color={isDark ? "#7DD3FC" : "#0369A1"} /></div>}
+                  </div>
+                )}
+              </div>
+            </details>
 
-            <section className={`${cardShell} p-5`} data-testid="card-medication">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#FDF4FF] text-[#86198F]">
-                  <Pill size={21} />
-                </div>
-                <div>
-                  <p className="font-body text-[16px] font-bold text-vyva-text-1">{t("informes.cards.meds.title")}</p>
-                  <p className="font-body text-[12px] text-vyva-text-2">{t("informes.cards.meds.today")}</p>
+            <details className={`group ${reportCard}`} data-testid="card-medication">
+              <summary className={reportRow}>
+                <ReportGlyph icon={Pill} color="bg-[#E1FBF1]" />
+                <span className="min-w-0 flex-1">
+                  <span className={rowTitle}>{t("reportUI.medicines", "Medicines")}</span>
+                  <span className={rowSummary}>
+                    {summary.todayMeds.total > 0
+                      ? <>{t("informes.cards.meds.today")} · {t("informes.cards.meds.taken", { taken: summary.todayMeds.taken, total: summary.todayMeds.total })}</>
+                      : t("reportUI.noMeds", "Nothing scheduled today")}
+                  </span>
+                </span>
+                <ChevronDown className={chevron} size={21} />
+              </summary>
+              <div className={`mx-4 space-y-3 border-t pb-4 pt-3 ${border}`}>
+                <button type="button" className={primaryAction} data-testid="button-meds-details"
+                  onClick={() => navigate("/meds/adherence-report", { state: { fromReports: true } })}>
+                  {t("reportUI.history", "Medicine history")}<ArrowRight size={20} />
+                </button>
+                <div data-testid="reports-meds-service-actions">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/meds")}
+                      data-testid="button-reports-meds-review"
+                      className={actionClass}
+                    >
+                      <Pill size={18} />
+                      <span>{t("informes.actions.reviewMeds", "Review meds")}</span>
+                    </button>
+                    {pendingMeds > 0 ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={openMedicationRefill}
+                          data-testid="button-reports-meds-refill"
+                          className={actionClass}
+                        >
+                          <ShoppingBasket size={18} />
+                          <span>{t("informes.actions.prepareRefill", "Check refill need")}</span>
+                        </button>
+                        <details className="group/help sm:col-span-2">
+                          <summary className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-[17px] font-bold [&::-webkit-details-marker]:hidden ${accent}`}>
+                            {actionTitle}<ChevronDown size={20} className="group-open/help:rotate-180" />
+                          </summary>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {telHref ? (
+                              <a
+                                href={telHref}
+                                data-testid="button-reports-meds-call-gp"
+                                className={actionClass}
+                              >
+                                <PhoneCall size={18} />
+                                <span>{callGpLabel}</span>
+                              </a>
+                            ) : null}
+                            {medicationMailtoHref ? (
+                              <a
+                                href={medicationMailtoHref}
+                                data-testid="button-reports-meds-email-gp"
+                                className={actionClass}
+                              >
+                                <Mail size={18} />
+                                <span>{t("health.symptomCheck.report.actions.emailGp", "Email GP")}</span>
+                              </a>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={openMedicationDoctorHelp}
+                              data-testid="button-reports-meds-doctor"
+                              className={actionClass}
+                            >
+                              <Stethoscope size={18} />
+                              <span>{t("informes.actions.doctorHelp", "Doctor help")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={openMedicationAppointment}
+                              data-testid="button-reports-meds-appointment"
+                              className={actionClass}
+                            >
+                              <Calendar size={18} />
+                              <span>{t("informes.actions.bookAppointment", "Appointment")}</span>
+                            </button>
+                          </div>
+                        </details>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-              {summary.todayMeds.total > 0 ? (
-                <div>
-                  <div className="flex items-end justify-between gap-3">
-                    <div>
-                      <p className="font-body text-[34px] font-bold leading-none text-vyva-text-1">{summary.todayMeds.adherencePct ?? 0}%</p>
-                      <p className="mt-1 font-body text-[13px] text-vyva-text-2">
-                        {t("informes.cards.meds.taken", { taken: summary.todayMeds.taken, total: summary.todayMeds.total })}
-                      </p>
-                    </div>
-                    <button
-                      data-testid="button-meds-details"
-                      onClick={() => navigate("/meds/adherence-report")}
-                      className="rounded-full bg-[#FDF4FF] px-4 py-2 font-body text-[13px] font-bold text-[#86198F] active:scale-95"
-                    >
-                      {t("informes.cards.meds.cta")}
-                    </button>
-                  </div>
-                  <div className="mt-4 border-t border-[#E8DED4] pt-4" data-testid="reports-meds-service-actions">
-                    <p className="mb-2 font-body text-[12px] font-black uppercase tracking-[0.12em] text-vyva-purple">
-                      {t("informes.fastServiceAccess", "Fast service access")}
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <button
-                        type="button"
-                        onClick={() => navigate("/meds")}
-                        data-testid="button-reports-meds-review"
-                        className={overviewActionClass}
-                      >
-                        <Pill size={18} />
-                        <span>{t("informes.actions.reviewMeds", "Review meds")}</span>
-                      </button>
-                      {pendingMeds > 0 ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={openMedicationRefill}
-                            data-testid="button-reports-meds-refill"
-                            className={overviewActionClass}
-                          >
-                            <ShoppingBasket size={18} />
-                            <span>{t("informes.actions.prepareRefill", "Check refill need")}</span>
-                          </button>
-                          {telHref ? (
-                            <a
-                              href={telHref}
-                              data-testid="button-reports-meds-call-gp"
-                              className={overviewActionClass}
-                            >
-                              <PhoneCall size={18} />
-                              <span>{callGpLabel}</span>
-                            </a>
-                          ) : null}
-                          {medicationMailtoHref ? (
-                            <a
-                              href={medicationMailtoHref}
-                              data-testid="button-reports-meds-email-gp"
-                              className={overviewActionClass}
-                            >
-                              <Mail size={18} />
-                              <span>{t("health.symptomCheck.report.actions.emailGp", "Email GP")}</span>
-                            </a>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={openMedicationDoctorHelp}
-                            data-testid="button-reports-meds-doctor"
-                            className={overviewActionClass}
-                          >
-                            <Stethoscope size={18} />
-                            <span>{t("informes.actions.doctorHelp", "Doctor help")}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={openMedicationAppointment}
-                            data-testid="button-reports-meds-appointment"
-                            className={overviewActionClass}
-                          >
-                            <Calendar size={18} />
-                            <span>{t("informes.actions.bookAppointment", "Appointment")}</span>
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <p className="font-body text-[14px] leading-relaxed text-vyva-text-2">{t("informes.cards.meds.empty")}</p>
-              )}
-            </section>
+            </details>
 
-            <section className={`${cardShell} flex flex-col gap-4 p-5`} data-testid="card-brain-coach-report">
+            <section className={`${reportCard} flex flex-col gap-2 px-4 py-3`} data-testid="card-brain-coach-report">
               <div className="flex items-center gap-3">
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#F5F3FF]">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F5F3FF]">
                   <VyvaIcon icon={BrainCircuit} size={27} accent="spark" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{t("reports.brainCoach.title", "Brain Coach report")}</h3>
+                  <h3 className="font-display text-[20px] font-semibold leading-tight text-inherit">{t("reports.brainCoach.title", "Brain Coach report")}</h3>
                   {brainCoachHasProgress && (
-                    <p className="mt-1 text-[16px] font-semibold text-vyva-text-2">
+                    <p className="mt-1 text-[16px] font-semibold opacity-85">
                       {t("reports.brainCoach.gamesCount", "{{count}} games", { count: brainCoachSummary?.completedSessions ?? 0 })}
-                      {brainCoachSummary?.lastPlayedAt && <> · {formatBrainCoachDate(brainCoachSummary.lastPlayedAt)}</>}
+                      {brainCoachSummary?.lastPlayedAt && <> · {shortDate(brainCoachSummary.lastPlayedAt)}</>}
                     </p>
                   )}
                 </div>
               </div>
               {brainCoachHasProgress && brainCoachStrongestDomain && brainCoachStrongestDomain.completedSessions > 0 && (
-                <p className="text-[17px] text-vyva-text-2">
-                  {t("reports.brainCoach.mostPracticed", "Most practiced")} · <strong className="text-vyva-text-1">{translatedArea(t, brainCoachStrongestDomain.domain)}</strong>
+                <p className="text-[16px] opacity-85">
+                  {t("reports.brainCoach.mostPracticed", "Most practiced")} · <strong className="text-inherit">{translatedArea(t, brainCoachStrongestDomain.domain)}</strong>
                 </p>
               )}
               {showFirstGame && (
-                <p className="text-[17px] leading-snug text-vyva-text-2">
+                <p className="text-[17px] leading-snug opacity-85">
                   {t("reports.brainCoach.emptyCard", "Finish a game to see your progress here.")}
                 </p>
               )}
@@ -1488,70 +1420,20 @@ export function InformesMain() {
                 type="button"
                 onClick={() => navigate(showFirstGame ? "/mind-memory" : "/informes/brain-coach")}
                 data-testid={showFirstGame ? "button-start-brain-coach-from-reports" : "button-open-brain-coach-report"}
-                className="vyva-tap mt-auto inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 text-[18px] font-bold text-white"
+                className="vyva-tap mt-auto inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 text-[18px] font-bold text-white"
               >
                 {showFirstGame ? t("reports.brainCoach.start", "Start a game") : t("reports.brainCoach.view", "View report")}
                 <ArrowRight size={20} aria-hidden="true" />
               </button>
             </section>
           </div>
-
-          <SectionLabel>{t("informes.trends.title")}</SectionLabel>
-
-          <div className="grid gap-4 lg:grid-cols-2" data-testid="reports-trends-grid">
-            {!hasBpmHistory && !hasRespHistory && (
-              <section className={`${cardShell} p-5 text-center lg:col-span-2`} data-testid="trends-empty-state">
-                <TrendingUp className="mx-auto" size={28} style={{ color: "#A78BFA" }} />
-                <p className="mt-2 font-body text-[14px] leading-relaxed text-vyva-text-2">{t("informes.trends.empty")}</p>
-              </section>
-            )}
-
-            {hasBpmHistory && (
-              <section className={`${cardShell} p-5`} data-testid="chart-heart-rate">
-                <div className="mb-3 flex items-center gap-2">
-                  <Heart size={16} style={{ color: "#BE123C" }} />
-                  <p className="font-body text-[15px] font-bold text-vyva-text-1">{t("informes.trends.heartRate")}</p>
-                  <span className="ml-auto font-body text-[12px] text-vyva-text-2">{t("informes.trends.readings", { count: bpmValues.length })}</span>
-                </div>
-                <LineChart values={bpmValues} color="#BE123C" />
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="font-body text-[12px] text-vyva-text-2">{t("informes.trends.min")}: {Math.min(...bpmValues)} bpm</span>
-                  <span className="font-body text-[12px] text-vyva-text-2">{t("informes.trends.max")}: {Math.max(...bpmValues)} bpm</span>
-                </div>
-              </section>
-            )}
-
-            {hasRespHistory && (
-              <section className={`${cardShell} p-5`} data-testid="chart-respiratory-rate">
-                <div className="mb-3 flex items-center gap-2">
-                  <Wind size={16} style={{ color: "#0369A1" }} />
-                  <p className="font-body text-[15px] font-bold text-vyva-text-1">{t("informes.trends.respiratoryRate")}</p>
-                  <span className="ml-auto font-body text-[12px] text-vyva-text-2">{t("informes.trends.readings", { count: respValues.length })}</span>
-                </div>
-                <LineChart values={respValues} color="#0369A1" />
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="font-body text-[12px] text-vyva-text-2">{t("informes.trends.min")}: {Math.min(...respValues)} breaths/min</span>
-                  <span className="font-body text-[12px] text-vyva-text-2">{t("informes.trends.max")}: {Math.max(...respValues)} breaths/min</span>
-                </div>
-              </section>
-            )}
-          </div>
-
-          <section className="mt-5 rounded-[22px] border border-[#D1FAE5] bg-[#ECFDF5] p-4">
-            <div className="flex items-start gap-3">
-              <ShieldCheck size={18} className="mt-0.5 flex-shrink-0" style={{ color: "#047857" }} />
-              <p className="font-body text-[12px] leading-relaxed text-[#047857]">
-                {t("informes.privacyNote", "Reports are private to your account unless you choose to share them with a caregiver or clinician.")}
-              </p>
-            </div>
-          </section>
-        </>
+          <p className="mx-auto mt-5 flex max-w-sm items-start justify-center gap-2 text-[15px] leading-snug opacity-85">
+            <ShieldCheck className="mt-0.5 shrink-0" size={19} />
+            {t("reportUI.privacy", "You choose who to share your reports with.")}
+          </p>
+        </div>
       )}
-
-      {!summaryLoading && !summary && (
-        <EmptyCard icon={ClipboardList} title={t("informes.errorTitle")} body={t("informes.errorSub")} />
-      )}
-    </HealthWizardShell>
+    </HomeMasterDetailShell>
   );
 }
 
