@@ -1,11 +1,9 @@
 import { StudioVoicePractice } from "@/components/brain/StudioVoicePractice";
-import { ArrowLeft, Brain } from "lucide-react";
+import { ArrowLeft, Play, Plus, Sparkle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { CanonicalVoiceButton } from "@/components/CanonicalDetailFlowShell";
-import { CanonicalMenuTile } from "@/components/CanonicalMenuTile";
-import { MENU_GRID_CLASS } from "@/design/canonicalMenuLayout";
 import {
   BRAIN_COACH_ACTIVITY_FLOW_ID,
   BRAIN_COACH_MAIN_SCENE_ID,
@@ -17,7 +15,7 @@ import { BRAIN_COACH_MODULES, getBrainCoachActivitiesForModule } from "@/games/b
 import { useReadableTextSize } from "@/hooks/useReadableTextSize";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { cn } from "@/lib/utils";
-import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
+import { CANONICAL_MENU_HEADER_CLASS, CANONICAL_MENU_ITEM_TITLE_CLASS } from "@/design/canonicalMenuTypography";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import { brainCoachSessionBadge, latestCompletedSessionForModule } from "@/games/brainCoachModuleProgress";
@@ -49,6 +47,7 @@ export default function MindMemoryScreen() {
       navigate("/brain-coach/program/memory_and_focus");
     },
   });
+  const enrollment = enrollmentData?.enrollment;
   const mindPresentation = useScreenPresentation({
     screenId: "mind",
     presentationFamilyId: BRAIN_COACH_ACTIVITY_FLOW_ID,
@@ -70,13 +69,13 @@ export default function MindMemoryScreen() {
         shellContract: BRAIN_COACH_MAIN_SHELL_CONTRACT,
       })}
       className={cn(
-        "prototype-shell relative min-h-[calc(100svh-136px)] w-full overflow-x-hidden",
+        "prototype-shell relative min-h-[calc(100svh-112px)] w-full overflow-x-hidden",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F7F0FF]"
           : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
       )}
     >
-      <div className="canonical-submenu-frame vyva-home-master-fixed-type mx-auto flex min-h-[calc(100svh-136px)] w-full flex-col">
+      <div className="vyva-home-master-fixed-type mx-auto flex w-full max-w-[540px] flex-col px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 [@media(max-height:640px)]:pt-3 sm:px-7 md:max-w-[760px]">
         <header
           className="grid grid-cols-[40px_1fr_40px] items-center gap-3"
           data-testid="mind-memory-canonical-topbar"
@@ -93,11 +92,11 @@ export default function MindMemoryScreen() {
                 : "bg-white text-[#6B5173] ring-1 ring-black/[0.05] shadow-[0_14px_32px_rgba(80,52,109,0.12)]",
             )}
           >
-            <VyvaIcon icon={ArrowLeft} size={18} strokeWidth={2.45} tone="brand" />
+            <VyvaIcon icon={ArrowLeft} size={18} strokeWidth={2.45} tone={isDark ? "inverse" : "brand"} />
           </button>
 
-          <h1 className={`truncate text-center text-inherit ${CANONICAL_MENU_HEADER_CLASS}`}>
-            {t("home.master.cards.mindMemoryShortTitle", "Brain Power")}
+          <h1 className={`min-w-0 text-balance text-center text-inherit [overflow-wrap:anywhere] ${CANONICAL_MENU_HEADER_CLASS}`}>
+            {t("mindMemory.heroTitle", "Brain Coach")}
           </h1>
 
           <div className="relative flex justify-end">
@@ -122,48 +121,94 @@ export default function MindMemoryScreen() {
           </p>
         ) : null}
 
+        {enrollment && (
+          <button
+            type="button"
+            data-testid="card-brain-coach-active-program"
+            className="vyva-tap mt-5 flex w-full items-center gap-3 [@media(max-height:640px)]:mt-3 [@media(max-height:640px)]:py-2 rounded-[24px] bg-[#6B21A8] px-5 py-4 text-left text-white shadow-vyva-card hover:bg-[#5D1B96]"
+            onClick={() => navigate(`/brain-coach/program/${enrollment.program_key}`)}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold text-[#FFE7A3]">{t("common.continue", "Continue")}</span>
+              <span className="block font-display text-[22px] font-semibold leading-tight [overflow-wrap:anywhere]">{enrollment.name}</span>
+              <span className="sr-only">{enrollment.sessions_completed} sessions completed</span>
+            </span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-vyva-purple">
+              <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden="true" />
+            </span>
+          </button>
+        )}
+
         <section
-          className={`mt-7 ${MENU_GRID_CLASS}`}
+          className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 [@media(max-height:640px)]:mt-3"
           data-testid="mind-memory-cards"
           data-card-layout="canonical-health-hub-grid"
           aria-label={t("mindMemory.library.chooseSkill", "Choose a skill")}
         >
-          {enrollmentData?.enrollment ? (
-            <CanonicalMenuTile
-              testId="card-brain-coach-active-program"
-              onClick={() => navigate(`/brain-coach/program/${enrollmentData.enrollment!.program_key}`)}
-              title={enrollmentData.enrollment.name}
-              icon={Brain}
-              accent="bridge"
-              isDark={isDark}
-              status={<span className="sr-only">Active program · {enrollmentData.enrollment.sessions_completed} sessions completed</span>}
-            />
-          ) : enrollmentData?.self_enrollable ? (
-            <CanonicalMenuTile
-              testId="card-brain-coach-self-enroll"
-              onClick={() => { if (!joinProgram.isPending) joinProgram.mutate(); }}
-              title={joinProgram.isPending ? "Joining Memory & Focus…" : "Join Memory & Focus"}
-              icon={Brain}
-              accent="bridge"
-              isDark={isDark}
-              status={<span className="sr-only">Optional program · about 7 minutes · four times a week</span>}
-            />
-          ) : null}
           {BRAIN_COACH_MODULES.map((module) => {
-            const activityCount = getBrainCoachActivitiesForModule(module.id).length;
+            const count = getBrainCoachActivitiesForModule(module.id).length;
             const latestSession = latestCompletedSessionForModule(brainCoachProgress, module.id);
-            const progressBadge = latestSession ? brainCoachSessionBadge(latestSession) : null;
+            const progress = latestSession ? brainCoachSessionBadge(latestSession) : null;
+            const title = t(module.titleKey, module.title);
+            const statusId = `${module.testId}-status`;
 
             return (
-              <CanonicalMenuTile key={module.id} testId={module.testId}
-                onClick={() => navigate(module.route)} title={t(module.titleKey, module.title)}
-                icon={module.icon} accent={module.iconAccent} isDark={isDark}
-                status={<span className="sr-only" data-testid={`${module.testId}-status`} aria-label={progressBadge?.accessible}>
-                  {progressBadge?.compact ?? t("mindMemory.library.activityCount", "{{count}} activities", { count: activityCount }).replace("{{count}}", String(activityCount))}
-                </span>} />
+              <button
+                key={module.id}
+                type="button"
+                data-testid={module.testId}
+                data-vyva-card-layout="canonical-menu"
+                aria-label={title}
+                aria-describedby={progress ? `${statusId} ${statusId}-progress` : statusId}
+                onClick={() => navigate(module.route)}
+                className={cn(
+                  "vyva-tap group flex min-h-[166px] min-w-0 flex-col items-center justify-center gap-3 rounded-[26px] border px-2 py-4 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vyva-purple sm:min-h-[188px] [@media(max-height:640px)]:min-h-[132px] [@media(max-height:640px)]:gap-1 [@media(max-height:640px)]:py-2",
+                  isDark
+                    ? "border-white/15 bg-white/[0.065] hover:bg-white/10"
+                    : "border-[#E9E0F0] bg-white shadow-[0_6px_18px_rgba(54,35,78,0.06)] hover:border-[#BE9DDE]",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  data-testid={`${module.testId}-icon`}
+                  data-vyva-icon-tile={module.iconAccent}
+                  className="relative grid size-[74px] place-items-center rounded-full motion-safe:transition-transform motion-safe:group-hover:scale-105 sm:size-[84px] [@media(max-height:640px)]:size-12 [@media(max-height:640px)]:[&>svg:first-child]:size-8"
+                  style={{ backgroundColor: module.tone.iconBg }}
+                >
+                  <VyvaIcon icon={module.icon} accent={module.iconAccent} size={40} strokeWidth={2.25} tone="brand" />
+                  <Sparkle className="absolute -right-0.5 top-1 [@media(max-height:640px)]:-right-1 [@media(max-height:640px)]:top-0 [@media(max-height:640px)]:size-3 text-[#F5AA19]" size={17} fill="currentColor" />
+                  <span className="absolute bottom-3 left-0 [@media(max-height:640px)]:-left-1 size-2 rounded-full" style={{ backgroundColor: module.tone.borderColor }} />
+                </span>
+                <span className="w-full">
+                  <span data-testid={`${module.testId}-title`} className={cn(CANONICAL_MENU_ITEM_TITLE_CLASS, "block text-balance leading-tight [overflow-wrap:anywhere]")}>
+                    {title}
+                  </span>
+                  <span id={statusId} data-testid={statusId} className={cn("mt-1 block text-[15px] font-semibold leading-tight", isDark ? "text-[#DCCFEF]" : "text-[#695975]")}>
+                    {t("reports.brainCoach.gamesCount", "{{count}} games", { count }).replace("{{count}}", String(count))}
+                  </span>
+                  {progress && <span id={`${statusId}-progress`} className="sr-only">{progress.accessible}</span>}
+                </span>
+              </button>
             );
           })}
         </section>
+
+        {!enrollment && enrollmentData?.self_enrollable && (
+          <button
+            type="button"
+            data-testid="card-brain-coach-self-enroll"
+            disabled={joinProgram.isPending}
+            className={cn(
+              "vyva-tap mt-4 flex min-h-14 items-center justify-center gap-2 rounded-full border px-4 py-2 text-[17px] font-bold disabled:opacity-60",
+              isDark ? "border-white/25 text-[#E0CEFF]" : "border-[#D6BCEB] bg-white text-vyva-purple",
+            )}
+            onClick={() => joinProgram.mutate()}
+          >
+            <Plus size={20} aria-hidden="true" />
+            {joinProgram.isPending ? "Joining Memory & Focus…" : "Join Memory & Focus"}
+            <span className="sr-only">Optional program · about 7 minutes · four times a week</span>
+          </button>
+        )}
       </div>
     </main>
   );

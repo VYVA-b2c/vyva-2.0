@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/i18n";
@@ -9,7 +9,6 @@ import { CanonicalVoiceButton } from "@/components/CanonicalDetailFlowShell";
 import {
   getBrainCoachActivitiesForModule,
   getBrainCoachActivityByMemoryGame,
-  getBrainCoachActivityDisplay,
   getBrainCoachActivityPath,
   getBrainCoachModule,
 } from "../brainCoachCatalog";
@@ -30,6 +29,14 @@ const MemoryGamesPage = () => {
   const [manualPlans, setManualPlans] = useState<Record<MemoryGameType, Recommendation>>({} as Record<MemoryGameType, Recommendation>);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const firstAdditionalGame = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!expanded || loading) return;
+    const first = firstAdditionalGame.current;
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView?.({ block: "start" });
+  }, [expanded, loading]);
 
   useEffect(() => {
     let active = true;
@@ -60,7 +67,6 @@ const MemoryGamesPage = () => {
   }, [language, userId]);
 
   const recommendedActivity = recommendation ? getBrainCoachActivityByMemoryGame(recommendation.gameType) : undefined;
-  const RecommendedIcon = recommendedActivity?.icon ?? Sparkles;
   const availableGameTypes = useMemo(() => {
     if (loading) return [];
     if (!recommendation) return MEMORY_GAME_ORDER;
@@ -72,7 +78,6 @@ const MemoryGamesPage = () => {
       !activity.memoryGameType || availableGameTypes.includes(activity.memoryGameType)
     ));
   }, [availableGameTypes, loading]);
-  const showExerciseChoices = !loading && availableMemoryActivities.length > 0;
 
   const openPlan = (plan: Recommendation) => {
     const activity = getBrainCoachActivityByMemoryGame(plan.gameType);
@@ -104,74 +109,41 @@ const MemoryGamesPage = () => {
         />
       )}
     >
-      <section id="memory-game-choices" className="grid grid-cols-2 gap-3 pb-28" data-scene-layout="activity_grid">
-      <CanonicalBrainCoachActivityCard
-        type="button"
-        variant="featured"
-        className="w-full"
-        dense
-        tile
-        showArrow={false}
-        onClick={() => recommendation && openPlan(recommendation)}
-        disabled={!recommendation || loading}
-        title={recommendation ? getGameTitle(recommendation.gameType, language) : t("common.loading")}
-        icon={RecommendedIcon}
-        iconAccent={recommendedActivity?.iconAccent ?? "spark"}
-        iconBg={recommendedActivity?.iconBg}
-        iconColor={recommendedActivity?.iconColor}
-        borderColor={recommendedActivity?.borderColor}
-        aria-label={recommendation ? getGameTitle(recommendation.gameType, language) : t("common.loading")}
-        data-testid="memory-recommended-card"
-      />
-
-      {showExerciseChoices ? (
-        <>
-            {(expanded ? availableMemoryActivities : availableMemoryActivities.slice(0, 3)).map((activity) => {
-              const plan = activity.memoryGameType ? manualPlans[activity.memoryGameType] : null;
-              const copy = getBrainCoachActivityDisplay(activity, t);
-              const title = activity.memoryGameType ? getGameTitle(activity.memoryGameType, language) : copy.title;
-              return (
-                <CanonicalBrainCoachActivityCard
-                  key={activity.id}
-                  type="button"
-                  variant="compact"
-                  dense
-                  tile
-                  showArrow={false}
-                  onClick={() => {
-                    if (activity.memoryGameType && plan) {
-                      openPlan(plan);
-                      return;
-                    }
-                    if (!activity.memoryGameType) {
-                      openStandaloneActivity(activity.id);
-                    }
-                  }}
-                  title={title}
-                  icon={activity.icon}
-                  iconAccent={activity.iconAccent}
-                  iconBg={activity.iconBg}
-                  iconColor={activity.iconColor}
-                  borderColor={activity.borderColor}
-                  aria-label={title}
-                  data-testid={activity.testId}
-                />
-              );
-            })}
-        </>
-      ) : null}
-      {availableMemoryActivities.length > 3 && (
-        <button
-          type="button"
-          className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full border border-vyva-purple/25 px-5 py-3 font-semibold text-vyva-purple"
-          aria-expanded={expanded}
-          aria-controls="memory-game-choices"
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {t(expanded ? "common.showFewerGames" : "common.showMoreGames")}
-          {expanded ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}
-        </button>
-      )}
+      <section id="memory-game-choices" className="grid gap-3 md:grid-cols-2 [@media(max-height:640px)]:gap-2" data-scene-layout="activity_grid" aria-busy={loading}>
+        {loading ? (
+          <p role="status" className="py-5 text-center text-lg font-semibold md:col-span-2">{t("common.loading")}</p>
+        ) : recommendation && recommendedActivity ? (
+          <CanonicalBrainCoachActivityCard
+            featured
+            activity={recommendedActivity}
+            title={getGameTitle(recommendation.gameType, language)}
+            onClick={() => openPlan(recommendation)}
+          />
+        ) : null}
+        {(expanded ? availableMemoryActivities : availableMemoryActivities.slice(0, 3)).map((activity, index) => {
+          const plan = activity.memoryGameType ? manualPlans[activity.memoryGameType] : null;
+          return (
+            <CanonicalBrainCoachActivityCard
+              key={activity.id}
+              buttonRef={index === 3 ? firstAdditionalGame : undefined}
+              activity={activity}
+              title={activity.memoryGameType ? getGameTitle(activity.memoryGameType, language) : undefined}
+              onClick={() => plan ? openPlan(plan) : openStandaloneActivity(activity.id)}
+            />
+          );
+        })}
+        {availableMemoryActivities.length > 3 && (
+          <button
+            type="button"
+            className="flex min-h-12 scroll-mb-32 items-center justify-center gap-2 rounded-full border border-[#D6BCEB] px-5 py-2 text-[17px] font-bold text-vyva-purple md:self-center [[data-home-master-theme=dark]_&]:border-white/25 [[data-home-master-theme=dark]_&]:text-[#E0CEFF]"
+            aria-expanded={expanded}
+            aria-controls="memory-game-choices"
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {t(expanded ? "common.showFewerGames" : "brainGames.resultActions.moreGames")}
+            {expanded ? <ChevronUp size={20} aria-hidden="true" /> : <ChevronDown size={20} aria-hidden="true" />}
+          </button>
+        )}
       </section>
     </BrainCoachFlowShell>
   );

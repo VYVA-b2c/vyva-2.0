@@ -62,7 +62,7 @@ export function BrainCoachFlowShell({
     <section
       aria-label={typeof title === "string" ? title : "Brain Coach"}
       className={cn(
-        "prototype-shell relative min-h-[calc(100svh-136px)] w-full overflow-x-hidden",
+        "prototype-shell relative min-h-[calc(100svh-112px)] w-full overflow-x-clip",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]"
           : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
@@ -78,9 +78,9 @@ export function BrainCoachFlowShell({
         sceneLayout,
       })}
     >
-      <div className="vyva-home-master-fixed-type mx-auto flex min-h-[calc(100svh-136px)] w-full max-w-[430px] flex-col px-6 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-8 sm:max-w-[680px] sm:px-7 lg:max-w-[900px] [@media(max-height:800px)]:pt-4">
+      <div className="vyva-home-master-fixed-type mx-auto flex w-full max-w-[540px] flex-col px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-7 md:max-w-[900px]">
         <div className={cn(
-          "sticky top-0 z-40 -mx-3 px-3 backdrop-blur-xl",
+          "sticky top-0 z-40 -mx-4 px-4 pb-3 pt-5 backdrop-blur-xl [@media(max-height:640px)]:pb-2 [@media(max-height:640px)]:pt-3",
           isDark ? "bg-[#1A1122]/95" : "bg-[#F8EEFF]/90",
         )}>
           <header
@@ -105,9 +105,9 @@ export function BrainCoachFlowShell({
                   : "bg-white text-[#6B5173] shadow-[0_14px_32px_rgba(80,52,109,0.12)] ring-1 ring-black/[0.05]",
               )}
             >
-              <VyvaIcon icon={ArrowLeft} size={18} strokeWidth={2.45} tone="brand" />
+              <VyvaIcon icon={ArrowLeft} size={18} strokeWidth={2.45} tone={isDark ? "inverse" : "brand"} />
             </button>
-            <h1 className="truncate text-center font-display text-[24px] font-semibold leading-tight tracking-[-0.03em] text-inherit">
+            <h1 className="min-w-0 text-balance text-center [overflow-wrap:anywhere] font-display text-[24px] font-semibold leading-tight tracking-[-0.03em] text-inherit">
               {topbarTitle}
             </h1>
             <div className="flex justify-end">
@@ -123,7 +123,7 @@ export function BrainCoachFlowShell({
           </header>
         </div>
 
-        <div className="mt-5 sm:mt-6">
+        <div className="mt-2 sm:mt-4">
           {badge ? <div className="mb-3 flex justify-center">{badge}</div> : null}
           {subtitle ? (
             <p className="mx-auto max-w-[34rem] text-center font-body text-[14px] font-bold leading-snug text-[#8A8095] sm:text-[15px]">
@@ -131,7 +131,7 @@ export function BrainCoachFlowShell({
             </p>
           ) : null}
 
-          <div className="mt-5 sm:mt-6" data-container-contract={BRAIN_COACH_SHELL_CONTRACT.containerId}>
+          <div className={badge || subtitle ? "mt-5" : undefined} data-container-contract={BRAIN_COACH_SHELL_CONTRACT.containerId}>
             {children}
           </div>
         </div>

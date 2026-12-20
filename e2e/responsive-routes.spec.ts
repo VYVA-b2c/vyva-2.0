@@ -1131,7 +1131,7 @@ async function expectResponsiveRoute(
 
   if (route.path === "/memory-games") {
     const choices = page.locator("#memory-game-choices");
-    const more = choices.getByRole("button", { name: "More", exact: true });
+    const more = choices.getByRole("button", { name: "More games", exact: true });
     await expect(more).toBeVisible();
     await expect(choices.getByRole("button")).toHaveCount(5);
     await more.click();
