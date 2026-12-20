@@ -931,8 +931,8 @@ export default function SpatialNavigator({ userId, onExit }) {
 
       {screen === "result" && (
         <BrainGameCompletionDialog
+          gameName={text.title}
           title={resultAccuracy >= 60 ? text.resultGreat : text.resultTry}
-          summary={`${text.accuracy}: ${resultAccuracy}% | ${text.score}: ${sessionResult?.score ?? 0}`}
           metrics={[
             { label: text.accuracy, value: `${resultAccuracy}%` },
             { label: text.streak, value: `${userState?.streak_days ?? 1} ${text.days}` },

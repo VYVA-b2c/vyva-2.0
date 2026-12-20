@@ -1818,20 +1818,21 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     return renderBrainRunnerScreen("result", "completion", "modal_actions", (
       <div className="min-h-[100dvh] bg-[#FFF9F1]">
         <BrainGameCompletionDialog
+          gameName={gameTitle}
           title={t("memory.wellDone")}
           summary={isWordRecallResult ? `${wordRecallTheme.emoji} ${wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en} · ${getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}` : getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}
           metrics={isWordRecallResult ? [
             { label: t("wordRecall.correctWords"), value: `${recalledWordCount}/${wordRecallWords.length}` },
             { label: t("memory.accuracy"), value: `${finishedAccuracy}%` },
           ] : [
-            { label: t("memory.score"), value: `${score}` },
             { label: t("memory.accuracy"), value: `${finishedAccuracy}%` },
+            { label: t("memory.score"), value: `${score}` },
             { label: t("memory.mistakes"), value: `${finishedMistakes}` },
             { label: t("memory.duration"), value: `${durationSeconds}s` },
           ]}
           continueLabel={isWordRecallResult ? wordRecallUi.anotherRound : t("brainGames.resultActions.continue")}
           nextLevelLabel={canOpenNextLevel ? (isWordRecallResult ? wordRecallUi.anotherRound : nextLevelLabel) : undefined}
-          nextLevelDisplayLabel={canOpenNextLevel ? `${t("common.level")} ${nextPlayableLevel}` : undefined}
+          nextLevelDisplayLabel={canOpenNextLevel && !isWordRecallResult ? t("brainGames.resultActions.nextLevel", "Next level") : undefined}
           replayLabel={!isWordRecallResult && !canOpenNextLevel ? t("brainGames.resultActions.playAgain") : undefined}
           anotherLabel={isWordRecallResult ? wordRecallUi.playAnotherGame : t("brainGames.resultActions.moreGames", "More games")}
           assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
@@ -2475,6 +2476,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       (
         <div className="min-h-[100dvh] bg-[#FFF9F1]">
           <BrainGameCompletionDialog
+            gameName={gameTitle}
             title={t("memory.wellDone")}
             summary={
               completionMetrics
@@ -2486,8 +2488,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 : t("memory.exerciseCompleted")
             }
             metrics={[
-              { label: t("memory.score"), value: completionMetrics?.score ?? "-" },
               { label: t("memory.accuracy"), value: completionMetrics ? `${completionMetrics.accuracy}%` : "-" },
+              { label: t("memory.score"), value: completionMetrics?.score ?? "-" },
               { label: t("memory.moves", "Moves"), value: memoryAttempts },
               { label: t("memory.duration"), value: `${completionMetrics?.durationSeconds ?? durationSeconds}s` },
             ]}

@@ -586,15 +586,15 @@ export default function CuriousMinds({
 
         {screen === "close" ? (
           <BrainGameCompletionDialog
+            gameName={t("games.curiousMinds.title", "Curious Minds")}
             title={t("games.curiousMinds.closeTitle", "Thanks for thinking with me today!")}
-            summary={t("games.curiousMinds.closeSummary", "Today you came up with {n} different ideas.", { n: ideas.length })}
             metrics={[
               { label: t("games.curiousMinds.ideas", "Ideas"), value: ideas.length },
               { label: t("games.curiousMinds.streak", "Streak"), value: t("games.curiousMinds.streakLabel", "{n} days thinking together", { n: userState?.streak_days ?? 1 }) },
               { label: t("brainCoach.progression.milestone", "Milestone"), value: milestoneJourney.current.label },
               { label: t("brainCoach.progression.nextMilestone", "Next milestone"), value: nextMilestoneValue },
             ]}
-            details={saveWarning ? <p className="text-[15px] font-bold text-[#92400E]">{saveWarning}</p> : null}
+            notice={saveWarning}
             continueLabel={t("common.finish", "Finish")}
             replayLabel={t("common.playAgain", "Play again")}
             assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}

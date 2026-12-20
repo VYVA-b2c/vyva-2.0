@@ -599,13 +599,14 @@ export default function ScentMemory({ userId, onExit }) {
 
         {screen === "close" ? (
           <BrainGameCompletionDialog
+            gameName={t("games.scentMemory.title", "Scent Memory")}
             title={t("games.scentMemory.thanksForSharing", "Thanks for sharing that.")}
             summary={
               responseText.trim()
                 ? t("games.scentMemory.gentleReflection", "A memory worth keeping close.")
                 : t("games.scentMemory.skipReflection", "Some memories come quietly. That is fine.")
             }
-            details={saveWarning ? <p className="text-[15px] font-bold text-[#92400E]">{saveWarning}</p> : null}
+            notice={saveWarning}
             continueLabel={t("common.finish", "Finish")}
             anotherLabel={t("games.scentMemory.doAnother", "Do another")}
             onContinue={() => void handleFinishSession()}

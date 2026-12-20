@@ -776,6 +776,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     >
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
         <BrainGameCompletionDialog
+          gameName={t("games.listenClosely.title", "Listen Closely")}
           title={
             resultIsGood
               ? t("games.listenClosely.resultGood", "Good listening.")

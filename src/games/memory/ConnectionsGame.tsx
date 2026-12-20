@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n";
 import { useMemo, useState } from "react";
 import { BriefcaseBusiness, Check, Clock3, ListOrdered, MapPin } from "lucide-react";
 import type { LanguageCode } from "@/i18n/languages";
@@ -95,6 +96,7 @@ export default function ConnectionsGame({
   onOpenSameGame,
   actionLoading,
 }: ConnectionsGameProps) {
+  const { t } = useLanguage();
   const payload = useMemo(() => readPayload(localizedVariant), [localizedVariant]);
   const copy = COPY[language] ?? COPY.en;
   const [phase, setPhase] = useState<"study" | "reset" | "recall" | "review" | "complete">("study");
@@ -185,6 +187,7 @@ export default function ConnectionsGame({
     return (
       <div className="min-h-[100dvh] bg-[#FFF9F3]">
         <BrainGameCompletionDialog
+          gameName={t("memoryGames.associationMemory.title", "Connections")}
           title={completionTitle}
           summary={progressionSummary}
           metrics={[

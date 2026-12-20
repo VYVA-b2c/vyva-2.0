@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import type { LanguageCode } from "@/i18n/languages";
 import { useAIScoring } from "@/games/shared/useAIScoring";
 import { useTtsReadout } from "@/hooks/useVyvaVoice";
-import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand, getBrainCoachProgressLabel, getBrainCoachSupportiveProgressCopy } from "@/games/shared/brainCoachProgression";
+import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand, getBrainCoachSupportiveProgressCopy } from "@/games/shared/brainCoachProgression";
 import BrainGameCompletionDialog from "../shared/BrainGameCompletionDialog";
 import { getGameHistory, saveGameResult } from "./gameStorage";
 import { getVariantContent } from "./memoryGameRegistry";
@@ -147,7 +147,32 @@ export default function StoryRecallGame({ plan, localizedVariant, cognitiveDomai
 
   if (phase === "result" && result) {
     const canAdvance = result.scoringMode === "composite" && result.accuracy >= 80 && activePlan.level < BRAIN_COACH_MAX_LEVEL;
-    return <div className="min-h-[100dvh] bg-[#FFF9F1]"><BrainGameCompletionDialog title={t("storyRecall.completionTitle")} summary={`${activeTheme.emoji} ${copy.stamp}. ${getBrainCoachSupportiveProgressCopy({ advanced: canAdvance, level: activePlan.level })}`} metrics={[{ label: t("storyRecall.recall"), value: `${result.coveredFacts.length}/${payload.keyFacts.length}` }, { label: t("storyRecall.questions"), value: `${result.correctAnswers}/${result.totalQuestions}` }, { label: copy.themes, value: `${themesExplored.length}/8` }]} continueLabel={copy.sameTheme} nextLevelLabel={canAdvance ? t("brainGames.resultActions.continueToLevel").replace("{level}", String(activePlan.level + 1)) : undefined} nextLevelDisplayLabel={canAdvance ? getBrainCoachProgressLabel(activePlan.level + 1) : undefined} anotherLabel={t("brainGames.resultActions.moreGames", "More games")} onContinue={() => resetToSetup(payload.themeId)} onNextLevel={canAdvance ? () => void onOpenSameGame(activePlan.level + 1) : undefined} onAnother={onBack} onClose={onBack} closeLabel={t("common.close", "Close")} disabled={actionLoading !== null} details={<ResultDetails result={result} payload={payload} t={t} />} /></div>;
+    return (
+      <div className="min-h-[100dvh] bg-[#FFF9F1]">
+        <BrainGameCompletionDialog
+          gameName={t("memoryGames.storyRecall.title")}
+          title={t("storyRecall.completionTitle")}
+          notice={result.scoringError ? t("storyRecall.scoringFallback") : undefined}
+          summary={`${activeTheme.emoji} ${copy.stamp}. ${getBrainCoachSupportiveProgressCopy({ advanced: canAdvance, level: activePlan.level })}`}
+          metrics={[
+            !result.scoringError && { label: t("storyRecall.recall"), value: `${result.coveredFacts.length}/${payload.keyFacts.length}` },
+            { label: t("storyRecall.questions"), value: `${result.correctAnswers}/${result.totalQuestions}` },
+            { label: copy.themes, value: `${themesExplored.length}/8` },
+          ]}
+          continueLabel={copy.sameTheme}
+          nextLevelLabel={canAdvance ? t("brainGames.resultActions.continueToLevel").replace("{level}", String(activePlan.level + 1)) : undefined}
+          nextLevelDisplayLabel={canAdvance ? t("brainGames.resultActions.nextLevel") : undefined}
+          anotherLabel={t("brainGames.resultActions.moreGames", "More games")}
+          onContinue={() => resetToSetup(payload.themeId)}
+          onNextLevel={canAdvance ? () => void onOpenSameGame(activePlan.level + 1) : undefined}
+          onAnother={onBack}
+          onClose={onBack}
+          closeLabel={t("common.close", "Close")}
+          disabled={actionLoading !== null}
+          details={<ResultDetails result={result} payload={payload} t={t} />}
+        />
+      </div>
+    );
   }
 
   const hint = phase === "read" ? t("storyRecall.readStoryHint", "Read, then hide the story.") : phase === "quiz" ? t("storyRecall.quizHint", "Answer from memory.") : t("storyRecall.retellHint", "Tell the story in your own words.");
@@ -236,5 +261,5 @@ function RetellScreen({ header, payload, copy, t, retellText, setRetellText, sav
 }
 
 function ResultDetails({ result, payload, t }: { result: StoryRecallResult; payload: StoryRecallPayload; t: Translate }) {
-  return <div className="grid gap-3">{result.scoringError ? <div className="rounded-[18px] border border-[#CFE9D9] bg-[#F0FDF4] p-4 text-[15px] text-vyva-text-2">{t("storyRecall.scoringFallback")}</div> : null}{result.coveredFacts.length ? <div className="rounded-[18px] border border-[#CFE9D9] bg-[#F0FDF4] p-3"><p className="text-[12px] font-black uppercase text-vyva-text-2">{t("storyRecall.remembered")}</p>{result.coveredFacts.map((fact: string) => <p key={fact} className="mt-2 rounded-[14px] bg-white px-3 py-2 text-[14px] text-vyva-text-1">{fact}</p>)}</div> : null}{result.missedFacts.length ? <div className="rounded-[18px] border border-[#F3E0BD] bg-[#FFF7ED] p-3"><p className="text-[12px] font-black uppercase text-vyva-text-2">{t("storyRecall.alsoInStory")}</p>{result.missedFacts.map((fact: string) => <p key={fact} className="mt-2 rounded-[14px] bg-white px-3 py-2 text-[14px] text-vyva-text-1">{fact}</p>)}</div> : null}</div>;
+  return <div className="grid gap-3">{result.coveredFacts.length ? <div className="rounded-[18px] border border-[#CFE9D9] bg-[#F0FDF4] p-3"><p className="text-[12px] font-black uppercase text-vyva-text-2">{t("storyRecall.remembered")}</p>{result.coveredFacts.map((fact: string) => <p key={fact} className="mt-2 rounded-[14px] bg-white px-3 py-2 text-[14px] text-vyva-text-1">{fact}</p>)}</div> : null}{result.missedFacts.length ? <div className="rounded-[18px] border border-[#F3E0BD] bg-[#FFF7ED] p-3"><p className="text-[12px] font-black uppercase text-vyva-text-2">{t("storyRecall.alsoInStory")}</p>{result.missedFacts.map((fact: string) => <p key={fact} className="mt-2 rounded-[14px] bg-white px-3 py-2 text-[14px] text-vyva-text-1">{fact}</p>)}</div> : null}</div>;
 }

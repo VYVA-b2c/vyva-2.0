@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useLanguage } from "@/i18n";
+import BrainGameCompletionDialog from "./BrainGameCompletionDialog";
 import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
@@ -100,14 +101,13 @@ export default function BrainCoachProgramRunner({
 
   if (program.status === "completed" || !program.step) {
     return frame(
-      <>
-        <p className="text-xl text-[#2F2F2F]">
-          {t("brainCoach.runner.done", "That is your session done. Nicely kept up.")}
-        </p>
-        <button type="button" onClick={exit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
-          {t("brainCoach.runner.back", "Go back")}
-        </button>
-      </>,
+      <BrainGameCompletionDialog
+        embedded
+        title={t("brainGames.resultActions.sessionComplete", "Session complete")}
+        continueLabel={t("brainCoach.runner.back", "Go back")}
+        continueTestId="button-runner-exit"
+        onContinue={exit}
+      />,
       "runner-complete",
     );
   }
