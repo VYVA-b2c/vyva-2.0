@@ -162,7 +162,7 @@ const RESULT_MESSAGE_VARIANTS = {
       summaryKey: "games.rememberLater.resultSummaries.missed0",
       summary: "Use the next round to watch both the target and the reminder.",
       detailKey: "games.rememberLater.resultDetails.missed0",
-      detail: "Stay here and strengthen this level. Use purple for targets and the reminder button for reminders.",
+      detail: "Tap the button that matches what you see. Otherwise, wait.",
     },
     {
       titleKey: "games.rememberLater.resultTitles.missed1",
@@ -848,9 +848,8 @@ function cueLabel(icon, t) {
   return t(`games.rememberLater.cueLabels.${icon}`, readableKey(icon));
 }
 
-function sentenceCase(value) {
-  const text = String(value ?? "").trim();
-  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : "";
+function reminderActionLabel(icon, t) {
+  return t("games.rememberLater.starActionEvent", "Tap when you see the {cue}", { cue: cueLabel(icon ?? "bell", t) });
 }
 
 function getResultMessageOutcome({ promotedThisRound, resultCountsForLevel, resultToneHit }) {
@@ -935,6 +934,22 @@ function RuleVisual({ rule, size = 52 }) {
     return <span className="font-display text-[42px] leading-none">{rule === "number_even" ? "2" : "3"}</span>;
   }
   return <Circle size={size} strokeWidth={2.5} />;
+}
+
+function IntroCue({ visual, action, reminder = false, testId }) {
+  const color = reminder ? "#92400E" : BRAND.purple;
+  return (
+    <div
+      className="flex items-center gap-3 rounded-[20px] p-3 sm:gap-4 sm:p-4"
+      style={{ background: reminder ? "#FFF5DF" : BRAND.softPurple }}
+      data-testid={testId}
+    >
+      <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white" style={{ color }}>
+        {visual}
+      </div>
+      <p className="min-w-0 text-balance text-[20px] font-extrabold leading-tight sm:text-[22px]">{action}</p>
+    </div>
+  );
 }
 
 function Stimulus({ item, cueIcon }) {
@@ -1658,26 +1673,14 @@ export default function RememberLater({
   const ongoingRuleIsColor = normalizedRound ? isColorRule(normalizedRound.ongoing_task_rule) : false;
   const matchButtonLabel = normalizedRound
     ? ongoingRuleIsColor
-      ? t("games.rememberLater.matchColorButtonLabel", "Tap when the color is {color}", { color: ongoingRuleLabel })
+      ? t("games.rememberLater.matchColorButtonLabel", "Tap when you see {color}", { color: ongoingRuleLabel })
       : t("games.rememberLater.matchButtonLabel", "Tap when you see {rule}", { rule: ongoingRuleLabel })
     : t("games.rememberLater.tapButtonShort", "Tap when it matches");
 
   const servedIntentions = normalizedRound?.intentions ?? [];
-  const firstCueLabel = cueLabel(firstCueIcon, t);
-  const firstCuePromptLabel = sentenceCase(firstCueLabel);
-  const matchActionLabel = normalizedRound
-    ? ongoingRuleIsColor
-      ? t("games.rememberLater.matchColorActionLabel", "Tap when the color is {color}", { color: ongoingRuleLabel })
-      : t("games.rememberLater.matchActionLabel", "Tap when you see {rule}", { rule: ongoingRuleLabel })
-    : t("games.rememberLater.matchActionFallback", "Target? Tap purple");
-  const targetCueLabel = normalizedRound
-    ? ongoingRuleIsColor
-      ? t("games.rememberLater.targetColorCueLabel", "Color is {color}", { color: ongoingRuleLabel })
-      : t("games.rememberLater.targetCueLabel", "See {rule}", { rule: ongoingRuleLabel })
-    : t("games.rememberLater.targetCueFallback", "See the target");
   const starActionLabel = servedIntentions.length > 1
     ? t("games.rememberLater.starActionMultiple", "Reminder due? Touch this button")
-    : t("games.rememberLater.starActionEvent", "{cue}? Touch this button", { cue: firstCuePromptLabel });
+    : reminderActionLabel(firstCueIcon, t);
   const progressWinsNeeded = Math.max(0, 3 - progressWins);
   const resultCountsForLevel = isRememberLaterCountedRound(sessionResult);
   const promotedThisRound = Boolean(sessionResult && resultCountsForLevel && nextTier > sessionResult.difficulty_tier);
@@ -1701,7 +1704,7 @@ export default function RememberLater({
         ? isAtMaxTier
           ? t("games.rememberLater.resultWhyMemoryCreditMax", "Nice work. Improve your matching accuracy next round to complete a balanced round at the highest level.")
           : t("games.rememberLater.resultWhyMemoryCredit", "Nice work. Improve your matching accuracy next round so it counts toward Level {nextLevel}.", { nextLevel: nextTier + 1 })
-        : t("games.rememberLater.resultWhyNeedsRecall", "Stay here and strengthen this level. Use purple for targets and the reminder button for reminders.")
+        : t("games.rememberLater.resultWhyNeedsRecall", "Tap the button that matches what you see. Otherwise, wait.")
     : "";
   const resultMessage = getRememberLaterResultMessage({
     t,
@@ -1760,88 +1763,58 @@ export default function RememberLater({
           </section>
         ) : null}
         {screen === "intro" && normalizedRound ? (
-          <section className="mt-5 rounded-[28px] border bg-white p-5 shadow-vyva-card sm:p-7" style={{ borderColor: BRAND.border }}>
-            {loadError ? <p className="m-5 rounded-2xl bg-[#FFF7ED] px-4 py-3 text-[20px] font-bold text-[#92400E]">{loadError}</p> : null}
-            <div className="text-left">
-              <p className="inline-flex rounded-full px-4 py-2 text-[17px] font-black sm:text-[18px]" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                {t("common.level", "Level")} {normalizedRound.difficulty_tier} - {currentTierBandLabel}
-              </p>
-              <h1 className="mt-4 max-w-[560px] font-display text-[30px] font-semibold leading-snug sm:text-[34px]" style={{ color: BRAND.ink }}>
-                {t("games.rememberLater.introLead", "Watch for two things.")}
-              </h1>
-              <label className="mt-4 inline-flex cursor-pointer items-center gap-3 rounded-full border bg-white px-4 py-3 text-[17px] font-extrabold leading-snug shadow-[0_10px_24px_rgba(80,52,109,0.08)]" style={{ borderColor: BRAND.border, color: BRAND.muted }}>
-                <input
-                  type="checkbox"
-                  checked={hideIntroAfterStart}
-                  onChange={(event) => setHideIntroAfterStart(event.target.checked)}
-                  className="h-6 w-6 shrink-0 rounded-lg border-2"
-                  style={{ accentColor: BRAND.purple }}
+          <section className="mx-auto max-w-[500px] rounded-[26px] border bg-white p-4 shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            {loadError ? <p className="mb-4 rounded-2xl bg-[#FFF7ED] px-4 py-3 text-[18px] font-bold text-[#92400E]">{loadError}</p> : null}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-[25px] font-semibold leading-tight sm:text-[28px]">
+                {t("games.rememberLater.introLead", "How to play")}
+              </h2>
+              <span className="rounded-full bg-[#FEF3C7] px-3 py-1 text-[15px] font-bold text-[#92400E]">
+                {t("common.level", "Level")} {normalizedRound.difficulty_tier}
+              </span>
+            </div>
+
+            <IntroCue
+              visual={<RuleVisual rule={normalizedRound.ongoing_task_rule} size={38} />}
+              action={matchButtonLabel}
+            />
+            <div className="mt-3 space-y-3" data-testid="remember-later-served-intentions">
+              {servedIntentions.map((intention, index) => (
+                <IntroCue
+                  key={`${intention.type}-${index}`}
+                  testId={`remember-later-intention-${index}`}
+                  reminder
+                  visual={<CueIcon icon={intention.cue_icon} size={34} />}
+                  action={reminderActionLabel(intention.cue_icon, t)}
                 />
-                <span>{t("games.rememberLater.hideInstructionsAfterStart", "Do not show these instructions again.")}</span>
-              </label>
+              ))}
             </div>
 
-            <div className="mt-6 grid gap-3 md:grid-cols-2">
-              <div className="rounded-[24px] border p-4" style={{ borderColor: BRAND.border, background: BRAND.softPurple }}>
-                <div className="flex min-h-[118px] items-center gap-4">
-                  <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[22px] bg-white" style={{ color: BRAND.purple }}>
-                    <RuleVisual rule={normalizedRound.ongoing_task_rule} size={48} />
-                  </div>
-                  <div>
-                    <p className="text-[18px] font-extrabold leading-tight" style={{ color: BRAND.muted }}>{targetCueLabel}</p>
-                    <p className="mt-1 text-[27px] font-black leading-tight sm:text-[30px]">
-                      {t("games.rememberLater.tutorialTapPurple", "Tap purple")}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-[24px] border p-4" style={{ borderColor: "#FDE68A", background: "#FFF7ED" }}>
-                <div className="space-y-3" data-testid="remember-later-served-intentions">
-                  {servedIntentions.map((intention, index) => {
-                    const eventCue = cueLabel(intention.cue_icon ?? "bell", t);
-                    const instruction = t("games.rememberLater.reminderCueLabel", "See the {cue}", { cue: eventCue });
-                    return (
-                      <div className="flex min-h-[96px] items-center gap-4" key={`${intention.type}-${index}`} data-testid={`remember-later-intention-${index}`}>
-                        <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[20px] bg-white" style={{ color: "#B45309" }}>
-                          <CueIcon icon={intention.cue_icon} size={42} />
-                        </div>
-                        <div>
-                          <p className="text-[18px] font-extrabold leading-tight" style={{ color: BRAND.muted }}>{instruction}</p>
-                          <p className="mt-1 text-[24px] font-black leading-tight sm:text-[27px]" style={{ color: "#92400E" }}>
-                            {t("games.rememberLater.tutorialTapGold", "Touch this button")}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
-              <div className="rounded-[22px] bg-[#F8FAFC] px-4 py-4">
-                <p className="text-[23px] font-black leading-tight">{t("games.rememberLater.waitAnythingElse", "Anything else: wait.")}</p>
-                <p className="mt-1 text-[17px] font-extrabold leading-snug" style={{ color: BRAND.muted }}>
-                  {t("games.rememberLater.firstRoundOnly", "First round only. After this, levels start right away.")}
-                </p>
-              </div>
-              <div className="rounded-[20px] px-4 py-3 text-[15px] font-extrabold leading-snug" style={{ background: "#ECFDF5", color: BRAND.teal }}>
-                <p className="font-black">{t("games.rememberLater.countedRoundIntro", "3 qualifying rounds in a row = next level.")}</p>
-                <p className="mt-1">{qualificationRule}</p>
-              </div>
-            </div>
-
+            <p className="my-4 text-center text-[18px] font-semibold" style={{ color: BRAND.muted }}>
+              {t("games.rememberLater.waitAnythingElse", "Otherwise, wait.")}
+            </p>
             <button
               type="button"
               onClick={beginAfterIntro}
               data-testid="button-rl-start"
-              className="mt-6 inline-flex min-h-[78px] w-full items-center justify-center gap-3 rounded-full px-6 text-[26px] font-black text-white shadow-vyva-card"
+              className="inline-flex min-h-[60px] w-full items-center justify-center gap-3 rounded-full px-4 py-3 text-[22px] font-extrabold leading-tight text-white"
               style={{ background: BRAND.purple }}
             >
-              <Play size={30} fill="currentColor" />
+              <Play aria-hidden="true" size={24} fill="currentColor" />
               {t("games.rememberLater.startRound", "Start round")}
             </button>
+            {!engineStep && (
+              <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-center gap-2 text-[16px] font-semibold leading-snug" style={{ color: BRAND.muted }}>
+                <input
+                  type="checkbox"
+                  checked={hideIntroAfterStart}
+                  onChange={(event) => setHideIntroAfterStart(event.target.checked)}
+                  className="h-5 w-5 shrink-0"
+                  style={{ accentColor: BRAND.purple }}
+                />
+                {t("games.rememberLater.hideInstructionsAfterStart", "Skip instructions next time")}
+              </label>
+            )}
           </section>
         ) : null}
 
@@ -1913,7 +1886,7 @@ export default function RememberLater({
                       <RuleVisual rule={normalizedRound.ongoing_task_rule} size={32} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[22px] font-black leading-tight sm:text-[23px]">{matchActionLabel}</span>
+                      <span className="block text-[22px] font-black leading-tight sm:text-[23px]">{matchButtonLabel}</span>
                     </span>
                   </span>
                 </button>
