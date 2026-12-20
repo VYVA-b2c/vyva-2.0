@@ -635,10 +635,10 @@ function HairlineRows({ items, testId = "prototype-row-list" }: { items: RowItem
 
 import { CanonicalMenuTile } from "@/components/CanonicalMenuTile";
 
-function HealthHubActionCard({ item }: { item: RowItem }) {
+function HealthHubActionCard({ item, health }: { item: RowItem; health: boolean }) {
   const navigate = usePrototypeNavigate();
   const { isDark } = useHomeMasterTheme();
-  return <CanonicalMenuTile title={item.title} detail={item.subtitle} icon={item.icon}
+  return <CanonicalMenuTile showDetail={health} title={item.title} detail={item.subtitle} icon={item.icon}
     glyph={item.brandIcon} accent={item.iconAccent} isDark={isDark} testId={item.testId}
     onClick={() => { item.onClick?.(); if (item.path) navigate(item.path); }}
     status={item.meta ? <span className="sr-only" data-testid={item.testId ? `${item.testId}-status` : undefined}>{item.meta}</span> : undefined} />;
@@ -647,14 +647,16 @@ function HealthHubActionCard({ item }: { item: RowItem }) {
 function HealthHubActionGrid({
   items,
   testId = "health-action-grid",
+  health = false,
 }: {
+  health?: boolean;
   items: RowItem[];
   testId?: string;
 }) {
   return (
-    <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5" data-testid={testId}>
+    <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5" data-health-menu={health || undefined} data-testid={testId}>
       {items.map((item) => (
-        <HealthHubActionCard key={item.title} item={item} />
+        <HealthHubActionCard key={item.title} item={item} health={health} />
       ))}
     </div>
   );
@@ -893,16 +895,16 @@ export function PrototypeHealthScreen({
   const vitalsBadge = compactHealthHubVital(latestVitals?.recent_readings);
   const medicationBadge = compactHealthHubMedication(medicationReport);
   const healthRows: RowItem[] = [
-    { icon: Stethoscope, brandIcon: "doctor", title: t("healthHub.askTitle", "Ask Dr. AI"), subtitle: t("healthHub.askSubtitle", "Aches or changes"), meta: "Telehealth", tone: "health", path: askDrAiPath, testId: "button-health-symptom-report", emphasis: "alert", solidSurface: true, compactTitle: true },
-    { icon: ShieldCheck, brandIcon: "longevity", title: t("healthHub.longevityTitle", "Longevity"), subtitle: t("healthHub.longevitySubtitle", "Prevention is the best cure"), meta: preventionBadge, tone: "brain", path: healthPlanPath, testId: "button-health-plan", solidSurface: true },
-    { icon: HeartPulse, brandIcon: "vitals", title: t("healthHub.vitalsTitle", "My Vitals"), subtitle: t("healthHub.vitalsSubtitle", "Readings and trends"), meta: vitalsBadge, tone: "community", path: vitalsPath, testId: "button-health-vitals", solidSurface: true },
+    { icon: Stethoscope, brandIcon: "doctor", title: t("healthHub.askTitle", "Ask Dr. AI"), subtitle: t("healthHub.askSubtitle", "Check your symptoms"), meta: "Telehealth", tone: "health", path: askDrAiPath, testId: "button-health-symptom-report", emphasis: "alert", solidSurface: true, compactTitle: true },
+    { icon: ShieldCheck, brandIcon: "longevity", title: t("healthHub.longevityTitle", "Longevity"), subtitle: t("healthHub.longevitySubtitle", "Daily health activities"), meta: preventionBadge, tone: "brain", path: healthPlanPath, testId: "button-health-plan", solidSurface: true },
+    { icon: HeartPulse, brandIcon: "vitals", title: t("healthHub.vitalsTitle", "My Vitals"), subtitle: t("healthHub.vitalsSubtitle", "View or add readings"), meta: vitalsBadge, tone: "community", path: vitalsPath, testId: "button-health-vitals", solidSurface: true },
     { icon: Pill, brandIcon: "medication", title: t("healthHub.medicationTitle", "Medication"), subtitle: t("healthHub.medicationSubtitle", "Doses and reminders"), meta: medicationBadge, tone: "profile", path: medicinesPath, testId: "button-health-medicines", solidSurface: true },
   ];
 
   return (
     <PrototypeShell testId="prototype-health-screen" width="hub" contained={contained}>
       <PrototypeTopbar kind="hub" title={t("healthHub.title", "My Health")} backPath={backPath} profilePath={profilePath} voicePath={voicePath} compactVoice />
-      <HealthHubActionGrid items={healthRows} />
+      <HealthHubActionGrid items={healthRows} health />
     </PrototypeShell>
   );
 }
@@ -1517,7 +1519,7 @@ function CheckInCard({
       data-testid={testId}
       data-question-id={questionId}
       className={[
-        "mt-7 rounded-[34px] px-6 py-8 text-center",
+        questionId ? "health-question mt-4 rounded-[26px] p-4 text-center" : "mt-7 rounded-[34px] px-6 py-8 text-center",
         isDark
           ? "bg-[#FBF8FD] text-[#241C30] shadow-[0_24px_70px_rgba(0,0,0,0.22)]"
           : "bg-white/92 text-[#241C30] ring-1 ring-[#EFE4F6]",
@@ -1610,20 +1612,19 @@ export function PrototypeCheckInScreen({ returnPath = "/dev/home-master/health" 
         <span
           data-testid="checkin-question-source-icon"
           data-icon-type="vyva-mark"
-          className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-vyva-purple text-white shadow-[0_16px_34px_rgba(124,58,237,0.24)]"
+          className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-vyva-purple text-white"
         >
           <VyvaMark className="h-6 w-6" variant="white" />
         </span>
-        <p className="mt-5 font-body text-[12px] font-black uppercase tracking-[0.16em] text-vyva-purple">VYVA is asking</p>
-        <h1 className="mx-auto mt-3 max-w-[24rem] font-display text-[32px] font-semibold leading-tight">{question.title}</h1>
-        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+        <h1 className="mx-auto mt-2 max-w-[24rem] font-display text-[25px] font-semibold leading-tight">{question.title}</h1>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {question.options.map((option) => (
             <button
               key={option.id}
               type="button"
               data-testid={`button-checkin-option-${option.id}`}
               onClick={() => actions.answer(question.id, option.id, "touch")}
-              className="min-h-[60px] rounded-[22px] border border-[#EFE4F6] bg-white px-4 py-3 font-body text-[16px] font-black text-[#241C30] shadow-[0_10px_28px_rgba(80,52,109,0.05)]"
+              className="vyva-tap min-h-[52px] rounded-[18px] border border-[#E6D7F2] bg-[#FAF6FF] px-4 py-2 font-body text-[17px] font-bold text-[#521985] hover:bg-[#F1E8FF]"
             >
               {option.label}
             </button>
@@ -1633,7 +1634,7 @@ export function PrototypeCheckInScreen({ returnPath = "/dev/home-master/health" 
           type="button"
           data-testid="button-checkin-urgent-escape"
           onClick={actions.safety}
-          className="mt-6 font-body text-[16px] font-black text-[#E05B52] underline underline-offset-4"
+          className="health-urgent mt-2 min-h-11 font-body text-[16px] font-bold text-[#B91C1C] underline underline-offset-4"
         >
           If this feels urgent, tap here
         </button>

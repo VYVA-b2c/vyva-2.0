@@ -131,6 +131,15 @@ const BLOOD_PRESSURE_PICKER_LABELS: Record<VitalsFlowLanguage, string> = {
   pt: "Pressão arterial",
 };
 
+const PRESSURE_NUMBER: Record<VitalsFlowLanguage, { bp_systolic: string; bp_diastolic: string }> = {
+  en: { bp_systolic: "Top number", bp_diastolic: "Bottom number" },
+  fr: { bp_systolic: "Chiffre du haut", bp_diastolic: "Chiffre du bas" },
+  es: { bp_systolic: "Número superior", bp_diastolic: "Número inferior" },
+  de: { bp_systolic: "Oberer Wert", bp_diastolic: "Unterer Wert" },
+  it: { bp_systolic: "Valore massimo", bp_diastolic: "Valore minimo" },
+  pt: { bp_systolic: "Número superior", bp_diastolic: "Número inferior" },
+};
+
 const CAMERA_RESULT_TITLES: Record<VitalsFlowLanguage, string> = {
   en: "Heart rate & breathing",
   fr: "Pouls et respiration",
@@ -187,7 +196,7 @@ const FLOW_COPY = {
     alreadyBody: "The latest reading is available, so you do not need to add it again.",
     useLatest: "Use latest reading",
     logAnyway: "Log anyway",
-    chooseMethod: "Choose the easiest way to add it. You will confirm before anything is saved.",
+    chooseMethod: "Choose a method. Review before saving.",
     phoneWarning: "Phone-camera estimates are for trends and do not affect triage.",
     takePhoto: "Take or upload a device photo",
     photoHint: "Keep the full number and unit clearly visible.",
@@ -237,7 +246,7 @@ const FLOW_COPY = {
     alreadyBody: "La dernière mesure est disponible ; vous n’avez pas besoin de l’ajouter à nouveau.",
     useLatest: "Utiliser la dernière mesure",
     logAnyway: "Ajouter quand même",
-    chooseMethod: "Choisissez la méthode la plus simple. Vous confirmerez la mesure avant son enregistrement.",
+    chooseMethod: "Choisissez une méthode. Vérifiez la mesure avant de la valider.",
     phoneWarning: "Les estimations par caméra servent à suivre les tendances et n’influencent pas le triage.",
     takePhoto: "Prendre ou importer une photo de l’appareil",
     photoHint: "Veillez à ce que le nombre complet et l’unité soient clairement visibles.",
@@ -633,9 +642,9 @@ export default function VitalsAddReadingFlow({
   }, [back, onBackActionChange]);
 
   const selectedMeta = selectedSignal ? VITALS_SIGNAL_CATALOG[selectedSignal] : null;
-  const selectedLabel = selectedSignal && isFrench
-    ? FRENCH_SIGNAL_LABELS[selectedSignal] ?? selectedMeta?.label
-    : selectedMeta?.label;
+  const selectedLabel = selectedSignal === "bp_systolic" || selectedSignal === "bp_diastolic"
+    ? `${pickerSignalLabel(selectedSignal, language)} · ${PRESSURE_NUMBER[language][selectedSignal]}`
+    : selectedSignal ? pickerSignalLabel(selectedSignal, language) : undefined;
   const headingLabel = selectedMethod === "phone_camera" && proposed.length > 1
     ? CAMERA_RESULT_TITLES[language]
     : selectedLabel;
@@ -667,8 +676,8 @@ export default function VitalsAddReadingFlow({
   return (
     <section className={`-mx-2 w-[calc(100%+1rem)] sm:mx-0 sm:w-auto sm:rounded-[30px] sm:border sm:p-5 ${isDark ? "text-[#FFF8FF] sm:border-white/[0.14] sm:bg-[#2B2035] sm:shadow-[0_22px_48px_rgba(0,0,0,0.22)]" : "text-[#241238] sm:border-[#E6DCEB] sm:bg-[#FFFCF8] sm:shadow-[0_16px_40px_rgba(63,45,75,0.08)]"}`} data-testid="vitals-add-flow">
       <header className="mb-4 px-1 sm:mb-6 sm:px-0">
-        <p className={`font-body text-[11px] font-black uppercase tracking-[0.12em] ${isDark ? "text-[#C4A7FF]" : "text-[#7024C4]"}`}>{flowCopy.addReading}</p>
-        <h2 className={`mt-1 max-w-[310px] font-body text-[27px] font-extrabold leading-[1.08] tracking-[-0.025em] sm:max-w-none sm:text-[31px] ${isDark ? "text-[#FFF8FF]" : "text-[#241238]"}`}>
+        {stage !== "vital" && <p className={`font-body text-[15px] font-bold ${isDark ? "text-[#C4A7FF]" : "text-vyva-purple"}`}>{flowCopy.addReading}</p>}
+        <h2 className={`mt-1 font-display text-[23px] font-semibold leading-tight sm:text-[28px] ${isDark ? "text-[#FFF8FF]" : "text-[#241238]"}`}>
           {stage === "vital" ? flowCopy.pickerTitle : headingLabel}
         </h2>
       </header>
@@ -680,7 +689,7 @@ export default function VitalsAddReadingFlow({
           <div className="space-y-4 sm:space-y-5">
             {groupedSignals.map(({ group, signals }) => (
               <div key={group}>
-                <p className={`mb-2 px-1 font-body text-[11px] font-black uppercase tracking-[0.13em] sm:px-0 sm:text-[12px] ${isDark ? "text-[#C9BDD6]" : "text-[#7A6A80]"}`}>{isFrench ? FRENCH_GROUP_LABELS[group] : GROUP_LABELS[group]}</p>
+                <p className={`mb-2 px-1 font-body text-[15px] font-bold sm:px-0 ${isDark ? "text-[#C9BDD6]" : "text-[#7A6A80]"}`}>{isFrench ? FRENCH_GROUP_LABELS[group] : GROUP_LABELS[group]}</p>
                 <div className={`grid grid-cols-1 divide-y overflow-hidden rounded-[20px] border sm:grid-cols-2 sm:gap-2 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 ${isDark ? "divide-white/[0.1] border-white/[0.12] bg-[#2B2035]" : "divide-[#EEE5F2] border-[#E5D9EA] bg-white"}`}>
                   {signals.map((signal, index) => {
                     const meta = VITALS_SIGNAL_CATALOG[signal];
@@ -700,7 +709,7 @@ export default function VitalsAddReadingFlow({
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className={`block font-body text-[15px] font-black leading-tight sm:text-[16px] ${isDark ? "text-[#FFF8FF]" : "text-[#27152F]"}`}>{pickerSignalLabel(signal, language)}</span>
-                          <span className={`block font-body text-[12px] font-bold ${isDark ? "text-[#C9BDD6]" : "text-[#7A6A80]"}`}>{meta.unit || flowCopy.yesNo}</span>
+                          <span className={`block font-body text-[14px] font-semibold ${isDark ? "text-[#D8CDE4]" : "text-[#64556B]"}`}>{(signal === "bp_systolic" || signal === "bp_diastolic") && <strong>{PRESSURE_NUMBER[language][signal]} · </strong>}{meta.unit || flowCopy.yesNo}</span>
                         </span>
                         <ChevronRight className={`h-5 w-5 ${isDark ? "text-[#C4A7FF]" : "text-[#A78BBA]"}`} />
                       </button>

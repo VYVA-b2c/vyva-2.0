@@ -290,11 +290,11 @@ describe("Home/Nav prototype screens", () => {
     expect(screen.queryByRole("heading", { name: "Health" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My Health" })).toBeInTheDocument();
     expect(screen.getByText("Longevity")).toBeInTheDocument();
-    expect(screen.getByText("Prevention is the best cure")).toBeInTheDocument();
+    expect(screen.getByText("Daily health activities")).toBeVisible();
     expect(screen.getByText("Ask Dr. AI")).toBeInTheDocument();
-    expect(screen.getByText("Aches or changes")).toBeInTheDocument();
+    expect(screen.getByText("Check your symptoms")).toBeVisible();
     expect(screen.getByText("My Vitals")).toBeInTheDocument();
-    expect(screen.getByText("Readings and trends")).toBeInTheDocument();
+    expect(screen.getByText("View or add readings")).toBeInTheDocument();
     expect(screen.getByText("Medication")).toBeInTheDocument();
     expect(screen.getByText("Doses and reminders")).toBeInTheDocument();
     expect(screen.getByText("Telehealth")).toBeInTheDocument();

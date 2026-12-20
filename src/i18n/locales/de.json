@@ -2307,13 +2307,13 @@
   "healthHub": {
     "title": "Meine Gesundheit",
     "askTitle": "Dr. AI fragen",
-    "askSubtitle": "Beschwerden oder Veränderungen",
+    "askSubtitle": "Symptome prüfen",
     "start": "Start",
     "longevityTitle": "Langlebigkeit",
-    "longevitySubtitle": "Vorsorge ist die beste Medizin",
+    "longevitySubtitle": "Tägliche Übungen für Sie",
     "today": "Heute",
     "vitalsTitle": "Meine Vitalwerte",
-    "vitalsSubtitle": "Messwerte und Trends",
+    "vitalsSubtitle": "Messwerte ansehen oder eintragen",
     "medicationTitle": "Medikamente",
     "medicationSubtitle": "Dosierungen und Erinnerungen"
   },

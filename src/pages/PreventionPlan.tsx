@@ -5,7 +5,6 @@ import {
   Brain,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
   Footprints,
   HeartPulse,
   PlayCircle,
@@ -3198,11 +3197,6 @@ export default function PreventionPlan({
     : null;
   const heroIcon = heroPillarDefinition?.icon ?? Sparkles;
   const heroAccent = heroPillarDefinition?.accent ?? "spark";
-  const heroVisualTitle = heroAction.resource_title ?? heroPreview.title;
-  const heroVisualDetail = heroAction.safety_notes ?? heroPreview.detail;
-  const heroVisualChips = Array.from(new Set(
-    [heroActionDuration, heroTimingGuidance, ...heroPreview.chips].filter((item): item is string => Boolean(item)),
-  )).slice(0, 3);
   const primaryWhyEvidence = [
     heroPillarId ? `${copy.currentTheme}: ${copy.pillarLabels[heroPillarId]}.` : null,
     heroVideo ? `${copy.experienceLabels.video}: ${heroVideo.title}.` : null,
@@ -3349,7 +3343,7 @@ export default function PreventionPlan({
   const dividerClass = isDark ? "border-white/[0.1]" : "border-[#EEE8F1]";
 
   return (
-    <main data-testid="prevention-plan-screen" data-home-master-theme={isDark ? "dark" : "light"} className={["min-h-[100svh] w-full overflow-x-hidden px-5 pb-40 pt-6 sm:px-7 sm:pt-8", surfaceClass].join(" ")}>
+    <main data-testid="prevention-plan-screen" data-home-master-theme={isDark ? "dark" : "light"} className={["min-h-[100svh] w-full overflow-x-hidden px-5 pb-32 pt-4 sm:px-7 sm:pt-8", surfaceClass].join(" ")}>
       <div className="vyva-home-master-fixed-type mx-auto w-full max-w-[900px]">
         <header className="grid grid-cols-[44px_1fr_44px] items-center gap-3" data-testid="prevention-plan-topbar">
           <button type="button" onClick={() => navigate(backPath)} aria-label={copy.backLabel} className={["vyva-tap grid h-11 min-h-11 w-11 place-items-center rounded-full border", isDark ? "border-white/[0.18] bg-white/[0.07]" : "border-black/[0.05] bg-white shadow-[0_12px_28px_rgba(80,52,109,0.12)]"].join(" ")}>
@@ -3359,138 +3353,82 @@ export default function PreventionPlan({
           <span aria-hidden="true" className="h-11 min-h-11 w-11" />
         </header>
 
-        <section className="relative mt-6 overflow-hidden rounded-[16px] border-[0.5px] border-[#E8E0D0] border-l-4 border-l-[#F59E0B] bg-[#FFFFFF] px-5 py-5 shadow-[0_14px_34px_rgba(80,52,109,0.07)] sm:px-6 sm:py-6">
-          <div className="relative">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-[#FFF7E8] ring-1 ring-inset ring-[#F6D7A4]"><VyvaIcon icon={heroIcon} accent={heroAccent} size={24} strokeWidth={2.4} tone="brand" /></span>
-                <div>
-                  <p className="font-body text-[11px] font-black uppercase tracking-[0.1em] text-[#854F0B]">{currentMomentLabel}</p>
-                  <p className="mt-0.5 font-body text-[12px] font-black text-[#766C80]">{priorityActionLabel}</p>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full bg-[#FAEEDA] px-3 py-1.5 font-body text-[12px] font-black text-[#854F0B]">{heroPillarLabel}</span>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(210px,0.78fr)_1fr] sm:items-center">
-              {heroVideo ? (
-                <button
-                  type="button"
-                  onClick={openHeroVideo}
-                  aria-label={`${copy.watch} ${heroVideo.title}`}
-                  className="group relative overflow-hidden rounded-[18px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
-                >
-                  <div className="relative aspect-video w-full overflow-hidden rounded-[18px] bg-[#F8F0FF]">
-                    {heroVideo.thumbnailUrl ? (
-                      <img src={heroVideo.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <div className="grid h-full w-full place-items-center">
-                        <VyvaIcon icon={PlayCircle} accent="spark" size={44} strokeWidth={1.8} tone="brand" />
-                      </div>
-                    )}
-                    <span className="absolute inset-0 grid place-items-center bg-black/10">
-                      <span className="grid h-14 w-14 place-items-center rounded-full bg-white text-[#6B21A8] shadow-[0_12px_28px_rgba(0,0,0,0.2)] transition-transform group-hover:scale-105">
-                        <PlayCircle size={30} strokeWidth={2.2} />
-                      </span>
-                    </span>
-                  </div>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={openHeroExperience}
-                  aria-label={`${heroCtaLabel} ${heroTitle}`}
-                  className="group relative overflow-hidden rounded-[18px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
-                >
-                  <div className="relative min-h-[126px] overflow-hidden rounded-[18px] border border-[#F0DFC1] bg-[#FFF9EF] px-4 py-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-body text-[10px] font-black uppercase tracking-[0.1em] text-[#854F0B]">{heroPreview.label}</p>
-                        <p className="mt-1 font-display text-[18px] font-semibold leading-5 text-[#241C30]">{heroVisualTitle}</p>
-                      </div>
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] bg-white text-[#6B21A8] ring-1 ring-inset ring-[#E9D7FF] transition-transform group-hover:scale-105">
-                        <VyvaIcon icon={heroIcon} accent={heroAccent} size={22} strokeWidth={2.35} tone="brand" />
-                      </span>
-                    </div>
-                    <p className="mt-3 max-w-[260px] font-body text-[12px] font-semibold leading-5 text-[#766C80]">{heroVisualDetail}</p>
-                    {heroVisualChips.length ? (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {heroVisualChips.map((chip) => (
-                          <span key={chip} className="rounded-full bg-white px-2.5 py-1 font-body text-[10px] font-black text-[#854F0B] ring-1 ring-inset ring-[#F1DFC1]">{chip}</span>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                </button>
-              )}
-              <div className="min-w-0">
-                <h2 className="max-w-[700px] font-display text-[22px] font-medium leading-[1.16]" style={{ color: "var(--text-primary, #241C30)" }}>{heroTitle}</h2>
-                {heroMeta ? <p className="mt-2 font-body text-[13px] font-black text-[#766C80]">{heroMeta}</p> : null}
-                <p className="mt-3 font-body text-[16px] font-semibold leading-7" style={{ color: "var(--text-secondary, #766C80)" }}>{heroDetail}</p>
-                <button type="button" onClick={openHeroExperience} className="mt-4 inline-flex h-[52px] min-h-[52px] w-full items-center justify-center gap-3 rounded-[17px] bg-[#6B21A8] px-6 font-body text-[15px] font-black text-white shadow-[0_10px_24px_rgba(107,33,168,0.16)]">
-                  {heroVideo ? <ExternalLink size={18} strokeWidth={2.4} /> : <ChevronRight size={18} strokeWidth={2.5} />}
-                  {heroCtaLabel}
-                </button>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleChangeThis}
-                    className="inline-flex min-h-8 items-center rounded-full px-1 font-body text-[12px] font-black text-[#6B21A8]"
-                  >
-                    {copy.changeThis}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFeedbackMessage(null);
-                      setFeedbackChoiceKey((current) => current === heroExperienceKey ? null : heroExperienceKey);
-                    }}
-                    className="inline-flex min-h-8 items-center rounded-full px-1 font-body text-[12px] font-black text-[#6B21A8]"
-                    aria-expanded={isFeedbackChoosing}
-                  >
-                    {copy.notForMe}
-                  </button>
-                </div>
-                {isFeedbackChoosing ? (
-                  <div className={["mt-2 rounded-[16px] border px-3 py-3", isDark ? "border-white/[0.12] bg-white/[0.06]" : "border-[#EEE8F1] bg-[#FFFBF7]"].join(" ")}>
-                    <p className="font-body text-[12px] font-black text-[#854F0B]">{copy.feedbackQuestion}</p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {VIDEO_FEEDBACK_REASONS.map((reason) => (
-                        <button
-                          key={reason}
-                          type="button"
-                          onClick={() => handleFeedbackReason(reason)}
-                          className={["min-h-9 rounded-full border px-3.5 font-body text-[12px] font-black leading-tight shadow-sm transition", isDark ? "border-white/[0.24] bg-white/[0.12] text-[#FFF8FF]" : "border-[#CDB7DC] bg-[#FFF7EF] text-[#3B2D45] shadow-[0_4px_10px_rgba(80,52,109,0.08)]"].join(" ")}
-                          style={{ color: isDark ? "#FFF8FF" : "#3B2D45" }}
-                        >
-                          {copy.feedbackReasons[reason]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-                {hasOpenedHeroExperience ? (
-                  <div className={["mt-3 rounded-[16px] border px-3 py-3", isDark ? "border-white/[0.12] bg-white/[0.06]" : "border-[#E9D7FF] bg-[#FBF7FF]"].join(" ")}>
-                    <p className="font-body text-[11px] font-black uppercase tracking-[0.1em] text-[#854F0B]">{copy.afterWatching}</p>
-                    <p className={["mt-1 font-body text-[13px] font-bold leading-5", mutedTextClass].join(" ")}>{heroAfterWatchAction}</p>
-                    <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                      <button type="button" onClick={handleTryAfterWatching} className="min-h-9 rounded-full bg-[#6B21A8] px-3 font-body text-[12px] font-black leading-tight text-white sm:text-[11px]">{copy.tryThisNow}</button>
-                      <button type="button" onClick={handleSaveForLater} className={["min-h-9 rounded-full border px-3 font-body text-[12px] font-black leading-tight sm:text-[11px]", isDark ? "border-white/[0.14] text-[#F8F2FF]" : "border-[#DCCCE8] bg-white text-[#6B21A8]"].join(" ")}>{copy.saveForLater}</button>
-                      <button type="button" onClick={handleMakeEasier} className={["min-h-9 rounded-full border px-3 font-body text-[12px] font-black leading-tight sm:text-[11px]", isDark ? "border-white/[0.14] text-[#F8F2FF]" : "border-[#DCCCE8] bg-white text-[#6B21A8]"].join(" ")}>{copy.makeEasier}</button>
-                    </div>
-                  </div>
-                ) : null}
-                {feedbackMessage ? (
-                  <p className="mt-2 rounded-[14px] bg-[#EEFDF6] px-3 py-2 font-body text-[12px] font-black leading-5 text-[#047857]" role="status">{feedbackMessage}</p>
-                ) : null}
-              </div>
+        <section className={["mt-4 rounded-[26px] border p-4 sm:p-6", cardClass].join(" ")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#FFF1CA]">
+              <VyvaIcon icon={heroIcon} accent={heroAccent} size={26} strokeWidth={2.4} tone="brand" />
+            </span>
+            <div className="min-w-0 flex-1 font-body leading-snug">
+              <p className="text-[17px] font-bold">{heroPillarLabel}</p>
+              <p className={["text-[14px] font-semibold", mutedTextClass].join(" ")}>
+                <span>{currentMomentLabel}</span> · <span>{priorityActionLabel}</span>
+              </p>
             </div>
           </div>
+          <h2 className="mt-4 break-words font-display text-[23px] font-semibold leading-tight">{heroTitle}</h2>
+          {heroMeta && <p className={["mt-2 font-body text-[15px] font-bold", mutedTextClass].join(" ")}>{heroMeta}</p>}
+          <p className="mt-3 font-body text-[16px] font-semibold leading-snug">{heroDetail}</p>
+          {!heroVideo && heroAction.safety_notes && heroAction.safety_notes !== heroDetail && (
+            <p className="mt-2 font-body text-[15px] font-semibold">{heroAction.safety_notes}</p>
+          )}
+          <button type="button" onClick={openHeroExperience} className="vyva-tap mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#6B21A8] px-4 py-2 font-body text-[17px] font-bold text-white">
+            {heroVideo ? <PlayCircle size={22} /> : <ChevronRight size={20} />}
+            {heroCtaLabel}
+          </button>
+          <div className={["mt-2 flex flex-wrap items-center justify-evenly gap-x-3 font-body text-[15px] font-bold", isDark ? "text-[#E0CEFF]" : "text-vyva-purple"].join(" ")}>
+            <button type="button" onClick={handleChangeThis} className="vyva-tap min-h-11 px-2">
+              {copy.changeThis}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFeedbackMessage(null);
+                setFeedbackChoiceKey((current) => current === heroExperienceKey ? null : heroExperienceKey);
+              }}
+              className="vyva-tap min-h-11 px-2"
+              aria-expanded={isFeedbackChoosing}
+            >
+              {copy.notForMe}
+            </button>
+          </div>
+          {isFeedbackChoosing ? (
+            <div className={["mt-2 rounded-[16px] border px-3 py-3", isDark ? "border-white/[0.12] bg-white/[0.06]" : "border-[#EEE8F1] bg-[#FFFBF7]"].join(" ")}>
+              <p className="font-body text-[12px] font-black text-[#854F0B]">{copy.feedbackQuestion}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {VIDEO_FEEDBACK_REASONS.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => handleFeedbackReason(reason)}
+                    className={["min-h-9 rounded-full border px-3.5 font-body text-[12px] font-black leading-tight shadow-sm transition", isDark ? "border-white/[0.24] bg-white/[0.12] text-[#FFF8FF]" : "border-[#CDB7DC] bg-[#FFF7EF] text-[#3B2D45] shadow-[0_4px_10px_rgba(80,52,109,0.08)]"].join(" ")}
+                    style={{ color: isDark ? "#FFF8FF" : "#3B2D45" }}
+                  >
+                    {copy.feedbackReasons[reason]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {hasOpenedHeroExperience ? (
+            <div className={["mt-3 rounded-[16px] border px-3 py-3", isDark ? "border-white/[0.12] bg-white/[0.06]" : "border-[#E9D7FF] bg-[#FBF7FF]"].join(" ")}>
+              <p className="font-body text-[11px] font-black uppercase tracking-[0.1em] text-[#854F0B]">{copy.afterWatching}</p>
+              <p className={["mt-1 font-body text-[13px] font-bold leading-5", mutedTextClass].join(" ")}>{heroAfterWatchAction}</p>
+              <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                <button type="button" onClick={handleTryAfterWatching} className="min-h-9 rounded-full bg-[#6B21A8] px-3 font-body text-[12px] font-black leading-tight text-white sm:text-[11px]">{copy.tryThisNow}</button>
+                <button type="button" onClick={handleSaveForLater} className={["min-h-9 rounded-full border px-3 font-body text-[12px] font-black leading-tight sm:text-[11px]", isDark ? "border-white/[0.14] text-[#F8F2FF]" : "border-[#DCCCE8] bg-white text-[#6B21A8]"].join(" ")}>{copy.saveForLater}</button>
+                <button type="button" onClick={handleMakeEasier} className={["min-h-9 rounded-full border px-3 font-body text-[12px] font-black leading-tight sm:text-[11px]", isDark ? "border-white/[0.14] text-[#F8F2FF]" : "border-[#DCCCE8] bg-white text-[#6B21A8]"].join(" ")}>{copy.makeEasier}</button>
+              </div>
+            </div>
+          ) : null}
+          {feedbackMessage ? (
+            <p className="mt-2 rounded-[14px] bg-[#EEFDF6] px-3 py-2 font-body text-[12px] font-black leading-5 text-[#047857]" role="status">{feedbackMessage}</p>
+          ) : null}
         </section>
 
         <nav className="mt-3" aria-label={copy.choosePillarLabel}>
           <div
             data-testid="longevity-pillar-selector-rail"
-            className="-mx-2 flex snap-x gap-2 overflow-x-auto overscroll-x-contain px-2 py-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0 sm:py-0"
+            className="grid grid-cols-5 gap-1.5 sm:gap-3"
           >
             {PILLARS.map((pillar) => {
               const isSelected = heroPillarId === pillar.id;
@@ -3504,7 +3442,7 @@ export default function PreventionPlan({
                   title={copy.showPillarLabel(pillarLabel)}
                   onClick={() => setSelectedPillar((current) => (current === pillar.id || pillar.id === priorityPillarId ? null : pillar.id))}
                   className={[
-                    "inline-flex h-8 min-h-8 min-w-[88px] snap-center flex-none items-center justify-center gap-1 rounded-full border px-2 font-body text-[10px] font-black leading-none transition sm:h-9 sm:min-h-9 sm:w-full sm:min-w-0 sm:gap-1.5 sm:px-1 sm:text-[11px]",
+                    "flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-0.5 py-2 font-body text-[13px] font-bold leading-tight transition sm:text-[15px]",
                     isSelected
                       ? "border-[#F59E0B] bg-[#FFF7E8] text-[#854F0B] shadow-[0_8px_18px_rgba(245,158,11,0.12)]"
                       : isDark
@@ -3512,8 +3450,8 @@ export default function PreventionPlan({
                         : "border-[#E9E0EB] bg-white/70 text-[#6E6175] shadow-[0_6px_14px_rgba(80,52,109,0.05)]",
                   ].join(" ")}
                 >
-                  <VyvaIcon icon={pillar.icon} accent={pillar.accent} size={15} strokeWidth={2.35} tone={isDark && !isSelected ? "inverse" : "brand"} />
-                  <span className="min-w-0 max-w-[58px] truncate whitespace-nowrap sm:max-w-none">{copy.pillarSelectorLabels[pillar.id]}</span>
+                  <VyvaIcon icon={pillar.icon} accent={pillar.accent} size={22} strokeWidth={2.35} tone={isDark && !isSelected ? "inverse" : "brand"} />
+                  <span className="max-w-full [overflow-wrap:anywhere]">{copy.pillarSelectorLabels[pillar.id]}</span>
                 </button>
               );
             })}
@@ -3533,7 +3471,7 @@ export default function PreventionPlan({
           </section>
         ) : null}
 
-        <section className="mt-6 space-y-4">
+        <section className="mt-3 space-y-3">
           <details className={["group rounded-[26px] border", cardClass].join(" ")}>
             <summary className="flex min-h-[72px] cursor-pointer list-none items-center justify-between gap-4 px-5 font-body text-[17px] font-black sm:px-6">
               <span className="flex items-center gap-3"><span className={["grid h-10 w-10 place-items-center rounded-[14px]", isDark ? "bg-[#3C2956]" : "bg-[#F1E8FF]"].join(" ")}><VyvaIcon icon={Sparkles} accent="spark" size={22} strokeWidth={2.4} tone="brand" /></span>{copy.whyThis}</span>

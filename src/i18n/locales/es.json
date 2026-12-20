@@ -16,13 +16,13 @@
   "healthHub": {
     "title": "Mi salud",
     "askTitle": "Pregunta al Dr. AI",
-    "askSubtitle": "Dolores o cambios",
+    "askSubtitle": "Revisa tus síntomas",
     "start": "Empezar",
     "longevityTitle": "Longevidad",
-    "longevitySubtitle": "Prevenir es la mejor cura",
+    "longevitySubtitle": "Actividades diarias para tu salud",
     "today": "Hoy",
     "vitalsTitle": "Mis signos vitales",
-    "vitalsSubtitle": "Mediciones y tendencias",
+    "vitalsSubtitle": "Ver o añadir mediciones",
     "medicationTitle": "Medicación",
     "medicationSubtitle": "Dosis y recordatorios"
   },

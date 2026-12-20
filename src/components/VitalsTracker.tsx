@@ -1684,36 +1684,31 @@ export default function VitalsTracker({
     : [moodTile, ...signalTiles];
 
   return (
-    <section className="mx-auto w-full max-w-[1080px] pb-5" data-testid="vitals-engine-dashboard">
-      {!loading ? <div
-        className={`relative mb-5 flex min-h-[124px] items-center rounded-[30px] border py-5 pl-7 pr-[92px] shadow-[0_16px_36px_rgba(63,45,75,0.08)] sm:mb-7 sm:min-h-[142px] sm:pl-8 sm:pr-[112px] ${isDark ? "border-white/[0.14] bg-[#2B2035]" : "border-[#E7DDED] bg-white"}`}
-        style={{ borderLeft: `7px solid ${riskScoreValue == null ? "#A89EAD" : riskColor}` }}
-        data-testid="vitals-risk-score"
-      >
-        <div className="min-w-0">
-          <p className="font-body text-[13px] font-black uppercase tracking-[0.08em] text-[#7024C4] sm:text-[15px]">
-            {dashboardLabels.risk}
-          </p>
-          <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-1">
-            <span className="font-body text-[48px] font-black leading-none tracking-[-0.05em] sm:text-[58px]" style={{ color: riskScoreValue == null ? "#A89EAD" : riskColor }}>
-              {riskScoreValue ?? "—"}
-            </span>
-            {riskScoreValue != null ? <span className={`mb-1 font-body text-[17px] font-black sm:text-[19px] ${isDark ? "text-[#CFC2D8]" : "text-[#756879]"}`}>/100</span> : null}
-            <span className={`mb-1 border-l pl-4 font-body text-[16px] font-black sm:text-[19px] ${isDark ? "border-white/15 text-[#D8CDE4]" : "border-[#E7DDED] text-[#67596B]"}`}>
-              {riskScoreValue == null ? dashboardLabels.unavailable : `${getRiskLabel(riskScore, language)} · ${dashboardLabels.lower}`}
-            </span>
+    <section className="health-vitals mx-auto w-full max-w-[1080px] pb-5" data-testid="vitals-engine-dashboard">
+      {!loading && (
+        <div className={`mb-3 rounded-[24px] border p-4 ${dashboardPanel}`} data-testid="vitals-risk-score">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 className="font-body text-[17px] font-bold">{dashboardLabels.risk}</h2>
+            {riskScoreValue != null && (
+              <span className="flex items-center gap-1 font-body text-[16px] font-bold">
+                <span aria-hidden="true" className="mr-1 h-3 w-3 rounded-full" style={{ backgroundColor: riskColor }} />
+                <strong className="text-[24px] leading-tight">{riskScoreValue}</strong>/100
+              </span>
+            )}
           </div>
+          <p className={`mt-1 font-body text-[15px] font-semibold ${safetyMutedText}`}>
+            {riskScoreValue == null ? dashboardLabels.unavailable : `${getRiskLabel(riskScore, language)} · ${dashboardLabels.lower}`}
+          </p>
+          {hasOpenSafetyNotice && analysis?.senior_message?.trim() && (
+            <p role="alert" className={`mt-3 rounded-2xl p-3 font-body text-base font-bold ${safetyAlertPanel}`}>{seniorMessage}</p>
+          )}
+          <button type="button" onClick={showAddReading} data-testid="button-vitals-hero-add"
+            className="vyva-tap mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-3 font-body text-[17px] font-bold text-white">
+            <Plus className="h-5 w-5" strokeWidth={2.7} aria-hidden="true" />
+            {copy.add}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={showAddReading}
-          aria-label={dashboardCopy.capture}
-          className="vyva-tap absolute right-5 top-1/2 grid h-14 !min-h-14 w-14 -translate-y-1/2 place-items-center rounded-full bg-[#7024C4] text-[#F8AE1B] ring-2 ring-white/80 shadow-[0_14px_30px_rgba(112,36,196,0.28)] sm:right-7 sm:h-16 sm:!min-h-16 sm:w-16"
-          data-testid="button-vitals-hero-add"
-        >
-          <Plus className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={2.7} aria-hidden="true" />
-        </button>
-      </div> : null}
+      )}
 
       {loading ? (
         <div className={`flex min-h-[300px] items-center justify-center rounded-[30px] border ${dashboardPanel}`}>
@@ -1729,7 +1724,7 @@ export default function VitalsTracker({
               {error}
             </div>
           ) : null}
-          <div className="grid gap-4 md:grid-cols-2" data-testid="personalized-vitals-grid">
+          <div className="grid gap-2.5 md:grid-cols-2" data-testid="personalized-vitals-grid">
             {dashboardTiles}
           </div>
         </>
@@ -1794,19 +1789,20 @@ function PersonalizedVitalCard({ signalKey, reading, language, isDark, label, em
     <button
       type="button"
       onClick={onClick}
-      className={`vyva-tap group flex min-h-[168px] w-full items-start gap-4 rounded-[28px] border p-5 text-left shadow-[0_16px_36px_rgba(63,45,75,0.08)] transition hover:-translate-y-0.5 sm:min-h-[190px] sm:p-6 ${isDark ? "border-white/[0.14] bg-[#2B2035]" : "border-[#E7DDED] bg-white"}`}
+      className={`vyva-tap group flex min-h-[86px] w-full min-w-0 items-center gap-3 rounded-[22px] border px-3.5 py-3 text-left shadow-sm transition hover:-translate-y-0.5 ${isDark ? "border-white/[0.14] bg-[#2B2035] text-[#FFF8FF]" : "border-[#E7DDED] bg-white text-[#241238]"}`}
       data-testid={`vitals-dashboard-card-${signalKey}`}
-      aria-label={`${displayLabel}: ${display}`}
     >
-      <span className={`flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[22px] sm:h-[72px] sm:w-[72px] ${isDark ? "bg-[#3A2D4A]" : "bg-[#F0E4FF]"}`}>
-        <SignalIcon type={cfg.icon} className="h-8 w-8 sm:h-9 sm:w-9" />
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${isDark ? "bg-[#3A2D4A]" : "bg-[#F0E4FF]"}`}>
+        <SignalIcon type={cfg.icon} className="h-6 w-6" />
       </span>
-      <span className="min-w-0 flex-1 pt-1">
-        <span className={`block font-body text-[17px] font-black sm:text-[20px] ${isDark ? "text-[#D8CDE4]" : "text-[#5F5265]"}`}>{displayLabel}</span>
-        <span className={`mt-2 block font-body font-black tracking-[-0.03em] ${value == null ? "text-[20px] sm:text-[23px]" : "text-[30px] sm:text-[36px]"} ${isDark ? "text-white" : "text-[#21142F]"}`}>{display}</span>
-        <span className={`mt-2 block truncate font-body text-[13px] font-bold sm:text-[14px] ${isDark ? "text-[#BDAFC8]" : "text-[#827586]"}`}>{detail}</span>
+      <span className="min-w-0 flex-1 font-body leading-snug [overflow-wrap:anywhere]">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-[16px] font-bold">{displayLabel}</span>
+          <strong className={value == null ? "text-[15px]" : "text-[19px]"}>{display}</strong>
+        </span>
+        <span className={`mt-1 block text-[14px] font-semibold ${isDark ? "text-[#D8CDE4]" : "text-[#67596B]"}`}>{detail}</span>
       </span>
-      <ChevronRight className="mt-2 h-6 w-6 shrink-0 text-[#7024C4] transition group-hover:translate-x-0.5" aria-hidden="true" />
+      <ChevronRight className={`h-5 w-5 shrink-0 ${isDark ? "text-[#E0CEFF]" : "text-vyva-purple"}`} aria-hidden="true" />
     </button>
   );
 }
