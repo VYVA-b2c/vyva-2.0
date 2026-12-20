@@ -209,3 +209,18 @@ it.each([
     for(const answer of ["dogs in the zoo","there were not dogs in the garden","dogs or cats in garden","dogs with a car"])expect(await check(answer)).toBe(0);
   }
 });
+it("does not borrow a contextual detail from another event in the same or following sentence",async()=>{
+  const question={...q,activity_key:"immediate_story_recall",locale:"en-GB",prompt:"Nina sketches dogs at the museum on Thursday. Rosa chooses a picture of apples for a postcard.",scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:["dogs"]}]}}]};
+    return {rows:[{points:JSON.parse(args[1]!).what==="dogs"?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (answer:string,prompt=question.prompt)=>(await voice.score(client,{...question,prompt},{raw_response:{answers:{what:answer}}}))[0]?.points;
+  expect(await check("dogs at museum")).toBe(1);
+  expect(await check("dogs museum")).toBe(1);
+  expect(await check("dogs for a postcard")).toBe(0);
+  expect(await check("dogs for postcard", "Nina sketches dogs at the museum and Rosa chooses apples for a postcard.")).toBe(0);
+  expect(await check("dogs under museum")).toBe(0);
+});

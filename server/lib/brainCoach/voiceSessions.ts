@@ -60,6 +60,29 @@ function storyContextWords(value: string, locale: string) {
   return storyWords(value).split(" ").map(word => Object.hasOwn(contractions,word) ? contractions[word] : word)
     .filter(word => word && !framing?.has(word)).join(" ");
 }
+// A missing preposition may shorten an otherwise accurate phrase, but cannot
+// bridge other content words or separate events. Supplied prepositions still
+// have to match the story.
+const optionalStoryPrepositions: Record<string, Set<string>> = {
+  en: new Set(["in", "at", "on", "of", "to", "from", "for", "with"]),
+  de: new Set(["in", "an", "auf", "zu", "von", "bei", "mit", "für"]),
+  es: new Set(["en", "a", "de", "con", "por", "para"]),
+  fr: new Set(["dans", "à", "de", "avec", "pour", "sur"]),
+  pt: new Set(["em", "a", "de", "com", "por", "para"]),
+};
+function matchesStoryPhrase(answer: string[], story: string[], locale: string) {
+  const optional = optionalStoryPrepositions[locale.split("-")[0]!];
+  for (let start=0; start<story.length; start++) {
+    if(story[start]!==answer[0])continue;
+    let matched=1;
+    for (let index=start+1; index<story.length && matched<answer.length; index++) {
+      if(story[index]===answer[matched])matched++;
+      else if(!optional?.has(story[index]!))break;
+    }
+    if(matched===answer.length)return true;
+  }
+  return false;
+}
 function storyContextPhrase(value: string, prompt: string, locale: string) {
   const language = locale.split("-")[0]!;
   const leadIns: Record<string, RegExp> = {
@@ -80,17 +103,14 @@ function storyContextPhrase(value: string, prompt: string, locale: string) {
   const leadIn = leadIns[language];
   const phrase = (leadIn ? spoken.replace(leadIn, "") : spoken).trim();
   if (!phrase || ambiguous[language]?.test(phrase)) return null;
-  // The whole meaningful answer must follow the sequence of the actual story.
-  // This accepts omitted articles, shortened details and neutral grammatical
-  // framing while retaining content words, locations and conflicting answers.
+  // Match a grounded phrase in one story event. Grammatical omissions are fine;
+  // borrowing a detail from a different event is not.
   const context = storyContextWords(phrase, locale);
   if (!context) return null;
   const answerWords = context.split(" ");
-  let matched = 0;
-  for (const word of storyContextWords(prompt, locale).split(" ")) {
-    if (word === answerWords[matched]) matched++;
-  }
-  return matched === answerWords.length ? context : null;
+  const matches = prompt.split(/[.!?;\n]+/u).some(sentence =>
+    matchesStoryPhrase(answerWords, storyContextWords(sentence, locale).split(" "), locale));
+  return matches ? context : null;
 }
 export function market(...languages: unknown[]): string {
   for (const language of languages) {
