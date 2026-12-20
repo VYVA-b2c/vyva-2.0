@@ -1518,6 +1518,8 @@ const es = {
   },
   brainGames: {
     resultActions: {
+      sessionComplete: "Sesión completada",
+      details: "Detalles de la ronda",
       continue: "Continuar",
       continueToLevel: "Continuar al Nivel {level}",
       nextLevel: "Siguiente nivel",

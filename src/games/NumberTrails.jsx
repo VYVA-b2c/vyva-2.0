@@ -1474,6 +1474,7 @@ export default function NumberTrails({
     >
       <div className="min-h-[100dvh]" style={{ background: BRAND.bg }}>
         <BrainGameCompletionDialog
+          gameName={text.title}
           title={resultIsGood ? text.resultGood : text.resultTry}
           summary={resultProgressSummary}
           metrics={[

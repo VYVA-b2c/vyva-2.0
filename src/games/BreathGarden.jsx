@@ -1,3 +1,4 @@
+import BrainGameCompletionDialog from "./shared/BrainGameCompletionDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Headphones, Loader2, Pause, Play, Eye } from "lucide-react";
 import { useLanguage } from "@/i18n";
@@ -760,29 +761,23 @@ export default function BreathGarden({
         ) : null}
 
         {screen === "completion" ? (
-          <section className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-[28px] border border-[#EEE8F1] bg-white p-6 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-9">
-            <div className="grid h-[76px] w-[76px] place-items-center rounded-[24px] bg-[#E8F8F3] text-[#0F766E] shadow-[0_12px_28px_rgba(15,118,110,0.12)]"><Check size={38} strokeWidth={2.6} aria-hidden="true" /></div>
-            <h2 className="mt-6 font-display text-[31px] font-semibold leading-tight tracking-[-0.03em] sm:text-[36px]">{t("games.breathGarden.completionTitle", "Breathing complete")}</h2>
-            <p className="mt-2 text-[17px] font-semibold" style={{ color: BRAND.muted }}>
-              {t("games.breathGarden.completionSummary", "{time} of calm breathing.", { time: formatCompletedTime(completedSeconds, t) })}
-            </p>
-            {completionReason === "finished_early" ? <p className="mt-2 text-[14px] font-bold" style={{ color: BRAND.teal }}>{t("games.breathGarden.earlyFinishNote", "A shorter pause still counts.")}</p> : null}
-            {saveWarning ? <p className="mt-4 text-[14px] font-bold text-[#92400E]">{saveWarning}</p> : null}
-            <div className="mt-8 w-full max-w-[520px] space-y-3">
-              <button type="button" onClick={() => {
-                if (agentGuidanceRef.current) voice?.stopVoice();
-                agentGuidanceRef.current = false;
-                onExit?.();
-              }} className="vyva-tap min-h-[56px] w-full rounded-full bg-[#6B21A8] px-6 text-[18px] font-extrabold text-white shadow-[0_14px_28px_rgba(107,33,168,0.20)]">
-                {assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : t("common.done", "Done")}
-              </button>
-              {!assessmentPractice ? (
-                <button type="button" onClick={breatheAgain} className="vyva-tap min-h-[52px] w-full rounded-full border border-[#DCCBE9] bg-white px-6 text-[17px] font-extrabold text-[#6B21A8]">{t("games.breathGarden.breatheAgain", "Breathe again")}</button>
-              ) : onAssessmentPracticeReturn ? (
-                <button type="button" onClick={onAssessmentPracticeReturn} className="vyva-tap min-h-[52px] w-full rounded-full border border-[#DCCBE9] bg-white px-6 text-[17px] font-extrabold text-[#6B21A8]">{t("common.done", "Done")}</button>
-              ) : null}
-            </div>
-          </section>
+          <BrainGameCompletionDialog
+            embedded
+            gameName={t("games.breathGarden.title", "Breath Garden")}
+            title={t("games.breathGarden.completionTitle", "Breathing complete")}
+            summary={t("games.breathGarden.completionSummary", "{time} of calm breathing.", { time: formatCompletedTime(completedSeconds, t) })}
+            notice={saveWarning || (completionReason === "finished_early" ? t("games.breathGarden.earlyFinishNote", "A shorter pause still counts.") : undefined)}
+            continueLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : t("common.done", "Done")}
+            onContinue={() => {
+              if (agentGuidanceRef.current) voice?.stopVoice();
+              agentGuidanceRef.current = false;
+              onExit?.();
+            }}
+            replayLabel={!assessmentPractice ? t("games.breathGarden.breatheAgain", "Breathe again") : undefined}
+            onReplay={!assessmentPractice ? breatheAgain : undefined}
+            anotherLabel={assessmentPractice ? t("common.done", "Done") : undefined}
+            onAnother={assessmentPractice ? onAssessmentPracticeReturn : undefined}
+          />
         ) : null}
       </div>
     </BrainCoachActivityShell>

@@ -1226,7 +1226,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
   const resultSummary = promoted
     ? getBrainCoachSupportiveProgressCopy({ advanced: true, level: currentTier })
     : resultToneGreat
-      ? `${text.score}: ${result.score}`
+      ? undefined
       : getBrainCoachSupportiveProgressCopy({ advanced: false, level: currentTier });
 
   return (
@@ -1236,6 +1236,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
         title={resultToneGreat ? text.resultGreat : text.resultTry}
         summary={resultSummary}
         metrics={[
+          { label: t("memory.accuracy", "Accuracy"), value: pct(result.overallAccuracyPct) },
           { label: text.n2f, value: pct(result.n2fAccuracyPct) },
           hasFaceToName ? { label: text.f2n, value: pct(result.f2nAccuracyPct) } : null,
           { label: text.score, value: result.score },
