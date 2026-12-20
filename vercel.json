@@ -13,6 +13,7 @@
     }
   },
   "crons": [
+    { "path": "/api/cron/bouygues-med", "schedule": "* * * * *" },
     { "path": "/api/cron/brain-coach-bank", "schedule": "*/5 * * * *" },
     {
       "path": "/api/cron/operations",
