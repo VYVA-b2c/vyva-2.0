@@ -1,5 +1,5 @@
 import { StudioVoicePractice } from "@/components/brain/StudioVoicePractice";
-import { ArrowLeft, Play, Plus, Sparkle } from "lucide-react";
+import { ArrowLeft, BarChart3, Play, Plus, Sparkle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavigate";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -192,6 +192,19 @@ export default function MindMemoryScreen() {
             );
           })}
         </section>
+
+        <button
+          type="button"
+          data-testid="button-brain-coach-progress"
+          onClick={() => navigate("/informes/brain-coach", { state: { fromBrainCoach: true } })}
+          className={cn(
+            "vyva-tap mt-4 flex min-h-14 items-center justify-center gap-2 rounded-full border px-4 py-2 text-[18px] font-bold",
+            isDark ? "border-white/20 bg-white/[0.06] text-[#E0CEFF]" : "border-[#EADDF4] bg-white text-vyva-purple shadow-sm",
+          )}
+        >
+          <VyvaIcon icon={BarChart3} accent="trend" size={23} tone={isDark ? "inverse" : "brand"} />
+          {t("reports.brainCoach.progress", "My progress")}
+        </button>
 
         {!enrollment && enrollmentData?.self_enrollable && (
           <button
