@@ -370,7 +370,7 @@ export default function MyMedicines({
 
   if (selectedMedicine) {
     return (
-      <section className="mt-3 rounded-[28px] border border-[#E6DCEB] bg-white p-[22px] shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-testid="section-my-medicines-detail" data-accent-contract="ask-dr-ai-surface">
+      <section className="mt-2 rounded-[24px] border border-[#E6DCEB] bg-white p-4 shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-testid="section-my-medicines-detail" data-accent-contract="ask-dr-ai-surface">
         <button
           type="button"
           onClick={() => {
@@ -500,25 +500,22 @@ export default function MyMedicines({
   }
 
   return (
-    <section className="mt-3 rounded-[28px] border border-[#E6DCEB] bg-white p-[22px] shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-testid="section-my-medicines" data-accent-contract="ask-dr-ai-surface">
+    <section className="mt-3 rounded-[28px] border border-[#E6DCEB] bg-white p-[22px] shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-medicine-summary={!addOpen || undefined} data-testid="section-my-medicines" data-accent-contract="ask-dr-ai-surface">
       <div>
         <span className="sr-only">{t("meds.myMedicines.title", "My Medicines")}</span>
-        <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
-          {isAddingMedicine ? t("meds.myMedicines.addTitle", "Add medicine") : t("meds.myMedicines.savedKicker", "Saved medicines")}
-        </p>
-        <h2 className="mt-1 font-body text-[28px] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#241238] sm:text-[31px]">
-          {isAddingMedicine
-            ? addChoiceOpen
-              ? t("meds.myMedicines.addChoiceTitle", "How would you like to add it?")
-              : t("meds.myMedicines.addDetailsTitle", "Copy the label details")
-            : t("meds.myMedicines.currentTitle", "Your current medicines")}
-        </h2>
-        {!isAddingMedicine ? (
-          <p className="mt-2 font-body text-[15px] font-semibold leading-[1.42] text-[#746A72]">
+        {isAddingMedicine && (
+          <h2 className="font-display text-[24px] font-bold leading-tight text-[#241238]">
+            {addChoiceOpen
+              ? t("meds.myMedicines.addTitle", "Add medicine")
+              : t("meds.myMedicines.addDetailsTitle", "Copy the label details")}
+          </h2>
+        )}
+        {!isAddingMedicine && !isLoading ? (
+          <h2 className="font-body text-[17px] font-bold text-[#514060]">
             {activeMedicines.length === 1
               ? t("meds.myMedicines.savedCountOne", "1 medicine saved")
               : t("meds.myMedicines.savedCountMany", { count: activeMedicines.length, defaultValue: "{{count}} medicines saved" })}
-          </p>
+          </h2>
         ) : null}
         {isAddingMedicine ? (
           <button
@@ -528,7 +525,7 @@ export default function MyMedicines({
               setAddOpen(false);
               setAddChoiceOpen(false);
             }}
-            className="vyva-tap mt-4 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[17px] border border-[#DED3E2] bg-white px-4 font-body text-[15px] font-black text-vyva-purple"
+            className="vyva-tap mt-2 inline-flex min-h-11 items-center gap-1 rounded-full bg-[#F3E8FF] px-3 font-body text-[15px] font-bold text-vyva-purple"
           >
             <ChevronLeft size={18} strokeWidth={2.35} aria-hidden="true" />
             {t("meds.myMedicines.list", "List")}
@@ -747,12 +744,12 @@ export default function MyMedicines({
         </div>
       ) : addChoiceOpen ? (
         <div
-          className="mt-5 border-t border-[#E9E0EC] pt-5"
+          className="mt-3"
           data-testid="panel-my-medicines-add-choice"
           aria-label={t("meds.myMedicines.addChoiceTitle", "Choose method")}
         >
           <p className="mb-4 font-body text-[15px] font-semibold leading-[1.42] text-[#746A72]">
-            {t("meds.myMedicines.addChoiceHelp", "Use voice or type the wording from the medicine label. You will review everything before it is saved.")}
+            {t("meds.myMedicines.addChoiceHelp", "Use the medicine label. You can review everything before it is saved.")}
           </p>
           <div className="grid gap-2">
             <button type="button" onClick={() => beginAdd("voice")} className="vyva-tap flex min-h-[60px] items-center gap-3 rounded-[18px] border border-[#DED3E2] bg-white px-4 py-3 text-left shadow-[0_6px_16px_rgba(63,45,35,0.04)]">
@@ -782,35 +779,17 @@ export default function MyMedicines({
             ) : activeMedicines.length ? (
               activeMedicines.map((medicine, index) => (
                 <div key={medicine.id}>
-                  {index === 1 ? (
-                    <p className="mb-2 mt-2 px-1 font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#746A72]">
-                      {t("meds.myMedicines.otherMedicines", "Other medicines")}
-                    </p>
-                  ) : null}
                   <button
                     type="button"
                     data-testid={index === 0 ? "button-current-medicine-hero" : undefined}
                     onClick={() => setSelectedMedicine(medicine)}
-                    className={`vyva-tap flex w-full items-center gap-3 border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7024C4] focus-visible:ring-offset-2 ${
-                      index === 0
-                        ? "min-h-[132px] rounded-[24px] border-[#D8C4EE] bg-[linear-gradient(135deg,#FBF7FF_0%,#FFF9ED_100%)] px-5 py-5 shadow-[0_14px_32px_rgba(83,51,104,0.10)]"
-                        : "min-h-[84px] rounded-[18px] border-[#DED3E2] bg-white px-4 py-3 shadow-[0_6px_16px_rgba(63,45,35,0.04)]"
-                    }`}
+                    className="vyva-tap flex min-h-[86px] w-full items-center gap-3 rounded-[18px] border border-[#E6DCEB] bg-[#FCFAFD] p-3 text-left focus-visible:ring-2 focus-visible:ring-[#7024C4]"
                   >
-                    <CanonicalFlowIcon
-                      icon={Pill}
-                      goldAccent="pill"
-                      className={index === 0 ? "!h-14 !w-14 !rounded-[18px]" : ""}
-                    />
-                    <div className="min-w-0 flex-1">
-                      {index === 0 ? (
-                        <p className="mb-1 font-body text-[11px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
-                          {t("meds.myMedicines.currentMedicine", "Current medicine")}
-                        </p>
-                      ) : null}
-                      <h3 className={`break-words font-body font-black leading-tight text-vyva-text-1 ${index === 0 ? "text-[24px]" : "text-[17px]"}`}>{medicine.display_name}</h3>
-                      <p className={`mt-1 break-words font-body font-black leading-snug text-[#0F4C45] ${index === 0 ? "text-[16px]" : "text-[14px]"}`}>{medicineDoseLine(medicine)}</p>
-                      <p className={`mt-1 break-words font-body font-bold leading-snug text-vyva-text-2 ${index === 0 ? "text-[14px]" : "text-[13px]"}`}>{medicinePurposeLine(medicine)}</p>
+                    <CanonicalFlowIcon icon={Pill} goldAccent="pill" />
+                    <div className="min-w-0 flex-1 break-words font-body leading-snug">
+                      <h3 className="text-[18px] font-bold text-vyva-text-1">{medicine.display_name}</h3>
+                      <p className="text-[16px] font-bold text-[#0F4C45]">{medicineDoseLine(medicine)}</p>
+                      <p className="text-[14px] font-semibold text-vyva-text-2">{medicinePurposeLine(medicine)}</p>
                     </div>
                     <ChevronLeft className="flex-shrink-0 rotate-180 text-[#8D6AA2]" size={19} strokeWidth={2.35} aria-hidden="true" />
                   </button>

@@ -2307,13 +2307,13 @@
   "healthHub": {
     "title": "A minha saúde",
     "askTitle": "Perguntar ao Dr. AI",
-    "askSubtitle": "Dores ou alterações",
+    "askSubtitle": "Verificar sintomas",
     "start": "Começar",
     "longevityTitle": "Longevidade",
-    "longevitySubtitle": "Prevenir é o melhor remédio",
+    "longevitySubtitle": "Atividades diárias",
     "today": "Hoje",
     "vitalsTitle": "Os meus sinais vitais",
-    "vitalsSubtitle": "Medições e tendências",
+    "vitalsSubtitle": "Ver ou medir sinais",
     "medicationTitle": "Medicação",
     "medicationSubtitle": "Doses e lembretes"
   },

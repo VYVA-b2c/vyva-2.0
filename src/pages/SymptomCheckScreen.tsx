@@ -2158,7 +2158,7 @@ export function IntroScreen({
   if (showCustomInput) {
     return (
       <div
-        className="symptom-canonical-intro mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col px-4 pb-24 pt-2 sm:px-5 lg:px-0"
+        className="symptom-canonical-intro mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col pt-2 sm:px-5 lg:px-0"
         data-testid="symptom-custom-input"
       >
         <div className={`flex min-h-[calc(100dvh-280px)] flex-1 flex-col rounded-[28px] border px-5 pb-5 pt-4 shadow-[0_16px_40px_rgba(0,0,0,0.10)] sm:min-h-[calc(100dvh-230px)] sm:px-7 sm:pb-7 ${isDark ? "border-white/[0.14] bg-[#2B2035]" : "border-[#E2D7E7] bg-white"}`}>
@@ -2184,7 +2184,7 @@ export function IntroScreen({
             placeholder={t("health.symptomCheck.intro.writePlaceholder", "Start typing...")}
             data-testid="input-symptom-clue"
             style={{ border: "none", boxShadow: "none" }}
-            className={`mt-4 min-h-[32dvh] w-full flex-1 resize-none appearance-none border-none bg-transparent p-0 font-body text-[20px] font-semibold leading-[1.7] outline-none placeholder:text-[#A79BA9] focus:border-transparent focus:outline-none focus:ring-0 sm:min-h-[46dvh] ${isDark ? "text-[#FFF8FF]" : "text-[#241238]"}`}
+            className={`mt-4 min-h-[18dvh] w-full flex-1 resize-none appearance-none border-none bg-transparent p-0 font-body text-[20px] font-semibold leading-[1.7] outline-none placeholder:text-[#A79BA9] focus:border-transparent focus:outline-none focus:ring-0 sm:min-h-[46dvh] ${isDark ? "text-[#FFF8FF]" : "text-[#241238]"}`}
           />
 
           <div className="mt-4 border-t border-[#E9E0EC] pt-4">
@@ -2193,7 +2193,7 @@ export function IntroScreen({
               onClick={() => onStart(cleanClue)}
               disabled={!canStart || startDisabled}
               data-testid="button-symptom-check-start"
-              className="vyva-tap flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] bg-[#7024C4] px-5 font-body text-[17px] font-black text-white shadow-[0_10px_22px_rgba(112,36,196,0.18)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="vyva-tap flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-5 font-body text-[17px] font-black text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t("health.symptomCheck.intro.startBtn", "Start check")}
               <ArrowRight size={19} strokeWidth={2.8} aria-hidden="true" />
@@ -2205,7 +2205,7 @@ export function IntroScreen({
   }
 
   return (
-    <div className="symptom-canonical-intro mx-auto flex w-full min-w-0 max-w-[1040px] flex-1 flex-col gap-4 px-4 py-3 sm:px-5 lg:px-0" data-testid="symptom-check-intro">
+    <div className="symptom-canonical-intro mx-auto flex w-full min-w-0 max-w-[1040px] flex-1 flex-col gap-4 py-1 sm:px-5 lg:px-0" data-testid="symptom-check-intro">
       {showEmergencyModal ? (
         <EmergencySafetyDialog
           emergencyContact={emergencyContact}
@@ -2228,20 +2228,6 @@ export function IntroScreen({
           helper=""
         >
           <div className="grid min-w-0 gap-2 text-left" data-testid="symptom-check-example-chips">
-            <div className="flex min-h-8 items-center justify-end px-1">
-              {canRefreshExamples ? (
-                <button
-                  type="button"
-                  onClick={() => setExamplePage((current) => (current + 1) % examplePageCount)}
-                  data-testid="button-symptom-more-examples"
-                  aria-label={t("health.symptomCheck.intro.moreExamples", "More examples")}
-                  title={t("health.symptomCheck.intro.moreExamples", "More examples")}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-vyva-purple transition hover:text-[#4C168C] active:rotate-45 focus-visible:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7024C4] focus-visible:ring-offset-2"
-                >
-                  <VyvaIcon icon={RefreshCw} accent="spark" size={20} strokeWidth={2.5} />
-                </button>
-              ) : null}
-            </div>
             <div className="grid gap-2" aria-live="polite" data-example-page={normalizedExamplePage + 1}>
               {visibleExamples.map(renderExampleChip)}
               <button
@@ -2269,6 +2255,21 @@ export function IntroScreen({
               </button>
             </div>
 
+            <div className="flex min-h-8 items-center justify-center px-1">
+              {canRefreshExamples ? (
+                <button
+                  type="button"
+                  onClick={() => setExamplePage((current) => (current + 1) % examplePageCount)}
+                  data-testid="button-symptom-more-examples"
+                  aria-label={t("health.symptomCheck.intro.moreExamples", "More examples")}
+                  title={t("health.symptomCheck.intro.moreExamples", "More examples")}
+                  className="inline-flex min-h-11 gap-2 px-3 font-body text-[16px] font-bold items-center justify-center text-vyva-purple transition hover:text-[#4C168C] focus-visible:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7024C4] focus-visible:ring-offset-2"
+                >
+                  <VyvaIcon icon={RefreshCw} accent="spark" size={20} strokeWidth={2.5} />
+                  {t("health.symptomCheck.intro.moreExamples", "More examples")}
+                </button>
+              ) : null}
+            </div>
             {!onTalkToVyva ? (
               <button
                 type="button"
@@ -2310,7 +2311,7 @@ export function IntroScreen({
       {(moreSymptoms.length || profileContextItems.length) ? (
         <details
           data-testid="symptom-check-more-symptoms"
-          className={`group mx-auto mb-[calc(8rem+env(safe-area-inset-bottom))] hidden w-full max-w-[520px] rounded-[22px] border p-4 shadow-[0_10px_26px_rgba(0,0,0,0.10)] lg:block ${isDark ? "border-white/[0.14] bg-[#2B2035]" : "border-[#E8DED4] bg-white"}`}
+          className={`group mx-auto mb-4 hidden w-full max-w-[760px] rounded-[22px] border p-4 shadow-[0_10px_26px_rgba(0,0,0,0.10)] lg:block ${isDark ? "border-white/[0.14] bg-[#2B2035]" : "border-[#E8DED4] bg-white"}`}
         >
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]/45">
             <span className={`font-body text-[17px] font-black ${isDark ? "text-[#FFF8FF]" : "text-vyva-text-1"}`}>

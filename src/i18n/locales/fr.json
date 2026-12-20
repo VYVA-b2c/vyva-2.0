@@ -2318,13 +2318,13 @@
   "healthHub": {
     "title": "Ma santé",
     "askTitle": "Demander au Dr AI",
-    "askSubtitle": "Douleurs ou changements",
+    "askSubtitle": "Vérifiez vos symptômes",
     "start": "Commencer",
     "longevityTitle": "Longévité",
-    "longevitySubtitle": "Mieux vaut prévenir que guérir",
+    "longevitySubtitle": "Activités santé du jour",
     "today": "Aujourd’hui",
     "vitalsTitle": "Mes constantes",
-    "vitalsSubtitle": "Mesures et tendances",
+    "vitalsSubtitle": "Voir ou ajouter des mesures",
     "medicationTitle": "Médicaments",
     "medicationSubtitle": "Doses et rappels"
   },

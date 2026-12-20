@@ -1639,3 +1639,87 @@
 @media (min-width: 1024px) {
   [data-menu-canon="submenu"], .canonical-submenu-frame { max-width: 880px; }
 }
+
+/* My Health action cards */
+[data-health-menu] [data-vyva-card-layout] {
+  padding-block: 1rem;
+  overflow-wrap: anywhere;
+}
+[data-health-menu] button:has([data-vyva-icon-tile="doctor"]) {
+  background: linear-gradient(115deg, #7625bd, #59188f);
+  border-color: transparent;
+  color: white;
+  box-shadow: 0 10px 24px #57207c21;
+}
+[data-health-menu] button:has([data-vyva-icon-tile="doctor"]) > svg { color: white; }
+[data-health-menu] [data-vyva-icon-tile="doctor"] { background: white; }
+[data-health-menu] [data-vyva-icon-tile="longevity"] { background: #fff1ca; }
+[data-health-menu] [data-vyva-icon-tile="vitals"] { background: #ffe8f0; }
+[data-health-menu] [data-vyva-icon-tile="medication"] { background: #d7faee; }
+
+[data-home-master-theme="dark"] [data-medicine-summary],
+[data-home-master-theme="dark"] .health-question {
+  background: #2b2035;
+  border-color: #49365d;
+  color: #fff8ff;
+}
+[data-home-master-theme="dark"] [data-medicine-summary] :is(button, details),
+[data-home-master-theme="dark"] .health-question button:not(.health-urgent) {
+  background: #39294a;
+  border-color: #58436e;
+  color: #fff8ff;
+}
+[data-home-master-theme="dark"] [data-medicine-summary] :is(button span:not([aria-hidden]), h2, h3, summary) { color: #fff8ff; }
+[data-home-master-theme="dark"] [data-medicine-summary] :is(button p, [aria-label] > p) { color: #e5daec; }
+[data-home-master-theme="dark"] [data-medicine-summary] h3 + p { color: #92edda; }
+[data-home-master-theme="dark"] .health-question .health-urgent { color: #ffb6b6; }
+
+@media (max-width: 360px), (max-height: 640px) and (max-width: 767px) {
+  [data-health-menu] {
+    margin-top: 1rem;
+    gap: .625rem;
+  }
+  [data-health-menu] [data-vyva-card-layout] {
+    grid-template-columns: 44px minmax(0, 1fr) 18px;
+    column-gap: .625rem;
+    padding: .5rem .75rem;
+  }
+  [data-health-menu] [data-vyva-icon-tile] {
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+  }
+  .health-question {
+    margin-top: .75rem;
+    padding: .75rem;
+  }
+  .health-question h1 { font-size: 1.375rem; }
+  .health-question button:not(.health-urgent) { min-height: 44px; }
+}
+
+.prototype-shell:has([data-health-menu]) header h1 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(20px, 6.4vw, 24px);
+}
+@media (max-width: 360px) {
+  [data-health-menu] [data-vyva-card-layout] {
+    grid-template-columns: 44px minmax(0, 1fr) 16px;
+    column-gap: .5rem;
+    padding-inline: .5rem;
+  }
+}
+
+/* Keep text scrolling under the floating navigation out of its bottom margin. */
+.prototype-shell:has(.medication-canonical-page, .health-vitals)::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  height: 85px;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(transparent, var(--health-dock-base, var(--vyva-sky-b)) 75%);
+}
+.prototype-shell[data-home-master-theme="dark"] {
+  --health-dock-base: #100a17;
+}

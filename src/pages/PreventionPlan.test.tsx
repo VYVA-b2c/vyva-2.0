@@ -706,7 +706,7 @@ describe("PreventionPlan", () => {
     expect(screen.queryByText("Program day")).not.toBeInTheDocument();
     expect(screen.queryByText("Why this?")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "No es para mí" })).toBeVisible();
-    expect(screen.getByTestId("longevity-pillar-selector-rail")).toHaveClass("no-scrollbar", "snap-x");
+    expect(screen.getByTestId("longevity-pillar-selector-rail")).toHaveClass("grid", "grid-cols-5");
 
     fireEvent.click(screen.getByText("¿Por qué esto?"));
     expect(screen.getByRole("button", { name: "Juegos mentales VYVA" })).toBeVisible();
@@ -750,7 +750,7 @@ describe("PreventionPlan", () => {
     expect(screen.queryByText("Current theme")).not.toBeInTheDocument();
     expect(screen.queryByText("Program day")).not.toBeInTheDocument();
     expect(screen.queryByText("Why this?")).not.toBeInTheDocument();
-    expect(screen.getByTestId("longevity-pillar-selector-rail")).toHaveClass("no-scrollbar", "snap-x");
+    expect(screen.getByTestId("longevity-pillar-selector-rail")).toHaveClass("grid", "grid-cols-5");
 
     fireEvent.click(screen.getByRole("button", { name: "Pas pour moi" }));
     expect(screen.getByText("Qu'est-ce qui ne convenait pas ?")).toBeVisible();
