@@ -184,3 +184,43 @@ it.each([
   expect(await check(leadIn)).toBe(1);
   for(const answer of [alternative,negative,wrongLocation,`${variant}house`])expect(await check(answer)).toBe(0);
 });
+it.each([
+  ["en-GB", "Hugo sees a poster showing dogs in the garden.", "dogs", "dogs in garden", "I think the dogs in garden", "dogs in school", "dogs or cats"],
+  ["de-DE", "Sara sieht Vögel im Park.", "Vögel", "Vögel in dem Park", "Es waren Vögel in Park", "Vögel in Zoo", "Vögel oder Hunde"],
+  ["es-ES", "Sara ve pájaros en el parque.", "pájaros", "pájaros en parque", "Creo que eran pájaros en parque", "pájaros en zoo", "pájaros o perros"],
+  ["fr-FR", "Sara voit des oiseaux dans le parc.", "oiseaux", "oiseaux dans parc", "Ce sont des oiseaux dans parc", "oiseaux dans zoo", "oiseaux ou chiens"],
+  ["pt-PT", "Sara vê pássaros no parque.", "pássaros", "pássaros em parque", "Acho que eram pássaros no parque", "pássaros no zoo", "pássaros ou cães"],
+])("accepts contextual answers with missing articles in %s",async(locale,prompt,variant,contextual,leadIn,wrongLocation,alternative)=>{
+  const question={...q,activity_key:"immediate_story_recall",locale,prompt,scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:[variant]}]}}]};
+    const value=JSON.parse(args[1]!).what;
+    return {rows:[{points:value===variant?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (what:string)=>(await voice.score(client,question,{raw_response:{answers:{what}}}))[0]?.points;
+  expect(await check(contextual)).toBe(1);
+  expect(await check(leadIn)).toBe(1);
+  expect(await check(wrongLocation)).toBe(0);
+  expect(await check(alternative)).toBe(0);
+  if(locale==="en-GB"){
+    for(const answer of ["dogs that were in the garden","there were dogs in the garden","poster showing dogs","dogs garden"])expect(await check(answer)).toBe(1);
+    for(const answer of ["dogs in the zoo","there were not dogs in the garden","dogs or cats in garden","dogs with a car"])expect(await check(answer)).toBe(0);
+  }
+});
+it("does not borrow a contextual detail from another event in the same or following sentence",async()=>{
+  const question={...q,activity_key:"immediate_story_recall",locale:"en-GB",prompt:"Nina sketches dogs at the museum on Thursday. Rosa chooses a picture of apples for a postcard.",scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:["dogs"]}]}}]};
+    return {rows:[{points:JSON.parse(args[1]!).what==="dogs"?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (answer:string,prompt=question.prompt)=>(await voice.score(client,{...question,prompt},{raw_response:{answers:{what:answer}}}))[0]?.points;
+  expect(await check("dogs at museum")).toBe(1);
+  expect(await check("dogs museum")).toBe(1);
+  expect(await check("dogs for a postcard")).toBe(0);
+  expect(await check("dogs for postcard", "Nina sketches dogs at the museum and Rosa chooses apples for a postcard.")).toBe(0);
+  expect(await check("dogs under museum")).toBe(0);
+});
