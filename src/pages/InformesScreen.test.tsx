@@ -190,6 +190,15 @@ describe("Informes report detail actions", () => {
     await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/informes/brain-coach"));
   });
 
+  it("offers a single start action before any games are recorded", async () => {
+    renderMain(null);
+    const card = await screen.findByTestId("card-brain-coach-report");
+    expect(card).toHaveTextContent("Finish a game");
+    expect(screen.queryByTestId("button-open-brain-coach-report")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-start-brain-coach-from-reports"));
+    await waitFor(() => expect(screen.getByTestId("location-path")).toHaveTextContent("/mind-memory"));
+  });
+
   it("opens concierge from the reports overview with saved report context", async () => {
     renderMain({
       country: "ES",

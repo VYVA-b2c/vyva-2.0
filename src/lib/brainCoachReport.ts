@@ -54,13 +54,12 @@ export type BrainCoachProgress = {
   };
 };
 
-export type BrainCoachTranslate = (
-  key: string,
-  fallback: string,
-  values?: Record<string, unknown>,
-) => string;
+export type BrainCoachTranslate = {
+  (key: string, fallback: string): string;
+  (key: string, fallback: string, values: Record<string, unknown>): string;
+};
 
-const fallbackTranslate: BrainCoachTranslate = (_key, fallback, values) => fallback.replace(
+const fallbackTranslate: BrainCoachTranslate = (_key, fallback, values?: Record<string, unknown>) => fallback.replace(
   /\{\{(\w+)\}\}/g,
   (_match, name) => String(values?.[name] ?? `{{${name}}}`),
 );
@@ -166,7 +165,7 @@ export function strongestBrainCoachDomain(progress?: BrainCoachProgress | null) 
   })[0] ?? null;
 }
 
-function translatedArea(t: BrainCoachTranslate, value?: string | null) {
+export function translatedArea(t: BrainCoachTranslate, value?: string | null) {
   const area = areaForDomain(value) ?? value;
   return t(`reports.brainCoach.areas.${area}`, domainLabel(value));
 }
@@ -221,7 +220,7 @@ export function buildBrainCoachNextSteps(progress?: BrainCoachProgress | null, t
   if ((progress?.today?.completedCount ?? 0) === 0) {
     steps.push(t("reports.brainCoach.steps.playToday", "Do one short Brain Coach game today."));
   } else {
-    steps.push(t("reports.brainCoach.steps.practicedToday", "You already practiced today. Keep tomorrow light and steady."));
+    steps.push(t("reports.brainCoach.steps.practicedToday", "Try a different game next."));
   }
 
   if (summary.streakDays < 3) {

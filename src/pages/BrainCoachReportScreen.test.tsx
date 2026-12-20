@@ -132,8 +132,17 @@ describe("BrainCoachReportScreen", () => {
   it("shows area status and counts without duplicate stats, sparklines, or scores when the flag is on", async () => {
     const { container } = renderReport();
 
-    expect(await screen.findByTestId("brain-coach-report-shell")).toHaveTextContent("Brain Coach report");
+    expect(await screen.findByTestId("brain-coach-report-shell")).toHaveTextContent("My progress");
     expect(screen.getByTestId("brain-coach-facts")).toHaveTextContent("4");
+    expect(screen.getByTestId("brain-coach-next-steps")).not.toHaveTextContent("Protect the streak");
+    const areas = screen.getByTestId("brain-coach-performance");
+    const recent = screen.getByTestId("brain-coach-recent-sessions");
+    expect(areas).not.toHaveAttribute("open");
+    expect(recent).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Practice by area"));
+    expect(areas).toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Recent games"));
+    expect(recent).toHaveAttribute("open");
     expect(screen.getByTestId("brain-coach-performance-memory")).toHaveTextContent("Memory");
     expect(screen.getByTestId("brain-coach-performance-memory")).toHaveTextContent("4 games");
     expect(screen.getByTestId("brain-coach-performance-memory")).toHaveTextContent("Usual for you");
@@ -157,7 +166,7 @@ describe("BrainCoachReportScreen", () => {
 
     const building = await screen.findByText("Learning your usual level");
     expect(building.tagName).toBe("P");
-    expect(building).toHaveClass("text-vyva-text-2", "text-[20px]");
+    expect(building).toHaveClass("text-[16px]");
     expect(building).not.toHaveClass("rounded-full");
   });
 
@@ -187,6 +196,8 @@ describe("BrainCoachReportScreen", () => {
 
     expect(await screen.findByText("Ready for your first game")).toBeInTheDocument();
     expect(screen.queryByTestId("brain-coach-facts")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("brain-coach-performance")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("brain-coach-recent-sessions")).not.toBeInTheDocument();
     expect(screen.getByTestId("button-start-brain-coach-games")).toHaveTextContent("Start a game");
     expect(screen.queryByTestId("button-copy-brain-coach-report")).not.toBeInTheDocument();
 

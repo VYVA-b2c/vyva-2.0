@@ -107,6 +107,12 @@ describe("MindMemoryScreen", () => {
     expect(screen.queryByText("Calm and sensory awareness")).not.toBeInTheDocument();
   });
 
+  it("opens the progress report from the dashboard", async () => {
+    renderMindMemory();
+    fireEvent.click(screen.getByRole("button", { name: "My progress" }));
+    expect(await screen.findByTestId("current-route")).toHaveTextContent("/informes/brain-coach");
+  });
+
   it("uses the canonical dark surfaces when the saved theme is dark", () => {
     window.localStorage.setItem(HOME_MASTER_THEME_STORAGE_KEY, "dark");
     renderMindMemory();

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useAppLanguage } from "@/i18n";
+import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -16,7 +16,6 @@ import {
   Droplets,
   ExternalLink,
   Gauge,
-  Gamepad2,
   Heart,
   Mail,
   Pill,
@@ -39,10 +38,8 @@ import { PrototypeSymptomAssessmentShell } from "@/pages/HomeNavPrototypeScreens
 import { ReportScreen } from "@/pages/SymptomCheckScreen";
 import type { BrainCoachProgress } from "@/lib/brainCoachReport";
 import {
-  buildBrainCoachNarrative,
-  domainLabel,
+  translatedArea,
   formatBrainCoachDate,
-  formatBrainCoachDuration,
   hasBrainCoachData,
   strongestBrainCoachDomain,
 } from "@/lib/brainCoachReport";
@@ -767,7 +764,6 @@ const overviewActionClass = "vyva-tap inline-flex min-h-[50px] items-center just
 
 export function InformesMain() {
   const { t } = useTranslation();
-  const { language } = useAppLanguage();
   const navigate = useNavigate();
   const { id: urlId } = useParams<{ id?: string }>();
   const [selectedReportId, setSelectedReportId] = useState<string | null>(urlId ?? null);
@@ -778,7 +774,7 @@ export function InformesMain() {
   const { data: vitalsHistory } = useQuery<VitalsHistory>({
     queryKey: ["/api/reports/vitals/history"],
   });
-  const { data: brainCoachProgress } = useQuery<BrainCoachProgress>({
+  const { data: brainCoachProgress, isLoading: loadingProgress, isError: progressError } = useQuery<BrainCoachProgress>({
     queryKey: ["/api/games/progress"],
     retry: false,
   });
@@ -822,6 +818,7 @@ export function InformesMain() {
   const signal = reportSignal(summary);
   const pendingMeds = summary?.todayMeds.total ? Math.max(summary.todayMeds.total - summary.todayMeds.taken, 0) : 0;
   const brainCoachHasProgress = hasBrainCoachData(brainCoachProgress);
+  const showFirstGame = !loadingProgress && !progressError && !brainCoachHasProgress;
   const brainCoachSummary = brainCoachProgress?.summary;
   const brainCoachStrongestDomain = strongestBrainCoachDomain(brainCoachProgress);
   const statusTone = signal.tone === "urgent" ? "#B91C1C" : signal.tone === "routine" ? "#B45309" : signal.tone === "good" ? "#047857" : "#6B7280";
@@ -1462,76 +1459,40 @@ export function InformesMain() {
               )}
             </section>
 
-            <section className={`${cardShell} p-5`} data-testid="card-brain-coach-report">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F3FF] text-vyva-purple">
-                  <BrainCircuit size={21} />
-                </div>
+            <section className={`${cardShell} flex flex-col gap-4 p-5`} data-testid="card-brain-coach-report">
+              <div className="flex items-center gap-3">
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#F5F3FF]">
+                  <VyvaIcon icon={BrainCircuit} size={27} accent="spark" />
+                </span>
                 <div className="min-w-0">
-                  <p className="font-body text-[16px] font-bold text-vyva-text-1">{t("reports.brainCoach.title", "Brain Coach report")}</p>
-                  <p className="font-body text-[12px] text-vyva-text-2">
-                    {brainCoachHasProgress
-                      ? formatBrainCoachDate(brainCoachSummary?.lastPlayedAt)
-                      : t("reports.brainCoach.notStarted", "Not started yet")}
-                  </p>
+                  <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{t("reports.brainCoach.title", "Brain Coach report")}</h3>
+                  {brainCoachHasProgress && (
+                    <p className="mt-1 text-[16px] font-semibold text-vyva-text-2">
+                      {t("reports.brainCoach.gamesCount", "{{count}} games", { count: brainCoachSummary?.completedSessions ?? 0 })}
+                      {brainCoachSummary?.lastPlayedAt && <> · {formatBrainCoachDate(brainCoachSummary.lastPlayedAt)}</>}
+                    </p>
+                  )}
                 </div>
               </div>
-
-              {brainCoachHasProgress ? (
-                <>
-                  <p className="line-clamp-2 font-body text-[14px] font-bold leading-relaxed text-vyva-text-2">
-                    {buildBrainCoachNarrative(brainCoachProgress, t, language)}
-                  </p>
-                  <div className="mt-4 grid grid-cols-3 gap-3 border-y border-[#E8DED4] py-3">
-                    <div>
-                      <p className="font-body text-[22px] font-black leading-none text-[#047857]">{brainCoachSummary?.completedSessions ?? 0}</p>
-                      <p className="mt-1 font-body text-[11px] font-bold text-[#047857]">{t("reports.brainCoach.completed", "Completed")}</p>
-                    </div>
-                    <div>
-                      <p className="font-body text-[22px] font-black leading-none text-[#B45309]">{brainCoachSummary?.streakDays ?? 0}</p>
-                      <p className="mt-1 font-body text-[11px] font-bold text-[#B45309]">{t("reports.brainCoach.streak", "Streak")}</p>
-                    </div>
-                    <div>
-                      <p className="font-body text-[18px] font-black leading-none text-[#1D4ED8]">{formatBrainCoachDuration(brainCoachSummary?.totalDurationSeconds ?? 0)}</p>
-                      <p className="mt-1 font-body text-[11px] font-bold text-[#1D4ED8]">{t("reports.brainCoach.time", "Time")}</p>
-                    </div>
-                  </div>
-                  {brainCoachStrongestDomain ? (
-                    <div className="mt-4 flex items-center gap-2 rounded-[18px] border border-[#DDD6FE] bg-[#F8F5FF] px-3 py-2">
-                      <Gamepad2 size={16} className="text-vyva-purple" />
-                      <p className="font-body text-[13px] font-bold text-vyva-text-2">
-                        {t("reports.brainCoach.mostPracticed", "Most practiced")}: <span className="text-vyva-text-1">{domainLabel(brainCoachStrongestDomain.domain)}</span>
-                      </p>
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <p className="font-body text-[14px] font-bold leading-relaxed text-vyva-text-2">
-                  {t("reports.brainCoach.emptyCard", "Finish one Brain Coach game and VYVA will start a simple progress report.")}
+              {brainCoachHasProgress && brainCoachStrongestDomain && brainCoachStrongestDomain.completedSessions > 0 && (
+                <p className="text-[17px] text-vyva-text-2">
+                  {t("reports.brainCoach.mostPracticed", "Most practiced")} · <strong className="text-vyva-text-1">{translatedArea(t, brainCoachStrongestDomain.domain)}</strong>
                 </p>
               )}
-
-              <div className="mt-4 flex flex-col gap-2 border-t border-[#E8DED4] pt-4 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={() => navigate("/informes/brain-coach")}
-                  data-testid="button-open-brain-coach-report"
-                  className="vyva-tap inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-full bg-[#F5F3FF] px-4 font-body text-[12px] font-bold text-vyva-purple"
-                >
-                  {t("reports.brainCoach.view", "View report")}
-                  <ArrowRight size={15} />
-                </button>
-                {!brainCoachHasProgress ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate("/mind-memory")}
-                    data-testid="button-start-brain-coach-from-reports"
-                    className="vyva-tap inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-full bg-vyva-purple px-4 font-body text-[12px] font-bold text-white"
-                  >
-                    {t("reports.brainCoach.start", "Start a game")}
-                  </button>
-                ) : null}
-              </div>
+              {showFirstGame && (
+                <p className="text-[17px] leading-snug text-vyva-text-2">
+                  {t("reports.brainCoach.emptyCard", "Finish a game to see your progress here.")}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate(showFirstGame ? "/mind-memory" : "/informes/brain-coach")}
+                data-testid={showFirstGame ? "button-start-brain-coach-from-reports" : "button-open-brain-coach-report"}
+                className="vyva-tap mt-auto inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 text-[18px] font-bold text-white"
+              >
+                {showFirstGame ? t("reports.brainCoach.start", "Start a game") : t("reports.brainCoach.view", "View report")}
+                <ArrowRight size={20} aria-hidden="true" />
+              </button>
             </section>
           </div>
 
