@@ -165,6 +165,11 @@ describe("Adherence report service actions", () => {
     const progressSection = screen.getByTestId("adherence-weekly-details");
     expect(progressSection.tagName).toBe("SECTION");
     expect(progressSection).toBeVisible();
+    const first = screen.getByTestId("card-med-adherence-0");
+    expect(first).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Metformin"));
+    expect(first).toHaveAttribute("open");
+    expect(first).toHaveTextContent("5 / 7");
     expect(screen.getByTestId("button-adherence-period-weekly")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("button-adherence-period-monthly")).toBeInTheDocument();
     expect(screen.getByTestId("button-adherence-period-quarterly")).toBeInTheDocument();
@@ -175,11 +180,24 @@ describe("Adherence report service actions", () => {
     expect(screen.getByTestId("input-adherence-custom-end")).toBeVisible();
   });
 
+  it("does not display weekly totals under a range that failed to load", () => {
+    queryResultMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => (
+      queryKey[1] === "progress" ? { isError: true } : { data: report }
+    ));
+    renderAdherenceReport();
+    expect(screen.getByTestId("card-adherence-do-now")).toHaveTextContent("74%");
+    fireEvent.click(screen.getByTestId("button-adherence-period-monthly"));
+    expect(screen.queryByTestId("card-adherence-do-now")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("meds.adherence.retry");
+  });
+
   it("renders direct refill, GP contact, doctor help, and appointment actions", () => {
     renderAdherenceReport();
 
-    expect(screen.getByTestId("panel-adherence-service-actions")).toHaveTextContent("More medication help");
-    expect(screen.getByTestId("panel-adherence-service-actions")).toHaveTextContent("Refills, doctor contact, and appointment help");
+    expect(screen.getByTestId("panel-adherence-service-actions")).toHaveTextContent("Medicine help");
+    expect(screen.getByTestId("adherence-more-help")).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Medicine help"));
+    expect(screen.getByTestId("adherence-more-help")).toHaveAttribute("open");
     expect(screen.getByTestId("button-adherence-service-refill")).toBeInTheDocument();
     expect(screen.getByTestId("button-adherence-service-call-gp")).toHaveAttribute("href", "tel:+34612345678");
     expect(screen.getByTestId("button-adherence-service-email-gp")).toHaveAttribute("href", expect.stringContaining("mailto:gp@example.com"));

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,16 +33,16 @@ function LocationProbe() {
   );
 }
 
-const report = {
+const report: ComponentProps<typeof DetailView>["report"] = {
   id: "report-1",
   chief_complaint: "Chest discomfort",
   symptoms: ["pressure"],
-  urgency: "routine" as const,
+  urgency: "routine",
   recommendations: ["Contact your doctor today"],
   disclaimer: "This is not emergency medical care.",
   ai_summary: null,
   next_step_label: "Talk to a doctor today",
-  next_step_level: "doctor_today" as const,
+  next_step_level: "doctor_today",
   triage_reasons: ["Chest pressure can need a same-day check."],
   watch_signs: [],
   profile_considerations: [],
@@ -135,7 +136,7 @@ describe("Informes report detail actions", () => {
       gpEmail: "gp@example.com",
     });
 
-    expect(await screen.findByTestId("latest-report-service-actions")).toHaveTextContent("Fast service access");
+    expect(await screen.findByTestId("latest-report-service-actions")).toHaveTextContent("Care options");
     expect(screen.getByTestId("button-latest-report-service-call_gp")).toHaveAttribute("href", "tel:+34612345678");
     expect(screen.getByTestId("button-latest-report-service-email_gp")).toHaveAttribute("href", expect.stringContaining("mailto:gp@example.com"));
     expect(screen.getByTestId("button-latest-report-service-doctor_help")).toBeInTheDocument();
@@ -143,12 +144,27 @@ describe("Informes report detail actions", () => {
     expect(screen.getByTestId("button-latest-report-service-schedule_appointment")).toBeInTheDocument();
   });
 
-  it("uses a wider responsive layout on the reports overview", async () => {
-    renderMain({});
+  it("keeps optional actions folded until a report is opened", async () => {
+    renderMain(null, { todayMeds: { taken: 1, total: 3, adherencePct: 33 } });
+    expect(await screen.findByTestId("reports-overview-shell")).toHaveTextContent("My Reports");
+    expect(screen.getByTestId("reports-latest-grid")).toHaveClass("lg:grid-cols-2");
+    const medicines = screen.getByTestId("card-medication");
+    expect(medicines).not.toHaveAttribute("open");
+    expect(screen.getByTestId("card-vitals")).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Medicines"));
+    expect(medicines).toHaveAttribute("open");
+    fireEvent.click(screen.getByTestId("button-meds-details"));
+    expect(screen.getByTestId("location-path")).toHaveTextContent("/meds/adherence-report");
+    expect(screen.getByTestId("route-state")).toHaveTextContent("fromReports");
+  });
 
-    expect(await screen.findByTestId("reports-overview-shell")).toHaveClass("max-w-[1180px]");
-    expect(screen.getByTestId("reports-latest-grid")).toHaveClass("lg:grid-cols-2", "xl:grid-cols-3");
-    expect(screen.getByTestId("reports-trends-grid")).toHaveClass("lg:grid-cols-2");
+  it("keeps the emergency call outside folded actions on the overview", async () => {
+    renderMain({ country: "ES" }, { latestTriage: {
+      ...report, next_step_level: "emergency", urgency: "urgent", next_step_label: "Call emergency services now",
+    } });
+    const call = await screen.findByTestId("button-latest-report-service-call_emergency");
+    expect(call).toHaveAttribute("href", "tel:112");
+    expect(call.closest("details")).toBeNull();
   });
 
   it("links Brain Coach progress into the reports overview", async () => {
@@ -239,7 +255,8 @@ describe("Informes report detail actions", () => {
       },
     );
 
-    expect(await screen.findByTestId("reports-vitals-service-actions")).toHaveTextContent("Fast service access");
+    fireEvent.click(await screen.findByText("Vital signs"));
+    expect(screen.getByTestId("reports-vitals-service-actions")).toHaveTextContent("Review vitals");
     expect(screen.getByTestId("button-reports-vitals-review")).toBeInTheDocument();
     expect(screen.getByTestId("button-reports-vitals-call-gp")).toHaveAttribute("href", "tel:+34612345678");
     expect(screen.getByTestId("button-reports-vitals-call-gp")).toHaveTextContent("Call Dr Garcia");
@@ -287,7 +304,10 @@ describe("Informes report detail actions", () => {
       },
     );
 
-    expect(await screen.findByTestId("reports-meds-service-actions")).toHaveTextContent("Fast service access");
+    fireEvent.click(await screen.findByText("Medicines"));
+    const care = screen.getByTestId("reports-meds-service-actions").querySelector("summary")!;
+    fireEvent.click(care);
+    expect(care.parentElement).toHaveAttribute("open");
     expect(screen.getByTestId("button-reports-meds-review")).toBeInTheDocument();
     expect(screen.getByTestId("button-reports-meds-call-gp")).toHaveAttribute("href", "tel:+34612345678");
     expect(screen.getByTestId("button-reports-meds-call-gp")).toHaveTextContent("Call Dr Garcia");
@@ -312,12 +332,16 @@ describe("Informes report detail actions", () => {
     const email = await screen.findByTestId("button-report-support-email_gp");
 
     expect(call).toHaveTextContent("Call GP");
+    expect(call.closest("details")).toBeNull();
+    expect(screen.getByTestId("saved-report-details")).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Your plan"));
+    expect(screen.getByTestId("card-report-plan-details")).toHaveAttribute("open");
     expect(email).toHaveAttribute("href", expect.stringContaining("mailto:gp@example.com"));
     expect(screen.getByTestId("button-report-support-doctor_help")).toBeInTheDocument();
     expect(screen.getByTestId("prototype-symptom-assessment-screen")).toHaveAttribute("data-container-contract", "flow.rounded-card");
     expect(screen.getByTestId("symptom-check-shell")).toHaveAttribute("data-stage-id", "save_share_summary");
     expect(screen.getByTestId("card-report-answer")).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { name: "Your summary" })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { name: "Symptom check" })).toHaveLength(1);
     expect(screen.queryByTestId("symptom-presentation-save_share_summary-touch")).not.toBeInTheDocument();
     expect(screen.getByTestId("button-symptom-mode-voice")).toBeInTheDocument();
   });
@@ -339,6 +363,14 @@ describe("Informes report detail actions", () => {
     expect(await screen.findByTestId("button-report-call-gp")).toHaveTextContent("Call GP");
     expect(screen.getByTestId("card-report-do-now")).toHaveTextContent("Talk to a doctor today");
     expect(screen.queryByTestId("report-support-actions")).not.toBeInTheDocument();
+  });
+
+  it("keeps saved warning signs visible with the plan and findings closed", async () => {
+    renderDetail(null, { watch_signs: ["Saved warning sign"] });
+    const warning = await screen.findByTestId("card-report-watch-highlight");
+    expect(warning).toHaveTextContent("Saved warning sign");
+    expect(warning.closest("details")).toBeNull();
+    expect(screen.getByTestId("card-report-plan-details")).not.toHaveAttribute("open");
   });
 
   it("renders an emergency call action from a saved emergency next step", async () => {
