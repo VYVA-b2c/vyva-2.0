@@ -3,7 +3,8 @@ import express from "express";
 import request from "supertest";
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("../db.js", () => ({ db: {} }));
+const database = vi.hoisted(() => ({ select: vi.fn(), update: vi.fn() }));
+vi.mock("../db.js", () => ({ db: database }));
 import { postScheduledLive, scheduledInviteBody } from "./vyvaHealthScheduledLive.js";
 
 const key = "test-live-whatsapp-key-".repeat(3);
@@ -54,4 +55,28 @@ it("builds separate invite payloads and binds each call button to its own ticket
   expect(a?.template.components[1]).toMatchObject({ index: "1", parameters: [{ ttl_minutes: 60 }, { payload: "bc1_" + "2".repeat(64) }] });
   expect(b?.template.components[1]).toMatchObject({ index: "1", parameters: [{ ttl_minutes: 60 }, { payload: "bc1_" + "4".repeat(64) }] });
   expect(scheduledInviteBody({ ...base, phone: "+12025550123", touch: "1".repeat(64) })).toBeNull();
+});
+
+it("terminates only the claimed scheduled call using its receipt, and acknowledges retries", async () => {
+  vi.stubEnv("BC_LIVE_RELAY_SECRET", key);
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "test-provider-key");
+  const limit = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "receipt", metadata: {} }])
+    .mockResolvedValueOnce([{ id: "receipt", metadata: { callTerminatedAt: "now" } }]);
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit }) }) });
+  const save = vi.fn().mockResolvedValue(undefined);
+  database.update.mockReturnValue({ set: () => ({ where: save }) });
+  const graph = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ success: true }));
+  vi.stubGlobal("fetch", graph);
+  const payload = { type: "call_end", voiceHash: "a".repeat(64), callId: "wacid.fixture" };
+  expect((await post(payload, stamp(), "wrong")).status).toBe(401);
+  expect((await post(payload)).status).toBe(403);
+  expect(graph).not.toHaveBeenCalled();
+  expect((await post(payload)).body).toEqual({ success: true });
+  expect(graph).toHaveBeenCalledTimes(1);
+  expect(String(graph.mock.calls[0][0])).toBe("https://graph.facebook.com/v27.0/1415540394986232/calls");
+  expect(JSON.parse(String(graph.mock.calls[0][1]?.body))).toEqual({ messaging_product: "whatsapp", call_id: "wacid.fixture", action: "terminate" });
+  expect(save).toHaveBeenCalledTimes(1);
+  expect((await post(payload)).body).toEqual({ success: true });
+  expect(graph).toHaveBeenCalledTimes(1);
 });

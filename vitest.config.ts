@@ -59,6 +59,7 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // The pool and engine storage are fully mocked.
           "server/routes/sharedCoach.test.ts",
           "server/routes/vyvaHealthWhatsAppQa.test.ts",
+          "server/routes/vyvaHealthScheduledLive.test.ts",
         ],
       },
     }]

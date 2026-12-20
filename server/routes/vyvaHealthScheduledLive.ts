@@ -21,6 +21,7 @@ const invite = z.object({
 const input = z.discriminatedUnion("type", [
   z.object({ type: z.literal("preflight"), template }).strict(),
   invite,
+  z.object({ type: z.literal("call_end"), voiceHash: ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/) }).strict(),
   z.object({ type: z.literal("call"), ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/),
     operation: z.enum(["pre_accept", "accept", "terminate"]), answer: z.string().startsWith("v=0").max(65536).optional() }).strict(),
 ]);
@@ -35,9 +36,9 @@ function recipientHash(key: string, phone: string) {
   return createHmac("sha256", key).update("scheduled-destination-v1:" + phone).digest("hex");
 }
 
-function receiptFor(voiceHash: string) {
+function receiptFor(voiceHash: string, minutes = 65) {
   return and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.status, "accepted"),
-    gt(communicationsLog.sent_at, new Date(Date.now() - 65 * 60000)),
+    gt(communicationsLog.sent_at, new Date(Date.now() - minutes * 60000)),
     sql`${communicationsLog.metadata}->>'voiceHash'=${voiceHash}`);
 }
 
@@ -104,6 +105,22 @@ export async function postScheduledLive(req: Request, res: Response) {
           return res.sendStatus(503);
       }
       return res.json({ ready: true });
+    }
+    if (operation.type === "call_end") {
+      // Only a signed caller with the claimed call ID and occurrence hash can end this call.
+      const [row] = await db.select({ id: communicationsLog.id, metadata: communicationsLog.metadata })
+        .from(communicationsLog).where(and(receiptFor(operation.voiceHash, 180),
+          sql`${communicationsLog.metadata}->>'callId'=${operation.callId}`)).limit(1);
+      if (!row) return res.sendStatus(403);
+      if ((row.metadata as { callTerminatedAt?: string } | null)?.callTerminatedAt) return res.json({ success: true });
+      const response = await graph(sender + "/calls", {
+        messaging_product: "whatsapp", call_id: operation.callId, action: "terminate",
+      });
+      const result = await response.json() as { success?: boolean };
+      if (!response.ok || result.success !== true) return res.sendStatus(502);
+      await db.update(communicationsLog).set({ metadata: sql`${communicationsLog.metadata} || jsonb_build_object('callTerminatedAt', ${new Date().toISOString()}::text)` })
+        .where(eq(communicationsLog.id, row.id));
+      return res.json({ success: true });
     }
     if (operation.type === "call") {
       if (Boolean(operation.answer) !== (operation.operation !== "terminate")) return res.sendStatus(400);
