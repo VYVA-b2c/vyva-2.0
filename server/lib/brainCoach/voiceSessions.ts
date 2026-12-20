@@ -33,6 +33,34 @@ function wholeAnswer(value: string) {
     .replace(/^(?:(?:i think|i said|the answer is|the opposite is|it is|it s) )/,"");
 }
 
+function storyWords(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function storyContextPhrase(value: string, prompt: string, locale: string) {
+  const language = locale.split("-")[0]!;
+  const leadIns: Record<string, RegExp> = {
+    en: /^(?:(?:i think |i said |the answer is |the answer was )(?:it was |it is |it s )?|it was |it is |it s )/,
+    de: /^(?:(?:ich glaube |die antwort ist )(?:es war |es waren |es ist |es sind )?|es war |es waren |es ist |es sind )/,
+    es: /^(?:(?:creo que |la respuesta es )(?:era |eran |es |son )?|era |eran |es |son )/,
+    fr: /^(?:(?:je pense que |la réponse est )(?:c était |c est |ce sont |c étaient )?|c était |c est |ce sont |c étaient )/,
+    pt: /^(?:(?:acho que |a resposta é )(?:era |eram |é |são )?|era |eram |é |são )/,
+  };
+  const ambiguous: Record<string, RegExp> = {
+    en: /\b(?:not|no|or|either|rather|without)\b/,
+    de: /\b(?:nicht|kein\w*|oder|entweder|ohne)\b/,
+    es: /\b(?:no|ni|o|sin)\b/,
+    fr: /\b(?:pas|non|ni|ou|sans)\b/,
+    pt: /\b(?:não|nem|ou|sem)\b/,
+  };
+  const spoken = storyWords(value);
+  const leadIn = leadIns[language];
+  const phrase = (leadIn ? spoken.replace(leadIn, "") : spoken).trim();
+  if (!phrase || ambiguous[language]?.test(phrase)) return null;
+  // The added detail must come from the actual story. Word boundaries prevent
+  // matching fragments of words, and no free-text keyword matching is used.
+  return (` ${storyWords(prompt)} `).includes(` ${phrase} `) ? phrase : null;
+}
 export function market(...languages: unknown[]): string {
   for (const language of languages) {
     if (typeof language !== "string") continue;
@@ -279,6 +307,22 @@ export class VoiceSessions {
             result = await score(rest);
             const noun = removeOpening(rest, ["a ", "an ", "the "]);
             if (result === null && noun) result = await score(noun);
+          }
+        }
+        // A full spoken detail may include accurate surrounding story context
+        // (for example, 'birds in the park'). Only accept a reviewed variant
+        // contained in a contiguous phrase from the pinned story itself.
+        if (result === null && q.scorer_key === "role_responses" && q.activity_key === "immediate_story_recall" &&
+            typeof value === "string" && typeof q.prompt === "string" && typeof q.locale === "string" && "answers" in raw) {
+          const phrase = storyContextPhrase(value, q.prompt, q.locale);
+          if (phrase) {
+            const answerKey = (await c.query(
+              "select answer_key from bc_editorial.voice_practice_items where id=$1 and version=$2",
+              [q.editorial_id, q.content_version])).rows[0]?.answer_key;
+            const detail = Array.isArray(answerKey?.details) ? answerKey.details.find((entry: unknown) => object(entry) && entry.id === key) : undefined;
+            const variant = Array.isArray(detail?.variants) ? detail.variants.find((candidate: unknown) =>
+              typeof candidate === "string" && Boolean(storyWords(candidate)) && (` ${phrase} `).includes(` ${storyWords(candidate)} `)) : undefined;
+            if (typeof variant === "string") result = await score(variant);
           }
         }
       }

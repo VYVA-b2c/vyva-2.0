@@ -162,3 +162,25 @@ it("accepts English story lead-ins only when the complete answer still matches t
     expect(await check(answer)).toBe(0);
   expect(await check("It was violin","fr-FR")).toBe(0);
 });
+
+it.each([
+  ["en-GB", "Sara sees a poster showing birds in the park.", "birds", "birds in the park", "It was birds in the park", "birds or dogs", "not birds", "birds at the zoo"],
+  ["de-DE", "Sara sieht Vögel im Park.", "Vögel", "Vögel im Park", "Es waren Vögel im Park", "Vögel oder Hunde", "nicht Vögel", "Vögel im Zoo"],
+  ["es-ES", "Sara ve pájaros en el parque.", "pájaros", "pájaros en el parque", "Creo que eran pájaros en el parque", "pájaros o perros", "no pájaros", "pájaros en el zoo"],
+  ["fr-FR", "Sara voit des oiseaux dans le parc.", "oiseaux", "oiseaux dans le parc", "Je pense que ce sont des oiseaux dans le parc", "oiseaux ou chiens", "pas oiseaux", "oiseaux au zoo"],
+  ["pt-PT", "Sara vê pássaros no parque.", "pássaros", "pássaros no parque", "Acho que eram pássaros no parque", "pássaros ou cães", "não pássaros", "pássaros no zoo"],
+])("accepts a reviewed %s detail with accurate surrounding story context",async(locale,prompt,variant,contextual,leadIn,alternative,negative,wrongLocation)=>{
+  const question={...q,activity_key:"immediate_story_recall",locale,prompt,scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:[variant]}]}}]};
+    const value=JSON.parse(args[1]!).what;
+    return {rows:[{points:value===variant?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (what:string)=>(await voice.score(client,question,{raw_response:{answers:{what}}}))[0]?.points;
+  expect(await check(variant)).toBe(1);
+  expect(await check(contextual)).toBe(1);
+  expect(await check(leadIn)).toBe(1);
+  for(const answer of [alternative,negative,wrongLocation,`${variant}house`])expect(await check(answer)).toBe(0);
+});
