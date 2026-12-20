@@ -752,7 +752,7 @@ describe("RememberLater component", () => {
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
     const reminderButton = await screen.findByRole("button", { name: "Appuie pour le symbole « cloche »" });
-    expect(screen.getByText("Niveau 2 - Fondation")).toBeInTheDocument();
+    expect(screen.getByText("Niveau 2")).toBeVisible();
     expect(screen.getByRole("button", { name: "Appuie quand tu vois un cercle" })).toBeInTheDocument();
     fireEvent.click(reminderButton);
     await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 1800)); });

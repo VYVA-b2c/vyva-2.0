@@ -2091,12 +2091,12 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     return renderBrainRunnerScreen(`word_recall_${wordRecallPhase}`, "playing", `word_recall_${wordRecallPhase}`, (
       <div className="mx-auto w-full max-w-[760px] pb-4">
         <section className="rounded-[26px] border border-[#E7D8F3] bg-white p-4 text-vyva-text-1 shadow-vyva-card sm:p-6" data-testid="word-recall-stage">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className={wordRecallPhase === "setup" ? "flex flex-wrap items-center gap-3" : "sr-only"}>
             <span className="rounded-full bg-[#FFF3C4] px-4 py-2 text-[14px] font-bold text-[#92400E]">{currentLevelLabel}</span>
             {wordRecallPhase !== "setup" ? <span className="rounded-full bg-[#F5EEFF] px-3 py-2 text-[14px] font-bold text-vyva-purple">{wordRecallTheme.emoji} {wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en}</span> : null}
           </div>
 
-          <h2 className="mt-3 font-display text-[25px] font-semibold leading-tight text-vyva-text-1">
+          <h2 className="mt-3 text-balance font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
             {wordRecallPhase === "setup"
               ? wordRecallUi.theme
               : wordRecallPhase === "memorize"
@@ -2105,7 +2105,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 ? t("wordRecall.distractionTitle")
                 : t("wordRecall.recallInstruction").replace("{{count}}", String(wordRecallWords.length))}
           </h2>
-          <p className="mt-2 text-[16px] font-normal leading-relaxed text-vyva-text-2">
+          <p className={wordRecallPhase === "setup" || wordRecallPhase === "distraction" ? "mt-2 text-[16px] leading-relaxed text-vyva-text-2" : "sr-only"}>
             {wordRecallPhase === "setup"
               ? wordRecallSetupUi.hint
               : wordRecallPhase === "memorize"
@@ -2157,20 +2157,20 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     {wordRecallMessage}
                   </div>
                 )}
-              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={wordRecallWords.length > 4 ? "mt-4 grid grid-cols-2 gap-2" : "mt-4 grid gap-2 sm:grid-cols-2"}>
                 {wordRecallWords.map((word, index) => (
                   <div
                     key={word}
-                    className="flex min-h-[88px] items-center justify-center gap-3 rounded-lg border border-vyva-border bg-white px-4 py-5 text-center sm:last:odd:col-span-2"
+                    className="flex min-h-[60px] flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#F6EFFF] px-2 py-3 text-center sm:last:odd:col-span-2"
                   >
                     {wordRecallShowWordCues ? <span className="text-[28px]" aria-hidden="true">{wordRecallWordIcons[index] ?? wordRecallTheme.emoji}</span> : null}
-                    <span className="break-words text-[24px] font-semibold leading-tight text-vyva-text-1">{word}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere] text-[21px] font-semibold leading-tight text-vyva-text-1">{word}</span>
                   </div>
                 ))}
               </div>
               <button
                 onClick={continueWordRecall}
-                className="mt-4 min-h-[56px] w-full rounded-[18px] bg-vyva-purple px-5 text-[18px] font-semibold text-white shadow-vyva-card sm:rounded-[22px] sm:text-[20px]"
+                className="mt-4 min-h-[56px] w-full rounded-full bg-vyva-purple px-5 text-[18px] font-bold text-white shadow-vyva-card disabled:opacity-60 sm:text-[20px]"
               >
                 {t("wordRecall.hideWords", "Hide words")}
               </button>
@@ -2256,10 +2256,10 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                       type="button"
                       aria-pressed={selected}
                       onClick={() => onWordRecallChipToggle(word)}
-                      className="flex min-h-[64px] items-center justify-center gap-2 rounded-[18px] border-2 px-3 py-3 text-[17px] font-semibold shadow-sm transition-colors sm:min-h-[72px] sm:text-[18px]"
+                      className="flex min-h-[60px] min-w-0 items-center justify-center gap-1 rounded-[18px] border-2 px-2 py-3 text-[18px] font-semibold [overflow-wrap:anywhere] transition-colors sm:min-h-[72px] sm:text-[18px]"
                       style={{
-                        background: selected ? "#F5EEFF" : "#FFFFFF",
-                        color: selected ? "#6B21A8" : "#2B2233",
+                        background: selected ? "#6B21A8" : "#FFFFFF",
+                        color: selected ? "#FFFFFF" : "#2B2233",
                         borderColor: selected ? "#6B21A8" : "#D8C7F3",
                       }}
                     >
@@ -2273,7 +2273,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
               <button
                 onClick={finishWordRecall}
                 disabled={saving}
-                className="mt-4 min-h-[56px] w-full rounded-[18px] bg-vyva-purple px-5 text-[18px] font-semibold text-white shadow-vyva-card disabled:opacity-60 sm:rounded-[22px] sm:text-[20px]"
+                className="mt-4 min-h-[56px] w-full rounded-full bg-vyva-purple px-5 text-[18px] font-bold text-white shadow-vyva-card disabled:opacity-60 sm:text-[20px]"
               >
                 {t("wordRecall.continueButton")}
               </button>
@@ -2293,7 +2293,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
         ? t("memory.sequenceWatch")
         : reverseMode
           ? t("memory.sequenceReverse")
-          : t("memory.sequenceRepeatShort", "Your turn");
+          : t("memory.sequenceRepeat", "Tap in the same order.");
     const sequenceSupportText =
       sequenceStatus === "wait"
         ? t("memory.sequenceWaitTurnHint")
@@ -2307,7 +2307,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     const currentStepIndex = Math.min(sequenceProgress + 1, expectedSequence.length);
 
     return renderBrainRunnerScreen(`sequence_${sequencePhase}`, "playing", "sequence_grid", (
-      <div className="mx-auto w-full max-w-[760px] px-4 pb-4 pt-2">
+      <div className="mx-auto w-full max-w-[760px] pb-4 pt-2">
         <section className="overflow-hidden rounded-[28px] border border-[#EEE8F1] bg-white p-4 shadow-vyva-card sm:p-5">
           <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
@@ -2328,7 +2328,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="sr-only">
             <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-vyva-text-1 shadow-sm">{`${t("common.level")} ${plan.level}`}</span>
             <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-vyva-text-1 shadow-sm">{`${t("memory.mistakes")} ${sequenceTotalMistakes}`}</span>
           </div>
@@ -2357,8 +2357,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             )}
           </div>
 
-          <div className="mt-3 rounded-[18px] border border-[#EADFF8] bg-[#FFFCF8] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] sm:rounded-[20px] sm:p-4">
-            <div className="flex flex-wrap gap-2">
+          <div className="mt-3 rounded-[18px] border border-[#EADFF8] bg-[#FAF6FF] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] sm:rounded-[20px] sm:p-4">
+            <div className="flex flex-wrap justify-center gap-2">
               {sequencePhase === "input"
                 ? expectedSequencePositions.map((tileIndex, index) => {
                     const isDone = index < sequenceProgress;
@@ -2396,7 +2396,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     );
                   })}
             </div>
-            <p className="mt-2 text-[13px] font-medium text-vyva-text-2 sm:text-[14px]">
+            <p className="sr-only">
               {sequencePhase === "input" ? `${currentStepIndex}/${expectedSequence.length}` : `${sequencePreviewStep}/${previewSequencePositions.length}`}
             </p>
           </div>
@@ -2414,7 +2414,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                       key={tile.id}
                       onClick={() => onSequenceTileClick(tile.id, index)}
                       aria-disabled={!sequenceReady}
-                      className="min-h-[112px] rounded-[20px] border border-vyva-border px-4 py-4 text-white shadow-vyva-card transition-transform sm:min-h-[148px] sm:rounded-[24px] sm:py-5"
+                      className="min-h-[88px] rounded-[20px] border border-vyva-border px-4 py-4 text-white shadow-vyva-card transition-transform sm:min-h-[148px] sm:rounded-[24px] sm:py-5"
                       style={{
                         background: isActive ? "#111827" : tile.color,
                         transform: isActive ? "scale(1.02)" : shouldDim ? "scale(0.98)" : "scale(1)",
@@ -2561,24 +2561,19 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       sceneKind="playing"
       sceneLayout="card_grid"
     >
-      <section className="flex min-h-full flex-1 flex-col overflow-hidden rounded-[24px] border border-[#EFE7DB] bg-[#FFF9F1] p-3 shadow-vyva-card sm:p-5">
+      <section className="mx-auto w-full max-w-[620px] rounded-[26px] border border-[#E8DDF2] bg-white p-3 shadow-vyva-card sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-full bg-[#F3E8FF] px-3 py-1.5 text-[13px] font-black text-vyva-purple">
+          <span className="rounded-full bg-[#FFF3C4] px-3 py-1.5 text-[14px] font-bold text-[#92400E]">
             {getVisualMemoryProgressLabel(plan.level, language)}
           </span>
-          <p className="min-w-0 flex-1 text-right text-[14px] font-bold leading-snug text-vyva-text-2 sm:text-[15px]">
-            {plan.level === 1 ? t("memory.matchInstruction") : localizedVariant.title}
-          </p>
+          <div className="flex items-center gap-2 rounded-full bg-[#F3E8FF] px-3 py-1.5 font-bold text-vyva-purple">
+            <span>{memoryStats[0].label}</span>
+            <span>{memoryStats[0].value}</span>
+          </div>
         </div>
-
-        <dl className="mt-3 grid grid-cols-3 gap-2">
-          {memoryStats.map(({ label, value }) => (
-            <div key={label} className="rounded-[16px] border border-[#EADFF8] bg-white px-2 py-2.5 text-center shadow-sm">
-              <dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-vyva-text-2 sm:text-[11px]">{label}</dt>
-              <dd className="mt-1 text-[17px] font-black leading-none text-vyva-text-1 sm:text-[19px]">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <h2 className="mt-4 text-center font-display text-[22px] font-semibold leading-tight text-vyva-text-1">
+          {plan.level === 1 ? t("memory.matchInstruction") : localizedVariant.title}
+        </h2>
 
         <div
           data-testid="visual-memory-grid"
@@ -2631,6 +2626,17 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             );
           })}
         </div>
+        <details className="mt-3 text-center text-[15px] font-semibold text-vyva-text-2">
+          <summary className="cursor-pointer py-3 text-vyva-purple">{t("brainGames.resultActions.details", "Round details")}</summary>
+          <dl className="grid grid-cols-2 gap-2">
+            {memoryStats.slice(1).map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className="text-[18px] font-bold text-vyva-text-1">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       </section>
     </BrainCoachActivityShell>
   );

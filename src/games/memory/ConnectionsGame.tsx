@@ -217,23 +217,21 @@ export default function ConnectionsGame({
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-5 pt-2">
+    <div className="mx-auto w-full max-w-[760px] pb-5 pt-2">
       <section className="rounded-[26px] border border-[#E8DDF2] bg-white p-4 shadow-vyva-card sm:p-6">
-        <p className="text-[12px] font-black uppercase tracking-[0.06em] text-vyva-purple">{getBrainCoachProgressLabel(plan.level)}</p>
+        <p className="sr-only">{getBrainCoachProgressLabel(plan.level)}</p>
 
         {phase === "study" ? (
           <>
-            <div className="mt-4">
+            <div className="text-center">
               <h2 className="font-display text-[24px] text-vyva-text-1">{copy.study}</h2>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {payload.connections.map((connection) => (
-                <article key={connection.id} className="rounded-[20px] border border-[#EEE6F4] bg-[#FFFCF8] p-3">
-                  <div className="flex items-center gap-3">
-                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[16px] font-black ${TONE_CLASSES[connection.tone]}`}>{connection.person.slice(0, 1)}</span>
+                <article key={connection.id} className="flex items-center gap-3 rounded-[20px] bg-[#F8F3FE] p-3">
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[16px] font-black ${TONE_CLASSES[connection.tone]}`}>{connection.person.slice(0, 1)}</span>
+                  <div className="grid gap-1 text-[16px] font-semibold text-vyva-text-2">
                     <h3 className="text-[20px] font-black text-vyva-text-1">{connection.person}</h3>
-                  </div>
-                  <div className="mt-1 grid gap-2 pl-14 text-[16px] font-semibold text-vyva-text-2">
                     {connection.place ? <p className="flex items-center gap-2"><MapPin size={17} className="text-[#0F766E]" />{connection.place}</p> : null}
                     {connection.item ? <p className="flex items-center gap-2"><BriefcaseBusiness size={17} className="text-[#B45309]" />{connection.item}</p> : null}
                     {connection.time ? <p className="flex items-center gap-2"><Clock3 size={17} className="text-[#2563EB]" />{connection.time}</p> : null}
@@ -261,14 +259,14 @@ export default function ConnectionsGame({
         ) : null}
 
         {phase === "recall" && currentQuestion ? (
-          <div className="mt-5">
+          <div className="pt-1">
             <div className="flex items-center justify-between gap-3 text-[13px] font-black text-vyva-text-2">
-              <span>{copy.recall}</span><span>{copy.question} {questionIndex + 1}/{payload.questions.length}</span>
+              <span className="sr-only">{copy.recall}</span><span>{copy.question} {questionIndex + 1}/{payload.questions.length}</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EEE6F4]"><div className="h-full rounded-full bg-vyva-purple transition-[width]" style={{ width: `${((questionIndex + 1) / payload.questions.length) * 100}%` }} /></div>
-            <h2 className="mt-6 font-display text-[28px] leading-tight text-vyva-text-1">{currentQuestion.prompt}</h2>
+            <h2 className="mt-4 font-display text-[24px] leading-tight text-vyva-text-1">{currentQuestion.prompt}</h2>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {currentQuestion.options.map((option) => <button key={option} type="button" onClick={() => answerQuestion(option)} className="min-h-[64px] rounded-[18px] border border-[#E4D7EF] bg-[#FFFCF8] px-4 text-left text-[18px] font-bold text-vyva-text-1 transition hover:border-vyva-purple focus-visible:border-vyva-purple">{option}</button>)}
+              {currentQuestion.options.map((option) => <button key={option} type="button" onClick={() => answerQuestion(option)} className="min-h-[64px] rounded-[18px] border border-[#E4D7EF] bg-[#FAF6FF] px-4 text-center text-[18px] font-bold text-vyva-text-1 transition hover:border-vyva-purple focus-visible:border-vyva-purple">{option}</button>)}
             </div>
             <button type="button" onClick={() => answerQuestion(null)} className="mt-3 min-h-[54px] w-full rounded-[18px] border border-[#E4D7EF] bg-white px-4 text-[16px] font-bold text-vyva-text-2">{copy.notSure}</button>
           </div>

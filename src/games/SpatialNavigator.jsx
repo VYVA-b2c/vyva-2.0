@@ -912,7 +912,7 @@ export default function SpatialNavigator({ userId, onExit }) {
               <div className="spatial-countdown-track">
                 <div className="spatial-countdown-fill" style={{ width: `${countdownRatio * 100}%` }} />
               </div>
-              <p className="spatial-hint">{text.remember} {Math.ceil(countdown)} {text.seconds}</p>
+              <p className="spatial-hint">{Math.ceil(countdown)} {text.seconds}</p>
             </>
           )}
 
@@ -1163,8 +1163,20 @@ const spatialStyles = `
     border: 3px solid #E5D4F4;
   }
 
+  .spatial-panel.spatial-play {
+    padding: 14px;
+    color: #2b2233;
+  }
+
+  .spatial-play .spatial-hint {
+    margin: 10px 0 0;
+    font-size: 18px;
+    line-height: 1.3;
+    text-align: center;
+  }
+
   .spatial-play-header {
-    min-height: 56px;
+    min-height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1173,7 +1185,7 @@ const spatialStyles = `
 
   .spatial-play-header h2 {
     margin: 0;
-    font-size: clamp(30px, 5vw, 44px);
+    font-size: clamp(23px, 5vw, 32px);
     line-height: 1.05;
     color: #2F2135;
     letter-spacing: 0;

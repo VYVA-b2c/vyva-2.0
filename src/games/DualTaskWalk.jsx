@@ -1007,8 +1007,8 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
         sceneKind="playing"
         sceneLayout="dual_task_board"
       >
-        <div className="pb-6">
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+        <div className="pb-2">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
           <header className="flex shrink-0 items-center gap-4 px-1">
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EDE6F4]">
               <div className="h-full transition-[width] duration-100" style={{ width: `${roundProgress * 100}%`, background: BRAND.purple }} />
@@ -1024,9 +1024,9 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
               <p className="text-[22px] font-bold text-[#2B2233] sm:text-[26px]">{text.preparingResults}</p>
             </main>
           ) : (
-          <main className="flex min-h-0 flex-1 flex-col gap-4">
+          <main className="flex min-h-0 flex-1 flex-col gap-3">
             <section
-              className={`flex min-h-0 shrink-0 flex-col rounded-[28px] border bg-white p-5 shadow-sm transition-colors sm:p-7 ${
+              className={`flex min-h-0 shrink-0 flex-col rounded-[22px] border bg-white p-4 shadow-sm transition-colors sm:p-7 ${
                 serialFeedback === "correct" ? "bg-[#ECFDF3]" : serialFeedback === "almost" ? "bg-[#FFFBEB]" : ""
               }`}
               style={{
@@ -1072,12 +1072,12 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
             </section>
 
             <section
-              className={`flex min-h-0 flex-1 flex-col rounded-[28px] border bg-white p-5 shadow-sm transition-colors sm:p-7 ${
+              className={`flex min-h-0 flex-1 flex-col rounded-[22px] border bg-white p-4 shadow-sm transition-colors sm:p-7 ${
                 lastTapResult === "hit" ? "bg-[#ECFDF3]" : lastTapResult === "fp" ? "bg-[#FEF2F2]" : ""
               }`}
               style={{ borderColor: lastTapResult === "hit" ? "#16A34A" : lastTapResult === "fp" ? "#DC2626" : BRAND.border }}
             >
-              <div className="flex min-h-[126px] min-w-0 flex-1 items-center justify-center gap-3 py-2 sm:min-h-[150px] sm:gap-6">
+              <div className="flex min-h-[108px] min-w-0 flex-1 items-center justify-center gap-3 py-2 sm:min-h-[150px] sm:gap-6">
                 {symbolsComplete ? (
                   <p className="text-center text-[24px] font-bold sm:text-[32px]" style={{ color: BRAND.purple }}>{text.visualDone}</p>
                 ) : (
@@ -1085,7 +1085,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
                     <div className="flex size-[72px] shrink-0 items-center justify-center rounded-[24px] bg-[#F5F1F7] text-[40px] font-bold leading-none text-[#756680] sm:size-[112px] sm:text-[58px]" aria-label={`${text.previousSymbol}: ${previousSymbol}`}>
                       {previousSymbol}
                     </div>
-                    <span className="text-[32px] font-bold text-[#A899B2]" aria-hidden="true">=</span>
+                    <span className="h-1 w-5 rounded-full bg-[#D9CBEA]" aria-hidden="true" />
                     <div data-testid="dual-task-current-symbol" className="flex size-[88px] shrink-0 items-center justify-center rounded-[28px] border-2 bg-white text-[52px] font-bold leading-none shadow-sm sm:size-[132px] sm:text-[76px]" style={{ borderColor: BRAND.border }}>
                       {currentSymbol}
                     </div>
@@ -1099,10 +1099,10 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
                 disabled={symbolsComplete}
                 aria-label={text.tapHere}
                 title={text.tapHere}
-                className="mx-auto flex size-[72px] shrink-0 items-center justify-center rounded-full text-center text-[36px] font-bold leading-none text-white shadow-md disabled:opacity-60 sm:size-[80px] sm:text-[40px]"
+                className="mx-auto mt-2 flex min-h-[60px] w-full max-w-sm shrink-0 items-center justify-center gap-2 rounded-full px-3 py-2 text-center text-[19px] font-extrabold leading-tight text-white disabled:opacity-60"
                 style={{ background: lastTapResult === "hit" ? "#16A34A" : lastTapResult === "fp" ? "#DC2626" : BRAND.purple }}
               >
-                =
+                <span aria-hidden="true" className="text-[28px]">=</span> {text.tapHere}
               </button>
             </section>
           </main>

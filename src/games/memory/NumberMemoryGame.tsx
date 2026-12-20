@@ -441,8 +441,7 @@ export default function NumberMemoryGame({ plan, localizedVariant, cognitiveDoma
 
         {phase === "ready" ? (
           <div className="pb-2 pt-5 text-center">
-            <NumberMemoryMotif compact />
-            <h2 className="mt-6 font-display text-[30px] font-semibold tracking-[-0.02em]">{readyHeadline}</h2>
+            <h2 className="font-display text-[26px] font-semibold tracking-[-0.02em]">{readyHeadline}</h2>
             {roundIndex > 0 ? <p className={cn("mt-2 text-[15px] font-black", isDark ? "text-[#DCC8F8]" : "text-vyva-purple")}>{modeLabel}</p> : null}
             <div className="mt-4 flex justify-center gap-2" aria-label={`${currentRound.digits.length} digits`}>
               {Array.from({ length: currentRound.digits.length }, (_, index) => <span key={index} className={cn("h-2.5 w-7 rounded-full", isDark ? "bg-white/25" : "bg-[#DDCBEF]")} />)}
@@ -467,19 +466,19 @@ export default function NumberMemoryGame({ plan, localizedVariant, cognitiveDoma
         ) : null}
 
         {phase === "recall" ? (
-          <div className="pt-5 text-center">
-            <p className="text-[16px] font-black" style={{ color: MODE_ACCENT[currentRound.mode] }}>{modeLabel}</p>
-            <h2 className="mt-2 font-display text-[28px] font-semibold">{copy.enterAnswer}</h2>
-            <div aria-label={copy.enterAnswer} className="mt-5 flex min-h-[72px] items-center justify-center gap-2 rounded-[20px] border border-[#DCCDED] bg-[#FBF8FF] px-3">
-              {Array.from({ length: answerLength }, (_, index) => <span key={index} className={cn("grid h-11 min-w-8 place-items-center border-b-2 font-mono text-[28px] font-black text-[#241C30]", answer[index] ? "border-vyva-purple" : "border-[#CFC1DB]")}>{answer[index] ?? ""}</span>)}
+          <div className="pt-3 text-center">
+            <p className="font-display text-[22px] font-semibold" style={{ color: MODE_ACCENT[currentRound.mode] }}>{copy[currentRound.mode]}</p>
+            <h2 className="sr-only">{copy.enterAnswer}</h2>
+            <div aria-label={copy.enterAnswer} className="mt-3 flex min-h-[60px] items-center justify-center gap-1 rounded-[20px] border border-[#DCCDED] bg-[#FBF8FF] px-3">
+              {Array.from({ length: answerLength }, (_, index) => <span key={index} className={cn("grid h-11 min-w-0 max-w-9 flex-1 place-items-center border-b-2 font-mono text-[24px] font-black text-[#241C30]", answer[index] ? "border-vyva-purple" : "border-[#CFC1DB]")}>{answer[index] ?? ""}</span>)}
             </div>
-            <div className="mx-auto mt-5 grid max-w-[430px] grid-cols-3 gap-3">
-              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => <button key={digit} type="button" onClick={() => appendDigit(digit)} className="min-h-[58px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm active:bg-[#F4EAFF]">{digit}</button>)}
-              <button type="button" aria-label={copy.clear} onClick={() => setAnswer("")} className="min-h-[58px] rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-[14px] font-black text-vyva-text-2">{copy.clear}</button>
-              <button type="button" onClick={() => appendDigit("0")} className="min-h-[58px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm">0</button>
-              <button type="button" aria-label={copy.delete} onClick={() => setAnswer((current) => current.slice(0, -1))} className="grid min-h-[58px] place-items-center rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-vyva-purple"><Delete size={23} /></button>
+            <div className="mx-auto mt-3 grid max-w-[430px] grid-cols-3 gap-2">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => <button key={digit} type="button" onClick={() => appendDigit(digit)} className="min-h-[50px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm active:bg-[#F4EAFF]">{digit}</button>)}
+              <button type="button" aria-label={copy.clear} onClick={() => setAnswer("")} className="min-h-[50px] rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-[14px] font-black text-vyva-text-2">{copy.clear}</button>
+              <button type="button" onClick={() => appendDigit("0")} className="min-h-[50px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm">0</button>
+              <button type="button" aria-label={copy.delete} onClick={() => setAnswer((current) => current.slice(0, -1))} className="grid min-h-[50px] place-items-center rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-vyva-purple"><Delete size={23} /></button>
             </div>
-            <button type="button" disabled={!answer} onClick={() => finishAnswer(answer)} className="mt-5 min-h-[60px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card disabled:cursor-not-allowed disabled:opacity-40">{copy.submit}</button>
+            <button type="button" disabled={!answer} onClick={() => finishAnswer(answer)} className="mt-3 min-h-[54px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card disabled:cursor-not-allowed disabled:opacity-40">{copy.submit}</button>
             <button type="button" onClick={() => finishAnswer("")} className={cn("mt-2 min-h-[48px] px-5 text-[16px] font-black underline underline-offset-4", isDark ? "text-[#DCC8F8]" : "text-vyva-purple")}>{copy.notSure}</button>
           </div>
         ) : null}

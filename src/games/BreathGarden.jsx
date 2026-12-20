@@ -719,24 +719,19 @@ export default function BreathGarden({
         ) : null}
 
         {screen === "playing" ? (
-          <section className="flex flex-1 flex-col rounded-[28px] border border-[#EEE8F1] bg-white p-5 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-7">
-            <div className="flex items-center justify-between gap-4 px-1">
-              <span className="rounded-full bg-[#F6F1F8] px-3.5 py-2 text-[14px] font-extrabold" style={{ color: BRAND.muted }}>{formatClock(remainingSeconds)}</span>
-              <span className="text-[13px] font-bold" style={{ color: BRAND.muted }}>
-                {selectedDuration / 60} {selectedDuration === 60 ? t("games.breathGarden.minute", "minute") : t("games.breathGarden.minutes", "minutes")}
-              </span>
-            </div>
-            <div className="mx-auto mt-4 h-[300px] w-full max-w-[610px] overflow-hidden rounded-[28px] sm:h-[360px]">
+          <section className="flex flex-1 flex-col rounded-[28px] border border-[#EEE8F1] bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-7">
+            <p className="mx-auto rounded-full bg-[#F3E8FF] px-4 py-1 text-[18px] font-bold tabular-nums text-[#6B21A8]">{formatClock(remainingSeconds)}</p>
+            <div className="mx-auto mt-3 h-[clamp(196px,36dvh,300px)] w-full max-w-[610px] overflow-hidden rounded-[28px] sm:h-[360px]">
               <GardenVisual phase={paused ? "rest" : phase.phase} phaseProgress={phase.progress} reducedMotion={reducedMotion} />
             </div>
-            <div className="mt-5" aria-live="polite" aria-atomic="true">
+            <div className="mt-3" aria-live="polite" aria-atomic="true">
               <p className="font-display text-[31px] font-semibold leading-tight tracking-[-0.03em] sm:text-[36px]" style={{ color: paused ? BRAND.muted : BRAND.teal }}>{phaseLabel}</p>
               <div className="mx-auto mt-3 h-1.5 max-w-[320px] overflow-hidden rounded-full bg-[#EEE8F1]">
                 <div className="h-full rounded-full bg-[#6B21A8] transition-[width] duration-300 ease-linear" style={{ width: `${clamp((elapsedMs / (selectedDuration * 1000)) * 100, 0, 100)}%` }} />
               </div>
             </div>
             {guidanceMode === "guided" ? (
-              <p className="mt-3 text-[13px] font-bold" style={{ color: audioWarning ? "#92400E" : BRAND.muted }} role="status">
+              <p className="mt-3 text-[16px] font-bold" style={{ color: audioWarning ? "#92400E" : BRAND.muted }} role="status">
                 {audioWarning || (voiceMuted
                   ? t("games.breathGarden.guidanceMuted", "Voice guidance muted")
                   : audioStatus === "loading"
@@ -748,8 +743,8 @@ export default function BreathGarden({
                         : t("games.breathGarden.guidedByMarco", "Guided by VYVA"))}
               </p>
             ) : null}
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <button type="button" onClick={togglePause} className="vyva-tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-[#DCCBE9] bg-white px-5 text-[16px] font-extrabold text-[#6B21A8]">
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button type="button" onClick={togglePause} className="vyva-tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-[#DCCBE9] bg-white px-2 text-[16px] font-extrabold text-[#6B21A8]">
                 {paused ? <Play size={19} fill="currentColor" aria-hidden="true" /> : <Pause size={19} fill="currentColor" aria-hidden="true" />}
                 {paused ? t("games.breathGarden.resume", "Resume") : t("games.breathGarden.pause", "Pause")}
               </button>

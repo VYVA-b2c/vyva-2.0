@@ -139,7 +139,8 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
               key={`${card.id}-${card.copy}`}
               type="button"
               data-testid={`engine-memory-card-${card.id}-${card.copy}`}
-              className="min-h-20 min-w-0 rounded-2xl border border-[#DEC6F2] bg-[#F3E8FF] p-2 text-center font-bold text-[#6B21A8] [overflow-wrap:anywhere] disabled:bg-[#FFF5DF]"
+              aria-pressed={visible}
+              className={`min-h-20 min-w-0 rounded-2xl border-2 p-2 text-center font-bold [overflow-wrap:anywhere] disabled:border-emerald-300 disabled:bg-emerald-50 ${visible ? "border-purple-300 bg-white text-[#2F2038]" : "border-transparent bg-gradient-to-b from-[#8536BF] to-[#67209D] text-white"}`}
               disabled={matched.includes(card.id)}
               onClick={() => reveal(index)}
             >
@@ -184,7 +185,7 @@ function WordRecall({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: Pr
         <>
           <div className="grid grid-cols-2 gap-3">
             {choices.map((word) => (
-              <button key={word} type="button" data-testid={`engine-word-choice-${[...words,...distractors].indexOf(word)}`} aria-pressed={selected.includes(word)} className={`min-h-14 rounded-2xl border p-2 text-lg font-bold [overflow-wrap:anywhere] ${selected.includes(word) ? "bg-purple-100" : "bg-white"}`} onClick={() => toggle(word)}>{word}{selected.includes(word) && (payload.challenge_kind === "order" || payload.challenge_kind === "first") && <sup> {selected.indexOf(word)+1}</sup>}</button>
+              <button key={word} type="button" data-testid={`engine-word-choice-${[...words,...distractors].indexOf(word)}`} aria-pressed={selected.includes(word)} className={`min-h-14 rounded-2xl border p-2 text-lg font-bold [overflow-wrap:anywhere] ${selected.includes(word) ? "border-vyva-purple bg-vyva-purple text-white" : "border-purple-200 bg-white text-[#2F2038]"}`} onClick={() => toggle(word)}>{word}{selected.includes(word) && (payload.challenge_kind === "order" || payload.challenge_kind === "first") && <sup> {selected.indexOf(word)+1}</sup>}</button>
             ))}
           </div>
           <button type="button" data-testid="button-engine-word-submit" className={coachActionClass} onClick={() => void onSubmit(trace.wordRecall(selected))}>{ui.finish}</button>
@@ -251,10 +252,10 @@ function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit
         <div className="h-2 overflow-hidden rounded-full bg-purple-100" aria-hidden="true"><div className="h-full rounded-full bg-purple-700 transition-all" style={{width:`${Math.max(previewIndex+1,1)/Math.max(sequence.length,1)*100}%`}}/></div>
       </div> : <>
         {phase === "recall" ? <div className="space-y-2">
-          <p className="text-lg font-bold">{ui.turn}</p>
-          <p className="text-[18px] font-bold leading-snug">{tapPrompt}</p>
-          <div className="flex items-center justify-between gap-2" aria-live="polite"><span className="text-sm font-semibold">{guide.selected}</span><strong>{taps.length} / {sequence.length}</strong></div>
-          <div className="flex min-h-12 flex-wrap gap-1" data-testid="engine-sequence-selection">
+          <p className="sr-only">{ui.turn}</p>
+          <p className="rounded-2xl bg-purple-50 p-3 text-center text-[19px] font-bold leading-snug text-vyva-purple">{tapPrompt}</p>
+          <div className="sr-only" aria-live="polite"><span>{guide.selected}</span><strong>{taps.length} / {sequence.length}</strong></div>
+          <div className="flex min-h-12 flex-wrap justify-center gap-2" data-testid="engine-sequence-selection">
             {Array.from({length:sequence.length},(_,index)=>{
               const tile=tileList.find(value=>value.id===taps[index]);
               return <span key={index} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-purple-200 bg-purple-50 px-2 text-lg font-bold" aria-label={`${index+1}: ${tile?.label??tile?.id??''}`}>
@@ -273,7 +274,7 @@ function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit
         </div>
         {phase === "ready" ? <button type="button" data-testid="button-engine-sequence-start" className={coachActionClass} onClick={()=>setPhase("watch")}>{ui.start}</button> : <div className="flex gap-2">
           <button type="button" data-testid="button-engine-sequence-undo" disabled={!taps.length||submitting} className="rounded-full border border-purple-200 px-4 py-3 font-bold disabled:opacity-50" onClick={()=>setTaps(previous=>previous.slice(0,-1))}>{guide.undo}</button>
-          <button type="button" data-testid="button-engine-sequence-submit" disabled={submitting||taps.length!==sequence.length||!sequence.length} className="flex-1 rounded-xl bg-purple-700 px-4 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void finish()}>{guide.submit}</button>
+          <button type="button" data-testid="button-engine-sequence-submit" disabled={submitting||taps.length!==sequence.length||!sequence.length} className="min-h-14 flex-1 rounded-full bg-vyva-purple px-4 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void finish()}>{guide.submit}</button>
         </div>}
         {failed?<p role="alert" className="text-sm font-bold text-red-700">{guide.error}</p>:null}
       </>}

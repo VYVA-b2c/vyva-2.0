@@ -1275,14 +1275,12 @@ export default function CategorySort({
             <div className="h-2 overflow-hidden rounded-full bg-[#EDE6F4]">
               <div className="h-full transition-[width] duration-300" style={{ width: `${progress}%`, background: BRAND.purple }} />
             </div>
-            <p className="mt-1 text-center text-[18px] font-bold sm:text-[20px]" style={{ color: BRAND.muted }}>
-              {text.card} {Math.min(currentCardIndex + 1, cards.length)} {text.of} {cards.length}
-            </p>
+            <p className="sr-only">{text.card} {Math.min(currentCardIndex + 1, cards.length)} {text.of} {cards.length}</p>
           </header>
 
           <main className="flex min-h-0 flex-1 flex-col gap-2">
-            <section className="category-sort-rule rounded-[22px] border px-4 py-3 text-center shadow-vyva-card" style={{ borderColor: "#D97706", background: BRAND.gold }}>
-              <p className="inline-flex items-center justify-center gap-3 text-[22px] font-black leading-[1.1] text-white sm:text-[24px]">
+            <section className="category-sort-rule rounded-[22px] border px-4 py-3 text-center shadow-vyva-card" style={{ borderColor: "#E7D8F3", background: "#F3E8FF" }}>
+              <p className="inline-flex items-center justify-center gap-2 text-[21px] font-extrabold leading-tight text-[#6B21A8] sm:text-[24px]">
                 <RuleIcon size={30} />
                 {text.sortBy}: {ruleLabel(currentRule, gameLanguage)}
               </p>
@@ -1293,9 +1291,9 @@ export default function CategorySort({
                 <CardFace card={currentCard} language={gameLanguage} showLabel={showSemanticLabel} compact />
               </div>
 
-              <div className="flex min-h-[clamp(26px,4dvh,42px)] items-center justify-center text-center">
+              <div className="flex min-h-7 items-center justify-center text-center">
                 {lastFeedback === "correct" && (
-                  <p className="inline-flex items-center gap-2 text-[22px] font-black text-[#15803D] sm:text-[24px]">
+                  <p className="inline-flex items-center gap-2 text-[18px] font-black text-[#15803D] sm:text-[24px]">
                     <Check size={30} />
                     {text.correct}
                   </p>
@@ -1320,7 +1318,7 @@ export default function CategorySort({
             </section>
           </main>
 
-          <footer className="shrink-0 text-center text-[18px] font-bold sm:text-[20px]" style={{ color: BRAND.muted }}>
+          <footer className="sr-only" style={{ color: BRAND.muted }}>
             {text.streak}: {consecutiveCorrect}
           </footer>
         </div>
