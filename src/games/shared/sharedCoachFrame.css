@@ -25,9 +25,7 @@
 }
 
 .shared-coach-frame .engine-memory-body {
-  padding: 12px;
-  border-radius: 14px;
-  box-shadow: none;
+  padding: 16px;
 }
 
 .shared-coach-frame .engine-memory-body > :not([hidden]) ~ :not([hidden]) {
@@ -40,9 +38,17 @@
   display: none;
 }
 
+.shared-coach-frame .engine-memory-header > div {
+  width: 100%;
+}
+
 .shared-coach-frame .engine-memory-header p {
   margin-top: 0;
-  line-height: 1.4;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f3e8ff;
+  text-align: center;
+  line-height: 1.35;
 }
 
 .shared-coach-frame .category-sort-board {

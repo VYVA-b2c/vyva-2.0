@@ -102,6 +102,18 @@ function answerGeneratedQuiz(questionCount = 3) {
 }
 
 describe("StoryRecallGame", () => {
+  it("keeps all themes and challenge levels available in the compact setup", () => {
+    renderStoryRecall();
+    const theme = screen.getByRole("combobox", { name: "Theme" });
+    expect(screen.getAllByRole("option")).toHaveLength(9);
+    const option = screen.getAllByRole("option")[1] as HTMLOptionElement;
+    fireEvent.change(theme, { target: { value: option.value } });
+    expect(theme).toHaveValue(option.value);
+    const stretch = screen.getByRole("button", { name: "Stretch" });
+    fireEvent.click(stretch);
+    expect(stretch).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("guides the story round into the shared completion dialog", async () => {
     renderStoryRecall();
 

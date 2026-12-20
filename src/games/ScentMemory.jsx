@@ -1,5 +1,6 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Flower2, Info, MessageCircle, RefreshCw } from "lucide-react";
+import { Info, RefreshCw } from "lucide-react";
 import { useLanguage } from "@/i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import foodImage from "@/assets/scent-memory/food.jpg";
@@ -508,38 +509,16 @@ export default function ScentMemory({ userId, onExit }) {
         ) : null}
 
         {screen === "tutorial" ? (
-          <section className="rounded-[28px] border bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-5" style={{ borderColor: "#EEE8F1" }}>
+          <CoachIntro
+            title={t("games.scentMemory.tutorialSubtitle", "Look. Remember. Share if you want.")}
+            action={t("common.continue", "Continue")}
+            onStart={closeTutorial}
+          >
             <ScentTutorialVisual visual={scentVisual} />
-            <h1 className="mt-3 font-display text-[24px] font-semibold leading-tight tracking-[-0.03em] sm:text-[27px]">
-              {t("games.scentMemory.tutorialSubtitle", "Look. Remember. Share if you want.")}
-            </h1>
-
-            <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-              {[
-                { label: t("games.scentMemory.tutorialLook", "Look"), Icon: Flower2 },
-                { label: t("games.scentMemory.tutorialRemember", "Remember"), Icon: Check },
-                { label: t("games.scentMemory.tutorialShare", "Share or skip"), Icon: MessageCircle },
-              ].map(({ label, Icon }) => (
-                <div key={label} className="min-h-[72px] rounded-[18px] px-2 py-2.5" style={{ background: BRAND.softGold, color: BRAND.gold }}>
-                  <Icon className="mx-auto" size={22} aria-hidden="true" />
-                  <span className="mt-1.5 block text-[13px] font-black leading-tight sm:text-[14px]">{label}</span>
-                </div>
-              ))}
-            </div>
-
-            <p className="mx-auto mt-3 max-w-[560px] text-[13px] font-bold leading-snug sm:text-[14px]" style={{ color: BRAND.muted }}>
+            <p className="text-balance text-center text-[17px] font-semibold text-[#5B4A61]">
               {t("games.scentMemory.tutorialPace", "There is no right answer. A small memory is enough.")}
             </p>
-
-            <button
-              type="button"
-              onClick={closeTutorial}
-              className="mt-4 min-h-[52px] w-full rounded-full px-6 text-[17px] font-extrabold text-white shadow-vyva-card"
-              style={{ background: BRAND.purple }}
-            >
-              {t("common.continue", "Continue")}
-            </button>
-          </section>
+          </CoachIntro>
         ) : null}
 
         {screen === "scent" ? (

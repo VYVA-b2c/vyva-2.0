@@ -1,3 +1,4 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gameData } from "./shared/gameDataApi";
 import { useLanguage } from "../i18n";
@@ -877,20 +878,12 @@ export default function SpatialNavigator({ userId, onExit }) {
         <style>{spatialStyles}</style>
 
       {screen === "intro" && (
-        <section className="spatial-panel spatial-intro">
-          <p className="spatial-subtitle">{text.subtitle}</p>
-          <div className="spatial-badge">{text.level} {map?.difficulty_tier ?? 1}</div>
-
+        <CoachIntro level={map?.difficulty_tier ?? 1} action={text.start} onStart={beginMemorise} notice={loadNote}>
           <div className="spatial-canvas-wrap spatial-canvas-intro">
             <canvas ref={canvasRef} className="spatial-canvas" aria-label={text.title} />
           </div>
-
-          {loadNote && <p className="spatial-note">{loadNote}</p>}
-
-          <button className="spatial-primary-button" type="button" onClick={beginMemorise}>
-            {text.start}
-          </button>
-        </section>
+          <p className="text-balance text-center text-[19px] font-bold">{text.subtitle}</p>
+        </CoachIntro>
       )}
 
       {(screen === "memorise" || screen === "draw") && (
@@ -1117,7 +1110,8 @@ const spatialStyles = `
   }
 
   .spatial-canvas-intro {
-    max-width: 360px;
+    margin-inline: auto;
+    max-width: 240px;
   }
 
   .spatial-canvas-result {

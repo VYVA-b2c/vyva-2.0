@@ -11,6 +11,13 @@ function show(activity_key:string,language:string,payload:Record<string,unknown>
   render(<EngineMemoryGame engineStep={engineStep} userId="qa" onExit={vi.fn()} onEngineTrace={onEngineTrace}/>);
   return onEngineTrace;
 }
+it("separates studying the words from choosing them", () => {
+  show("word_recall", "en", { words: ["Pear", "Tree"], distractors: ["Plum"], challenge_kind: "first" });
+  expect(screen.getByText("Remember these words and which came first.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "I’m ready" }));
+  expect(screen.getByText("Tap all the words you saw. Start with the first.")).toBeVisible();
+});
+
 it("explains German ordered recall and marks selection order",()=>{
   show("word_recall","de",{words:["Baum","Brot"],distractors:["Bild"],challenge_kind:"order"});
   expect(screen.getByText(/gezeigten Reihenfolge/)).toBeTruthy();
@@ -25,7 +32,7 @@ it("instructs reverse recall in Portuguese",()=>{
 it("shows one picture at a time and lets the player review or undo taps before submitting",async()=>{
   vi.useFakeTimers();
   const onTrace=show("sequence_memory","en",{tiles:[{id:"car",emoji:"🚗",label:"car"},{id:"boat",emoji:"⛵",label:"boat"}],sequence:["car","boat"],tempo_ms:600});
-  expect(screen.getByText(/Watch the pictures appear one by one/)).toBeTruthy();
+  expect(screen.getByText(/Watch the pictures. Then tap them in order./)).toBeTruthy();
   fireEvent.click(screen.getByTestId("button-engine-sequence-start"));
   expect(screen.getByTestId("engine-sequence-spotlight").textContent).toContain("car");
   await act(async()=>{await vi.advanceTimersByTimeAsync(600);});

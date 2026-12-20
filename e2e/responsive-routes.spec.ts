@@ -1122,6 +1122,13 @@ async function expectResponsiveRoute(
     )
     .catch(() => undefined);
 
+  if (route.path === "/dev/curious-minds") {
+    for (const cue of ["Guess first", "Share ideas", "Remember later"]) {
+      await expect(page.getByText(cue, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "I understand", exact: true })).toBeEnabled();
+  }
+
   if (route.path === "/memory-games") {
     const choices = page.locator("#memory-game-choices");
     const more = choices.getByRole("button", { name: "More", exact: true });
@@ -1433,7 +1440,7 @@ const remainingStaticRoutes: ResponsiveRoute[] = [
   { name: "breath garden preview", path: "/dev/breath-garden" },
   { name: "concierge canonical preview", path: "/dev/concierge-canonical-preview" },
   { name: "connections preview", path: "/dev/connections" },
-  { name: "curious minds preview", path: "/dev/curious-minds" },
+  { name: "curious minds preview", path: "/dev/curious-minds", minTextLength: 70 },
   { name: "dual task result preview", path: "/dev/dual-task-result", requiresInteractive: false },
   { name: "home master", path: "/dev/home-master" },
   { name: "home master doctor", path: "/dev/home-master/ask-dr-ai" },
