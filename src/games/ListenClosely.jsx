@@ -79,7 +79,7 @@ function engineSoundscape(step) {
 
 function ProgressBar({ value }) {
   return (
-    <div className="h-4 overflow-hidden rounded-full bg-[#EFE7F6]" aria-hidden="true">
+    <div className="h-2 overflow-hidden rounded-full bg-[#EFE7F6]" aria-hidden="true">
       <div
         className="h-full rounded-full transition-[width]"
         style={{ width: `${Math.max(0, Math.min(100, value))}%`, background: BRAND.gold }}
@@ -90,7 +90,7 @@ function ProgressBar({ value }) {
 
 function ListeningOrb({ active, hitFeedback }) {
   return (
-    <div className="relative mx-auto flex aspect-square w-full max-w-[360px] items-center justify-center">
+    <div className="relative mx-auto flex aspect-square w-full max-w-[210px] sm:max-w-[280px] items-center justify-center">
       <div
         className={`absolute h-[78%] w-[78%] rounded-full border ${active ? "listen-closely-wave" : ""}`}
         style={{ borderColor: "#D8B4FE", background: "rgba(243,232,255,0.48)" }}
@@ -611,36 +611,26 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
         sceneLayout="audio_focus"
         contentClassName="sm:mt-4"
       >
-        <div className="mx-auto flex w-full max-w-[820px] flex-col gap-4">
-          <header className="rounded-[24px] border bg-white p-4 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="font-display text-[28px] font-semibold leading-[1.1]" style={{ color: BRAND.muted }}>
-                  {isCompareMode
-                    ? compareInstruction
-                    : t("games.listenClosely.tapWhenHeard", "Tap when you hear it.")}
-                </h1>
-              </div>
-            </div>
-            <div className="mt-4">
-              <ProgressBar value={progressPct} />
-            </div>
-          </header>
-
-          <section className="rounded-[28px] border bg-white p-5 text-center shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-            <p className="text-[20px] font-black uppercase tracking-[0.04em]" style={{ color: BRAND.muted }}>
-              {isCompareMode ? t("games.listenClosely.playingLabelCompare", "Listen to both sounds") : t("games.listenClosely.targetSound", "Target sound")}
-            </p>
-            <p className="mt-1 font-display text-[36px] font-bold leading-tight" style={{ color: BRAND.purple }}>
-              {isCompareMode ? `${targetLabel} / ${secondTargetLabel}` : targetLabel}
-            </p>
+        <div className="mx-auto w-full max-w-[500px] rounded-[26px] border bg-white p-4 text-center text-[#2B2233] shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+          <ProgressBar value={progressPct} />
+          <h1 className="mt-4 text-balance font-display text-[22px] font-semibold leading-tight">
+            {isCompareMode ? compareInstruction : t("games.listenClosely.tapWhenHeard", "Tap when you hear it.")}
+          </h1>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {samples.map(([label, sound]) => (
+              <span key={sound} className="inline-flex items-center gap-2 rounded-2xl bg-[#F3E8FF] px-3 py-2 text-[18px] font-bold text-[#6B21A8]">
+                <Volume2 size={20} aria-hidden="true" />{label}
+              </span>
+            ))}
+          </div>
+          <section>
             <ListeningOrb active hitFeedback={hitFeedback} />
             {!isCompareMode && (
               <button
                 type="button"
                 onClick={handleTapTarget}
-                className="mt-4 flex min-h-[96px] w-full items-center justify-center rounded-full px-6 text-[30px] font-black text-white shadow-vyva-hero active:scale-[0.99]"
-                style={{ background: hitFeedback ? BRAND.teal : BRAND.gold, color: hitFeedback ? "white" : "#2B2233" }}
+                className="mt-2 flex min-h-[64px] w-full items-center justify-center rounded-full px-5 text-[22px] font-extrabold text-white shadow-vyva-card active:scale-[0.99]"
+                style={{ background: hitFeedback ? BRAND.teal : BRAND.purple }}
               >
                 {hitFeedback ? t("games.listenClosely.heard", "Heard it") : t("games.listenClosely.tapButton", "I heard it")}
               </button>
@@ -682,21 +672,21 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
         sceneLayout="choice_panel"
         contentClassName="items-center justify-center"
       >
-        <section className="w-full max-w-[740px] rounded-[28px] border bg-white p-6 text-center shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-          <div className="mx-auto flex h-[86px] w-[86px] items-center justify-center rounded-[26px]" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
-            <Headphones size={50} />
+        <section className="w-full max-w-[500px] rounded-[26px] border bg-white p-4 text-center text-[#2B2233] shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+          <div className="mx-auto flex size-14 items-center justify-center rounded-[26px]" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
+            <Headphones size={30} />
           </div>
-          <h1 className="mt-5 font-display text-[42px] font-bold leading-tight">
+          <h1 className="mt-3 text-balance font-display text-[23px] font-bold leading-tight">
             {engineMode
               ? t("games.listenClosely.howManyEach", "How many of each sound did you hear?")
               : t("games.listenClosely.whichMore", "Which sound happened more?")}
           </h1>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3">
             {[normalizedSoundscape.target_sound_character, normalizedSoundscape.second_target_sound_character].map((sound) => (
               engineMode ? (
-                <label key={sound} className="rounded-[22px] border bg-white p-5 text-left shadow-sm" style={{ borderColor: BRAND.border }}>
+                <label key={sound} className="flex items-center justify-between gap-2 rounded-[18px] bg-[#F7F0FF] p-3 text-left" style={{ borderColor: BRAND.border }}>
                   <span className="block text-[22px] font-black" style={{ color: BRAND.purple }}>{soundLabel(t, sound)}</span>
-                  <span className="mt-1 block text-[15px] font-bold" style={{ color: BRAND.muted }}>
+                  <span className="sr-only" style={{ color: BRAND.muted }}>
                     {t("games.listenClosely.howMany", "How many did you hear?")}
                   </span>
                   <input
@@ -710,7 +700,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
                       [sound]: Math.max(0, Math.min(99, Number(event.target.value) || 0)),
                     }))}
                     data-testid={`listen-count-${sound}`}
-                    className="mt-3 min-h-[64px] w-full rounded-[16px] border px-4 text-center text-[30px] font-black"
+                    className="min-h-14 w-20 shrink-0 rounded-[14px] border bg-white px-2 text-center text-[24px] font-black"
                     style={{ borderColor: BRAND.border, color: BRAND.ink }}
                   />
                 </label>
@@ -720,7 +710,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
                   type="button"
                   onClick={() => handleComparisonChoice(sound)}
                   disabled={saving}
-                  className="min-h-[104px] rounded-[22px] border bg-white px-5 text-[28px] font-black shadow-sm transition-transform active:scale-[0.99]"
+                  className="min-h-[64px] rounded-[20px] border bg-[#F7F0FF] px-4 text-[21px] font-black shadow-sm transition-transform active:scale-[0.99]"
                   style={{ borderColor: BRAND.border, color: BRAND.purple }}
                 >
                   {soundLabel(t, sound)}

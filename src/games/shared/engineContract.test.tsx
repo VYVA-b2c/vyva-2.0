@@ -580,7 +580,7 @@ const FIXTURES: Record<string, Fixture> = {
             await Promise.resolve();
           });
         },
-        shows: ["ring / chime"],
+        shows: ["ring", "chime", "Count how often you hear each sound."],
       },
       {
         name: "raw counts submitted",

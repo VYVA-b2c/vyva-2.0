@@ -67,13 +67,13 @@ function FaceNameScreen({
 function GameHeader({ title, meta, timer, pulse = false, progress }) {
   return (
     <div data-testid="face-name-round-header" className="relative shrink-0 overflow-hidden rounded-[24px] border bg-white px-4 py-3" style={{ borderColor: BORDER }}>
-      <div className="flex min-h-[56px] items-center justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="truncate font-display text-[25px] font-bold leading-tight text-vyva-text-1">{title}</h2>
+          <h2 className="font-display text-[20px] font-bold leading-tight text-[#6B21A8]">{title}</h2>
           {meta && <p className="mt-1 truncate text-[17px] font-semibold text-vyva-text-2">{meta}</p>}
         </div>
         {timer && (
-          <div className="shrink-0 rounded-full px-4 py-3 text-[21px] font-extrabold" style={{ background: pulse ? "#FEF3C7" : "#F3E8FF", color: pulse ? "#92400E" : PURPLE }}>
+          <div className="shrink-0 rounded-full px-3 py-2 text-[18px] font-extrabold" style={{ background: pulse ? "#FEF3C7" : "#F3E8FF", color: pulse ? "#92400E" : PURPLE }}>
             {timer}
           </div>
         )}
@@ -1096,7 +1096,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
               {personas.map((persona) => (
                 <div key={persona.id} className="rounded-[22px] border bg-white p-3 text-center shadow-vyva-card" style={{ borderColor: BORDER }}>
                   <div className="flex justify-center">
-                    <FaceAvatar config={persona.avatar_config} size={108} />
+                    <FaceAvatar config={persona.avatar_config} size={88} />
                   </div>
                   <p className="mt-2 text-[22px] font-extrabold leading-tight text-vyva-text-1">{personaName(persona)}</p>
                 </div>
@@ -1108,7 +1108,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
             type="button"
             onClick={beginRecall}
             data-testid="button-face-name-recall"
-            className="min-h-[72px] shrink-0 w-full rounded-full px-6 text-[24px] font-extrabold leading-tight text-white shadow-vyva-card"
+            className="min-h-[56px] shrink-0 w-full rounded-full px-4 text-[20px] font-extrabold leading-tight text-white shadow-vyva-card"
             style={{ background: PURPLE }}
           >
             {text.ready}
@@ -1125,14 +1125,13 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       <FaceNameScreen title={text.title} onExit={handleExit} backLabel={text.exit} sceneKey="recall" sceneKind="playing" sceneLayout="face_name_recall">
         <GameHeader
           title={`${text.question} ${questionNumber} ${text.of} ${totalQuestions}`}
-          meta={isNameToFace ? text.whichFace : text.faceQuestion}
         />
 
           <main className="flex min-h-0 flex-1 flex-col py-3">
             {isNameToFace ? (
               <>
                 <section className="rounded-[24px] border bg-white p-4 text-center shadow-vyva-card" style={{ borderColor: BORDER }}>
-                  <p className="text-[22px] font-bold text-vyva-text-2">{text.whichFace}</p>
+                  <p className="text-[20px] font-bold leading-tight text-vyva-text-1">{text.whichFace}</p>
                   <p className="mt-2 text-[39px] font-extrabold uppercase leading-none" style={{ color: PURPLE }}>
                     {personaName(currentPersona)}
                   </p>
@@ -1150,11 +1149,11 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                         disabled={Boolean(feedback)}
                         onClick={() => handleRecallAnswer(persona.id)}
                         data-testid={`option-face-name-${persona.id}`}
-                        className="min-h-[136px] rounded-[22px] border-[3px] bg-white p-3 shadow-vyva-card transition-transform active:scale-[0.99]"
+                        className="min-h-[110px] rounded-[20px] border-2 bg-white p-2 shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor }}
                       >
                         <div className="flex justify-center">
-                          <FaceAvatar config={persona.avatar_config} size={104} />
+                          <FaceAvatar config={persona.avatar_config} size={90} />
                         </div>
                       </button>
                     );
@@ -1164,13 +1163,13 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
             ) : (
               <>
                 <section className="rounded-[24px] border bg-white p-4 text-center shadow-vyva-card" style={{ borderColor: BORDER }}>
-                  <p className="text-[22px] font-bold text-vyva-text-2">{text.faceQuestion}</p>
+                  <p className="text-[20px] font-bold leading-tight text-vyva-text-1">{text.faceQuestion}</p>
                   <div className="mt-3 flex justify-center">
-                    <FaceAvatar config={currentPersona.avatar_config} size={142} />
+                    <FaceAvatar config={currentPersona.avatar_config} size={118} />
                   </div>
                 </section>
 
-                <section className="mt-3 flex flex-col gap-3">
+                <section className="mt-3 flex flex-col gap-2">
                   {options.map((persona) => {
                     const isCorrect = feedback?.correctId === persona.id;
                     const isSelected = feedback?.selectedId === persona.id;
@@ -1182,7 +1181,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                         disabled={Boolean(feedback)}
                         onClick={() => handleRecallAnswer(persona.id)}
                         data-testid={`option-face-name-${persona.id}`}
-                        className="min-h-[72px] rounded-[22px] border-[3px] bg-white px-6 text-center text-[27px] font-extrabold shadow-vyva-card transition-transform active:scale-[0.99]"
+                        className="min-h-[56px] rounded-[18px] border-2 bg-white px-3 text-center text-[22px] font-extrabold shadow-vyva-card transition-transform active:scale-[0.99]"
                         style={{ borderColor, color: isCorrect ? GREEN : PURPLE }}
                       >
                         {personaName(persona)}
@@ -1192,7 +1191,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
                 </section>
               </>
             )}
-            <div role="status" aria-live="polite" aria-atomic="true" className="mt-4 min-h-[64px] shrink-0">
+            <div role="status" aria-live="polite" aria-atomic="true" className="mt-2 min-h-10 shrink-0">
               {feedback && (
                 <p
                   data-testid="face-name-answer-feedback"

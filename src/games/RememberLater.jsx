@@ -1843,16 +1843,16 @@ export default function RememberLater({
         ) : null}
 
         {screen === "playing" && normalizedRound ? (
-          <section className="relative mt-5 rounded-[28px] border bg-white p-5 shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <div className="flex flex-col gap-4">
+          <section className="mx-auto w-full max-w-[500px] rounded-[26px] border bg-white p-3 shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-4">
-                <p className="inline-flex rounded-full px-4 py-2 text-[17px] font-black sm:text-[18px]" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                  {t("common.level", "Level")} {normalizedRound.difficulty_tier} - {currentTierBandLabel}
+                <p className="inline-flex rounded-full px-3 py-1 text-[16px] font-bold sm:text-[18px]" style={{ background: "#FEF3C7", color: "#92400E" }}>
+                  {t("common.level", "Level")} {normalizedRound.difficulty_tier}
                 </p>
               </div>
 
               {normalizedRound.round_type === "event_based" ? (
-                <div className="h-3 overflow-hidden rounded-full bg-[#EDE9FE]">
+                <div className="h-2 overflow-hidden rounded-full bg-[#EDE9FE]">
                   <div
                     className="h-full rounded-full"
                     style={{
@@ -1863,17 +1863,17 @@ export default function RememberLater({
                 </div>
               ) : null}
 
-              <div className="flex min-h-[280px] flex-col items-center justify-center rounded-[26px] border bg-[#FFFEFC] sm:min-h-[320px]" style={{ borderColor: BRAND.border }}>
+              <div className="flex min-h-[184px] flex-col items-center justify-center rounded-[20px] bg-[#FAF8FC] sm:min-h-[220px]" style={{ borderColor: BRAND.border }}>
                 <Stimulus item={currentItem} cueIcon={servedIntentions.find((cue) => cue.cue_position_index === currentIndex)?.cue_icon ?? firstCueIcon} />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2">
                 <button
                   type="button"
                   onClick={handleOngoingTap}
                   data-testid="button-rl-ongoing"
                   aria-label={matchButtonLabel}
-                  className="group min-h-[86px] rounded-[24px] border px-4 py-3 text-left shadow-[0_12px_26px_rgba(80,52,109,0.08)] transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 active:translate-y-0"
+                  className="min-h-[76px] rounded-[20px] border px-3 py-2 text-left focus-visible:ring-4 active:scale-[0.99]"
                   style={{
                     background: "#FBF7FF",
                     borderColor: "#D8B4FE",
@@ -1881,12 +1881,12 @@ export default function RememberLater({
                     "--tw-ring-color": "rgba(107, 33, 168, 0.18)",
                   }}
                 >
-                  <span className="flex items-center gap-4">
-                    <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(107,33,168,0.10)]" style={{ color: BRAND.purple }}>
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(107,33,168,0.10)]" style={{ color: BRAND.purple }}>
                       <RuleVisual rule={normalizedRound.ongoing_task_rule} size={32} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[22px] font-black leading-tight sm:text-[23px]">{matchButtonLabel}</span>
+                      <span className="block text-[19px] font-extrabold leading-tight sm:text-[23px]">{matchButtonLabel}</span>
                     </span>
                   </span>
                 </button>
@@ -1895,7 +1895,7 @@ export default function RememberLater({
                   onClick={handleIntentionTap}
                   data-testid="button-rl-intention"
                   aria-label={starActionLabel}
-                  className="group min-h-[86px] rounded-[24px] border px-4 py-3 text-left shadow-[0_12px_26px_rgba(80,52,109,0.08)] transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 active:translate-y-0"
+                  className="min-h-[76px] rounded-[20px] border px-3 py-2 text-left focus-visible:ring-4 active:scale-[0.99]"
                   style={{
                     background: "#FFF8E6",
                     borderColor: "#FCD34D",
@@ -1903,12 +1903,12 @@ export default function RememberLater({
                     "--tw-ring-color": "rgba(245, 158, 11, 0.22)",
                   }}
                 >
-                  <span className="flex items-center gap-4">
-                    <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(180,83,9,0.12)]" style={{ color: BRAND.gold }}>
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(180,83,9,0.12)]" style={{ color: BRAND.gold }}>
                       {servedIntentions.map((cue) => <CueIcon key={cue.cue_position_index} icon={cue.cue_icon} size={servedIntentions.length > 1 ? 24 : 32} />)}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[22px] font-black leading-tight sm:text-[23px]" style={{ color: "#92400E" }}>{starActionLabel}</span>
+                      <span className="block text-[19px] font-extrabold leading-tight sm:text-[23px]" style={{ color: "#92400E" }}>{starActionLabel}</span>
                     </span>
                   </span>
                 </button>
