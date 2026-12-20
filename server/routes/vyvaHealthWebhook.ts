@@ -26,11 +26,12 @@ export async function postVyvaHealthWebhook(req: Request, res: Response) {
     for (const receipt of receipts) await saveHealthDelivery(receipt);
     // Only after the existing Meta signature check. Keep medication replies out of marketing drafts.
     const handled = new Set<string>();
-    for (const event of responses(payload)) {
-      if (event.op === "reply") handled.add(event.messageId);
-      if (process.env.BOUYGUES_MED_BRIDGE) await bridge(event.op, event.data);
-    }
+    const events = responses(payload);
+    for (const event of events) if (event.op === "reply") handled.add(event.messageId);
     for (const message of messages) if (!handled.has(message.id)) await saveHealthInbound(message);
+    if (process.env.BOUYGUES_MED_BRIDGE) {
+      for (const event of events) await bridge(event.op, event.data);
+    }
   } catch {
     return res.status(503).json({ error: "Incoming message storage unavailable. Retry required." });
   }
