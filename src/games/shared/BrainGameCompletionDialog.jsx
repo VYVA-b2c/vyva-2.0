@@ -1,45 +1,49 @@
-import { CheckCircle2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, RotateCcw, Star, X } from "lucide-react";
 import {
   BRAIN_COACH_COMPLETION_SHELL_CONTRACT,
   getBrainCoachPresentationAttributes,
 } from "@/components/brain/brainCoachPresentation";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
+import { useLanguage } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-function metricGridClass(count) {
-  if (count <= 1) return "grid-cols-1";
-  if (count === 2) return "grid-cols-2";
-  if (count === 3) return "grid-cols-1 sm:grid-cols-3";
-  return "grid-cols-2 sm:grid-cols-4";
-}
-
-function actionGridClass(count) {
-  if (count <= 1) return "sm:grid-cols-1";
-  if (count === 2) return "sm:grid-cols-2";
-  return "sm:grid-cols-3";
+function CompletionMark() {
+  return (
+    <div aria-hidden="true" className="relative mx-auto grid h-16 w-28 place-items-center">
+      <span className="grid size-16 place-items-center rounded-full bg-[#F3E8FF] text-[#6B21A8]">
+        <Check size={36} strokeWidth={3.5} />
+      </span>
+      <Star className="absolute right-2 top-0 rotate-12 fill-[#FFD66A] text-[#CA820C]" size={22} />
+      <Star className="absolute bottom-2 left-2 -rotate-12 fill-[#FFD66A] text-[#CA820C]" size={16} />
+    </div>
+  );
 }
 
 export default function BrainGameCompletionDialog({
+  gameName = null,
   title,
-  summary,
+  summary = null,
   metrics = [],
+  highlightCount = 1,
   details = null,
-  continueLabel,
-  continueHint,
-  nextLevelLabel,
-  nextLevelDisplayLabel,
-  stayLabel,
-  replayLabel,
-  anotherLabel,
-  assessmentReturnLabel,
-  assessmentReturnHint,
-  onContinue,
-  onNextLevel,
-  onStay,
-  onReplay,
-  onAnother,
-  onAssessmentReturn,
-  onClose,
+  notice = null,
+  continueLabel = null,
+  continueTestId = null,
+  continueHint = null,
+  nextLevelLabel = null,
+  nextLevelDisplayLabel = null,
+  stayLabel = null,
+  replayLabel = null,
+  anotherLabel = null,
+  assessmentReturnLabel = null,
+  assessmentReturnHint = null,
+  onContinue = null,
+  onNextLevel = null,
+  onStay = null,
+  onReplay = null,
+  onAnother = null,
+  onAssessmentReturn = null,
+  onClose = null,
   closeLabel = "Close",
   appearance = "theme",
   disabled = false,
@@ -47,69 +51,37 @@ export default function BrainGameCompletionDialog({
   embedded = false,
 }) {
   const { isDark } = useHomeMasterTheme();
-  const usesDarkSurface = appearance === "theme" && isDark;
-  const visibleMetrics = metrics.filter(Boolean);
+  const { t } = useLanguage();
+  const dark = appearance === "theme" && isDark;
+  const results = metrics.filter(Boolean);
+  const highlights = results.slice(0, highlightCount);
+  const breakdown = results.slice(highlightCount);
   const hasNextLevel = Boolean(onNextLevel && nextLevelLabel);
-  const primaryLabel = hasNextLevel ? nextLevelDisplayLabel ?? nextLevelLabel : continueLabel;
-  const primaryAriaLabel = hasNextLevel ? nextLevelLabel : continueLabel;
-  const primaryAction = hasNextLevel ? onNextLevel : onContinue;
-  const titleId = "brain-game-completion-title";
-  const summaryId = "brain-game-completion-summary";
   const actions = [
-    primaryAction && primaryLabel
-      ? {
-          id: "primary",
-          label: primaryLabel,
-          ariaLabel: primaryAriaLabel,
-          hint: continueHint && !hasNextLevel ? continueHint : null,
-          onClick: primaryAction,
-          className:
-            "bg-vyva-purple text-white shadow-vyva-card",
-        }
-      : null,
-    onStay && stayLabel
-      ? {
-          id: "stay",
-          label: stayLabel,
-          onClick: onStay,
-          className: usesDarkSurface
-            ? "border border-white/[0.16] bg-white/[0.08] text-[#F7F0FF]"
-            : "border-2 border-[#D8C7F3] bg-white text-vyva-purple shadow-vyva-card",
-        }
-      : null,
-    onReplay && replayLabel
-      ? {
-          id: "replay",
-          label: replayLabel,
-          onClick: onReplay,
-          className: usesDarkSurface
-            ? "border border-white/[0.16] bg-white/[0.08] text-[#F7F0FF]"
-            : "border-2 border-[#D8C7F3] bg-white text-vyva-purple shadow-vyva-card",
-        }
-      : null,
-    onAnother && anotherLabel
-      ? {
-          id: "another",
-          label: anotherLabel,
-          onClick: onAnother,
-          className: usesDarkSurface
-            ? "border border-white/[0.16] bg-white/[0.08] text-[#F7F0FF]"
-            : "border-2 border-vyva-border bg-white text-vyva-text-1 shadow-vyva-card",
-        }
-      : null,
-  ].filter(Boolean);
+    { label: assessmentReturnLabel, hint: assessmentReturnHint, onClick: onAssessmentReturn },
+    hasNextLevel
+      ? { label: nextLevelDisplayLabel ?? nextLevelLabel, ariaLabel: nextLevelLabel, onClick: onNextLevel }
+      : { label: continueLabel, hint: continueHint, onClick: onContinue },
+    { label: stayLabel, onClick: onStay },
+    { label: replayLabel, onClick: onReplay, replay: true },
+    { label: anotherLabel, onClick: onAnother },
+  ].filter(action => action.onClick && action.label);
+  const [primary, ...secondary] = actions;
+  const PrimaryIcon = primary?.replay ? RotateCcw : ArrowRight;
+  const accent = dark ? "text-[#E2C6FF]" : "text-[#6B21A8]";
+  const muted = dark ? "text-[#E1D6EF]" : "text-[#5B4A61]";
+  const hasDetails = breakdown.length > 0 || details || (highlights.length > 0 && summary);
 
   return (
     <div
       className={cn(
-        embedded ? "w-full pb-28 pt-2" : "fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-3 py-3 backdrop-blur-[3px] sm:items-center sm:px-4 sm:py-6",
-        !embedded && (usesDarkSurface ? "bg-black/60" : "bg-[rgba(43,34,51,0.42)]"),
+        embedded ? "w-full py-4" : "fixed inset-0 z-50 flex overflow-y-auto overscroll-contain p-3 backdrop-blur-[4px] sm:p-6",
+        !embedded && (dark ? "bg-black/60" : "bg-[rgba(48,27,64,0.32)]"),
         className,
       )}
       role={embedded ? "region" : "dialog"}
       aria-modal={embedded ? undefined : "true"}
-      aria-labelledby={titleId}
-      aria-describedby={summary ? summaryId : undefined}
+      aria-labelledby="brain-game-completion-title"
       {...getBrainCoachPresentationAttributes({
         approvedFrame: "brain_coach.activity_session.completion",
         presentationId: "brain_coach.activity_session.completion.touch",
@@ -121,91 +93,69 @@ export default function BrainGameCompletionDialog({
       })}
     >
       <div className={cn(
-        embedded ? "relative mx-auto w-full max-w-[680px] text-center" : "relative max-h-[calc(100dvh-1.5rem)] w-full max-w-[680px] overflow-y-auto overscroll-contain rounded-[24px] border px-4 py-4 text-center shadow-[0_28px_80px_rgba(43,34,51,0.28)] sm:max-h-[calc(100dvh-3rem)] sm:rounded-[30px] sm:px-7 sm:py-7",
-        embedded ? (usesDarkSurface ? "text-[#F7F0FF]" : "text-[#241C30]") : usesDarkSurface ? "border-white/[0.14] bg-[#21162D] text-[#F7F0FF]" : "border-white/80 bg-white text-[#241C30]",
+        "relative m-auto w-full max-w-[460px] rounded-[28px] border p-5 text-center shadow-[0_16px_50px_rgba(54,28,76,0.14)] [overflow-wrap:anywhere] sm:p-7",
+        dark ? "border-white/15 bg-[#21162D] text-[#F7F0FF]" : "border-[#E7D8F3] bg-white text-[#2B2233]",
       )}>
         {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={disabled}
-            aria-label={closeLabel}
-            className={cn(
-              "absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full transition-colors disabled:opacity-60",
-              usesDarkSurface ? "bg-white/[0.08] text-[#F7F0FF] hover:bg-white/[0.14]" : "bg-[#F5F0F8] text-vyva-text-2 hover:bg-[#ECE3F2]",
-            )}
-          >
-            <X size={22} strokeWidth={2.5} />
+          <button type="button" onClick={onClose} disabled={disabled} aria-label={closeLabel}
+            className={cn("absolute right-3 top-3 grid size-11 place-items-center rounded-full disabled:opacity-60", muted, dark ? "bg-white/10" : "bg-[#F7F3FA]")}>
+            <X size={21} />
           </button>
         )}
-
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-[#ECFDF5] text-[#0A7C4E] shadow-[0_12px_30px_rgba(10,124,78,0.18)] sm:h-[78px] sm:w-[78px] sm:rounded-[26px]">
-          <CheckCircle2 className="h-8 w-8 sm:h-[38px] sm:w-[38px]" />
-        </div>
-
-        <h2 id={titleId} className={embedded ? "mt-4 font-display text-[26px] font-semibold leading-tight text-inherit" : "mt-3 font-display text-[28px] leading-tight text-inherit sm:mt-4 sm:text-[38px]"}>
+        <CompletionMark />
+        {gameName && <p className={cn("mt-3 text-[16px] font-bold leading-tight", muted)}>{gameName}</p>}
+        <h2 id="brain-game-completion-title" className="mt-1 text-balance font-display text-[28px] font-semibold leading-tight text-inherit sm:text-[32px]">
           {title}
         </h2>
-        {summary && (
-          <p id={summaryId} className={cn("mx-auto mt-1.5 max-w-[42ch] text-[15px] font-medium leading-[1.4] sm:mt-2 sm:text-[17px] sm:leading-[1.45]", usesDarkSurface ? "text-[#D8CDE4]" : "text-vyva-text-2")}>
-            {summary}
-          </p>
-        )}
-
-        {visibleMetrics.length > 0 && (
-          <dl className={cn("mt-4 grid overflow-hidden rounded-[20px] border sm:mt-5 sm:rounded-[22px]", embedded ? "grid-cols-2" : metricGridClass(visibleMetrics.length), usesDarkSurface ? "border-white/[0.12] bg-white/[0.10]" : "border-[#EADFF8] bg-[#EADFF8]")}>
-            {visibleMetrics.map((item, index) => (
-              <div key={item.label} className={cn("px-3 py-3 sm:py-4", embedded && visibleMetrics.length % 2 === 1 && index === visibleMetrics.length - 1 && "col-span-2", usesDarkSurface ? "bg-white/[0.06]" : "bg-[#FFF9F1]")}>
-                <dt className={cn("text-[12px] font-semibold uppercase", usesDarkSurface ? "text-[#CFC1DB]" : "text-vyva-text-2")}>{item.label}</dt>
-                <dd className="mt-1 text-[22px] font-extrabold leading-none text-inherit sm:text-[24px]">{item.value}</dd>
+        {highlights.length ? (
+          <dl className={cn("mt-4 grid rounded-[20px] py-4", highlights.length > 1 && "grid-cols-2 divide-x", dark ? "divide-white/20 bg-white/[0.08]" : "divide-[#D8C7F3] bg-[#F7F0FF]")}>
+            {highlights.map(item => (
+              <div key={item.label} className="flex min-w-0 flex-col-reverse justify-end gap-1 px-2">
+                <dt className={cn("text-[17px] font-semibold leading-tight", muted)}>{item.label}</dt>
+                <dd className={cn("font-extrabold leading-none tabular-nums", accent, highlights.length > 1 ? "text-[32px]" : "text-[44px]")}>{item.value}</dd>
               </div>
             ))}
           </dl>
+        ) : summary && <p className={cn("mt-3 text-balance text-lg leading-snug", muted)}>{summary}</p>}
+        {notice && <p role="status" className="mt-3 rounded-2xl bg-[#FFF5DF] p-3 font-semibold text-[#92400E]">{notice}</p>}
+        {primary && (
+          <button type="button" data-testid={continueTestId} onClick={primary.onClick} disabled={disabled} aria-label={primary.ariaLabel}
+            className="mt-5 flex min-h-[58px] w-full items-center justify-center gap-2 rounded-full bg-[#6B21A8] px-4 py-3 text-[20px] font-extrabold leading-tight text-white active:scale-[0.99] disabled:opacity-60">
+            <span>{primary.label}</span>
+            <PrimaryIcon aria-hidden="true" className="shrink-0" size={22} />
+            {primary.hint && <span className="sr-only">{primary.hint}</span>}
+          </button>
         )}
-
-        {onAssessmentReturn && assessmentReturnLabel && (
-          <div className="mt-5 rounded-[20px] border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-4 text-left text-[#0F766E]">
-            <p className="text-[13px] font-black uppercase tracking-[0.1em]">Assessment practice</p>
-            <div className="mt-2 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-              <p className="text-[17px] font-extrabold leading-snug text-vyva-text-1">
-                {assessmentReturnHint || "Good. You practiced the area VYVA noticed."}
-              </p>
-              <button
-                type="button"
-                onClick={onAssessmentReturn}
-                disabled={disabled}
-                className="min-h-[54px] rounded-full bg-[#0F766E] px-5 text-[17px] font-black text-white shadow-vyva-card disabled:opacity-60"
-              >
-                {assessmentReturnLabel}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {actions.length > 0 && (
-          <div className={`mt-4 grid gap-2.5 sm:mt-6 sm:gap-3 ${actionGridClass(actions.length)}`}>
-            {actions.map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                onClick={action.onClick}
-                disabled={disabled}
-                aria-label={action.ariaLabel}
-                className={`flex min-h-14 flex-col items-center justify-center rounded-full px-4 py-2.5 text-center text-[18px] font-extrabold leading-[1.08] disabled:opacity-60 sm:min-h-[64px] sm:py-3 sm:text-[20px] ${action.hint ? "gap-1" : ""} ${action.className}`}
-              >
-                <span>{action.label}</span>
-                {action.hint && (
-                  <span className="sr-only">{action.hint}</span>
-                )}
+        {secondary.length > 0 && (
+          <div className="mt-2 flex flex-wrap justify-center gap-x-2 gap-y-1">
+            {secondary.map(action => (
+              <button type="button" key={action.label} onClick={action.onClick} disabled={disabled} aria-label={action.ariaLabel}
+                className={cn("min-h-12 flex-auto rounded-full px-3 py-2 text-[17px] font-bold leading-tight disabled:opacity-60", accent, dark ? "hover:bg-white/10" : "hover:bg-[#F7F0FF]")}>
+                {action.label}
+                {action.hint && <span className="sr-only">{action.hint}</span>}
               </button>
             ))}
           </div>
         )}
-
-        {details && (
-          <div className={embedded ? "mt-6 text-left" : "mt-4 text-left sm:mt-5"}>
+        {hasDetails && (
+          <details className={cn("group mt-2 border-t text-left", dark ? "border-white/15" : "border-[#EDE5F3]")}>
+            <summary className={cn("flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 pt-1 text-base font-semibold [&::-webkit-details-marker]:hidden", muted)}>
+              {t("brainGames.resultActions.details", "Round details")}
+              <ChevronDown size={18} aria-hidden="true" className="group-open:rotate-180" />
+            </summary>
+            {breakdown.length > 0 && (
+              <dl className="mb-3 space-y-2">
+                {breakdown.map(item => (
+                  <div key={item.label} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <dt className={muted}>{item.label}</dt>
+                    <dd className="font-bold tabular-nums">{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {summary && highlights.length > 0 && <p className={cn("mb-3 text-base leading-snug", muted)}>{summary}</p>}
             {details}
-          </div>
+          </details>
         )}
       </div>
     </div>

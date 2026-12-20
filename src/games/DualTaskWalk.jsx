@@ -1144,8 +1144,10 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     >
       <div className="min-h-[100dvh]" style={shellStyle}>
         <BrainGameCompletionDialog
+          gameName={text.title}
           appearance="light"
           title={resultTitle}
+          highlightCount={2}
           summary={progressionSummary}
           metrics={[
             { label: text.mathTask, value: `${Math.round(result.serial7s_accuracy_pct)}%` },

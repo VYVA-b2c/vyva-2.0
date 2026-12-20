@@ -1349,6 +1349,8 @@ const pt = {
   },
   brainGames: {
     resultActions: {
+      sessionComplete: "Sessão concluída",
+      details: "Detalhes da rodada",
       continue: "Continuar",
       continueToLevel: "Continuar para o nível {level}",
       nextLevel: "Nível seguinte",

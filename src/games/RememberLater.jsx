@@ -1919,12 +1919,13 @@ export default function RememberLater({
 
         {screen === "result" && sessionResult ? (
           <BrainGameCompletionDialog
+            gameName={t("games.rememberLater.title", "Remember Later")}
             title={resultMessage.title}
             summary={resultMessage.summary}
             metrics={[
+              { label: t("games.rememberLater.overall", "Overall"), value: `${Math.round(sessionResult.combined_accuracy_pct)}%` },
               { label: t("games.rememberLater.matchingTask", "Matching task"), value: `${Math.round(sessionResult.ongoing_accuracy_pct)}%` },
               { label: t("games.rememberLater.remembered", "Recall"), value: `${sessionResult.pm_hits}/${sessionResult.pm_total}` },
-              { label: t("games.rememberLater.overall", "Overall"), value: `${Math.round(sessionResult.combined_accuracy_pct)}%` },
               { label: t("games.rememberLater.points", "Points"), value: `${sessionResult.score}/1000` },
             ]}
             details={

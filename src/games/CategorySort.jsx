@@ -1344,6 +1344,7 @@ export default function CategorySort({
     >
       <div className="min-h-[100dvh]" style={shellStyle}>
         <BrainGameCompletionDialog
+          gameName={text.title}
           title={result.score >= 600 ? text.resultGreat : text.resultGood}
           summary={resultSummary}
           metrics={[
