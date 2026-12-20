@@ -74,10 +74,10 @@ describe("MindMemoryScreen", () => {
     window.localStorage.setItem(HOME_MASTER_THEME_STORAGE_KEY, "light");
   });
 
-  it("uses the canonical health-hub structure for Brain Coach", () => {
+  it("shows four Brain Coach categories and their available game counts", () => {
     renderMindMemory();
 
-    expect(screen.getByTestId("mind-memory-canonical-topbar")).toHaveTextContent("Brain Power");
+    expect(screen.getByTestId("mind-memory-canonical-topbar")).toHaveTextContent("Brain Coach");
     expect(screen.getByTestId("mind-memory-master-layout")).toHaveAttribute("data-flow-id", "brain_coach.activity_session");
     expect(screen.getByTestId("mind-memory-master-layout")).toHaveAttribute("data-registry-scene", "brain_coach.activity_session.main");
     expect(screen.getByTestId("mind-memory-master-layout")).toHaveAttribute("data-home-master-theme", "light");
@@ -86,16 +86,17 @@ describe("MindMemoryScreen", () => {
     expect(screen.queryByText("Cognitive Assessment")).not.toBeInTheDocument();
 
     const expectedCards = [
-      ["card-mind-memory-strengthen-memory", "Boost Memory", "8 activities", "bridge"],
-      ["card-mind-memory-train-reflexes", "Sharpen Focus", "3 activities", "pulse"],
-      ["card-mind-memory-boost-focus", "Think & Plan", "3 activities", "knobs"],
-      ["card-mind-memory-sharpen-senses", "Find Calm", "2 activities", "signal"],
+      ["card-mind-memory-strengthen-memory", "Boost Memory", "8 games", "bridge"],
+      ["card-mind-memory-train-reflexes", "Sharpen Focus", "3 games", "pulse"],
+      ["card-mind-memory-boost-focus", "Think & Plan", "3 games", "knobs"],
+      ["card-mind-memory-sharpen-senses", "Find Calm", "2 games", "signal"],
     ] as const;
 
     for (const [testId, title, count, iconAccent] of expectedCards) {
       expect(screen.getByTestId(testId)).toHaveAttribute("data-vyva-card-layout", "canonical-menu");
       expect(screen.getByTestId(testId)).toHaveTextContent(title);
       expect(screen.getByTestId(`${testId}-status`)).toHaveTextContent(count);
+      expect(screen.getByTestId(testId)).toHaveAccessibleDescription(count);
       expect(screen.getByTestId(testId).querySelector(`[data-vyva-icon-tile="${iconAccent}"]`)).toBeInTheDocument();
       expect(screen.getByText(title)).toHaveClass("font-display", "text-[20px]", "font-semibold", "md:text-[24px]");
     }
@@ -111,10 +112,10 @@ describe("MindMemoryScreen", () => {
     renderMindMemory();
 
     expect(screen.getByTestId("mind-memory-master-layout")).toHaveAttribute("data-home-master-theme", "dark");
-    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveClass("bg-transparent", "shadow-none");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveClass("border-white/15", "bg-white/[0.065]");
   });
 
-  it("replaces activity counts with the latest score and achieved level after play", () => {
+  it("keeps game counts visible and includes recent scores in the accessible descriptions", () => {
     renderMindMemory({
       history: [
         { activityType: "word_recall", domain: "memory", completed: true, score: 840, difficulty: 6, playedAt: "2026-09-24T10:00:00.000Z" },
@@ -122,11 +123,11 @@ describe("MindMemoryScreen", () => {
       ],
     });
 
-    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("Score 840 · L6");
-    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveAccessibleName("Last score 840. Level 6 achieved.");
-    expect(screen.getByTestId("card-mind-memory-train-reflexes-status")).toHaveTextContent("Score 610 · L3");
-    expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("3 activities");
-    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("2 activities");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("8 games");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveAccessibleDescription("8 games Last score 840. Level 6 achieved.");
+    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("3 games Last score 610. Level 3 achieved.");
+    expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("3 games");
+    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("2 games");
   });
 
   it.each([
@@ -181,7 +182,10 @@ describe("MindMemoryScreen", () => {
       },
     });
 
-    fireEvent.click(await screen.findByTestId("card-brain-coach-active-program"));
+    const program = await screen.findByTestId("card-brain-coach-active-program");
+    expect(program).toHaveTextContent("Continue");
+    expect(screen.getByTestId("mind-memory-cards")).not.toContainElement(program);
+    fireEvent.click(program);
 
     expect(screen.getByTestId("current-route")).toHaveTextContent("/brain-coach/program/memory_and_focus");
     expect(enrollmentMocks.join).not.toHaveBeenCalled();
