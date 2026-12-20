@@ -37,10 +37,33 @@ function storyWords(value: string) {
   return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+// Articles and contractions are grammatical framing around story details. Keep
+// all content words and prepositions so incorrect locations or details remain
+// distinguishable, but tolerate ordinary telegraphic speech in each locale.
+const storyFramingWords: Record<string, Set<string>> = {
+  en: new Set(["a", "an", "the", "that", "which", "was", "were", "is", "are"]),
+  de: new Set(["der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines", "war", "waren", "ist", "sind"]),
+  es: new Set(["el", "la", "los", "las", "un", "una", "unos", "unas", "que", "era", "eran", "es", "son"]),
+  fr: new Set(["le", "la", "les", "l", "un", "une", "des", "qui", "que", "était", "étaient", "est", "sont"]),
+  pt: new Set(["o", "a", "os", "as", "um", "uma", "uns", "umas", "que", "era", "eram", "é", "são"]),
+};
+const storyContractions: Record<string, Record<string, string>> = {
+  de: {im:"in", am:"an", ins:"in", ans:"an", zum:"zu", zur:"zu", beim:"bei", vom:"von"},
+  es: {al:"a", del:"de"},
+  fr: {au:"à", aux:"à", du:"de"},
+  pt: {no:"em", na:"em", nos:"em", nas:"em", do:"de", da:"de", dos:"de", das:"de", ao:"a", aos:"a"},
+};
+function storyContextWords(value: string, locale: string) {
+  const language = locale.split("-")[0]!;
+  const framing = storyFramingWords[language];
+  const contractions = storyContractions[language] ?? {};
+  return storyWords(value).split(" ").map(word => Object.hasOwn(contractions,word) ? contractions[word] : word)
+    .filter(word => word && !framing?.has(word)).join(" ");
+}
 function storyContextPhrase(value: string, prompt: string, locale: string) {
   const language = locale.split("-")[0]!;
   const leadIns: Record<string, RegExp> = {
-    en: /^(?:(?:i think |i said |the answer is |the answer was )(?:it was |it is |it s )?|it was |it is |it s )/,
+    en: /^(?:(?:i think |i said |the answer is |the answer was )(?:it was |it is |it s )?|it was |it is |it s |there was |there were )/,
     de: /^(?:(?:ich glaube |die antwort ist )(?:es war |es waren |es ist |es sind )?|es war |es waren |es ist |es sind )/,
     es: /^(?:(?:creo que |la respuesta es )(?:era |eran |es |son )?|era |eran |es |son )/,
     fr: /^(?:(?:je pense que |la réponse est )(?:c était |c est |ce sont |c étaient )?|c était |c est |ce sont |c étaient )/,
@@ -57,9 +80,17 @@ function storyContextPhrase(value: string, prompt: string, locale: string) {
   const leadIn = leadIns[language];
   const phrase = (leadIn ? spoken.replace(leadIn, "") : spoken).trim();
   if (!phrase || ambiguous[language]?.test(phrase)) return null;
-  // The added detail must come from the actual story. Word boundaries prevent
-  // matching fragments of words, and no free-text keyword matching is used.
-  return (` ${storyWords(prompt)} `).includes(` ${phrase} `) ? phrase : null;
+  // The whole meaningful answer must follow the sequence of the actual story.
+  // This accepts omitted articles, shortened details and neutral grammatical
+  // framing while retaining content words, locations and conflicting answers.
+  const context = storyContextWords(phrase, locale);
+  if (!context) return null;
+  const answerWords = context.split(" ");
+  let matched = 0;
+  for (const word of storyContextWords(prompt, locale).split(" ")) {
+    if (word === answerWords[matched]) matched++;
+  }
+  return matched === answerWords.length ? context : null;
 }
 export function market(...languages: unknown[]): string {
   for (const language of languages) {
@@ -311,7 +342,7 @@ export class VoiceSessions {
         }
         // A full spoken detail may include accurate surrounding story context
         // (for example, 'birds in the park'). Only accept a reviewed variant
-        // contained in a contiguous phrase from the pinned story itself.
+        // contained in a grounded, ordered phrase from the pinned story itself.
         if (result === null && q.scorer_key === "role_responses" && q.activity_key === "immediate_story_recall" &&
             typeof value === "string" && typeof q.prompt === "string" && typeof q.locale === "string" && "answers" in raw) {
           const phrase = storyContextPhrase(value, q.prompt, q.locale);
@@ -321,7 +352,7 @@ export class VoiceSessions {
               [q.editorial_id, q.content_version])).rows[0]?.answer_key;
             const detail = Array.isArray(answerKey?.details) ? answerKey.details.find((entry: unknown) => object(entry) && entry.id === key) : undefined;
             const variant = Array.isArray(detail?.variants) ? detail.variants.find((candidate: unknown) =>
-              typeof candidate === "string" && Boolean(storyWords(candidate)) && (` ${phrase} `).includes(` ${storyWords(candidate)} `)) : undefined;
+              typeof candidate === "string" && Boolean(storyContextWords(candidate, q.locale)) && (` ${phrase} `).includes(` ${storyContextWords(candidate, q.locale)} `)) : undefined;
             if (typeof variant === "string") result = await score(variant);
           }
         }
