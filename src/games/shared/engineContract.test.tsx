@@ -475,7 +475,7 @@ const FIXTURES: Record<string, Fixture> = {
     phases: [
       {
         name: "complete served instructions",
-        shows: ["See the key", "See the bell"],
+        shows: ["Tap when you see the key", "Tap when you see the bell"],
         exactly: { prefix: "remember-later-intention-", ids: ["0", "1"] },
         absent: ["Later in the round", "At about 3 seconds"],
       },

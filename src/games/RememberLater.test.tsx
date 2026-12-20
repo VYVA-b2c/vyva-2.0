@@ -433,7 +433,7 @@ describe("RememberLater component", () => {
     />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This round could not be loaded. Please try again.");
-    expect(screen.queryByText("See a circle")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tap when you see a circle")).not.toBeInTheDocument();
     expect(gameDataMock.from).not.toHaveBeenCalled();
   });
 
@@ -469,7 +469,9 @@ describe("RememberLater component", () => {
       countdownStepMs={TEST_COUNTDOWN_STEP_MS}
     />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start round" }));
+    const start = await screen.findByRole("button", { name: "Start round" });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    fireEvent.click(start);
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Exit" }));
 
@@ -494,17 +496,13 @@ describe("RememberLater component", () => {
 
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
-    expect(await screen.findByRole("heading", { name: "Watch for two things." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "How to play" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Remember Later", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("See a circle")).toBeInTheDocument();
-    expect(screen.getByText("See the bell")).toBeInTheDocument();
-    expect(screen.getByText("Anything else: wait.")).toBeInTheDocument();
-    expect(screen.getByText(/First round only/i)).toBeInTheDocument();
-    expect(screen.getByText(/3 qualifying rounds in a row/i)).toBeInTheDocument();
-    expect(screen.getByText("A round counts when you catch the reminder, reach 60% overall, and 50% on matching.")).toBeInTheDocument();
-    expect(screen.getByText("Tap purple")).toBeInTheDocument();
-    expect(screen.getByText("Touch this button")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Do not show these instructions again." })).toBeChecked();
+    expect(screen.getByText("Tap when you see a circle")).toBeInTheDocument();
+    expect(screen.getByText("Tap when you see the bell")).toBeInTheDocument();
+    expect(screen.getByText("Otherwise, wait.")).toBeInTheDocument();
+    expect(screen.queryByText(/A round counts when/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Skip instructions next time" })).toBeChecked();
 
     fireEvent.click(screen.getByRole("button", { name: "Start round" }));
     expect(window.localStorage.getItem("rememberLater:tutorialSeen:v1")).toBe("true");
@@ -512,12 +510,12 @@ describe("RememberLater component", () => {
     expect(screen.getByLabelText("Round starts in 3")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
     expect(screen.getAllByText("Tap when you see a circle")).toHaveLength(1);
-    expect(screen.getAllByText("Bell? Touch this button")).toHaveLength(1);
-    const reminderButton = screen.getByRole("button", { name: "Bell? Touch this button" });
+    expect(screen.getAllByText("Tap when you see the bell")).toHaveLength(1);
+    const reminderButton = screen.getByRole("button", { name: "Tap when you see the bell" });
     expect(reminderButton.querySelector(".lucide-bell")).toBeInTheDocument();
     expect(reminderButton.querySelector(".lucide-star")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Touch this button/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Tap when you see the bell" }));
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 1800));
     });
@@ -529,6 +527,7 @@ describe("RememberLater component", () => {
     expect(await screen.findByRole("heading", { name: /Good round|Nice work|Solid round/i })).toBeInTheDocument();
     expect(screen.getByText("Good round")).toBeInTheDocument();
     expect(screen.getByText(/used both buttons|balanced the matching task|both parts landed/i)).toBeInTheDocument();
+    expect(screen.getByText("A round counts when you catch the reminder, reach 60% overall, and 50% on matching.")).toBeInTheDocument();
     expect(screen.getByText("Overall")).toBeInTheDocument();
     expect(screen.getByText("Points")).toBeInTheDocument();
     expect(screen.getByText("1000/1000")).toBeInTheDocument();
@@ -559,7 +558,7 @@ describe("RememberLater component", () => {
   it("lets people choose whether starting level one hides future instructions", async () => {
     const { unmount } = render(<RememberLater onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
-    const hideInstructions = await screen.findByRole("checkbox", { name: "Do not show these instructions again." });
+    const hideInstructions = await screen.findByRole("checkbox", { name: "Skip instructions next time" });
     expect(hideInstructions).toBeChecked();
 
     fireEvent.click(hideInstructions);
@@ -577,7 +576,7 @@ describe("RememberLater component", () => {
     render(<RememberLater onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
-    expect(screen.queryByText("Watch for two things.")).not.toBeInTheDocument();
+    expect(screen.queryByText("How to play")).not.toBeInTheDocument();
     expect(screen.queryByText("Anything else: wait.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start round" })).not.toBeInTheDocument();
   });
@@ -588,7 +587,7 @@ describe("RememberLater component", () => {
     render(<RememberLater onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
-    expect(screen.queryByText("Watch for two things.")).not.toBeInTheDocument();
+    expect(screen.queryByText("How to play")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start round" })).not.toBeInTheDocument();
   });
 
@@ -610,7 +609,7 @@ describe("RememberLater component", () => {
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
-    expect(screen.queryByText("Watch for two things.")).not.toBeInTheDocument();
+    expect(screen.queryByText("How to play")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start round" })).not.toBeInTheDocument();
   });
 
@@ -633,7 +632,7 @@ describe("RememberLater component", () => {
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
-    expect(screen.queryByText("Watch for two things.")).not.toBeInTheDocument();
+    expect(screen.queryByText("How to play")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start round" })).not.toBeInTheDocument();
 
     const savedState = gameDataMock.calls.find((call) => call.table === "remember_later_user_state" && call.type === "upsert");
@@ -655,6 +654,37 @@ describe("RememberLater component", () => {
     expect(screen.queryByRole("button", { name: "Tap when you see a circle" })).not.toBeInTheDocument();
   });
 
+  it("pairs a color and a reminder with their buttons in shared practice", async () => {
+    render(<RememberLater
+      userId="shared-practice"
+      countdownStepMs={TEST_COUNTDOWN_STEP_MS}
+      engineStep={{
+        activity_key: "remember_later",
+        level: 1,
+        content: {
+          id: "red-and-heart",
+          payload: {
+            ongoing_task_rule: "color_red",
+            filler_stream: [
+              { type: "color", value: "red" },
+              { type: "icon", value: "cue", cue: true },
+            ],
+            intentions: [{ type: "event", cue_icon: "heart", cue_position_index: 1 }],
+          },
+        },
+      }}
+      onExit={vi.fn()}
+    />);
+
+    expect(await screen.findByText("Tap when you see red")).toBeInTheDocument();
+    const reminder = screen.getByTestId("remember-later-intention-0");
+    expect(reminder).toHaveTextContent("Tap when you see the heart");
+    expect(screen.queryByText(/tap (purple|gold)/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start round" }));
+    expect(await screen.findByRole("button", { name: "Tap when you see red" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Tap when you see the heart" })).toBeVisible();
+  });
+
   it("describes color rules as colors instead of shapes", async () => {
     const userState = {
       ...getDefaultRememberLaterUserState("user-1"),
@@ -668,9 +698,9 @@ describe("RememberLater component", () => {
 
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
-    expect(await screen.findByRole("button", { name: "Tap when the color is blue" })).toBeInTheDocument();
-    expect(screen.getAllByText("Tap when the color is blue")).toHaveLength(1);
-    expect(screen.queryByText("Tap when you see blue")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tap when you see blue" })).toBeInTheDocument();
+    expect(screen.getAllByText("Tap when you see blue")).toHaveLength(1);
+    expect(screen.queryByText(/tap purple/i)).not.toBeInTheDocument();
   });
 
   it("skips instructions by default from level two onward", async () => {
@@ -688,7 +718,7 @@ describe("RememberLater component", () => {
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
     expect(await screen.findByRole("button", { name: "Tap when you see a circle" })).toBeInTheDocument();
-    expect(screen.queryByText("Watch for two things.")).not.toBeInTheDocument();
+    expect(screen.queryByText("How to play")).not.toBeInTheDocument();
     expect(screen.queryByText("Anything else: wait.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start round" })).not.toBeInTheDocument();
   });
@@ -721,7 +751,7 @@ describe("RememberLater component", () => {
 
     render(<RememberLater userId="user-1" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
 
-    const reminderButton = await screen.findByRole("button", { name: /Cloche.*Appuie sur ce bouton/i });
+    const reminderButton = await screen.findByRole("button", { name: "Appuie pour le symbole « cloche »" });
     expect(screen.getByText("Niveau 2 - Fondation")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Appuie quand tu vois un cercle" })).toBeInTheDocument();
     fireEvent.click(reminderButton);
@@ -746,12 +776,12 @@ describe("RememberLater component", () => {
 
   it("does not reopen the same local round after a reload before completion", async () => {
     const firstRender = render(<RememberLater onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
-    expect(await screen.findByText("See a circle")).toBeInTheDocument();
+    expect(await screen.findByText("Tap when you see a circle")).toBeInTheDocument();
     firstRender.unmount();
 
     render(<RememberLater onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
-    expect(await screen.findByText("See a square")).toBeInTheDocument();
-    expect(screen.queryByText("See a circle")).not.toBeInTheDocument();
+    expect(await screen.findByText("Tap when you see a square")).toBeInTheDocument();
+    expect(screen.queryByText("Tap when you see a circle")).not.toBeInTheDocument();
   });
 
   it("rotates through local content when signed-in round loading fails", async () => {
@@ -762,7 +792,7 @@ describe("RememberLater component", () => {
       { data: null, error: new Error("content unavailable") },
     );
     const firstRender = render(<RememberLater userId="preview-user" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
-    expect(await screen.findByText("See a circle")).toBeInTheDocument();
+    expect(await screen.findByText("Tap when you see a circle")).toBeInTheDocument();
     firstRender.unmount();
 
     gameDataMock.queue.push(
@@ -772,8 +802,8 @@ describe("RememberLater component", () => {
       { data: null, error: new Error("content unavailable") },
     );
     render(<RememberLater userId="preview-user" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
-    expect(await screen.findByText("See a square")).toBeInTheDocument();
-    expect(screen.queryByText("See a circle")).not.toBeInTheDocument();
+    expect(await screen.findByText("Tap when you see a square")).toBeInTheDocument();
+    expect(screen.queryByText("Tap when you see a circle")).not.toBeInTheDocument();
   });
 
   it("rotates through local content when signed-in round content is empty", async () => {
@@ -783,7 +813,7 @@ describe("RememberLater component", () => {
       { data: [], error: null },
     );
     const firstRender = render(<RememberLater userId="preview-user" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
-    expect(await screen.findByText("See a circle")).toBeInTheDocument();
+    expect(await screen.findByText("Tap when you see a circle")).toBeInTheDocument();
     firstRender.unmount();
 
     gameDataMock.queue.push(
@@ -792,7 +822,7 @@ describe("RememberLater component", () => {
       { data: [], error: null },
     );
     render(<RememberLater userId="preview-user" onExit={vi.fn()} countdownStepMs={TEST_COUNTDOWN_STEP_MS} />);
-    expect(await screen.findByText("See a square")).toBeInTheDocument();
+    expect(await screen.findByText("Tap when you see a square")).toBeInTheDocument();
   });
 
   it("rejects a different row with identical round content", () => {
@@ -831,7 +861,7 @@ describe("RememberLater component", () => {
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 1250));
     });
-    fireEvent.click(screen.getByRole("button", { name: /Touch this button/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Tap when you see the bell" }));
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 2600));
     });
