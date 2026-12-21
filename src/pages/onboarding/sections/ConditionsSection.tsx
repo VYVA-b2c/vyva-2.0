@@ -8,7 +8,6 @@ import { ProfileVoiceDraftReview } from "@/components/onboarding/ProfileVoiceDra
 import { useOnboardingAgent } from "@/components/onboarding/useOnboardingAgent";
 import { createProfileOnboardingAgentSectionConfig } from "@/components/onboarding/profileOnboardingAgentSections";
 import { ProfileSectionHero } from "@/components/onboarding/ProfileSectionHero";
-import { ProfileQuestionLayout } from "@/components/onboarding/ProfileQuestionLayout";
 import { ProfileCompletionBar } from "@/components/onboarding/ProfileSectionControls";
 import { SeniorChoiceChips, type SeniorChoiceOption } from "@/components/onboarding/SeniorChoiceChips";
 import SpeakItOverlay from "@/components/onboarding/SpeakItOverlay";
@@ -627,7 +626,7 @@ export default function ConditionsSection() {
 
   return (
     <PhoneFrame subtitle="Health conditions" showBack onBack={() => navigate("/onboarding/profile/group/health")} homeMasterBackPath="/dev/home-master/profile">
-      <div className="flex flex-col gap-5 px-1 pb-6 pt-4 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           compact
@@ -636,10 +635,9 @@ export default function ConditionsSection() {
           kicker="A quick question"
           description={t(
             "onboarding.conditions.description",
-            "Pick what fits. You can change it anytime.",
+            "Search or choose a category to add a condition.",
           )}
           iconBgClassName="bg-[#B0355A]"
-          className="!rounded-[22px] !p-4 [&_h2]:!text-[30px] sm:!p-5 sm:[&_h2]:!text-[34px] [&_p]:!text-[16px]"
           autoSave={{ autoSaveStatus, savedFading, retryCountdown, onRetryNow: retryNow, testId: "status-conditions-autosave" }}
         />
 
@@ -742,24 +740,7 @@ export default function ConditionsSection() {
             ))}
           </div>
         ) : (
-          <ProfileQuestionLayout
-            eyebrow="One step at a time"
-            title="What applies to you?"
-            description="Search or choose a category."
-            className="conditions-profile-question"
-            testId="profile-question-health-conditions"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="font-body text-[18px] font-black text-vyva-text-1">Choose what fits</p>
-              </div>
-              {selected.length > 0 ? (
-                <span className="conditions-selected-count shrink-0 rounded-full bg-[#F3E8FF] px-3 py-1.5 text-[13px] font-black text-vyva-purple">
-                  {selected.length} selected
-                </span>
-              ) : null}
-            </div>
-
+          <section className="conditions-profile-question flex flex-col gap-3" data-testid="profile-question-health-conditions">
             <div className="relative">
               <OnboardingCompanionTarget targetId="health-search">
                 <div className="relative">
@@ -823,7 +804,7 @@ export default function ConditionsSection() {
                 }
                 onClick={toggleNoKnownConditions}
                 className={cn(
-                  "conditions-none-choice flex min-h-[72px] w-full items-center gap-3 rounded-[20px] border px-4 py-3 text-left transition focus:outline-none focus:ring-4 focus:ring-vyva-purple/15",
+                  "conditions-none-choice flex min-h-[56px] w-full items-center gap-3 rounded-[20px] border px-4 py-3 text-left transition focus:outline-none focus:ring-4 focus:ring-vyva-purple/15",
                   noKnownConditions
                     ? "border-vyva-purple bg-[#F3E8FF] text-vyva-purple"
                     : "border-[#E4D9CF] bg-white text-vyva-text-1 hover:border-[#CBB5EC]",
@@ -836,7 +817,7 @@ export default function ConditionsSection() {
                   <CheckCircle2 size={17} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-body text-[17px] font-black">None of these</span>
+                  <span className="block font-body text-[17px] font-black">No known conditions</span>
                   <span className="sr-only">I don&apos;t have any known conditions.</span>
                 </span>
               </button>
@@ -1013,7 +994,7 @@ export default function ConditionsSection() {
                 </div>
               ) : null}
             </div>
-          </ProfileQuestionLayout>
+          </section>
         )}
 
         <OnboardingCompanionTarget targetId="health-review-save">

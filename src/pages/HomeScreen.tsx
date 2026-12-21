@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import type { NavigateOptions } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, ALargeSmall, Brain, Camera, Heart, Users, ConciergeBell, Stethoscope, Calendar, Car, PhoneCall, Mail, Pill, ShieldCheck, MessageCircle, MessageCircleHeart, FileText, HeartHandshake, HeartPulse, ChevronRight, ChevronDown, ChevronUp, PackageCheck, History, Headphones, Puzzle, Zap, Share2, Footprints, Hand, Home, Mic, Moon, Sun, UserRound, X, type LucideIcon } from "lucide-react";
+import { Activity, Brain, Camera, Heart, Users, ConciergeBell, Stethoscope, Calendar, Car, PhoneCall, Mail, Pill, ShieldCheck, MessageCircle, MessageCircleHeart, FileText, HeartHandshake, HeartPulse, ChevronRight, ChevronDown, ChevronUp, PackageCheck, History, Headphones, Puzzle, Zap, Share2, Footprints, Hand, Home, UserRound, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import MedicationRefillAlertCard, { type MedicationRefillAlertResponse } from "@/features/medications/MedicationRefillAlertCard";
 import VoiceHero from "@/components/VoiceHero";
@@ -21,7 +21,7 @@ import { useProfile } from "@/contexts/ProfileContext";
 import { SECTION_VOICE_AUTO_START_KEY } from "@/hooks/useRouteVoiceAutoStart";
 import { serviceForPath, useServiceGate } from "@/hooks/useServiceGate";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
-import { useReadableTextSize } from "@/hooks/useReadableTextSize";
+import { ProfileMenu } from "@/components/ProfileMenu";
 import { useOptionalVyvaVoice } from "@/hooks/useVyvaVoice";
 import { useHeroMessage } from "@/hooks/useHeroMessage";
 import { useLanguage } from "@/i18n";
@@ -762,7 +762,6 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
     retry: false,
   });
   const { isDark: isHomeMasterDark, toggleTheme } = useHomeMasterTheme();
-  const { isLarge: isReadableTextLarge, toggleSize: toggleReadableTextSize } = useReadableTextSize();
   const voice = useOptionalVyvaVoice();
   const { firstName: profileFirstName, profile } = useProfile();
   const activeFastHelpImpressionIdRef = useRef<string | null>(null);
@@ -2950,207 +2949,17 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
       </div>
     </div>
   ) : null;
-  const nextReadableTextSizeLabel = isReadableTextLarge
-    ? t("home.profileMenu.normal", "Normal")
-    : t("home.profileMenu.large", "Large");
-  const nextThemeLabel = isHomeMasterDark
-    ? t("home.profileMenu.light", "Light")
-    : t("home.profileMenu.dark", "Dark");
-  const nextModeLabel = homeInteractionMode === "voice"
-    ? t("home.profileMenu.touch", "Touch")
-    : t("home.profileMenu.voice", "Voice");
-  const NextModeIcon = homeInteractionMode === "voice" ? Hand : Mic;
-  const homeProfileMenuLinks: Array<{
-    label: string;
-    detail: string;
-    path: string;
-    icon: LucideIcon;
-    testId: string;
-    tone: string;
-    darkTone: string;
-  }> = [
-    {
-      label: t("home.profileMenu.account", "Account details"),
-      detail: t("home.profileMenu.accountDetail", "Name, phone, language"),
-      path: "/onboarding/profile/group/account",
-      icon: UserRound,
-      testId: "button-home-profile-account",
-      tone: "bg-[#F5F3FF] text-vyva-purple",
-      darkTone: "bg-[#7C3AED]/20 text-[#D8B4FE] ring-1 ring-inset ring-[#C4B5FD]/20",
-    },
-    {
-      label: t("home.profileMenu.health", "Health profile"),
-      detail: t("home.profileMenu.healthDetail", "Conditions and basics"),
-      path: "/onboarding/profile/health",
-      icon: Heart,
-      testId: "button-home-profile-health",
-      tone: "bg-[#FFF1F2] text-[#E74C43]",
-      darkTone: "bg-[#FB7185]/16 text-[#FDA4AF] ring-1 ring-inset ring-[#FDA4AF]/18",
-    },
-    {
-      label: t("home.profileMenu.medications", "My Medication"),
-      detail: t("home.profileMenu.medicationsDetail", "Current medications"),
-      path: "/onboarding/profile/medications",
-      icon: Pill,
-      testId: "button-home-profile-medications",
-      tone: "bg-[#FEF3C7] text-[#A16207]",
-      darkTone: "bg-[#F59E0B]/18 text-[#FDE68A] ring-1 ring-inset ring-[#FDE68A]/18",
-    },
-    {
-      label: t("home.profileMenu.emergency", "Emergency contact"),
-      detail: t("home.profileMenu.emergencyDetail", "Who to call if needed"),
-      path: "/onboarding/profile/emergency",
-      icon: ShieldCheck,
-      testId: "button-home-profile-emergency",
-      tone: "bg-[#FFE4E6] text-[#E11D48]",
-      darkTone: "bg-[#F43F5E]/18 text-[#FDA4AF] ring-1 ring-inset ring-[#FDA4AF]/18",
-    },
-    {
-      label: t("home.profileMenu.careTeam", "Care team"),
-      detail: t("home.profileMenu.careTeamDetail", "Family and contacts"),
-      path: "/onboarding/profile/care-team",
-      icon: Users,
-      testId: "button-home-profile-care-team",
-      tone: "bg-[#EFF6FF] text-[#2F66D0]",
-      darkTone: "bg-[#3B82F6]/18 text-[#BFDBFE] ring-1 ring-inset ring-[#BFDBFE]/18",
-    },
-    {
-      label: t("home.profileMenu.providers", "Doctors & providers"),
-      detail: t("home.profileMenu.providersDetail", "Clinics and trusted help"),
-      path: "/onboarding/profile/providers",
-      icon: Stethoscope,
-      testId: "button-home-profile-providers",
-      tone: "bg-[#ECFDF5] text-[#149A63]",
-      darkTone: "bg-[#10B981]/18 text-[#A7F3D0] ring-1 ring-inset ring-[#A7F3D0]/18",
-    },
-  ];
   const homeProfileMenu = homeProfileMenuOpen ? (
-    <div className="fixed inset-0 z-[80]" data-testid="home-profile-menu-layer">
-      <button
-        type="button"
-        data-testid="button-home-profile-menu-backdrop"
-        className={[
-          "absolute inset-0 cursor-default bg-transparent md:backdrop-blur-[3px]",
-          isHomeMasterDark ? "md:bg-black/35" : "md:bg-[#2D1748]/15",
-        ].join(" ")}
-        aria-label={t("home.profileMenu.close", "Close profile menu")}
-        onClick={() => setHomeProfileMenuOpen(false)}
-      />
-      <section
-        id="home-profile-menu"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("home.profileMenu.title", "My profile")}
-        data-testid="home-profile-menu"
-        className={[
-          "absolute left-1/2 top-[88px] max-h-[calc(100svh-110px)] w-[calc(100vw-44px)] max-w-[348px] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-[30px] border p-3 text-left backdrop-blur-2xl sm:top-[92px] sm:max-w-[366px] md:top-1/2 md:max-h-[calc(100svh-96px)] md:max-w-[720px] md:-translate-y-1/2 md:rounded-[32px] md:p-5",
-          isHomeMasterDark
-            ? "border-white/[0.12] bg-[#170C2A] text-[#FFF8FF] shadow-[0_28px_80px_rgba(0,0,0,0.28)]"
-            : "border-[#EFE4F6] bg-white/[0.96] text-[var(--vyva-ink)] shadow-[0_24px_70px_rgba(67,36,95,0.16)]",
-        ].join(" ")}
-      >
-        <div className="flex items-start justify-between gap-3 px-1 pb-1.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-[18px] bg-[linear-gradient(145deg,#F8F4FF_0%,#EFE5FF_100%)] text-vyva-purple shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_rgba(107,33,168,0.10)]">
-              <span className="font-display text-[22px] font-semibold leading-none" aria-hidden="true">
-                {firstName ? firstName.charAt(0).toLocaleUpperCase(language) : "Y"}
-              </span>
-            </span>
-            <span className="min-w-0">
-              <span className="block font-display text-[22px] font-semibold leading-none">
-                {t("home.profileMenu.title", "My profile")}
-              </span>
-              <span className={["mt-1 block font-body text-[11.5px] font-extrabold leading-snug", isHomeMasterDark ? "text-[#DCCFEF]" : "text-[#8F8192]"].join(" ")}>
-                {t("home.profileMenu.subtitle", "Personal, health, and care information.")}
-              </span>
-            </span>
-          </div>
-          <button
-            type="button"
-            data-testid="button-home-profile-menu-close"
-            aria-label={t("home.profileMenu.close", "Close profile menu")}
-            onClick={() => setHomeProfileMenuOpen(false)}
-            className={["vyva-tap grid h-10 !min-h-10 w-10 flex-shrink-0 place-items-center rounded-full", isHomeMasterDark ? "bg-white/10 text-[#F6F0FF]" : "bg-[#F8F5FF] text-[#6B5173]"].join(" ")}
-          >
-            <X size={18} strokeWidth={2.4} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="mt-2 grid gap-1.5 md:grid-cols-2 md:gap-3" data-testid="home-profile-menu-links">
-          {homeProfileMenuLinks.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.path}
-                type="button"
-                data-testid={item.testId}
-                onClick={() => handleProfileMenuNavigate(item.path)}
-                className={[
-                  "vyva-tap flex min-h-[60px] w-full items-center gap-2.5 rounded-[21px] border px-3 py-2 text-left transition-transform hover:-translate-y-0.5 focus-visible:-translate-y-0.5 md:min-h-[72px] md:px-4",
-                  isHomeMasterDark ? "border-white/[0.10] bg-white/[0.06]" : "border-[#F0E8F5] bg-white shadow-[0_8px_22px_rgba(67,36,95,0.05)]",
-                ].join(" ")}
-              >
-                <span className={`grid h-10 w-10 flex-shrink-0 place-items-center rounded-full ${isHomeMasterDark ? item.darkTone : item.tone}`}>
-                  <Icon size={19} strokeWidth={2.25} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-[19px] font-semibold leading-none">
-                    {item.label}
-                  </span>
-                  <span className="sr-only">
-                    {item.detail}
-                  </span>
-                </span>
-                <ChevronRight size={20} strokeWidth={2.55} className={isHomeMasterDark ? "text-[#DCCFEF]" : "text-[#B6AAB8]"} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className={["my-3 h-px", isHomeMasterDark ? "bg-white/[0.10]" : "bg-[#EFE4F6]"].join(" ")} />
-        <p className={["px-2 pb-2 font-body text-[11px] font-black uppercase tracking-[0.16em]", isHomeMasterDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"].join(" ")}>
-          {t("home.profileMenu.display", "Display preferences")}
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            data-testid="button-home-profile-text-size"
-            onClick={toggleReadableTextSize}
-            className={["vyva-tap flex min-h-[68px] flex-col items-center justify-center rounded-[19px] border px-2 text-center font-body text-[10.5px] font-black leading-tight", isHomeMasterDark ? "border-white/[0.10] bg-white/[0.07] text-[#F6F0FF]" : "border-[#EFE4F6] bg-[#FBF8FF] text-[#2D1748]"].join(" ")}
-          >
-            <ALargeSmall size={19} strokeWidth={2.35} aria-hidden="true" />
-            <span className="mt-1">{t("home.profileMenu.textSize", "Text size")}</span>
-            <span className={isHomeMasterDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"}>
-              {nextReadableTextSizeLabel}
-            </span>
-          </button>
-          <button
-            type="button"
-            data-testid="button-home-profile-theme"
-            onClick={toggleTheme}
-            className={["vyva-tap flex min-h-[68px] flex-col items-center justify-center rounded-[19px] border px-2 text-center font-body text-[10.5px] font-black leading-tight", isHomeMasterDark ? "border-white/[0.10] bg-white/[0.07] text-[#F6F0FF]" : "border-[#EFE4F6] bg-[#FBF8FF] text-[#2D1748]"].join(" ")}
-          >
-            {isHomeMasterDark ? <Sun size={18} strokeWidth={2.35} aria-hidden="true" /> : <Moon size={18} strokeWidth={2.35} aria-hidden="true" />}
-            <span className="mt-1">{t("home.profileMenu.theme", "Theme")}</span>
-            <span className={isHomeMasterDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"}>
-              {nextThemeLabel}
-            </span>
-          </button>
-          <button
-            type="button"
-            data-testid="button-home-profile-mode"
-            onClick={switchHomeModeFromProfileMenu}
-            className={["vyva-tap flex min-h-[68px] flex-col items-center justify-center rounded-[19px] border px-2 text-center font-body text-[10.5px] font-black leading-tight", isHomeMasterDark ? "border-white/[0.10] bg-white/[0.07] text-[#F6F0FF]" : "border-[#EFE4F6] bg-[#FBF8FF] text-[#2D1748]"].join(" ")}
-          >
-            <NextModeIcon size={18} strokeWidth={2.35} aria-hidden="true" />
-            <span className="mt-1">{t("home.profileMenu.mode", "Mode")}</span>
-            <span className={isHomeMasterDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"}>
-              {nextModeLabel}
-            </span>
-          </button>
-        </div>
-      </section>
-    </div>
+    <ProfileMenu
+      source="home"
+      isDark={isHomeMasterDark}
+      initial={firstName?.charAt(0).toLocaleUpperCase(language)}
+      voiceMode={homeInteractionMode === "voice"}
+      onClose={() => setHomeProfileMenuOpen(false)}
+      onNavigate={handleProfileMenuNavigate}
+      onMode={switchHomeModeFromProfileMenu}
+      onTheme={toggleTheme}
+    />
   ) : null;
   // Home master design: latest VYVA wordmark header, greeting, dormant voice orb, four app-mode
   // shortcuts, and no extra Fast Help/nudge blocks on the landing screen.

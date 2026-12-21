@@ -1192,18 +1192,6 @@ export function PrototypeProfileScreen({ returnPath = "/dev/home-master" }: { re
 
 type PrototypeProfileActionPreviewKind = "accessibility";
 
-const profileActionPreviewContent: Record<PrototypeProfileActionPreviewKind, {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-}> = {
-  accessibility: {
-    icon: SlidersHorizontal,
-    title: "Preferences",
-    subtitle: "Text size and theme",
-  },
-};
-
 function getProfileAccessibilityRows({
   isDark,
   isLarge,
@@ -1247,50 +1235,29 @@ export function PrototypeProfileActionPreviewScreen({
   const navigate = usePrototypeNavigate();
   const { isDark, toggleTheme } = useHomeMasterTheme();
   const { isLarge, toggleSize } = useReadableTextSize();
-  const content = profileActionPreviewContent[kind];
-  const Icon = content.icon;
   const rows = getProfileAccessibilityRows({ isDark, isLarge, toggleSize, toggleTheme });
 
   return (
     <PrototypeShell testId={`prototype-profile-action-preview-${kind}`} width="flow" dockPadding={false}>
-      <PrototypeTopbar kind="detail" backPath={backPath} />
-      <section
-        className={[
-          "mt-7 rounded-[30px] border px-5 py-5",
-          isDark
-            ? "border-white/[0.12] bg-white/[0.06] shadow-[0_18px_42px_rgba(0,0,0,0.12)]"
-            : "border-[#E9DEF2] bg-white/86 shadow-[0_18px_42px_rgba(80,52,109,0.08)]",
-        ].join(" ")}
-      >
-        <div className="flex items-center gap-4">
-          <span
-            className={[
-              "grid h-14 w-14 shrink-0 place-items-center rounded-[20px]",
-              isDark ? "bg-[#35284A]" : "bg-[#F1E8FF]",
-            ].join(" ")}
-            aria-hidden="true"
-          >
-            <VyvaIcon icon={Icon} size={27} strokeWidth={2.45} tone={isDark ? "inverse" : "brand"} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="font-display text-[27px] font-semibold leading-tight tracking-[-0.02em]">
-              {content.title}
-            </h1>
-            <p className="mt-1 font-body text-[15px] font-bold text-[#8A8095] dark:text-[#DCCFEF]">
-              {content.subtitle}
-            </p>
-          </div>
-        </div>
-      </section>
-      <HairlineRows items={rows} />
-      <button
-        type="button"
-        data-testid="button-profile-action-preview-back"
-        onClick={() => navigate(backPath)}
-        className="mt-6 w-full rounded-[22px] bg-vyva-purple px-5 py-4 font-body text-[17px] font-black text-white"
-      >
-        Back to Profile
-      </button>
+      <header className="grid grid-cols-[44px_1fr_44px] items-center gap-2">
+        <RoundControl icon={ArrowLeft} label="Back" testId="button-profile-action-preview-back" onClick={() => navigate(backPath)} />
+        <h1 className="text-center font-display text-[24px] font-semibold">Preferences</h1>
+      </header>
+      <div className={`mt-5 overflow-hidden rounded-[24px] border shadow-sm ${isDark ? "border-white/10 bg-[#211435]" : "border-[#EFE4F6] bg-white"}`}>
+        {rows.map(({ title, subtitle, icon, testId, onClick, meta }) => (
+          <button type="button" className={`flex min-h-[84px] w-full items-center gap-3 px-4 py-3 text-left [&+button]:border-t ${isDark ? "border-white/10" : "border-[#EFE4F6]"}`}
+            key={testId} data-testid={testId} onClick={onClick}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[15px] bg-[#F1E8FF]">
+              <VyvaIcon icon={icon} size={22} tone="brand" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <strong className="block text-[17px] font-bold">{title}</strong>
+              <span className="block text-[14px] opacity-80" aria-live="polite">{subtitle}</span>
+            </span>
+            <span className={`text-[15px] font-bold ${isDark ? "text-[#E3C9FF]" : "text-vyva-purple"}`}>{meta}</span>
+          </button>
+        ))}
+      </div>
     </PrototypeShell>
   );
 }

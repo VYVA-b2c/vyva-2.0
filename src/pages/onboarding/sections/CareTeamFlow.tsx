@@ -184,7 +184,7 @@ function deliveryLabel(member: TeamMember) {
 const StepDots = ({ current }: { current: number }) => {
   const { t } = useTranslation();
   return (
-    <div className="mb-5 flex items-center gap-2">
+    <div className="flex items-center gap-2">
       {[1, 2, 3, 4].map((n) => (
         <div
           key={n}
@@ -194,7 +194,7 @@ const StepDots = ({ current }: { current: number }) => {
           )}
         />
       ))}
-      <span className="ml-1 font-body text-[12px] font-bold text-vyva-text-3">
+      <span className="sr-only">
         {t("onboarding.careTeam.stepDots", { current })}
       </span>
     </div>
@@ -556,7 +556,7 @@ export default function CareTeamFlow() {
 
     return (
       <PhoneFrame subtitle={careTeamTitle} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
-        <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
           <ProfileSectionHero
             hideTitle
             icon={Users}
@@ -591,7 +591,7 @@ export default function CareTeamFlow() {
                   className="overflow-hidden rounded-[24px] border border-[#EFE4D5] bg-white shadow-[0_12px_30px_rgba(53,28,87,0.06)]"
                 >
                   <div className="flex items-center gap-4 p-4">
-                    <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white shadow-[0_12px_24px_rgba(107,33,168,0.2)]">
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white shadow-[0_12px_24px_rgba(107,33,168,0.2)]">
                       {initials(member.invitee_name)}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -674,7 +674,7 @@ export default function CareTeamFlow() {
             })}
           </div>
 
-          <div className="flex items-start gap-3 rounded-[22px] border border-purple-100 bg-purple-50 px-4 py-4 text-purple-800">
+          <div className="flex items-start gap-3 rounded-[22px] border border-[var(--hm-profile-control-border)] bg-[var(--hm-profile-surface-subtle)] px-3 py-3 text-vyva-purple">
             <ShieldCheck size={20} className="mt-0.5 flex-shrink-0" />
             <p className="font-body text-[14px] font-bold leading-relaxed">{t("onboarding.careTeam.rosterInfoBanner")}</p>
           </div>
@@ -708,7 +708,7 @@ export default function CareTeamFlow() {
         showAllSections
         onAllSections={() => navigate("/onboarding/profile")}
       >
-        <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
           <ProfileSectionHero
             hideTitle
             icon={UserRoundPlus}
@@ -734,11 +734,12 @@ export default function CareTeamFlow() {
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => selectRole(opt.id)}
                   data-testid={`button-careteam-role-${opt.id}`}
                   className={cn(
-                    "flex min-h-[118px] items-start gap-4 rounded-[24px] border-2 bg-white p-5 text-left shadow-[0_10px_28px_rgba(53,28,87,0.06)] transition-all",
-                    selected ? "border-[#6B21A8] bg-purple-50" : "border-[#EFE4D5] hover:border-purple-200",
+                    "flex min-h-[92px] items-start gap-3 rounded-[20px] border-2 p-3 text-left shadow-[0_10px_28px_rgba(53,28,87,0.06)] transition-all",
+                    selected ? "border-[#9046CD] bg-[var(--hm-profile-surface-subtle)]" : "bg-white border-vyva-border hover:border-purple-200",
                   )}
                 >
                   <div
@@ -749,7 +750,7 @@ export default function CareTeamFlow() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-body text-[18px] font-black leading-tight text-vyva-text-1">{t(opt.titleKey)}</p>
-                    <p className="mt-2 font-body text-[15px] leading-relaxed text-vyva-text-2">{t(opt.subKey)}</p>
+                    <p className="mt-1 font-body text-[15px] leading-snug text-vyva-text-2">{t(opt.subKey)}</p>
                   </div>
                   {selected ? <CheckCircle2 size={22} className="flex-shrink-0 text-vyva-green" /> : null}
                 </button>
@@ -772,11 +773,10 @@ export default function CareTeamFlow() {
   if (step === 2) {
     return (
       <PhoneFrame subtitle={careTeamStepLabel(2)} showBack onBack={() => setStep(1)}>
-        <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
           <StepDots current={2} />
           <div>
-            <h2 className="font-display text-[34px] leading-tight text-vyva-text-1">{t("onboarding.careTeam.step2.heading")}</h2>
-            <p className="mt-2 font-body text-[16px] leading-relaxed text-vyva-text-2">{t("onboarding.careTeam.step2.subtitle")}</p>
+            <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">{t("onboarding.careTeam.step2.heading")}</h2>
           </div>
 
           {companionMode !== "voice" ? (
@@ -905,16 +905,16 @@ export default function CareTeamFlow() {
 
     return (
       <PhoneFrame subtitle={careTeamStepLabel(3)} showBack onBack={() => setStep(2)}>
-        <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
           <StepDots current={3} />
           <div>
-            <h2 className="font-display text-[34px] leading-tight text-vyva-text-1">
+            <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
               {t("onboarding.careTeam.step3.heading", { name: person.name || t("onboarding.careTeam.nameFallbackSubject") })}
             </h2>
             <p className="mt-2 font-body text-[16px] leading-relaxed text-vyva-text-2">{t("onboarding.careTeam.step3.subtitle")}</p>
           </div>
 
-          <div className="flex items-center gap-4 rounded-[24px] border-2 border-[#6B21A8] bg-purple-50 p-4">
+          <div className="flex items-center gap-4 rounded-[24px] border-2 border-[#9046CD] bg-[var(--hm-profile-surface-subtle)] p-4">
             <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white shadow-[0_12px_24px_rgba(107,33,168,0.2)]">
               {initials(person.name)}
             </div>
@@ -998,10 +998,10 @@ export default function CareTeamFlow() {
 
     return (
       <PhoneFrame subtitle={careTeamStepLabel(4)} showBack onBack={() => setStep(3)}>
-        <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
           <StepDots current={4} />
           <div>
-            <h2 className="font-display text-[34px] leading-tight text-vyva-text-1">
+            <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
               {t("onboarding.careTeam.step4.heading", { name: person.name || t("onboarding.careTeam.nameFallbackObject") })}
             </h2>
             <p className="mt-2 font-body text-[16px] leading-relaxed text-vyva-text-2">
@@ -1019,8 +1019,8 @@ export default function CareTeamFlow() {
                   type="button"
                   onClick={() => setInviteChannel(opt.id)}
                   className={cn(
-                    "flex min-h-[96px] items-center gap-4 rounded-[24px] border-2 bg-white p-5 text-left shadow-[0_10px_28px_rgba(53,28,87,0.06)] transition-all",
-                    selected ? "border-[#6B21A8] bg-purple-50" : "border-[#EFE4D5] hover:border-purple-200",
+                    "flex min-h-[80px] items-center gap-3 rounded-[20px] border-2 p-3 text-left shadow-[0_10px_28px_rgba(53,28,87,0.06)] transition-all",
+                    selected ? "border-[#9046CD] bg-[var(--hm-profile-surface-subtle)]" : "bg-white border-vyva-border hover:border-purple-200",
                   )}
                 >
                   <div
@@ -1072,7 +1072,7 @@ export default function CareTeamFlow() {
           <CheckCircle2 size={38} />
         </div>
         <div>
-          <h2 className="font-display text-[34px] leading-tight text-vyva-text-1">
+          <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
             {t("onboarding.careTeam.step5.heading", { name: person.name })}
           </h2>
           <p className="mt-3 font-body text-[16px] leading-relaxed text-vyva-text-2">
@@ -1080,7 +1080,7 @@ export default function CareTeamFlow() {
           </p>
         </div>
 
-        <div className="flex w-full items-center gap-4 rounded-[24px] border-2 border-[#6B21A8] bg-purple-50 p-4 text-left">
+        <div className="flex w-full items-center gap-4 rounded-[24px] border-2 border-[#9046CD] bg-[var(--hm-profile-surface-subtle)] p-4 text-left">
           <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white">
             {initials(person.name)}
           </div>

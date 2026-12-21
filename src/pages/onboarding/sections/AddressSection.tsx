@@ -402,13 +402,13 @@ export default function AddressSection() {
 
   return (
     <PhoneFrame subtitle={copy("Home address")} showBack onBack={() => navigate("/onboarding/profile/group/account")}>
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           icon={MapPin}
           title={copy("Home address")}
           kicker={copy("Local help")}
-          description={copy("VYVA uses your address for safety features, local services, and emergency support only when needed.")}
+          description={copy("VYVA uses this address for local services and safety or emergency support when needed.")}
           badges={[
             { label: copy("Safety"), color: "red" },
             { label: copy("Local services"), color: "green" },
@@ -425,14 +425,14 @@ export default function AddressSection() {
             data-testid="button-address-detect-location"
             onClick={handleDetectLocation}
             disabled={detecting || isLoading}
-            className="home-master-profile-location-action flex min-h-[86px] items-center gap-4 rounded-[24px] px-4 py-4 text-left shadow-[0_12px_28px_rgba(34,197,94,0.12)] transition-all disabled:opacity-60"
+            className="home-master-profile-location-action flex min-h-[60px] items-center gap-3 rounded-[20px] px-4 py-2 text-left shadow-[0_12px_28px_rgba(34,197,94,0.12)] transition-all disabled:opacity-60"
             style={{
               background: detected ? "#ECFDF5" : "#F0FDF4",
               border: detected ? "1px solid #A7F3D0" : "1px solid #BBF7D0",
             }}
           >
             <div
-              className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl"
+              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl"
               style={{ background: detected ? "#10B981" : "#22C55E" }}
             >
               {detecting
@@ -446,14 +446,11 @@ export default function AddressSection() {
               <p className="home-master-profile-location-title font-body text-[18px] font-black leading-tight" style={{ color: "#15803D" }}>
                 {detecting ? copy("Detecting...") : detected ? copy("Location used!") : copy("Detect my location")}
               </p>
-              <p className="home-master-profile-location-copy mt-1 font-body text-[14px] font-semibold" style={{ color: "#16A34A" }}>
-                {detecting
-                  ? copy("High-accuracy GPS")
-                  : locationAccuracy
-                    ? copy("Approx. +/-{meters}m", { meters: locationAccuracy })
-                    : copy("Auto-fill from GPS")
-                }
-              </p>
+              {detecting || locationAccuracy != null ? (
+                <p className="home-master-profile-location-copy mt-1 text-[14px] font-semibold text-[#16A34A]">
+                  {detecting ? copy("High-accuracy GPS") : copy("Approx. +/-{meters}m", { meters: locationAccuracy })}
+                </p>
+              ) : null}
             </div>
           </button>
 

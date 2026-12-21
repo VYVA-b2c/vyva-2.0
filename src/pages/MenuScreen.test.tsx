@@ -98,6 +98,13 @@ describe("MenuScreen", () => {
     expect(screen.getByTestId("location-probe")).toHaveTextContent("/");
   });
 
+  it("opens the full profile from the quick menu heading", () => {
+    renderMenu();
+    fireEvent.click(screen.getByTestId("button-menu-profile"));
+    fireEvent.click(screen.getByTestId("button-menu-profile-overview"));
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/onboarding/profile");
+  });
+
   it("opens My profile in-place from manual mode before protected routes", () => {
     renderMenu();
 

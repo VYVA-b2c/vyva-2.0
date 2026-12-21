@@ -1,3 +1,4 @@
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -36,6 +37,7 @@ const GP_COMPANION_TARGETS = {
 
 const GPSection = () => {
   const navigate = useNavigate();
+  const { isDark } = useHomeMasterTheme();
   const { toast } = useToast();
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [manualName, setManualName] = useState("");
@@ -345,10 +347,10 @@ const GPSection = () => {
   const showSavedCard = !!initialGp && !isChangingGP;
 
   return (
-    <div className="min-h-screen bg-vyva-cream flex flex-col">
+    <div data-home-master-theme={isDark ? "dark" : "light"} className="home-master-profile-frame min-h-screen flex flex-col">
       <ProfileStandaloneHeader title="GP details" backTestId="button-gp-back" onBack={() => navigate(window.location.pathname.startsWith("/dev/profile-overview/") ? "/dev/profile-overview/group/providers" : "/onboarding/profile/group/providers")} />
 
-      <div className="flex-1 px-5 space-y-7">
+      <div className="mx-auto w-full max-w-[760px] flex-1 px-4 space-y-4">
         <OnboardingCompanionModeChip
           compactLabel="VYVA mode"
           voiceLabel="Voice"
@@ -370,7 +372,7 @@ const GPSection = () => {
           icon={Stethoscope}
           title="Doctor details"
           kicker="One click away"
-          description="Add the GP or practice VYVA should keep handy for appointments, reports, and care conversations."
+          description="Find your doctor or enter the practice details."
           badges={[
             { label: "Doctor access", color: "blue" },
             { label: "Reports ready", color: "purple" },

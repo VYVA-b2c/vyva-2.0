@@ -1122,6 +1122,15 @@ async function expectResponsiveRoute(
     )
     .catch(() => undefined);
 
+  if (route.path === "/dev/home-master/profile/accessibility" || route.path === "/dev/home-master/profile/preferences") {
+    const textSize = page.getByTestId("profile-accessibility-text-size");
+    const theme = page.getByTestId("profile-accessibility-theme");
+    await expect(textSize).toBeVisible();
+    await expect(textSize).toHaveAccessibleName(/Text size.*Currently (Large|Normal).*Change/i);
+    await expect(theme).toBeVisible();
+    await expect(theme).toHaveAccessibleName(/Theme.*Currently (Light|Dark).*Change/i);
+  }
+
   if (route.path === "/dev/curious-minds") {
     for (const cue of ["Guess first", "Share ideas", "Remember later"]) {
       await expect(page.getByText(cue, { exact: true })).toBeVisible();
@@ -1457,13 +1466,13 @@ const remainingStaticRoutes: ResponsiveRoute[] = [
   { name: "home master medicines", path: "/dev/home-master/medicines", minTextLength: 50 },
   { name: "home master menu", path: "/dev/home-master/menu" },
   { name: "home master profile", path: "/dev/home-master/profile" },
-  { name: "home master accessibility", path: "/dev/home-master/profile/accessibility" },
+  { name: "home master accessibility", path: "/dev/home-master/profile/accessibility", minTextLength: 60 },
   { name: "home master account", path: "/dev/home-master/profile/account" },
   { name: "home master care team", path: "/dev/home-master/profile/care-team" },
   { name: "home master emergency", path: "/dev/home-master/profile/emergency" },
   { name: "home master profile health", path: "/dev/home-master/profile/health" },
   { name: "home master profile medicines", path: "/dev/home-master/profile/medicines" },
-  { name: "home master preferences", path: "/dev/home-master/profile/preferences" },
+  { name: "home master preferences", path: "/dev/home-master/profile/preferences", minTextLength: 60 },
   { name: "home master providers", path: "/dev/home-master/profile/providers" },
   { name: "home master reports", path: "/dev/home-master/reports" },
   { name: "home master symptom report", path: "/dev/home-master/symptom-report" },

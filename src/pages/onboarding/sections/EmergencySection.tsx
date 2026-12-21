@@ -313,15 +313,15 @@ export default function EmergencySection() {
 
   return (
     <PhoneFrame subtitle="Emergency contact" showBack onBack={() => navigate("/onboarding/profile/group/emergency")} homeMasterBackPath="/dev/home-master/profile">
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           icon={ShieldAlert}
           title="Emergency contact"
           kicker="Safety net"
-          description="Choose one person VYVA should contact in an emergency. This can be your caregiver; their number is shared only when needed."
+          description="Who should VYVA contact in an emergency? We share their number only when needed."
           iconBgClassName="bg-[#B91C1C]"
-          className="home-master-profile-emergency-summary rounded-[24px] border border-red-100 bg-red-50 px-5 py-4"
+          className="home-master-profile-emergency-summary rounded-[24px] border border-red-100 bg-red-50 px-4 py-3"
           autoSave={{ autoSaveStatus, savedFading, retryCountdown, onRetryNow: retryNow, testId: "status-emergency-autosave" }}
         />
 

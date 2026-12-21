@@ -594,13 +594,13 @@ export default function HobbiesSection() {
       showAllSections
       onAllSections={() => navigate("/onboarding/profile")}
     >
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           icon={Sparkles}
           title="Companionship"
           kicker="Real conversation"
-          description="Tell VYVA what you love so chats feel personal, curious, and worth coming back to."
+          description="Help VYVA get to know you."
           badges={[
             { label: "Engaging chats", color: "purple" },
             { label: "Activities", color: "amber" },
@@ -672,17 +672,15 @@ export default function HobbiesSection() {
             />
 
             {/*  Custom hobby input  */}
-            <div className="bg-vyva-purple-pale border border-vyva-border rounded-2xl p-4">
+            <div className="bg-[var(--hm-profile-surface-subtle)] border border-vyva-border rounded-2xl p-4">
               <p className="text-[13px] font-bold text-vyva-text-2 uppercase tracking-wider mb-1">
                 Add your own hobby
               </p>
-              <p className="text-[14px] text-vyva-text-2 mb-3">
-                Can't find something you love? Type it here.
-              </p>
-              <div className="flex flex-col gap-2 min-[520px]:flex-row">
+              <div className="mt-2 flex gap-2">
                 <Input
                   data-testid="input-hobbies-custom"
-                  placeholder="Type a hobby and press Enter or Add"
+                  aria-label="Add your own hobby"
+                  placeholder="Enter a hobby"
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
                   onKeyDown={handleKeyDown}
@@ -822,18 +820,8 @@ function PersonalityQuiz({
   return (
     <div
       data-testid="card-personality-quiz"
-      className="bg-gradient-to-br from-vyva-purple-pale to-white border border-vyva-purple/20 rounded-2xl p-4 shadow-sm"
+      className="bg-[var(--hm-profile-surface-subtle)] border border-[var(--hm-profile-control-border)] rounded-2xl p-4 shadow-sm"
     >
-      {/* Header */}
-      <div className="mb-3">
-        <p className="text-[13px] font-bold text-vyva-purple uppercase tracking-wider mb-0.5">
-          A little about you
-        </p>
-        <p className="text-[13px] text-vyva-text-2">
-          5 quick questions to help VYVA feel like it truly knows you.
-        </p>
-      </div>
-
       {/* Progress dots */}
       <div className="flex gap-1.5 mb-4" aria-label="Quiz progress">
         {questions.map((q, idx) => (
@@ -855,8 +843,10 @@ function PersonalityQuiz({
       <p className="text-[17px] font-bold text-vyva-text-1 mb-1.5 leading-snug">
         {currentQuestion.question}
       </p>
-      <p className="text-[13px] text-vyva-text-2 mb-4 italic leading-relaxed">Why: {currentQuestion.why}
-      </p>
+      <details className="mb-3 text-[14px] text-vyva-text-2">
+        <summary className="cursor-pointer py-2 font-bold">Why we ask</summary>
+        <p>{currentQuestion.why}</p>
+      </details>
 
       {/* Answer options */}
       <div className="flex flex-col gap-2" role="group" aria-label="Answer options">
@@ -946,7 +936,7 @@ function HobbyGroupSection({
       className="rounded-[14px] overflow-hidden"
       style={{
         border: hasSelections ? "1px solid #A78BFA" : "1px solid #EDE5DB",
-        background: hasSelections ? "#FAF8FF" : "#FFFFFF",
+        background: hasSelections ? "var(--hm-profile-surface-subtle)" : "var(--hm-profile-surface)",
       }}
     >
       {/* Accordion header */}
@@ -1087,7 +1077,7 @@ function FollowUpCard({
   return (
     <div
       data-testid={`card-followup-${hobbySlug}`}
-      className="mt-3 bg-vyva-purple-pale border border-vyva-purple/20 rounded-xl p-3.5 animate-in fade-in slide-in-from-top-1 duration-200"
+      className="mt-3 bg-[var(--hm-profile-surface-subtle)] border border-vyva-purple/20 rounded-xl p-3.5 animate-in fade-in slide-in-from-top-1 duration-200"
     >
       <p className="text-[13px] font-bold text-vyva-purple mb-0.5">
         Follow-up{isMulti && <span className="font-normal normal-case ml-1 opacity-70">(pick all that apply)</span>}

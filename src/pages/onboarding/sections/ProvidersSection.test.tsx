@@ -175,14 +175,15 @@ describe("ProvidersSection trusted provider setup", () => {
 
     const summary = await screen.findByTestId("provider-concierge-default-summary");
     await waitFor(() => expect(summary).toHaveTextContent("Add a phone, email, WhatsApp, website, or booking link"));
-    expect(summary).toHaveTextContent("No ready default doctor / clinic yet");
+    expect(summary).toHaveTextContent("Contact details needed");
+    expect(summary).not.toHaveTextContent("No default doctor / clinic selected");
   });
 
   it("explains the missing-provider setup path before any provider is saved", async () => {
     renderProvidersSection({ setupFocus: "home_service" });
 
     const summary = await screen.findByTestId("provider-concierge-default-summary");
-    expect(summary).toHaveTextContent("No ready default home service yet");
+    expect(summary).toHaveTextContent("No default home service selected");
     expect(summary).toHaveTextContent("Choose a saved home service as default, or add one below.");
   });
 

@@ -49,7 +49,7 @@ export function SeniorChoiceChips({
               <span
                 className={cn(
                   "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                  active ? "bg-white/18 text-white" : "bg-[#F3E8FF] text-vyva-purple",
+                  active ? "bg-white/18 text-white" : "bg-[#F3E8FF] text-[#6B21A8]",
                 )}
               >
                 {option.icon}

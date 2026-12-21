@@ -880,14 +880,15 @@ const ProvidersSection = () => {
   return (
     <div
       data-home-master-profile-page={isHomeMasterProfilePreview ? "true" : undefined}
-      data-home-master-theme={isHomeMasterProfilePreview ? (isDark ? "dark" : "light") : undefined}
-      className={`home-master-profile-page min-h-screen flex flex-col ${isHomeMasterProfilePreview ? "" : "bg-vyva-cream"}`}
+      data-home-master-theme={isDark ? "dark" : "light"}
+      className="home-master-profile-frame min-h-screen flex flex-col"
     >
-      <div className="flex items-center gap-3 px-5 pt-12 pb-4">
+      <div className="mx-auto w-full max-w-[760px] flex items-center gap-3 px-4 pt-4 pb-4">
         <button
+          aria-label={t("common.back", "Back")}
           data-testid="button-providers-back"
           onClick={() => navigate(isHomeMasterProfilePreview ? "/dev/home-master/profile" : isProfileOverviewPreview ? "/dev/profile-overview/group/providers" : "/onboarding/profile/group/providers")}
-          className="home-master-profile-control w-10 h-10 rounded-full border flex items-center justify-center"
+          className="home-master-profile-control w-11 h-11 rounded-full border flex items-center justify-center"
         >
           <ChevronLeft size={20} />
         </button>
@@ -915,7 +916,7 @@ const ProvidersSection = () => {
         ) : null}
       </div>
 
-      <div className="flex-1 px-5 space-y-7 pb-4">
+      <div className="mx-auto w-full max-w-[760px] flex-1 px-4 space-y-4 pb-4">
         {!isHomeMasterProfilePreview ? (
           <OnboardingCompanionModeChip
             compactLabel="VYVA mode"
@@ -939,7 +940,7 @@ const ProvidersSection = () => {
           title={t("onboarding.providers.title", "Trusted providers")}
           description={t(
             "onboarding.providers.description",
-            "Save the people and places VYVA can help contact after you confirm.",
+            "VYVA asks before contacting a provider.",
           )}
           compact
           badges={[
@@ -984,6 +985,7 @@ const ProvidersSection = () => {
         ) : null}
 
         <CategoryFilterBar
+          className="flex-wrap !gap-2 !px-0 [&>button]:px-3 [&>button]:font-bold"
           categories={PROVIDER_CATEGORIES}
           active={activeCategory}
           onChange={(id) => {
@@ -1011,12 +1013,12 @@ const ProvidersSection = () => {
               />
             </div>
             <div className="min-w-0">
-              <p className="font-body text-[13px] font-black text-vyva-text-1">
+              <p className="font-body text-[16px] font-bold text-vyva-text-1">
                 {defaultProviderReadiness?.conciergeUsable && defaultProvider
                   ? `Concierge will use ${defaultProvider.name}`
-                  : `No ready default ${categoryLabel.toLowerCase()} yet`}
+                  : defaultProvider ? "Contact details needed" : `No default ${categoryLabel.toLowerCase()} selected`}
               </p>
-              <p className="mt-1 font-body text-[12px] font-semibold leading-relaxed text-vyva-text-2">
+              <p className="mt-1 font-body text-[14px] font-semibold leading-snug text-vyva-text-2">
                 {defaultProviderReadiness?.conciergeUsable
                   ? `${defaultProviderReadiness.label}. VYVA still asks before calling, sending, or booking.`
                   : defaultProvider
@@ -1038,7 +1040,7 @@ const ProvidersSection = () => {
 
         <div data-testid="search-providers-places">
           <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-            Search for a {categoryLabel}
+            Find a provider
           </label>
           <PlacesSearch
             key={searchKey}
@@ -1148,7 +1150,7 @@ const ProvidersSection = () => {
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E7DCF8] bg-white px-4 font-body text-[15px] font-black text-vyva-purple shadow-sm"
           >
             <PenLine size={14} />
-            {showManualForm ? "Hide manual entry" : "Can't find it? Add manually"}
+            {showManualForm ? "Hide manual entry" : "Add manually"}
           </button>
         )}
 
@@ -1467,7 +1469,6 @@ const ProvidersSection = () => {
             className="rounded-[18px] border border-dashed border-vyva-border bg-white px-4 py-5 text-center"
           >
             <p className="font-body text-[14px] font-black text-vyva-text-1">No {categoryLabel.toLowerCase()} saved</p>
-            <p className="mt-1 font-body text-[12px] text-vyva-text-3">Search above or add one manually.</p>
           </div>
         )}
       </div>

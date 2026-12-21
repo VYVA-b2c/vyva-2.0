@@ -1,20 +1,12 @@
 import { MENU_GRID_CLASS, MENU_TILE_CLASS, MENU_ICON_CLASS, menuTileTheme, menuIconTheme } from "@/design/canonicalMenuLayout";
 import {
-  ALargeSmall,
   ArrowUpRight,
   BellRing,
   Brain,
   ChevronRight,
   Heart,
   Mic,
-  Moon,
-  Pill,
-  ShieldCheck,
-  Stethoscope,
-  Sun,
-  UserRound,
   Users,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -23,7 +15,7 @@ import { useLanguage } from "@/i18n";
 import { HomeMasterActionControl, HomeMasterProfileControl, HomeMasterTopbar } from "@/components/HomeMasterTopControls";
 import { VyvaIcon, type VyvaIconAccent } from "@/components/brand/VyvaIcon";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
-import { useReadableTextSize } from "@/hooks/useReadableTextSize";
+import { ProfileMenu } from "@/components/ProfileMenu";
 import {
   CANONICAL_MENU_HEADER_CLASS,
   CANONICAL_MENU_ITEM_TITLE_CLASS,
@@ -99,69 +91,7 @@ export default function MenuScreen({
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { isDark, toggleTheme } = useHomeMasterTheme();
-  const { isLarge: isReadableTextLarge, toggleSize: toggleReadableTextSize } = useReadableTextSize();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-
-  const nextReadableTextSizeLabel = isReadableTextLarge ? "Normal" : "Large";
-  const nextThemeLabel = isDark ? "Light" : "Dark";
-
-  const profileLinks: Array<{
-    label: string;
-    detail: string;
-    path: string;
-    icon: LucideIcon;
-    iconAccent: VyvaIconAccent;
-    testId: string;
-  }> = [
-    {
-      label: "Account details",
-      detail: "Name, phone, language",
-      path: profilePath,
-      icon: UserRound,
-      iconAccent: "id",
-      testId: "button-menu-profile-account",
-    },
-    {
-      label: "Health profile",
-      detail: "Conditions and basics",
-      path: "/onboarding/profile/health",
-      icon: Heart,
-      iconAccent: "pulse",
-      testId: "button-menu-profile-health",
-    },
-    {
-      label: "My Medication",
-      detail: "Current medications",
-      path: "/onboarding/profile/medications",
-      icon: Pill,
-      iconAccent: "divider",
-      testId: "button-menu-profile-medications",
-    },
-    {
-      label: "Emergency contact",
-      detail: "Who to call if needed",
-      path: "/onboarding/profile/emergency",
-      icon: ShieldCheck,
-      iconAccent: "check",
-      testId: "button-menu-profile-emergency",
-    },
-    {
-      label: "Care team",
-      detail: "Family and contacts",
-      path: "/onboarding/profile/care-team",
-      icon: Users,
-      iconAccent: "link",
-      testId: "button-menu-profile-care-team",
-    },
-    {
-      label: "Doctors & providers",
-      detail: "Clinics and trusted help",
-      path: "/onboarding/profile/providers",
-      icon: Stethoscope,
-      iconAccent: "scope",
-      testId: "button-menu-profile-providers",
-    },
-  ];
 
   const navigateFromProfileMenu = (path: string) => {
     setProfileMenuOpen(false);
@@ -212,142 +142,15 @@ export default function MenuScreen({
           />
         </HomeMasterTopbar>
         {profileMenuOpen ? (
-          <div className="fixed inset-0 z-[80]" data-testid="menu-profile-menu-layer">
-            <button
-              type="button"
-              data-testid="button-menu-profile-menu-backdrop"
-              className={[
-                "absolute inset-0 cursor-default bg-transparent md:backdrop-blur-[3px]",
-                isDark ? "md:bg-black/35" : "md:bg-[#2D1748]/15",
-              ].join(" ")}
-              aria-label="Close profile menu"
-              onClick={() => setProfileMenuOpen(false)}
-            />
-            <section
-              id="menu-profile-menu"
-              role="dialog"
-              aria-modal="true"
-              aria-label="My profile"
-              data-testid="menu-profile-menu"
-              className={[
-                "absolute left-1/2 top-[88px] max-h-[calc(100svh-110px)] w-[calc(100vw-44px)] max-w-[348px] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-[30px] border p-3 text-left backdrop-blur-2xl sm:top-[92px] sm:max-w-[366px] md:top-1/2 md:max-h-[calc(100svh-96px)] md:max-w-[720px] md:-translate-y-1/2 md:rounded-[32px] md:p-5",
-                isDark
-                  ? "border-white/[0.12] bg-[#170C2A] text-[#FFF8FF] shadow-[0_28px_80px_rgba(0,0,0,0.28)]"
-                  : "border-[#EFE4F6] bg-white/[0.96] text-[var(--vyva-ink)] shadow-[0_24px_70px_rgba(67,36,95,0.16)]",
-              ].join(" ")}
-            >
-              <div className="flex items-start justify-between gap-3 px-2 pb-2 pt-1">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={[
-                      "grid h-9 w-9 flex-shrink-0 place-items-center rounded-full shadow-none ring-1",
-                      isDark
-                        ? "bg-white/[0.08] text-[#DDD5E6] ring-white/[0.10]"
-                        : "bg-[#F4F1F5] text-[#746A78] ring-[#E8E1EA]",
-                    ].join(" ")}
-                  >
-                    <span className="font-display text-[19px] font-semibold leading-none" aria-hidden="true">
-                      K
-                    </span>
-                  </span>
-                  <span className="min-w-0 pt-0.5">
-                    <span className={["block font-body text-[17px] font-extrabold leading-tight tracking-[-0.01em]", isDark ? "text-[#E8DFEF]" : "text-[#5F5663]"].join(" ")}>
-                      My profile
-                    </span>
-                    <span className={["mt-0.5 block font-body text-[11px] font-semibold leading-snug", isDark ? "text-[#BEB1CD]" : "text-[#8E8592]"].join(" ")}>
-                      Personal, health, and care information.
-                    </span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  data-testid="button-menu-profile-menu-close"
-                  aria-label="Close profile menu"
-                  onClick={() => setProfileMenuOpen(false)}
-                  className={["vyva-tap grid h-10 !min-h-10 w-10 flex-shrink-0 place-items-center rounded-full", isDark ? "bg-white/10 text-[#F6F0FF]" : "bg-[#F8F5FF] text-[#6B5173]"].join(" ")}
-                >
-                  <X size={18} strokeWidth={2.4} aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="mt-2 grid gap-1.5 md:grid-cols-2 md:gap-3" data-testid="menu-profile-menu-links">
-                {profileLinks.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.path}
-                      type="button"
-                      data-testid={item.testId}
-                      onClick={() => navigateFromProfileMenu(item.path)}
-                      className={[
-                        "vyva-tap flex min-h-[60px] w-full items-center gap-2.5 rounded-[21px] border px-3 py-2 text-left transition-transform hover:-translate-y-0.5 focus-visible:-translate-y-0.5 md:min-h-[72px] md:px-4",
-                        isDark ? "border-white/[0.10] bg-white/[0.06]" : "border-[#F0E8F5] bg-white shadow-[0_8px_22px_rgba(67,36,95,0.05)]",
-                      ].join(" ")}
-                    >
-                      <span className={`grid h-10 w-10 flex-shrink-0 place-items-center rounded-full ${isDark ? "bg-[#3C2956] ring-1 ring-inset ring-white/10" : "bg-[#F1E8FF]"}`}>
-                        <VyvaIcon icon={Icon} accent={item.iconAccent} size={21} strokeWidth={2.35} tone="brand" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-display text-[19px] font-semibold leading-none">
-                          {item.label}
-                        </span>
-                        <span className="sr-only">
-                          {item.detail}
-                        </span>
-                      </span>
-                      <ChevronRight size={20} strokeWidth={2.55} className={isDark ? "text-[#DCCFEF]" : "text-[#B6AAB8]"} aria-hidden="true" />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className={["my-3 h-px", isDark ? "bg-white/[0.10]" : "bg-[#EFE4F6]"].join(" ")} />
-              <p className={["px-2 pb-2 font-body text-[11px] font-black uppercase tracking-[0.16em]", isDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"].join(" ")}>
-                Display preferences
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  data-testid="button-menu-profile-text-size"
-                  onClick={toggleReadableTextSize}
-                  className={["vyva-tap flex min-h-[68px] flex-col items-center justify-center rounded-[19px] border px-2 text-center font-body text-[10.5px] font-black leading-tight", isDark ? "border-white/[0.10] bg-white/[0.07] text-[#F6F0FF]" : "border-[#EFE4F6] bg-[#FBF8FF] text-[#2D1748]"].join(" ")}
-                >
-                  <ALargeSmall size={19} strokeWidth={2.35} aria-hidden="true" />
-                  <span className="mt-1">Text size</span>
-                  <span className={isDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"}>
-                    {nextReadableTextSizeLabel}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="button-menu-profile-theme"
-                  onClick={toggleTheme}
-                  className={["vyva-tap flex min-h-[68px] flex-col items-center justify-center rounded-[19px] border px-2 text-center font-body text-[10.5px] font-black leading-tight", isDark ? "border-white/[0.10] bg-white/[0.07] text-[#F6F0FF]" : "border-[#EFE4F6] bg-[#FBF8FF] text-[#2D1748]"].join(" ")}
-                >
-                  {isDark ? <Sun size={18} strokeWidth={2.35} aria-hidden="true" /> : <Moon size={18} strokeWidth={2.35} aria-hidden="true" />}
-                  <span className="mt-1">Theme</span>
-                  <span className={isDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"}>
-                    {nextThemeLabel}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="button-menu-profile-mode"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    navigate(backPath);
-                  }}
-                  className={["vyva-tap flex min-h-[68px] flex-col items-center justify-center rounded-[19px] border px-2 text-center font-body text-[10.5px] font-black leading-tight", isDark ? "border-white/[0.10] bg-white/[0.07] text-[#F6F0FF]" : "border-[#EFE4F6] bg-[#FBF8FF] text-[#2D1748]"].join(" ")}
-                >
-                  <Mic size={18} strokeWidth={2.35} aria-hidden="true" />
-                  <span className="mt-1">Mode</span>
-                  <span className={isDark ? "text-[#DCCFEF]" : "text-[#9A8A9E]"}>
-                    Voice
-                  </span>
-                </button>
-              </div>
-            </section>
-          </div>
+          <ProfileMenu
+            source="menu"
+            accountPath={profilePath}
+            isDark={isDark}
+            onClose={() => setProfileMenuOpen(false)}
+            onNavigate={navigateFromProfileMenu}
+            onMode={() => navigateFromProfileMenu(backPath)}
+            onTheme={toggleTheme}
+          />
         ) : null}
 
         <div className="mt-7" data-testid="menu-grid-stage">
