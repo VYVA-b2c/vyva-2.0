@@ -1122,6 +1122,13 @@ async function expectResponsiveRoute(
     )
     .catch(() => undefined);
 
+  if (route.path === "/onboarding/profile/emergency" || route.path === "/dev/home-master/profile/emergency") {
+    const contact = page.getByTestId("card-emergency-saved");
+    await expect(contact.getByRole("heading", { name: "Ana" })).toBeVisible();
+    await expect(contact.getByText("+34 600 300 400", { exact: true })).toBeVisible();
+    await expect(contact.getByRole("button", { name: "Edit contact" })).toBeEnabled();
+  }
+
   if (route.path === "/dev/home-master/profile/accessibility" || route.path === "/dev/home-master/profile/preferences") {
     const textSize = page.getByTestId("profile-accessibility-text-size");
     const theme = page.getByTestId("profile-accessibility-theme");
@@ -1295,7 +1302,7 @@ const onboardingRoutes: ResponsiveRoute[] = [
   { name: "profile diet", path: "/onboarding/profile/diet" },
   { name: "profile hobbies", path: "/onboarding/profile/hobbies" },
   { name: "profile cognitive", path: "/onboarding/profile/cognitive" },
-  { name: "profile emergency", path: "/onboarding/profile/emergency" },
+  { name: "profile emergency", path: "/onboarding/profile/emergency", minTextLength: 60 },
   { name: "profile section complete", path: "/onboarding/complete/basics", minTextLength: 70 },
   { name: "care team flow", path: "/onboarding/careteam" },
 ];
@@ -1469,7 +1476,7 @@ const remainingStaticRoutes: ResponsiveRoute[] = [
   { name: "home master accessibility", path: "/dev/home-master/profile/accessibility", minTextLength: 60 },
   { name: "home master account", path: "/dev/home-master/profile/account" },
   { name: "home master care team", path: "/dev/home-master/profile/care-team" },
-  { name: "home master emergency", path: "/dev/home-master/profile/emergency" },
+  { name: "home master emergency", path: "/dev/home-master/profile/emergency", minTextLength: 60 },
   { name: "home master profile health", path: "/dev/home-master/profile/health" },
   { name: "home master profile medicines", path: "/dev/home-master/profile/medicines" },
   { name: "home master preferences", path: "/dev/home-master/profile/preferences", minTextLength: 60 },

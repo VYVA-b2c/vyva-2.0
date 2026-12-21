@@ -23,6 +23,11 @@ export default function ProfileGroupPage({ preview = false }: { preview?: boolea
 
   if (!group) return <Navigate to={preview ? "/dev/profile-overview" : "/onboarding/profile"} replace />;
 
+  // Emergency contact has a single destination with its own summary and edit form.
+  if (!preview && group.id === "emergency") {
+    return <Navigate to={{ pathname: "/onboarding/profile/emergency", search: location.search }} replace />;
+  }
+
   const practice = data?.profile?.gp_name;
   const count = data?.profile?.data_sharing_consent?.providers?.providers?.length;
   const providerHints: Record<string, string> | undefined = group.id === "providers" ? {

@@ -1,8 +1,9 @@
 // src/pages/onboarding/sections/EmergencySection.tsx
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
-import { ProfileSectionHero, seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
+import "./emergencyContact.css";
 import { ProfileVoiceAction } from "@/components/onboarding/ProfileSectionControls";
 import { OnboardingCompanionTarget } from "@/components/onboarding/OnboardingCompanionTarget";
 import { ProfileVoiceDraftReview } from "@/components/onboarding/ProfileVoiceDraftReview";
@@ -10,17 +11,14 @@ import { useOnboardingAgent } from "@/components/onboarding/useOnboardingAgent";
 import { useOnboardingElevenLabsSectionRuntime } from "@/components/onboarding/useOnboardingElevenLabsSectionRuntime";
 import { createProfileOnboardingAgentSectionConfig } from "@/components/onboarding/profileOnboardingAgentSections";
 import SpeakItOverlay from "@/components/onboarding/SpeakItOverlay";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient, apiFetch } from "@/lib/queryClient";
-import type { AutoSaveStatus } from "@/hooks/useAutoSave";
 import { useToast } from "@/hooks/use-toast";
 import { friendlyError } from "@/lib/apiError";
-import { Mic, ShieldAlert } from "lucide-react";
+import { ChevronDown, MapPin, Mic, Pencil, Phone, ShieldCheck, UserRound } from "lucide-react";
 import {
   applyProfileVoiceCorrection,
   parseProfileVoiceCommand,
@@ -71,26 +69,115 @@ function splitInternationalPhone(value: string | undefined, fallbackCode = "+34"
 }
 
 function formatInternationalPhone(code: string, number: string) {
-  return number.trim() ? `${code} ${number.trim()}` : "";
+  const value = number.trim();
+  return value && code && !value.startsWith("+") ? `${code} ${value}` : value;
+}
+
+type ContactDraft = EmergencyForm & {
+  primaryCode: string;
+  secondaryCode: string;
+};
+
+function contactDraft(contact?: Partial<EmergencyForm> | null): ContactDraft {
+  const primary = splitInternationalPhone(contact?.primary_phone);
+  const secondary = splitInternationalPhone(contact?.secondary_phone);
+  return {
+    name: contact?.name ?? "",
+    relationship: contact?.relationship ?? "",
+    primary_phone: primary.number,
+    primaryCode: primary.code,
+    secondary_phone: secondary.number,
+    secondaryCode: secondary.code,
+    address: contact?.address ?? "",
+  };
+}
+
+function PhoneField({ kind, draft, update, theme }: {
+  kind: "primary" | "secondary";
+  draft: ContactDraft;
+  update: (changes: Partial<ContactDraft>) => void;
+  theme: string;
+}) {
+  const required = kind === "primary";
+  const label = required ? "Phone number" : "Backup phone";
+  const key = required ? "primary_phone" : "secondary_phone";
+  const codeKey = required ? "primaryCode" : "secondaryCode";
+  const code = draft[codeKey];
+  return (
+    <div>
+      <label className="em-label" htmlFor={key}>{label}</label>
+      <div className="flex gap-2">
+        <Select value={code} onValueChange={(value) => update({ [codeKey]: value })}>
+          <SelectTrigger aria-label={`${label} country code, ${code}`}
+            data-testid={`select-emergency-${kind}-country-code`} className="em-control em-code">
+            <SelectValue>{code}</SelectValue>
+          </SelectTrigger>
+          <SelectContent className="em-menu" data-theme={theme}>
+            {!COUNTRY_CODES.some((item) => item.code === code) && <SelectItem value={code}>{code}</SelectItem>}
+            {COUNTRY_CODES.map((item) => (
+              <SelectItem key={item.code} value={item.code}>{item.label} {item.code}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input id={key} type="tel" inputMode="tel" autoComplete="off" required={required}
+          data-testid={`input-emergency-${kind}-phone`} className="em-control min-w-0"
+          value={draft[key]} onChange={(event) => {
+            const number = event.target.value;
+            // Pasted international numbers can include the prefix already shown in the picker.
+            if (number.trim().startsWith("+")) {
+              const parsed = splitInternationalPhone(number, code);
+              if (parsed.number && !parsed.number.startsWith("+")) {
+                update({ [codeKey]: parsed.code, [key]: parsed.number });
+                return;
+              }
+            }
+            update({ [key]: number });
+          }} />
+      </div>
+    </div>
+  );
+}
+
+function ContactSummary({ contact, onEdit }: { contact: ContactDraft; onEdit: () => void }) {
+  return (
+    <section className="em-card" data-testid="card-emergency-saved" aria-labelledby="contact-name">
+      <div className="flex items-center gap-3">
+        <span className="em-icon"><UserRound aria-hidden="true" size={26} /></span>
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-extrabold leading-tight" id="contact-name">{contact.name}</h2>
+          {contact.relationship && <p className="mt-1 text-[16px]">{contact.relationship}</p>}
+        </div>
+      </div>
+      <dl className="em-details">
+        <div>
+          <dt><Phone /> Phone number</dt>
+          <dd dir="ltr">{formatInternationalPhone(contact.primaryCode, contact.primary_phone)}</dd>
+        </div>
+        {contact.secondary_phone && (
+          <div>
+            <dt><Phone /> Backup phone</dt>
+            <dd dir="ltr">{formatInternationalPhone(contact.secondaryCode, contact.secondary_phone)}</dd>
+          </div>
+        )}
+        {contact.address && <div><dt><MapPin /> Address</dt><dd>{contact.address}</dd></div>}
+      </dl>
+      <button type="button" className="em-primary" data-testid="button-emergency-edit" onClick={onEdit}>
+        <Pencil size={18} /> Edit contact
+      </button>
+    </section>
+  );
 }
 
 export default function EmergencySection() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const [form, setForm] = useState<EmergencyForm>({
-    name: "", relationship: "",
-    primary_phone: "", secondary_phone: "", address: "",
-  });
+  const { theme } = useHomeMasterTheme();
+  const [draft, setDraft] = useState<ContactDraft | null>(null);
+  const [showExtras, setShowExtras] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [primaryDialCode, setPrimaryDialCode] = useState("+34");
-  const [secondaryDialCode, setSecondaryDialCode] = useState("+34");
   const [speakItOpen, setSpeakItOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<ProfileVoiceDraft | null>(null);
-  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
-
-  const formRef = useRef(form);
-  useEffect(() => { formRef.current = form; }, [form]);
   const {
     mode: companionMode,
     setMode: setCompanionMode,
@@ -113,11 +200,6 @@ export default function EmergencySection() {
       }),
     [],
   );
-  const savedFading = false;
-  const retryCountdown = null;
-  const retryNow = () => undefined;
-  const cancelAutoSave = () => undefined;
-
   const setVoiceGuidance = useCallback(
     (guidance: Parameters<typeof setGuidance>[0]) => {
       if (companionMode !== "voice") return;
@@ -173,11 +255,11 @@ export default function EmergencySection() {
     return () => clearGuidance();
   }, [clearGuidance, companionMode, emergencyAgentSectionConfig, setGuidance, voiceDraft]);
 
-  const buildEmergencyPayload = (current: EmergencyForm) => ({
+  const buildEmergencyPayload = (current: ContactDraft) => ({
     emergency_name: current.name,
-    emergency_phone: formatInternationalPhone(primaryDialCode, current.primary_phone),
+    emergency_phone: formatInternationalPhone(current.primaryCode, current.primary_phone),
     emergency_role: current.relationship,
-    secondary_phone: formatInternationalPhone(secondaryDialCode, current.secondary_phone),
+    secondary_phone: formatInternationalPhone(current.secondaryCode, current.secondary_phone),
     address: current.address,
   });
 
@@ -188,30 +270,19 @@ export default function EmergencySection() {
       : "/onboarding/complete/emergency";
   };
 
-  const { data, isLoading } = useQuery<{ profile: { emergency_contact?: EmergencyForm } | null }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ profile: { emergency_contact?: EmergencyForm } | null }>({
     queryKey: ["/api/onboarding/state"],
   });
-
-  useEffect(() => {
-    const ec = (data?.profile as { emergency_contact?: EmergencyForm } | null)?.emergency_contact;
-    if (ec) {
-      const primary = splitInternationalPhone(ec.primary_phone);
-      const secondary = splitInternationalPhone(ec.secondary_phone);
-      setPrimaryDialCode(primary.code);
-      setSecondaryDialCode(secondary.code);
-      setForm((prev) => ({
-        name:            ec.name            ?? prev.name,
-        relationship:    ec.relationship    ?? prev.relationship,
-        primary_phone:   primary.number || prev.primary_phone,
-        secondary_phone: secondary.number || prev.secondary_phone,
-        address:         ec.address         ?? prev.address,
-      }));
-    }
-  }, [data]);
-
-  const set = (f: string, v: string) => {
-    setForm((p) => ({ ...p, [f]: v }));
-    setAutoSaveStatus("idle");
+  const saved = contactDraft(data?.profile?.emergency_contact);
+  const hasContact = Boolean(saved.name.trim() && saved.primary_phone.trim());
+  const form = draft ?? saved;
+  const update = (changes: Partial<ContactDraft>) => {
+    setDraft((previous) => ({ ...(previous ?? saved), ...changes }));
+  };
+  const cancelEdit = () => {
+    setDraft(null);
+    setShowExtras(false);
+    setVoiceDraft(null);
   };
 
   const handleSpeakItDone = (transcript: string) => {
@@ -264,20 +335,19 @@ export default function EmergencySection() {
   const confirmVoiceDraft = () => {
     if (!voiceDraft) return;
     const metadata = voiceDraft.metadata ?? {};
-    const primary = splitInternationalPhone(metadata.primary_phone, primaryDialCode);
-    const secondary = splitInternationalPhone(metadata.secondary_phone, secondaryDialCode);
-    setPrimaryDialCode(primary.code);
-    setSecondaryDialCode(secondary.code);
-    setForm((prev) => ({
-      ...prev,
-      name: metadata.name ?? prev.name,
-      relationship: metadata.relationship ?? prev.relationship,
-      primary_phone: primary.number || prev.primary_phone,
-      secondary_phone: secondary.number || prev.secondary_phone,
-      address: metadata.address ?? prev.address,
-    }));
+    const primary = splitInternationalPhone(metadata.primary_phone, form.primaryCode);
+    const secondary = splitInternationalPhone(metadata.secondary_phone, form.secondaryCode);
+    update({
+      name: metadata.name ?? form.name,
+      relationship: metadata.relationship ?? form.relationship,
+      primary_phone: primary.number || form.primary_phone,
+      primaryCode: primary.number ? primary.code : form.primaryCode,
+      secondary_phone: secondary.number || form.secondary_phone,
+      secondaryCode: secondary.number ? secondary.code : form.secondaryCode,
+      address: metadata.address ?? form.address,
+    });
+    setShowExtras(true);
     setVoiceDraft(null);
-    setAutoSaveStatus("idle");
     setVoiceGuidance({
       voiceStatus: "idle",
       draftStatus: "confirmed-locally",
@@ -285,11 +355,10 @@ export default function EmergencySection() {
     });
   };
 
-  const isValid = form.name.trim() && form.primary_phone.trim();
+  const isValid = form.name.trim() && /\d/.test(splitInternationalPhone(form.primary_phone).number);
 
   const handleSave = async () => {
-    if (saving) return;
-    cancelAutoSave();
+    if (saving || !isValid || isLoading || isError) return;
     setSaving(true);
     let res: Response | undefined;
     try {
@@ -300,7 +369,6 @@ export default function EmergencySection() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await queryClient.invalidateQueries({ queryKey: ["/api/onboarding/state"] });
       await queryClient.invalidateQueries({ queryKey: ["/api/profile/readiness"] });
-      setAutoSaveStatus("saved");
       setVoiceGuidance({ voiceStatus: "idle", draftStatus: "saved" });
       navigate(completePath());
     } catch (err) {
@@ -309,22 +377,19 @@ export default function EmergencySection() {
     } finally { setSaving(false); }
   };
 
-  const FieldSkeleton = () => <Skeleton className="h-11 w-full rounded-lg" />;
-
   return (
-    <PhoneFrame subtitle="Emergency contact" showBack onBack={() => navigate("/onboarding/profile/group/emergency")} homeMasterBackPath="/dev/home-master/profile">
-      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
-        <ProfileSectionHero
-          hideTitle
-          icon={ShieldAlert}
-          title="Emergency contact"
-          kicker="Safety net"
-          description="Who should VYVA contact in an emergency? We share their number only when needed."
-          iconBgClassName="bg-[#B91C1C]"
-          className="home-master-profile-emergency-summary rounded-[24px] border border-red-100 bg-red-50 px-4 py-3"
-          autoSave={{ autoSaveStatus, savedFading, retryCountdown, onRetryNow: retryNow, testId: "status-emergency-autosave" }}
-        />
-
+    <PhoneFrame
+      subtitle="Emergency contact"
+      className="em-contact"
+      showBack
+      onBack={() => {
+        if (saving) return;
+        if (hasContact && draft) cancelEdit();
+        else navigate("/onboarding/profile");
+      }}
+      homeMasterBackPath="/dev/home-master/profile"
+    >
+      <div className="mx-auto max-w-[500px] space-y-4 pb-4">
         {companionMode !== "voice" ? (
           <OnboardingCompanionTarget targetId="emergency-add-by-voice">
             <ProfileVoiceAction
@@ -342,7 +407,7 @@ export default function EmergencySection() {
           <OnboardingCompanionTarget targetId="emergency-voice-draft">
             <ProfileVoiceDraftReview
               draft={voiceDraft}
-              confirmLabel="Add contact"
+              confirmLabel="Use these details"
               tryAgainLabel="Try again"
               dismissLabel="Dismiss"
               onConfirm={confirmVoiceDraft}
@@ -361,83 +426,86 @@ export default function EmergencySection() {
           </OnboardingCompanionTarget>
         ) : null}
 
-        <div className="space-y-1.5">
-          <Label className="text-[15px] font-extrabold text-gray-700">Full name</Label>
-          {isLoading ? <FieldSkeleton /> : (
-            <Input data-testid="input-emergency-name" placeholder="Name of emergency contact" value={form.name} onChange={(e) => set("name", e.target.value)} className={seniorInputClassName} />
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[15px] font-extrabold text-gray-700">Relationship to you</Label>
-          {isLoading ? <FieldSkeleton /> : (
-            <Select value={form.relationship} onValueChange={(value) => set("relationship", value)}>
-              <SelectTrigger data-testid="input-emergency-relationship" className={seniorInputClassName}>
-                <SelectValue placeholder="Choose relationship" />
-              </SelectTrigger>
-              <SelectContent>
-                {form.relationship && !RELATIONSHIPS.includes(form.relationship as typeof RELATIONSHIPS[number]) ? (
-                  <SelectItem value={form.relationship}>{form.relationship}</SelectItem>
-                ) : null}
-                {RELATIONSHIPS.map((relationship) => (
-                  <SelectItem key={relationship} value={relationship}>{relationship}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 min-[620px]:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label className="text-[15px] font-extrabold text-gray-700">Primary phone (24/7)</Label>
-            {isLoading ? <FieldSkeleton /> : (
-              <div className="flex gap-2">
-                <Select value={primaryDialCode} onValueChange={setPrimaryDialCode}>
-                  <SelectTrigger aria-label="Primary phone country code" data-testid="select-emergency-primary-country-code" className={`${seniorInputClassName} w-[132px] shrink-0 px-3`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {!COUNTRY_CODES.some(({ code }) => code === primaryDialCode) ? <SelectItem value={primaryDialCode}>{primaryDialCode}</SelectItem> : null}
-                    {COUNTRY_CODES.map(({ code, label }) => <SelectItem key={code} value={code}>{label} {code}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Input data-testid="input-emergency-primary-phone" type="tel" inputMode="tel" placeholder="Phone number" value={form.primary_phone} onChange={(e) => set("primary_phone", e.target.value)} className={`${seniorInputClassName} min-w-0`} />
-              </div>
-            )}
+        {isLoading ? (
+          <Skeleton className="h-64 rounded-[22px]" aria-label="Loading emergency contact" />
+        ) : isError ? (
+          <div className="em-card">
+            <p role="alert">We couldn’t load your contact.</p>
+            <button type="button" className="em-primary mt-4" onClick={() => void refetch()}>Try again</button>
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-[15px] font-extrabold text-gray-700">Secondary phone</Label>
-            {isLoading ? <FieldSkeleton /> : (
-              <div className="flex gap-2">
-                <Select value={secondaryDialCode} onValueChange={setSecondaryDialCode}>
-                  <SelectTrigger aria-label="Secondary phone country code" data-testid="select-emergency-secondary-country-code" className={`${seniorInputClassName} w-[132px] shrink-0 px-3`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {!COUNTRY_CODES.some(({ code }) => code === secondaryDialCode) ? <SelectItem value={secondaryDialCode}>{secondaryDialCode}</SelectItem> : null}
-                    {COUNTRY_CODES.map(({ code, label }) => <SelectItem key={code} value={code}>{label} {code}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Input data-testid="input-emergency-secondary-phone" type="tel" inputMode="tel" placeholder="Backup number" value={form.secondary_phone} onChange={(e) => set("secondary_phone", e.target.value)} className={`${seniorInputClassName} min-w-0`} />
+        ) : voiceDraft ? null : hasContact && !draft ? (
+          <ContactSummary contact={saved} onEdit={() => {
+            setDraft(saved);
+            setShowExtras(Boolean(saved.relationship || saved.secondary_phone || saved.address));
+          }} />
+        ) : (
+          <form onSubmit={(event) => { event.preventDefault(); void handleSave(); }} className="space-y-3">
+            <fieldset disabled={saving} className="em-card min-w-0 space-y-3">
+              <legend className="sr-only">{hasContact ? "Edit contact" : "Add contact"}</legend>
+              {!hasContact && (
+                <div className="flex items-center gap-3">
+                  <span className="em-icon"><ShieldCheck size={25} aria-hidden="true" /></span>
+                  <h2 className="text-[20px] font-extrabold leading-tight">Who should VYVA contact?</h2>
+                </div>
+              )}
+              <div>
+                <label htmlFor="emergency-name" className="em-label">Full name</label>
+                <Input id="emergency-name" data-testid="input-emergency-name" className="em-control"
+                  value={form.name} required autoComplete="off" onChange={(e) => update({ name: e.target.value })} />
               </div>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[15px] font-extrabold text-gray-700">Their address (for emergency services)</Label>
-          {isLoading ? <FieldSkeleton /> : (
-            <Input data-testid="input-emergency-address" placeholder="If different from yours" value={form.address} onChange={(e) => set("address", e.target.value)} className={seniorInputClassName} />
-          )}
-        </div>
-
-        <div className="flex flex-col gap-2 pt-2">
-          <OnboardingCompanionTarget targetId="emergency-review-save">
-          <Button data-testid="button-emergency-save" onClick={handleSave} disabled={!isValid || saving || isLoading} className="h-14 w-full rounded-full bg-[#6b21a8] text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5b1a8f] disabled:opacity-40">
-            {saving ? "Saving..." : "Save emergency contact"}
-          </Button>
-          </OnboardingCompanionTarget>
-        </div>
+              <PhoneField kind="primary" draft={form} update={update} theme={theme} />
+              <details className="em-extra" open={showExtras}
+                onToggle={(event) => setShowExtras(event.currentTarget.open)}>
+                <summary data-testid="button-emergency-extras">
+                  <span>
+                    <strong>Optional details</strong>
+                    {!showExtras && <span className="block text-sm mt-0.5">Relationship, backup phone and address</span>}
+                  </span>
+                  <ChevronDown size={20} aria-hidden="true" />
+                </summary>
+                <div className="space-y-3">
+                  <div>
+                    <label className="em-label" htmlFor="emergency-relationship">Relationship to you</label>
+                    <Select value={form.relationship || "none"}
+                      onValueChange={(value) => update({ relationship: value === "none" ? "" : value })}>
+                      <SelectTrigger id="emergency-relationship" data-testid="input-emergency-relationship" className="em-control">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="em-menu" data-theme={theme}>
+                        <SelectItem value="none">Not specified</SelectItem>
+                        {form.relationship && !RELATIONSHIPS.some((value) => value === form.relationship) && (
+                          <SelectItem value={form.relationship}>{form.relationship}</SelectItem>
+                        )}
+                        {RELATIONSHIPS.map((relationship) => (
+                          <SelectItem key={relationship} value={relationship}>{relationship}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <PhoneField kind="secondary" draft={form} update={update} theme={theme} />
+                  <div>
+                    <label className="em-label" htmlFor="emergency-address">Their address</label>
+                    <Input id="emergency-address" data-testid="input-emergency-address" className="em-control"
+                      value={form.address} autoComplete="off" onChange={(e) => update({ address: e.target.value })} />
+                  </div>
+                </div>
+              </details>
+            </fieldset>
+            <div className="flex gap-2">
+              {hasContact && (
+                <button type="button" className="em-cancel" data-testid="button-emergency-cancel"
+                  disabled={saving} onClick={cancelEdit}>
+                  Cancel
+                </button>
+              )}
+              <OnboardingCompanionTarget targetId="emergency-review-save" className="flex-1">
+                <button type="submit" data-testid="button-emergency-save" disabled={!isValid || saving} className="em-primary">
+                  {saving ? "Saving…" : hasContact ? "Save changes" : "Save contact"}
+                </button>
+              </OnboardingCompanionTarget>
+            </div>
+          </form>
+        )}
       </div>
       {speakItOpen ? (
         <SpeakItOverlay
