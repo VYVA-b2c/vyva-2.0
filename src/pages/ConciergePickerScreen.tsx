@@ -1,3 +1,5 @@
+import { UpcomingAppointments } from "@/components/concierge/UpcomingAppointments";
+import "@/components/concierge/appointments.css";
 import { useTranslation } from "react-i18next";
 import { CARE_FINDER_PATH } from "@/lib/careFinderNavigation";
 import { CanonicalMenuTile } from "@/components/CanonicalMenuTile";
@@ -260,7 +262,7 @@ function buildCategoryConfigs(isSpanish: boolean): Record<ConciergePickerCategor
           labelFallback: "Personal Care",
           detailKey: "concierge.master.picker.bookAppointments.options.personalCareDetail",
           detailFallback: "Hair, grooming, wellbeing",
-          action: { kind: "task", entry: { kind: "appointment", appointmentKind: "personal-care" } },
+          action: { kind: "task", entry: { kind: "provider_contact", providerSearchMode: "personal-care" } },
           testId: "button-concierge-picker-appointment-personal-care",
         },
         {
@@ -475,7 +477,7 @@ export default function ConciergePickerScreen({ category, backPath = "/concierge
   const shellContract: CanonicalDetailFlowShellContract = {
     shellId: "home.production",
     headerId: "detail.voice-touch",
-    headerTitle: t(config.titleKey, config.titleFallback),
+    headerTitle: category === "book-appointments" ? t("appointments.title", isSpanish ? "Mis citas" : "My Appointments") : t(config.titleKey, config.titleFallback),
     containerId: "flow.rounded-card",
     bottomNavId: "home-sos-reports",
     composer: "hidden",
@@ -617,53 +619,108 @@ export default function ConciergePickerScreen({ category, backPath = "/concierge
         <p>{homeServiceText(language, "We couldn't load your profile. Retry before continuing.")}</p>
         <button type="button" disabled={profileFetching} className="min-h-11 text-vyva-purple underline" onClick={() => void retryProfile()}>{homeServiceText(language, "Retry")}</button>
       </div>}
-      {!blockedOption && <div className={MENU_GRID_CLASS} data-testid="concierge-picker-options">
-        {config.options.map((option) => {
-          const Icon = option.icon;
-          const label = t(option.labelKey, option.labelFallback);
-          const detail = t(option.detailKey, option.detailFallback);
-          return (
-            <CanonicalMenuTile key={option.id} title={label} detail={detail} icon={Icon}
-              isDark={isDark} onClick={() => handlePickerOptionSelect(option)} testId={option.testId}
-              disabled={profileLoading || profileError}
-              ariaLabel={option.id === "home-repair" && activeHomeRequestCount > 0 ? `${label}. ${detail}. ${activeHomeRequestLabel}` : undefined}
-              status={option.id === "home-repair" && activeHomeRequestCount > 0 ? (
-                <span
-                  className={`mt-2 inline-flex rounded-full px-2.5 py-1 font-body text-[12px] font-black ${isDark ? "bg-[#B98CFF]/18 text-[#E2CAFF]" : "bg-[#F1E8FF] text-vyva-purple"}`}
-                  data-testid="home-repair-active-request-status"
-                >
-                  {activeHomeRequestLabel}
-                </span>
-              ) : undefined} />
-          );
-        })}
-      </div>}
-      {blockedOption ? (
-        <section className="py-5" data-testid="panel-concierge-service-setup">
-          <p className={`font-body text-[12px] font-black uppercase ${isDark ? "text-[#B98CFF]" : "text-vyva-purple"}`}>
-            {homeServiceText(language, "Setup needed")}
-          </p>
-          <h2 className={`mt-2 font-display text-[24px] font-semibold ${isDark ? "text-[#FFF8FF]" : "text-vyva-text-1"}`}>
-            {homeServiceText(language, "Set up {service} first").replace("{service}", t(blockedOption.labelKey, blockedOption.labelFallback))}
-          </h2>
-          <div className={`mt-6 divide-y border-y ${isDark ? "divide-white/15 border-white/15" : "divide-[#E9DDF5] border-[#E9DDF5]"}`}>
-            {blockedRequirements.includes("home_address") ? (
-              <button type="button" onClick={openAddressSetup} className={`vyva-tap flex min-h-[80px] w-full items-center gap-4 px-2 py-4 text-left font-body text-[16px] font-bold ${isDark ? "text-[#FFF8FF] hover:bg-white/5" : "text-vyva-text-1 hover:bg-[#F8F2FF]"}`} data-testid="button-concierge-setup-address">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${isDark ? "bg-[#B98CFF]/15 text-[#B98CFF]" : "bg-[#F3E8FF] text-vyva-purple"}`}><MapPin size={24} aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1">{homeServiceText(language, "Add home address")}</span>
-                <ChevronRight size={20} className="shrink-0 text-[#B98CFF]" aria-hidden="true" />
+      {category === "book-appointments" ? (
+        <div className="visit-page" data-theme={isDark ? "dark" : "light"}>
+          {blockedOption ? (
+            <section className="visit-card p-5" data-testid="panel-concierge-service-setup">
+              <span className="visit-icon"><Stethoscope size={23} aria-hidden="true" /></span>
+              <h2 className="mt-4 font-display text-[22px] font-bold leading-tight">
+                {t("appointments.addDoctor", isSpanish ? "Añade un médico o clínica" : "Add a doctor or clinic")}
+              </h2>
+              <p className="visit-muted mt-2 text-[16px]">
+                {t("appointments.setup", isSpanish ? "Elige a quién pedir la cita. VYVA te preguntará antes de contactar." : "Choose who to ask for a visit. VYVA will check with you before making contact.")}
+              </p>
+              <button type="button" className="visit-primary mt-5" onClick={openProviderSetup} data-testid="button-concierge-setup-provider">
+                {t("appointments.addProvider", isSpanish ? "Añadir proveedor" : "Add provider")}
               </button>
-            ) : null}
-            {blockedRequirements.includes("trusted_provider") ? (
-              <button type="button" onClick={openProviderSetup} className={`vyva-tap flex min-h-[80px] w-full items-center gap-4 px-2 py-4 text-left font-body text-[16px] font-bold ${isDark ? "text-[#FFF8FF] hover:bg-white/5" : "text-vyva-text-1 hover:bg-[#F8F2FF]"}`} data-testid="button-concierge-setup-provider">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${isDark ? "bg-[#B98CFF]/15 text-[#B98CFF]" : "bg-[#F3E8FF] text-vyva-purple"}`}><ShieldCheck size={24} aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1">{homeServiceText(language, "Add trusted provider")}</span>
-                <ChevronRight size={20} className="shrink-0 text-[#B98CFF]" aria-hidden="true" />
+            </section>
+          ) : (
+            <>
+              {!backPath.startsWith("/dev/") && <UpcomingAppointments />}
+              <h2 className="mb-3 mt-4 font-display text-[21px] font-bold leading-tight">{t(config.titleKey, config.titleFallback)}</h2>
+              <div className="visit-card divide-y px-4" data-testid="concierge-picker-options">
+                {config.options.map(option => {
+                  const Icon = option.icon;
+                  const label = option.id === "other"
+                    ? t("appointments.choose", isSpanish ? "Ayúdame a elegir" : "Help me choose")
+                    : option.id === "admin"
+                      ? t("appointments.admin", isSpanish ? "Trámites oficiales" : "Government")
+                      : t(option.labelKey, option.labelFallback);
+                  const detail = option.id === "other"
+                    ? t("appointments.chooseHint", isSpanish ? "Ver los tipos de cita" : "Compare appointment types")
+                    : option.id === "admin"
+                      ? t("appointments.adminHint", isSpanish ? "Formularios y documentos" : "Forms and official paperwork")
+                      : t(option.detailKey, option.detailFallback);
+                  return (
+                    <button key={option.id} className="vyva-tap flex min-h-[66px] w-full items-center gap-3 py-2 text-left disabled:opacity-50"
+                      type="button" disabled={profileLoading || profileError} onClick={() => handlePickerOptionSelect(option)} data-testid={option.testId}>
+                      <span className="visit-icon" data-kind={option.id}><Icon size={21} aria-hidden="true" /></span>
+                      <span className="min-w-0 flex-1 leading-snug">
+                        <strong className="block text-[17px]">{label}</strong>
+                        <span className="visit-muted block text-[14px] font-medium">{detail}</span>
+                      </span>
+                      <ChevronRight className="visit-link shrink-0" size={18} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" className="visit-link mt-3 flex min-h-12 w-full items-center justify-center gap-2 font-bold" onClick={() => navigate(conciergeTaskInboxPath())}>
+                {t("appointments.tasks", isSpanish ? "Ver mis solicitudes" : "View my requests")} <ChevronRight size={17} aria-hidden="true" />
               </button>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          {!blockedOption && <div className={MENU_GRID_CLASS} data-testid="concierge-picker-options">
+            {config.options.map((option) => {
+              const Icon = option.icon;
+              const label = t(option.labelKey, option.labelFallback);
+              const detail = t(option.detailKey, option.detailFallback);
+              return (
+                <CanonicalMenuTile key={option.id} title={label} detail={detail} icon={Icon}
+                  isDark={isDark} onClick={() => handlePickerOptionSelect(option)} testId={option.testId}
+                  disabled={profileLoading || profileError}
+                  ariaLabel={option.id === "home-repair" && activeHomeRequestCount > 0 ? `${label}. ${detail}. ${activeHomeRequestLabel}` : undefined}
+                  status={option.id === "home-repair" && activeHomeRequestCount > 0 ? (
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-2.5 py-1 font-body text-[12px] font-black ${isDark ? "bg-[#B98CFF]/18 text-[#E2CAFF]" : "bg-[#F1E8FF] text-vyva-purple"}`}
+                      data-testid="home-repair-active-request-status"
+                    >
+                      {activeHomeRequestLabel}
+                    </span>
+                  ) : undefined} />
+              );
+            })}
+          </div>}
+          {blockedOption ? (
+            <section className="py-5" data-testid="panel-concierge-service-setup">
+              <p className={`font-body text-[12px] font-black uppercase ${isDark ? "text-[#B98CFF]" : "text-vyva-purple"}`}>
+                {homeServiceText(language, "Setup needed")}
+              </p>
+              <h2 className={`mt-2 font-display text-[24px] font-semibold ${isDark ? "text-[#FFF8FF]" : "text-vyva-text-1"}`}>
+                {homeServiceText(language, "Set up {service} first").replace("{service}", t(blockedOption.labelKey, blockedOption.labelFallback))}
+              </h2>
+              <div className={`mt-6 divide-y border-y ${isDark ? "divide-white/15 border-white/15" : "divide-[#E9DDF5] border-[#E9DDF5]"}`}>
+                {blockedRequirements.includes("home_address") ? (
+                  <button type="button" onClick={openAddressSetup} className={`vyva-tap flex min-h-[80px] w-full items-center gap-4 px-2 py-4 text-left font-body text-[16px] font-bold ${isDark ? "text-[#FFF8FF] hover:bg-white/5" : "text-vyva-text-1 hover:bg-[#F8F2FF]"}`} data-testid="button-concierge-setup-address">
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${isDark ? "bg-[#B98CFF]/15 text-[#B98CFF]" : "bg-[#F3E8FF] text-vyva-purple"}`}><MapPin size={24} aria-hidden="true" /></span>
+                    <span className="min-w-0 flex-1">{homeServiceText(language, "Add home address")}</span>
+                    <ChevronRight size={20} className="shrink-0 text-[#B98CFF]" aria-hidden="true" />
+                  </button>
+                ) : null}
+                {blockedRequirements.includes("trusted_provider") ? (
+                  <button type="button" onClick={openProviderSetup} className={`vyva-tap flex min-h-[80px] w-full items-center gap-4 px-2 py-4 text-left font-body text-[16px] font-bold ${isDark ? "text-[#FFF8FF] hover:bg-white/5" : "text-vyva-text-1 hover:bg-[#F8F2FF]"}`} data-testid="button-concierge-setup-provider">
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${isDark ? "bg-[#B98CFF]/15 text-[#B98CFF]" : "bg-[#F3E8FF] text-vyva-purple"}`}><ShieldCheck size={24} aria-hidden="true" /></span>
+                    <span className="min-w-0 flex-1">{homeServiceText(language, "Add trusted provider")}</span>
+                    <ChevronRight size={20} className="shrink-0 text-[#B98CFF]" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
     </CanonicalDetailFlowShell>
   );
 }

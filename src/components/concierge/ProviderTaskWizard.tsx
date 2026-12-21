@@ -102,10 +102,31 @@ function needPreset(
           ],
         };
   }
-  if (type.includes("personal care") || type.includes("cuidado personal"))
+  if (type.includes("personal care") || type.includes("cuidado personal")) {
     return isSpanish
-      ? { category: "Cuidado personal", question: "¿Qué apoyo personal necesitas?", help: "Elige el servicio principal.", choices: [{ label: "Aseo y vestido", query: "Busco ayuda personal para aseo y vestido" }, { label: "Ayuda diaria", query: "Busco ayuda personal diaria en casa" }, { label: "Compañía", query: "Busco acompañamiento en casa" }, { label: "Otra ayuda", query: "" }] }
-      : { category: "Personal care", question: "What personal support is needed?", help: "Choose the main service.", choices: [{ label: "Washing and dressing", query: "Find personal care for washing and dressing" }, { label: "Daily home support", query: "Find daily personal care at home" }, { label: "Companionship", query: "Find companionship at home" }, { label: "Something else", query: "" }] };
+      ? {
+          category: "Cuidado personal", question: "¿Qué servicio necesitas?", help: "Elige un servicio.",
+          choices: [
+            { label: "Peluquería", query: "Busco una peluquería cerca de mí" },
+            { label: "Cuidado de pies", query: "Busco cuidado de pies cerca de mí" },
+            { label: "Aseo y vestido", query: "Busco ayuda personal para aseo y vestido" },
+            { label: "Ayuda diaria", query: "Busco ayuda personal diaria en casa" },
+            { label: "Compañía", query: "Busco acompañamiento en casa" },
+            { label: "Otra ayuda", query: "" },
+          ],
+        }
+      : {
+          category: "Personal care", question: "What do you need?", help: "Choose a service.",
+          choices: [
+            { label: "Hair care", query: "Find a hairdresser near me" },
+            { label: "Foot care", query: "Find foot care near me" },
+            { label: "Washing and dressing", query: "Find personal care for washing and dressing" },
+            { label: "Daily home support", query: "Find daily personal care at home" },
+            { label: "Companionship", query: "Find companionship at home" },
+            { label: "Something else", query: "" },
+          ],
+        };
+  }
   if (type.includes("residence"))
     return isSpanish
       ? { category: "Residencia", question: "¿Qué tipo de residencia buscas?", help: "Elige la opción más cercana.", choices: [{ label: "Vida asistida", query: "Busco residencia con vida asistida" }, { label: "Enfermería", query: "Busco residencia con atención de enfermería" }, { label: "Cuidado de memoria", query: "Busco residencia con atención de memoria" }, { label: "Explorar opciones", query: "Comparar residencias de mayores" }] }
