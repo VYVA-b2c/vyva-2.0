@@ -1,0 +1,105 @@
+.settings-list {
+  overflow: hidden;
+  border: 1px solid #eae1ef;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 6px 22px #44226709;
+}
+
+.settings-list > div > * + * { border-top: 1px solid #ede5f1; }
+.settings-danger { color: #a32649; }
+
+.settings-page.home-master-profile-frame[data-testid="phone-frame"] {
+  background: transparent;
+  min-height: auto;
+  border-radius: 0;
+}
+.settings-page.home-master-profile-frame[data-testid="phone-frame"] > div { padding-top: 0; }
+.settings-page [data-testid="onboarding-companion-mode-chip"] {
+  align-items: center;
+  margin-top: 12px;
+  padding-bottom: 0;
+  border: none;
+}
+.settings-page :is(button, summary):focus-visible, .settings-list :is(button, summary):focus-visible {
+  outline: 3px solid #9961d4;
+  outline-offset: -3px;
+}
+.settings-page .settings-heading {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.25;
+  text-transform: none;
+  color: var(--hm-profile-text);
+}
+.settings-page .settings-help {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--hm-profile-muted);
+}
+.settings-page .settings-toggle-group > section {
+  padding: 14px 0;
+  border-color: var(--hm-profile-border);
+}
+.settings-page .settings-toggle-group > section + section { border-top-width: 1px; }
+.settings-page .settings-toggle-group [role="switch"] { flex-shrink: 0; }
+.settings-page summary { cursor: pointer; }
+.settings-page summary::marker { color: #9c62cf; }
+
+[data-home-master-theme="dark"] .settings-list {
+  background: #211532;
+  border-color: #ffffff24;
+  color: #fff8ff;
+}
+[data-home-master-theme="dark"] .settings-list > div > * + * { border-color: #ffffff20; }
+[data-home-master-theme="dark"] .settings-danger { color: #ffabbc; }
+
+.settings-page[data-home-master-theme="dark"] :is(.border-vyva-border, .border-\[\#EFE4D5\], .border-\[\#F0E7DE\]) {
+  border-color: var(--hm-profile-border);
+}
+.settings-page[data-home-master-theme="dark"] :is(.bg-vyva-warm,.bg-vyva-purple-light,.bg-\[\#FFFCF8\],.bg-\[\#F5F0FF\],.bg-\[\#FFF9F1\],.bg-\[\#F7F1E9\],.bg-\[\#F0FDFA\]) {
+  background-color: var(--hm-profile-surface-subtle);
+}
+.settings-page[data-home-master-theme="dark"] .text-\[\#6B21A8\] { color: #e9d5ff; }
+.settings-page[data-home-master-theme="dark"] input[type="time"] { color-scheme: dark; }
+.settings-page[data-home-master-theme="dark"] [aria-pressed] > .absolute.rounded-full.bg-white,
+.settings-page[data-home-master-theme="dark"] :is([role="switch"], [role="radio"] .bg-vyva-purple) > .rounded-full.bg-white {
+  background-color: white !important;
+}
+.settings-page[data-home-master-theme="dark"] [data-testid="onboarding-companion-mode-chip"] [role="radiogroup"] {
+  background: var(--hm-profile-surface);
+  border-color: var(--hm-profile-control-border);
+}
+.settings-page[data-home-master-theme="dark"] [data-testid="onboarding-companion-mode-chip"] [aria-checked="false"] {
+  color: #e5d6f7;
+}
+.settings-page[data-home-master-theme="dark"] [data-testid="onboarding-companion-mode-chip"] [aria-checked="false"]:hover {
+  background: #44305a;
+}
+.settings-page[data-home-master-theme="dark"] :is([class~="bg-[#F5F3FF]"], [class~="bg-[#F6EEFF]"], [class~="bg-[#FBF7FF]"]) {
+  background-color: #392054;
+  border-color: #bc8ef3;
+}
+.settings-page[data-home-master-theme="dark"] [class~="text-[#0F766E]"] {
+  color: #81e6ce;
+}
+
+.home-master-profile-account-content .home-master-profile-field-label {
+  color: #473750;
+}
+.home-master-profile-account-content .home-master-profile-field-badge-optional {
+  color: #72617c;
+  background: transparent;
+  font-weight: 500;
+  padding: 0;
+}
+[data-home-master-theme="dark"] .home-master-profile-account-content :is(input,textarea,[role="combobox"]) {
+  color-scheme: dark;
+  background: #2c1f41 !important;
+  color: #fff8ff !important;
+  border-color: #66507b !important;
+}
+[data-home-master-theme="dark"] .home-master-profile-account-content :is(.text-vyva-text-2, .home-master-profile-field-badge-optional) {
+  color: #e2d8ec;
+}

@@ -91,7 +91,7 @@ describe("HealthDevicesSettings", () => {
     expect(screen.getByTestId("device-model-card-and_ua_651ble")).toHaveTextContent("A&D UA-651BLE");
     expect(screen.getByTestId("device-model-card-nonin_3230")).toHaveTextContent("Nonin 3230");
     expect(screen.getByTestId("device-model-card-and_ut_201ble_a")).toHaveTextContent("A&D UT-201BLE-A");
-    expect(screen.getAllByText("Pilot candidate")).toHaveLength(3);
+    expect(screen.getAllByText("In testing")).toHaveLength(3);
     expect(screen.getByTestId("bluetooth-experimental-devices-section")).toHaveTextContent("Experimental");
   });
 

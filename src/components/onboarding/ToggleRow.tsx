@@ -64,6 +64,7 @@ export function ToggleRow({
           <button
             data-testid={btnTestId}
             onClick={handleToggle}
+            aria-label={displayLabel}
             aria-pressed={isOn}
             className={`relative h-8 w-14 flex-shrink-0 rounded-full transition-colors ${
               isOn ? (variant === "amber" ? "bg-[#C9890A]" : "bg-vyva-purple") : ""

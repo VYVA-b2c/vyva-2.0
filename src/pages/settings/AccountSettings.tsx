@@ -8,6 +8,7 @@ import {
   CanonicalVoiceButton,
   type CanonicalDetailFlowShellContract,
 } from "@/components/CanonicalDetailFlowShell";
+import "./settings.css";
 import { seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -188,7 +189,7 @@ const COUNTRY_DEFAULTS: Record<string, { timezone: string }> = {
   AE: { timezone: "dubai" },
 };
 
-const accountInputClassName = `${seniorInputClassName} rounded-lg shadow-none`;
+const accountInputClassName = `${seniorInputClassName} rounded-[16px] shadow-none`;
 const accountSelectClassName = accountInputClassName;
 
 const ACCOUNT_SHELL_CONTRACT: CanonicalDetailFlowShellContract = {
@@ -454,7 +455,7 @@ export default function AccountSettings() {
   const hasRequiredAccountBasics = Boolean(
     form.firstName.trim() && form.lastName.trim() && form.phoneLocal.trim()
   );
-  const showRequiredDetailsReminder = !isHomeMasterPreview || !hasRequiredAccountBasics;
+  const showRequiredDetailsReminder = !hasRequiredAccountBasics;
 
   const avatarMutation = useMutation({
     mutationFn: async (dataUrl: string | null) => {
@@ -587,10 +588,6 @@ export default function AccountSettings() {
       contentTestId="account-details-canonical-content"
     >
       <div className="home-master-profile-account-content mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-6">
-        {!isHomeMasterPreview ? (
-          <p className="text-[16px] leading-relaxed text-vyva-text-2">{t("settings.account.subtitle")}</p>
-        ) : null}
-
         {showRequiredDetailsReminder ? (
           <div className="home-master-profile-account-reminder flex items-start gap-3 rounded-2xl border border-vyva-purple/15 bg-white/70 p-4 shadow-sm dark:bg-white/[0.06]">
             <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center">
@@ -604,10 +601,10 @@ export default function AccountSettings() {
           </div>
         ) : null}
 
-        <section aria-label="Profile photo" className="home-master-profile-account-avatar-card flex flex-wrap items-center gap-4 rounded-[24px] border border-vyva-purple/15 bg-white/85 p-5 shadow-[0_12px_30px_rgba(80,52,109,0.07)] dark:bg-white/[0.06]">
+        <section aria-label="Profile photo" className="home-master-profile-account-avatar-card flex flex-wrap items-center gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-3 shadow-[0_12px_30px_rgba(80,52,109,0.07)] dark:bg-white/[0.06]">
           <div className="relative">
             <div
-              className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full text-[28px] font-bold text-white"
+              className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full text-[28px] font-bold text-white"
               style={{ background: "#6B21A8" }}
             >
               {avatarUrl ? (
@@ -621,7 +618,7 @@ export default function AccountSettings() {
               data-testid="button-avatar-upload"
               onClick={() => fileInputRef.current?.click()}
               disabled={avatarMutation.isPending}
-              className="absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white shadow-md transition-transform active:scale-90"
+              className="absolute -bottom-1 -right-1 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white shadow-md transition-transform active:scale-90"
               style={{ background: "#6B21A8" }}
               title={t("settings.account.changePhoto", "Change photo")}
             >
@@ -656,7 +653,7 @@ export default function AccountSettings() {
           </p>
         </section>
 
-        <section aria-label="Personal details" className="home-master-profile-account-section flex flex-col gap-5 rounded-[24px] border border-vyva-purple/15 bg-white/85 p-5 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
+        <section aria-label="Personal details" className="home-master-profile-account-section flex flex-col gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-4 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
 
         <ResponsiveGrid columns="two" gap="md">
           <FormField
@@ -752,7 +749,7 @@ export default function AccountSettings() {
 
         </section>
 
-        <section aria-label="Contact details" className="home-master-profile-account-section flex flex-col gap-5 rounded-[24px] border border-vyva-purple/15 bg-white/85 p-5 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
+        <section aria-label="Contact details" className="home-master-profile-account-section flex flex-col gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-4 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
 
         <FormField
           htmlFor="phone"
@@ -835,7 +832,7 @@ export default function AccountSettings() {
 
         </section>
 
-        <section aria-label="Language and region" className="home-master-profile-account-section flex flex-col gap-5 rounded-[24px] border border-vyva-purple/15 bg-white/85 p-5 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
+        <section aria-label="Language and region" className="home-master-profile-account-section flex flex-col gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-4 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
 
         <ResponsiveGrid columns="two" gap="md">
           <FormField label={t("settings.account.language")} {...fieldMeta}>

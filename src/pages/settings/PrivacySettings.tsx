@@ -11,7 +11,6 @@ import {
   Eye,
   FileText,
   Heart,
-  Lock,
   Share2,
   Shield,
   SlidersHorizontal,
@@ -20,7 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ToggleRow } from "@/components/onboarding/ToggleRow";
-import { ProfileSectionHero } from "@/components/onboarding/ProfileSectionHero";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
+import "./settings.css";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/i18n";
 import {
@@ -263,6 +263,7 @@ function careTeamMembersForPrivacy(members: CareTeamRosterMember[]) {
 
 const PrivacySettings = () => {
   const navigate = useNavigate();
+  const { isDark } = useHomeMasterTheme();
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -479,7 +480,7 @@ const PrivacySettings = () => {
           <button
             data-testid={`button-privacy-expand-${member.id}`}
             onClick={() => setExpandedPerson(isOpen ? null : member.id)}
-            className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-vyva-warm/40"
+            className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-vyva-warm/40"
           >
             <div
               className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl font-body text-[16px] font-black text-white shadow-[0_10px_22px_rgba(107,33,168,0.16)]"
@@ -574,7 +575,7 @@ const PrivacySettings = () => {
       const statusLabel = permissionStatusLabel(permissions);
       return (
         <div key={member.id} className="border-t border-vyva-border first:border-t-0" data-testid={`brain-coach-permissions-member-${member.id}`}>
-          <div className="flex items-center gap-4 px-5 py-4">
+          <div className="flex items-center gap-4 px-4 py-3">
             <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] font-body text-[16px] font-black text-white shadow-[0_10px_22px_rgba(107,33,168,0.16)]">
               {memberDisplayName(member).charAt(0).toUpperCase()}
             </div>
@@ -646,37 +647,27 @@ const PrivacySettings = () => {
   };
 
   return (
-    <div className="min-h-screen bg-vyva-cream">
-      <div className="mx-auto flex w-full max-w-[920px] items-center gap-3 px-5 pb-4 pt-10">
+    <div className="settings-page home-master-profile-frame min-h-screen" data-home-master-theme={isDark ? "dark" : "light"}>
+      <div className="mx-auto flex w-full max-w-[760px] items-center gap-3 px-4 pb-4 pt-4">
         <button
+          aria-label={t("common.back", "Back")}
           data-testid="button-privacy-back"
           onClick={() => navigate(-1)}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-vyva-border bg-white shadow-sm"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-vyva-border bg-white shadow-sm"
         >
-          <ChevronLeft size={22} className="text-vyva-text-1" />
+          <ChevronLeft size={22} className="text-vyva-purple" />
         </button>
-        <h1 className="font-display text-[24px] font-semibold text-vyva-text-1">{t("settings.privacy.title")}</h1>
+        <h1 className="min-w-0 flex-1 text-center font-display text-[21px] font-semibold leading-tight text-vyva-text-1">{t("settings.privacy.title")}</h1>
+        <div aria-hidden="true" className="w-11 shrink-0" />
       </div>
 
-      <div className="mx-auto w-full max-w-[920px] space-y-7 px-5 pb-10">
-        <ProfileSectionHero
-          icon={Lock}
-          title={t("settings.privacy.title")}
-          kicker={t("settings.privacy.hero.kicker", "Your choice")}
-          description={t("settings.privacy.hero.description", "Keep VYVA useful while staying in control of what is shared, who sees it, and when access can change.")}
-          badges={[
-            { label: t("settings.privacy.hero.youDecide", "You decide"), color: "purple" },
-            { label: t("settings.privacy.hero.careTeamAccess", "Care team access"), color: "blue" },
-            { label: t("settings.privacy.hero.gdprProtected", "GDPR protected"), color: "green" },
-          ]}
-        />
-
+      <div className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-10">
         <div
           className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
           data-testid="section-privacy-global"
         >
-          <div className="border-b border-vyva-border bg-vyva-warm px-5 py-4">
-            <span className="font-body text-[13px] font-black uppercase tracking-[0.08em] text-vyva-text-2">
+          <div className="border-b border-vyva-border bg-vyva-warm px-4 py-3">
+            <span className="settings-heading">
               {t("settings.privacy.vyvaDataUse")}
             </span>
           </div>
@@ -704,7 +695,7 @@ const PrivacySettings = () => {
             href="https://vyva.life/privacypolicy"
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-[60px] items-center justify-between gap-3 border-t border-vyva-border bg-vyva-cream/40 px-5 py-4 text-left hover:bg-vyva-warm/60"
+            className="flex min-h-[60px] items-center justify-between gap-3 border-t border-vyva-border bg-[var(--hm-profile-surface-subtle)] px-4 py-3 text-left hover:bg-vyva-warm/60"
             data-testid="link-privacy-policy"
           >
             <span className="font-body text-[15px] font-black text-vyva-text-2">
@@ -718,12 +709,12 @@ const PrivacySettings = () => {
           className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
           data-testid="section-privacy-brain-coach"
         >
-          <div className="flex items-start gap-3 border-b border-vyva-border bg-vyva-warm px-5 py-4">
+          <div className="flex items-start gap-3 border-b border-vyva-border bg-vyva-warm px-4 py-3">
             <div className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[14px] bg-[#F5F0FF] text-vyva-purple">
               <Brain size={20} />
             </div>
             <div className="min-w-0">
-              <span className="font-body text-[13px] font-black uppercase tracking-[0.08em] text-vyva-text-2">
+              <span className="settings-heading">
                 {t("settings.privacy.brainCoach.title", "Brain Coach caregiver access")}
               </span>
               <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
@@ -738,9 +729,9 @@ const PrivacySettings = () => {
           className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
           data-testid="section-privacy-per-person"
         >
-          <div className="flex items-center gap-3 border-b border-vyva-border bg-vyva-warm px-5 py-4">
+          <div className="flex items-center gap-3 border-b border-vyva-border bg-vyva-warm px-4 py-3">
             <Users size={18} className="text-vyva-purple" />
-            <span className="font-body text-[13px] font-black uppercase tracking-[0.08em] text-vyva-text-2">
+            <span className="settings-heading">
               {t("settings.privacy.whatIShare")}
             </span>
           </div>

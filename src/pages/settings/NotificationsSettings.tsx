@@ -2,10 +2,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BellRing, Bot, UserRound, type LucideIcon } from "lucide-react";
+import { Bot, UserRound, type LucideIcon } from "lucide-react";
 import { ContactChannelPicker } from "@/components/ContactChannelPicker";
+import "./settings.css";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
-import { ProfileSectionHero } from "@/components/onboarding/ProfileSectionHero";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -77,10 +77,10 @@ const SUPPORT_MODE_OPTIONS: Array<{
 ];
 
 const settingsPanelClassName =
-  "rounded-[28px] border border-[#EFE4D5] bg-white p-5 shadow-[0_14px_34px_rgba(53,28,87,0.06)]";
+  "rounded-[22px] border border-vyva-border bg-white p-4 shadow-sm";
 
 const settingsKickerClassName =
-  "font-body text-[12px] font-black uppercase tracking-[0.08em] text-vyva-purple/70";
+  "settings-heading";
 
 function normalizeSupportMode(value: unknown): SupportMode {
   return value === "human_supported" || value === "ai_powered" ? value : DEFAULT_PREFERENCES.support_mode;
@@ -152,12 +152,12 @@ function SupportModePicker({
             aria-checked={active}
             data-testid={`button-support-mode-${option.id}`}
             onClick={() => onChange(option.id)}
-            className={`flex min-h-[104px] w-full items-center gap-4 rounded-[24px] border-2 p-5 text-left transition-colors ${
+            className={`flex min-h-[68px] w-full items-center gap-3 rounded-[18px] border-2 p-3 text-left transition-colors ${
               active ? "border-vyva-purple bg-[#F5F3FF]" : "border-[#EFE7DB] bg-white hover:border-[#E1D6C8]"
             }`}
           >
             <div
-              className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px]"
+              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px]"
               style={{ background: option.iconBg }}
             >
               <Icon size={24} style={{ color: option.iconColor }} />
@@ -243,8 +243,8 @@ export default function NotificationsSettings() {
       );
       toast({
         title: status.consentEnabled
-          ? t("settings.notifications.preventiveWebPushEnabled", "Daily check-in push enabled")
-          : t("settings.notifications.preventiveWebPushDisabled", "Daily check-in push disabled"),
+          ? t("settings.notifications.preventiveWebPushEnabled", "Daily check-in alert enabled")
+          : t("settings.notifications.preventiveWebPushDisabled", "Daily check-in alert disabled"),
       });
     },
     onError: (error) => {
@@ -268,8 +268,8 @@ export default function NotificationsSettings() {
       );
       toast({
         title: enabled
-          ? t("settings.notifications.medicationRefillPushEnabled", "Medicine refill push enabled")
-          : t("settings.notifications.medicationRefillPushDisabled", "Medicine refill push disabled"),
+          ? t("settings.notifications.medicationRefillPushEnabled", "Refill reminders enabled")
+          : t("settings.notifications.medicationRefillPushDisabled", "Refill reminders disabled"),
       });
     },
     onError: (error) => {
@@ -301,107 +301,97 @@ export default function NotificationsSettings() {
   const isBusy = preferencesQuery.isLoading || saveMutation.isPending || preventiveWebPushMutation.isPending || medicationRefillPushMutation.isPending;
 
   return (
-    <PhoneFrame subtitle={t("settings.notifications.title")} showBack onBack={() => navigate("/settings")}>
-      <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
-        <ProfileSectionHero
-          icon={BellRing}
-          title={t("settings.notifications.title")}
-          kicker="Contact preferences"
-          description={t("settings.notifications.subtitle")}
-          badges={[
-            { label: t("settings.notifications.channelCheckins"), color: "purple" },
-            { label: t("settings.notifications.channelReminders"), color: "blue" },
-            { label: t("settings.notifications.quietHours"), color: "amber" },
-          ]}
-        />
-
+    <PhoneFrame layout="settings" className="settings-page" subtitle={t("settings.notifications.title")} showBack onBack={() => navigate("/settings")}>
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-5">
         {preferencesQuery.isError && (
           <div className="rounded-[22px] border border-[#F5B7B1] bg-[#FFF2F0] p-4 font-body text-[15px] font-bold text-[#B42318]">
             {t("settings.notifications.loadError", "Could not load preferences")}
           </div>
         )}
 
-        <section className={settingsPanelClassName}>
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className={settingsKickerClassName}>
-                {t("settings.notifications.medicationRefillPush", "Medicine refill push")}
-              </p>
-              <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
-                {t(
-                  "settings.notifications.medicationRefillPushHint",
-                  "Get one browser reminder per medicine when the estimated supply enters its refill window.",
-                )}
-              </p>
+        <div className="settings-toggle-group rounded-[22px] border border-vyva-border bg-white px-4 shadow-sm">
+          <section>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className={settingsKickerClassName}>
+                  {t("settings.notifications.medicationRefillPush", "Refill reminders")}
+                </p>
+                <p className="settings-help mt-1">
+                  {t(
+                    "settings.notifications.medicationRefillPushHint",
+                    "One browser alert when a medicine is due for a refill.",
+                  )}
+                </p>
+              </div>
+              <Switch
+                checked={draft.medication_refill_push_enabled}
+                disabled={medicationRefillPushMutation.isPending}
+                onCheckedChange={(medication_refill_push_enabled) =>
+                  medicationRefillPushMutation.mutate(medication_refill_push_enabled)
+                }
+                aria-label={t("settings.notifications.medicationRefillPush", "Refill reminders")}
+                data-testid="switch-medication-refill-push"
+              />
             </div>
-            <Switch
-              checked={draft.medication_refill_push_enabled}
-              disabled={medicationRefillPushMutation.isPending}
-              onCheckedChange={(medication_refill_push_enabled) =>
-                medicationRefillPushMutation.mutate(medication_refill_push_enabled)
-              }
-              aria-label={t("settings.notifications.medicationRefillPush", "Medicine refill push")}
-              data-testid="switch-medication-refill-push"
-            />
-          </div>
-        </section>
+          </section>
 
-        <section className={settingsPanelClassName}>
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className={settingsKickerClassName}>
-                {t("settings.notifications.conciergeUpdates", "Concierge task updates")}
-              </p>
-              <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
-                {t(
-                  "settings.notifications.conciergeUpdatesHint",
-                  "Show an alert when a provider replies or needs information.",
-                )}
-              </p>
+          <section>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className={settingsKickerClassName}>
+                  {t("settings.notifications.conciergeUpdates", "Concierge updates")}
+                </p>
+                <p className="settings-help mt-1">
+                  {t(
+                    "settings.notifications.conciergeUpdatesHint",
+                    "When a provider replies or needs more information.",
+                  )}
+                </p>
+              </div>
+              <Switch
+                checked={draft.concierge_task_notifications_enabled}
+                disabled={preferencesQuery.isLoading}
+                onCheckedChange={(concierge_task_notifications_enabled) =>
+                  setDraft((current) => ({ ...current, concierge_task_notifications_enabled }))
+                }
+                aria-label={t("settings.notifications.conciergeUpdates", "Concierge updates")}
+                data-testid="switch-concierge-task-notifications"
+              />
             </div>
-            <Switch
-              checked={draft.concierge_task_notifications_enabled}
-              disabled={preferencesQuery.isLoading}
-              onCheckedChange={(concierge_task_notifications_enabled) =>
-                setDraft((current) => ({ ...current, concierge_task_notifications_enabled }))
-              }
-              aria-label={t("settings.notifications.conciergeUpdates", "Concierge task updates")}
-              data-testid="switch-concierge-task-notifications"
-            />
-          </div>
-        </section>
+          </section>
 
-        <section className={settingsPanelClassName}>
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className={settingsKickerClassName}>
-                {t("settings.notifications.preventiveWebPush", "Daily check-in push")}
-              </p>
-              <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
-                {t(
-                  "settings.notifications.preventiveWebPushHint",
-                  "Allow VYVA to send a browser notification that opens your daily wellbeing check-in.",
-                )}
-              </p>
+          <section>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className={settingsKickerClassName}>
+                  {t("settings.notifications.preventiveWebPush", "Daily check-in alert")}
+                </p>
+                <p className="settings-help mt-1">
+                  {t(
+                    "settings.notifications.preventiveWebPushHint",
+                    "A browser alert to open your daily check-in.",
+                  )}
+                </p>
+              </div>
+              <Switch
+                checked={draft.preventive_web_push_enabled}
+                disabled={preventiveWebPushMutation.isPending}
+                onCheckedChange={(preventive_web_push_enabled) =>
+                  preventiveWebPushMutation.mutate(preventive_web_push_enabled)
+                }
+                aria-label={t("settings.notifications.preventiveWebPush", "Daily check-in alert")}
+                data-testid="switch-preventive-web-push"
+              />
             </div>
-            <Switch
-              checked={draft.preventive_web_push_enabled}
-              disabled={preventiveWebPushMutation.isPending}
-              onCheckedChange={(preventive_web_push_enabled) =>
-                preventiveWebPushMutation.mutate(preventive_web_push_enabled)
-              }
-              aria-label={t("settings.notifications.preventiveWebPush", "Daily check-in push")}
-              data-testid="switch-preventive-web-push"
-            />
-          </div>
-        </section>
+          </section>
+        </div>
 
         <section className={settingsPanelClassName}>
           <p className={settingsKickerClassName}>
             {t("settings.notifications.channelCheckins")}
           </p>
-          <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
-            {t("settings.notifications.checkinsHint", "Used for daily check-ins and follow-ups.")}
+          <p className="settings-help mt-1">
+            {t("settings.notifications.checkinsHint", "How should VYVA reach you?")}
           </p>
           <div className="mt-4">
             <ContactChannelPicker
@@ -420,7 +410,7 @@ export default function NotificationsSettings() {
           <p className={settingsKickerClassName}>
             {t("settings.notifications.channelReminders")}
           </p>
-          <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
+          <p className="settings-help mt-1">
             {t(
               "settings.notifications.remindersHint",
               "Used for reminders about medication, appointments, and tasks.",
@@ -443,7 +433,7 @@ export default function NotificationsSettings() {
           <p className={settingsKickerClassName}>
             {t("settings.notifications.supportMode")}
           </p>
-          <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
+          <p className="settings-help mt-1">
             {t(
               "settings.notifications.supportModeHint",
               "Choose whether VYVA handles contact automatically or a person should take over.",
@@ -462,30 +452,32 @@ export default function NotificationsSettings() {
           <p className={settingsKickerClassName}>
             {t("settings.notifications.quietHours")}
           </p>
-          <p className="mt-1 font-body text-[15px] leading-relaxed text-vyva-text-2">
+          <p className="settings-help mt-1">
             {t("settings.notifications.quietHoursHint", "VYVA will avoid outbound contact during this window.")}
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 min-[365px]:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">
+              <Label htmlFor="quiet-start" className="font-body text-[14px] font-black text-vyva-text-2">
                 {t("settings.notifications.from")}
               </Label>
               <input
+                id="quiet-start"
                 type="time"
                 value={draft.voice_available_until}
                 onChange={(event) => setQuietStart(event.target.value)}
-                className="h-14 w-full rounded-[18px] border border-[#DDC7FF] bg-white px-4 font-body text-[17px] text-vyva-text-1 shadow-[0_8px_20px_rgba(53,28,87,0.05)] focus:border-vyva-purple focus:outline-none focus:ring-4 focus:ring-vyva-purple/15"
+                className="h-14 w-full rounded-[18px] border border-[#DDC7FF] bg-white px-2 font-body text-[16px] text-vyva-text-1 shadow-[0_8px_20px_rgba(53,28,87,0.05)] focus:border-vyva-purple focus:outline-none focus:ring-4 focus:ring-vyva-purple/15"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">
+              <Label htmlFor="quiet-end" className="font-body text-[14px] font-black text-vyva-text-2">
                 {t("settings.notifications.until")}
               </Label>
               <input
+                id="quiet-end"
                 type="time"
                 value={draft.voice_available_from}
                 onChange={(event) => setQuietEnd(event.target.value)}
-                className="h-14 w-full rounded-[18px] border border-[#DDC7FF] bg-white px-4 font-body text-[17px] text-vyva-text-1 shadow-[0_8px_20px_rgba(53,28,87,0.05)] focus:border-vyva-purple focus:outline-none focus:ring-4 focus:ring-vyva-purple/15"
+                className="h-14 w-full rounded-[18px] border border-[#DDC7FF] bg-white px-2 font-body text-[16px] text-vyva-text-1 shadow-[0_8px_20px_rgba(53,28,87,0.05)] focus:border-vyva-purple focus:outline-none focus:ring-4 focus:ring-vyva-purple/15"
               />
             </div>
           </div>
@@ -497,7 +489,7 @@ export default function NotificationsSettings() {
           </p>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">
+              <Label htmlFor="daily-call-limit" className="font-body text-[14px] font-black text-vyva-text-2">
                 {t("settings.notifications.maxCalls")}
               </Label>
               <Select
@@ -506,7 +498,7 @@ export default function NotificationsSettings() {
                   setDraft((current) => ({ ...current, max_outbound_calls_per_day: selectToLimit(value) }))
                 }
               >
-                <SelectTrigger className="h-14 rounded-[18px] border-[#DDC7FF] bg-white px-4 text-[17px] shadow-[0_8px_20px_rgba(53,28,87,0.05)]">
+                <SelectTrigger id="daily-call-limit" className="h-14 rounded-[18px] border-[#DDC7FF] bg-white px-4 text-[17px] shadow-[0_8px_20px_rgba(53,28,87,0.05)]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -518,7 +510,7 @@ export default function NotificationsSettings() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">
+              <Label htmlFor="daily-message-limit" className="font-body text-[14px] font-black text-vyva-text-2">
                 {t("settings.notifications.maxWhatsapp")}
               </Label>
               <Select
@@ -527,7 +519,7 @@ export default function NotificationsSettings() {
                   setDraft((current) => ({ ...current, max_whatsapp_messages_per_day: selectToLimit(value) }))
                 }
               >
-                <SelectTrigger className="h-14 rounded-[18px] border-[#DDC7FF] bg-white px-4 text-[17px] shadow-[0_8px_20px_rgba(53,28,87,0.05)]">
+                <SelectTrigger id="daily-message-limit" className="h-14 rounded-[18px] border-[#DDC7FF] bg-white px-4 text-[17px] shadow-[0_8px_20px_rgba(53,28,87,0.05)]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

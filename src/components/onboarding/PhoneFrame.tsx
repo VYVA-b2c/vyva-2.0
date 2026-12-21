@@ -8,7 +8,7 @@ import { useToastSurface } from "@/hooks/useToastSurface";
 import { useOnboardingAgent } from "@/components/onboarding/useOnboardingAgent";
 
 interface PhoneFrameProps {
-  layout?: "phone" | "page";
+  layout?: "phone" | "page" | "settings";
   children: ReactNode;
   className?: string;
   subtitle?: string;
@@ -48,14 +48,14 @@ export function PhoneFrame({
     window.location.pathname.startsWith("/onboarding/profile/") ||
     window.location.pathname.startsWith("/dev/profile-overview/section/")
   );
-  const pageLayout = layout === "page" || isCanonicalProfilePage;
+  const pageLayout = layout !== "phone" || isCanonicalProfilePage;
   const shouldShowCompanionMode = showCompanionMode && !isCanonicalProfilePage;
   const shouldShowAllSections = showAllSections && !isCanonicalProfilePage;
   const toastSurfaceRef = useToastSurface<HTMLDivElement>();
   const { t } = useTranslation();
   const { isDark } = useHomeMasterTheme();
   const { runPrimaryVoiceAction, primaryVoiceActionId } = useOnboardingAgent();
-  const profileTheme = isCanonicalProfilePage ? (isDark ? "dark" : "light") : undefined;
+  const profileTheme = isCanonicalProfilePage || layout === "settings" ? (isDark ? "dark" : "light") : undefined;
   const handleBack = () => {
     if (isStandaloneConditionsPreview) {
       window.history.pushState({}, "", "/dev/profile-overview/group/health");
@@ -162,14 +162,14 @@ export function PhoneFrame({
 
         {shouldShowCompanionMode ? (
           <OnboardingCompanionModeChip
-            compact={layout === "page"}
+            compact={pageLayout}
             compactLabel={t("profile.overview.companionMode.compactLabel", "VYVA mode")}
             voiceLabel={t("profile.overview.companionMode.voiceLabel", "Voice")}
             voiceDescription={t(
               "profile.overview.companionMode.voiceDescription",
               "VYVA can talk you through this page."
             )}
-            tactileLabel={t("profile.overview.companionMode.tactileLabel", "Tactile")}
+            tactileLabel={layout === "settings" ? t("home.profileMenu.touch", "Touch") : t("profile.overview.companionMode.tactileLabel", "Tactile")}
             tactileDescription={t(
               "profile.overview.companionMode.tactileDescription",
               "Use touch or keyboard controls quietly."
