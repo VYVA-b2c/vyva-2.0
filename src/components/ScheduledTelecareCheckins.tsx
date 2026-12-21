@@ -29,16 +29,16 @@ export function ScheduledTelecareCheckins() {
   });
   const prompts = checkins.data?.prompts ?? [];
   if (!prompts.length && !notice) return null;
-  return <section className="mt-5 space-y-3" aria-label="Scheduled check-ins">
+  return <section className="grid gap-2" aria-label="Scheduled check-ins">
     {checkins.data?.syntheticRehearsal && <p className="text-sm font-bold">Synthetic App-only rehearsal. This reply confirms receipt only; it does not establish real patient contact, a clinical decision or completed care.</p>}
-    {prompts.map((prompt) => <div key={prompt.id} className="rounded-2xl border border-[#EFE4F6] bg-white p-4">
-      <h2 className="font-body text-base font-bold">Scheduled wellbeing check-in</h2>
-      <p className="mt-1 text-sm">Reply to confirm you received this check-in.</p>
+    {prompts.map((prompt) => <div key={prompt.id} className="ci-list p-3">
+      <h2 className="font-body text-base font-bold">Scheduled check-in</h2>
+      <p className="mt-1 text-sm">Confirm you received this message.</p>
       <button type="button" disabled={reply.isPending} onClick={() => reply.mutate(prompt.id)}
-        className="mt-3 rounded-xl bg-vyva-purple px-4 py-2 font-bold text-white disabled:opacity-60">
+        className="ci-primary mt-2 disabled:opacity-60">
         Reply to check-in
       </button>
     </div>)}
-    <p role="status" className="text-sm">{notice}</p>
+    {notice && <p role="status" className="ci-list p-3 text-center font-bold">{notice}</p>}
   </section>;
 }

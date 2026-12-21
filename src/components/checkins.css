@@ -1,0 +1,123 @@
+.checkin-ui {
+  --ci-ink: #251b33;
+  --ci-muted: #64596e;
+  --ci-line: #e9dff0;
+  --ci-paper: #fff;
+  --ci-soft: #faf7fd;
+  --ci-purple: #6b21a8;
+  --ci-urgent: #ac2434;
+  --ci-shadow: 0 8px 26px #4115660a;
+  color: var(--ci-ink);
+  overflow-wrap: anywhere;
+}
+[data-home-master-theme="dark"] .checkin-ui,
+.checkin-ui[data-home-master-theme="dark"] {
+  --ci-ink: #fffaff;
+  --ci-muted: #d1c5db;
+  --ci-line: #4a3a57;
+  --ci-paper: #271d33;
+  --ci-soft: #352841;
+  --ci-purple: #deb6ff;
+  --ci-urgent: #ffafb6;
+  --ci-shadow: 0 8px 28px #10071929;
+}
+.ci-public {
+  min-height: 100svh;
+  background: linear-gradient(#f3e9fb, #fff9f2);
+}
+.ci-public[data-home-master-theme="dark"] { background: linear-gradient(#20152e, #160f21); }
+.ci-frame {
+  display: grid;
+  gap: 1rem;
+  max-width: 34rem;
+  margin: auto;
+  padding-inline: clamp(1rem, 5vw, 1.5rem);
+  padding-top: 1.5rem;
+}
+.ci-public .ci-frame { padding-bottom: 2rem; }
+/* AppShell reserves 24px above the content and 112px for the fixed dock. */
+.ci-history {
+  height: calc(100svh - 136px);
+  overflow-y: auto;
+  scroll-padding: 1rem;
+}
+.ci-history .ci-frame { padding-block: .75rem; gap: .75rem; }
+.ci-history .ci-panel { gap: .75rem; padding: 1rem; }
+.ci-history .ci-section { padding-top: .625rem; }
+.ci-history .ci-row { padding-block: .55rem; }
+@media (max-height: 750px) {
+  .ci-history .ci-panel { gap: .625rem; padding: .875rem; }
+  .ci-history .ci-frame { padding-block: .5rem; gap: .625rem; }
+  .ci-history .ci-row { padding-block: .3125rem; }
+  .ci-history .ci-row .ci-meta { display: block; }
+}
+.ci-card {
+  background: var(--ci-paper);
+  border: 1px solid var(--ci-line);
+  border-radius: 24px;
+  box-shadow: var(--ci-shadow);
+}
+.ci-panel { display: grid; gap: 1rem; padding: 1.125rem; }
+.ci-back { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ci-purple); }
+.ci-title { font-family: var(--font-display, inherit); font-size: 1.45rem; font-weight: 650; line-height: 1.24; letter-spacing: -.025em; }
+.ci-label { font-weight: 750; font-size: 1.065rem; line-height: 1.3; }
+.ci-meta { font-size: .925rem; line-height: 1.4; font-weight: 500; }
+.ci-meta, .ci-muted { color: var(--ci-muted); }
+.ci-meta b { color: var(--ci-ink); }
+.ci-accent, .ci-chevron { color: var(--ci-purple); }
+.ci-chevron { margin-left: auto; flex: none; }
+.ci-list, .ci-choice {
+  border-radius: 17px;
+  background: var(--ci-soft);
+  border: 1px solid var(--ci-line);
+}
+.ci-row, .ci-choice {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: .875rem;
+}
+.ci-choice { padding: .55rem .65rem; }
+.ci-row + .ci-row, .ci-section { border-top: 1px solid var(--ci-line); }
+.ci-section { padding-top: .875rem; }
+.ci-icon, .ci-note {
+  background: #f0e2fd;
+  color: #7022a7;
+  border-radius: 14px;
+}
+.ci-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; }
+.ci-panel > .ci-icon { width: 54px; height: 54px; border-radius: 50%; }
+.ci-note { padding: .75rem; }
+.checkin-ui [data-tone="mint"] { background: #d9f6ec; color: #067457; }
+.checkin-ui [data-tone="blue"] { background: #e2efff; color: #245c98; }
+.checkin-ui [data-tone="gold"] { background: #ffedc9; color: #99520e; }
+.checkin-ui [data-tone="rose"] { background: #ffe6e8; color: #a42540; }
+.ci-link, .ci-primary {
+  display: flex;
+  gap: .5rem;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  font-weight: 750;
+  min-height: 44px;
+  width: 100%;
+  padding: .5rem .75rem;
+  border-radius: 99px;
+  color: var(--ci-purple);
+}
+.ci-primary { color: white; background: #7022aa; min-height: 50px; font-size: 1.0625rem; }
+.ci-urgent { color: var(--ci-urgent); }
+.ci-sos { background: #b82032; }
+.checkin-ui :is(button, a):focus-visible { outline: 3px solid var(--ci-purple); outline-offset: 2px; }
+@media (hover: hover) {
+  .checkin-ui :is(button, a):hover { box-shadow: inset 0 0 0 2px currentColor; }
+}
+@media (max-width: 360px), (max-height: 700px) {
+  .ci-panel { gap: .75rem; padding: .875rem; }
+  .ci-choice { gap: .5rem; min-height: 50px; padding: .4rem; }
+  .ci-title { font-size: 1.3rem; }
+  .ci-icon { width: 34px; height: 34px; }
+}
