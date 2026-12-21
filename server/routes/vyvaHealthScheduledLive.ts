@@ -5,21 +5,24 @@ import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { healthContactOptedOut } from "../services/vyvaHealthInbound.js";
+import { legacyHealthSender, marketSender, senderForReceipt, senderMetadata, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
 
-const waba = "1154439700568227";
-const sender = "1415540394986232";
 const purpose = "scheduled_studio_brain_coach";
+const optOutPurpose = "scheduled_brain_coach_whatsapp_optout";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const ticket = z.string().regex(/^[a-f0-9]{64}$/);
 const language = z.enum(["en_GB", "de", "es", "fr", "pt_PT"]);
 const mode = z.enum(["touch", "voice", "dual"]);
 const template = z.object({ mode, language }).strict();
+const market = z.string().regex(/^[A-Z]{2}$/);
+const routeKey = z.string().regex(/^[a-z0-9_]{1,60}$/);
 const invite = z.object({
   type: z.literal("invite"), occurrence: ticket, phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
-  template, touch: ticket.optional(), voice: ticket.optional(),
+  template, market: market.optional(), transitionalMarket: market.optional(), senderRoute: routeKey.optional(), touch: ticket.optional(), voice: ticket.optional(),
 }).strict();
 const input = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("preflight"), template }).strict(),
+  z.object({ type: z.literal("route"), market }).strict(),
+  z.object({ type: z.literal("preflight"), template, market: market.optional(), transitionalMarket: market.optional() }).strict(),
   invite,
   z.object({ type: z.literal("call_end"), voiceHash: ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/) }).strict(),
   z.object({ type: z.literal("call"), ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/),
@@ -36,19 +39,37 @@ function recipientHash(key: string, phone: string) {
   return createHmac("sha256", key).update("scheduled-destination-v1:" + phone).digest("hex");
 }
 
+export async function saveScheduledMarketOptOut(key: string, phone: string, messageId: string, sender: WhatsAppSender) {
+  await db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${messageId}))`);
+    const [existing] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
+      eq(communicationsLog.purpose, optOutPurpose), eq(communicationsLog.provider_message_id, messageId))).limit(1);
+    if (!existing) await tx.insert(communicationsLog).values({ purpose: optOutPurpose, recipient: recipientHash(key, phone),
+      channel: "whatsapp", status: "accepted", provider_message_id: messageId, metadata: senderMetadata(sender) });
+  });
+}
+
+async function scheduledContactOptedOut(key: string, phone: string) {
+  if (await healthContactOptedOut(phone)) return true;
+  const [record] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
+    eq(communicationsLog.purpose, optOutPurpose), eq(communicationsLog.recipient, recipientHash(key, phone)))).limit(1);
+  return Boolean(record);
+}
+
 function receiptFor(voiceHash: string, minutes = 65) {
   return and(eq(communicationsLog.purpose, purpose), eq(communicationsLog.status, "accepted"),
     gt(communicationsLog.sent_at, new Date(Date.now() - minutes * 60000)),
     sql`${communicationsLog.metadata}->>'voiceHash'=${voiceHash}`);
 }
 
-export async function claimScheduledLiveCall(key: string, voiceTicket: string, callId: string, phone: string) {
+export async function claimScheduledLiveCall(key: string, voiceTicket: string, callId: string, phone: string, incomingSender = legacyHealthSender) {
   const recipient = recipientHash(key, phone);
   const voiceHash = digest(voiceTicket);
   const scope = and(receiptFor(voiceHash), eq(communicationsLog.recipient, recipient));
-  const [record] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(scope).limit(1);
-  if (!record) return false;
-  if (await healthContactOptedOut(phone)) return false;
+  const [record] = await db.select({ id: communicationsLog.id, metadata: communicationsLog.metadata }).from(communicationsLog).where(scope).limit(1);
+  const pinned = senderForReceipt(record?.metadata);
+  if (!record || pinned?.id !== incomingSender.id || pinned.accountId !== incomingSender.accountId || pinned.phoneId !== incomingSender.phoneId) return false;
+  if (await scheduledContactOptedOut(key, phone)) return false;
   const [claimed] = await db.update(communicationsLog).set({
     metadata: sql`${communicationsLog.metadata} || jsonb_build_object('callId', ${callId}::text)`,
   }).where(and(scope,
@@ -80,21 +101,22 @@ export async function postScheduledLive(req: Request, res: Response) {
   if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) return res.sendStatus(401);
   let parsed;
   try { parsed = input.safeParse(JSON.parse(req.body.toString("utf8"))); } catch { return res.sendStatus(400); }
-  const token = process.env.META_VYVA_HEALTH_ACCESS_TOKEN;
   if (!parsed.success) return res.sendStatus(400);
-  if (!token) return res.sendStatus(503);
   const operation = parsed.data;
-  const graph = (path: string, payload?: object) => fetch("https://graph.facebook.com/v27.0/" + path, {
+  const graph = (sender: WhatsAppSender, path: string, payload?: object) => fetch("https://graph.facebook.com/v27.0/" + path, {
     method: payload ? "POST" : "GET",
-    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    headers: { authorization: "Bearer " + process.env[sender.tokenEnv], "content-type": "application/json" },
     ...(payload ? { body: JSON.stringify(payload) } : {}), redirect: "error", signal: AbortSignal.timeout(6000),
   });
   try {
-    if (operation.type === "preflight") {
+    if (operation.type === "route" || operation.type === "preflight") {
+      const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
+      if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return res.sendStatus(503);
+      if (operation.type === "route") return res.json({ ready: true, senderRoute: sender.id });
       const name = templateName(operation.template);
       const [templates, settings] = await Promise.all([
-        graph(waba + "/message_templates?name=" + name + "&fields=name,status,language,category&limit=100"),
-        operation.template.mode === "touch" ? Promise.resolve(null) : graph(sender + "/settings"),
+        graph(sender, sender.accountId + "/message_templates?name=" + name + "&fields=name,status,language,category&limit=100"),
+        operation.template.mode === "touch" ? Promise.resolve(null) : graph(sender, sender.phoneId + "/settings"),
       ]);
       const result = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
       if (!templates.ok || !result.data?.some(row => row.name === name && row.language === operation.template.language &&
@@ -104,16 +126,17 @@ export async function postScheduledLive(req: Request, res: Response) {
         if (!settings.ok || value.calling?.status !== "ENABLED" || value.calling.call_icon_visibility !== "DISABLE_ALL")
           return res.sendStatus(503);
       }
-      return res.json({ ready: true });
+      return res.json(operation.market ? { ready: true, senderRoute: sender.id } : { ready: true });
     }
     if (operation.type === "call_end") {
       // Only a signed caller with the claimed call ID and occurrence hash can end this call.
       const [row] = await db.select({ id: communicationsLog.id, metadata: communicationsLog.metadata })
         .from(communicationsLog).where(and(receiptFor(operation.voiceHash, 180),
           sql`${communicationsLog.metadata}->>'callId'=${operation.callId}`)).limit(1);
-      if (!row) return res.sendStatus(403);
+      const sender = senderForReceipt(row?.metadata);
+      if (!row || !sender || !process.env[sender.tokenEnv]) return res.sendStatus(403);
       if ((row.metadata as { callTerminatedAt?: string } | null)?.callTerminatedAt) return res.json({ success: true });
-      const response = await graph(sender + "/calls", {
+      const response = await graph(sender, sender.phoneId + "/calls", {
         messaging_product: "whatsapp", call_id: operation.callId, action: "terminate",
       });
       const result = await response.json() as { success?: boolean };
@@ -124,19 +147,22 @@ export async function postScheduledLive(req: Request, res: Response) {
     }
     if (operation.type === "call") {
       if (Boolean(operation.answer) !== (operation.operation !== "terminate")) return res.sendStatus(400);
-      const [row] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(receiptFor(digest(operation.ticket)),
+      const [row] = await db.select({ id: communicationsLog.id, metadata: communicationsLog.metadata }).from(communicationsLog).where(and(receiptFor(digest(operation.ticket)),
         sql`${communicationsLog.metadata}->>'callId'=${operation.callId}`)).limit(1);
-      if (!row) return res.sendStatus(403);
-      const response = await graph(sender + "/calls", {
+      const sender = senderForReceipt(row?.metadata);
+      if (!row || !sender || !process.env[sender.tokenEnv]) return res.sendStatus(403);
+      const response = await graph(sender, sender.phoneId + "/calls", {
         messaging_product: "whatsapp", call_id: operation.callId, action: operation.operation,
         ...(operation.answer ? { session: { sdp_type: "answer", sdp: operation.answer } } : {}),
       });
       const result = await response.json() as { success?: boolean };
       return response.ok && result.success === true ? res.json({ success: true }) : res.sendStatus(502);
     }
+    const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
+    if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv] || operation.senderRoute !== sender.id))) return res.sendStatus(503);
     const body = scheduledInviteBody(operation);
     if (!body) return res.sendStatus(400);
-    if (await healthContactOptedOut(operation.phone)) return res.sendStatus(403);
+    if (await scheduledContactOptedOut(key, operation.phone)) return res.sendStatus(403);
     const claimed = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${operation.occurrence}))`);
       const [prior] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
@@ -144,12 +170,12 @@ export async function postScheduledLive(req: Request, res: Response) {
       if (prior) return null;
       const [row] = await tx.insert(communicationsLog).values({
         purpose, recipient: recipientHash(key, operation.phone), channel: "whatsapp", status: "pending",
-        metadata: { occurrence: operation.occurrence, ...(operation.voice ? { voiceHash: digest(operation.voice) } : {}) },
+        metadata: { occurrence: operation.occurrence, ...senderMetadata(sender), ...(operation.market ? { senderMarket: operation.market, ...(operation.transitionalMarket ? { transitionalMarket: operation.transitionalMarket } : {}) } : {}), ...(operation.voice ? { voiceHash: digest(operation.voice) } : {}) },
       }).returning({ id: communicationsLog.id });
       return row;
     });
     if (!claimed) return res.sendStatus(409);
-    const delivered = await graph(sender + "/messages", body);
+    const delivered = await graph(sender, sender.phoneId + "/messages", body);
     const result = await delivered.json() as { messages?: { id?: string; message_status?: string }[] };
     const message = result.messages?.[0];
     if (!delivered.ok || !message?.id?.startsWith("wamid.") ||

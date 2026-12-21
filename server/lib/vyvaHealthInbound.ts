@@ -9,14 +9,15 @@ export function validHealthSignature(raw: Buffer, signature: string, secret: str
   const expected = crypto.createHmac("sha256", secret).update(raw).digest();
   return crypto.timingSafeEqual(expected, Buffer.from(signature.slice(7), "hex"));
 }
-export function healthInboundMessages(payload: unknown): HealthInbound[] {
+export function healthInboundMessages(payload: unknown, phoneId = HEALTH_PHONE_ID, accountId?: string): HealthInbound[] {
   const root = record(payload);
   if (root.object !== "whatsapp_business_account") return [];
   const result: HealthInbound[] = [];
   for (const entry of Array.isArray(root.entry) ? root.entry : []) {
+    if (accountId && record(entry).id !== accountId) continue;
     for (const change of Array.isArray(record(entry).changes) ? record(entry).changes as unknown[] : []) {
       const value = record(record(change).value);
-      if (record(change).field !== "messages" || record(value.metadata).phone_number_id !== HEALTH_PHONE_ID) continue;
+      if (record(change).field !== "messages" || record(value.metadata).phone_number_id !== phoneId) continue;
       for (const item of Array.isArray(value.messages) ? value.messages : []) {
         const m = record(item);
         const time = typeof m.timestamp === "string" && /^\d{10}$/.test(m.timestamp) ? Number(m.timestamp) * 1000 : NaN;

@@ -3,7 +3,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, expect, it, vi } from "vitest";
 
-const database = vi.hoisted(() => ({ select: vi.fn(), update: vi.fn() }));
+const database = vi.hoisted(() => ({ select: vi.fn(), update: vi.fn(), execute: vi.fn(), transaction: vi.fn() }));
 vi.mock("../db.js", () => ({ db: database }));
 import { postScheduledLive, scheduledInviteBody } from "./vyvaHealthScheduledLive.js";
 
@@ -78,5 +78,69 @@ it("terminates only the claimed scheduled call using its receipt, and acknowledg
   expect(JSON.parse(String(graph.mock.calls[0][1]?.body))).toEqual({ messaging_product: "whatsapp", call_id: "wacid.fixture", action: "terminate" });
   expect(save).toHaveBeenCalledTimes(1);
   expect((await post(payload)).body).toEqual({ success: true });
+  expect(graph).toHaveBeenCalledTimes(1);
+});
+
+function marketFixture() {
+  vi.stubEnv("BC_LIVE_RELAY_SECRET", key);
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  vi.stubEnv("BC_WHATSAPP_MARKETS", JSON.stringify({ ES: "health227", FR: "fr_sender" }));
+  vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({ fr_sender: { accountId: "123456", phoneId: "654321", tokenEnv: "META_FR_TOKEN", appSecretEnv: "META_FR_SECRET", verifyTokenEnv: "META_FR_VERIFY" } }));
+  vi.stubEnv("META_FR_TOKEN", "fixture-fr-token");
+  vi.stubEnv("META_FR_SECRET", "fixture-fr-app");
+  vi.stubEnv("META_FR_VERIFY", "fixture-fr-verify");
+  vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "fixture-es-token");
+  vi.stubEnv("META_VYVA_HEALTH_APP_SECRET", "fixture-es-app");
+  vi.stubEnv("META_VYVA_HEALTH_VERIFY_TOKEN", "fixture-es-verify");
+}
+
+it("selects a sender by market, checks its own templates and never implicitly falls back", async () => {
+  marketFixture();
+  const graph = vi.fn<typeof fetch>().mockImplementation(async (raw, options) => {
+    const path = new URL(String(raw)).pathname;
+    if (path === "/v27.0/654321/settings") return Response.json({ calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
+    expect(path).toBe("/v27.0/123456/message_templates");
+    expect(options?.headers).toMatchObject({ authorization: "Bearer fixture-fr-token" });
+    return Response.json({ data: [{ name: "vyva_brain_coach_voice_v1", language: "de", status: "APPROVED", category: "UTILITY" }] });
+  });
+  vi.stubGlobal("fetch", graph);
+  const preflight = { type: "preflight", template: { mode: "voice", language: "de" } };
+  expect((await post({ ...preflight, market: "FR", transitionalMarket: "ES" })).body).toMatchObject({ senderRoute: "fr_sender" });
+  expect((await post({ ...preflight, market: "DE" })).status).toBe(503);
+  expect((await post({ type: "route", market: "ES" })).body).toMatchObject({ senderRoute: "health227" });
+  expect(graph).toHaveBeenCalledTimes(2);
+});
+
+it("uses the sender pinned to the original invite for hangup even after its market is reassigned", async () => {
+  marketFixture();
+  vi.stubEnv("BC_WHATSAPP_MARKETS", JSON.stringify({ ES: "health227", FR: "health227" }));
+  const limit = vi.fn().mockResolvedValue([{ id: "receipt", metadata: { senderRoute: "fr_sender", senderAccountId: "123456", senderPhoneNumberId: "654321" } }]);
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit }) }) });
+  database.update.mockReturnValue({ set: () => ({ where: vi.fn().mockResolvedValue(undefined) }) });
+  const graph = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ success: true }));
+  vi.stubGlobal("fetch", graph);
+  expect((await post({ type: "call_end", voiceHash: "a".repeat(64), callId: "wacid.fixture" })).body).toEqual({ success: true });
+  expect(String(graph.mock.calls[0][0])).toBe("https://graph.facebook.com/v27.0/654321/calls");
+  expect(graph.mock.calls[0][1]?.headers).toMatchObject({ authorization: "Bearer fixture-fr-token" });
+});
+
+
+it("sends exactly once through the market sender and commits the sender with the invite", async () => {
+  marketFixture();
+  database.execute.mockResolvedValue({ rows: [{ blocked: false }] });
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue([]) }) }) });
+  const save = vi.fn().mockResolvedValue(undefined);
+  database.update.mockReturnValue({ set: () => ({ where: save }) });
+  const values = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: "receipt" }]) });
+  database.transaction.mockImplementation(async fn => fn({ execute: vi.fn(), select: database.select, insert: () => ({ values }) }));
+  const graph = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ messages: [{ id: "wamid.fixture", message_status: "accepted" }] }));
+  vi.stubGlobal("fetch", graph);
+  const payload = { type: "invite", market: "FR", senderRoute: "fr_sender", occurrence: "a".repeat(64), phone: "+15555550123", template: { mode: "voice", language: "en_GB" }, voice: "b".repeat(64) };
+  expect((await post({ ...payload, senderRoute: "health227" })).status).toBe(503);
+  expect(graph).not.toHaveBeenCalled();
+  expect((await post(payload)).status).toBe(200);
+  expect(String(graph.mock.calls[0][0])).toBe("https://graph.facebook.com/v27.0/654321/messages");
+  expect(graph.mock.calls[0][1]?.headers).toMatchObject({ authorization: "Bearer fixture-fr-token" });
+  expect(values).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ senderRoute: "fr_sender", senderAccountId: "123456", senderPhoneNumberId: "654321", senderMarket: "FR" }) }));
   expect(graph).toHaveBeenCalledTimes(1);
 });

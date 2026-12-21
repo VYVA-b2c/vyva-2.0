@@ -81,7 +81,7 @@ import { accountAuditRequestContext } from "./lib/accountAuditContext.js";
 import { accountAuditRouter } from "./routes/accountAudit.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
-import { getPrivateCallingChallenge, postPrivateCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
+import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
 import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
 import { postScheduledQa } from "./routes/vyvaHealthScheduledQa.js";
@@ -230,6 +230,8 @@ app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256k
 const privateCallingWebhook = "/api/webhooks/meta/vyva-health-private-calls";
 app.get(privateCallingWebhook, getPrivateCallingChallenge);
 app.post(privateCallingWebhook, express.raw({ type: "application/json", limit: "128kb" }), postPrivateCallingEvent);
+app.get("/api/webhooks/meta/brain-coach", getMarketCallingChallenge);
+app.post("/api/webhooks/meta/brain-coach", express.raw({ type: "application/json", limit: "128kb" }), postMarketCallingEvent);
 app.post("/api/internal/whatsapp/vyva-health/private-calling/qa-practice", whatsAppPracticeRateLimiter,
   express.json({ limit: "1kb" }), postWhatsAppQaPractice);
 app.post("/api/internal/whatsapp/vyva-health/private-calling/scheduled-qa", express.json({ limit: "128kb" }), postScheduledQa);

@@ -2,7 +2,8 @@ import express from "express";
 import request from "supertest";
 import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-vi.mock("../db.js", () => ({ db: { transaction: vi.fn() } }));
+const database = vi.hoisted(() => ({ transaction: vi.fn(), select: vi.fn(), update: vi.fn(), execute: vi.fn() }));
+vi.mock("../db.js", () => ({ db: database }));
 import { forwardScheduledCallingOffers, getPrivateCallingChallenge, postPrivateCallingEvent, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
 
 const app = express();
@@ -64,4 +65,26 @@ it("fails closed when the pilot is disabled and rejects unverified payloads", as
   expect((await request(app).post("/hook").type("json").send(raw)).status).toBe(401);
   const signature = createHmac("sha256", "meta-test-secret").update(raw).digest("hex");
   expect((await request(app).post("/hook").type("json").set("x-hub-signature-256", `sha256=${signature}`).send(raw)).status).toBe(503);
+});
+
+
+it("forwards a market call with its original sender only when its app and receipt match", async () => {
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  const key="fixture-live-relay-key-".repeat(3);
+  vi.stubEnv("BC_LIVE_RELAY_SECRET",key);
+  vi.stubEnv("BC_WHATSAPP_SENDERS",JSON.stringify({fr_sender:{accountId:"123456",phoneId:"654321",tokenEnv:"META_FR_TOKEN",appSecretEnv:"META_FR_SECRET",verifyTokenEnv:"META_FR_VERIFY"}}));
+  vi.stubEnv("META_FR_SECRET","fixture-fr-app");
+  database.execute.mockResolvedValue({rows:[{blocked:false}]});
+  const limit=vi.fn().mockResolvedValueOnce([{id:"receipt",metadata:{}}]).mockResolvedValueOnce([{id:"receipt",metadata:{senderRoute:"fr_sender",senderAccountId:"123456",senderPhoneNumberId:"654321"}}]).mockResolvedValueOnce([]);
+  database.select.mockReturnValue({from:()=>({where:()=>({limit})})});
+  database.update.mockReturnValue({set:()=>({where:()=>({returning:vi.fn().mockResolvedValue([{id:"receipt"}])})})});
+  const scheduled={...incoming,id:"wacid.market",timestamp:String(Math.floor(Date.now()/1000)),direction:"USER_INITIATED",cta_payload:"bc1_"+"a".repeat(64)};
+  const payload=envelope([scheduled],"calls","123456","654321");
+  const send=vi.fn<typeof fetch>().mockResolvedValue(new Response(null,{status:204}));
+  expect(await forwardScheduledCallingOffers(payload,"wrong-app",send)).toBe(false);
+  expect(await forwardScheduledCallingOffers(payload,"fixture-fr-app",send)).toBe(false); // Correct webhook, wrong invitation sender.
+  expect(await forwardScheduledCallingOffers(payload,"fixture-fr-app",send)).toBe(true);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(payload);
+  expect(send.mock.calls[0][1]?.headers).toMatchObject({"x-vyva-live-webhook":"sha256="+createHmac("sha256",key).update("scheduled-live-webhook-v1:"+String(send.mock.calls[0][1]?.body)).digest("hex")});
 });

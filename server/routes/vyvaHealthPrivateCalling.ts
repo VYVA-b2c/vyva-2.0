@@ -6,7 +6,9 @@ import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { openQaStudio, privateCallMaximumAgeMs, qaCallPurpose, qaInviteForCall, qaInvitePurpose } from "./vyvaHealthWhatsAppQa.js";
 import { claimScheduledQaCall, scheduledQaPermit } from "./vyvaHealthScheduledQa.js";
-import { claimScheduledLiveCall, liveScheduledRelayKey } from "./vyvaHealthScheduledLive.js";
+import { claimScheduledLiveCall, liveScheduledRelayKey, saveScheduledMarketOptOut } from "./vyvaHealthScheduledLive.js";
+import { legacyHealthSender, registeredSenders, senderForWebhook, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
+import { chooseHealthFollowup, healthInboundMessages, validHealthSignature } from "../lib/vyvaHealthInbound.js";
 
 const accountId = "1154439700568227";
 const phoneId = "1415540394986232";
@@ -21,7 +23,7 @@ const offer = z.object({
   cta_payload: z.string().max(512).optional(),
   timestamp: z.string().regex(/^\d{10}$/), session: z.object({ sdp_type: z.literal("offer"), sdp }),
 });
-const callValue = z.object({ metadata: z.object({ phone_number_id: z.literal(phoneId) }), calls: z.array(z.unknown()) });
+const callValue = z.object({ metadata: z.object({ phone_number_id: z.string() }), calls: z.array(z.unknown()) });
 const studioAnswer = z.object({ answer: sdp });
 
 function equal(a: string, b: string) {
@@ -37,7 +39,7 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
     for (const change of entry.changes) {
       if (change.field !== "calls") continue;
       const value = callValue.safeParse(change.value);
-      if (!value.success) continue;
+      if (!value.success || value.data.metadata.phone_number_id !== phoneId) continue;
       for (const candidate of value.data.calls) {
         const call = offer.safeParse(candidate);
         if (!call.success || call.data.cta_payload?.startsWith("bc1_") || call.data.from.replace(/^\+/, "") !== tester) continue;
@@ -56,46 +58,59 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
   if (!live && !qa) return false;
   const parsed = calls.safeParse(payload);
   if (!parsed.success) return false;
-  const scheduled = [];
+  const scheduled = new Map<string,{sender:WhatsAppSender;offers:z.infer<typeof offer>[]}>();
   let qaForwarded = false;
+  // Market webhooks receive only routes authenticated by the callback app.
+  // Preserve the health account's existing inbound handling and private QA.
+  if (liveKey) for (const sender of registeredSenders()) {
+    if (sender.id === legacyHealthSender.id || process.env[sender.appSecretEnv] !== secret) continue;
+    for (const message of healthInboundMessages(payload, sender.phoneId, sender.accountId)) {
+      if (chooseHealthFollowup(message.text).optOut) await saveScheduledMarketOptOut(liveKey, message.from, message.id, sender);
+    }
+  }
   for (const entry of parsed.data.entry) {
-    if (entry.id !== accountId) continue;
     for (const change of entry.changes) {
       if (change.field !== "calls") continue;
       const value = callValue.safeParse(change.value);
       if (!value.success) continue;
+      const sender = entry.id === accountId && value.data.metadata.phone_number_id === phoneId &&
+          (!process.env[legacyHealthSender.appSecretEnv] || process.env[legacyHealthSender.appSecretEnv] === secret)
+        ? legacyHealthSender : senderForWebhook(entry.id, value.data.metadata.phone_number_id, secret);
+      if (!sender || (sender.id !== legacyHealthSender.id && !liveKey)) continue;
       for (const candidate of value.data.calls) {
         const call = offer.safeParse(candidate);
         if (!call.success || call.data.direction !== "USER_INITIATED" ||
             !/^bc1_[a-f0-9]{64}$/.test(call.data.cta_payload ?? "")) continue;
         const ticket = call.data.cta_payload?.slice(4);
-        if (qa && ticket === qa.schedule) {
+        if (qa && ticket === qa.schedule && sender.id === legacyHealthSender.id) {
           const age = Date.now() - Number(call.data.timestamp) * 1000;
           if (age >= -5000 && age <= privateCallMaximumAgeMs &&
               await claimScheduledQaCall(ticket, call.data.id, call.data.from.replace(/^\+/, ""))) {
-            await forwardScheduledEnvelope([call.data], qa.token, "x-vyva-qa-signature", send);
+            await forwardScheduledEnvelope([call.data], qa.token, "x-vyva-qa-signature", send, sender);
             qaForwarded = true;
           }
         } else if (live) {
           if (liveKey) {
             const age = Date.now() - Number(call.data.timestamp) * 1000;
             if (!ticket || age < -5000 || age > privateCallMaximumAgeMs ||
-                !await claimScheduledLiveCall(liveKey, ticket, call.data.id, "+" + call.data.from.replace(/^\+/, ""))) continue;
+                !await claimScheduledLiveCall(liveKey, ticket, call.data.id, "+" + call.data.from.replace(/^\+/, ""), sender)) continue;
           }
-          scheduled.push(call.data);
+          const group = scheduled.get(sender.id) ?? { sender, offers: [] };
+          group.offers.push(call.data);
+          scheduled.set(sender.id, group);
         }
       }
     }
   }
-  if (!scheduled.length) return qaForwarded;
-  await forwardScheduledEnvelope(scheduled, liveKey ?? secret, liveKey ? "x-vyva-live-webhook" : "x-hub-signature-256", send);
-  return true;
+  for (const { sender, offers } of scheduled.values())
+    await forwardScheduledEnvelope(offers, liveKey ?? secret, liveKey ? "x-vyva-live-webhook" : "x-hub-signature-256", send, sender);
+  return scheduled.size > 0 || qaForwarded;
 }
 
 async function forwardScheduledEnvelope(scheduled: z.infer<typeof offer>[], secret: string,
-    header: "x-vyva-qa-signature" | "x-vyva-live-webhook" | "x-hub-signature-256", send: typeof globalThis.fetch) {
-  const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: accountId, changes: [
-    { field: "calls", value: { metadata: { phone_number_id: phoneId }, calls: scheduled } },
+    header: "x-vyva-qa-signature" | "x-vyva-live-webhook" | "x-hub-signature-256", send: typeof globalThis.fetch, sender: WhatsAppSender) {
+  const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: sender.accountId, changes: [
+    { field: "calls", value: { metadata: { phone_number_id: sender.phoneId }, calls: scheduled } },
   ] }] });
   const signature = createHmac("sha256", secret)
     .update(header === "x-vyva-live-webhook" ? "scheduled-live-webhook-v1:" + body : body).digest("hex");
@@ -104,6 +119,24 @@ async function forwardScheduledEnvelope(scheduled: z.infer<typeof offer>[], secr
     headers: { "content-type": "application/json", [header]: `sha256=${signature}` }, body,
   });
   if (response.status !== 204) throw new Error("Scheduled call webhook did not confirm delivery");
+}
+
+export function getMarketCallingChallenge(req: Request, res: Response) {
+  const submitted = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+  if (req.query["hub.mode"] !== "subscribe" || typeof submitted !== "string" || typeof challenge !== "string" || !/^\d{1,100}$/.test(challenge) ||
+      !registeredSenders().some(sender => { const token = process.env[sender.verifyTokenEnv]; return token && equal(submitted, token); }))
+    return res.sendStatus(403);
+  return res.type("text/plain").send(challenge);
+}
+
+export async function postMarketCallingEvent(req: Request, res: Response) {
+  if (!Buffer.isBuffer(req.body)) return res.sendStatus(401);
+  const signature = req.get("x-hub-signature-256") ?? "";
+  const secret = registeredSenders().map(sender => process.env[sender.appSecretEnv]).find(value => value && validHealthSignature(req.body, signature, value));
+  if (!secret) return res.sendStatus(401);
+  try { await forwardScheduledCallingOffers(JSON.parse(req.body.toString("utf8")), secret); return res.sendStatus(204); }
+  catch { return res.sendStatus(503); }
 }
 
 export function getPrivateCallingChallenge(req: Request, res: Response) {
