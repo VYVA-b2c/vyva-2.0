@@ -14,6 +14,7 @@ import {
   Info,
   Lock,
   LogOut,
+  type LucideIcon,
   MessageCircle,
   Shield,
   Star,
@@ -57,7 +58,7 @@ function buildMailtoUrl(subject: string, body: string) {
 }
 
 interface RowProps {
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: LucideIcon;
   iconBg: string;
   iconColor: string;
   title: string;
