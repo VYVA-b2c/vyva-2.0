@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Camera, Check, ChevronLeft, FileText, Mic, PackageOpen, Pencil, Pill, Plus, ShoppingCart, Sparkles } from "lucide-react";
+import { CalendarDays, Camera, ChevronLeft, FileText, Mic, PackageOpen, Pencil, Pill, Plus, ShoppingCart, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import "./medication.css";
 import { apiFetch } from "@/lib/queryClient";
 import { CanonicalFlowIcon } from "@/components/CanonicalDetailFlowShell";
 import ShowVyvaCaptureCoach from "@/components/ShowVyvaCaptureCoach";
@@ -155,6 +156,7 @@ export default function MyMedicines({
   const [selectedMedicine, setSelectedMedicine] = useState<MyMedicine | null>(null);
   const [addChoiceOpen, setAddChoiceOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [confirmDiscontinue, setConfirmDiscontinue] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [form, setForm] = useState<AddForm>(EMPTY_FORM);
   const [editOpen, setEditOpen] = useState(false);
@@ -337,6 +339,7 @@ export default function MyMedicines({
   }
 
   function startEdit(medicine: MyMedicine) {
+    setConfirmDiscontinue(false);
     setEditForm({
       display_name: medicine.display_name,
       purpose_text: medicine.purpose_text ?? "",
@@ -359,7 +362,7 @@ export default function MyMedicines({
   }
 
   function medicineDoseLine(medicine: MyMedicine) {
-    return truncateAtWord(medicine.dose_text || t("meds.myMedicines.routineMissing", "Routine to add"), 82);
+    return medicine.dose_text || t("meds.myMedicines.routineMissing", "Routine to add");
   }
 
   function medicinePurposeLine(medicine: MyMedicine) {
@@ -370,27 +373,28 @@ export default function MyMedicines({
 
   if (selectedMedicine) {
     return (
-      <section className="mt-2 rounded-[24px] border border-[#E6DCEB] bg-white p-4 shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-testid="section-my-medicines-detail" data-accent-contract="ask-dr-ai-surface">
+      <section className="medicine-panel mt-2 rounded-[24px] border border-[#E6DCEB] bg-white p-4 shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-testid="section-my-medicines-detail" data-accent-contract="ask-dr-ai-surface">
         <button
           type="button"
           onClick={() => {
+            if (confirmDiscontinue) {
+              setConfirmDiscontinue(false);
+              return;
+            }
             if (editOpen) {
               setEditOpen(false);
               return;
             }
             setSelectedMedicine(null);
           }}
-          className="vyva-tap inline-flex min-h-[48px] items-center gap-2 rounded-[17px] border border-[#DED3E2] bg-white px-4 font-body text-[16px] font-black text-[#7024C4]"
+          className="vyva-tap inline-flex min-h-11 items-center gap-1 font-body text-[15px] font-bold text-vyva-purple"
         >
           <ChevronLeft size={18} strokeWidth={2.35} aria-hidden="true" />
           {t("meds.myMedicines.back", "Back")}
         </button>
 
         {editOpen ? (
-          <div className="mt-5" data-testid="panel-my-medicine-edit">
-            <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
-              {t("meds.myMedicines.reviewBeforeSave", "Review before saving")}
-            </p>
+          <div className="mt-2" data-testid="panel-my-medicine-edit">
             <h2 className="mt-1 font-body text-[28px] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#241238]">
               {t("meds.myMedicines.editTitle", "Edit medicine")}
             </h2>
@@ -437,7 +441,7 @@ export default function MyMedicines({
                 {t("meds.myMedicines.editSafety", "Copy the label wording. This screen does not change or recommend a dose.")}
               </p>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2">
               <button
                 type="button"
                 onClick={() => setEditOpen(false)}
@@ -452,7 +456,7 @@ export default function MyMedicines({
                 onClick={() => updateMutation.mutate({ medicineId: selectedMedicine.id, values: editForm })}
                 className="vyva-tap min-h-[56px] rounded-[18px] bg-vyva-purple px-4 font-body text-[17px] font-black text-white disabled:opacity-50"
               >
-                {updateMutation.isPending ? t("common.saving", "Saving...") : t("meds.myMedicines.saveChanges", "Confirm changes")}
+                {updateMutation.isPending ? t("common.saving", "Saving...") : t("meds.myMedicines.saveChanges", "Save changes")}
               </button>
             </div>
           </div>
@@ -462,37 +466,49 @@ export default function MyMedicines({
               <CanonicalFlowIcon icon={Pill} goldAccent="pill" />
               <h2 className="min-w-0 font-body text-[28px] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#241238]">{selectedMedicine.display_name}</h2>
             </div>
-            <dl className="mt-5 divide-y divide-[#E9E0EC] rounded-[18px] border border-[#DED3E2] bg-[#FCFAFD] px-4">
-              <div className="py-3">
-                <dt className="font-body text-[11px] font-black uppercase tracking-[0.08em] text-[#746A72]">{t("meds.myMedicines.scheduleLabel", "Dose and routine")}</dt>
-                <dd className="mt-1 font-body text-[16px] font-black leading-snug text-[#241238]">{selectedMedicine.dose_text || t("meds.myMedicines.noDose", "Routine not added yet")}</dd>
+            {confirmDiscontinue ? (
+              <div role="group" aria-labelledby="discontinue-title" className="mt-4 rounded-[18px] border border-red-200 p-4">
+                <h3 id="discontinue-title" className="font-bold">{t("meds.myMedicines.discontinueQuestion", { name: selectedMedicine.display_name, defaultValue: "Mark {{name}} as discontinued?" })}</h3>
+                <p className="mt-1 text-[15px]">{t("meds.myMedicines.discontinueNote", "This moves the medicine to your previous medicines in VYVA. It does not change your prescription.")}</p>
+                {discontinueMutation.isError && <p role="alert">{t("meds.myMedicines.discontinueError", "Could not update your list. Please try again.")}</p>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" disabled={discontinueMutation.isPending} onClick={() => setConfirmDiscontinue(false)} className="vyva-tap min-h-11 flex-auto rounded-full border px-3 font-bold">{t("common.cancel", "Cancel")}</button>
+                  <button type="button" disabled={discontinueMutation.isPending} onClick={() => discontinueMutation.mutate(selectedMedicine.id)} className="vyva-tap min-h-11 flex-auto rounded-full bg-red-700 px-3 font-bold text-white">{t("common.confirm", "Confirm")}</button>
+                </div>
               </div>
-              <div className="py-3">
-                <dt className="font-body text-[11px] font-black uppercase tracking-[0.08em] text-[#746A72]">{t("meds.myMedicines.purposeLabel", "What it is for")}</dt>
-                <dd className="mt-1 font-body text-[15px] font-bold leading-snug text-[#241238]">{selectedMedicine.purpose_text || t("meds.myMedicines.noPurpose", "Purpose not added yet")}</dd>
-              </div>
-              {selectedMedicine.prescriber_name ? <div className="py-3"><dt className="font-body text-[11px] font-black uppercase tracking-[0.08em] text-[#746A72]">{t("meds.myMedicines.prescriber", "Prescribed by")}</dt><dd className="mt-1 font-body text-[15px] font-bold text-[#241238]">{selectedMedicine.prescriber_name}</dd></div> : null}
-              {selectedMedicine.refill_due_date ? <div className="py-3"><dt className="font-body text-[11px] font-black uppercase tracking-[0.08em] text-[#746A72]">{t("meds.myMedicines.refillDue", "Next refill")}</dt><dd className="mt-1 font-body text-[15px] font-bold text-[#241238]">{selectedMedicine.refill_due_date}</dd></div> : null}
-            </dl>
-            <button
-              type="button"
-              data-testid="button-my-medicine-edit"
-              onClick={() => startEdit(selectedMedicine)}
-              className="vyva-tap mt-6 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] bg-vyva-purple px-5 font-body text-[17px] font-black text-white"
-            >
-              <Pencil size={18} strokeWidth={2.35} aria-hidden="true" />
-              {t("meds.myMedicines.editDetails", "Review and edit details")}
-            </button>
-            <button
-              type="button"
-              data-testid="button-my-medicine-discontinue"
-              onClick={() => discontinueMutation.mutate(selectedMedicine.id)}
-              disabled={discontinueMutation.isPending}
-              className="vyva-tap mt-3 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] border border-[#FBCACA] bg-[#FEF2F2] px-5 font-body text-[17px] font-black text-[#B91C1C]"
-            >
-              <Check size={18} strokeWidth={2.35} aria-hidden="true" />
-              {t("meds.myMedicines.discontinue", "Mark as discontinued")}
-            </button>
+            ) : (
+              <>
+                <dl className="mt-3 divide-y divide-[#E9E0EC] px-1">
+                  <div className="py-3">
+                    <dt className="font-body text-[14px] font-semibold text-vyva-text-2">{t("meds.myMedicines.scheduleLabel", "Dose and routine")}</dt>
+                    <dd className="mt-1 font-body text-[16px] font-black leading-snug text-[#241238]">{selectedMedicine.dose_text || t("meds.myMedicines.noDose", "Routine not added yet")}</dd>
+                  </div>
+                  <div className="py-3">
+                    <dt className="font-body text-[14px] font-semibold text-vyva-text-2">{t("meds.myMedicines.purposeLabel", "What it is for")}</dt>
+                    <dd className="mt-1 font-body text-[15px] font-bold leading-snug text-[#241238]">{selectedMedicine.purpose_text || t("meds.myMedicines.noPurpose", "Purpose not added yet")}</dd>
+                  </div>
+                  {selectedMedicine.prescriber_name ? <div className="py-3"><dt className="font-body text-[14px] font-semibold text-vyva-text-2">{t("meds.myMedicines.prescriber", "Prescribed by")}</dt><dd className="mt-1 font-body text-[15px] font-bold text-[#241238]">{selectedMedicine.prescriber_name}</dd></div> : null}
+                  {selectedMedicine.refill_due_date ? <div className="py-3"><dt className="font-body text-[14px] font-semibold text-vyva-text-2">{t("meds.myMedicines.refillDue", "Next refill")}</dt><dd className="mt-1 font-body text-[15px] font-bold text-[#241238]">{selectedMedicine.refill_due_date}</dd></div> : null}
+                </dl>
+                <button
+                  type="button"
+                  data-testid="button-my-medicine-edit"
+                  onClick={() => startEdit(selectedMedicine)}
+                  className="vyva-tap mt-3 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-5 font-body text-[17px] font-black text-white"
+                >
+                  <Pencil size={18} strokeWidth={2.35} aria-hidden="true" />
+                  {t("meds.myMedicines.editDetails", "Edit details")}
+                </button>
+                <button
+                  type="button"
+                  data-testid="button-my-medicine-discontinue"
+                  onClick={() => { discontinueMutation.reset(); setConfirmDiscontinue(true); }}
+                  className="vyva-tap mt-2 min-h-11 w-full rounded-full font-body text-[15px] font-bold text-red-700"
+                >
+                  {t("meds.myMedicines.discontinue", "Mark as discontinued")}
+                </button>
+              </>
+            )}
           </>
         )}
       </section>
@@ -500,63 +516,65 @@ export default function MyMedicines({
   }
 
   return (
-    <section className="mt-3 rounded-[28px] border border-[#E6DCEB] bg-white p-[22px] shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-medicine-summary={!addOpen || undefined} data-testid="section-my-medicines" data-accent-contract="ask-dr-ai-surface">
+    <section className="medicine-panel mt-2 rounded-[24px] border border-[#E6DCEB] bg-white p-4 shadow-[0_16px_40px_rgba(63,45,75,0.08)]" data-medicine-summary={!addOpen || undefined} data-testid="section-my-medicines" data-accent-contract="ask-dr-ai-surface">
       <div>
         <span className="sr-only">{t("meds.myMedicines.title", "My Medicines")}</span>
-        {isAddingMedicine && (
-          <h2 className="font-display text-[24px] font-bold leading-tight text-[#241238]">
-            {addChoiceOpen
-              ? t("meds.myMedicines.addTitle", "Add medicine")
-              : t("meds.myMedicines.addDetailsTitle", "Copy the label details")}
-          </h2>
+        {addChoiceOpen && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-[23px] font-bold">{t("meds.myMedicines.addTitle", "Add medicine")}</h2>
+            <button type="button" className="vyva-tap min-h-11 px-2 font-bold text-vyva-purple" data-testid="button-my-medicines-list" onClick={() => setAddChoiceOpen(false)}>
+              {t("common.cancel", "Cancel")}
+            </button>
+          </div>
         )}
-        {!isAddingMedicine && !isLoading ? (
-          <h2 className="font-body text-[17px] font-bold text-[#514060]">
+        {!isAddingMedicine && !isLoading && activeMedicines.length > 0 && (
+          <h2 className="font-display text-[21px] font-bold">
             {activeMedicines.length === 1
               ? t("meds.myMedicines.savedCountOne", "1 medicine saved")
               : t("meds.myMedicines.savedCountMany", { count: activeMedicines.length, defaultValue: "{{count}} medicines saved" })}
           </h2>
-        ) : null}
-        {isAddingMedicine ? (
-          <button
-            type="button"
-            data-testid="button-my-medicines-list"
-            onClick={() => {
-              setAddOpen(false);
-              setAddChoiceOpen(false);
-            }}
-            className="vyva-tap mt-2 inline-flex min-h-11 items-center gap-1 rounded-full bg-[#F3E8FF] px-3 font-body text-[15px] font-bold text-vyva-purple"
-          >
-            <ChevronLeft size={18} strokeWidth={2.35} aria-hidden="true" />
-            {t("meds.myMedicines.list", "List")}
-          </button>
-        ) : null}
+        )}
       </div>
 
       {addOpen ? (
-        <div className="mt-5 border-t border-[#E9E0EC] pt-5" data-testid="panel-my-medicines-add">
-          <button
-            type="button"
-            onClick={() => {
-              setAddOpen(false);
-              setAddChoiceOpen(true);
-            }}
-            className="vyva-tap mb-4 inline-flex min-h-[48px] items-center gap-2 rounded-[17px] border border-[#DED3E2] bg-white px-4 font-body text-[15px] font-black text-vyva-purple"
-          >
-            <ChevronLeft size={18} strokeWidth={2.35} aria-hidden="true" />
-            {t("meds.myMedicines.method", "Method")}
-          </button>
+        <div data-testid="panel-my-medicines-add">
+          <div className="flex items-center justify-between gap-2 text-[15px] font-bold text-vyva-purple">
+            <button
+              type="button"
+              className="vyva-tap inline-flex min-h-11 items-center gap-1"
+              onClick={() => {
+                if (stepIndex > 0) setStepIndex(stepIndex - 1);
+                else {
+                  setAddOpen(false);
+                  setAddChoiceOpen(true);
+                }
+              }}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+              {t("meds.myMedicines.back", "Back")}
+            </button>
+            <span aria-live="polite">
+              {t("meds.myMedicines.step", { step: stepIndex + 1, total: FORM_STEPS.length, defaultValue: "Step {{step}} of {{total}}" })}
+            </span>
+          </div>
+          <div aria-hidden="true" className="medicine-progress mb-4 mt-1 flex gap-1.5">
+            {FORM_STEPS.map((step, index) => (
+              <span key={step} className={index <= stepIndex ? "h-1.5 flex-1 rounded-full bg-vyva-purple" : "h-1.5 flex-1 rounded-full bg-vyva-purple/15"} />
+            ))}
+          </div>
           {currentStep === "confirm" ? (
             <>
               <p className="font-body text-[22px] font-black leading-snug text-vyva-text-1">
-                {t("meds.myMedicines.confirm", "I will add this medicine. Is it correct?")}
+                {t("meds.myMedicines.confirm", "Check your medicine")}
               </p>
-              <p className="mt-3 rounded-[20px] bg-white p-4 font-body text-[22px] font-black leading-snug text-[#0F4C45]">
-                {[form.display_name, form.dose_text, form.purpose_text].filter(Boolean).join(", ")}
-              </p>
-              <div className="mt-3 rounded-[20px] border border-[#E2D5F1] bg-[linear-gradient(135deg,#FBF7FF_0%,#FFF9ED_100%)] p-4" data-testid="add-medicine-supply-review">
+              <div className="mt-3 leading-snug">
+                <h3 className="text-[20px] font-bold">{form.display_name}</h3>
+                <p className="mt-1 font-semibold">{form.dose_text}</p>
+                <p className="mt-1 text-[15px] text-vyva-text-2">{form.purpose_text}</p>
+              </div>
+              <div className="mt-3 rounded-[20px] border border-[#E2D5F1] bg-[linear-gradient(135deg,#FBF7FF_0%,#FFF9ED_100%)] p-3" data-testid="add-medicine-supply-review">
                 <div className="flex items-start gap-3">
-                  <CanonicalFlowIcon icon={PackageOpen} goldAccent="package" />
+                  <CanonicalFlowIcon icon={PackageOpen} />
                   <div>
                     <p className="font-body text-[12px] font-black uppercase tracking-[0.08em] text-[#854F0B]">
                       {t("meds.myMedicines.supplyReady", "Refill tracking ready")}
@@ -573,7 +591,7 @@ export default function MyMedicines({
                 </div>
               </div>
               {photoConfidence ? (
-                <p className="mt-3 rounded-[18px] border border-[#E2D5F1] bg-[#F8F4FF] px-4 py-3 font-body text-[14px] font-bold leading-snug text-[#5F4C69]">
+                <p className="mt-3 rounded-[18px] border border-[#E2D5F1] medicine-inset bg-[#F8F4FF] px-4 py-3 font-body text-[14px] font-bold leading-snug text-[#5F4C69]">
                   <Sparkles className="mr-2 inline text-[#7024C4]" size={17} aria-hidden="true" />
                   {photoConfidence === "high"
                     ? t("meds.myMedicines.photoReviewClear", "Clear package details found. Check every field—the image has been discarded.")
@@ -585,10 +603,10 @@ export default function MyMedicines({
                   {photoWarnings.map((warning) => <li key={warning}>{warning}</li>)}
                 </ul>
               ) : null}
-              <p className="mt-3 rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-3 font-body text-[14px] font-bold leading-snug text-amber-900">
+              <p className="mt-3 font-body text-[14px] font-semibold leading-snug text-vyva-text-2">
                 {t("meds.myMedicines.confirmSafety", "Check this against the medicine label. Saving it does not change your prescribed dose.")}
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2">
                 <button type="button" onClick={() => setStepIndex(0)} className="vyva-tap min-h-[56px] rounded-[18px] border border-[#DED3E2] bg-white px-5 font-body text-[17px] font-black text-vyva-purple">
                   {t("meds.myMedicines.edit", "Edit")}
                 </button>
@@ -605,45 +623,49 @@ export default function MyMedicines({
             </>
           ) : (
             <>
-              <p className="font-body text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-[#241238]">
+              <h2 id="medicine-step-title" className="font-body text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-[#241238]">
                 {currentStep === "name"
-                  ? t("meds.myMedicines.nameQuestion", "What do you call it?")
+                  ? t("meds.myMedicines.nameQuestion", "Medicine name on the label")
                   : currentStep === "purpose"
                     ? t("meds.myMedicines.purposeQuestion", "What is it for?")
                     : currentStep === "schedule"
-                      ? t("meds.myMedicines.scheduleQuestion", "When do you take it?")
-                      : t("meds.myMedicines.supplyQuestion", "How much medicine do you have?")}
-              </p>
+                      ? t("meds.myMedicines.scheduleQuestion", "What dose and when?")
+                      : t("meds.myMedicines.supplyQuestion", "Medicine supply")}
+              </h2>
               {currentStep === "name" ? (
                 <input
+                  aria-labelledby="medicine-step-title"
                   value={form.display_name}
                   onChange={(event) => setForm((current) => ({ ...current, display_name: event.target.value }))}
-                  placeholder={t("meds.myMedicines.namePlaceholder", "e.g. little white heart pill")}
+                  placeholder={t("meds.myMedicines.namePlaceholder", "Type the medicine name")}
                   className="mt-4 min-h-[56px] w-full rounded-[18px] border border-[#DED3E2] bg-white px-4 font-body text-[18px] font-bold text-vyva-text-1 outline-none focus:border-[#7024C4]"
                 />
               ) : currentStep === "purpose" ? (
                 <div className="mt-4 grid gap-3">
                   <input
+                    aria-labelledby="medicine-step-title"
                     value={form.purpose_text}
                     onChange={(event) => setForm((current) => ({ ...current, purpose_text: event.target.value }))}
                     placeholder={t("meds.myMedicines.purposePlaceholder", "e.g. for blood pressure")}
                     className="min-h-[56px] w-full rounded-[18px] border border-[#DED3E2] bg-white px-4 font-body text-[18px] font-bold text-vyva-text-1 outline-none focus:border-[#7024C4]"
                   />
+                  <label htmlFor="medicine-class" className="font-bold">{t("meds.myMedicines.classLabel", "Medicine category")}</label>
                   <select
+                    id="medicine-class"
                     value={form.drug_class_tag}
                     onChange={(event) => setForm((current) => ({ ...current, drug_class_tag: event.target.value }))}
                     className="min-h-[56px] w-full rounded-[18px] border border-[#DED3E2] bg-white px-4 font-body text-[17px] font-bold text-vyva-text-1 outline-none focus:border-[#7024C4]"
-                    aria-label={t("meds.myMedicines.classLabel", "Medicine type")}
                   >
                     {classTags.map((tag) => (
                       <option key={tag} value={tag}>{CLASS_LABELS[tag] ?? tag}</option>
                     ))}
                   </select>
+                  <label htmlFor="medicine-kind" className="font-bold">{t("meds.myMedicines.itemType", "Medicine kind")}</label>
                   <select
+                    id="medicine-kind"
                     value={form.item_type}
                     onChange={(event) => setForm((current) => ({ ...current, item_type: event.target.value as AddForm["item_type"] }))}
                     className="min-h-[56px] w-full rounded-[18px] border border-[#DED3E2] bg-white px-4 font-body text-[17px] font-bold text-vyva-text-1 outline-none focus:border-[#7024C4]"
-                    aria-label={t("meds.myMedicines.itemType", "Medicine kind")}
                   >
                     <option value="prescription">{t("meds.myMedicines.prescription", "Prescription")}</option>
                     <option value="otc">{t("meds.myMedicines.otc", "Over the counter")}</option>
@@ -659,20 +681,20 @@ export default function MyMedicines({
                   className="mt-4 min-h-[56px] w-full rounded-[18px] border border-[#DED3E2] bg-white px-4 font-body text-[18px] font-bold text-vyva-text-1 outline-none focus:border-[#7024C4]"
                 />
               ) : (
-                <div className="mt-4 grid gap-4" data-testid="panel-add-medicine-supply">
+                <div className="mt-3 grid gap-3" data-testid="panel-add-medicine-supply">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="vyva-tap flex min-h-[76px] items-center gap-3 rounded-[20px] border border-[#D8C4EE] bg-[linear-gradient(135deg,#FBF7FF_0%,#FFF9ED_100%)] px-4 py-3 text-left"
+                    className="vyva-tap flex min-h-[56px] items-center gap-3 rounded-[20px] border border-[#D8C4EE] bg-[linear-gradient(135deg,#FBF7FF_0%,#FFF9ED_100%)] px-4 py-3 text-left"
                   >
-                    <CanonicalFlowIcon icon={Camera} goldAccent="camera" />
+                    <CanonicalFlowIcon icon={Camera} />
                     <span>
                       <span className="block font-body text-[16px] font-black text-[#241238]">{t("meds.myMedicines.usePackagePhoto", "Use a package photo")}</span>
                       <span className="sr-only">{t("meds.myMedicines.photoOptional", "Optional · you review everything before saving")}</span>
                     </span>
                   </button>
                   {captureError ? <p role="alert" className="rounded-[16px] bg-red-50 px-4 py-3 font-body text-[14px] font-bold text-red-800">{captureError}</p> : null}
-                  <div className="grid grid-cols-[1fr_1.1fr] gap-3">
+                  <div className="grid grid-cols-2 items-end gap-3">
                     <label className="grid gap-1.5 font-body text-[14px] font-black text-[#241238]">
                       {t("meds.myMedicines.quantityLabel", "Package quantity")}
                       <input
@@ -704,11 +726,11 @@ export default function MyMedicines({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="grid gap-1.5 font-body text-[14px] font-black text-[#241238]">
-                      {t("meds.myMedicines.inventoryUnitsPerDose", "Stock units used each time")}
+                      {t("meds.myMedicines.inventoryUnitsPerDose", "Units per dose")}
                       <input type="number" min="0.01" step="0.01" value={form.inventory_units_per_dose} onChange={(event) => setForm((current) => ({ ...current, inventory_units_per_dose: event.target.value }))} className="min-h-[56px] rounded-[18px] border border-[#DED3E2] bg-white px-4 text-[17px] font-bold outline-none focus:border-[#7024C4]" />
                     </label>
                     <label className="grid gap-1.5 font-body text-[14px] font-black text-[#241238]">
-                      {t("meds.myMedicines.dailyFrequency", "Times each day")}
+                      {t("meds.myMedicines.dailyFrequency", "Times per day")}
                       <input type="number" min="0.01" step="0.01" value={form.daily_frequency} onChange={(event) => setForm((current) => ({ ...current, daily_frequency: event.target.value }))} className="min-h-[56px] rounded-[18px] border border-[#DED3E2] bg-white px-4 text-[17px] font-bold outline-none focus:border-[#7024C4]" />
                     </label>
                   </div>
@@ -720,10 +742,10 @@ export default function MyMedicines({
                     </span>
                   </label>
                   <label className="grid gap-1.5 font-body text-[14px] font-black text-[#241238]">
-                    {t("meds.myMedicines.alertThreshold", "Warn me when this many days remain")}
+                    {t("meds.myMedicines.alertThreshold", "Refill alert (days left)")}
                     <input type="number" min="1" max="90" step="1" value={form.refill_alert_days} onChange={(event) => setForm((current) => ({ ...current, refill_alert_days: event.target.value }))} className="min-h-[56px] rounded-[18px] border border-[#DED3E2] bg-white px-4 text-[17px] font-bold outline-none focus:border-[#7024C4]" />
                   </label>
-                  <div className="rounded-[18px] border border-[#E2D5F1] bg-[#FBF9FF] px-4 py-3">
+                  <div className="rounded-[18px] border border-[#E2D5F1] medicine-inset bg-[#FBF9FF] px-4 py-3">
                     <p className="font-body text-[12px] font-black uppercase tracking-[0.08em] text-[#854F0B]">{t("meds.myMedicines.estimatedCoverage", "Estimated coverage")}</p>
                     <p className="mt-1 font-body text-[16px] font-black text-[#241238]">
                       {supplyProjection ? t("meds.myMedicines.coverageSummary", { days: supplyProjection.days, date: supplyProjection.date, defaultValue: "About {{days}} days of supply, until {{date}}." }) : t("meds.myMedicines.enterQuantity", "Enter the package quantity to see an estimate.")}
@@ -761,7 +783,7 @@ export default function MyMedicines({
               <span className="font-body text-[16px] font-black text-[#241238]">{t("meds.myMedicines.manual", "Type it in")}</span>
             </button>
             <button type="button" onClick={() => fileInputRef.current?.click()} className="vyva-tap flex min-h-[60px] items-center gap-3 rounded-[18px] border border-[#D8C4EE] bg-[linear-gradient(135deg,#FBF7FF_0%,#FFF9ED_100%)] px-4 py-3 text-left shadow-[0_6px_16px_rgba(63,45,35,0.04)]">
-              <CanonicalFlowIcon icon={Camera} goldAccent="camera" />
+              <CanonicalFlowIcon icon={Camera} />
               <span>
                 <span className="block font-body text-[16px] font-black text-[#241238]">{t("meds.myMedicines.photo", "Take or upload a photo")}</span>
                 <span className="sr-only">{t("meds.myMedicines.photoSub", "VYVA drafts the label and supply details")}</span>
@@ -773,7 +795,7 @@ export default function MyMedicines({
 
       {!addOpen && !addChoiceOpen ? (
         <>
-          <div className="mt-5 grid gap-3" data-testid="list-my-medicines-active">
+          <div className="mt-3 grid divide-y divide-[#E9E0EC]" data-testid="list-my-medicines-active">
             {isLoading ? (
               <p className="font-body text-[20px] font-black text-vyva-text-2">{t("common.loading", "Loading...")}</p>
             ) : activeMedicines.length ? (
@@ -782,8 +804,8 @@ export default function MyMedicines({
                   <button
                     type="button"
                     data-testid={index === 0 ? "button-current-medicine-hero" : undefined}
-                    onClick={() => setSelectedMedicine(medicine)}
-                    className="vyva-tap flex min-h-[86px] w-full items-center gap-3 rounded-[18px] border border-[#E6DCEB] bg-[#FCFAFD] p-3 text-left focus-visible:ring-2 focus-visible:ring-[#7024C4]"
+                    onClick={() => { setConfirmDiscontinue(false); setSelectedMedicine(medicine); }}
+                    className="vyva-tap flex min-h-[86px] w-full items-center gap-3 rounded-xl py-3 text-left focus-visible:ring-2 focus-visible:ring-[#7024C4]"
                   >
                     <CanonicalFlowIcon icon={Pill} goldAccent="pill" />
                     <div className="min-w-0 flex-1 break-words font-body leading-snug">
@@ -796,7 +818,7 @@ export default function MyMedicines({
                 </div>
               ))
             ) : (
-              <div className="rounded-[18px] border border-dashed border-[#D8C4EE] bg-[#FBF8FF] p-5 text-center">
+              <div className="rounded-[18px] border border-dashed border-[#D8C4EE] medicine-inset bg-[#FBF8FF] p-5 text-center">
                 <p className="font-body text-[20px] font-black text-vyva-text-1">{t("meds.myMedicines.emptyTitle", "No medicines saved yet")}</p>
                 <p className="mx-auto mt-2 max-w-[310px] font-body text-[15px] font-semibold leading-[1.42] text-vyva-text-2">{t("meds.myMedicines.emptySub", "Add prescriptions, vitamins, and over-the-counter items here.")}</p>
               </div>
@@ -810,10 +832,10 @@ export default function MyMedicines({
               setAddOpen(false);
               setAddChoiceOpen(true);
             }}
-            className="vyva-tap mt-4 flex min-h-[60px] w-full items-center gap-3 rounded-[18px] border border-[#DED3E2] bg-[#FCFAFD] px-4 py-3 text-left transition hover:border-[#B99BCE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7024C4] focus-visible:ring-offset-2"
-          >
-            <CanonicalFlowIcon icon={Plus} goldAccent="plus" />
-            <span className="font-body text-[16px] font-black text-[#241238]">{t("meds.myMedicines.add", "Add medicine")}</span>
+            className="vyva-tap mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 font-bold text-white"
+        >
+          <Plus size={19} aria-hidden="true" />
+          <span>{t("meds.myMedicines.add", "Add medicine")}</span>
           </button>
 
           {previousMedicines.length ? (
@@ -824,7 +846,7 @@ export default function MyMedicines({
               {showPrevious ? (
                 <div className="mt-3 grid gap-2">
                   {previousMedicines.map((medicine) => (
-                    <p key={medicine.id} className="rounded-[18px] bg-[#F6F2EA] px-4 py-3 font-body text-[18px] font-bold text-vyva-text-2">
+                    <p key={medicine.id} className="rounded-[18px] medicine-inset bg-[#F6F2EA] px-4 py-3 font-body text-[18px] font-bold text-vyva-text-2">
                       {medicine.display_name}
                     </p>
                   ))}
@@ -833,7 +855,7 @@ export default function MyMedicines({
             </div>
           ) : null}
 
-          <details className="group mt-5 rounded-[18px] border border-[#E7DCF8] bg-[#FBF9FF] p-2" data-testid="my-medicines-more-help">
+          <details className="group mt-5 rounded-[18px] border border-[#E7DCF8] medicine-inset bg-[#FBF9FF] p-2" data-testid="my-medicines-more-help">
             <summary className="vyva-tap flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-[16px] px-3 font-body text-[16px] font-black text-vyva-purple">
               <span>{t("meds.myMedicines.moreHelp", "Reminders and refill help")}</span>
               <ChevronLeft className="rotate-180 transition-transform group-open:rotate-[270deg]" size={18} strokeWidth={2.35} aria-hidden="true" />

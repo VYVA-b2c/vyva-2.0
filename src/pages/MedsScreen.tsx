@@ -1434,7 +1434,7 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
       icon: LinkIcon,
       label: t("meds.check.title", "Check my medicines"),
       sub: medicineCheckSummary?.totalFlagCount
-        ? t("meds.check.homeCount", { count: medicineCheckSummary.totalFlagCount, defaultValue: "{{count}} to ask" })
+        ? t("meds.check.hasQuestions.title", { count: medicineCheckSummary.totalFlagCount, defaultValue: "{{count}} to ask" })
         : t("meds.check.askSub", "Ask the pharmacist"),
       onClick: () => navigate(`${routeBase}/interactions`),
       testId: "button-meds-primary-interactions",
@@ -1551,20 +1551,6 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [medicationScreenMode]);
-
-  const emptyGuidanceShown = useRef(false);
-  useEffect(() => {
-    if (medicationScreenMode !== "home" || todayLoading || !todayData || displayMeds.length > 0 || emptyGuidanceShown.current) return;
-    const timer = window.setTimeout(() => {
-      emptyGuidanceShown.current = true;
-      toast({
-        title: t("meds.dashboard.priorityEmptyTitle", "No medicine plan yet"),
-        description: t("meds.dashboard.emptySetupGuidance", "Add your first medicine to use reminders, refills and reports."),
-        variant: "guidance",
-      });
-    }, 1);
-    return () => window.clearTimeout(timer);
-  }, [medicationScreenMode, todayLoading, todayData, displayMeds.length, toast, t]);
 
   const voiceMedicineReviewModal = pendingVoiceMedicine ? (
     <PurpleModal
@@ -1724,7 +1710,6 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
       <>
       <CanonicalDetailFlowShell
         shellContract={medicationFlowShellContract(t("meds.check.title", "Check my medicines"))}
-        appearance="light"
         onBack={() => navigate(routeBase)}
         headerAction={medicationHeaderVoiceAction}
         shellTestId="meds-interactions-screen"
@@ -1759,21 +1744,18 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
           aria-live="polite"
         >
           <div className="p-4 sm:p-5">
-            {!nextMedication ? <div className="flex items-start gap-3 text-left">
+            {!nextMedication ? <div data-testid={displayMeds.length > 0 && !totalRemainingDoseCount ? "status-meds-dashboard-done" : undefined} className="flex items-start gap-3 text-left">
               <CanonicalFlowIcon
                 icon={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? Check : Clock}
                 tone={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? "green" : "amber"}
                 goldAccent={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? "check" : "status"}
               />
               <div className="min-w-0 flex-1">
-                <p className="medication-hub-kicker font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
-                  {t("meds.master.focusNow", "What needs attention now")}
-                </p>
-                <h2 className="medication-hub-title mt-1 font-body text-[28px] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#241238] sm:text-[31px]" data-testid="text-meds-priority-title">
+                <h2 className="medication-hub-title font-display text-[23px] font-bold leading-tight text-[#241238]" data-testid="text-meds-priority-title">
                   {dashboardPriorityTitle}
                 </h2>
                 <p className="medication-hub-muted mt-2 font-body text-[15px] font-semibold leading-[1.42] text-[#746A72]" data-testid="text-meds-priority-sub">
-                  {dashboardPrioritySub}
+                  {adherencePrioritySub}
                 </p>
               </div>
             </div> : null}
@@ -1796,6 +1778,7 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
                   {nextMedication.displayNote || t("meds.dashboard.dailyRoutine", "Daily routine")}
                 </p>
                 <p className="medication-hub-kicker mt-1 font-body text-[15px] font-bold text-[#854F0B]">
+                  {/^\d{1,2}:\d{2}$/.test(nextMedication.scheduledTimeForApi) && <time>{nextMedication.scheduledTimeForApi} · </time>}
                   {formatRelativeDoseTime(nextMedication.scheduledTimeForApi, new Date(), language)}
                 </p>
 
@@ -1807,38 +1790,34 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
                   </div>
                 ) : null}
 
-                <button
-                  data-testid="button-confirm-next-med"
-                  type="button"
-                  onClick={() => confirmMutation.mutate(nextMedication)}
-                  disabled={confirmMutation.isPending}
-                  className="vyva-tap mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 font-body text-[17px] font-black text-white shadow-[0_10px_22px_rgba(112,36,196,0.18)] disabled:opacity-60"
-                >
-                  {confirmMutation.isPending ? <Loader2 size={18} strokeWidth={2.35} className="animate-spin" aria-hidden="true" /> : <Check size={18} strokeWidth={2.35} aria-hidden="true" />}
-                  {t("meds.dashboard.confirmNext", "Mark as taken")}
-                </button>
-                <button
-                  type="button"
-                  data-testid="button-meds-dashboard-not-now"
-                  onClick={() => {
-                    setDoseDeferred(true);
-                    toast({
-                      title: t("meds.dashboard.snoozedTitle", "Snoozed for now"),
-                      description: t("meds.dashboard.notNowDescription", "Nothing was recorded or changed."),
-                    });
-                  }}
-                  className="medication-secondary-action vyva-tap mt-1 min-h-11 w-full rounded-full px-3 font-body text-[15px] font-black text-vyva-purple"
-                >
-                  {t("meds.dashboard.snooze", "Snooze")}
-                </button>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    data-testid="button-confirm-next-med"
+                    type="button"
+                    onClick={() => confirmMutation.mutate(nextMedication)}
+                    disabled={confirmMutation.isPending}
+                    className="vyva-tap inline-flex min-h-[50px] flex-auto items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 font-body text-[17px] font-black text-white shadow-[0_10px_22px_rgba(112,36,196,0.18)] disabled:opacity-60"
+                  >
+                    {confirmMutation.isPending ? <Loader2 size={18} strokeWidth={2.35} className="animate-spin" aria-hidden="true" /> : <Check size={18} strokeWidth={2.35} aria-hidden="true" />}
+                    {t("meds.dashboard.confirmNext", "Mark as taken")}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-meds-dashboard-not-now"
+                    onClick={() => {
+                      setDoseDeferred(true);
+                      toast({
+                        title: t("meds.dashboard.snoozedTitle", "Snoozed for now"),
+                        description: t("meds.dashboard.notNowDescription", "Nothing was recorded or changed."),
+                      });
+                    }}
+                    className="medication-secondary-action vyva-tap min-h-11 flex-auto rounded-full bg-[#F3E8FF] px-3 font-body text-[15px] font-black text-vyva-purple"
+                  >
+                    {t("meds.dashboard.snooze", "Snooze")}
+                  </button>
+                </div>
               </div>
-            ) : displayMeds.length > 0 ? (
-              <div className="medication-hub-success mt-5 rounded-[22px] border border-[#BDEBD8] bg-[#F0FDFA] p-4" data-testid="status-meds-dashboard-done">
-                <p className="font-body text-[20px] font-black text-[#0F4C45]">
-                  {t("meds.dashboard.allDoneSub", "Your medicine routine is complete for today.")}
-                </p>
-              </div>
-            ) : !todayLoading ? (
+            ) : !todayLoading && displayMeds.length === 0 ? (
               <button
                 type="button"
                 data-testid="button-meds-dashboard-add-empty"
@@ -1894,7 +1873,7 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[#F3E8FF] text-vyva-purple"><Icon size={20} aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
                     <strong className="medication-hub-title block font-body text-[16px] text-vyva-text-1">{card.label}</strong>
-                    {(card.id === "adherence" || (card.id === "interactions" && Boolean(medicineCheckSummary?.totalFlagCount))) && (
+                    {displayMeds.length > 0 && (card.id === "adherence" || (card.id === "interactions" && Boolean(medicineCheckSummary?.totalFlagCount))) && (
                       <span className="medication-hub-muted block font-body text-[14px] font-semibold text-vyva-text-2">{card.sub}</span>
                     )}
                   </span>

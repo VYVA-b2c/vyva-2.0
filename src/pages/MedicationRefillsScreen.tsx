@@ -1,3 +1,4 @@
+import "@/features/medications/medication.css";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -191,13 +192,13 @@ function draftRunOutDate(draft: UpdateDraft) {
   return projected.toISOString().slice(0, 10);
 }
 
-function heroCopy(medicine: RefillMedicine | undefined) {
-  if (!medicine) return { eyebrow: "SMART REFILL TRACKER", title: "Add a medicine to start tracking", body: "VYVA estimates supply from the quantity you confirm and your daily routine." };
-  if (medicine.status === "refill_now") return { eyebrow: "REFILL CHECK", title: `${medicine.medicineName} needs a refill now`, body: "Update the quantity if you have already bought more or counted what is left." };
-  if (medicine.status === "refill_soon") return { eyebrow: "REFILL CHECK", title: `${medicine.medicineName} needs a refill this week`, body: `About ${medicine.daysRemaining ?? 0} days remain based on the confirmed routine.` };
-  if (medicine.status === "setup_needed") return { eyebrow: "ONE QUICK SETUP", title: `Track ${medicine.medicineName} supply`, body: "Confirm the quantity and daily routine once. VYVA will estimate what remains." };
-  if (medicine.status === "uncertain") return { eyebrow: "QUICK STOCK CHECK", title: `Let’s check ${medicine.medicineName}`, body: "A current count will reset the estimate and make the next reminder more reliable." };
-  return { eyebrow: "SUPPLY ON TRACK", title: `You have about ${medicine.daysRemaining ?? 0} days left`, body: `${medicine.medicineName} is estimated to last until ${formatDate(medicine.projectedRunOutDate)}.` };
+function supplySummary(medicine: RefillMedicine) {
+  if (medicine.status === "setup_needed") return "Confirm your quantity and daily routine to start tracking.";
+  if (medicine.status === "uncertain") return "Count your supply to update the estimate.";
+  if (medicine.status === "refill_now") return "Refill needed now";
+  if (medicine.daysRemaining === null) return "No estimate yet";
+  const days = medicine.daysRemaining;
+  return `You have about ${days} ${days === 1 ? "day" : "days"} left`;
 }
 
 export default function MedicationRefillsScreen() {
@@ -224,8 +225,6 @@ export default function MedicationRefillsScreen() {
     [refillQuery.data?.medicines],
   );
   const selectedMedicine = medicines.find((medicine) => medicine.medicineId === selectedId) ?? medicines[0];
-  const leadMedicine = medicines[0];
-  const hero = heroCopy(leadMedicine);
 
   const saveMutation = useMutation({
     mutationFn: async (input: UpdateDraft) => {
@@ -331,7 +330,6 @@ export default function MedicationRefillsScreen() {
   return (
     <CanonicalDetailFlowShell
       shellContract={shellContract}
-      appearance="light"
       onBack={() => step === "overview" ? navigate(returnTo) : setStep("overview")}
       headerAction={<CanonicalVoiceButton contextHint="Medication refill tracking. Help me check remaining supply, update a purchase, or count what I have now. Never order or contact anyone." testId="button-refills-voice" />}
       shellTestId="medication-refills-screen"
@@ -354,7 +352,7 @@ export default function MedicationRefillsScreen() {
         <section className="mt-4 overflow-hidden rounded-[30px] border border-[#E7DCEC] bg-white shadow-[0_22px_58px_rgba(83,49,99,0.11)]" data-testid="refill-completion-state">
           <div className="bg-[linear-gradient(145deg,#F7EFFF_0%,#FFF8E7_100%)] px-6 py-8 text-center">
             <CanonicalFlowIcon icon={PackageCheck} tone="purple" goldAccent="check" className="mx-auto !h-14 !w-14 !rounded-[18px]" />
-            <p className="mt-5 font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#9A6700]">SUPPLY UPDATED</p>
+            <p className="mt-5 font-body text-[14px] font-black uppercase tracking-[0.1em] text-[#9A6700]">SUPPLY UPDATED</p>
             <h2 className="mt-2 font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.03em] text-vyva-text-1">
               {savedSummary.daysRemaining === null ? `${savedSummary.medicineName} is ready to track` : `About ${savedSummary.daysRemaining} days covered`}
             </h2>
@@ -366,217 +364,212 @@ export default function MedicationRefillsScreen() {
             <button type="button" onClick={() => { setStep("overview"); setSavedSummary(null); }} className="vyva-tap flex min-h-[58px] w-full items-center justify-center gap-2 rounded-[18px] bg-vyva-purple px-5 font-body text-[17px] font-black text-white">
               <Check size={20} aria-hidden="true" /> Done
             </button>
-            <p className="text-center font-body text-[12px] font-semibold text-vyva-text-2">No order was placed and nobody was contacted.</p>
+            <p className="text-center font-body text-[14px] font-semibold text-vyva-text-2">No order was placed and nobody was contacted.</p>
           </div>
         </section>
       ) : step === "choose" && selectedMedicine ? (
-        <section className="mt-4 space-y-4" data-testid="refill-update-methods">
+        <section className="mt-2 space-y-3" data-testid="refill-update-methods">
           <div className="rounded-[28px] border border-[#E7DCEC] bg-white p-5 shadow-[0_18px_48px_rgba(74,45,92,0.08)]">
             <div className="flex items-start gap-3">
               <CanonicalFlowIcon icon={Pill} tone="purple" goldAccent="pill" />
               <div>
-                <p className="font-body text-[12px] font-black uppercase tracking-[0.08em] text-[#9A6700]">UPDATE SUPPLY</p>
+                <p className="font-body text-[14px] font-black uppercase tracking-[0.08em] text-[#9A6700]">UPDATE SUPPLY</p>
                 <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight text-vyva-text-1">{selectedMedicine.medicineName}</h2>
-                <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">Choose the easiest way to tell VYVA what you have.</p>
+                <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">{selectedMedicine.strength}</p>
               </div>
             </div>
           </div>
 
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="vyva-tap flex min-h-[92px] w-full items-center gap-4 rounded-[24px] border border-[#DCCFF2] bg-white px-5 text-left shadow-[0_14px_35px_rgba(74,45,92,0.07)]" data-testid="button-refill-photo">
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="vyva-tap flex min-h-[72px] w-full items-center gap-3 rounded-[24px] border border-[#DCCFF2] bg-white px-5 text-left shadow-[0_14px_35px_rgba(74,45,92,0.07)]" data-testid="button-refill-photo">
             <CanonicalFlowIcon icon={Camera} tone="purple" goldAccent="spark" />
             <span className="min-w-0 flex-1">
-              <span className="block font-body text-[18px] font-black text-vyva-text-1">Take or upload a photo</span>
+              <span className="block font-body text-[16px] font-bold text-vyva-text-1">Use a package photo</span>
               <span className="sr-only">Show the full label and package quantity.</span>
             </span>
             <ChevronRight size={21} className="text-vyva-purple" aria-hidden="true" />
           </button>
           <input ref={fileInputRef} className="sr-only" type="file" accept="image/*" capture="environment" onChange={(event) => { void handleFile(event.target.files?.[0]); event.currentTarget.value = ""; }} data-testid="input-refill-photo" />
 
-          <button type="button" onClick={() => startManual("purchase")} className="vyva-tap flex min-h-[92px] w-full items-center gap-4 rounded-[24px] border border-[#DCCFF2] bg-white px-5 text-left shadow-[0_14px_35px_rgba(74,45,92,0.07)]" data-testid="button-refill-manual">
+          <button type="button" onClick={() => startManual("purchase")} className="vyva-tap flex min-h-[72px] w-full items-center gap-3 rounded-[24px] border border-[#DCCFF2] bg-white px-5 text-left shadow-[0_14px_35px_rgba(74,45,92,0.07)]" data-testid="button-refill-manual">
             <CanonicalFlowIcon icon={Keyboard} tone="purple" goldAccent="pencil" />
             <span className="min-w-0 flex-1">
-              <span className="block font-body text-[18px] font-black text-vyva-text-1">Enter it myself</span>
+              <span className="block font-body text-[16px] font-bold text-vyva-text-1">Enter a purchase</span>
               <span className="sr-only">Add a purchase and confirm the daily routine.</span>
             </span>
             <ChevronRight size={21} className="text-vyva-purple" aria-hidden="true" />
           </button>
 
-          <button type="button" onClick={() => startManual("stock_count")} className="vyva-tap flex min-h-[78px] w-full items-center gap-4 rounded-[22px] border border-[#E8D9B4] bg-[#FFFBF2] px-5 text-left" data-testid="button-refill-stock-count">
+          <button type="button" onClick={() => startManual("stock_count")} className="vyva-tap flex min-h-[72px] w-full items-center gap-3 rounded-[22px] border border-[#E8D9B4] medicine-inset bg-[#FFFBF2] px-5 text-left" data-testid="button-refill-stock-count">
             <CanonicalFlowIcon icon={PackageOpen} tone="gold" goldAccent="target" />
             <span className="min-w-0 flex-1">
               <span className="block font-body text-[16px] font-black text-vyva-text-1">Count what I have now</span>
-              <span className="sr-only">Reset the estimate from today’s actual stock.</span>
+              <span className="mt-1 block text-[14px] font-medium text-vyva-text-2">Replaces the current estimate.</span>
             </span>
           </button>
-          {captureError ? <p role="alert" className="rounded-[16px] border border-[#F3D1CC] bg-[#FFF5F4] p-3 font-body text-[13px] font-bold text-[#9B2C21]">{captureError}</p> : null}
+          {captureError ? <p role="alert" className="rounded-[16px] border border-[#F3D1CC] bg-[#FFF5F4] p-3 font-body text-[14px] font-bold text-[#9B2C21]">{captureError}</p> : null}
         </section>
       ) : step === "review" && draft && selectedMedicine ? (
-        <section className="mt-4 overflow-hidden rounded-[28px] border border-[#E7DCEC] bg-white shadow-[0_20px_50px_rgba(74,45,92,0.09)]" data-testid="refill-review-step">
+        <section className="mt-2 overflow-hidden rounded-[28px] border border-[#E7DCEC] bg-white shadow-[0_20px_50px_rgba(74,45,92,0.09)]" data-testid="refill-review-step">
           <div className="border-b border-[#EEE5E1] bg-[linear-gradient(145deg,#FAF4FF_0%,#FFF9EC_100%)] p-5">
             <div className="flex items-start gap-3">
               <CanonicalFlowIcon icon={draft.source === "photo" ? Sparkles : PackageOpen} tone="purple" goldAccent={draft.source === "photo" ? "spark" : "target"} />
               <div>
-                <p className="font-body text-[12px] font-black uppercase tracking-[0.08em] text-[#9A6700]">REVIEW BEFORE SAVING</p>
+                <p className="font-body text-[14px] font-black uppercase tracking-[0.08em] text-[#9A6700]">{draft.mode === "purchase" ? "New purchase" : "Stock count"}</p>
                 <h2 className="mt-1 font-display text-[25px] font-semibold text-vyva-text-1">{selectedMedicine.medicineName}</h2>
-                <p className="mt-1 font-body text-[13px] font-semibold text-vyva-text-2">{[selectedMedicine.strength, draft.mode === "purchase" ? "New medicine purchase" : "Current stock count"].filter(Boolean).join(" · ")}</p>
+                <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">{selectedMedicine.strength}</p>
               </div>
             </div>
           </div>
 
           <div className="space-y-4 p-5">
             {draft.source === "photo" ? (
-              <div className={`rounded-[16px] border p-3 ${draft.extractionNeedsReview ? "border-[#F5D18A] bg-[#FFF9EA]" : "border-[#CDEAE5] bg-[#F2FBF9]"}`}>
-                <p className="font-body text-[13px] font-black text-vyva-text-1">{draft.extractionNeedsReview ? "Package details need your review" : "VYVA found clear package details"}</p>
-                <p className="mt-1 font-body text-[12px] font-semibold text-vyva-text-2">Check every field. The photo has been discarded and nothing has been saved yet.</p>
+              <div className={`medicine-inset rounded-[16px] border p-3 ${draft.extractionNeedsReview ? "border-[#F5D18A] bg-[#FFF9EA]" : "border-[#CDEAE5] bg-[#F2FBF9]"}`}>
+                <p className="font-body text-[14px] font-black text-vyva-text-1">{draft.extractionNeedsReview ? "Package details need your review" : "VYVA found clear package details"}</p>
+                <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">Check every field. The photo has been discarded and nothing has been saved yet.</p>
                 {draft.inventoryEvidenceText ? (
-                  <div className="mt-3 rounded-[13px] border border-white/80 bg-white/80 px-3 py-2.5" data-testid="refill-inventory-evidence">
+                  <div className="mt-3 rounded-[13px] border border-white/80 medicine-inset bg-white/80 px-3 py-2.5" data-testid="refill-inventory-evidence">
                     <p className="font-body text-[11px] font-black uppercase tracking-[0.06em] text-[#8A5C08]">What the package says</p>
                     <p className="mt-1 font-body text-[15px] font-black text-vyva-text-1">“{draft.inventoryEvidenceText}”</p>
-                    {draft.contentAmountPerUnit && draft.contentUnit ? <p className="mt-1 font-body text-[12px] font-semibold text-vyva-text-2">Package content: {draft.contentAmountPerUnit} {draft.contentUnit} per unit. This is not used as the refill count.</p> : null}
+                    {draft.contentAmountPerUnit && draft.contentUnit ? <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">Package content: {draft.contentAmountPerUnit} {draft.contentUnit} per unit. This is not used as the refill count.</p> : null}
                   </div>
                 ) : null}
-                {draft.warnings?.length ? <ul className="mt-2 list-disc pl-5 font-body text-[12px] font-semibold text-[#8A5C08]">{draft.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}
+                {draft.warnings?.length ? <ul className="mt-2 list-disc pl-5 font-body text-[14px] font-semibold text-[#8A5C08]">{draft.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}
               </div>
             ) : null}
 
             <label className="block">
-              <span className="font-body text-[13px] font-black text-vyva-text-1">{draft.mode === "purchase" ? "Total quantity purchased" : "Quantity I have now"}</span>
+              <span className="font-body text-[14px] font-black text-vyva-text-1">{draft.mode === "purchase" ? "Total quantity purchased" : "Quantity I have now"}</span>
               <input value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} type="number" min="0" step="0.01" inputMode="decimal" className="mt-2 min-h-[54px] w-full rounded-[16px] border border-[#DCCFE4] bg-[#FFFCFA] px-4 font-body text-[17px] font-bold text-vyva-text-1 outline-none focus:border-vyva-purple" data-testid="input-refill-quantity" />
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="font-body text-[13px] font-black text-vyva-text-1">Stock unit</span>
+                <span className="font-body text-[14px] font-black text-vyva-text-1">Stock unit</span>
                 <input value={draft.inventoryUnit} onChange={(event) => setDraft({ ...draft, inventoryUnit: event.target.value })} placeholder="e.g. single-dose container" className="mt-2 min-h-[54px] w-full rounded-[16px] border border-[#DCCFE4] bg-[#FFFCFA] px-4 font-body text-[16px] font-bold text-vyva-text-1 outline-none focus:border-vyva-purple" data-testid="input-refill-unit" />
               </label>
               <label className="block">
-                <span className="font-body text-[13px] font-black text-vyva-text-1">{draft.mode === "purchase" ? "Purchase date" : "Count date"}</span>
+                <span className="font-body text-[14px] font-black text-vyva-text-1">{draft.mode === "purchase" ? "Purchase date" : "Count date"}</span>
                 <input value={draft.occurredOn} onChange={(event) => setDraft({ ...draft, occurredOn: event.target.value })} type="date" max={todayKey()} className="mt-2 min-h-[54px] w-full rounded-[16px] border border-[#DCCFE4] bg-[#FFFCFA] px-3 font-body text-[14px] font-bold text-vyva-text-1 outline-none focus:border-vyva-purple" data-testid="input-refill-date" />
               </label>
             </div>
 
-            <div className="rounded-[18px] border border-[#EADFCB] bg-[#FFFBF4] p-4">
+            <div className="rounded-[18px] border border-[#EADFCB] medicine-inset bg-[#FFFBF4] p-4">
               <div className="flex items-center gap-2">
                 <CalendarDays size={18} className="text-[#A16207]" aria-hidden="true" />
                 <p className="font-body text-[14px] font-black text-vyva-text-1">Confirmed daily routine</p>
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <label>
-                  <span className="font-body text-[12px] font-bold text-vyva-text-2">Dose amount</span>
+                  <span className="font-body text-[14px] font-bold text-vyva-text-2">Dose amount</span>
                   <input value={draft.unitsPerDose} onChange={(event) => setDraft({ ...draft, unitsPerDose: event.target.value })} type="number" min="0.01" step="0.01" inputMode="decimal" className="mt-1 min-h-[50px] w-full rounded-[14px] border border-[#DED1C3] bg-white px-3 font-body text-[16px] font-bold text-vyva-text-1" data-testid="input-refill-units-per-dose" />
                 </label>
                 <label>
-                  <span className="font-body text-[12px] font-bold text-vyva-text-2">Dose unit</span>
+                  <span className="font-body text-[14px] font-bold text-vyva-text-2">Dose unit</span>
                   <input value={draft.doseUnit} onChange={(event) => setDraft({ ...draft, doseUnit: event.target.value })} className="mt-1 min-h-[50px] w-full rounded-[14px] border border-[#DED1C3] bg-white px-3 font-body text-[16px] font-bold text-vyva-text-1" data-testid="input-refill-dose-unit" />
                 </label>
                 <label>
-                  <span className="font-body text-[12px] font-bold text-vyva-text-2">Times each day</span>
+                  <span className="font-body text-[14px] font-bold text-vyva-text-2">Times per day</span>
                   <input value={draft.dailyFrequency} onChange={(event) => setDraft({ ...draft, dailyFrequency: event.target.value })} type="number" min="0.01" max="24" step="0.01" inputMode="decimal" className="mt-1 min-h-[50px] w-full rounded-[14px] border border-[#DED1C3] bg-white px-3 font-body text-[16px] font-bold text-vyva-text-1" data-testid="input-refill-frequency" />
                 </label>
               </div>
               <label className="mt-3 block rounded-[14px] border border-[#E7D5A7] bg-white p-3">
-                <span className="font-body text-[12px] font-black text-vyva-text-1">How many {pluralUnit(2, draft.inventoryUnit)} do you use each time?</span>
-                <span className="mt-1 block font-body text-[11px] font-semibold text-vyva-text-2">This controls refill tracking only. It does not change the prescribed dose.</span>
+                <span className="font-body text-[14px] font-black text-vyva-text-1">How many {pluralUnit(2, draft.inventoryUnit)} do you use each time?</span>
+                <span className="mt-1 block font-body text-[11px] font-semibold text-vyva-text-2">For refill tracking only. Your prescribed dose stays the same.</span>
                 <input value={draft.inventoryUnitsPerDose} onChange={(event) => setDraft({ ...draft, inventoryUnitsPerDose: event.target.value })} type="number" min="0.01" step="0.01" inputMode="decimal" className="mt-2 min-h-[50px] w-full rounded-[14px] border border-[#DED1C3] bg-white px-3 font-body text-[16px] font-bold text-vyva-text-1" data-testid="input-refill-inventory-units-per-dose" />
               </label>
               <label className="mt-3 block">
-                <span className="font-body text-[12px] font-bold text-vyva-text-2">Warn me when this many days remain</span>
+                <span className="font-body text-[14px] font-bold text-vyva-text-2">Refill alert (days left)</span>
                 <input value={draft.refillAlertDays} onChange={(event) => setDraft({ ...draft, refillAlertDays: event.target.value })} type="number" min="1" max="90" className="mt-1 min-h-[50px] w-full rounded-[14px] border border-[#DED1C3] bg-white px-3 font-body text-[16px] font-bold text-vyva-text-1" data-testid="input-refill-threshold" />
               </label>
             </div>
 
-            <div className="flex items-start gap-3 rounded-[16px] border border-[#D8CFF7] bg-[#F8F6FF] p-3" data-testid="refill-draft-projection">
+            <div className="flex items-start gap-3 rounded-[16px] border border-[#D8CFF7] medicine-inset bg-[#F8F6FF] p-3" data-testid="refill-draft-projection">
               <Clock3 size={20} className="mt-0.5 shrink-0 text-vyva-purple" aria-hidden="true" />
               <div>
-                <p className="font-body text-[13px] font-black text-vyva-text-1">Projected run-out date</p>
+                <p className="font-body text-[14px] font-black text-vyva-text-1">Projected run-out date</p>
                 <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">{draftRunOutDate(draft) ? formatDate(draftRunOutDate(draft)) : "Confirm the quantity and routine to see an estimate."}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-3 rounded-[16px] border border-[#CDEAE5] bg-[#F2FBF9] p-3">
               <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#0F766E]" aria-hidden="true" />
-              <p className="font-body text-[12px] font-semibold leading-relaxed text-[#35645F]">VYVA uses this only to estimate remaining supply. It does not change your dose, order medicine, or contact anyone.</p>
+              <p className="font-body text-[14px] font-semibold leading-relaxed text-[#35645F]">VYVA estimates supply only. It never changes your dose, orders medicine or contacts anyone.</p>
             </div>
-            {saveError ? <p role="alert" className="rounded-[14px] bg-[#FFF1F0] p-3 font-body text-[13px] font-bold text-[#9B2C21]">{saveError}</p> : null}
+            {saveError ? <p role="alert" className="rounded-[14px] bg-[#FFF1F0] p-3 font-body text-[14px] font-bold text-[#9B2C21]">{saveError}</p> : null}
             <button type="button" onClick={validateAndSave} disabled={saveMutation.isPending} className="vyva-tap flex min-h-[58px] w-full items-center justify-center gap-2 rounded-[18px] bg-vyva-purple px-5 font-body text-[17px] font-black text-white shadow-[0_12px_26px_rgba(112,36,196,0.22)] disabled:opacity-55" data-testid="button-refill-save">
               <Check size={20} aria-hidden="true" /> {saveMutation.isPending ? "Recalculating…" : "Save and recalculate"}
             </button>
           </div>
         </section>
       ) : (
-        <div className="space-y-5 pt-4">
-          <section className="overflow-hidden rounded-[30px] border border-[#E4D7EA] bg-white shadow-[0_22px_58px_rgba(83,49,99,0.11)]" data-testid="refill-hero">
-            <div className="bg-[linear-gradient(145deg,#FBF4FF_0%,#FFF7E5_100%)] p-6">
-              <div className="flex items-start gap-4">
-                <CanonicalFlowIcon icon={leadMedicine ? statusMeta(leadMedicine.status).icon : PackageOpen} tone={leadMedicine ? statusMeta(leadMedicine.status).tone : "purple"} goldAccent="spark" className="!h-12 !w-12 !rounded-[16px]" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#9A6700]">{hero.eyebrow}</p>
-                  <h2 className="mt-2 font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-vyva-text-1">{hero.title}</h2>
-                  <p className="mt-3 font-body text-[15px] font-semibold leading-relaxed text-vyva-text-2">{hero.body}</p>
-                </div>
-              </div>
-            </div>
-            {medicines.length && canManageInventory ? (
-              <div className="p-5">
-                <button type="button" onClick={() => openUpdate(leadMedicine)} className="vyva-tap flex min-h-[58px] w-full items-center justify-center gap-2 rounded-[18px] bg-vyva-purple px-5 font-body text-[17px] font-black text-white shadow-[0_12px_26px_rgba(112,36,196,0.22)]" data-testid="button-update-medicine-supply">
-                  <PackageOpen size={21} aria-hidden="true" /> Update medicine supply
+        <div className="mt-2 space-y-4">
+          {!medicines.length && (
+            <section className="rounded-[24px] border bg-white p-5" data-testid="refill-hero">
+              <CanonicalFlowIcon icon={PackageOpen} tone="purple" goldAccent="spark" />
+              <h2 className="mt-3 font-display text-[22px] font-bold">Add a medicine to start tracking</h2>
+              <p className="mt-2 text-vyva-text-2">VYVA estimates supply from your quantity and daily routine.</p>
+              {canManageInventory && (
+                <button type="button" onClick={() => navigate("/meds/my-medicines", { state: { startAdd: true } })} className="vyva-tap mt-4 min-h-[52px] w-full rounded-full bg-vyva-purple font-bold text-white">
+                  Add medicine
                 </button>
-                <p className="mt-3 text-center font-body text-[12px] font-semibold text-vyva-text-2">Reminder only · VYVA never orders or contacts anyone</p>
-              </div>
-            ) : null}
-          </section>
-
-          {medicines.map((medicine) => {
+              )}
+            </section>
+          )}
+          {medicines.map((medicine, index) => {
             const meta = statusMeta(medicine.status);
+            const quantity = medicine.estimatedQuantity;
             return (
-              <article key={medicine.medicineId} className="rounded-[26px] border border-[#E7DCEC] bg-white p-5 shadow-[0_16px_40px_rgba(74,45,92,0.075)]" data-testid={`refill-medicine-${medicine.medicineId}`}>
-                <div className="flex items-start gap-3">
-                  <CanonicalFlowIcon icon={Pill} tone="purple" goldAccent="pill" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-display text-[22px] font-semibold leading-tight text-vyva-text-1">{medicine.medicineName}</h3>
-                        {medicine.strength ? <p className="mt-1 font-body text-[13px] font-bold text-vyva-text-2">{medicine.strength}</p> : null}
+              <article key={medicine.medicineId} className="rounded-[24px] border border-[#E7DCEC] bg-white p-4 shadow-sm" data-testid={`refill-medicine-${medicine.medicineId}`}>
+                <div data-testid={index === 0 ? "refill-hero" : undefined}>
+                  <div className="flex items-start gap-3">
+                    <CanonicalFlowIcon icon={meta.icon} tone={meta.tone} goldAccent="spark" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-display text-[21px] font-bold leading-tight">{medicine.medicineName}</h2>
+                        <span className={`rounded-full px-3 py-1 text-[14px] font-bold ${meta.chip}`}>{meta.label}</span>
                       </div>
-                      <span className={`rounded-full px-3 py-1.5 font-body text-[11px] font-black ${meta.chip}`}>{meta.label}</span>
+                      {medicine.strength && <p className="mt-1 text-[15px] font-semibold text-vyva-text-2">{medicine.strength}</p>}
                     </div>
                   </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-[16px] bg-[#F8F5FB] p-3">
-                    <p className="font-body text-[11px] font-black uppercase tracking-[0.06em] text-vyva-text-2">Estimated left</p>
-                    <p className="mt-1 font-display text-[20px] font-semibold text-vyva-text-1">{medicine.estimatedQuantity === null ? "—" : `${medicine.estimatedQuantity} ${pluralUnit(medicine.estimatedQuantity, medicine.inventoryUnit ?? medicine.doseUnit)}`}</p>
+                  <div className="mt-4 rounded-[18px] medicine-inset bg-[#F8F4FF] p-4">
+                    <p className="font-display text-[20px] font-bold leading-tight">{supplySummary(medicine)}</p>
+                    {medicine.status === "refill_now" && medicine.daysRemaining !== null && (
+                      <p className="mt-1 text-[15px]">Estimated days left · {medicine.daysRemaining}</p>
+                    )}
+                    {quantity !== null && (
+                      <p className="mt-2 text-[15px] font-semibold">
+                        Estimated supply · <span>{quantity} {pluralUnit(quantity, medicine.inventoryUnit ?? medicine.doseUnit)}</span>
+                      </p>
+                    )}
+                    {medicine.projectedRunOutDate && (
+                      <p className="mt-1 text-[15px]">Likely to last until {formatDate(medicine.projectedRunOutDate)}</p>
+                    )}
                   </div>
-                  <div className="rounded-[16px] bg-[#FFF9E9] p-3">
-                    <p className="font-body text-[11px] font-black uppercase tracking-[0.06em] text-vyva-text-2">Days remaining</p>
-                    <p className="mt-1 font-display text-[20px] font-semibold text-vyva-text-1">{medicine.daysRemaining === null ? "—" : medicine.daysRemaining}</p>
-                  </div>
                 </div>
-
-                <div className="mt-3 flex items-center gap-2 rounded-[14px] border border-[#EEE5E1] bg-[#FFFCFA] px-3 py-2.5">
-                  <CalendarDays size={17} className="shrink-0 text-[#9A6700]" aria-hidden="true" />
-                  <p className="font-body text-[12px] font-bold text-vyva-text-2">Projected run-out: <span className="text-vyva-text-1">{formatDate(medicine.projectedRunOutDate)}</span></p>
-                </div>
-                <p className="mt-3 font-body text-[12px] font-semibold leading-relaxed text-vyva-text-2">{medicine.calculationReason}</p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-body text-[11px] font-bold text-vyva-text-2">{medicine.confidence[0].toUpperCase() + medicine.confidence.slice(1)} confidence{medicine.updatedBy ? ` · Updated by ${medicine.updatedBy.name}` : ""}</span>
-                  {canManageInventory ? <button type="button" onClick={() => openUpdate(medicine)} className="vyva-tap min-h-[44px] rounded-full border border-[#D8C7E8] bg-[#FAF7FF] px-4 font-body text-[13px] font-black text-vyva-purple">Update</button> : <span className="rounded-full bg-[#F6F2FA] px-3 py-2 font-body text-[11px] font-black text-[#746A72]">View only</span>}
-                </div>
+                <p className="mt-3 text-[14px] font-medium text-vyva-text-2">{medicine.calculationReason}</p>
+                <p className="mt-1 text-[14px] font-bold text-vyva-text-2">
+                  {medicine.confidence[0].toUpperCase() + medicine.confidence.slice(1)} confidence{medicine.updatedBy ? ` · Updated by ${medicine.updatedBy.name}` : ""}
+                </p>
+                {canManageInventory ? (
+                  <button type="button" onClick={() => openUpdate(medicine)} data-testid={index === 0 ? "button-update-medicine-supply" : undefined}
+                    className="vyva-tap mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 font-bold text-white">
+                    <PackageOpen size={20} aria-hidden="true" /> Update supply
+                  </button>
+                ) : <p className="mt-3 font-bold">View only</p>}
 
                 {medicine.history.length ? (
-                  <details className="mt-4 border-t border-[#EEE5E1] pt-3">
-                    <summary className="vyva-tap flex min-h-[44px] cursor-pointer list-none items-center gap-2 font-body text-[13px] font-black text-vyva-purple">
-                      <History size={17} aria-hidden="true" /> Supply history
+                  <details className="group mt-3 border-t border-[#EEE5E1] pt-2">
+                    <summary className="vyva-tap flex min-h-[44px] cursor-pointer list-none items-center gap-2 font-body font-bold text-vyva-purple">
+                      <History size={17} aria-hidden="true" /> Supply history <ChevronRight className="ml-auto group-open:rotate-90" size={18} aria-hidden="true" />
                     </summary>
                     <div className="mt-2 space-y-2">
                       {medicine.history.map((event) => (
-                        <div key={event.id} className="flex items-center justify-between gap-3 rounded-[13px] bg-[#F9F6FA] px-3 py-2.5">
+                        <div key={event.id} className="flex items-center justify-between gap-3 rounded-[13px] medicine-inset bg-[#F9F6FA] px-3 py-2.5">
                           <div>
-                            <p className="font-body text-[12px] font-black text-vyva-text-1">{event.type === "purchase" ? "Purchase added" : event.type === "stock_count" ? "Stock counted" : "Manual correction"}</p>
+                            <p className="font-body text-[14px] font-black text-vyva-text-1">{event.type === "purchase" ? "Purchase added" : event.type === "stock_count" ? "Stock counted" : "Manual correction"}</p>
                             <p className="mt-0.5 font-body text-[11px] font-semibold text-vyva-text-2">{formatDate(event.occurredOn)} · Updated by {event.updatedBy}</p>
                           </div>
-                          <span className="font-body text-[13px] font-black text-vyva-text-1">{event.quantity} {pluralUnit(event.quantity, event.unit)}</span>
+                          <span className="font-body text-[14px] font-black text-vyva-text-1">{event.quantity} {pluralUnit(event.quantity, event.unit)}</span>
                         </div>
                       ))}
                     </div>
@@ -585,6 +578,7 @@ export default function MedicationRefillsScreen() {
               </article>
             );
           })}
+          {medicines.length > 0 && <p className="px-2 text-center text-[14px] font-medium text-vyva-text-2">Reminder only · VYVA never orders or contacts anyone</p>}
         </div>
       )}
 
