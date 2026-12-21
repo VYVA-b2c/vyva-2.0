@@ -274,7 +274,7 @@ export default function SettingsHome() {
             icon={CalendarClock}
             iconBg="#F5F0FF"
             iconColor="#6B21A8"
-            title={t("settings.home.rows.scheduledSupport")}
+            title={t("meds.primary.reminders")}
             sub={t("settings.home.rows.scheduledSupportSub")}
             onClick={() => navigate("/settings/scheduled-support")}
             data-testid="button-settings-scheduled-support"
