@@ -2,10 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import "./careTeam.css";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Mail,
   HeartHandshake,
   Mic,
   ShieldCheck,
@@ -19,7 +25,6 @@ import { useToast } from "@/hooks/use-toast";
 import { friendlyError } from "@/lib/apiError";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
 import { OnboardingCompanionTarget } from "@/components/onboarding/OnboardingCompanionTarget";
-import { ProfileSectionHero, seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
 import { ProfileVoiceAction } from "@/components/onboarding/ProfileSectionControls";
 import { ProfileVoiceDraftReview } from "@/components/onboarding/ProfileVoiceDraftReview";
 import { ToggleRow } from "@/components/onboarding/ToggleRow";
@@ -28,13 +33,11 @@ import { useOnboardingElevenLabsSectionRuntime } from "@/components/onboarding/u
 import { createProfileOnboardingAgentSectionConfig } from "@/components/onboarding/profileOnboardingAgentSections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { ProfileVoiceDraft } from "@/lib/profileVoiceCompletion";
 
 type Role = "family" | "carer" | "doctor";
-type InviteChannel = "sms";
 type Step = 1 | 2 | 3 | 4 | 5;
 type Mode = "roster" | "adding";
 
@@ -49,13 +52,11 @@ interface PersonForm {
 interface ConsentState {
   daily_summary: boolean;
   mood_updates: boolean;
-  appointments: boolean;
   medication_alerts: boolean;
   health_reports: boolean;
   vital_signs: boolean;
   cognitive_results: boolean;
   emergency_alerts: boolean;
-  inactivity_alerts: boolean;
   dashboard_access: boolean;
 }
 
@@ -78,13 +79,11 @@ interface TeamMember {
 const defaultConsent = (role: Role): ConsentState => ({
   daily_summary: true,
   mood_updates: role !== "doctor",
-  appointments: true,
   medication_alerts: role === "carer",
   health_reports: role === "doctor",
   vital_signs: role === "carer" || role === "doctor",
   cognitive_results: false,
   emergency_alerts: true,
-  inactivity_alerts: role !== "doctor",
   dashboard_access: false,
 });
 
@@ -116,7 +115,6 @@ const ROLE_OPTIONS: Array<{
   id: Role;
   icon: LucideIcon;
   titleKey: string;
-  subKey: string;
   bg: string;
   iconColor: string;
 }> = [
@@ -124,7 +122,6 @@ const ROLE_OPTIONS: Array<{
     id: "family",
     icon: Users,
     titleKey: "onboarding.careTeam.roleOptions.family.title",
-    subKey: "onboarding.careTeam.roleOptions.family.sub",
     bg: "#F3E8FF",
     iconColor: "#6B21A8",
   },
@@ -132,7 +129,6 @@ const ROLE_OPTIONS: Array<{
     id: "carer",
     icon: HeartHandshake,
     titleKey: "onboarding.careTeam.roleOptions.carer.title",
-    subKey: "onboarding.careTeam.roleOptions.carer.sub",
     bg: "#ECFDF5",
     iconColor: "#0A7C4E",
   },
@@ -140,7 +136,6 @@ const ROLE_OPTIONS: Array<{
     id: "doctor",
     icon: Stethoscope,
     titleKey: "onboarding.careTeam.roleOptions.doctor.title",
-    subKey: "onboarding.careTeam.roleOptions.doctor.sub",
     bg: "#EFF6FF",
     iconColor: "#1D4ED8",
   },
@@ -172,40 +167,34 @@ function plainLabel(value: string) {
   return value.replace(/^[^\p{L}\p{N}]+/u, "");
 }
 
-function deliveryLabel(member: TeamMember) {
-  if (!member.latest_delivery_status) return null;
-  const channel = member.latest_delivery_channel ? ` by ${member.latest_delivery_channel}` : "";
-  if (member.latest_delivery_status === "sent") return `Invite sent${channel}`;
-  if (member.latest_delivery_status === "failed") return `Invite delivery needs attention${channel}`;
-  if (member.latest_delivery_status === "queued" || member.latest_delivery_status === "sending") return `Invite delivery in progress${channel}`;
-  return `Invite delivery: ${member.latest_delivery_status}${channel}`;
-}
-
 const StepDots = ({ current }: { current: number }) => {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-2">
-      {[1, 2, 3, 4].map((n) => (
-        <div
-          key={n}
-          className={cn(
-            "h-2.5 rounded-full transition-all",
-            n < current ? "w-3 bg-[#C9890A]" : n === current ? "w-9 bg-[#6B21A8]" : "w-3 bg-purple-100",
-          )}
-        />
-      ))}
-      <span className="sr-only">
-        {t("onboarding.careTeam.stepDots", { current })}
-      </span>
+    <div className="ct-progress">
+      <span>{t("onboarding.careTeam.stepDots", { current })}</span>
+      {[1, 2, 3, 4].map(n => <span key={n} aria-hidden="true" className={n <= current ? "is-filled" : ""} />)}
     </div>
   );
 };
 
-const sectionShellClassName =
-  "overflow-hidden rounded-[24px] border border-[#EFE4D5] bg-white shadow-[0_12px_30px_rgba(53,28,87,0.06)]";
+// These are the choices persisted by the invitation service. Its legacy
+// cognitive_results field maps to can_view_journal_summaries.
+const sharingGroups = [
+  { title: "sectionUpdates", items: [
+    ["daily_summary", "DailySummary"],
+    ["mood_updates", "Mood"],
+    ["emergency_alerts", "Emergency"],
+  ] },
+  { title: "sectionHealth", items: [
+    ["medication_alerts", "Medication"],
+    ["health_reports", "HealthReports"],
+    ["vital_signs", "VitalSigns"],
+    ["cognitive_results", "Journal"],
+  ] },
+  { title: "sectionDashboard", items: [["dashboard_access", "Dashboard"]] },
+] as const;
 
-const sectionHeaderClassName =
-  "bg-vyva-warm px-5 py-3 font-body text-[12px] font-black uppercase tracking-[0.08em] text-vyva-text-2";
+const emailSchema = z.string().trim().email();
 
 const CARE_TEAM_COMPANION_TARGETS = {
   addByVoice: "care-team-add-by-voice",
@@ -251,14 +240,16 @@ export default function CareTeamFlow() {
 
   const getStatusClass = (status: string) => STATUS_BADGE_CLASSES[status] ?? STATUS_BADGE_CLASSES.pending;
   const careTeamTitle = t("profile.overview.sections.careTeam.title");
-  const careTeamStepLabel = (current: number) => `${careTeamTitle} - ${t("onboarding.careTeam.stepDots", { current })}`;
+  const frame = { subtitle: plainLabel(t("onboarding.careTeam.rosterTitle")), layout: "settings", className: "care-team" } as const;
+  const sharingLabel = (label: string) => t(`onboarding.careTeam.step3.toggle${label}Title`);
 
   const [mode, setMode] = useState<Mode>("roster");
   const [step, setStep] = useState<Step>(1);
   const [role, setRole] = useState<Role>("family");
   const [person, setPerson] = useState<PersonForm>({ name: "", relationship: "", phone: "", whatsapp: "", email: "" });
   const [consent, setConsent] = useState<ConsentState>(defaultConsent("family"));
-  const [inviteChannel, setInviteChannel] = useState<InviteChannel>("sms");
+  const emailValid = emailSchema.safeParse(person.email).success;
+  const [deliveryIssue, setDeliveryIssue] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmingRevokeId, setConfirmingRevokeId] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
@@ -487,16 +478,21 @@ export default function CareTeamFlow() {
 
   const handleSendInvite = async () => {
     if (saving) return;
+    setMode("adding");
     setSaving(true);
     let res: Response | undefined;
     try {
       res = await apiFetch("/api/onboarding/section/careteam", {
         method: "POST",
-        body: JSON.stringify({ role, person, consent, invite_channel: inviteChannel }),
+        body: JSON.stringify({ role, person, consent, invite_channel: "sms" }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await queryClient.invalidateQueries({ queryKey: ["/api/onboarding/careteam"] });
+      const result = await res.json().catch(() => ({})) as { delivery?: { failed: number } };
+      const failed = Boolean(result.delivery?.failed);
+      setDeliveryIssue(failed);
       if (conciergeReturnTo) {
+        if (failed) toast({ title: t("onboarding.careTeam.deliveryIssue"), variant: "destructive" });
         navigate(conciergeReturnTo, {
           state: {
             providerSetupHelpRequested: {
@@ -519,10 +515,14 @@ export default function CareTeamFlow() {
 
   const effectiveMode: Mode = mode === "roster" && !rosterLoading && !rosterError && members.length === 0 ? "adding" : mode;
 
+  useEffect(() => {
+    document.querySelector(".care-team[data-testid=phone-frame]")?.scrollIntoView?.({ block: "start" });
+  }, [effectiveMode, step]);
+
   if (effectiveMode === "roster") {
     if (rosterLoading) {
       return (
-        <PhoneFrame subtitle={careTeamTitle} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
+        <PhoneFrame {...frame} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
           <div className="flex items-center justify-center py-20">
             <div className="font-body text-[15px] font-semibold text-vyva-text-3">{t("onboarding.careTeam.loading")}</div>
           </div>
@@ -532,7 +532,7 @@ export default function CareTeamFlow() {
 
     if (rosterError) {
       return (
-        <PhoneFrame subtitle={careTeamTitle} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
+        <PhoneFrame {...frame} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
           <div className="flex flex-col items-center gap-4 px-5 py-16 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
               <AlertTriangle size={28} />
@@ -555,144 +555,86 @@ export default function CareTeamFlow() {
     }
 
     return (
-      <PhoneFrame subtitle={careTeamTitle} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
-        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
-          <ProfileSectionHero
-            hideTitle
-            icon={Users}
-            title={careTeamTitle}
-            kicker={careTeamTitle}
-            description={t("onboarding.careTeam.rosterSubtitle")}
-            badges={[
-              { label: plainLabel(t("onboarding.careTeam.step3.sectionUpdates")), color: "purple" },
-              { label: plainLabel(t("onboarding.careTeam.step3.sectionSafety")), color: "amber" },
-              { label: plainLabel(t("onboarding.careTeam.step3.sectionHealth")), color: "green" },
-            ]}
-          />
-
-          <div className="flex flex-col gap-4">
-            {members.map((member) => {
-              const badgeClass = getStatusClass(member.status);
-              const badgeLabel = getStatusLabel(member.status);
+      <PhoneFrame {...frame} showBack onBack={() => navigate("/onboarding/profile/group/care-team")} homeMasterBackPath="/dev/home-master/profile">
+        <div className="ct-stack">
+          <Button className="ct-primary" data-testid="button-careteam-add-another" onClick={startAddFlow}>
+            <UserRoundPlus size={20} aria-hidden="true" /> {t("onboarding.careTeam.addAnother")}
+          </Button>
+          <div className="ct-panel ct-roster">
+            {members.map(member => {
               const isLoading = actionLoadingId === member.id;
               const isConfirming = confirmingRevokeId === member.id;
               const canRevoke = member.status === "pending" || member.status === "accepted";
               const canResend = member.status === "pending" || member.status === "expired";
-              const detailLine = [
-                getRoleLabel(member.role),
-                member.relationship ? getRelationshipLabel(member.relationship) : null,
-              ].filter(Boolean).join(" - ");
-              const delivery = deliveryLabel(member);
-
+              const deliveryFailed = member.latest_delivery_status === "failed" && member.status === "pending";
+              const delivering = ["queued", "sending"].includes(member.latest_delivery_status ?? "") && member.status === "pending";
+              const detail = member.relationship ? getRelationshipLabel(member.relationship) : getRoleLabel(member.role);
               return (
-                <div
+                <details
                   key={member.id}
                   data-testid={`card-careteam-member-${member.id}`}
-                  className="overflow-hidden rounded-[24px] border border-[#EFE4D5] bg-white shadow-[0_12px_30px_rgba(53,28,87,0.06)]"
+                  onToggle={event => {
+                    if (!event.currentTarget.open && isConfirming) setConfirmingRevokeId(null);
+                  }}
                 >
-                  <div className="flex items-center gap-4 p-4">
-                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white shadow-[0_12px_24px_rgba(107,33,168,0.2)]">
-                      {initials(member.invitee_name)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-body text-[17px] font-black text-vyva-text-1">{member.invitee_name}</p>
-                      <p className="font-body text-[13px] font-bold text-purple-700">{detailLine}</p>
-                      {member.invitee_phone ? (
-                        <p className="truncate font-body text-[13px] text-vyva-text-3">{member.invitee_phone}</p>
-                      ) : null}
-                      {delivery ? (
-                        <p className={cn(
-                          "mt-1 font-body text-[12px] font-black",
-                          member.latest_delivery_status === "failed" ? "text-red-600" : "text-vyva-text-3",
-                        )}>
-                          {delivery}
-                        </p>
-                      ) : null}
-                    </div>
-                    <span className={cn("flex-shrink-0 rounded-full px-3 py-1 font-body text-[12px] font-black", badgeClass)}>
-                      {badgeLabel}
+                  <summary className="ct-person">
+                    <span className="ct-avatar" data-role={member.role} aria-hidden="true">{initials(member.invitee_name)}</span>
+                    <span className="ct-person-text">
+                      <strong>{member.invitee_name}</strong>
+                      <span>{detail}</span>
                     </span>
-                  </div>
-
-                  {(canRevoke || canResend) && !isConfirming ? (
-                    <div className="flex justify-end gap-2 border-t border-vyva-border px-4 py-3">
-                      {canResend ? (
-                        <button
-                          type="button"
-                          data-testid={`button-careteam-resend-${member.id}`}
-                          disabled={isLoading}
-                          onClick={() => resendInvitation(member.id)}
-                          className="min-h-10 rounded-full px-4 font-body text-[13px] font-black text-purple-700 hover:bg-purple-50 disabled:opacity-40"
-                        >
-                          {isLoading ? t("onboarding.careTeam.resending") : t("onboarding.careTeam.resendInvite")}
-                        </button>
-                      ) : null}
-                      {canRevoke ? (
-                        <button
-                          type="button"
-                          data-testid={`button-careteam-revoke-${member.id}`}
-                          disabled={isLoading}
-                          onClick={() => setConfirmingRevokeId(member.id)}
-                          className="min-h-10 rounded-full px-4 font-body text-[13px] font-black text-red-600 hover:bg-red-50 disabled:opacity-40"
-                        >
-                          {member.status === "accepted" ? t("onboarding.careTeam.removeAccess") : t("onboarding.careTeam.cancelInvite")}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {isConfirming ? (
-                    <div className="border-t border-red-100 bg-red-50 px-4 py-4">
-                      <p className="mb-3 font-body text-[14px] font-bold leading-relaxed text-red-700">
-                        {member.status === "accepted"
+                    <span className={cn("ct-badge", getStatusClass(deliveryFailed ? "declined" : member.status))}>
+                      {deliveryFailed ? t("onboarding.careTeam.failed") : delivering ? t("onboarding.careTeam.step4.sending") : getStatusLabel(member.status)}
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </summary>
+                  <div className="ct-member-details">
+                    {member.relationship && getRoleLabel(member.role) !== detail && <p>{getRoleLabel(member.role)}</p>}
+                    {member.invitee_phone && <p>{member.invitee_phone}</p>}
+                    {member.invitee_email && <p>{member.invitee_email}</p>}
+                    {deliveryFailed && <p className="ct-danger">{t("onboarding.careTeam.deliveryIssue")}</p>}
+                    {isConfirming ? (
+                      <div className="ct-confirm">
+                        <p>{member.status === "accepted"
                           ? t("onboarding.careTeam.confirmRemoveAccess", { name: member.invitee_name })
-                          : t("onboarding.careTeam.confirmCancelInvite", { name: member.invitee_name })}
-                      </p>
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          data-testid={`button-careteam-revoke-cancel-${member.id}`}
-                          onClick={() => setConfirmingRevokeId(null)}
-                          className="min-h-10 rounded-full px-4 font-body text-[13px] font-black text-vyva-text-2 hover:bg-white"
-                        >
-                          {t("onboarding.careTeam.keep")}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`button-careteam-revoke-confirm-${member.id}`}
-                          disabled={isLoading}
-                          onClick={() => revokeInvitation(member.id)}
-                          className="min-h-10 rounded-full px-4 font-body text-[13px] font-black text-red-700 hover:bg-white disabled:opacity-40"
-                        >
-                          {isLoading ? t("onboarding.careTeam.removing") : member.status === "accepted" ? t("onboarding.careTeam.yesRemove") : t("onboarding.careTeam.yesCancel")}
-                        </button>
+                          : t("onboarding.careTeam.confirmCancelInvite", { name: member.invitee_name })}</p>
+                        <div className="ct-actions">
+                          <button type="button" data-testid={`button-careteam-revoke-cancel-${member.id}`} onClick={() => setConfirmingRevokeId(null)}>
+                            {t("onboarding.careTeam.keep")}
+                          </button>
+                          <button type="button" className="ct-danger" disabled={isLoading}
+                            data-testid={`button-careteam-revoke-confirm-${member.id}`} onClick={() => revokeInvitation(member.id)}>
+                            {isLoading ? t("onboarding.careTeam.removing") : member.status === "accepted" ? t("onboarding.careTeam.yesRemove") : t("onboarding.careTeam.yesCancel")}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
-                </div>
+                    ) : (canResend || canRevoke) && (
+                      <div className="ct-actions">
+                        {canResend && (
+                          <button type="button" data-testid={`button-careteam-resend-${member.id}`}
+                            disabled={isLoading} onClick={() => resendInvitation(member.id)}>
+                            {isLoading ? t("onboarding.careTeam.resending") : t("onboarding.careTeam.resendInvite")}
+                          </button>
+                        )}
+                        {canRevoke && (
+                          <button type="button" className="ct-danger" data-testid={`button-careteam-revoke-${member.id}`}
+                            disabled={isLoading} onClick={() => setConfirmingRevokeId(member.id)}>
+                            {member.status === "accepted" ? t("onboarding.careTeam.removeAccess") : t("onboarding.careTeam.cancelInvite")}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </details>
               );
             })}
           </div>
-
-          <div className="flex items-start gap-3 rounded-[22px] border border-[var(--hm-profile-control-border)] bg-[var(--hm-profile-surface-subtle)] px-3 py-3 text-vyva-purple">
-            <ShieldCheck size={20} className="mt-0.5 flex-shrink-0" />
-            <p className="font-body text-[14px] font-bold leading-relaxed">{t("onboarding.careTeam.rosterInfoBanner")}</p>
-          </div>
-
-          <Button
-            data-testid="button-careteam-add-another"
-            onClick={startAddFlow}
-            className="h-14 w-full rounded-full bg-[#6B21A8] text-[17px] font-black hover:bg-[#5B1A8F]"
-          >
-            {t("onboarding.careTeam.addAnother")}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate("/onboarding/profile")}
-            className="h-14 w-full rounded-full border-purple-200 text-[16px] font-black text-purple-700"
-          >
+          <button type="button" className="ct-sharing-link" onClick={() => navigate("/settings/privacy")}>
+            <ShieldCheck size={22} /> {t("onboarding.careTeam.manageSharing")} <ChevronRight className="ml-auto" size={18} />
+          </button>
+          <button type="button" className="ct-link" onClick={() => navigate("/onboarding/profile")}>
             {t("onboarding.careTeam.doneBack")}
-          </Button>
+          </button>
         </div>
       </PhoneFrame>
     );
@@ -701,68 +643,32 @@ export default function CareTeamFlow() {
   if (step === 1) {
     return (
       <PhoneFrame
-        subtitle={careTeamStepLabel(1)}
+        {...frame}
         showBack
         onBack={() => (members.length > 0 ? backToRoster() : navigate("/onboarding/profile"))}
         homeMasterBackPath={members.length === 0 ? "/dev/home-master/profile" : undefined}
         showAllSections
         onAllSections={() => navigate("/onboarding/profile")}
       >
-        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
-          <ProfileSectionHero
-            hideTitle
-            icon={UserRoundPlus}
-            title={plainLabel(t("onboarding.careTeam.step1.heading"))}
-            kicker={careTeamTitle}
-            description={t("onboarding.careTeam.step1.subtitle")}
-            badges={ROLE_OPTIONS.map((opt, index) => ({
-              label: t(opt.titleKey),
-              color: index === 0 ? "purple" : index === 1 ? "green" : "blue",
-            }))}
-          />
-
-          <div className="flex items-start gap-3 rounded-[22px] border border-purple-100 bg-purple-50 px-4 py-4 text-purple-800">
-            <ShieldCheck size={20} className="mt-0.5 flex-shrink-0" />
-            <p className="font-body text-[14px] font-bold leading-relaxed">{t("onboarding.careTeam.step1.infoBanner")}</p>
-          </div>
-
-          <div className="grid gap-4">
-            {ROLE_OPTIONS.map((opt) => {
+        <div className="ct-stack">
+          <StepDots current={1} />
+          <h2>{plainLabel(t("onboarding.careTeam.step1.heading"))}</h2>
+          <div className="grid gap-3">
+            {ROLE_OPTIONS.map(opt => {
               const Icon = opt.icon;
               const selected = role === opt.id;
               return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => selectRole(opt.id)}
-                  data-testid={`button-careteam-role-${opt.id}`}
-                  className={cn(
-                    "flex min-h-[92px] items-start gap-3 rounded-[20px] border-2 p-3 text-left shadow-[0_10px_28px_rgba(53,28,87,0.06)] transition-all",
-                    selected ? "border-[#9046CD] bg-[var(--hm-profile-surface-subtle)]" : "bg-white border-vyva-border hover:border-purple-200",
-                  )}
-                >
-                  <div
-                    className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl"
-                    style={{ background: opt.bg }}
-                  >
-                    <Icon size={26} style={{ color: opt.iconColor }} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-body text-[18px] font-black leading-tight text-vyva-text-1">{t(opt.titleKey)}</p>
-                    <p className="mt-1 font-body text-[15px] leading-snug text-vyva-text-2">{t(opt.subKey)}</p>
-                  </div>
-                  {selected ? <CheckCircle2 size={22} className="flex-shrink-0 text-vyva-green" /> : null}
+                <button key={opt.id} type="button" aria-pressed={selected}
+                  data-testid={`button-careteam-role-${opt.id}`} className="ct-role" onClick={() => selectRole(opt.id)}>
+                  <span className="ct-avatar" style={{ background: opt.bg, color: opt.iconColor }}><Icon size={24} /></span>
+                  <span>{t(opt.titleKey)}</span>
+                  {selected ? <CheckCircle2 size={22} className="ml-auto" /> : <span className="ct-radio ml-auto" />}
                 </button>
               );
             })}
           </div>
-
-          <Button
-            data-testid="button-careteam-step1-continue"
-            onClick={() => setStep(2)}
-            className="h-14 w-full rounded-full bg-[#6B21A8] text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5B1A8F]"
-          >
+          <p className="ct-note"><ShieldCheck size={20} />{t("onboarding.careTeam.step1.infoBanner")}</p>
+          <Button className="ct-primary" data-testid="button-careteam-step1-continue" onClick={() => setStep(2)}>
             {t("onboarding.careTeam.step1.continue")}
           </Button>
         </div>
@@ -772,13 +678,10 @@ export default function CareTeamFlow() {
 
   if (step === 2) {
     return (
-      <PhoneFrame subtitle={careTeamStepLabel(2)} showBack onBack={() => setStep(1)}>
-        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
+      <PhoneFrame {...frame} showBack onBack={() => setStep(1)}>
+        <div className="ct-stack">
           <StepDots current={2} />
-          <div>
-            <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">{t("onboarding.careTeam.step2.heading")}</h2>
-          </div>
-
+          <h2>{t("onboarding.careTeam.step2.heading")}</h2>
           {companionMode !== "voice" ? (
             <OnboardingCompanionTarget targetId={CARE_TEAM_COMPANION_TARGETS.addByVoice}>
               <ProfileVoiceAction
@@ -823,72 +726,45 @@ export default function CareTeamFlow() {
             </OnboardingCompanionTarget>
           ) : null}
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="space-y-2 md:col-span-2">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">{t("onboarding.careTeam.step2.labelName")}</Label>
-              <Input
-                data-testid="input-careteam-name"
-                placeholder={t("onboarding.careTeam.step2.placeholderName")}
-                value={person.name}
-                onChange={(e) => setP("name", e.target.value)}
-                className={seniorInputClassName}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">{t("onboarding.careTeam.step2.labelRelationship")}</Label>
-              <Select value={person.relationship} onValueChange={(value) => setP("relationship", value)}>
-                <SelectTrigger className={seniorInputClassName}>
-                  <SelectValue placeholder={t("onboarding.careTeam.step2.labelRelationship")} />
-                </SelectTrigger>
+          <div className="ct-panel ct-fields">
+            <label>
+              <span>{t("onboarding.careTeam.step2.labelName")}</span>
+              <Input data-testid="input-careteam-name" required value={person.name}
+                onChange={event => setP("name", event.target.value)} />
+            </label>
+            <label>
+              <span>{t("onboarding.careTeam.step2.labelPhone")}</span>
+              <Input data-testid="input-careteam-phone" type="tel" required value={person.phone}
+                onChange={event => setP("phone", event.target.value)} />
+            </label>
+            <label>
+              <span>{t("onboarding.careTeam.step2.labelEmail")}</span>
+              <Input data-testid="input-careteam-email" type="email" required value={person.email}
+                aria-invalid={Boolean(person.email && !emailValid)} aria-describedby={person.email && !emailValid ? "careteam-email-hint" : undefined}
+                onChange={event => setP("email", event.target.value)} />
+              {person.email && !emailValid && (
+                <small id="careteam-email-hint" className="ct-danger">{t("onboarding.careTeam.checkEmail")}</small>
+              )}
+            </label>
+            <details open={Boolean(person.relationship || person.whatsapp) || undefined}>
+              <summary>{t("onboarding.careTeam.moreDetails")} <ChevronDown size={18} /></summary>
+              <Select value={person.relationship} onValueChange={value => setP("relationship", value)}>
+                <SelectTrigger aria-label={t("onboarding.careTeam.step2.labelRelationship")}><SelectValue placeholder={t("onboarding.careTeam.step2.labelRelationship")} /></SelectTrigger>
                 <SelectContent>
-                  {CARE_TEAM_RELATIONSHIP_KEYS.map((relationship) => (
-                    <SelectItem key={relationship.value} value={relationship.value}>
-                      {t(relationship.labelKey)}
-                    </SelectItem>
+                  {CARE_TEAM_RELATIONSHIP_KEYS.map(item => (
+                    <SelectItem key={item.value} value={item.value}>{t(item.labelKey)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">{t("onboarding.careTeam.step2.labelPhone")}</Label>
-              <Input
-                data-testid="input-careteam-phone"
-                type="tel"
-                placeholder={t("onboarding.careTeam.step2.placeholderPhone")}
-                value={person.phone}
-                onChange={(e) => setP("phone", e.target.value)}
-                className={seniorInputClassName}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">{t("onboarding.careTeam.step2.labelWhatsapp")}</Label>
-              <Input
-                type="tel"
-                placeholder={t("onboarding.careTeam.step2.placeholderWhatsapp")}
-                value={person.whatsapp}
-                onChange={(e) => setP("whatsapp", e.target.value)}
-                className={seniorInputClassName}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="font-body text-[14px] font-black text-vyva-text-2">{t("onboarding.careTeam.step2.labelEmail")}</Label>
-              <Input
-                type="email"
-                placeholder={t("onboarding.careTeam.step2.placeholderEmail")}
-                value={person.email}
-                onChange={(e) => setP("email", e.target.value)}
-                className={seniorInputClassName}
-              />
-            </div>
+              <label>
+                <span>{t("onboarding.careTeam.step2.labelWhatsapp")}</span>
+                <Input type="tel" value={person.whatsapp} onChange={event => setP("whatsapp", event.target.value)} />
+              </label>
+            </details>
           </div>
-
           <OnboardingCompanionTarget targetId={CARE_TEAM_COMPANION_TARGETS.reviewSave}>
-            <Button
-              data-testid="button-careteam-step2-continue"
-              onClick={() => setStep(3)}
-              disabled={!person.name.trim() || !person.phone.trim()}
-              className="h-14 w-full rounded-full bg-[#6B21A8] text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5B1A8F] disabled:opacity-40"
-            >
+            <Button className="ct-primary" data-testid="button-careteam-step2-continue" onClick={() => setStep(3)}
+              disabled={!person.name.trim() || !person.phone.trim() || !emailValid}>
               {t("onboarding.careTeam.step2.continue")}
             </Button>
           </OnboardingCompanionTarget>
@@ -898,166 +774,61 @@ export default function CareTeamFlow() {
   }
 
   if (step === 3) {
-    const personDetail = [
-      person.relationship ? getRelationshipLabel(person.relationship) : null,
-      person.phone,
-    ].filter(Boolean).join(" - ");
-
     return (
-      <PhoneFrame subtitle={careTeamStepLabel(3)} showBack onBack={() => setStep(2)}>
-        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
+      <PhoneFrame {...frame} showBack onBack={() => setStep(2)}>
+        <div className="ct-stack ct-permissions">
           <StepDots current={3} />
-          <div>
-            <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
-              {t("onboarding.careTeam.step3.heading", { name: person.name || t("onboarding.careTeam.nameFallbackSubject") })}
-            </h2>
-            <p className="mt-2 font-body text-[16px] leading-relaxed text-vyva-text-2">{t("onboarding.careTeam.step3.subtitle")}</p>
-          </div>
-
-          <div className="flex items-center gap-4 rounded-[24px] border-2 border-[#9046CD] bg-[var(--hm-profile-surface-subtle)] p-4">
-            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white shadow-[0_12px_24px_rgba(107,33,168,0.2)]">
-              {initials(person.name)}
-            </div>
-            <div className="min-w-0">
-              <p className="font-body text-[18px] font-black text-vyva-text-1">{person.name || "-"}</p>
-              <p className="font-body text-[13px] font-black text-purple-700">{getRoleLabel(role)}</p>
-              {personDetail ? <p className="font-body text-[13px] text-vyva-text-2">{personDetail}</p> : null}
-            </div>
-          </div>
-
-          <div className={sectionShellClassName}>
-            <div className={sectionHeaderClassName}>{plainLabel(t("onboarding.careTeam.step3.sectionUpdates"))}</div>
-            <div>
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleDailySummaryTitle")} description={t("onboarding.careTeam.step3.toggleDailySummaryDesc")} checked={consent.daily_summary} onChange={(value) => setC("daily_summary", value)} />
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleMoodTitle")} description={t("onboarding.careTeam.step3.toggleMoodDesc")} checked={consent.mood_updates} onChange={(value) => setC("mood_updates", value)} />
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleAppointmentsTitle")} description={t("onboarding.careTeam.step3.toggleAppointmentsDesc")} checked={consent.appointments} onChange={(value) => setC("appointments", value)} />
-            </div>
-          </div>
-
-          <div className={sectionShellClassName}>
-            <div className={sectionHeaderClassName}>{plainLabel(t("onboarding.careTeam.step3.sectionHealth"))}</div>
-            <div>
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleMedicationTitle")} description={t("onboarding.careTeam.step3.toggleMedicationDesc")} checked={consent.medication_alerts} onChange={(value) => setC("medication_alerts", value)} />
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleHealthReportsTitle")} description={t("onboarding.careTeam.step3.toggleHealthReportsDesc")} checked={consent.health_reports} onChange={(value) => setC("health_reports", value)} />
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleVitalSignsTitle")} description={t("onboarding.careTeam.step3.toggleVitalSignsDesc")} checked={consent.vital_signs} onChange={(value) => setC("vital_signs", value)} />
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleCognitiveTitle")} description={t("onboarding.careTeam.step3.toggleCognitiveDesc")} checked={consent.cognitive_results} onChange={(value) => setC("cognitive_results", value)} />
-            </div>
-          </div>
-
-          <div className={sectionShellClassName}>
-            <div className={sectionHeaderClassName}>{plainLabel(t("onboarding.careTeam.step3.sectionSafety"))}</div>
-            <div>
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleEmergencyTitle")} description={t("onboarding.careTeam.step3.toggleEmergencyDesc")} checked={consent.emergency_alerts} onChange={(value) => setC("emergency_alerts", value)} variant="amber" />
-              <ToggleRow title={t("onboarding.careTeam.step3.toggleInactivityTitle")} description={t("onboarding.careTeam.step3.toggleInactivityDesc")} checked={consent.inactivity_alerts} onChange={(value) => setC("inactivity_alerts", value)} />
-            </div>
-          </div>
-
-          <div className={sectionShellClassName}>
-            <div className={sectionHeaderClassName}>{plainLabel(t("onboarding.careTeam.step3.sectionDashboard"))}</div>
-            <ToggleRow
-              title={t("onboarding.careTeam.step3.toggleDashboardTitle")}
-              description={t("onboarding.careTeam.step3.toggleDashboardDesc", { name: person.name || t("onboarding.careTeam.nameFallbackSubject") })}
-              checked={consent.dashboard_access}
-              onChange={(value) => setC("dashboard_access", value)}
-            />
-          </div>
-
-          <p className="text-center font-body text-[13px] font-semibold leading-relaxed text-vyva-text-3">
-            {t("onboarding.careTeam.step3.footerNote")}
-          </p>
-
-          <Button
-            onClick={() => setStep(4)}
-            className="h-14 w-full rounded-full bg-[#6B21A8] text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5B1A8F]"
-          >
-            {t("onboarding.careTeam.step3.confirm")}
-          </Button>
+          <h2>{t("onboarding.careTeam.step3.heading", { name: person.name })}</h2>
+          {sharingGroups.map(group => (
+            <section key={group.title} className="ct-panel">
+              <h3>{plainLabel(t(`onboarding.careTeam.step3.${group.title}`))}</h3>
+              {group.items.map(([key, label]) => (
+                <ToggleRow key={key} title={sharingLabel(label)}
+                  description={t(`onboarding.careTeam.step3.toggle${label}Desc`, { name: person.name })}
+                  checked={consent[key]} onChange={value => setC(key, value)} />
+              ))}
+            </section>
+          ))}
+          <p className="ct-note"><ShieldCheck size={20} />{t("onboarding.careTeam.step3.footerNote")}</p>
+          <Button className="ct-primary" onClick={() => setStep(4)}>{t("onboarding.careTeam.step3.confirm")}</Button>
         </div>
       </PhoneFrame>
     );
   }
 
   if (step === 4) {
-    const channelOptions: Array<{
-      id: InviteChannel;
-      icon: LucideIcon;
-      title: string;
-      contact: string;
-      bg: string;
-      iconColor: string;
-    }> = [
-      {
-        id: "sms",
-        icon: Smartphone,
-        title: t("onboarding.careTeam.step4.channelSms"),
-        contact: [person.phone, person.email].map((value) => value.trim()).filter(Boolean).join(" + "),
-        bg: "#EFF6FF",
-        iconColor: "#1D4ED8",
-      },
-    ];
-
+    const selected = sharingGroups.flatMap(group => group.items.filter(([key]) => consent[key]));
     return (
-      <PhoneFrame subtitle={careTeamStepLabel(4)} showBack onBack={() => setStep(3)}>
-        <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
+      <PhoneFrame {...frame} showBack onBack={() => setStep(3)}>
+        <div className="ct-stack">
           <StepDots current={4} />
-          <div>
-            <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
-              {t("onboarding.careTeam.step4.heading", { name: person.name || t("onboarding.careTeam.nameFallbackObject") })}
-            </h2>
-            <p className="mt-2 font-body text-[16px] leading-relaxed text-vyva-text-2">
-              {t("onboarding.careTeam.step4.subtitle", { name: person.name || t("onboarding.careTeam.nameFallbackObject") })}
-            </p>
+          <h2>{t("onboarding.careTeam.step4.heading", { name: person.name })}</h2>
+          <div className="ct-panel">
+            <div className="ct-person">
+              <span className="ct-avatar" aria-hidden="true">{initials(person.name)}</span>
+              <div className="ct-person-text">
+                <strong>{person.name}</strong>
+                <span>{getRoleLabel(role)}</span>
+              </div>
+              <button type="button" className="ct-link ml-auto" aria-label={t("onboarding.careTeam.step2.heading") + " · " + t("common.edit", "Edit")} onClick={() => setStep(2)}>{t("common.edit", "Edit")}</button>
+            </div>
+            <div className="ct-contacts">
+              <p><Smartphone size={18} />{person.phone.trim()}</p>
+              <p><Mail size={18} />{person.email.trim()}</p>
+            </div>
           </div>
-
-          <div className="grid gap-4">
-            {channelOptions.map((opt) => {
-              const Icon = opt.icon;
-              const selected = inviteChannel === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setInviteChannel(opt.id)}
-                  className={cn(
-                    "flex min-h-[80px] items-center gap-3 rounded-[20px] border-2 p-3 text-left shadow-[0_10px_28px_rgba(53,28,87,0.06)] transition-all",
-                    selected ? "border-[#9046CD] bg-[var(--hm-profile-surface-subtle)]" : "bg-white border-vyva-border hover:border-purple-200",
-                  )}
-                >
-                  <div
-                    className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl"
-                    style={{ background: opt.bg }}
-                  >
-                    <Icon size={26} style={{ color: opt.iconColor }} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-body text-[18px] font-black text-vyva-text-1">{opt.title}</p>
-                    <p className="mt-1 truncate font-body text-[14px] font-semibold text-vyva-text-2">
-                      {t("onboarding.careTeam.step4.channelTo", { contact: opt.contact })}
-                    </p>
-                  </div>
-                  {selected ? <CheckCircle2 size={22} className="flex-shrink-0 text-vyva-green" /> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="rounded-[24px] border border-green-200 bg-green-50 px-5 py-4">
-            <p className="mb-2 font-body text-[12px] font-black uppercase tracking-[0.08em] text-green-700">
-              {t("onboarding.careTeam.step4.messagePreviewLabel")}
-            </p>
-            <p className="font-body text-[15px] font-semibold leading-relaxed text-green-900">
-              {t("onboarding.careTeam.step4.messagePreview", { name: person.name || t("onboarding.careTeam.nameFallbackGreeting") })}
-              <br />
-              <br />
-              <span className="font-black text-teal-700">vyva.ai/join/abc123 -&gt;</span>
-            </p>
-          </div>
-
-          <Button
-            onClick={handleSendInvite}
-            disabled={saving}
-            className="h-14 w-full rounded-full bg-[#6B21A8] text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5B1A8F]"
-          >
+          <section className="ct-panel ct-review">
+            <div className="flex items-center justify-between gap-2">
+              <h3>{t("onboarding.careTeam.shared")}</h3>
+              <button type="button" className="ct-link" aria-label={t("onboarding.careTeam.shared") + " · " + t("common.edit", "Edit")} onClick={() => setStep(3)}>{t("common.edit", "Edit")}</button>
+            </div>
+            <ul>
+              {selected.map(([key, label]) => <li key={key}><Check size={17} />{sharingLabel(label)}</li>)}
+            </ul>
+            {!selected.length && <p>{t("onboarding.careTeam.none")}</p>}
+          </section>
+          <p className="ct-note"><ShieldCheck size={20} />{t("onboarding.careTeam.step4.subtitle", { name: person.name })}</p>
+          <Button className="ct-primary" onClick={handleSendInvite} disabled={saving}>
             {saving ? t("onboarding.careTeam.step4.sending") : t("onboarding.careTeam.step4.sendInvitation")}
           </Button>
         </div>
@@ -1066,57 +837,17 @@ export default function CareTeamFlow() {
   }
 
   return (
-    <PhoneFrame subtitle={careTeamTitle}>
-      <div className="flex flex-col items-center gap-6 px-1 py-10 text-center sm:px-2 md:px-3">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-green-200 bg-green-50 text-green-700 shadow-[0_12px_26px_rgba(10,124,78,0.12)]">
-          <CheckCircle2 size={38} />
+    <PhoneFrame {...frame}>
+      <div className="ct-stack ct-result">
+        <div className="ct-panel" role="status">
+          <span className="ct-result-icon">{deliveryIssue ? <AlertTriangle size={32} /> : <CheckCircle2 size={36} />}</span>
+          <h2>{deliveryIssue ? t("onboarding.careTeam.deliveryIssue") : t("onboarding.careTeam.step5.heading", { name: person.name })}</h2>
+          <p>{deliveryIssue ? t("onboarding.careTeam.retryDelivery") : t("onboarding.careTeam.step5.infoBanner", { name: person.name })}</p>
         </div>
-        <div>
-          <h2 className="font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
-            {t("onboarding.careTeam.step5.heading", { name: person.name })}
-          </h2>
-          <p className="mt-3 font-body text-[16px] leading-relaxed text-vyva-text-2">
-            {t("onboarding.careTeam.step5.subtitle", { name: person.name })}
-          </p>
-        </div>
-
-        <div className="flex w-full items-center gap-4 rounded-[24px] border-2 border-[#9046CD] bg-[var(--hm-profile-surface-subtle)] p-4 text-left">
-          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] text-[15px] font-black text-white">
-            {initials(person.name)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-body text-[17px] font-black text-vyva-text-1">{person.name}</p>
-            <p className="font-body text-[13px] font-black text-purple-700">{getRelationshipLabel(person.relationship)}</p>
-            <p className="font-body text-[13px] font-semibold text-vyva-text-2">{t("onboarding.careTeam.step5.invitationSent")}</p>
-          </div>
-          <span className="flex-shrink-0 rounded-full bg-amber-100 px-3 py-1 font-body text-[12px] font-black text-amber-800">
-            {t("onboarding.careTeam.status.pending")}
-          </span>
-        </div>
-
-        <div className="flex w-full items-start gap-3 rounded-[22px] border border-purple-100 bg-purple-50 px-4 py-4 text-left text-purple-800">
-          <ShieldCheck size={20} className="mt-0.5 flex-shrink-0" />
-          <p className="font-body text-[14px] font-bold leading-relaxed">
-            {t("onboarding.careTeam.step5.infoBanner", { name: person.name })}
-          </p>
-        </div>
-
-        <div className="flex w-full flex-col gap-3">
-          <Button
-            data-testid="button-careteam-add-another-done"
-            onClick={startAddFlow}
-            className="h-14 w-full rounded-full bg-[#6B21A8] text-[18px] font-black hover:bg-[#5B1A8F]"
-          >
-            {t("onboarding.careTeam.step5.addAnother")}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={backToRoster}
-            className="h-14 w-full rounded-full border-[#6B21A8] text-[17px] font-black text-[#6B21A8]"
-          >
-            {t("onboarding.careTeam.step5.done")}
-          </Button>
-        </div>
+        <Button className="ct-primary" onClick={backToRoster}>{t("onboarding.careTeam.step5.done")}</Button>
+        <button type="button" className="ct-link" data-testid="button-careteam-add-another-done" onClick={startAddFlow}>
+          <UserRoundPlus size={19} /> {t("onboarding.careTeam.step5.addAnother")}
+        </button>
       </div>
     </PhoneFrame>
   );

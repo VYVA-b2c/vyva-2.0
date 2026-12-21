@@ -1668,7 +1668,7 @@
         "labelPhone": "Número de telefone",
         "labelWhatsapp": "WhatsApp (se diferente)",
         "placeholderWhatsapp": "Deixar em branco se igual ao telefone",
-        "labelEmail": "Email (opcional)",
+        "labelEmail": "Email",
         "continue": "Continuar",
         "placeholderName": "ex. João Silva",
         "placeholderPhone": "+351 912 345 678",
@@ -1677,7 +1677,7 @@
       "step3": {
         "heading": "O que pode {{name}} ver?",
         "subtitle": "Você decide. Ative o que se sente confortável em partilhar. Altere a qualquer momento em Definições.",
-        "sectionUpdates": "💬 Atualizações e resumos",
+        "sectionUpdates": "Atualizações e alertas",
         "sectionHealth": "🏥 Informações de saúde",
         "sectionSafety": "🆘 Alertas de segurança",
         "sectionDashboard": "📊 Acesso ao painel",
@@ -1689,7 +1689,7 @@
         "toggleAppointmentsDesc": "Consultas médicas e lembretes importantes",
         "toggleMedicationTitle": "Alertas de medicação",
         "toggleMedicationDesc": "Notificado se falhar uma dose",
-        "toggleHealthReportsTitle": "Relatórios de saúde",
+        "toggleHealthReportsTitle": "Relatórios e alertas de saúde",
         "toggleHealthReportsDesc": "Resumos de saúde detalhados incluindo condições e sinais vitais",
         "toggleVitalSignsTitle": "Dados de sinais vitais",
         "toggleVitalSignsDesc": "Frequência cardíaca, pressão arterial, níveis de oxigénio dos seus dispositivos",
@@ -1702,11 +1702,13 @@
         "toggleDashboardTitle": "Ver o meu painel de cuidados",
         "toggleDashboardDesc": "{{name}} pode iniciar sessão para ver um resumo da sua saúde e atividades",
         "footerNote": "Altere estes a qualquer momento em Definições → Privacidade e consentimento",
-        "confirm": "Confirmar e continuar"
+        "confirm": "Confirmar e continuar",
+        "toggleJournalTitle": "Resumos do diário",
+        "toggleJournalDesc": "Resumos do diário e dos acompanhamentos"
       },
       "step4": {
-        "heading": "Convidar {{name}} a ligar-se",
-        "subtitle": "Enviaremos a {{name}} uma mensagem a explicar a VYVA e o que escolheu partilhar. Devem aceitar antes de qualquer coisa ficar visível.",
+        "heading": "Rever convite",
+        "subtitle": "A VYVA enviará uma ligação por SMS e email. A partilha começa após a aceitação.",
         "channelWhatsapp": "Mensagem WhatsApp",
         "channelSms": "Mensagem SMS",
         "channelTo": "Para {{contact}}",
@@ -1725,7 +1727,15 @@
       },
       "nameFallbackSubject": "eles/elas",
       "nameFallbackObject": "eles/elas",
-      "nameFallbackGreeting": "aí"
+      "nameFallbackGreeting": "aí",
+      "manageSharing": "Gerir partilha",
+      "failed": "Falha no envio",
+      "deliveryIssue": "Verifique o envio",
+      "retryDelivery": "Abra o convite na sua equipa para o reenviar.",
+      "checkEmail": "Introduza um email válido.",
+      "moreDetails": "Detalhes opcionais",
+      "shared": "Partilha",
+      "none": "Sem atualizações selecionadas"
     },
     "proxySetup": {
       "relationships": {
