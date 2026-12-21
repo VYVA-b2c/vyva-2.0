@@ -1751,7 +1751,7 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
                 goldAccent={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? "check" : "status"}
               />
               <div className="min-w-0 flex-1">
-                <h2 className="medication-hub-title font-display text-[23px] font-bold leading-tight text-vyva-text-1" data-testid="text-meds-priority-title">
+                <h2 className="medication-hub-title font-display text-[23px] font-bold leading-tight text-[#241238]" data-testid="text-meds-priority-title">
                   {dashboardPriorityTitle}
                 </h2>
                 <p className="medication-hub-muted mt-2 font-body text-[15px] font-semibold leading-[1.42] text-[#746A72]" data-testid="text-meds-priority-sub">
