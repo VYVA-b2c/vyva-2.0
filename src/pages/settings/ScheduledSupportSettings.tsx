@@ -1,23 +1,15 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BellRing,
-  Brain,
-  CalendarClock,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  History,
-  Pause,
-  Pill,
-  Play,
-  ShieldCheck,
+  BellRing, Brain, CalendarDays, ChevronDown, ChevronRight, History, Pause,
+  Phone, Pill, Play, Plus, ShieldCheck, SlidersHorizontal, type LucideIcon,
 } from "lucide-react";
-import "./settings.css";
-import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
-import { apiFetch, queryClient } from "@/lib/queryClient";
+import { CanonicalDetailFlowShell, CanonicalVoiceButton } from "@/components/CanonicalDetailFlowShell";
+import { apiFetch } from "@/lib/queryClient";
+import { useLanguage } from "@/i18n";
 import { useToast } from "@/hooks/use-toast";
+import "./reminders.css";
 
 type Schedule = {
   id: string;
@@ -73,6 +65,7 @@ type ScheduledEvent = {
   created_at?: string;
   updated_at?: string;
   read_only?: boolean;
+  metadata?: { location?: string };
 };
 
 const dayOptions = [
@@ -86,90 +79,147 @@ const dayOptions = [
 ];
 
 const languageOptions = [
-  { value: "es", label: "Espanol" },
+  { value: "es", label: "Español" },
   { value: "en", label: "English" },
-  { value: "fr", label: "Francais" },
+  { value: "fr", label: "Français" },
   { value: "de", label: "Deutsch" },
   { value: "it", label: "Italiano" },
-  { value: "pt", label: "Portugues" },
+  { value: "pt", label: "Português" },
 ];
 
-const cardClassName =
-  "rounded-[22px] border border-vyva-border bg-white p-4 shadow-sm";
-const detailPanelClassName = "mt-4 grid gap-3 rounded-[22px] bg-[#FFF9F1] p-4 text-[15px]";
-const inputClassName =
-  "h-14 rounded-[18px] border border-[#DDC7FF] bg-white px-4 text-[17px] text-vyva-text-1 shadow-[0_8px_20px_rgba(53,28,87,0.05)] focus:border-vyva-purple focus:outline-none focus:ring-4 focus:ring-vyva-purple/15";
+// Existing schedules can carry default Spanish copy even on English profiles.
+// Only localize the built-in text. Preserve names and notes entered by the user.
+const defaults: Record<string, string> = {
+  "Llamadas de seguimiento": "Check-in call",
+  "Entrenador de memoria": "Brain Coach",
+  "Recordatorios de medicacion": "Medication reminder",
+  "Seguimiento de sintomas": "Symptom follow-up",
+  "Seguimiento de concierge": "Concierge follow-up",
+  "Una llamada amable para saber como estas y si necesitas ayuda.": "A quick call to see how you’re doing.",
+  "Sesiones suaves para memoria, atencion y compania.": "Time for a short memory game.",
+  "Recordatorios sencillos para ayudarte con tus tomas.": "A reminder for your medication.",
+  "Un seguimiento breve despues de contar como te encuentras.": "A follow-up on how you’re feeling.",
+  "Ayuda programada para tareas y recados.": "A follow-up on your tasks.",
+};
 
-function readableType(type: Schedule["interaction_type"]) {
-  if (type === "CHECK_IN") return "Check-in calls";
-  if (type === "BRAIN_COACH") return "Brain coach";
-  if (type === "MEDICATION") return "Medication reminders";
-  if (type === "SYMPTOM_FOLLOWUP") return "Symptom follow-up";
-  return "Concierge follow-up";
+function englishSchedule(s: Schedule) {
+  const name = s.friendly_label;
+  const med = s.frequency_value?.medication_name;
+  return {
+    ...s,
+    friendly_label: name && Object.hasOwn(defaults, name) ? defaults[name]
+      : typeof med === "string" && name === `Recordatorio: ${med}` ? `Reminder for ${med}` : name,
+    user_description: s.user_description && Object.hasOwn(defaults, s.user_description) ? defaults[s.user_description] : s.user_description,
+  };
 }
 
-function iconFor(type: Schedule["interaction_type"]) {
-  if (type === "CHECK_IN") return BellRing;
-  if (type === "BRAIN_COACH") return Brain;
-  if (type === "MEDICATION") return Pill;
-  return CalendarClock;
+const labels: Record<string, string> = {
+  CHECK_IN: "Check-in call", BRAIN_COACH: "Brain Coach", MEDICATION: "Medication reminder",
+  SYMPTOM_FOLLOWUP: "Symptom follow-up", CONCIERGE_FOLLOWUP: "Concierge follow-up",
+};
+const outcomes = {
+  COMPLETED: "Completed", MISSED: "Missed", NO_RESPONSE: "No response", CANCELLED: "Cancelled", ESCALATED: "Help requested",
+};
+const eventTypes: Record<string, string> = {
+  check_in_call: "Check-in call", medication_reminder: "Reminder", brain_coach: "Brain Coach",
+  vyva_chat: "VYVA chat", social_room_session: "Social room", concierge_call: "Concierge", appointment: "Appointment",
+};
+const active = (s: Schedule) => s.status === "ACTIVE" && !s.is_paused;
+const titleOf = (s: Schedule) => s.friendly_label?.trim() || labels[s.interaction_type];
+const selectedDays = (s: Schedule) => s.frequency_type === "WEEKLY" || s.frequency_type === "CUSTOM"
+  || (s.frequency_type === "DAILY" && s.days_of_week.length > 0 && s.days_of_week.length < 7);
+
+function frequency(s: Schedule) {
+  if (s.frequency_type === "ONE_OFF") return "Once";
+  if (!selectedDays(s)) return "Every day";
+  return dayOptions.filter(day => s.days_of_week.includes(day.value)).map(day => day.label).join(", ") || "Selected days";
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "Not scheduled yet";
-  return new Date(value).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
+function timestamp(value?: string | null) {
+  return value ? Date.parse(value) : NaN;
+}
+
+function clockTime(time: string) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(time);
+  if (!match) return time;
+  return new Date(2000, 0, 1, Number(match[1]), Number(match[2]))
+    .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function dateLabel(value?: string | null, relative = false) {
+  if (!Number.isFinite(timestamp(value))) return "Time not set";
+  const day = new Date(value!);
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  const time = day.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (relative && day.toDateString() === today.toDateString()) return "Today · " + time;
+  if (relative && day.toDateString() === tomorrow.toDateString()) return "Tomorrow · " + time;
+  const date = day.toLocaleDateString(undefined, {
+    weekday: "short", day: "numeric", month: "short", year: day.getFullYear() === today.getFullYear() ? undefined : "numeric",
   });
+  return date + " · " + time;
 }
 
-function eventTypeLabel(type: string) {
-  if (type === "check_in_call") return "Check-in call";
-  if (type === "medication_reminder") return "Reminder";
-  if (type === "brain_coach") return "Brain coach";
-  if (type === "vyva_chat") return "VYVA chat";
-  if (type === "social_room_session") return "Social room";
-  if (type === "concierge_call") return "Concierge";
-  return "Event";
+function ReminderIcon({ schedule }: { schedule: Schedule }) {
+  const type = schedule.interaction_type;
+  const Icon = type === "MEDICATION" ? Pill : type === "BRAIN_COACH" ? Brain : type === "CHECK_IN" ? Phone : BellRing;
+  return <span className="rem-icon" data-type={type}><Icon size={22} aria-hidden /></span>;
 }
 
-function eventOwnerLabel(event: ScheduledEvent) {
-  if (event.created_by === "admin" || event.updated_by === "admin" || event.source === "admin") {
-    return "Scheduled by the VYVA team";
-  }
-  if (event.source === "system") return "Scheduled by VYVA";
-  return "Created by you";
+function DetailsRow({ label, value }: { label: string; value: string }) {
+  return <div className="rem-pair"><dt>{label}</dt><dd>{value}</dd></div>;
 }
 
-function frequencyLabel(schedule: Schedule) {
-  if (schedule.frequency_type === "ONE_OFF") return "One time";
-  if (schedule.frequency_type === "DAILY") {
-    return schedule.times_of_day.length > 1 ? "Several times a day" : "Every day";
-  }
-
-  const days = schedule.days_of_week
-    .map((day) => dayOptions.find((option) => option.value === day)?.label)
-    .filter(Boolean)
-    .join(", ");
-  return days ? `Days: ${days}` : "Selected days";
+function MenuRow({ icon: Icon, label, detail, onClick }: { icon: LucideIcon; label: string; detail?: string; onClick: () => void }) {
+  return (
+    <button type="button" className="rem-row" onClick={onClick}>
+      <Icon aria-hidden size={21} />
+      <strong>{label}</strong>
+      {detail && <span className="rem-muted">{detail}</span>}
+      <ChevronRight size={18} aria-hidden />
+    </button>
+  );
 }
 
-function lastResult(schedule: Schedule, logs: InteractionLog[]) {
-  const ownLog = logs.find((log) => log.scheduled_interaction_id === schedule.id || log.interaction_type === schedule.interaction_type);
-  if (ownLog?.outcome === "COMPLETED") return "Completed";
-  if (ownLog?.outcome === "MISSED") return "Missed";
-  if (ownLog?.outcome === "NO_RESPONSE") return "No response";
-  if (ownLog?.outcome === "ESCALATED") return "Help requested";
-  if (schedule.last_result) return schedule.last_result;
-  return "No activity yet";
+function QueryState({ query, name, empty }: {
+  query: { isLoading: boolean; isError: boolean; refetch: () => unknown };
+  name: string; empty: string;
+}) {
+  if (query.isError) return (
+    <div role="alert" className="rem-card rem-block">
+      Couldn’t load {name}.
+      <button className="rem-link" onClick={() => query.refetch()}>Try again</button>
+    </div>
+  );
+  return <p className="rem-card rem-block rem-muted" role="status">{query.isLoading ? "Loading…" : empty}</p>;
 }
 
-function scheduleSort(schedule: Schedule) {
-  const order = { CHECK_IN: 1, BRAIN_COACH: 2, MEDICATION: 3, SYMPTOM_FOLLOWUP: 4, CONCIERGE_FOLLOWUP: 5 };
-  return order[schedule.interaction_type] ?? 99;
+function EventRow({ event }: { event: ScheduledEvent }) {
+  const owner = event.created_by === "admin" || event.updated_by === "admin" || event.source === "admin"
+    ? "VYVA team" : event.source === "system" ? "VYVA" : "You";
+  return (
+    <details className="rem-event">
+      <summary className="rem-row">
+        <span className="rem-icon"><CalendarDays size={21} aria-hidden /></span>
+        <span className="rem-grow">
+          <strong>{event.title}</strong>
+          <small>{event.display_time || dateLabel(event.scheduled_for, true)}</small>
+        </span>
+        <ChevronDown size={20} aria-hidden />
+      </summary>
+      <div className="rem-event-body">
+        {event.metadata?.location && <strong>{event.metadata.location}</strong>}
+        {event.description && <p>{event.description}</p>}
+        <dl>
+          <DetailsRow label={eventTypes[event.event_type] || "Event"} value={event.status.charAt(0).toUpperCase() + event.status.slice(1)} />
+          <DetailsRow label="Via" value={event.channel === "app" ? "VYVA app" : event.channel} />
+          <DetailsRow label="Repeats" value={event.recurrence === "none" ? "Never" : event.recurrence} />
+          <DetailsRow label="Scheduled by" value={owner} />
+        </dl>
+      </div>
+    </details>
+  );
 }
 
 async function readError(response: Response) {
@@ -177,335 +227,239 @@ async function readError(response: Response) {
   return body?.error ?? "We could not save that change. Please try again.";
 }
 
-function StatusPill({ active }: { active: boolean }) {
-  return (
-    <span className={`rounded-full px-3 py-1 text-[12px] font-black ${active ? "bg-[#EAFBF2] text-[#087443]" : "bg-[#F4EAFE] text-vyva-purple"}`}>
-      {active ? "Active" : "Paused"}
-    </span>
-  );
-}
+type ReminderChanges = Pick<Schedule, "frequency_type" | "days_of_week" | "times_of_day" | "preferred_language" | "pause_until" | "quiet_hours_start" | "quiet_hours_end" | "escalation_contacts">;
 
-function EmptyState({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-[18px] bg-white p-4 text-left text-[15px] font-semibold text-vyva-text-2 shadow-[0_14px_34px_rgba(53,28,87,0.06)]">
-      {children}
-    </div>
-  );
-}
-
-function SectionTitle({ title, subtitle, count, color = "purple" }: { title: string; subtitle: string; count?: number; color?: "purple" | "blue" }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-1">
-      <div>
-        <h2 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{title}</h2>
-        <p className="sr-only">{subtitle}</p>
-      </div>
-      {typeof count === "number" ? (
-        <span className={`rounded-full px-3 py-1 text-[12px] font-black ${color === "blue" ? "bg-[#EEF4FF] text-[#2563EB]" : "bg-[#F5F0FF] text-vyva-purple"}`}>
-          {count}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function ScheduledEventCard({ event }: { event: ScheduledEvent }) {
-  return (
-    <article className={cardClassName}>
-      <div className="flex items-start gap-4">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EEF4FF] text-[#2563EB]">
-          <CalendarClock size={26} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{event.title}</h3>
-            <span className="rounded-full bg-[#EEF4FF] px-3 py-1 text-[12px] font-black text-[#2563EB]">
-              {event.status}
-            </span>
-          </div>
-          <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">
-            {eventTypeLabel(event.event_type)} - {eventOwnerLabel(event)}
-          </p>
-          {event.description ? <p className="mt-2 text-[15px] leading-relaxed text-vyva-text-2">{event.description}</p> : null}
-        </div>
-      </div>
-      <div className={detailPanelClassName}>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-vyva-text-2">When</span>
-          <strong className="text-right text-vyva-text-1">{event.display_time ?? formatDate(event.scheduled_for)}</strong>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-vyva-text-2">Channel</span>
-          <strong className="text-right capitalize text-vyva-text-1">{event.channel}</strong>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-vyva-text-2">Repeat</span>
-          <strong className="text-right text-vyva-text-1">{event.recurrence === "none" ? "Does not repeat" : event.recurrence}</strong>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function ScheduleCard({
-  schedule,
-  logs,
-  isEditing,
-  onEdit,
-  onCancel,
-  onSave,
-  onPause,
-  onResume,
-  saving,
-}: {
+function ReminderEditor({ schedule, options, saving, onOptions, onCancel, onSave }: {
   schedule: Schedule;
-  logs: InteractionLog[];
-  isEditing: boolean;
-  onEdit: () => void;
-  onCancel: () => void;
-  onSave: (draft: Schedule) => void;
-  onPause: () => void;
-  onResume: () => void;
+  options: boolean;
   saving: boolean;
+  onOptions: (show: boolean) => void;
+  onCancel: () => void;
+  onSave: (changes: ReminderChanges) => void;
 }) {
-  const [draft, setDraft] = useState<Schedule>(schedule);
-  const Icon = iconFor(schedule.interaction_type);
-  const active = schedule.status === "ACTIVE" && !schedule.is_paused;
-  const medicationName = typeof schedule.frequency_value?.medication_name === "string"
-    ? schedule.frequency_value.medication_name
-    : schedule.friendly_label;
+  const [draft, setDraft] = useState<ReminderChanges>(() => ({
+    frequency_type: selectedDays(schedule) && schedule.frequency_type === "DAILY" ? "WEEKLY" : schedule.frequency_type,
+    days_of_week: schedule.days_of_week,
+    times_of_day: schedule.times_of_day.length ? schedule.times_of_day : ["10:00"],
+    preferred_language: schedule.preferred_language,
+    pause_until: schedule.pause_until,
+    quiet_hours_start: schedule.quiet_hours_start,
+    quiet_hours_end: schedule.quiet_hours_end,
+    escalation_contacts: schedule.escalation_contacts,
+  }));
+  const [error, setError] = useState("");
+  const patch = (change: Partial<ReminderChanges>) => {
+    setError("");
+    setDraft(current => ({ ...current, ...change }));
+  };
+  const contact = draft.escalation_contacts?.[0];
+  const setContact = (change: { name?: string; contact?: string }) => {
+    patch({ escalation_contacts: [{ ...contact, ...change }, ...(draft.escalation_contacts?.slice(1) ?? [])] });
+  };
+  const days = draft.frequency_type === "WEEKLY" || draft.frequency_type === "CUSTOM";
+  const times = draft.times_of_day;
+  const submit = () => {
+    if (options) { onOptions(false); return; }
+    if (days && !draft.days_of_week.length) { setError("Choose at least one day."); return; }
+    if (times.some(time => !time)) { setError("Choose a time for each reminder."); return; }
+    if (new Set(times).size !== times.length) { setError("Choose a different time for each reminder."); return; }
+    onSave({ ...draft, days_of_week: days ? draft.days_of_week : [] });
+  };
 
-  if (isEditing) {
-    return (
-      <article className="rounded-[28px] border-2 border-vyva-purple bg-white p-5 shadow-[0_18px_42px_rgba(107,33,168,0.14)]">
-        <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
-            <Icon size={26} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{schedule.friendly_label || readableType(schedule.interaction_type)}</h3>
-            <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">{schedule.user_description}</p>
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-5">
-          <label className="grid gap-2 text-[14px] font-black text-vyva-text-2">
-            Frequency
-            <select
-              className={inputClassName}
-              value={draft.frequency_type}
-              onChange={(event) => setDraft({ ...draft, frequency_type: event.target.value as Schedule["frequency_type"] })}
-            >
-              <option value="DAILY">Every day</option>
-              <option value="WEEKLY">Selected days</option>
-              <option value="CUSTOM">Custom</option>
-              <option value="ONE_OFF">One time</option>
-            </select>
-          </label>
-
-          {(draft.frequency_type === "WEEKLY" || draft.frequency_type === "CUSTOM") ? (
-            <div>
-              <p className="mb-2 text-[14px] font-black text-vyva-text-2">Days of the week</p>
-              <div className="grid grid-cols-7 gap-2">
-                {dayOptions.map((day) => {
-                  const selected = draft.days_of_week.includes(day.value);
-                  return (
-                    <button
-                      key={day.value}
-                      type="button"
-                      className={`h-12 rounded-[14px] text-[13px] font-black ${selected ? "bg-vyva-purple text-white" : "bg-[#F8F3ED] text-vyva-text-2"}`}
-                      onClick={() => setDraft({
-                        ...draft,
-                        days_of_week: selected
-                          ? draft.days_of_week.filter((value) => value !== day.value)
-                          : [...draft.days_of_week, day.value],
-                      })}
-                    >
-                      {day.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          <div>
-            <p className="mb-2 text-[14px] font-black text-vyva-text-2">Times</p>
-            <div className="grid gap-2">
-              {(draft.times_of_day.length ? draft.times_of_day : ["09:00"]).map((time, index) => (
-                <div key={`${schedule.id}-${index}`} className="grid grid-cols-[1fr_auto] gap-2">
-                  <input
-                    type="time"
-                    className={inputClassName}
-                    value={time}
-                    onChange={(event) => {
-                      const next = [...(draft.times_of_day.length ? draft.times_of_day : ["09:00"])];
-                      next[index] = event.target.value;
-                      setDraft({ ...draft, times_of_day: next });
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="rounded-[18px] border border-vyva-border px-4 font-black text-vyva-text-2"
-                    onClick={() => setDraft({ ...draft, times_of_day: draft.times_of_day.filter((_, i) => i !== index) })}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="h-14 rounded-[18px] bg-[#F5F0FF] font-black text-vyva-purple"
-                onClick={() => setDraft({ ...draft, times_of_day: [...draft.times_of_day, "12:00"] })}
-              >
-                Add another time
-              </button>
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-2 text-[14px] font-black text-vyva-text-2">
-              Preferred language
-              <select
-                className={inputClassName}
-                value={draft.preferred_language}
-                onChange={(event) => setDraft({ ...draft, preferred_language: event.target.value })}
-              >
-                {languageOptions.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}
+  return (
+    <form className="rem-stack rem-form" onSubmit={e => { e.preventDefault(); submit(); }}>
+      <div className="rem-card rem-block rem-stack">
+        <h2 className="rem-line"><ReminderIcon schedule={schedule} />{titleOf(schedule)}</h2>
+        {options ? (
+          <>
+            <label>Language
+              <select value={draft.preferred_language} onChange={e => patch({ preferred_language: e.target.value })}>
+                {languageOptions.map(lang => <option key={lang.value} value={lang.value}>{lang.label}</option>)}
               </select>
             </label>
-            <label className="grid gap-2 text-[14px] font-black text-vyva-text-2">
-              Pause until
-              <input
-                type="date"
-                className={inputClassName}
-                value={draft.pause_until ? draft.pause_until.slice(0, 10) : ""}
-                onChange={(event) => setDraft({ ...draft, pause_until: event.target.value ? `${event.target.value}T00:00:00.000Z` : null })}
-              />
+            <fieldset>
+              <legend>Quiet hours</legend>
+              <div className="rem-two">
+                <label>From<input type="time" value={draft.quiet_hours_start ?? ""} onChange={e => patch({ quiet_hours_start: e.target.value })} /></label>
+                <label>To<input type="time" value={draft.quiet_hours_end ?? ""} onChange={e => patch({ quiet_hours_end: e.target.value })} /></label>
+              </div>
+            </fieldset>
+            <label>Pause until (optional)
+              <input type="date" value={draft.pause_until?.slice(0, 10) ?? ""}
+                onChange={e => patch({ pause_until: e.target.value ? `${e.target.value}T00:00:00.000Z` : null })} />
             </label>
-          </div>
-
-          <div className="rounded-[22px] bg-[#FFF9F1] p-4">
-            <p className="text-[15px] font-black text-vyva-text-1">Do not call during these hours</p>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <input
-                type="time"
-                className={inputClassName}
-                value={draft.quiet_hours_start}
-                onChange={(event) => setDraft({ ...draft, quiet_hours_start: event.target.value })}
-              />
-              <input
-                type="time"
-                className={inputClassName}
-                value={draft.quiet_hours_end}
-                onChange={(event) => setDraft({ ...draft, quiet_hours_end: event.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-[22px] bg-[#F7F2FF] p-4">
-            <p className="text-[15px] font-black text-vyva-text-1">Who should VYVA contact if help is needed?</p>
-            <div className="mt-3 grid gap-3">
-              <input
-                className={inputClassName}
-                placeholder="Name"
-                value={draft.escalation_contacts?.[0]?.name ?? ""}
-                onChange={(event) => setDraft({ ...draft, escalation_contacts: [{ ...(draft.escalation_contacts?.[0] ?? {}), name: event.target.value }] })}
-              />
-              <input
-                className={inputClassName}
-                placeholder="Phone or email"
-                value={draft.escalation_contacts?.[0]?.contact ?? ""}
-                onChange={(event) => setDraft({ ...draft, escalation_contacts: [{ ...(draft.escalation_contacts?.[0] ?? {}), contact: event.target.value }] })}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="h-14 rounded-full border border-vyva-border font-black" onClick={onCancel}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              className="h-14 rounded-full bg-vyva-purple font-black text-white shadow-[0_14px_28px_rgba(107,33,168,0.22)] disabled:opacity-60"
-              onClick={() => onSave(draft)}
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      </article>
-    );
-  }
-
-  return (
-    <article className={cardClassName}>
-      <div className="flex items-start gap-4">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
-          <Icon size={26} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{schedule.friendly_label || readableType(schedule.interaction_type)}</h3>
-            <StatusPill active={active} />
-          </div>
-          <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">{schedule.user_description}</p>
-        </div>
-      </div>
-
-      <div className={detailPanelClassName}>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-vyva-text-2">Frequency</span>
-          <strong className="text-right text-vyva-text-1">{frequencyLabel(schedule)}</strong>
-        </div>
-        {schedule.interaction_type === "MEDICATION" ? (
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-vyva-text-2">Medication</span>
-            <strong className="text-right text-vyva-text-1">{medicationName}</strong>
-          </div>
-        ) : null}
-        {schedule.interaction_type === "BRAIN_COACH" ? (
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-vyva-text-2">Session type</span>
-            <strong className="text-right text-vyva-text-1">{String(schedule.frequency_value?.session_type ?? "Memory")}</strong>
-          </div>
-        ) : null}
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-vyva-text-2">Next call</span>
-          <strong className="text-right text-vyva-text-1">{formatDate(schedule.next_run_at)}</strong>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-vyva-text-2">Last result</span>
-          <strong className="text-right text-vyva-text-1">{lastResult(schedule, logs)}</strong>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <button type="button" className="h-14 rounded-full bg-[#F5F0FF] font-black text-vyva-purple" onClick={onEdit}>
-          Edit schedule
-        </button>
-        {active ? (
-          <button type="button" className="flex h-14 items-center justify-center gap-2 rounded-full border border-vyva-border font-black text-vyva-text-1" onClick={onPause}>
-            <Pause size={18} /> Pause
-          </button>
+            <details className="rem-event">
+              <summary className="rem-row"><strong>Contact for help</strong><ChevronDown size={18} aria-hidden /></summary>
+              <div className="rem-stack">
+                <label>Name<input value={contact?.name ?? ""} maxLength={120} onChange={e => setContact({ name: e.target.value })} /></label>
+                <label>Phone or email<input value={contact?.contact ?? ""} maxLength={120} onChange={e => setContact({ contact: e.target.value })} /></label>
+              </div>
+            </details>
+          </>
         ) : (
-          <button type="button" className="flex h-14 items-center justify-center gap-2 rounded-full border border-vyva-border font-black text-vyva-text-1" onClick={onResume}>
-            <Play size={18} /> Resume
-          </button>
+          <>
+            <label>Repeat
+              <select value={draft.frequency_type} onChange={e => patch({ frequency_type: e.target.value as Schedule["frequency_type"] })}>
+                <option value="DAILY">Every day</option>
+                <option value="WEEKLY">Selected days</option>
+                {draft.frequency_type === "CUSTOM" && <option value="CUSTOM">Custom days</option>}
+                <option value="ONE_OFF">Once</option>
+              </select>
+            </label>
+            {days && (
+              <fieldset>
+                <legend className="sr-only">Which days?</legend>
+                <div className="rem-days">
+                  {dayOptions.map(day => {
+                    const chosen = draft.days_of_week.includes(day.value);
+                    return (
+                      <button key={day.value} type="button" aria-pressed={chosen}
+                        onClick={() => patch({ days_of_week: chosen ? draft.days_of_week.filter(value => value !== day.value) : [...draft.days_of_week, day.value] })}>
+                        {day.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+            <fieldset>
+              <legend>Time <span className="rem-muted">· {schedule.timezone.replace(/_/g, " ")}</span></legend>
+              {times.map((time, index) => (
+                <div className="rem-line" key={index}>
+                  <input aria-label={`Time ${index + 1}`} type="time" value={time}
+                    onChange={e => patch({ times_of_day: times.map((value, i) => i === index ? e.target.value : value) })} />
+                  {times.length > 1 && <button className="rem-link" type="button" aria-label={`Remove time ${index + 1}`}
+                    onClick={() => patch({ times_of_day: times.filter((_, i) => i !== index) })}>Remove</button>}
+                </div>
+              ))}
+              <button type="button" className="rem-link" onClick={() => patch({ times_of_day: [...times, ""] })}>
+                <Plus size={18} aria-hidden />Add another time
+              </button>
+            </fieldset>
+            <div className="rem-divider">
+              <MenuRow label="More options" icon={SlidersHorizontal} onClick={() => onOptions(true)} />
+            </div>
+          </>
         )}
       </div>
-    </article>
+      {error && <p role="alert">{error}</p>}
+      <div className="rem-actions">
+        {!options && <button type="button" className="rem-secondary" disabled={saving} onClick={onCancel}>Cancel</button>}
+        <button className="rem-primary" disabled={saving} type="submit">{options ? "Done" : saving ? "Saving…" : "Save reminder"}</button>
+      </div>
+    </form>
   );
+}
+
+type View = "home" | "detail" | "edit" | "options" | "events" | "history" | "access" | "changes";
+const titles: Record<View, string> = {
+  home: "My Reminders", detail: "Reminder details", edit: "Edit reminder", options: "More options",
+  events: "Upcoming events", history: "Activity history", access: "Caregiver help", changes: "Recent changes",
+};
+
+function ReminderList({ schedules, onPick }: { schedules: Schedule[]; onPick: (id: string) => void }) {
+  const first = schedules[0];
+  const next = first && active(first) && timestamp(first.next_run_at) >= Date.now() ? first : null;
+  const others = next ? schedules.slice(1) : schedules;
+  return (
+    <>
+      {next && (
+        <button className="rem-card rem-next" onClick={() => onPick(next.id)}>
+          <span className="rem-kicker"><BellRing size={17} aria-hidden />Next reminder</span>
+          <strong>{dateLabel(next.next_run_at, true)}</strong>
+          <span className="rem-line"><ReminderIcon schedule={next} /><b>{titleOf(next)}</b><ChevronRight aria-hidden size={19} /></span>
+        </button>
+      )}
+      {others.length > 0 && (
+        <section>
+          <h2>{next ? "Other reminders" : "Your reminders"}</h2>
+          <div className="rem-card rem-list">
+            {others.map(s => (
+              <button key={s.id} className="rem-row" onClick={() => onPick(s.id)}>
+                <ReminderIcon schedule={s} />
+                <span className="rem-grow">
+                  <strong>{titleOf(s)}</strong>
+                  <small>{frequency(s)}{active(s) && s.times_of_day.length > 0 && " · " + s.times_of_day.map(clockTime).join(", ")}</small>
+                </span>
+                {!active(s) && <span className="rem-tag">Paused</span>}
+                <ChevronRight size={18} aria-hidden />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+function ReminderDetail({ schedule: s, logs, pending, edit, toggle }: {
+  schedule: Schedule; logs: InteractionLog[]; pending: boolean; edit: () => void; toggle: () => void;
+}) {
+  const enabled = active(s);
+  const last = logs.find(log => log.scheduled_interaction_id === s.id);
+  const med = s.frequency_value?.medication_name;
+  const title = titleOf(s);
+  const pauseDate = s.pause_until && timestamp(s.pause_until) > Date.now() ? s.pause_until.slice(0, 10) : null;
+  return (
+    <>
+      <section className="rem-card rem-block">
+        <h2 className="rem-line"><ReminderIcon schedule={s} />{title}</h2>
+        {s.user_description && s.user_description !== title && <p className="rem-muted">{s.user_description}</p>}
+        <div className="rem-highlight">
+          {enabled ? (
+            <><b>Next reminder</b><strong>{timestamp(s.next_run_at) >= Date.now() ? dateLabel(s.next_run_at, true) : "Time not set"}</strong></>
+          ) : <strong>{pauseDate ? `Paused until ${pauseDate}` : "Paused"}</strong>}
+        </div>
+        <dl>
+          <DetailsRow label="Repeat" value={frequency(s)} />
+          <DetailsRow label={s.times_of_day.length > 1 ? "Times" : "Time"} value={s.times_of_day.map(clockTime).join(", ") || "Not set"} />
+          {s.interaction_type === "MEDICATION" && typeof med === "string" && !title.includes(med) && !s.user_description?.includes(med)
+            && <DetailsRow label="Medication" value={med} />}
+          {s.interaction_type === "BRAIN_COACH" && <DetailsRow label="Session" value={String(s.frequency_value?.session_type ?? "Memory")} />}
+          <DetailsRow label="Last result" value={last ? outcomes[last.outcome] : s.last_result || "No activity yet"} />
+        </dl>
+      </section>
+      <button className="rem-primary" disabled={pending} onClick={edit}>Edit reminder</button>
+      <button className="rem-secondary" disabled={pending} onClick={toggle}>
+        {enabled ? <><Pause size={18} aria-hidden />Pause reminder</> : <><Play size={18} aria-hidden />Resume reminder</>}
+      </button>
+    </>
+  );
+}
+
+function nextTime(s: Schedule, now: number) {
+  const time = timestamp(s.next_run_at);
+  if (!active(s)) return Infinity;
+  return time >= now ? time : Number.MAX_SAFE_INTEGER;
 }
 
 export default function ScheduledSupportSettings() {
   const navigate = useNavigate();
+  const { language } = useLanguage();
   const { toast } = useToast();
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const location = useLocation();
+  const [view, setView] = useState<View>("home");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const heading = container.current?.closest(".rem-frame")?.querySelector<HTMLElement>("h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      heading.closest(".rem-frame")?.scrollIntoView?.({ block: "start" });
+    }
+  }, [view]);
 
   const schedulesQuery = useQuery<{ schedules: Schedule[] }>({
     queryKey: ["/api/users/me/schedules"],
+    refetchInterval: 60_000,
   });
   const eventsQuery = useQuery<{ events: ScheduledEvent[] }>({
     queryKey: ["/api/profile/scheduled-events"],
@@ -517,39 +471,31 @@ export default function ScheduledSupportSettings() {
     queryKey: ["/api/users/me/consent-audit-logs"],
   });
 
-  const schedules = useMemo(
-    () => (schedulesQuery.data?.schedules ?? [])
-      .filter((schedule) => schedule.status !== "CANCELLED")
-      .sort((a, b) => scheduleSort(a) - scheduleSort(b)),
-    [schedulesQuery.data?.schedules],
-  );
-  const scheduledEvents = useMemo(
-    () => (eventsQuery.data?.events ?? [])
-      .filter((event) => !event.read_only && !event.id.startsWith("medication:") && event.status !== "cancelled")
-      .sort((a, b) => {
-        const left = a.scheduled_for ? new Date(a.scheduled_for).getTime() : Number.MAX_SAFE_INTEGER;
-        const right = b.scheduled_for ? new Date(b.scheduled_for).getTime() : Number.MAX_SAFE_INTEGER;
-        return left - right;
-      }),
-    [eventsQuery.data?.events],
-  );
+  const schedules = (schedulesQuery.data?.schedules ?? [])
+    .filter(s => s.status !== "CANCELLED")
+    .map(schedule => language.startsWith("en") ? englishSchedule(schedule) : schedule)
+    .sort((a, b) => nextTime(a, now) - nextTime(b, now));
+  const scheduledEvents = (eventsQuery.data?.events ?? [])
+    .filter(event => !event.read_only && !event.id.startsWith("medication:")
+      && !["cancelled", "completed"].includes(event.status)
+      && (!event.scheduled_for || timestamp(event.scheduled_for) >= now || event.status === "recurring"))
+    .sort((a, b) => (timestamp(a.scheduled_for) || Infinity) - (timestamp(b.scheduled_for) || Infinity));
   const logs = logsQuery.data?.logs ?? [];
-  const adminEditAllowed = schedules.some((schedule) => schedule.admin_edit_allowed);
 
   const saveMutation = useMutation({
-    mutationFn: async (schedule: Schedule) => {
-      const response = await apiFetch(`/api/schedules/${schedule.id}`, {
+    mutationFn: async ({ id, changes }: { id: string; changes: ReminderChanges }) => {
+      const response = await apiFetch(`/api/schedules/${id}`, {
         method: "PATCH",
-        body: JSON.stringify(schedule),
+        body: JSON.stringify(changes),
       });
       if (!response.ok) throw new Error(await readError(response));
       return response.json();
     },
-    onSuccess: () => {
-      setEditingId(null);
-      queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] });
+      setView("detail");
       queryClient.invalidateQueries({ queryKey: ["/api/users/me/consent-audit-logs"] });
-      toast({ title: "Schedule saved", description: "Your scheduled support has been updated." });
+      toast({ title: "Reminder saved" });
     },
     onError: (error) => {
       toast({ title: "Could not save", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
@@ -562,8 +508,11 @@ export default function ScheduledSupportSettings() {
       if (!response.ok) throw new Error(await readError(response));
       return response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/users/me/consent-audit-logs"] }),
+      ]);
     },
     onError: (error) => {
       toast({ title: "Could not change the status", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
@@ -572,16 +521,18 @@ export default function ScheduledSupportSettings() {
 
   const consentMutation = useMutation({
     mutationFn: async (allowed: boolean) => {
-      await Promise.all(schedules.map(async (schedule) => {
+      const results = await Promise.allSettled(schedules.map(async (schedule) => {
         const response = await apiFetch(`/api/schedules/${schedule.id}`, {
           method: "PATCH",
           body: JSON.stringify({ admin_edit_allowed: allowed }),
         });
         if (!response.ok) throw new Error(await readError(response));
       }));
+      const failed = results.find(result => result.status === "rejected");
+      if (failed?.status === "rejected") throw failed.reason;
     },
-    onSuccess: (_data, allowed) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] });
+    onSuccess: async (_data, allowed) => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users/me/consent-audit-logs"] });
       toast({
         title: allowed ? "Care team help allowed" : "Care team help turned off",
@@ -591,137 +542,133 @@ export default function ScheduledSupportSettings() {
       });
     },
     onError: (error) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users/me/schedules"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/me/consent-audit-logs"] });
       toast({ title: "Could not save permission", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
     },
   });
 
+  const selected = schedules.find(schedule => schedule.id === selectedId);
+  const page = !selected && ["detail", "edit", "options"].includes(view) ? "home" : view;
+  const allowed = schedules.filter(schedule => schedule.admin_edit_allowed).length;
+  const permission = !allowed ? "Off" : allowed === schedules.length ? "On" : "Some";
+  const busy = saveMutation.isPending || statusMutation.isPending || consentMutation.isPending;
+  function back() {
+    if (busy) return;
+    if (page === "home") {
+      navigate(location.state?.from === "/meds" ? "/meds" : "/settings");
+      return;
+    }
+    setView(page === "options" ? "edit" : page === "edit" ? "detail" : "home");
+  }
+
   return (
-    <PhoneFrame layout="settings" className="settings-page" subtitle="Scheduled support" showBack onBack={() => navigate("/settings")}>
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-5">
-        <section className={cardClassName}>
-          <div className="flex items-start gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EAFBF2] text-[#087443]">
-              <ShieldCheck size={26} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">Caregiver help</h2>
-              <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">
-                {schedules.length === 0 ? "Caregiver help is available once you have a schedule." : "You can review changes below."}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-pressed={adminEditAllowed}
-            disabled={consentMutation.isPending || schedules.length === 0}
-            className={`mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-[16px] p-3 text-left text-[15px] font-bold transition ${adminEditAllowed ? "bg-[#EAFBF2] text-[#087443]" : "bg-[#F5F0FF] text-vyva-purple"} disabled:cursor-not-allowed`}
-            onClick={() => consentMutation.mutate(!adminEditAllowed)}
-          >
-            <span>Let my caregiver manage my schedules</span>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-3 py-1 text-[13px] text-vyva-purple">{adminEditAllowed ? "Yes" : "No"}</span>
-          </button>
-        </section>
+    <CanonicalDetailFlowShell
+      shellContract={{
+        shellId: "home.production", headerId: "detail.voice-touch", headerTitle: titles[page],
+        containerId: "flow.rounded-card", bottomNavId: "home-sos-reports", composer: "hidden",
+      }}
+      onBack={back}
+      headerAction={<CanonicalVoiceButton label="Talk to VYVA" contextHint="Help me understand my reminders and schedule." agentSlug="settings" />}
+      frameClassName="rem-frame"
+      backTestId="rem-back"
+    >
+      <div ref={container} className="rem-page rem-stack" data-testid="my-reminders" data-view={page}>
+        {page === "home" && (
+          <>
+            {schedules.length ? (
+              <ReminderList schedules={schedules} onPick={id => { setSelectedId(id); setView("detail"); }} />
+            ) : schedulesQuery.isLoading || schedulesQuery.isError ? (
+              <QueryState query={schedulesQuery} name="reminders" empty="" />
+            ) : (
+              <section className="rem-card rem-empty">
+                <span className="rem-icon"><BellRing aria-hidden /></span>
+                <h2>No reminders yet</h2>
+                <p className="rem-muted">Your check-ins, medication reminders and Brain Coach sessions will appear here.</p>
+              </section>
+            )}
+            <section className="rem-card rem-list" aria-label="Schedule and settings">
+              <MenuRow label="Upcoming events" icon={CalendarDays} detail={scheduledEvents.length ? String(scheduledEvents.length) : undefined} onClick={() => setView("events")} />
+              <MenuRow label="Activity history" icon={History} onClick={() => setView("history")} />
+              <MenuRow label="Caregiver help" icon={ShieldCheck} detail={schedules.length ? permission : undefined} onClick={() => setView("access")} />
+            </section>
+          </>
+        )}
 
-        <section className="grid gap-2">
-          <SectionTitle
-            title="Upcoming events"
-            subtitle="Appointments, reminders, and one-off sessions scheduled by you or by VYVA."
-            count={scheduledEvents.length}
-            color="blue"
-          />
-          {eventsQuery.isLoading ? (
-            <EmptyState>Loading events...</EmptyState>
-          ) : eventsQuery.isError ? (
-            <EmptyState>
-              <p className="font-black text-vyva-text-1">We could not load your events.</p>
-              <p className="mt-2">Refresh the page. If it keeps happening, contact the VYVA team.</p>
-            </EmptyState>
-          ) : scheduledEvents.length === 0 ? (
-            <EmptyState>No upcoming events.</EmptyState>
-          ) : (
-            scheduledEvents.map((event) => <ScheduledEventCard key={event.id} event={event} />)
-          )}
-        </section>
+        {selected && page === "detail" && (
+          <ReminderDetail schedule={selected} logs={logs} pending={busy} edit={() => setView("edit")}
+            toggle={() => statusMutation.mutate({ id: selected.id, action: active(selected) ? "pause" : "resume" })} />
+        )}
 
-        <section className="grid gap-2">
-          <SectionTitle
-            title="Recurring support"
-            subtitle="Routines VYVA keeps active to support your day."
-            count={schedules.length}
-          />
-          {schedulesQuery.isLoading ? (
-            <EmptyState>Loading your schedules...</EmptyState>
-          ) : schedulesQuery.isError ? (
-            <EmptyState>
-              <p className="font-black text-vyva-text-1">We could not load your schedules.</p>
-              <p className="mt-2">Refresh the page. If it keeps happening, contact the VYVA team.</p>
-            </EmptyState>
-          ) : schedules.length === 0 ? (
-            <EmptyState>No scheduled support yet.</EmptyState>
-          ) : (
-            schedules.map((schedule) => (
-              <ScheduleCard
-                key={schedule.id}
-                schedule={schedule}
-                logs={logs}
-                isEditing={editingId === schedule.id}
-                onEdit={() => setEditingId(schedule.id)}
-                onCancel={() => setEditingId(null)}
-                onSave={(draft) => saveMutation.mutate(draft)}
-                onPause={() => statusMutation.mutate({ id: schedule.id, action: "pause" })}
-                onResume={() => statusMutation.mutate({ id: schedule.id, action: "resume" })}
-                saving={saveMutation.isPending}
-              />
-            ))
-          )}
-        </section>
+        {selected && (page === "edit" || page === "options") && (
+          <ReminderEditor key={selected.id} schedule={selected} saving={busy} options={page === "options"}
+            onOptions={show => setView(show ? "options" : "edit")} onCancel={back}
+            onSave={changes => saveMutation.mutate({ id: selected.id, changes })} />
+        )}
 
-        <details className={cardClassName + " group"}>
-          <summary className="flex cursor-pointer items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[18px] bg-[#EEF4FF] text-[#2563EB]">
-              <History size={24} />
+        {page === "events" && (
+          scheduledEvents.length ? (
+            <div className="rem-card rem-list">
+              {scheduledEvents.map(event => <EventRow event={event} key={event.id} />)}
             </div>
-            <h2 className="font-display text-[20px] font-semibold text-vyva-text-1">Activity history</h2>
-            <ChevronDown className="ml-auto group-open:rotate-180" size={18} />
-          </summary>
-          <div className="mt-4 grid gap-3">
-            {logs.slice(0, 5).length === 0 ? (
-              <p className="rounded-[20px] bg-[#FFF9F1] p-4 text-[15px] text-vyva-text-2">No completed calls or reminders yet.</p>
-            ) : logs.slice(0, 5).map((log) => (
-              <div key={log.id} className="rounded-[20px] bg-[#FFF9F1] p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-black text-vyva-text-1">{readableType(log.interaction_type as Schedule["interaction_type"])}</span>
-                  <span className="text-[13px] text-vyva-text-2">{formatDate(log.completed_at ?? log.scheduled_for ?? log.created_at)}</span>
+          ) : <QueryState query={eventsQuery} name="events" empty="No upcoming events." />
+        )}
+
+        {(page === "history" || page === "changes") && (
+          <>
+            <div className="rem-tabs" role="group" aria-label="History">
+              <button aria-pressed={page === "history"} onClick={() => setView("history")}>Activity</button>
+              <button aria-pressed={page === "changes"} onClick={() => setView("changes")}>Changes</button>
+            </div>
+            {page === "history" ? (
+              logs.length ? (
+                <div className="rem-card rem-list">
+                  {logs.slice(0, 5).map(log => (
+                    <div className="rem-log" key={log.id}>
+                      <strong>{schedules.find(s => s.id === log.scheduled_interaction_id)?.friendly_label || labels[log.interaction_type] || "Reminder"}</strong>
+                      <small>{dateLabel(log.completed_at ?? log.scheduled_for ?? log.created_at)}</small>
+                      <span className="rem-result" data-complete={log.outcome === "COMPLETED"}>{outcomes[log.outcome] || log.outcome}</span>
+                      {log.summary && <p>{log.summary}</p>}
+                    </div>
+                  ))}
                 </div>
-                <p className="mt-1 text-[14px] text-vyva-text-2">
-                  Result: {lastResult({ id: "", interaction_type: log.interaction_type as Schedule["interaction_type"], status: "ACTIVE", frequency_type: "DAILY", frequency_value: {}, days_of_week: [], times_of_day: [], timezone: "Europe/Madrid", preferred_language: "es", quiet_hours_start: "21:00", quiet_hours_end: "08:00", is_paused: false, admin_edit_allowed: false }, [log])}
-                </p>
-                {log.summary ? <p className="mt-1 text-[14px] text-vyva-text-2">{log.summary}</p> : null}
+              ) : <QueryState query={logsQuery} name="activity" empty="No reminder activity yet." />
+            ) : auditQuery.data?.logs?.length ? (
+              <div className="rem-card rem-list">
+                {auditQuery.data.logs.slice(0, 4).map(log => (
+                  <div key={log.id} className="rem-log">
+                    <strong>{log.changed_by_role === "elder" ? "Changed by you" : "Changed by your care team"}</strong>
+                    <small>{dateLabel(log.created_at)}</small>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </details>
+            ) : <QueryState query={auditQuery} name="changes" empty="No recent schedule or permission changes." />}
+          </>
+        )}
 
-        <details className={cardClassName + " group"}>
-          <summary className="flex cursor-pointer items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
-              <Clock size={24} />
+        {page === "access" && (
+          <>
+            <section className="rem-card rem-block">
+              <h2 className="rem-line"><span className="rem-icon" data-type="CHECK_IN"><ShieldCheck aria-hidden /></span>Who can edit?</h2>
+              <p className="rem-muted">You can let your caregiver or the VYVA team change your reminder schedules.</p>
+              {schedules.length ? (
+                <>
+                  <div className="rem-highlight">
+                    <b>Care team access</b>
+                    <strong>{permission === "Some" ? `${allowed} of ${schedules.length} reminders` : allowed ? "All reminders" : "Off"}</strong>
+                  </div>
+                  <button className="rem-primary" disabled={busy} onClick={() => consentMutation.mutate(!allowed)}>
+                    {allowed ? "Turn off access for all" : "Allow access to all reminders"}
+                  </button>
+                </>
+              ) : <QueryState query={schedulesQuery} name="reminders" empty="You can allow access once you have a reminder." />}
+            </section>
+            <div className="rem-card rem-list">
+              <MenuRow icon={History} label="Recent changes" onClick={() => setView("changes")} />
             </div>
-            <h2 className="font-display text-[20px] font-semibold text-vyva-text-1">Recent changes</h2>
-            <ChevronDown className="ml-auto group-open:rotate-180" size={18} />
-          </summary>
-          <div className="mt-4 grid gap-3">
-            {(auditQuery.data?.logs ?? []).slice(0, 4).length === 0 ? (
-              <p className="rounded-[20px] bg-[#FFF9F1] p-4 text-[15px] text-vyva-text-2">No recent permission or schedule changes.</p>
-            ) : (auditQuery.data?.logs ?? []).slice(0, 4).map((log) => (
-              <div key={log.id} className="flex items-center gap-3 rounded-[20px] bg-[#FFF9F1] p-4 text-[14px] text-vyva-text-2">
-                <CheckCircle2 size={18} className="flex-shrink-0 text-[#087443]" />
-                <span>{log.changed_by_role === "elder" ? "Change made by you" : "Change made with permission"} - {formatDate(log.created_at)}</span>
-              </div>
-            ))}
-          </div>
-        </details>
+          </>
+        )}
       </div>
-    </PhoneFrame>
+    </CanonicalDetailFlowShell>
   );
 }
