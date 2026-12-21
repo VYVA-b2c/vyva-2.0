@@ -1825,7 +1825,7 @@
         "labelPhone": "Su número de teléfono",
         "labelWhatsapp": "Su WhatsApp (si es diferente)",
         "placeholderWhatsapp": "Deja en blanco si es igual al teléfono",
-        "labelEmail": "Su correo electrónico (opcional)",
+        "labelEmail": "Correo electrónico",
         "continue": "Continuar",
         "placeholderName": "p. ej. Carlos García",
         "placeholderPhone": "+34 698 765 432",
@@ -1834,7 +1834,7 @@
       "step3": {
         "heading": "¿Qué puede ver {{name}}?",
         "subtitle": "Tú decides. Activa lo que te resulte cómodo compartir. Cámbialo en cualquier momento en Ajustes.",
-        "sectionUpdates": "💬 Actualizaciones y resúmenes",
+        "sectionUpdates": "Novedades y alertas",
         "sectionHealth": "🏥 Información de salud",
         "sectionSafety": "🆘 Alertas de seguridad",
         "sectionDashboard": "📊 Acceso al panel",
@@ -1846,7 +1846,7 @@
         "toggleAppointmentsDesc": "Citas médicas y recordatorios importantes",
         "toggleMedicationTitle": "Alertas de medicación",
         "toggleMedicationDesc": "Notificado si te saltas una dosis",
-        "toggleHealthReportsTitle": "Informes de salud",
+        "toggleHealthReportsTitle": "Informes y alertas de salud",
         "toggleHealthReportsDesc": "Resúmenes detallados de salud incluyendo condiciones y signos vitales",
         "toggleVitalSignsTitle": "Datos de signos vitales",
         "toggleVitalSignsDesc": "Frecuencia cardíaca, presión arterial, niveles de oxígeno de tus dispositivos",
@@ -1859,11 +1859,13 @@
         "toggleDashboardTitle": "Ver mi panel de cuidado",
         "toggleDashboardDesc": "{{name}} puede iniciar sesión para ver un resumen de tu salud y actividades",
         "footerNote": "Cámbialo en cualquier momento en Ajustes → Privacidad y consentimiento",
-        "confirm": "Confirmar y continuar"
+        "confirm": "Confirmar y continuar",
+        "toggleJournalTitle": "Resúmenes del diario",
+        "toggleJournalDesc": "Resúmenes del diario y de los seguimientos"
       },
       "step4": {
-        "heading": "Invitar a {{name}} a conectarse",
-        "subtitle": "Le enviaremos a {{name}} un mensaje explicando VYVA y lo que has elegido compartir. Deben aceptar antes de que nada sea visible.",
+        "heading": "Revisar invitación",
+        "subtitle": "VYVA enviará un enlace por SMS y correo. Solo se compartirá información cuando se acepte.",
         "channelWhatsapp": "Mensaje de WhatsApp",
         "channelSms": "Mensaje SMS",
         "channelTo": "A {{contact}}",
@@ -1882,7 +1884,15 @@
       },
       "nameFallbackSubject": "ellos/ellas",
       "nameFallbackObject": "ellos/ellas",
-      "nameFallbackGreeting": "ahí"
+      "nameFallbackGreeting": "ahí",
+      "manageSharing": "Gestionar permisos",
+      "failed": "Error de envío",
+      "deliveryIssue": "Revisa el envío",
+      "retryDelivery": "Abre la invitación en tu equipo para reenviarla.",
+      "checkEmail": "Introduce un correo válido.",
+      "moreDetails": "Datos opcionales",
+      "shared": "Información compartida",
+      "none": "Sin novedades seleccionadas"
     },
     "proxySetup": {
       "relationships": {

@@ -1668,7 +1668,7 @@
         "labelPhone": "Ihre Telefonnummer",
         "labelWhatsapp": "Ihr WhatsApp (falls abweichend)",
         "placeholderWhatsapp": "Leer lassen, wenn identisch mit Telefon",
-        "labelEmail": "Ihre E-Mail (optional)",
+        "labelEmail": "E-Mail",
         "continue": "Weiter",
         "placeholderName": "z.B. Klaus Müller",
         "placeholderPhone": "+49 151 12345678",
@@ -1677,7 +1677,7 @@
       "step3": {
         "heading": "Was kann {{name}} sehen?",
         "subtitle": "Sie entscheiden. Aktivieren Sie, was Sie gerne teilen möchten. Jederzeit in Einstellungen änderbar.",
-        "sectionUpdates": "💬 Updates & Zusammenfassungen",
+        "sectionUpdates": "Neuigkeiten und Warnungen",
         "sectionHealth": "🏥 Gesundheitsinformationen",
         "sectionSafety": "🆘 Sicherheitswarnungen",
         "sectionDashboard": "📊 Dashboard-Zugang",
@@ -1689,7 +1689,7 @@
         "toggleAppointmentsDesc": "Arzttermine und wichtige Erinnerungen",
         "toggleMedicationTitle": "Medikamentenwarnungen",
         "toggleMedicationDesc": "Benachrichtigt, wenn Sie eine Dosis vergessen",
-        "toggleHealthReportsTitle": "Gesundheitsberichte",
+        "toggleHealthReportsTitle": "Gesundheitsberichte und Warnungen",
         "toggleHealthReportsDesc": "Detaillierte Gesundheitszusammenfassungen einschließlich Erkrankungen und Vitalwerte",
         "toggleVitalSignsTitle": "Vitaldaten",
         "toggleVitalSignsDesc": "Herzfrequenz, Blutdruck, Sauerstoffwerte Ihrer Geräte",
@@ -1702,11 +1702,13 @@
         "toggleDashboardTitle": "Mein Pflege-Dashboard anzeigen",
         "toggleDashboardDesc": "{{name}} kann sich einloggen, um eine Zusammenfassung Ihrer Gesundheit und Aktivitäten zu sehen",
         "footerNote": "Ändern Sie diese jederzeit in Einstellungen → Datenschutz & Einwilligung",
-        "confirm": "Bestätigen und weiter"
+        "confirm": "Bestätigen und weiter",
+        "toggleJournalTitle": "Tagebuchübersichten",
+        "toggleJournalDesc": "Zusammenfassungen von Tagebuch und Check-ins"
       },
       "step4": {
-        "heading": "{{name}} zur Verbindung einladen",
-        "subtitle": "Wir senden {{name}} eine Nachricht, die VYVA erklärt und was Sie zu teilen gewählt haben. Sie müssen akzeptieren, bevor irgendetwas sichtbar ist.",
+        "heading": "Einladung prüfen",
+        "subtitle": "VYVA sendet einen Link per SMS und E-Mail. Die Freigabe beginnt nach Annahme der Einladung.",
         "channelWhatsapp": "WhatsApp-Nachricht",
         "channelSms": "SMS-Nachricht",
         "channelTo": "An {{contact}}",
@@ -1725,7 +1727,15 @@
       },
       "nameFallbackSubject": "sie",
       "nameFallbackObject": "ihnen",
-      "nameFallbackGreeting": "hallo"
+      "nameFallbackGreeting": "hallo",
+      "manageSharing": "Freigaben verwalten",
+      "failed": "Versandproblem",
+      "deliveryIssue": "Versand prüfen",
+      "retryDelivery": "Öffnen Sie die Einladung in Ihrem Team, um sie erneut zu senden.",
+      "checkEmail": "Gültige E-Mail-Adresse eingeben.",
+      "moreDetails": "Optionale Angaben",
+      "shared": "Freigaben",
+      "none": "Keine Updates ausgewählt"
     },
     "proxySetup": {
       "relationships": {

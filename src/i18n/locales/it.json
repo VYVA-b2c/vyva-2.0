@@ -1825,7 +1825,7 @@
         "labelPhone": "Il loro numero di telefono",
         "labelWhatsapp": "Il loro WhatsApp (se diverso)",
         "placeholderWhatsapp": "Lascia vuoto se uguale al telefono",
-        "labelEmail": "La loro email (opzionale)",
+        "labelEmail": "Email",
         "continue": "Continua",
         "placeholderName": "es. Mario Rossi",
         "placeholderPhone": "+39 345 123 4567",
@@ -1834,7 +1834,7 @@
       "step3": {
         "heading": "Cosa può vedere {{name}}?",
         "subtitle": "Decidi tu. Attiva ciò che sei a tuo agio a condividere. Modificabile in qualsiasi momento in Impostazioni.",
-        "sectionUpdates": "💬 Aggiornamenti e riepiloghi",
+        "sectionUpdates": "Aggiornamenti e avvisi",
         "sectionHealth": "🏥 Informazioni sanitarie",
         "sectionSafety": "🆘 Avvisi di sicurezza",
         "sectionDashboard": "📊 Accesso al pannello",
@@ -1846,7 +1846,7 @@
         "toggleAppointmentsDesc": "Appuntamenti medici e promemoria importanti",
         "toggleMedicationTitle": "Avvisi di farmaci",
         "toggleMedicationDesc": "Notificato se salti una dose",
-        "toggleHealthReportsTitle": "Report sanitari",
+        "toggleHealthReportsTitle": "Rapporti e avvisi di salute",
         "toggleHealthReportsDesc": "Riepiloghi sanitari dettagliati incluse condizioni e parametri vitali",
         "toggleVitalSignsTitle": "Dati dei parametri vitali",
         "toggleVitalSignsDesc": "Frequenza cardiaca, pressione sanguigna, livelli di ossigeno dai tuoi dispositivi",
@@ -1859,11 +1859,13 @@
         "toggleDashboardTitle": "Visualizza il mio pannello di cura",
         "toggleDashboardDesc": "{{name}} può accedere per visualizzare un riepilogo della tua salute e delle tue attività",
         "footerNote": "Modifica questi parametri in qualsiasi momento in Impostazioni → Privacy e consenso",
-        "confirm": "Conferma e continua"
+        "confirm": "Conferma e continua",
+        "toggleJournalTitle": "Riepiloghi del diario",
+        "toggleJournalDesc": "Sintesi del diario e dei controlli"
       },
       "step4": {
-        "heading": "Invita {{name}} a connettersi",
-        "subtitle": "Invieremo a {{name}} un messaggio che spiega VYVA e cosa hai scelto di condividere. Devono accettare prima che qualcosa sia visibile.",
+        "heading": "Controlla l’invito",
+        "subtitle": "VYVA invierà un link via SMS ed email. La condivisione inizia dopo l’accettazione.",
         "channelWhatsapp": "Messaggio WhatsApp",
         "channelSms": "SMS",
         "channelTo": "A {{contact}}",
@@ -1882,7 +1884,15 @@
       },
       "nameFallbackSubject": "loro",
       "nameFallbackObject": "loro",
-      "nameFallbackGreeting": "lì"
+      "nameFallbackGreeting": "lì",
+      "manageSharing": "Gestisci condivisione",
+      "failed": "Errore di invio",
+      "deliveryIssue": "Verifica l’invio",
+      "retryDelivery": "Apri l’invito nel team per inviarlo di nuovo.",
+      "checkEmail": "Inserisci un indirizzo email valido.",
+      "moreDetails": "Dettagli facoltativi",
+      "shared": "Condivisione",
+      "none": "Nessun aggiornamento scelto"
     },
     "proxySetup": {
       "relationships": {
