@@ -50,17 +50,20 @@ for (const { theme, background, foreground } of [
   });
 }
 
-test("one saved medicine shows the honest light needs-more state at 390px", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await installMedicineCheckApi(page);
-  await page.goto("/meds/interactions", { waitUntil: "domcontentloaded" });
-  const screen = page.getByTestId("medicine-check");
-  await expect(page.getByTestId("medicine-check-status-needs_more")).toBeVisible();
-  await expect(screen).not.toContainText(/\b(safe|fine)\b/i);
-  await expect(page.getByTestId("meds-interactions-screen")).toHaveAttribute("data-home-master-theme", "light");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-  const shortTargets = await screen.locator("button, a").evaluateAll((elements) => elements.filter((element) => element.getBoundingClientRect().height < 70).map((element) => element.textContent?.trim()));
-  expect(shortTargets).toEqual([]);
-});
+for (const theme of ["light", "dark"] as const) {
+  test(`one saved medicine shows the needs-more state at 390px in ${theme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installMedicineCheckApi(page, "needs_more", theme);
+    await page.goto("/meds/interactions", { waitUntil: "domcontentloaded" });
+    const screen = page.getByTestId("medicine-check");
+    await expect(page.getByTestId("medicine-check-status-needs_more")).toBeVisible();
+    await expect(screen).not.toContainText(/\b(safe|fine)\b/i);
+    await expect(page.getByTestId("meds-interactions-screen")).toHaveAttribute("data-home-master-theme", theme);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    const shortTargets = await screen.locator("button, a").evaluateAll((elements) => elements.filter((element) => element.getBoundingClientRect().height < 70).map((element) => element.textContent?.trim()));
+    expect(shortTargets).toEqual([]);
+  });
+}
 
 test("flag, outcome, sweep, preview and quiet safety paths stay actionable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await installMedicineCheckApi(page, "has_questions"); await page.goto("/meds/interactions", { waitUntil: "domcontentloaded" });

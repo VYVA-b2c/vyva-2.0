@@ -367,7 +367,7 @@ function SectionRouter() {
     return (
       <AppShell>
         <MedsScreen
-          backPath={preview ? "/dev/profile-overview/group/medication" : "/onboarding/profile/group/medication"}
+          backPath={preview ? "/dev/profile-overview/group/medication" : "/onboarding/profile"}
           routeBase="/meds"
           profileContext
         />

@@ -1,0 +1,133 @@
+:is(.medicine-panel, .medicine-check, .medicine-dialog, [data-testid="medication-refills-content"], .medication-canonical-page) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.medicine-panel, [data-testid="medication-refills-content"]) :is(.grid, label, input, select) {
+  min-width: 0;
+}
+
+:is(.medicine-panel, [data-testid="medication-refills-content"]) :is(input:not([type="file"]), select) {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  border-radius: 15px;
+}
+
+.medicine-panel :is(input[type="number"], select) {
+  padding-inline: 10px;
+}
+
+.medicine-panel :is(label, select, input, summary) {
+  font-weight: 650;
+}
+
+.medicine-check :is(button, a) {
+  min-height: 70px;
+}
+
+.medicine-dialog [role="heading"], .medicine-dialog h2 {
+  padding-inline: 20px;
+  text-align: center;
+}
+
+@media (max-width: 390px) {
+  :is([data-testid="meds-my-medicines-screen"], [data-testid="meds-interactions-screen"], [data-testid="meds-canonical-screen"]) h1 {
+    font-size: clamp(17px, 5.4vw, 21px);
+  }
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check, [data-testid="medication-refills-content"]),
+.medicine-dialog[data-home-master-theme="dark"] {
+  color-scheme: dark;
+  color: #fff8ff;
+  --med-muted: #d7cbe4;
+  --med-purple: #dfbfff;
+  --med-edge: #514163;
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check .medicine-surface, [data-testid="medication-refills-content"] .bg-white),
+.medicine-dialog[data-home-master-theme="dark"] {
+  background: #261b39;
+  border-color: var(--med-edge);
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check, [data-testid="medication-refills-content"], .medicine-dialog) :is(.border, .border-b, .border-t, .divide-y > *) {
+  border-color: var(--med-edge);
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check, [data-testid="medication-refills-content"], .medicine-dialog) :is(.text-vyva-text-1, .text-\[\#241238\]) {
+  color: #fff8ff;
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check, [data-testid="medication-refills-content"], .medicine-dialog) :is(.text-vyva-text-2, .text-\[\#746A72\], .text-\[\#5F4C69\]) {
+  color: var(--med-muted);
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check, [data-testid="medication-refills-content"], .medicine-dialog) :is(.text-vyva-purple:not([aria-hidden]), .text-\[\#7024C4\]:not([aria-hidden]), .text-\[\#8D6AA2\]) {
+  color: var(--med-purple);
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, .medicine-check, [data-testid="medication-refills-content"], .medicine-dialog) :is(input, select, [class*="bg-[linear-gradient"], .medicine-inset),
+[data-home-master-theme="dark"] .medicine-panel .bg-white {
+  background: #35264b;
+  color: #fff8ff;
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, [data-testid="medication-refills-content"]) :is(input, select):focus {
+  border-color: #d8b4fe;
+}
+
+[data-home-master-theme="dark"] :is(.medicine-panel, [data-testid="medication-refills-content"]) :is(.text-\[\#854F0B\]:not([aria-hidden]), .text-\[\#9A6700\]:not([aria-hidden]), .text-\[\#A16207\]:not([aria-hidden]), .text-\[\#8A5C08\]) {
+  color: #ffda92;
+}
+
+[data-home-master-theme="dark"] .medicine-panel .text-\[\#0F4C45\] { color: #9cebd9; }
+[data-home-master-theme="dark"] .medicine-panel .text-red-700 { color: #ffaaa9; }
+[data-home-master-theme="dark"] .medicine-flag {
+  border-color: #996f3d;
+  background: #3a2932;
+  color: #fff4dc;
+}
+
+.medicine-dialog[data-home-master-theme="dark"] :is(button.text-vyva-purple, .border-vyva-purple) {
+  color: #e6ccff;
+  border-color: #b190d6;
+}
+
+[data-home-master-theme="dark"] .medicine-panel [data-testid="button-my-medicines-add"] {
+  background: #7928bd;
+}
+
+[data-home-master-theme="dark"] .medicine-panel :is([data-testid="list-my-medicines-active"], [data-testid="section-my-medicines"] > div:first-child) button {
+  background: transparent;
+}
+
+[data-home-master-theme="dark"] .medicine-panel [data-testid="list-my-medicines-active"] h3 + p {
+  color: #9cebd9;
+}
+
+[data-home-master-theme="dark"] .medication-canonical-page .divide-y > * {
+  border-color: #514163;
+}
+
+[data-home-master-theme="dark"] .medication-canonical-page button > svg.text-vyva-purple {
+  color: #dfbfff;
+}
+
+.medicine-dialog[data-home-master-theme="dark"] .text-vyva-text-2 {
+  color: var(--med-muted);
+}
+
+.medicine-dialog[data-home-master-theme="dark"] .divide-y > *,
+.medicine-dialog[data-home-master-theme="dark"] .border-vyva-border {
+  border-color: var(--med-edge);
+}
+
+[data-home-master-theme="dark"] .medicine-panel .medicine-progress span {
+  background: #54406b;
+}
+
+[data-home-master-theme="dark"] .medicine-panel .medicine-progress span.bg-vyva-purple {
+  background: #cf9afd;
+}
