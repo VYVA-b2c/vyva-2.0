@@ -49,7 +49,7 @@ export function ProfileMenu({
         aria-label={close} onClick={onClose} />
       <section id={id} role="dialog" aria-modal="true" aria-label={title} data-testid={id}
         onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}
-        className={`relative max-h-[calc(100svh-32px)] w-[calc(100vw-28px)] max-w-[372px] overflow-y-auto overscroll-contain rounded-[28px] border p-3 text-left shadow-2xl md:absolute md:top-1/2 md:max-w-[720px] md:-translate-y-1/2 md:p-5 ${isDark ? "border-white/10 bg-[#1D1030] text-[#FFF8FF]" : "border-white bg-white text-[#261C35]"}`}>
+        className={`relative max-h-[calc(100svh-32px)] w-[calc(100vw-28px)] max-w-[368px] overflow-y-auto overscroll-contain rounded-[28px] border p-3 text-left shadow-2xl md:absolute md:top-1/2 md:max-w-[720px] md:-translate-y-1/2 md:p-5 ${isDark ? "border-white/10 bg-[#1D1030] text-[#FFF8FF]" : "border-white bg-white text-[#261C35]"}`}>
         <div className="flex items-center justify-between gap-2 pb-2 pl-2">
           <button type="button" data-testid={prefix + "overview"} onClick={() => onNavigate("/onboarding/profile")}
             className="flex min-h-11 items-center gap-2.5 rounded-xl font-display text-[23px] font-semibold">
