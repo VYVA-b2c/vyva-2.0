@@ -981,6 +981,15 @@
   color: #fecdd3 !important;
 }
 
+[data-home-master-theme="dark"].home-master-profile-frame :is(input, textarea)::placeholder {
+  color: #c4b5d7;
+  opacity: 1;
+}
+
+[data-home-master-theme="dark"].home-master-profile-frame :is(.border-vyva-border, .border-purple-100, .border-\[\#E9DDF8\]) {
+  border-color: var(--hm-profile-control-border);
+}
+
 /* Health conditions has several intentionally light surfaces in the default
    theme. Give each of them an explicit dark counterpart so utility-color
    overrides cannot leave pale text on pale cards. */

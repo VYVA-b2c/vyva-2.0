@@ -1770,15 +1770,15 @@
       "roleOptions": {
         "family": {
           "title": "Family member or friend",
-          "sub": "Son, daughter, spouse, sibling, friend, neighbour. Gets wellbeing summaries — you control the detail."
+          "sub": "You choose what goes into their wellbeing updates."
         },
         "carer": {
           "title": "Caregiver",
-          "sub": "Professional or primary carer. Can receive safety, medication, and health alerts."
+          "sub": "Can get safety, medication and health alerts."
         },
         "doctor": {
           "title": "Doctor or specialist",
-          "sub": "GP, cardiologist, pharmacist. Can view health reports when you enable it."
+          "sub": "Can view reports with your permission."
         }
       },
       "stepDots": "Step {{current}} of 4",
@@ -1813,8 +1813,8 @@
       "toastInviteError": "Could not send invitation",
       "step1": {
         "heading": "👥 Add someone to your care team",
-        "subtitle": "You decide exactly what each person can see. After you confirm, the designated person receives a private link to their dashboard.",
-        "infoBanner": "All sharing is under your control. You can change or remove access at any time in Settings → Privacy & consent.",
+        "subtitle": "Choose who to invite. They’ll get a private link after you confirm.",
+        "infoBanner": "You choose what to share. Change or stop access anytime in Settings → Privacy & consent.",
         "continue": "Continue"
       },
       "step2": {
@@ -1833,7 +1833,7 @@
       },
       "step3": {
         "heading": "What can {{name}} see?",
-        "subtitle": "You decide. Toggle on what you're comfortable sharing. Change any time in Settings.",
+        "subtitle": "Turn on what you want to share. Change it anytime in Settings.",
         "sectionUpdates": "💬 Updates & summaries",
         "sectionHealth": "🏥 Health information",
         "sectionSafety": "🆘 Safety alerts",
@@ -1863,7 +1863,7 @@
       },
       "step4": {
         "heading": "Invite {{name}} to connect",
-        "subtitle": "We'll send {{name}} a message explaining VYVA and what you've chosen to share. They must accept before anything is visible.",
+        "subtitle": "We’ll tell {{name}} what you want to share. They must accept before they can see it.",
         "channelWhatsapp": "WhatsApp message",
         "channelSms": "SMS text message",
         "channelTo": "To {{contact}}",

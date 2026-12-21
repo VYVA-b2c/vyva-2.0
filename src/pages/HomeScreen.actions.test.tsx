@@ -505,6 +505,7 @@ describe("Home fast service actions", () => {
       expect(guardPathMock).toHaveBeenCalledWith(path, undefined);
     };
 
+    expectProfileRoute("button-home-profile-overview", "/onboarding/profile");
     expectProfileRoute("button-home-profile-account", "/onboarding/profile/group/account");
     expectProfileRoute("button-home-profile-health", "/onboarding/profile/health");
     expectProfileRoute("button-home-profile-medications", "/onboarding/profile/medications");

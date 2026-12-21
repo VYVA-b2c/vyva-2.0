@@ -8,9 +8,9 @@ import { useOnboardingAgent } from "@/components/onboarding/useOnboardingAgent";
 export function ProfileStandaloneHeader({ title, onBack, backTestId }: { title: string; onBack: () => void; backTestId?: string }) {
   const { primaryVoiceActionId, runPrimaryVoiceAction } = useOnboardingAgent();
   return (
-    <header className="mx-auto grid w-full max-w-[760px] grid-cols-[44px_1fr_44px] items-center gap-3 px-5 pb-4 pt-7">
+    <header className="mx-auto grid w-full max-w-[760px] grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pb-4 pt-4">
       <button type="button" data-testid={backTestId} onClick={onBack} aria-label="Back" className="grid h-11 w-11 place-items-center rounded-full border border-vyva-border bg-white text-vyva-purple shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-vyva-purple/20"><ArrowLeft size={20} /></button>
-      <h1 className="truncate text-center font-body text-[20px] font-extrabold text-vyva-text-1">{title}</h1>
+      <h1 className="text-center font-display text-[21px] font-semibold leading-tight text-vyva-text-1">{title}</h1>
       {primaryVoiceActionId ? <button type="button" onClick={runPrimaryVoiceAction} aria-label="Add information by voice" className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-vyva-purple text-white shadow-[0_12px_28px_rgba(107,33,168,0.24)]"><VyvaIcon icon={Mic} size={18} tone="inverse" /></button> : <a href="/" aria-label="Return to VYVA voice mode" className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-vyva-purple text-white shadow-[0_12px_28px_rgba(107,33,168,0.24)]"><VyvaIcon icon={Mic} size={18} tone="inverse" /></a>}
     </header>
   );
@@ -26,19 +26,19 @@ const toneClasses: Record<
     action: "border-[#DCC8FF] bg-[#F8F3FF] text-[#6720BC]",
     icon: "bg-[#7D2BE8] text-white",
     selected: "border-[#7D2BE8] bg-[#F3E8FF] text-[#6720BC]",
-    idle: "border-[#E5D6F7] bg-white text-[#4B3B58]",
+    idle: "border-[#E5D6F7] bg-white text-vyva-text-1",
   },
   amber: {
     action: "border-[#F6D46B] bg-[#FFF9E8] text-[#9A4A08]",
     icon: "bg-[#F59E0B] text-white",
     selected: "border-[#F59E0B] bg-[#FFF7D6] text-[#8A4108]",
-    idle: "border-[#F2DC9C] bg-white text-[#4B3B58]",
+    idle: "border-[#F2DC9C] bg-white text-vyva-text-1",
   },
   green: {
     action: "border-[#A9E4CE] bg-[#F0FDF8] text-[#087A58]",
     icon: "bg-[#0F9F76] text-white",
     selected: "border-[#0F9F76] bg-[#EAFBF5] text-[#087A58]",
-    idle: "border-[#BFE9DB] bg-white text-[#4B3B58]",
+    idle: "border-[#BFE9DB] bg-white text-vyva-text-1",
   },
 };
 

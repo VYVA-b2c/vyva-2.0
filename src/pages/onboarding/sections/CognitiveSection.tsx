@@ -50,7 +50,7 @@ const MEMORY_OPTIONS: SeniorChoiceOption[] = [
 
 const DIAGNOSIS_OPTIONS: SeniorChoiceOption[] = [
   { value: "none", label: "None", icon: <BadgeCheck size={17} /> },
-  { value: "mci", label: "MCI", description: "Mild cognitive impairment.", icon: <Brain size={17} /> },
+  { value: "mci", label: "Mild cognitive impairment (MCI)", icon: <Brain size={17} /> },
   { value: "early_dementia", label: "Early dementia", icon: <Brain size={17} /> },
   { value: "alzheimers", label: "Alzheimer's", icon: <Brain size={17} /> },
   { value: "parkinsons", label: "Parkinson's", icon: <Brain size={17} /> },
@@ -370,13 +370,13 @@ export default function CognitiveSection() {
 
   return (
     <PhoneFrame subtitle="Interaction preferences" showBack onBack={() => navigate("/onboarding/profile/group/preferences")}>
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           icon={Brain}
           title="Brain coach"
           kicker="Personal pace"
-          description="Help VYVA choose the right pace, language, and brain-training rhythm for calmer daily support."
+          description="Choose how VYVA talks with you and supports your memory."
           badges={[
             { label: "Memory support", color: "purple" },
             { label: "Gentle coaching", color: "blue" },
@@ -419,7 +419,7 @@ export default function CognitiveSection() {
           </OnboardingCompanionTarget>
         ) : null}
 
-        <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-5">
           <div className="space-y-3">
             <Label className="text-[15px] font-extrabold text-gray-700">Memory support</Label>
             {isLoading ? <SelectSkeleton /> : (
