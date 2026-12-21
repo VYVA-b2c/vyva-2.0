@@ -195,7 +195,14 @@ function QueryState({ query, name, empty }: {
   return <p className="rem-card rem-block rem-muted" role="status">{query.isLoading ? "Loading…" : empty}</p>;
 }
 
-function EventRow({ event }: { event: ScheduledEvent }) {
+function repeats(event: ScheduledEvent) {
+  return event.status === "recurring" || ["daily", "weekly", "monthly"].includes(event.recurrence);
+}
+
+function EventRow({ event, now }: { event: ScheduledEvent; now: number }) {
+  // The events API stores the start of a series, not the next occurrence.
+  const started = repeats(event) && timestamp(event.scheduled_for) < now;
+  const interval = event.recurrence && event.recurrence !== "none" ? event.recurrence : null;
   const owner = event.created_by === "admin" || event.updated_by === "admin" || event.source === "admin"
     ? "VYVA team" : event.source === "system" ? "VYVA" : "You";
   return (
@@ -204,7 +211,9 @@ function EventRow({ event }: { event: ScheduledEvent }) {
         <span className="rem-icon"><CalendarDays size={21} aria-hidden /></span>
         <span className="rem-grow">
           <strong>{event.title}</strong>
-          <small>{event.display_time || dateLabel(event.scheduled_for, true)}</small>
+          <small>{started
+            ? interval ? `Repeats ${interval}` : "Repeating event"
+            : event.display_time || dateLabel(event.scheduled_for, true)}</small>
         </span>
         <ChevronDown size={20} aria-hidden />
       </summary>
@@ -214,7 +223,9 @@ function EventRow({ event }: { event: ScheduledEvent }) {
         <dl>
           <DetailsRow label={eventTypes[event.event_type] || "Event"} value={event.status.charAt(0).toUpperCase() + event.status.slice(1)} />
           <DetailsRow label="Via" value={event.channel === "app" ? "VYVA app" : event.channel} />
-          <DetailsRow label="Repeats" value={event.recurrence === "none" ? "Never" : event.recurrence} />
+          {started
+            ? <DetailsRow label="First event" value={dateLabel(event.scheduled_for)} />
+            : <DetailsRow label="Repeats" value={interval || (repeats(event) ? "Yes" : "Never")} />}
           <DetailsRow label="Scheduled by" value={owner} />
         </dl>
       </div>
@@ -475,11 +486,15 @@ export default function ScheduledSupportSettings() {
     .filter(s => s.status !== "CANCELLED")
     .map(schedule => language.startsWith("en") ? englishSchedule(schedule) : schedule)
     .sort((a, b) => nextTime(a, now) - nextTime(b, now));
+  const eventTime = (event: ScheduledEvent) => {
+    const time = timestamp(event.scheduled_for);
+    return time >= now ? time : Infinity;
+  };
   const scheduledEvents = (eventsQuery.data?.events ?? [])
     .filter(event => !event.read_only && !event.id.startsWith("medication:")
       && !["cancelled", "completed"].includes(event.status)
-      && (!event.scheduled_for || timestamp(event.scheduled_for) >= now || event.status === "recurring"))
-    .sort((a, b) => (timestamp(a.scheduled_for) || Infinity) - (timestamp(b.scheduled_for) || Infinity));
+      && (!event.scheduled_for || timestamp(event.scheduled_for) >= now || repeats(event)))
+    .sort((a, b) => eventTime(a) - eventTime(b));
   const logs = logsQuery.data?.logs ?? [];
 
   const saveMutation = useMutation({
@@ -609,7 +624,7 @@ export default function ScheduledSupportSettings() {
         {page === "events" && (
           scheduledEvents.length ? (
             <div className="rem-card rem-list">
-              {scheduledEvents.map(event => <EventRow event={event} key={event.id} />)}
+              {scheduledEvents.map(event => <EventRow event={event} key={event.id} now={now} />)}
             </div>
           ) : <QueryState query={eventsQuery} name="events" empty="No upcoming events." />
         )}

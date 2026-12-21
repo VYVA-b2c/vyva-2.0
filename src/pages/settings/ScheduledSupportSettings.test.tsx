@@ -67,6 +67,24 @@ describe("My Reminders", () => {
     expect(screen.getByText("Follow-up")).toBeVisible();
   });
 
+  it("keeps active recurring events after their first date without showing that date as upcoming", async () => {
+    const past = { scheduled_for: "2020-01-03T10:00:00Z", status: "upcoming", source: "admin", channel: "app" };
+    setup([], [
+      ...["daily", "weekly", "monthly"].map(recurrence => ({ ...past, id: recurrence, title: recurrence, recurrence })),
+      { ...past, id: "x", title: "Past one-off", recurrence: "none" },
+      { ...past, id: "y", title: "Cancelled series", recurrence: "daily", status: "cancelled" },
+      { ...past, id: "z", title: "Completed series", recurrence: "monthly", status: "completed" },
+    ]);
+    await screen.findByText("No reminders yet");
+    click(/Upcoming events/);
+    for (const interval of ["daily", "weekly", "monthly"]) {
+      expect(screen.getByText(`Repeats ${interval}`)).toBeVisible();
+    }
+    expect(screen.queryByText(/Past one-off|Cancelled series|Completed series/)).toBeNull();
+    fireEvent.click(screen.getByText("weekly"));
+    expect(screen.getAllByText("First event").filter(el => el.closest("details")?.open)).toHaveLength(1);
+  });
+
   it("keeps the correct activity for reminders of the same kind and discards cancelled edits", async () => {
     setup([reminder], [], [
       { id: "1", scheduled_interaction_id: "other", interaction_type: "CHECK_IN", outcome: "MISSED" },
