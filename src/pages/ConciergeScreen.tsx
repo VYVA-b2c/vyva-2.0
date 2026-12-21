@@ -45,6 +45,7 @@ import {
   Zap,
   X,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Volume2,
   VolumeX,
@@ -94,6 +95,7 @@ import { primaryDocumentDeadline, type DocumentHelpReading } from "../../shared/
 import { ConciergeTaskWorkspaceHeader } from "@/components/concierge/ConciergeTaskNavigation";
 import { ProviderTaskWizard } from "@/components/concierge/ProviderTaskWizard";
 import { emptyProviderServiceIntake, intakeMustHaveLabels, intakeSearchTerms } from "@/components/concierge/providerIntakeConfig";
+import "@/components/concierge/appointments.css";
 import { HomeRepairPage } from "@/components/concierge/HomeRepairPage";
 import {
   AppointmentVoiceCanvas,
@@ -3999,6 +4001,7 @@ function transportConfirmationItems(params: {
 }
 
 type FinalConfirmationField = {
+  optionalDetail?: boolean;
   key: string;
   label: string;
   value: string;
@@ -4011,6 +4014,7 @@ type FinalConfirmationField = {
 };
 
 function FinalConfirmationCard({
+  compact = false,
   title,
   body,
   providerName,
@@ -4030,6 +4034,7 @@ function FinalConfirmationCard({
   body: string;
   providerName?: string | null;
   icon: LucideIcon;
+  compact?: boolean;
   fields: FinalConfirmationField[];
   primaryLabel: string;
   secondaryLabel: string;
@@ -4041,12 +4046,43 @@ function FinalConfirmationCard({
   secondaryTestId?: string;
   isSpanish: boolean;
 }) {
+  const renderField = (field: FinalConfirmationField) => {
+    const labelClassName = `block font-body text-[12px] font-black uppercase tracking-[0.08em] text-[#0F766E]${
+      field.fullWidth || field.multiline ? " sm:col-span-2" : ""
+    }`;
+
+    return (
+      <label key={field.key} className={labelClassName}>
+        {field.label}
+        {field.multiline ? (
+          <textarea
+            value={field.value}
+            onChange={(event) => field.onChange(event.target.value)}
+            placeholder={field.placeholder}
+            rows={3}
+            className="mt-2 w-full resize-none rounded-[16px] border border-[#99F6E4] bg-white px-3 py-3 font-body text-[14px] font-semibold normal-case tracking-normal text-vyva-text-1 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#14B8A6]/15"
+            data-testid={field.testId}
+          />
+        ) : (
+          <Input
+            type={field.type ?? "text"}
+            value={field.value}
+            onChange={(event) => field.onChange(event.target.value)}
+            placeholder={field.placeholder}
+            className="mt-2 min-h-[48px] rounded-[16px] border-[#99F6E4] bg-white font-body text-[14px] focus-visible:ring-[#14B8A6]/20"
+            data-testid={field.testId}
+          />
+        )}
+      </label>
+    );
+  };
+
   return (
     <div
       className="mt-3 rounded-[22px] border border-[#99F6E4] bg-[#F0FDFA] p-4 shadow-[0_14px_30px_rgba(13,148,136,0.10)] sm:p-5"
       data-testid={testId}
     >
-      <div className="flex items-start gap-3">
+      <div className={compact ? "sr-only" : "flex items-start gap-3"}>
         <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[16px] bg-white text-[#0F766E] shadow-sm">
           <Icon size={19} />
         </span>
@@ -4070,36 +4106,18 @@ function FinalConfirmationCard({
       ) : null}
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {fields.map((field) => {
-          const labelClassName = `block font-body text-[12px] font-black uppercase tracking-[0.08em] text-[#0F766E]${
-            field.fullWidth || field.multiline ? " sm:col-span-2" : ""
-          }`;
-
-          return (
-            <label key={field.key} className={labelClassName}>
-              {field.label}
-              {field.multiline ? (
-                <textarea
-                  value={field.value}
-                  onChange={(event) => field.onChange(event.target.value)}
-                  placeholder={field.placeholder}
-                  rows={3}
-                  className="mt-2 w-full resize-none rounded-[16px] border border-[#99F6E4] bg-white px-3 py-3 font-body text-[14px] font-semibold normal-case tracking-normal text-vyva-text-1 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#14B8A6]/15"
-                  data-testid={field.testId}
-                />
-              ) : (
-                <Input
-                  type={field.type ?? "text"}
-                  value={field.value}
-                  onChange={(event) => field.onChange(event.target.value)}
-                  placeholder={field.placeholder}
-                  className="mt-2 min-h-[48px] rounded-[16px] border-[#99F6E4] bg-white font-body text-[14px] focus-visible:ring-[#14B8A6]/20"
-                  data-testid={field.testId}
-                />
-              )}
-            </label>
-          );
-        })}
+        {compact ? (
+          <>
+            {fields.filter(field => !field.optionalDetail).map(renderField)}
+            <details className="visit-more sm:col-span-2">
+              <summary className="visit-link flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 font-bold">
+                {isSpanish ? "Respuesta, referencia y notas" : "Reply, reference and notes"}
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <div className="grid gap-3 pb-2">{fields.filter(field => field.optionalDetail).map(renderField)}</div>
+            </details>
+          </>
+        ) : fields.map(renderField)}
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
@@ -10142,8 +10160,8 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
 
     if (persistedTask.kind === "appointment") {
       setAppointmentOpen(true);
-      const chipKey = progress.appointmentType ?? effectiveTaskEntry?.appointmentKind ?? "medical";
-      setSelectedAppointmentChip(APPOINTMENT_TYPE_CHIPS.find((chip) => chip.key === chipKey) ?? APPOINTMENT_TYPE_CHIPS[0]);
+      const chipKey = progress.appointmentType ?? effectiveTaskEntry?.appointmentKind;
+      setSelectedAppointmentChip(APPOINTMENT_TYPE_CHIPS.find((chip) => chip.key === chipKey) ?? null);
       setAppointmentNote(progress.note ?? "");
       setAppointmentCanvasRequestedTime(progress.requestedTime ?? "");
       setAppointmentCanvasCoverageLabel(progress.coverageLabel ?? "");
@@ -12461,7 +12479,8 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
   });
 
   const isMedicalAppointmentIntent = appointmentIntentType === "medical";
-  const shouldShowCoverageReadiness = isMedicalAppointmentIntent && !hasAppointmentCoverageInfo;
+  const appointmentSaved = Boolean(appointmentAttemptResult?.scheduled_event || (markAppointmentBookedMutation.isSuccess && appointmentNotice && !appointmentRequest));
+  const shouldShowCoverageReadiness = isMedicalAppointmentIntent && appointmentOptions.length === 0 && !hasAppointmentCoverageInfo && !appointmentAttemptResult && !appointmentSaved;
   const canSaveCoverageReadiness = coverageType !== "unknown"
     || coverageProvider.trim().length > 0
     || coverageMemberId.trim().length > 0
@@ -12476,13 +12495,15 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
     : (isSpanish ? "Cita" : "Appointment");
   const appointmentPanelTitle = isHomeServiceAppointment
     ? (isSpanish ? "En casa" : "Home service")
+    : appointmentSaved ? (isSpanish ? "Cita guardada" : "Saved")
+    : appointmentAttemptResult ? (isSpanish ? "Respuesta" : "Provider reply")
+    : appointmentRequest ? (isSpanish ? "Revisar" : "Review request")
     : (isSpanish ? "Programar" : "Schedule");
-  const appointmentDetailLabel = isHomeServiceAppointment
-    ? (isSpanish ? "Que ha pasado?" : "What happened?")
-    : (isSpanish ? "Detalle opcional" : "Optional detail");
-  const appointmentDetailPlaceholder = isHomeServiceAppointment
-    ? (isSpanish ? "Ej. fuga bajo el fregadero, atasco, sin agua caliente" : "E.g. leaking sink, blocked toilet, no hot water")
-    : (isSpanish ? "Ej. dermatologia, martes por la manana, WhatsApp si se puede" : "E.g. dermatology, Tuesday morning, WhatsApp if possible");
+  useEffect(() => {
+    if (appointmentOpen && !isHomeServiceAppointment) {
+      document.querySelector(".visit-modal .visit-body")?.scrollTo?.(0, 0);
+    }
+  }, [appointmentPanelTitle, appointmentError, appointmentOpen, isHomeServiceAppointment]);
   const noSavedProviderTitle = isHomeServiceAppointment
     ? homeServiceText(locale, "No clear option yet")
     : (isSpanish ? "No hay proveedor de confianza elegido." : "No trusted provider selected.");
@@ -12507,17 +12528,17 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
       ? "Cuando el proveedor responda, guarda aqui la hora, lugar, precio o preparacion. Nada queda final hasta que confirmes."
       : "When the provider replies, save the time, place, price, or prep here. Nothing is final until you confirm.")
     : (isSpanish
-      ? "Cuando el proveedor responda, guarda aqui la hora, lugar y cualquier instruccion. Nada queda final hasta que confirmes."
-      : "When the provider replies, save the time, place, and any instructions here. Nothing is final until you confirm.");
+      ? "Guarda la fecha y hora solo cuando el proveedor las confirme."
+      : "Only save the date and time once the provider confirms them.");
   const appointmentFinalSaveLabel = isHomeServiceAppointment
     ? (isSpanish ? "Guardar visita confirmada" : "Save confirmed visit")
-    : (isSpanish ? "Guardar cita confirmada" : "Save confirmed appointment");
+    : (isSpanish ? "Guardar cita" : "Save appointment");
   const showAppointmentStatusMessage = Boolean(
     appointmentError
     || createAppointmentMutation.isPending
     || discoverAppointmentOptionsMutation.isPending
     || (appointmentNotice && !(isHomeServiceWithoutProvider && !appointmentDiscovery)
-      && !(isHomeServiceAppointment && appointmentOptions.length > 0 && [
+      && !(appointmentOptions.length > 0 && [
         "I found a trusted option to review.",
         "I found a saved provider to review first.",
         "He encontrado un proveedor guardado para revisar primero.",
@@ -13535,6 +13556,10 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
       return;
     }
     if (chip.key === "personal-care") {
+      if (mode === "task") {
+        navigate(conciergeTaskPath(), { state: { conciergeTaskEntry: { kind: "provider_contact", providerSearchMode: "personal-care", query: note || undefined } } });
+        return;
+      }
       setAppointmentOpen(false);
       setAppointmentError(null);
       setAppointmentNotice(null);
@@ -18041,7 +18066,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
   return (
     <MasterDashboardLayout
       isDarkMode={isDark}
-      presentationClassName={isDedicatedTaskRoute ? "concierge-task-page" : undefined}
+      presentationClassName={isDedicatedTaskRoute ? (providerSearchMode === "personal-care" ? "concierge-task-page visit-care" : "concierge-task-page") : undefined}
       testId="concierge-master-layout"
       cardGridTestId="concierge-master-cards"
       cardLayoutVariant="canonicalActionGrid"
@@ -20293,10 +20318,12 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
             kicker={isHomeServiceAppointment ? null : appointmentPanelKicker}
             title={isHomeServiceAppointment ? (homeServiceNeededLabel || (homeServiceType ? homeServiceTypeLabel(homeServiceType, locale) : (homeServiceText(locale, "Choose a service")))) : appointmentPanelTitle}
             titleId="appointment-assistant-title"
-            onClose={() => isHomeServiceAppointment ? navigate("/concierge/get-help") : setAppointmentOpen(false)}
+            onClose={() => isHomeServiceAppointment ? navigate("/concierge/get-help") : mode === "task" ? navigate("/concierge/book-appointments") : setAppointmentOpen(false)}
             closeLabel={homeServiceText(locale, "Close")}
             panelTestId="panel-appointment-assistant"
             body={isHomeServiceIntakeActive ? "tight" : "normal"}
+            frameClassName={isHomeServiceAppointment ? undefined : isDark ? "visit-modal visit-dark" : "visit-modal"}
+            bodyClassName={isHomeServiceAppointment ? undefined : "visit-body"}
           >
 
 
@@ -20611,65 +20638,87 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
               </div>
             )}
 
-            {!isHomeServiceAppointment && (
-              <div className="mt-1 rounded-[20px] bg-white p-1">
-                  <PurpleModalSectionLabel>
-                    {isSpanish ? "Tipo de cita" : "Appointment type"}
-                  </PurpleModalSectionLabel>
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {APPOINTMENT_TYPE_CHIPS.filter((chip) => SCHEDULE_APPOINTMENT_TYPE_KEYS.has(chip.key)).map((chip) => {
-                      const isSelectedAppointmentChip = appointmentIntentType === chip.key;
-                      return (
-                        <PurpleModalOption
-                          key={chip.key}
-                          onClick={() => startAppointmentFlow(chip)}
-                          disabled={chatLoading || createAppointmentMutation.isPending}
-                          selected={isSelectedAppointmentChip}
-                        >
-                          {isSpanish ? chip.es : chip.en}
-                        </PurpleModalOption>
-                      );
-                    })}
+            {!isHomeServiceAppointment && !appointmentRequest && !appointmentAttemptResult && !appointmentSaved && (
+              <div className="visit-intake">
+                {mode === "task" && selectedAppointmentChip ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-[22px] font-bold">
+                      {isSpanish ? selectedAppointmentChip.es : selectedAppointmentChip.en}
+                    </h3>
+                    <button className="visit-link min-h-11 px-2 font-bold" type="button" onClick={() => setSelectedAppointmentChip(null)}>
+                      {isSpanish ? "Cambiar" : "Change"}
+                    </button>
                   </div>
-              </div>
-            )}
-
-            {!isHomeServiceAppointment && (
-              <div className="mt-4 rounded-[20px] bg-white p-1">
-                <label className="block">
-                  <PurpleModalSectionLabel className="text-vyva-text-2">
-                  {appointmentDetailLabel}
-                  </PurpleModalSectionLabel>
-                </label>
-                <Input
-                  value={appointmentNote}
-                  onChange={(e) => setAppointmentNote(e.target.value)}
-                  placeholder={appointmentDetailPlaceholder}
-                  data-testid="input-appointment-note"
-                  className="mt-2 min-h-[50px] rounded-[18px] border-[#D8B4FE] bg-white font-body text-[15px] focus-visible:ring-[#7C3AED]/20"
-                />
+                ) : (
+                  <h3 className="mb-3 font-display text-[21px] font-bold leading-tight">
+                    {isSpanish ? "¿Qué necesitas?" : "What do you need?"}
+                  </h3>
+                )}
+                {(mode !== "task" || selectedAppointmentChip) && (
+                  <label className="mt-2 block font-body text-[15px] font-bold">
+                    {isSpanish ? "Detalles (opcional)" : "Details (optional)"}
+                    <textarea
+                      value={appointmentNote}
+                      onChange={(e) => setAppointmentNote(e.target.value)}
+                      placeholder={selectedAppointmentChip?.key === "government"
+                        ? (isSpanish ? "Por ejemplo, renovar el pasaporte" : "For example, renew my passport")
+                        : selectedAppointmentChip?.key === "personal-care"
+                          ? (isSpanish ? "Por ejemplo, corte de pelo el viernes" : "For example, a haircut on Friday")
+                          : (isSpanish ? "Por ejemplo, revisión el martes por la mañana" : "For example, a check-up on Tuesday morning")}
+                      data-testid="input-appointment-note"
+                      className="mt-2 block w-full resize-y rounded-[16px] border p-3 text-[16px] font-medium"
+                      rows={2}
+                    />
+                  </label>
+                )}
+                {mode === "task" && selectedAppointmentChip ? (
+                  <>
+                    <p className="visit-muted mt-3 text-[15px] font-medium leading-snug">
+                      {selectedAppointmentChip.key === "government"
+                        ? (isSpanish ? "Prepara el formulario o los documentos para tu trámite." : "Get help preparing your form or documents.")
+                        : (isSpanish ? "Primero podrás revisar las opciones. No se contactará a nadie sin tu permiso." : "Review your options first. No one will be contacted without your approval.")}
+                    </p>
+                    <button type="button" disabled={chatLoading || createAppointmentMutation.isPending}
+                      className="visit-primary mt-4" onClick={() => startAppointmentFlow(selectedAppointmentChip)} data-testid="button-appointment-continue">
+                      {selectedAppointmentChip.key === "government"
+                        ? (isSpanish ? "Preparar documentos" : "Prepare paperwork")
+                        : (isSpanish ? "Ver opciones" : "Review options")}
+                    </button>
+                  </>
+                ) : (
+                  <div className="mt-3 grid gap-2">
+                    {APPOINTMENT_TYPE_CHIPS.filter(chip => SCHEDULE_APPOINTMENT_TYPE_KEYS.has(chip.key)).map(chip => (
+                      <button key={chip.key} type="button"
+                        className="visit-type"
+                        onClick={() => mode === "task" ? setSelectedAppointmentChip(chip) : startAppointmentFlow(chip)}
+                        disabled={chatLoading || createAppointmentMutation.isPending}>
+                        <span>
+                          <strong>{isSpanish ? chip.es : chip.en}</strong>
+                          {mode === "task" && (
+                            <span className="visit-muted block text-[14px] font-medium">
+                              {chip.key === "medical" ? (isSpanish ? "Pedir una cita médica" : "Ask for a doctor’s visit")
+                                : chip.key === "personal-care" ? (isSpanish ? "Buscar un servicio local" : "Find a local salon or service")
+                                  : (isSpanish ? "Preparar documentos" : "Prepare official paperwork")}
+                            </span>
+                          )}
+                        </span>
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
             {shouldShowCoverageReadiness && (
-              <div
-                className="mt-3 rounded-[22px] border border-[#99F6E4] bg-[#F0FDFA] p-4 shadow-[0_12px_28px_rgba(15,118,110,0.10)]"
-                data-testid="panel-coverage-readiness"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[15px] bg-white text-[#0F766E]">
-                    <ShieldCheck size={18} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-body text-[16px] font-black leading-tight text-[#0F766E]">
-                      {isSpanish ? "Cobertura para citas medicas" : "Coverage for medical bookings"}
-                    </p>
-                    <p className="mt-1 font-body text-[13px] font-semibold leading-snug text-vyva-text-2">
-                      {isSpanish ? "Guardala una vez. VYVA pregunta antes de compartirla." : "Save it once. VYVA asks before sharing it."}
-                    </p>
-                  </div>
-                </div>
-
+              <details className="visit-more mt-3" data-testid="panel-coverage-readiness">
+                <summary className="visit-link flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-bold">
+                  {isSpanish ? "Seguro (opcional)" : "Insurance (optional)"}
+                  <ChevronDown size={18} aria-hidden="true" />
+                </summary>
+                <p className="visit-muted text-[15px]">
+                  {isSpanish ? "VYVA te preguntará antes de compartir los datos." : "VYVA asks before sharing these details."}
+                </p>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {COVERAGE_TYPE_OPTIONS.map((option) => {
                     const selected = coverageType === option.key;
@@ -20677,6 +20726,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                       <button
                         key={option.key}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => setCoverageType(option.key)}
                         data-testid={`button-coverage-type-${option.key}`}
                         className={`vyva-tap min-h-[44px] rounded-full border px-3 font-body text-[13px] font-black ${
@@ -20696,6 +20746,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                     value={coverageProvider}
                     onChange={(event) => setCoverageProvider(event.target.value)}
                     data-testid="input-coverage-provider"
+                    aria-label={isSpanish ? "Aseguradora" : "Insurer"}
                     placeholder={isSpanish ? "Aseguradora o sistema (opcional)" : "Insurer or system (optional)"}
                     className="min-h-[48px] rounded-[16px] border-[#99F6E4] bg-white font-body text-[14px] focus-visible:ring-[#0F766E]/20"
                   />
@@ -20703,6 +20754,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                     value={coverageMemberId}
                     onChange={(event) => setCoverageMemberId(event.target.value)}
                     data-testid="input-coverage-member-id"
+                    aria-label={isSpanish ? "Número de póliza" : "Member or policy number"}
                     placeholder={isSpanish ? "Numero o referencia (opcional)" : "Member or policy ref (optional)"}
                     className="min-h-[48px] rounded-[16px] border-[#99F6E4] bg-white font-body text-[14px] focus-visible:ring-[#0F766E]/20"
                   />
@@ -20710,6 +20762,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                     value={coveragePlan}
                     onChange={(event) => setCoveragePlan(event.target.value)}
                     data-testid="input-coverage-plan"
+                    aria-label={isSpanish ? "Plan o red" : "Plan or network"}
                     placeholder={isSpanish ? "Plan o red preferida (opcional)" : "Plan or network (optional)"}
                     className="min-h-[48px] rounded-[16px] border-[#99F6E4] bg-white font-body text-[14px] focus-visible:ring-[#0F766E]/20 sm:col-span-2"
                   />
@@ -20735,7 +20788,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                   {saveCoverageMutation.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <CircleCheck size={16} aria-hidden="true" />}
                   {isSpanish ? "Guardar cobertura" : "Save coverage"}
                 </button>
-              </div>
+              </details>
             )}
 
             {isHomeServiceAppointment && !isHomeServiceElectricalDanger && !appointmentRequest && appointmentError && !homeSearchBusy && isHomeServiceIntakeComplete && (
@@ -20777,8 +20830,9 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
             )}
             {showAppointmentStatusMessage && !(isHomeServiceAppointment && (createAppointmentMutation.isPending || homeServiceSearchPending || discoverAppointmentOptionsMutation.isPending)) && (
               <div
+                role={appointmentError ? "alert" : "status"}
                 className={`mt-3 rounded-[18px] px-4 py-3 font-body text-[13px] font-semibold ${
-                  appointmentError ? "bg-[#FEF2F2] text-[#B91C1C]" : "border border-[#D8B4FE] bg-[#FBF8FF] text-vyva-purple"
+                  appointmentError ? "visit-error bg-[#FEF2F2] text-[#B91C1C]" : "visit-status border border-[#D8B4FE] bg-[#FBF8FF] text-vyva-purple"
                 }`}
               >
                 {createAppointmentMutation.isPending
@@ -20801,35 +20855,48 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                 onRanked={applyHomeServiceVerificationRanking}
               />
             )}
-            {appointmentRequest && appointmentOptions.length > 0 && !homeSearchBusy && (
-              <div className={isHomeServiceAppointment ? "home-repair-results mt-2 pt-2" : "mt-3 rounded-[24px] border border-[#D8B4FE] bg-white p-4 shadow-[0_16px_36px_rgba(49,18,94,0.10)] sm:p-5"} data-testid="panel-appointment-provider-options">
-                <div className="flex items-start gap-4">
-                  <span className={isHomeServiceAppointment ? "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-vyva-purple/10 text-vyva-purple" : "flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F3FF] text-vyva-purple"}>
-                    <ShieldCheck size={22} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-purple">
-                      {homeSavedProvidersFirst ? (homeServiceText(locale, "Your trusted provider")) : isHomeServiceAppointment ? homeHelpCopy(locale, "suggested") : appointmentRecommendationLabel}
-                    </p>
-                    <h3 className="mt-1 font-body text-[20px] font-black leading-tight text-vyva-text-1 sm:text-[22px]">
-                      {appointmentProviderName}
-                    </h3>
-                    {!isHomeServiceAppointment && <p className="mt-1 font-body text-[13px] font-semibold leading-snug text-vyva-text-2">
-                      {selectedAppointmentOption?.match_reason || appointmentProviderTrustNote}
-                    </p>}
-                    {selectedAppointmentOption && (
-                      <p className="mt-1 font-body text-[12px] font-semibold leading-snug text-vyva-text-3">
-                        {!isHomeServiceAppointment && `${appointmentProviderTrustNote} · `}{appointmentOptionEvidenceSummary(selectedAppointmentOption, isSpanish, locale)}
-                      </p>
-                    )}
-                    {appointmentProviderAddress && (
-                      <p className="mt-1 font-body text-[12px] font-semibold leading-snug text-vyva-text-3">
-                        {appointmentProviderAddress}
-                      </p>
-                    )}
-                    {isHomeServiceAppointment && selectedAppointmentOption && <HomeProviderDetails snapshot={selectedAppointmentOption.provider_snapshot} isSpanish={isSpanish} language={locale} />}
+            {appointmentRequest && appointmentOptions.length > 0 && !homeSearchBusy && (isHomeServiceAppointment || !appointmentAttemptResult) && (
+              <div className={isHomeServiceAppointment ? "home-repair-results mt-2 pt-2" : "visit-review"} data-testid="panel-appointment-provider-options">
+                {!isHomeServiceAppointment ? (
+                  <div className="visit-provider">
+                    <div className="flex items-start gap-3">
+                      <span className="visit-icon" data-kind="medical"><ShieldCheck size={21} aria-hidden="true" /></span>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-[21px] font-bold leading-tight">{appointmentProviderName}</h3>
+                        <p className="visit-muted mt-1 text-[15px]">{appointmentProviderAddress || appointmentProviderTrustNote}</p>
+                      </div>
+                    </div>
+                    {appointmentNote.trim() && <p className="mt-3 whitespace-pre-line text-[16px] font-semibold">{appointmentNote.trim()}</p>}
                   </div>
-                </div>
+                ) : (
+                  <div className="flex items-start gap-4">
+                    <span className={isHomeServiceAppointment ? "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-vyva-purple/10 text-vyva-purple" : "flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F3FF] text-vyva-purple"}>
+                      <ShieldCheck size={22} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-purple">
+                        {homeSavedProvidersFirst ? (homeServiceText(locale, "Your trusted provider")) : isHomeServiceAppointment ? homeHelpCopy(locale, "suggested") : appointmentRecommendationLabel}
+                      </p>
+                      <h3 className="mt-1 font-body text-[20px] font-black leading-tight text-vyva-text-1 sm:text-[22px]">
+                        {appointmentProviderName}
+                      </h3>
+                      {!isHomeServiceAppointment && <p className="mt-1 font-body text-[13px] font-semibold leading-snug text-vyva-text-2">
+                        {selectedAppointmentOption?.match_reason || appointmentProviderTrustNote}
+                      </p>}
+                      {selectedAppointmentOption && (
+                        <p className="mt-1 font-body text-[12px] font-semibold leading-snug text-vyva-text-3">
+                          {!isHomeServiceAppointment && `${appointmentProviderTrustNote} · `}{appointmentOptionEvidenceSummary(selectedAppointmentOption, isSpanish, locale)}
+                        </p>
+                      )}
+                      {appointmentProviderAddress && (
+                        <p className="mt-1 font-body text-[12px] font-semibold leading-snug text-vyva-text-3">
+                          {appointmentProviderAddress}
+                        </p>
+                      )}
+                      {isHomeServiceAppointment && selectedAppointmentOption && <HomeProviderDetails snapshot={selectedAppointmentOption.provider_snapshot} isSpanish={isSpanish} language={locale} />}
+                    </div>
+                  </div>
+                )}
 
                 {selectedAppointmentOption && isHomeServiceAppointment && !selectedAppointmentActionChannel && !homeServiceContactMethodOpen && (
                   <section className="mt-6 rounded-[18px] border border-[#D8B4FE] bg-[#FBF8FF] p-4" data-testid="panel-home-service-contact-consent">
@@ -20956,42 +21023,85 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                         </button>
                       </section>
                     ) : null}
-                    {!isHomeServiceAppointment && selectedAppointmentToolReadiness ? (
-                      <ActionReadinessPanel
-                        readiness={selectedAppointmentToolReadiness}
-                        desiredAction={isHomeServiceAppointment
-                          ? (homeServiceText(locale, "Prepare home service"))
-                          : (isSpanish ? "Preparar cita" : "Prepare appointment")}
-                        recipient={appointmentProviderName}
-                        isSpanish={isSpanish}
-                        compact
-                        testId="panel-appointment-readiness"
+                    {!isHomeServiceAppointment ? (
+                      <div className="mt-4" data-testid="panel-appointment-confirmation-checkpoint">
+                        <p className="visit-muted text-[15px] font-medium">
+                          {isSpanish ? "Antes de confirmar" : "Before you confirm"}
+                        </p>
+                        <p className="visit-method mt-1 font-bold leading-snug">{appointmentChannelLabel(selectedAppointmentActionChannel, isSpanish)}</p>
+                        <p className="mt-2 text-[15px] leading-snug">
+                          {isSpanish
+                            ? "Solo se consultará la disponibilidad. VYVA te preguntará antes de reservar, pagar o compartir datos del seguro."
+                            : "This checks availability. VYVA will ask before booking, paying or sharing insurance details."}
+                        </p>
+                        <details className="visit-more mt-3" open={Boolean(selectedAppointmentToolReadiness && selectedAppointmentToolReadiness.status !== "ready")}>
+                          <summary className="visit-link flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 font-bold">
+                            {isSpanish ? "Detalles de la solicitud" : "Request details"}
+                            <ChevronDown size={18} aria-hidden="true" />
+                          </summary>
+                          <div className="grid gap-3 pb-3 text-[15px]">
+                            <p>{appointmentProviderTrustNote}</p>
+                            {selectedAppointmentToolReadiness?.status === "ready" && (
+                              <p data-testid="panel-appointment-readiness">
+                                <strong>{isSpanish ? "Contacto" : "Contact method"}</strong>
+                                {" · "}{toolReadinessLabel(selectedAppointmentToolReadiness.activeTool, isSpanish)}
+                              </p>
+                            )}
+                            {isMedicalAppointmentIntent && (
+                              <div>
+                                <strong>{hasAppointmentCoverageInfo
+                                  ? (isSpanish ? "Seguro guardado en tu perfil" : "Insurance saved in your profile")
+                                  : (isSpanish ? "Sin seguro guardado" : "No insurance details saved")}</strong>
+                                <p className="visit-muted">{isSpanish ? "VYVA te preguntará antes de compartir cualquier dato." : "VYVA will ask before sharing any details."}</p>
+                              </div>
+                            )}
+                            <p>{isSpanish ? "Guarda la cita cuando te confirmen la fecha y la hora." : "Save the appointment once the provider confirms the date and time."}</p>
+                            {selectedAppointmentToolReadiness && selectedAppointmentToolReadiness.status !== "ready" && (
+                              <ActionReadinessPanel
+                                readiness={selectedAppointmentToolReadiness}
+                                desiredAction={isSpanish ? "Preparar cita" : "Prepare appointment"}
+                                recipient={appointmentProviderName}
+                                isSpanish={isSpanish}
+                                compact
+                                testId="panel-appointment-readiness"
+                              />
+                            )}
+                          </div>
+                        </details>
+                        <button type="button" className="visit-primary mt-3"
+                          data-testid="button-appointment-handle-provider"
+                          onClick={() => handleAppointmentChannel(selectedAppointmentActionChannel)}
+                          disabled={confirmAppointmentMutation.isPending}>
+                          {confirmAppointmentMutation.isPending && <Loader2 className="animate-spin" size={18} aria-hidden="true" />}
+                          {selectedAppointmentActionChannel === "phone" ? (isSpanish ? "Confirmar llamada" : "Confirm call")
+                            : selectedAppointmentActionChannel === "email" ? (isSpanish ? "Confirmar envío de correo" : "Confirm and send email")
+                              : selectedAppointmentActionChannel === "whatsapp" ? (isSpanish ? "Confirmar envío de WhatsApp" : "Confirm and send WhatsApp")
+                                : selectedAppointmentActionChannel === "booking_url" ? (isSpanish ? "Confirmar y preparar formulario" : "Confirm and prepare form")
+                                  : (isSpanish ? "Pedir revisión" : "Request review")}
+                        </button>
+                      </div>
+                    ) : (
+                      <ActionConfirmationCheckpoint
+                        title={homeServiceCanvasCopyValue.reviewTitle}
+                        summary={homeServiceCanvasCopyValue.reviewHelper}
+                        items={selectedAppointmentConfirmationItems}
+                        primaryLabel={selectedAppointmentActionChannel === "phone"
+                            ? (isSpanish ? "Confirmar e iniciar llamada" : "Confirm and start call")
+                            : selectedAppointmentActionChannel === "email"
+                              ? (isSpanish ? "Confirmar y enviar email" : "Confirm and send email")
+                              : selectedAppointmentActionChannel === "whatsapp"
+                                ? (isSpanish ? "Confirmar y enviar WhatsApp" : "Confirm and send WhatsApp")
+                                : selectedAppointmentActionChannel === "booking_url"
+                                  ? (isSpanish ? "Confirmar y preparar reserva" : "Confirm and prepare booking")
+                                  : (isSpanish ? "Enviar solicitud al equipo de VYVA" : "Send request to VYVA support")}
+                        onConfirm={() => handleAppointmentChannel(selectedAppointmentActionChannel)}
+                        isPending={confirmAppointmentMutation.isPending}
+                        disabled={confirmAppointmentMutation.isPending}
+                        testId="panel-appointment-confirmation-checkpoint"
+                        buttonTestId="button-appointment-handle-provider"
+                        isDark={isDark}
                       />
-                    ) : null}
-                    <ActionConfirmationCheckpoint
-                      title={isHomeServiceAppointment ? homeServiceCanvasCopyValue.reviewTitle : (isSpanish ? "Confirma antes de que VYVA actue" : "Confirm before VYVA acts")}
-                      summary={isHomeServiceAppointment ? homeServiceCanvasCopyValue.reviewHelper : (isSpanish
-                        ? "VYVA puede contactar al proveedor para comprobar opciones. Nada queda reservado, pagado ni enviado como final sin tu aprobacion."
-                        : "VYVA can contact the provider to check options. Nothing is booked, paid, or sent as final without your approval.")}
-                      items={selectedAppointmentConfirmationItems}
-                      primaryLabel={isHomeServiceAppointment
-                        ? selectedAppointmentActionChannel === "phone"
-                          ? (isSpanish ? "Confirmar e iniciar llamada" : "Confirm and start call")
-                          : selectedAppointmentActionChannel === "email"
-                            ? (isSpanish ? "Confirmar y enviar email" : "Confirm and send email")
-                            : selectedAppointmentActionChannel === "whatsapp"
-                              ? (isSpanish ? "Confirmar y enviar WhatsApp" : "Confirm and send WhatsApp")
-                              : selectedAppointmentActionChannel === "booking_url"
-                                ? (isSpanish ? "Confirmar y preparar reserva" : "Confirm and prepare booking")
-                                : (isSpanish ? "Enviar solicitud al equipo de VYVA" : "Send request to VYVA support")
-                        : (isSpanish ? "Confirmar: VYVA lo gestiona" : "Confirm: Ask VYVA to handle this")}
-                      onConfirm={() => handleAppointmentChannel(selectedAppointmentActionChannel)}
-                      isPending={confirmAppointmentMutation.isPending}
-                      disabled={confirmAppointmentMutation.isPending}
-                      testId="panel-appointment-confirmation-checkpoint"
-                      buttonTestId="button-appointment-handle-provider"
-                      isDark={isDark}
-                    />
+                    )}
                   </>
                 )}
 
@@ -21152,6 +21262,12 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
               </div>
             )}
 
+            {!isHomeServiceAppointment && appointmentSaved && (
+              <button type="button" className="visit-primary mt-4" onClick={() => navigate("/concierge/book-appointments")}>
+                {isSpanish ? "Ver mis citas" : "View my appointments"}
+              </button>
+            )}
+
             {appointmentAttemptResult?.draft && (
               <div className="mt-3 rounded-[20px] border border-[#D8B4FE] bg-white p-4" data-testid="panel-appointment-draft">
                 <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-purple">
@@ -21181,6 +21297,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
 
             {appointmentAttemptResult && appointmentRequest && !appointmentAttemptResult.scheduled_event && !(appointmentAttemptResult.form_task?.status === "confirmed" && preparedAppointmentAttempt?.preview.channel === "booking_url") && (
               <FinalConfirmationCard
+                compact={!isHomeServiceAppointment}
                 title={appointmentFinalReviewTitle}
                 body={appointmentFinalReviewBody}
                 providerName={appointmentProviderName}
@@ -21188,6 +21305,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                 fields={[
                   {
                     key: "providerReply",
+                    optionalDetail: true,
                     label: isSpanish ? "Respuesta del proveedor" : "Provider reply",
                     value: appointmentBookedForm.providerReply,
                     onChange: (value) => setAppointmentBookedForm((current) => ({ ...current, providerReply: value })),
@@ -21215,6 +21333,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                   },
                   {
                     key: "reference",
+                    optionalDetail: true,
                     label: isSpanish ? "Referencia" : "Reference",
                     value: appointmentBookedForm.reference,
                     onChange: (value) => setAppointmentBookedForm((current) => ({ ...current, reference: value })),
@@ -21223,6 +21342,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                   },
                   {
                     key: "notes",
+                    optionalDetail: true,
                     label: isSpanish ? "Nota para VYVA" : "Note for VYVA",
                     value: appointmentBookedForm.notes,
                     onChange: (value) => setAppointmentBookedForm((current) => ({ ...current, notes: value })),
@@ -21232,7 +21352,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
                   },
                 ]}
                 primaryLabel={appointmentFinalSaveLabel}
-                secondaryLabel={isSpanish ? "Cambiar" : "Change"}
+                secondaryLabel={isHomeServiceAppointment ? (isSpanish ? "Cambiar" : "Change") : (isSpanish ? "Volver a la solicitud" : "Back to request")}
                 onPrimary={handleMarkAppointmentBooked}
                 onSecondary={handleReviseAppointmentAfterReply}
                 primaryPending={markAppointmentBookedMutation.isPending}
@@ -21243,7 +21363,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
               />
             )}
 
-            {!isHomeServiceAppointment && appointmentRequest && appointmentOptions.length > 0 && (
+            {!isHomeServiceAppointment && !appointmentAttemptResult && appointmentRequest && appointmentOptions.length > 0 && (
               <button
                 type="button"
                 onClick={handleDiscoverAppointmentOptions}

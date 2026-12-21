@@ -71,8 +71,9 @@ function renderPicker(
   category: "get-help" | "order-in" | "book-appointments" | "discover",
   profile: Partial<typeof configuredProfile> = configuredProfile,
   backPath = "/concierge",
+  events: unknown[] = [],
 ) {
-  apiFetchMock.mockResolvedValue(jsonResponse(profile));
+  apiFetchMock.mockImplementation(async (url: string) => jsonResponse(url === "/api/profile/scheduled-events" ? { events } : profile));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
     <QueryClientProvider client={queryClient}>
@@ -241,7 +242,35 @@ describe("ConciergePickerScreen", () => {
     expect(screen.getByTestId("route-state")).toHaveTextContent('"kind":"home_service"');
   });
 
-  it("shows the four Book Appointments options and routes each appointment kind", async () => {
+  it("shows future appointments in time order and keeps visit details collapsed", async () => {
+    const visit = { event_type: "appointment", status: "upcoming", scheduled_for: "2099-01-02T10:00:00Z" };
+    renderPicker("book-appointments", configuredProfile, "/concierge", [
+      { ...visit, id: "2", title: "Later visit", scheduled_for: "2099-01-04T10:00:00Z" },
+      { ...visit, id: "3", title: "Old visit", scheduled_for: "2020-01-04T10:00:00Z" },
+      { ...visit, id: "4", title: "Taxi", event_type: "ride" },
+      { ...visit, id: "5", title: "Cancelled visit", status: "cancelled" },
+      { ...visit, id: "1", title: "Clinic", metadata: { location: "42 Main Street" } },
+    ]);
+    expect(await screen.findByText("Clinic")).toBeVisible();
+    expect(screen.getByText("42 Main Street")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Clinic"));
+    expect(screen.getByText("42 Main Street")).toBeVisible();
+    expect(screen.getByText("Later visit")).not.toBeVisible();
+    fireEvent.click(screen.getByText("More appointments (1)"));
+    expect(screen.getByText("Later visit")).toBeVisible();
+    expect(screen.queryByText(/Old visit|Cancelled visit|Taxi/)).not.toBeInTheDocument();
+  });
+
+  it("offers personal care search without an existing appointment", async () => {
+    renderPicker("book-appointments");
+    expect(await screen.findByText("No upcoming appointments saved.")).toBeVisible();
+    await waitForPickerReady("button-concierge-picker-appointment-personal-care");
+    fireEvent.click(screen.getByTestId("button-concierge-picker-appointment-personal-care"));
+    expect(screen.getByTestId("route-state")).toHaveTextContent('"kind":"provider_contact"');
+    expect(screen.getByTestId("route-state")).toHaveTextContent('"providerSearchMode":"personal-care"');
+  });
+
+  it("opens the government paperwork flow from Book Appointments", async () => {
     renderPicker("book-appointments");
 
     expect(screen.getByText("Book Appointments")).toBeInTheDocument();
