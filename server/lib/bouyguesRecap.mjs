@@ -45,14 +45,18 @@ export function recapText(items) {
 export function proof(key){return "Je souhaite recevoir mon récapitulatif VYVA sur WhatsApp. Code "+key.slice(0,20)}
 export async function submit(input, env, allowed, reserve, request = fetch) {
   if(!env.META_VYVA_HEALTH_ACCESS_TOKEN || env.META_VYVA_HEALTH_SEND_ENABLED!=="true")return 503
+  const session=input?.verification==="session-v1"
   const {phone, invite, items, consent, firstName} = input ?? {}
   if (consent !== true || typeof phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(phone) ||
       typeof invite !== "string" || !/^[a-f0-9]{64}$/.test(invite) ||
-      Object.keys(input).length !== 5 || typeof firstName !== "string" || !/^\p{L}[\p{L}\p{M}’'-]{0,39}$/u.test(firstName)) return 400
+      Object.keys(input).length !== (session?6:5) || typeof firstName !== "string" || !/^\p{L}[\p{L}\p{M}’'-]{0,39}$/u.test(firstName)) return 400
   const key = createHash("sha256").update(JSON.stringify([template.name, invite, phone, firstName, items])).digest("hex")
   let summary
   try { summary = recapText(items) } catch { return 400 }
-  const expiry = await allowed(proof(key),phone)
+  // Bind short-lived proof to this browser capability and recipient. Each recap still gets its own claim.
+  const challenge = session ? createHash("sha256").update(JSON.stringify(["bouygues-session-v1",invite,phone])).digest("hex") : key
+  const code=proof(challenge)
+  const expiry = await allowed(code,phone)
   if (!Number.isSafeInteger(expiry) || expiry <= Date.now()) return 428
   const graph = async (path, body) => {
     const res = await request("https://graph.facebook.com/" + "v27.0" + "/" + path, {
@@ -76,7 +80,7 @@ export async function submit(input, env, allowed, reserve, request = fetch) {
     t.components[0].type === "BODY" && t.components[0].text === template.components[0].text)
   if (!approved || expiry <= Date.now()) return 412
   // Claim once before contacting Meta. Never retry a timeout or ambiguous result.
-  if (!await reserve(proof(key),phone)) return 409
+  if (!await reserve(code,phone,session?key:null)) return 409
   const response = await graph(id + "/messages", {
     messaging_product:"whatsapp", to:phone.slice(1), type:"template",
     template:{name:template.name, language:{code:template.language},

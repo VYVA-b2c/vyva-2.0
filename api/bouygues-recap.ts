@@ -17,9 +17,29 @@ async function allowed(code:string,phone:string){
  if(!Number.isFinite(at)||at>Date.now()+60000||await healthContactOptedOut(phone))return 0
  return at+900000
 }
-async function reserve(code:string,phone:string){
+async function reserve(code:string,phone:string,claim:string|null=null){
  return db.transaction(async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${code}))`)
+  if(claim){
+   // Serialize all claims for a proof. Refuse duplicates, expired proofs and opt-outs.
+   const rows=await tx.execute(sql`select id,metadata->'bouyguesRecapClaims' as claims
+    from marketing_content_assets where ${match(code,phone)}
+    and (metadata->>'receivedAt')::timestamptz between now()-interval '15 minutes' and now()+interval '1 minute'
+    and not exists(select 1 from marketing_content_assets where metadata->>'senderPhoneNumberId'='1415540394986232'
+      and metadata->>'recipientPhone'=${phone} and metadata->>'optOut'='true')
+    order by metadata->>'receivedAt' desc for update`)
+   if(!rows.rows.length)return false
+   const used=new Set<string>()
+   for(const row of rows.rows){
+    if(row.claims!=null&&!Array.isArray(row.claims))return false
+    for(const key of (row.claims??[]) as string[])used.add(key)
+   }
+   if(used.size>=3||used.has(claim))return false
+   const saved=await tx.execute(sql`update marketing_content_assets
+    set metadata=metadata || jsonb_build_object('bouyguesRecapClaims',${JSON.stringify([...used,claim])}::jsonb)
+    where id=${rows.rows[0].id} and ${match(code,phone)} returning id`)
+   return saved.rows.length===1
+  }
   const result=await tx.execute(sql`update marketing_content_assets
    set metadata=metadata || jsonb_build_object('bouyguesRecapClaimedAt',now())
    where ${match(code,phone)}
