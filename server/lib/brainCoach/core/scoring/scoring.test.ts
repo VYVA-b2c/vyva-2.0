@@ -368,7 +368,17 @@ describe("server-owned memory games", () => {
       accuracy_pct: 100,
     });
     expect(result.accuracyPct).toBe(75);
-    expect(result.score).toBe(75);
+    expect(result.score).toBe(90);
+  });
+
+  it("rewards completion while keeping memory efficiency independent of elapsed time", () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const payload: JsonObject = { pair_items: ids.map(id => ({ id })) };
+    const reveals = [...Array.from({ length: 14 }, () => ["a", "b"]).flat(), ...ids.flatMap(id => [id, id])];
+    expect(score("memory_match", payload, { reveals, elapsed_ms: 1000 })).toMatchObject({ accuracyPct: 30, score: 72 });
+    expect(score("memory_match", payload, { reveals, elapsed_ms: 120000 })).toMatchObject({ accuracyPct: 30, score: 72 });
+    expect(score("memory_match", payload, { reveals: ["a", "a"] })).toMatchObject({ accuracyPct: 16.67, score: 16.67 });
+    expect(score("memory_match", payload, { reveals: [] })).toMatchObject({ accuracyPct: 0, score: 0 });
   });
 
   it("does not credit the same Memory Match pair twice", () => {

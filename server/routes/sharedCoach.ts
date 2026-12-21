@@ -168,7 +168,10 @@ export async function sharedCoach(req: Request, res: Response) {
         // Remember Later's accuracy covers intentions alone. Its server score
         // also credits the concurrent target taps, net of false alarms.
         const points = ["remember_later","listen_closely"].includes(activity) ? result.score ?? result.accuracyPct : result.accuracyPct;
-        output.push({...entry,id,version,correct:points ?? 0,possible:points===null ? 0 : 100});
+        // Preserve the legacy efficiency points for older clients. Updated clients
+        // store the composite separately from the efficiency used for leveling.
+        output.push({...entry,id,version,correct:points ?? 0,possible:points===null ? 0 : 100,
+          ...(activity === "memory_match" && result.score !== null ? { compositeScore: result.score } : {})});
       }
     }
     return res.json({slots:output});

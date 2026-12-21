@@ -16,7 +16,7 @@ vi.mock("../db.js",()=>({pool:{
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
-  listContentItems:async(activity:string)=>activity==="listen_closely"?[{id:"lc",language:"en",contentVersion:"1",payload:{mode:"single",target_event_times:[2000,5000],target_sound_character:"bell"}}]:activity==="remember_later" ? [{id:"rl",language:"en",contentVersion:"1",payload:{
+  listContentItems:async(activity:string)=>activity==="memory_match"?[{id:"mm",language:"en",contentVersion:"1",payload:{pair_items:[{id:"a"},{id:"b"},{id:"c"}]}}]:activity==="listen_closely"?[{id:"lc",language:"en",contentVersion:"1",payload:{mode:"single",target_event_times:[2000,5000],target_sound_character:"bell"}}]:activity==="remember_later" ? [{id:"rl",language:"en",contentVersion:"1",payload:{
     filler_stream:[{matches_rule:true},{matches_rule:true},{matches_rule:false}],
     intentions:[{type:"event",cue_position_index:1,response_window_items:1}]
   }}] : [{id:"t",language:"en",contentVersion:"1",payload:{words:["ant","boat"]}}],
@@ -26,7 +26,7 @@ const secret="synthetic-only-secret-for-local-test";
 async function request(body:object,valid=true){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
-  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles");
+  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles,memory_match");
   const stamp=String(Date.now());
   const signature=createHmac("sha256",secret).update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(body)).digest("hex");
   let status=200;
@@ -140,4 +140,9 @@ it("credits hits and deducts false alarms for listening tasks",async()=>{
   const response=await request({action:"score",mode:"touch",language:"en",slots:[{...slot,raw:{taps_ms}}]});
   expect(response.slots[0]).toMatchObject({correct,possible:100});
  }
+});
+
+it("returns Memory Match composite separately from legacy efficiency points",async()=>{
+  const body={action:"score",mode:"touch",language:"en",slots:[{activity:"memory_match",level:1,id:"mm",version:"1",raw:{reveals:["a","b","a","a","b","b","c","c"]}}]};
+  expect((await request(body)).slots[0]).toMatchObject({correct:75,possible:100,compositeScore:90});
 });

@@ -148,8 +148,8 @@ export const trace = {
   },
 
   /** Every card reveal, in order. Pair identity and efficiency are derived server-side. */
-  memoryMatch(reveals: string[]) {
-    return { reveals: [...reveals] };
+  memoryMatch(reveals: string[], elapsedMs?: number) {
+    return { reveals: [...reveals], ...(elapsedMs === undefined ? {} : { elapsed_ms: elapsedMs }) };
   },
 
   /** The choices the member made, in selection order. */
