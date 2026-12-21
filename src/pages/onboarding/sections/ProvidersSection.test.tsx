@@ -88,6 +88,7 @@ describe("ProvidersSection trusted provider setup", () => {
     renderProvidersSection({ setupFocus: "transport" });
 
     fireEvent.click(screen.getByTestId("button-add-manually"));
+    expect(screen.queryByTestId("button-providers-save")).not.toBeInTheDocument();
     fireEvent.change(await screen.findByTestId("input-manual-name"), {
       target: { value: "Trusted Taxi" },
     });
@@ -163,9 +164,11 @@ describe("ProvidersSection trusted provider setup", () => {
     ]);
 
     const summary = await screen.findByTestId("provider-concierge-default-summary");
-    await waitFor(() => expect(summary).toHaveTextContent("Concierge will use Trusted Taxi"));
-    expect(summary).toHaveTextContent("Phone");
-    expect(summary).toHaveTextContent("VYVA still asks before calling, sending, or booking.");
+    const row = await screen.findByTestId("item-provider-provider-1");
+    expect(row).toHaveTextContent("Trusted Taxi");
+    expect(row).toHaveTextContent("Default");
+    expect(row).toHaveTextContent("+34 600 111 111");
+    expect(summary).toHaveTextContent("VYVA asks before contacting a provider.");
   });
 
   it("keeps the default summary actionable when a saved provider needs contact details", async () => {
@@ -173,18 +176,20 @@ describe("ProvidersSection trusted provider setup", () => {
       { name: "Trusted Clinic", role: "doctor_clinic", is_trusted: true, is_default: true },
     ]);
 
-    const summary = await screen.findByTestId("provider-concierge-default-summary");
-    await waitFor(() => expect(summary).toHaveTextContent("Add a phone, email, WhatsApp, website, or booking link"));
-    expect(summary).toHaveTextContent("Contact details needed");
-    expect(summary).not.toHaveTextContent("No default doctor / clinic selected");
+    const row = await screen.findByTestId("item-provider-provider-1");
+    expect(row).toHaveTextContent("Default");
+    expect(row).toHaveTextContent("Add contact");
+    fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    expect(await screen.findByTestId("input-merchant-phone")).toBeVisible();
+    expect(await screen.findByTestId("sheet-merchant-detail")).toBeInTheDocument();
   });
 
   it("explains the missing-provider setup path before any provider is saved", async () => {
     renderProvidersSection({ setupFocus: "home_service" });
 
     const summary = await screen.findByTestId("provider-concierge-default-summary");
-    expect(summary).toHaveTextContent("No default home service selected");
-    expect(summary).toHaveTextContent("Choose a saved home service as default, or add one below.");
+    expect(summary).toHaveTextContent("None saved yet.");
+    expect(summary).toHaveTextContent("Search or add one manually.");
   });
 
   it("lets Concierge continue with an existing trusted provider", async () => {

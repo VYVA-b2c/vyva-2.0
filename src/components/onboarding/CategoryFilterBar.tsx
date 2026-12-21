@@ -20,6 +20,7 @@ export function CategoryFilterBar({
         <button
           key={cat.id}
           data-testid={`filter-${cat.id}`}
+          aria-pressed={active === cat.id}
           onClick={() => onChange(cat.id)}
           className={`min-h-11 flex-shrink-0 rounded-full border px-5 py-2 font-body text-[15px] font-black transition-colors ${
             active === cat.id

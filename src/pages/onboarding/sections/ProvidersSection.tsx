@@ -3,23 +3,19 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import {
-  ChevronLeft,
+  ChevronDown,
   Building2,
   Trash2,
   Loader2,
   Plus,
   PenLine,
-  MapPin,
-  Phone,
   Pencil,
-  Mail,
-  MessageCircle,
-  Link2,
   ShieldCheck,
   Mic,
 } from "lucide-react";
-import { ProfileSectionHero, seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
-import { ProfileCompletionBar, ProfileVoiceAction } from "@/components/onboarding/ProfileSectionControls";
+import "./doctorsProviders.css";
+import { seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
+import { ProfileStandaloneHeader, ProfileVoiceAction } from "@/components/onboarding/ProfileSectionControls";
 import { ProfileVoiceDraftReview } from "@/components/onboarding/ProfileVoiceDraftReview";
 import { OnboardingCompanionTarget } from "@/components/onboarding/OnboardingCompanionTarget";
 import { OnboardingCompanionModeChip } from "@/components/onboarding/OnboardingCompanionModeChip";
@@ -204,7 +200,7 @@ function getPrimaryGoogleTypeLabel(types: string[]): string | null {
 const PROVIDER_CATEGORIES: ProviderCategory[] = CONCIERGE_PROVIDER_CATEGORIES.map((category) => ({
   id: category.id,
   label: category.label,
-  placesType: category.placesType as PlaceCategory | undefined,
+  placesType: "placesType" in category ? category.placesType as PlaceCategory : undefined,
 }));
 
 function normalizeProviderCategory(value: string | null | undefined): ConciergeProviderCategoryId {
@@ -347,11 +343,6 @@ interface SavedProvider {
   role?: string;
   category?: string;
   phone?: string;
-  email?: string;
-  whatsapp?: string;
-  booking_url?: string;
-  preferred_channel?: ProviderContactChannel;
-  can_contact_after_confirmation?: boolean;
   google_maps_url?: string;
   google_place_id?: string;
   address?: string;
@@ -440,6 +431,8 @@ const ProvidersSection = () => {
   const setupReturnState = returnStateFromState(location.state);
   const initialCategory = providerPrefill?.category ?? setupFocusFromState(location.state) ?? PROVIDER_CATEGORIES[0].id;
   const [activeCategory, setActiveCategory] = useState<string>(initialCategory);
+  const categoryPicker = useRef<HTMLDetailsElement>(null);
+  const [listUpdate, setListUpdate] = useState("");
   const [providers, setProviders] = useState<ProviderEntry[]>([]);
 
   const [pending, setPending] = useState<PendingProvider | null>(null);
@@ -460,6 +453,7 @@ const ProvidersSection = () => {
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [editorTab, setEditorTab] = useState<"place" | "contact">("place");
   const [editingProvider, setEditingProvider] = useState<ProviderEntry | null>(null);
   const [speakItOpen, setSpeakItOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<ProfileVoiceDraft | null>(null);
@@ -720,7 +714,7 @@ const ProvidersSection = () => {
     const updated = normalizeSavedProviderDefaults([...providers, entry]);
     setProviders(updated);
     setPending(null);
-    toast({ title: "Provider added locally", description: "Review the list, then save this section." });
+    setListUpdate("Provider added");
   };
 
   const addFromManual = async () => {
@@ -760,18 +754,18 @@ const ProvidersSection = () => {
     setManualPreferredChannel("phone");
     setManualCanContactAfterConfirmation(true);
     setShowManualForm(false);
-    toast({ title: "Provider added locally", description: "Review the list, then save this section." });
+    setListUpdate("Provider added");
   };
 
   const removeProvider = async (id: string) => {
     if (removingId || saving) return;
     const updated = normalizeSavedProviderDefaults(providers.filter((p) => p.id !== id));
     setProviders(updated);
-    toast({ title: "Provider removed locally", description: "Save this section to keep the change." });
+    setListUpdate("Provider removed");
   };
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving || isLoading) return;
     setSaving(true);
     let res: Response | undefined;
     try {
@@ -780,7 +774,7 @@ const ProvidersSection = () => {
       await queryClient.invalidateQueries({ queryKey: ["/api/onboarding/state"] });
       setVoiceGuidance({ voiceStatus: "idle", draftStatus: "saved" });
       if (setupReturnTo) {
-        const defaultReady = providers.find((provider) => provider.is_default && provider.is_trusted !== false);
+        const defaultReady = providers.find((provider) => provider.category === activeCategory && provider.is_default && savedProviderContactReadiness(provider).conciergeUsable);
         if (defaultReady) {
           await finishFocusedSetup(defaultReady);
           return;
@@ -837,10 +831,8 @@ const ProvidersSection = () => {
       : replaced;
     const updatedList = normalizeSavedProviderDefaults(demoted);
     setProviders(updatedList);
-    toast({
-      title: t("onboarding.toast.providerUpdated.title", "Provider updated"),
-      description: "Review the details, then save this section.",
-    });
+    setActiveCategory(entry.category);
+    setListUpdate("Provider updated");
   };
 
   const setDefaultProvider = async (providerId: string) => {
@@ -852,14 +844,14 @@ const ProvidersSection = () => {
       is_default: provider.category === target.category ? provider.id === providerId : provider.is_default,
     })));
     setProviders(updated);
-    toast({ title: "Default provider updated locally", description: "Save this section to keep the change." });
+    setListUpdate("Default changed");
   };
 
   const chooseProviderForConcierge = async (providerId: string) => {
     if (!setupReturnTo || saving || adding || removingId) return;
     const target = providers.find((provider) => provider.id === providerId);
     if (!target || target.is_trusted === false) return;
-    if (target.is_default) {
+    if (target.is_default && !listUpdate) {
       await finishFocusedSetup(target);
       return;
     }
@@ -869,60 +861,34 @@ const ProvidersSection = () => {
       is_default: provider.category === target.category ? provider.id === providerId : provider.is_default,
     })));
     setProviders(updated);
-    toast({ title: "Provider selected locally", description: "Save and continue to use this provider." });
+    setListUpdate("Provider selected");
   };
 
   const categoryLabel = activeCategoryDef?.label ?? "provider";
   const visibleProviders = providers.filter((provider) => provider.category === activeCategory);
   const defaultProvider = visibleProviders.find((provider) => provider.is_default) ?? null;
-  const defaultProviderReadiness = defaultProvider ? savedProviderContactReadiness(defaultProvider) : null;
+  const addingProvider = showManualForm || !!pending;
 
   return (
     <div
       data-home-master-profile-page={isHomeMasterProfilePreview ? "true" : undefined}
       data-home-master-theme={isDark ? "dark" : "light"}
-      className="home-master-profile-frame min-h-screen flex flex-col"
+      className="home-master-profile-frame dp-screen min-h-screen flex flex-col"
     >
-      <div className="mx-auto w-full max-w-[760px] flex items-center gap-3 px-4 pt-4 pb-4">
-        <button
-          aria-label={t("common.back", "Back")}
-          data-testid="button-providers-back"
-          onClick={() => navigate(isHomeMasterProfilePreview ? "/dev/home-master/profile" : isProfileOverviewPreview ? "/dev/profile-overview/group/providers" : "/onboarding/profile/group/providers")}
-          className="home-master-profile-control w-11 h-11 rounded-full border flex items-center justify-center"
-        >
-          <ChevronLeft size={20} />
-        </button>
-        {!isHomeMasterProfilePreview ? (
-          <div className="flex items-center gap-2">
-            <div
-              className="w-9 h-9 rounded-[11px] flex items-center justify-center flex-shrink-0"
-              style={{ background: "#F5F3FF" }}
-            >
-              <Building2 size={18} style={{ color: "#6B21A8" }} />
-            </div>
-            <h1 className="font-display text-[20px] font-semibold text-vyva-text-1">
-              {t("onboarding.providers.title", "Trusted providers")}
-            </h1>
-          </div>
-        ) : null}
-        {isHomeMasterProfilePreview ? (
-          <a
-            href="/dev/home-master"
-            aria-label="Return to VYVA voice mode"
-            className="home-master-profile-voice-trigger vyva-tap ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/70 bg-vyva-purple text-white shadow-[0_14px_30px_rgba(124,58,237,0.22)]"
-          >
-            <Mic size={17} strokeWidth={2.35} aria-hidden="true" />
-          </a>
-        ) : null}
-      </div>
+      <ProfileStandaloneHeader
+        title={t("onboarding.providers.title", "Trusted providers")}
+        backTestId="button-providers-back"
+        onBack={() => navigate(isHomeMasterProfilePreview ? "/dev/home-master/profile" : isProfileOverviewPreview ? "/dev/profile-overview/group/providers" : "/onboarding/profile/group/providers")}
+      />
 
       <div className="mx-auto w-full max-w-[760px] flex-1 px-4 space-y-4 pb-4">
         {!isHomeMasterProfilePreview ? (
           <OnboardingCompanionModeChip
+            compact
             compactLabel="VYVA mode"
             voiceLabel="Voice"
             voiceDescription="VYVA can talk you through this page."
-            tactileLabel="Tactile"
+            tactileLabel="Touch"
             tactileDescription="Use touch or keyboard controls quietly."
             accessibleLabel="Choose voice or tactile help for profile setup"
             statusLabels={{
@@ -934,22 +900,6 @@ const ProvidersSection = () => {
             }}
           />
         ) : null}
-        <ProfileSectionHero
-          hideTitle
-          icon={Building2}
-          title={t("onboarding.providers.title", "Trusted providers")}
-          description={t(
-            "onboarding.providers.description",
-            "VYVA asks before contacting a provider.",
-          )}
-          compact
-          badges={[
-            { label: "No booking without your say", color: "blue" },
-            { label: "Calls and links ready", color: "amber" },
-            { label: "Trusted list", color: "purple" },
-          ]}
-        />
-
         {companionMode !== "voice" ? (
           <OnboardingCompanionTarget targetId="providers-add-by-voice">
             <ProfileVoiceAction
@@ -984,50 +934,28 @@ const ProvidersSection = () => {
           </OnboardingCompanionTarget>
         ) : null}
 
-        <CategoryFilterBar
-          className="flex-wrap !gap-2 !px-0 [&>button]:px-3 [&>button]:font-bold"
-          categories={PROVIDER_CATEGORIES}
-          active={activeCategory}
-          onChange={(id) => {
-            setActiveCategory(id);
-            setPending(null);
-            setShowManualForm(false);
-            setSearchKey((k) => k + 1);
-          }}
-        />
-
-        <section
-          className="rounded-[18px] border border-vyva-border bg-white px-4 py-4 shadow-sm"
-          data-testid="provider-concierge-default-summary"
-        >
-          <div className="flex items-start gap-3">
-            <div className={`mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[12px] ${
-              defaultProviderReadiness?.conciergeUsable
-                ? "bg-[#ECFDF5]"
-                : "bg-[#FFF7ED]"
-            }`}>
-              <ShieldCheck
-                size={18}
-                className={defaultProviderReadiness?.conciergeUsable ? "text-[#047857]" : "text-[#9A3412]"}
-                aria-hidden="true"
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="font-body text-[16px] font-bold text-vyva-text-1">
-                {defaultProviderReadiness?.conciergeUsable && defaultProvider
-                  ? `Concierge will use ${defaultProvider.name}`
-                  : defaultProvider ? "Contact details needed" : `No default ${categoryLabel.toLowerCase()} selected`}
-              </p>
-              <p className="mt-1 font-body text-[14px] font-semibold leading-snug text-vyva-text-2">
-                {defaultProviderReadiness?.conciergeUsable
-                  ? `${defaultProviderReadiness.label}. VYVA still asks before calling, sending, or booking.`
-                  : defaultProvider
-                    ? "Add a phone, email, WhatsApp, website, or booking link so Concierge can use this provider after your OK."
-                    : `Choose a saved ${categoryLabel.toLowerCase()} as default, or add one below.`}
-              </p>
-            </div>
-          </div>
-        </section>
+        <details ref={categoryPicker} className="dp-card dp-picker">
+          <summary data-testid="choose-provider-category">
+            <span className="dp-icon"><Building2 size={21} /></span>
+            <span className="flex-1 text-[17px] font-extrabold">{categoryLabel}</span>
+            <span className="dp-action">Change <ChevronDown size={18} /></span>
+          </summary>
+          <CategoryFilterBar
+            className="flex-wrap !gap-2 !p-3 [&>button]:px-3 [&>button]:font-bold"
+            categories={PROVIDER_CATEGORIES}
+            active={activeCategory}
+            onChange={(id) => {
+              if (categoryPicker.current) {
+                categoryPicker.current.open = false;
+                categoryPicker.current.querySelector("summary")?.focus();
+              }
+              if (activeCategory === id) return;
+              setActiveCategory(id);
+              setPending(null);
+              setSearchKey((k) => k + 1);
+            }}
+          />
+        </details>
 
         {setupNotice ? (
           <div
@@ -1038,20 +966,6 @@ const ProvidersSection = () => {
           </div>
         ) : null}
 
-        <div data-testid="search-providers-places">
-          <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-            Find a provider
-          </label>
-          <PlacesSearch
-            key={searchKey}
-            category={activeCategoryDef?.placesType}
-            onSelect={handleSearchSelect}
-            onSdkError={() => setShowManualForm(true)}
-            placeholder={`Search ${categoryLabel}...`}
-            showSelected={false}
-          />
-        </div>
-
         {pending && (
           <div
             className="bg-white rounded-[18px] border border-vyva-purple/30 p-4 space-y-3"
@@ -1059,8 +973,8 @@ const ProvidersSection = () => {
             data-testid="card-provider-confirm"
           >
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-body text-[13px] font-semibold text-vyva-purple">
-                Confirm this {categoryLabel}
+              <p className="text-lg font-extrabold text-vyva-text-1">
+                Check the details
               </p>
               {pending.types && pending.types.length > 0 &&
                 activeCategoryDef.placesType &&
@@ -1084,21 +998,18 @@ const ProvidersSection = () => {
 
             <div className="space-y-2">
               <div>
-                <label className="font-body text-[12px] text-vyva-text-3 mb-0.5 block">Name</label>
+                <label className="dp-label" htmlFor="pending-name">Name</label>
                 <Input
-                  data-testid="input-pending-name"
+                  id="pending-name" data-testid="input-pending-name"
                   value={pending.name}
                   onChange={(e) => setPending({ ...pending, name: e.target.value })}
                   className={seniorInputClassName}
                 />
               </div>
               <div>
-                <label className="font-body text-[12px] text-vyva-text-3 mb-0.5 flex items-center gap-1">
-                  <MapPin size={11} className="text-vyva-text-3" />
-                  Address <span className="font-normal">(optional)</span>
-                </label>
+                <label className="dp-label" htmlFor="pending-address">Address</label>
                 <Input
-                  data-testid="input-pending-address"
+                  id="pending-address" data-testid="input-pending-address"
                   value={pending.address}
                   onChange={(e) => setPending({ ...pending, address: e.target.value })}
                   placeholder="Full address"
@@ -1106,12 +1017,9 @@ const ProvidersSection = () => {
                 />
               </div>
               <div>
-                <label className="font-body text-[12px] text-vyva-text-3 mb-0.5 flex items-center gap-1">
-                  <Phone size={11} className="text-vyva-text-3" />
-                  Phone <span className="font-normal">(optional)</span>
-                </label>
+                <label className="dp-label" htmlFor="pending-phone">Phone</label>
                 <Input
-                  data-testid="input-pending-phone"
+                  id="pending-phone" data-testid="input-pending-phone"
                   type="tel"
                   value={pending.phone}
                   onChange={(e) => setPending({ ...pending, phone: e.target.value })}
@@ -1121,7 +1029,8 @@ const ProvidersSection = () => {
               </div>
             </div>
 
-            <div className="flex gap-2 pt-1">
+            <p className="dp-line dp-note"><ShieldCheck /> VYVA asks before contacting this provider.</p>
+            <div className="flex gap-2 pt-1 min-h-12">
               <button
                 data-testid="button-pending-add"
                 onClick={addFromPending}
@@ -1130,7 +1039,7 @@ const ProvidersSection = () => {
                 style={{ background: "#6B21A8" }}
               >
                 {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                {adding ? "Adding..." : "Add provider"}
+                {adding ? "Adding..." : "Add to list"}
               </button>
               <button
                 data-testid="button-pending-cancel"
@@ -1143,163 +1052,68 @@ const ProvidersSection = () => {
           </div>
         )}
 
-        {!pending && (
-          <button
-            data-testid="button-add-manually"
-            onClick={() => { setShowManualForm((v) => !v); }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E7DCF8] bg-white px-4 font-body text-[15px] font-black text-vyva-purple shadow-sm"
-          >
-            <PenLine size={14} />
-            {showManualForm ? "Hide manual entry" : "Add manually"}
-          </button>
-        )}
-
         {showManualForm && !pending && (
-          <div
-            className="bg-white rounded-[18px] border border-vyva-border p-4 space-y-3"
-            style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
-            data-testid="form-provider-manual"
-          >
-            <p className="font-body text-[13px] font-semibold text-vyva-text-1">
-              Add {categoryLabel} manually
-            </p>
-            <div>
-              <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 block">
-                Name <span className="text-vyva-red">*</span>
+          <div className="dp-card p-4 space-y-3" data-testid="form-provider-manual">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold">Add a provider</h2>
+              <button className="dp-action" data-testid="button-add-manually" onClick={() => setShowManualForm(false)}>
+                Back to list
+              </button>
+            </div>
+            <label className="dp-label">
+              Name (required)
+              <Input data-testid="input-manual-name" value={manualName} required
+                onChange={(e) => setManualName(e.target.value)} />
+            </label>
+            <label className="dp-label">
+              Phone
+              <Input data-testid="input-manual-phone" type="tel" value={manualPhone}
+                onChange={(e) => setManualPhone(e.target.value)} />
+            </label>
+            <label className="dp-label">
+              Email
+              <Input data-testid="input-manual-email" type="email" value={manualEmail}
+                onChange={(e) => setManualEmail(e.target.value)} />
+            </label>
+            <label className="dp-label">
+              Address
+              <Input data-testid="input-manual-address" value={manualAddress}
+                onChange={(e) => setManualAddress(e.target.value)} />
+            </label>
+            <details className="dp-more space-y-3" open={Boolean(providerPrefill || manualWhatsapp || manualWebsite || manualBookingUrl || manualNotes)}>
+              <summary>WhatsApp, links and notes</summary>
+              <label className="dp-label">
+                WhatsApp
+                <Input data-testid="input-manual-whatsapp" type="tel" value={manualWhatsapp}
+                  onChange={(e) => setManualWhatsapp(e.target.value)} />
               </label>
-              <Input
-                data-testid="input-manual-name"
-                value={manualName}
-                onChange={(e) => setManualName(e.target.value)}
-                placeholder={`e.g. My local ${categoryLabel}`}
-                className={seniorInputClassName}
-              />
-            </div>
-            <div>
-              <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 block">
-                Address <span className="text-vyva-text-3 font-normal">(optional)</span>
+              <label className="dp-label">
+                Website
+                <Input data-testid="input-manual-website" type="url" value={manualWebsite}
+                  onChange={(e) => setManualWebsite(e.target.value)} />
               </label>
-              <Input
-                data-testid="input-manual-address"
-                value={manualAddress}
-                onChange={(e) => setManualAddress(e.target.value)}
-                placeholder="Full address"
-                className={seniorInputClassName}
-              />
-            </div>
-            <div>
-              <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 block">
-                Phone <span className="text-vyva-text-3 font-normal">(optional)</span>
+              <label className="dp-label">
+                Booking link
+                <Input data-testid="input-manual-booking-url" type="url" value={manualBookingUrl}
+                  onChange={(e) => setManualBookingUrl(e.target.value)} />
               </label>
-              <Input
-                data-testid="input-manual-phone"
-                type="tel"
-                value={manualPhone}
-                onChange={(e) => setManualPhone(e.target.value)}
-                placeholder="+44 1234 567890"
-                className={seniorInputClassName}
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 flex items-center gap-1">
-                  <Mail size={12} className="text-vyva-text-3" />
-                  Email <span className="text-vyva-text-3 font-normal">(optional)</span>
-                </label>
-                <Input
-                  data-testid="input-manual-email"
-                  type="email"
-                  value={manualEmail}
-                  onChange={(e) => setManualEmail(e.target.value)}
-                  placeholder="hello@example.com"
-                  className={seniorInputClassName}
-                />
-              </div>
-              <div>
-                <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 flex items-center gap-1">
-                  <MessageCircle size={12} className="text-vyva-text-3" />
-                  WhatsApp <span className="text-vyva-text-3 font-normal">(optional)</span>
-                </label>
-                <Input
-                  data-testid="input-manual-whatsapp"
-                  type="tel"
-                  value={manualWhatsapp}
-                  onChange={(e) => setManualWhatsapp(e.target.value)}
-                  placeholder="+44 1234 567890"
-                  className={seniorInputClassName}
-                />
-              </div>
-            </div>
-            <div>
-              <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 flex items-center gap-1">
-                <Link2 size={12} className="text-vyva-text-3" />
-                Website <span className="text-vyva-text-3 font-normal">(optional)</span>
+              <label className="dp-label">
+                Notes
+                <textarea data-testid="input-manual-notes" value={manualNotes}
+                  onChange={(e) => setManualNotes(e.target.value)} className={seniorInputClassName} />
               </label>
-              <Input
-                data-testid="input-manual-website"
-                type="url"
-                value={manualWebsite}
-                onChange={(e) => setManualWebsite(e.target.value)}
-                placeholder="https://provider.example"
-                className={seniorInputClassName}
-              />
-            </div>
+            </details>
             <div>
-              <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 flex items-center gap-1">
-                <Link2 size={12} className="text-vyva-text-3" />
-                Booking link <span className="text-vyva-text-3 font-normal">(optional)</span>
-              </label>
-              <Input
-                data-testid="input-manual-booking-url"
-                type="url"
-                value={manualBookingUrl}
-                onChange={(e) => setManualBookingUrl(e.target.value)}
-                placeholder="https://booking.example.com"
-                className={seniorInputClassName}
-              />
-            </div>
-            <button
-              type="button"
-              data-testid="button-manual-trusted"
-              onClick={() => setManualIsTrusted((value) => !value)}
-              className={`flex w-full items-center gap-3 rounded-[16px] border px-3 py-3 text-left ${
-                manualIsTrusted
-                  ? "border-[#BBF7D0] bg-[#ECFDF5]"
-                  : "border-vyva-border bg-white"
-              }`}
-            >
-              <ShieldCheck size={18} className={manualIsTrusted ? "text-[#047857]" : "text-vyva-text-3"} />
-              <span>
-                <span className="block font-body text-[13px] font-black text-vyva-text-1">Trusted provider</span>
-                <span className="block font-body text-[11px] font-semibold text-vyva-text-3">
-                  Concierge may suggest this provider first.
-                </span>
-              </span>
-            </button>
-            <div>
-              <label className="font-body text-[12px] font-medium text-vyva-text-2 mb-1 block">
-                Notes <span className="text-vyva-text-3 font-normal">(optional)</span>
-              </label>
-              <textarea
-                data-testid="input-manual-notes"
-                value={manualNotes}
-                onChange={(e) => setManualNotes(e.target.value)}
-                placeholder="Anything VYVA should remember"
-                className={`${seniorInputClassName} min-h-[82px] resize-none py-3`}
-              />
-            </div>
-            <div>
-              <p className="mb-2 font-body text-[12px] font-medium text-vyva-text-2">
-                Best way to reach them
-              </p>
+              <p className="dp-label">Preferred contact method</p>
               <div className="flex flex-wrap gap-2">
                 {CONTACT_CHANNELS.map((channel) => (
                   <button
                     key={channel.value}
                     type="button"
                     data-testid={`button-manual-channel-${channel.value}`}
+                    aria-pressed={manualPreferredChannel === channel.value}
                     onClick={() => setManualPreferredChannel(channel.value)}
-                    className={`min-h-9 rounded-full border px-3 font-body text-[12px] font-black ${
+                    className={`min-h-11 rounded-full border px-3 text-sm font-bold ${
                       manualPreferredChannel === channel.value
                         ? "border-vyva-purple bg-vyva-purple text-white"
                         : "border-vyva-border bg-white text-vyva-text-2"
@@ -1310,185 +1124,166 @@ const ProvidersSection = () => {
                 ))}
               </div>
             </div>
-            <button
-              type="button"
-              data-testid="button-manual-contact-permission"
-              onClick={() => setManualCanContactAfterConfirmation((value) => !value)}
-              className={`flex w-full items-start gap-3 rounded-[16px] border px-3 py-3 text-left ${
-                manualCanContactAfterConfirmation
-                  ? "border-[#BBF7D0] bg-[#ECFDF5]"
-                  : "border-vyva-border bg-white"
-              }`}
-            >
-              <ShieldCheck
-                size={18}
-                className={manualCanContactAfterConfirmation ? "mt-0.5 text-[#047857]" : "mt-0.5 text-vyva-text-3"}
+            <label className="dp-check">
+              <input type="checkbox" data-testid="button-manual-trusted" checked={manualIsTrusted}
+                onChange={(e) => setManualIsTrusted(e.target.checked)} />
+              I trust this provider
+            </label>
+            <label className="dp-check">
+              <input type="checkbox" data-testid="button-manual-contact-permission" checked={manualCanContactAfterConfirmation}
+                onChange={(e) => setManualCanContactAfterConfirmation(e.target.checked)} />
+              VYVA may contact them after I confirm.
+            </label>
+            <button data-testid="button-manual-add" onClick={addFromManual}
+              disabled={!manualName.trim() || adding || saving} className="dp-primary">
+              <Plus size={19} /> {adding ? "Adding…" : "Add to list"}
+            </button>
+          </div>
+        )}
+
+        {!addingProvider && (
+          <>
+            <div className="dp-search" data-testid="search-providers-places">
+              <PlacesSearch
+                key={searchKey}
+                category={activeCategoryDef?.placesType}
+                onSelect={handleSearchSelect}
+                onSdkError={() => setShowManualForm(true)}
+                placeholder={`Search ${categoryLabel}...`}
+                showSelected={false}
               />
-              <span className="min-w-0">
-                <span className="block font-body text-[13px] font-black text-vyva-text-1">
-                  VYVA may contact them after I confirm.
-                </span>
-                <span className="mt-0.5 block font-body text-[11px] font-semibold text-vyva-text-3">
-                  Nothing is called, sent, or booked without your final say.
-                </span>
-              </span>
-            </button>
-            <button
-              data-testid="button-manual-add"
-              onClick={addFromManual}
-              disabled={!manualName.trim() || adding || saving}
-              className="flex items-center gap-2 rounded-full px-4 py-2 font-body text-[14px] font-medium text-vyva-purple border border-vyva-purple disabled:opacity-40"
-            >
-              <Plus size={16} />
-              {adding ? "Adding..." : "Add provider"}
-            </button>
-          </div>
-        )}
-
-        {isLoading ? (
-          <div
-            className="bg-white rounded-[18px] border border-vyva-border p-4 space-y-3"
-            style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
-            data-testid="skeleton-saved-providers"
-          >
-            {[0, 1].map((i) => (
-              <div key={i} className="flex items-center gap-3">
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-2/3 rounded" />
-                  <Skeleton className="h-3 w-1/3 rounded" />
-                </div>
-                <Skeleton className="h-7 w-7 rounded-full flex-shrink-0" />
-              </div>
-            ))}
-          </div>
-        ) : visibleProviders.length > 0 ? (
-          <div
-            className="bg-white rounded-[18px] border border-vyva-border overflow-hidden"
-            style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
-            data-testid="list-saved-providers"
-          >
-            {visibleProviders.map((p) => {
-              const catLabel = PROVIDER_CATEGORIES.find((c) => c.id === p.category)?.label ?? p.category;
-              const readiness = savedProviderContactReadiness(p);
-              return (
-                <div
-                  key={p.id}
-                  data-testid={`item-provider-${p.id}`}
-                  className="flex items-start gap-3 px-4 py-3 border-b border-vyva-border last:border-b-0"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-body text-[14px] font-medium text-vyva-text-1">{p.name}</p>
-                    <p className="font-body text-[11px] text-vyva-text-3">{catLabel}</p>
-                    {p.address && (
-                      <p className="font-body text-[12px] text-vyva-text-2 truncate">{p.address}</p>
-                    )}
-                    <div className="mt-1 flex flex-wrap gap-1.5">
-                      <span className={`rounded-full px-2 py-0.5 font-body text-[11px] font-black ${
-                        readiness.conciergeUsable
-                          ? "bg-[#ECFDF5] text-[#047857]"
-                          : "bg-[#FFF7ED] text-[#9A3412]"
-                      }`}>
-                        {readiness.label}
-                      </span>
-                      {p.is_trusted !== false ? (
-                        <span className="rounded-full bg-[#F5F3FF] px-2 py-0.5 font-body text-[11px] font-black text-vyva-purple">
-                          Trusted
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-vyva-cream px-2 py-0.5 font-body text-[11px] font-black text-vyva-text-3">
-                          Not trusted
-                        </span>
-                      )}
-                      {p.is_default && (
-                        <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 font-body text-[11px] font-black text-[#9A3412]">
-                          Default
-                        </span>
-                      )}
+              <button className="dp-action" data-testid="button-add-manually" onClick={() => setShowManualForm(true)}>
+                <PenLine size={17} /> Add manually
+              </button>
+            </div>
+            {isLoading ? (
+              <div
+                className="bg-white rounded-[18px] border border-vyva-border p-4 space-y-3"
+                style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
+                data-testid="skeleton-saved-providers"
+              >
+                {[0, 1].map((i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton className="h-4 w-2/3 rounded" />
+                      <Skeleton className="h-3 w-1/3 rounded" />
                     </div>
-                    {setupReturnTo && readiness.conciergeUsable ? (
-                      <button
-                        type="button"
-                        data-testid={`button-provider-use-${p.id}`}
-                        onClick={() => chooseProviderForConcierge(p.id)}
-                        disabled={saving || adding || !!removingId}
-                        className="mt-2 rounded-full border border-vyva-purple px-3 py-1.5 font-body text-[12px] font-black text-vyva-purple disabled:opacity-40"
-                      >
-                        Use this provider
-                      </button>
-                    ) : setupReturnTo && p.is_trusted !== false ? (
-                      <button
-                        type="button"
-                        data-testid={`button-provider-edit-contact-${p.id}`}
-                        onClick={() => setEditingProvider(p)}
-                        className="mt-2 rounded-full border border-[#FDBA74] px-3 py-1.5 font-body text-[12px] font-black text-[#9A3412]"
-                      >
-                        Add contact
-                      </button>
-                    ) : p.is_trusted !== false && !p.is_default ? (
-                      <button
-                        type="button"
-                        data-testid={`button-provider-default-${p.id}`}
-                        onClick={() => setDefaultProvider(p.id)}
-                        disabled={saving || adding || !!removingId}
-                        className="mt-2 font-body text-[12px] font-black text-vyva-purple disabled:opacity-40"
-                      >
-                        Make default
-                      </button>
-                    ) : null}
+                    <Skeleton className="h-7 w-7 rounded-full flex-shrink-0" />
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button
-                      data-testid={`button-providers-edit-${p.id}`}
-                      onClick={() => setEditingProvider(p)}
-                      disabled={!!removingId || saving}
-                      className="p-1.5 rounded-full text-vyva-text-3 hover:text-vyva-purple flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                      title="Edit details"
+                ))}
+              </div>
+            ) : visibleProviders.length > 0 ? (
+              <div className="dp-card" data-testid="list-saved-providers">
+                {visibleProviders.map((p) => {
+                  const readiness = savedProviderContactReadiness(p);
+                  return (
+                    <div
+                      key={p.id}
+                      data-testid={`item-provider-${p.id}`}
+                      className="flex items-start gap-1 pl-4 pr-2 py-3 border-b border-vyva-border last:border-b-0"
                     >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      data-testid={`button-providers-remove-${p.id}`}
-                      onClick={() => removeProvider(p.id)}
-                      disabled={!!removingId || saving}
-                      className="p-1.5 rounded-full text-vyva-text-3 hover:text-vyva-red flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {removingId === p.id ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={14} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div
-            data-testid="empty-provider-category"
-            className="rounded-[18px] border border-dashed border-vyva-border bg-white px-4 py-5 text-center"
-          >
-            <p className="font-body text-[14px] font-black text-vyva-text-1">No {categoryLabel.toLowerCase()} saved</p>
-          </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <strong className="text-[17px]">{p.name}</strong>
+                          {p.is_default && <span className="dp-badge">Default</span>}
+                        </div>
+                        {(p.phone || p.email || p.address || p.whatsapp) && (
+                          <p className="mt-1 text-[15px]">{p.phone || p.email || p.address || p.whatsapp}</p>
+                        )}
+                        {p.address && (p.phone || p.email) && <p className="text-sm opacity-80">{p.address}</p>}
+                        {!readiness.trusted && <p className="dp-warning">{readiness.label}</p>}
+                        {setupReturnTo && readiness.conciergeUsable ? (
+                          <button
+                            type="button"
+                            data-testid={`button-provider-use-${p.id}`}
+                            onClick={() => chooseProviderForConcierge(p.id)}
+                            disabled={saving || adding || !!removingId}
+                            className="dp-action"
+                          >
+                            Use this provider
+                          </button>
+                        ) : !readiness.conciergeUsable && readiness.trusted ? (
+                          <button
+                            type="button"
+                            data-testid={`button-provider-edit-contact-${p.id}`}
+                            onClick={() => { setEditorTab("contact"); setEditingProvider(p); }}
+                            className="dp-action"
+                          >
+                            {readiness.canContactAfterConfirmation ? "Add contact" : "Review permission"}
+                          </button>
+                        ) : null}
+                        {!setupReturnTo && p.is_trusted !== false && !p.is_default ? (
+                          <button
+                            type="button"
+                            data-testid={`button-provider-default-${p.id}`}
+                            onClick={() => setDefaultProvider(p.id)}
+                            disabled={saving || adding || !!removingId}
+                            className="dp-action dp-default"
+                          >
+                            Make default
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          data-testid={`button-providers-edit-${p.id}`}
+                          onClick={() => { setEditorTab("place"); setEditingProvider(p); }}
+                          disabled={!!removingId || saving}
+                          aria-label={`Edit ${p.name}`} className="dp-icon-button"
+                          title="Edit details"
+                        >
+                          <Pencil size={18} />
+                        </button>
+                        <button
+                          data-testid={`button-providers-remove-${p.id}`}
+                          onClick={() => removeProvider(p.id)}
+                          disabled={!!removingId || saving}
+                          aria-label={`Remove ${p.name}`} className="dp-icon-button dp-danger"
+                        >
+                          {removingId === p.id ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={18} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            {!isLoading && (
+              <div className="dp-line dp-note" data-testid="provider-concierge-default-summary">
+                <ShieldCheck />
+                <span>
+                  {!visibleProviders.length ? (
+                    <span data-testid="empty-provider-category">None saved yet. Search or add one manually. </span>
+                  ) : !defaultProvider ? (
+                    "Choose a default for this service. "
+                  ) : null}
+                  {t("onboarding.providers.description", "VYVA asks before contacting a provider.")}
+                </span>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      <div className="px-5 py-6">
-        <OnboardingCompanionTarget targetId="providers-review-save">
-        <ProfileCompletionBar
-          saving={saving}
-          onSave={handleSave}
-          disabled={adding || !!removingId}
-          saveLabel="Save changes"
-          savingLabel={t("onboarding.providers.saving", "Saving...")}
-          helper={t("onboarding.profileSetup.changeLater", "You can change this later.")}
-          testId="button-providers-save"
-        />
-        </OnboardingCompanionTarget>
-      </div>
+      {!addingProvider && (
+        <div className="mx-auto w-full max-w-[760px] px-4 pb-5">
+          <OnboardingCompanionTarget targetId="providers-review-save">
+            {listUpdate && <p role="status" className="mb-2 text-center font-semibold">{listUpdate}. Save to keep your changes.</p>}
+            <button type="button" className="dp-primary" data-testid="button-providers-save"
+              onClick={handleSave} disabled={isLoading || saving || adding || !!removingId}>
+              {saving ? t("onboarding.providers.saving", "Saving...") : "Save changes"}
+            </button>
+          </OnboardingCompanionTarget>
+        </div>
+      )}
 
       {editingProvider && (
         <MerchantDetailSheet
+          initialTab={editorTab}
           provider={editingProvider}
           categoryLabel={PROVIDER_CATEGORIES.find((c) => c.id === editingProvider.category)?.label ?? editingProvider.category}
           open={!!editingProvider}

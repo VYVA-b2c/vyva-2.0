@@ -15,7 +15,7 @@ export default function ProfileGroupPage({ preview = false }: { preview?: boolea
   const resolvedIsDark = previewTheme === "dark" ? true : previewTheme === "light" ? false : isDark;
   const previewSearch = previewTheme === "dark" || previewTheme === "light" ? `?theme=${previewTheme}` : "";
   const group = getProfileGroup(groupId);
-  const { data } = useQuery<{ profile: Record<string, unknown> | null; onboardingState: Record<string, unknown> | null }>({
+  const { data } = useQuery<{ profile: (Record<string, unknown> & { data_sharing_consent?: { providers?: { providers?: unknown[] } } }) | null; onboardingState: Record<string, unknown> | null }>({
     queryKey: preview ? ["profile-group-preview", groupId] : ["/api/onboarding/state"],
     enabled: !preview,
     initialData: preview ? { profile: {}, onboardingState: {} } : undefined,
@@ -23,6 +23,12 @@ export default function ProfileGroupPage({ preview = false }: { preview?: boolea
 
   if (!group) return <Navigate to={preview ? "/dev/profile-overview" : "/onboarding/profile"} replace />;
 
+  const practice = data?.profile?.gp_name;
+  const count = data?.profile?.data_sharing_consent?.providers?.providers?.length;
+  const providerHints: Record<string, string> | undefined = group.id === "providers" ? {
+    gp: typeof practice === "string" && practice.trim() ? practice : "Add your doctor or practice",
+    providers: count ? `${count} saved provider${count === 1 ? "" : "s"}` : "Add a clinic, pharmacy or service",
+  } : undefined;
   const completed = deriveCompletedSections(data?.profile ?? null, data?.onboardingState ?? null);
 
   return (
@@ -41,7 +47,8 @@ export default function ProfileGroupPage({ preview = false }: { preview?: boolea
                 key={section.id}
                 item={section}
                 testId={`button-profile-subsection-${section.id}`}
-                status={!data ? undefined : completed.has(section.id) ? "complete" : section.required ? "needs-information" : "optional"}
+                subtitle={providerHints?.[section.id]}
+                status={providerHints || !data ? undefined : completed.has(section.id) ? "complete" : section.required ? "needs-information" : "optional"}
                 onClick={() => navigate(preview
                     ? section.id === "accessibility"
                       ? `/dev/home-master/profile/preferences${previewSearch}`

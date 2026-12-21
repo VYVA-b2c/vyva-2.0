@@ -15,11 +15,12 @@ type ProfileRowProps = {
   item: { id: string; title: string; icon: LucideIcon; description?: string };
   testId: string;
   status?: ProfileGroupStatus;
+  subtitle?: string;
   compact?: boolean;
   onClick: () => void;
 };
 
-export function ProfileRow({ item, testId, status, compact, onClick }: ProfileRowProps) {
+export function ProfileRow({ item, testId, status, subtitle, compact, onClick }: ProfileRowProps) {
   const hint = status === "complete" ? "Complete" : status === "optional" ? "Optional" : "Add details";
   return (
     <button type="button" onClick={onClick} data-testid={testId}
@@ -29,7 +30,8 @@ export function ProfileRow({ item, testId, status, compact, onClick }: ProfileRo
       </span>
       <span className="min-w-0 flex-1">
         <strong className="block text-[17px] font-bold leading-tight">{item.title}</strong>
-        {item.description && <span className="sr-only"> {item.description}</span>}
+        {subtitle && <span className="mt-1 block text-[15px] leading-snug opacity-80 [overflow-wrap:anywhere]">{subtitle}</span>}
+        {!subtitle && item.description && <span className="sr-only"> {item.description}</span>}
         {status && <span className={compact ? "sr-only" : "mt-1 flex items-center gap-1.5 text-[14px] font-semibold leading-tight opacity-75"}>
           {status === "complete" && !compact && <CheckCircle2 size={16} aria-hidden="true" />}
           {hint}
