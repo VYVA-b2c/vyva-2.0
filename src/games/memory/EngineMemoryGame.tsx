@@ -105,6 +105,7 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
   const [open, setOpen] = useState<number[]>([]);
   const [matched, setMatched] = useState<string[]>([]);
   const reveals = useRef<string[]>([]);
+  const startedAt = useRef<number | null>(null);
   const [locked, setLocked] = useState(false);
 
   const reveal = (index: number) => {
@@ -113,6 +114,7 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
     setOpen(next);
     const id = deck[index]?.id;
     if (!id) return;
+    startedAt.current ??= performance.now();
     reveals.current.push(id);
     if (next.length < 2) return;
     const first = deck[next[0]]?.id;
@@ -122,7 +124,7 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
       if (first && first === second) {
         const nextMatched = [...matched, first];
         setMatched(nextMatched);
-        if (nextMatched.length === items.length) void onSubmit(trace.memoryMatch(reveals.current));
+        if (nextMatched.length === items.length) void onSubmit(trace.memoryMatch(reveals.current, Math.round(performance.now() - startedAt.current!)));
       }
       setOpen([]);
       setLocked(false);
