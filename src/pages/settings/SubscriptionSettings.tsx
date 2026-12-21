@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, CreditCard, Loader2, Sparkles } from "lucide-react";
+import "./settings.css";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
-import { ProfileSectionHero } from "@/components/onboarding/ProfileSectionHero";
 import { apiFetch } from "@/lib/queryClient";
 
 type PlanEntitlement = {
@@ -37,6 +37,7 @@ type BillingStatus = {
 
 function formatPrice(plan: SubscriptionPlan, currency: "eur" | "gbp") {
   const amount = currency === "gbp" ? plan.price_gbp : plan.price_eur;
+  if (!Number.isFinite(amount)) return null;
   return new Intl.NumberFormat(currency === "gbp" ? "en-GB" : "es-ES", {
     style: "currency",
     currency: currency.toUpperCase(),
@@ -111,22 +112,10 @@ const SubscriptionSettings = () => {
   }
 
   return (
-    <PhoneFrame showBack onBack={() => navigate("/settings")}>
-      <div className="space-y-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
-        <ProfileSectionHero
-          icon={CreditCard}
-          title="Your VYVA plan"
-          kicker="Plan & billing"
-          description="Choose the support level that fits your routine, family needs, and access to VYVA services."
-          badges={[
-            { label: "Voice support", color: "purple" },
-            { label: "Health services", color: "blue" },
-            { label: "Family reassurance", color: "green" },
-          ]}
-        />
-
+    <PhoneFrame layout="settings" className="settings-page" subtitle="Plan & billing" showBack onBack={() => navigate("/settings")}>
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-5">
         <div
-          className="flex items-start gap-4 rounded-[24px] border border-vyva-border bg-vyva-warm2/50 px-5 py-5 shadow-[0_12px_28px_rgba(53,28,87,0.06)]"
+          className="flex items-center gap-3 rounded-[22px] border border-vyva-border bg-[var(--hm-profile-surface-subtle)] px-4 py-4 shadow-[0_12px_28px_rgba(53,28,87,0.06)]"
           data-testid="banner-subscription-current-plan"
         >
           <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-white text-vyva-purple shadow-sm">
@@ -134,14 +123,15 @@ const SubscriptionSettings = () => {
           </div>
           <div>
             <p className="font-body text-[17px] font-black text-vyva-text-1" data-testid="text-subscription-current-plan">
-              Current plan: <span className="capitalize">{currentPlanName}</span>
+              <span className="block text-[14px] font-semibold text-vyva-text-2">Current plan</span>
+              <span className="font-display text-[22px] capitalize">{currentPlanName}</span>
             </p>
             {status?.minute_allowance && <p className="mt-2 text-sm">{status.minute_allowance.allowance_minutes} minutes included in this billing period, ending {new Date(status.minute_allowance.period_end).toLocaleDateString()}.</p>}
             <p className="mt-1 font-body text-[14px] leading-relaxed text-vyva-text-2">
               {status?.status === "trial" && status.trial_days_remaining > 0
                 ? `${status.trial_days_remaining} trial days remaining`
                 : status?.status === "active"
-                  ? "Your subscription is active"
+                  ? "Subscription active"
                   : "You can start with the free trial or choose a paid plan"}
             </p>
           </div>
@@ -152,8 +142,9 @@ const SubscriptionSettings = () => {
             <button
               key={value}
               type="button"
+              aria-pressed={currency === value}
               onClick={() => setCurrency(value)}
-              className={`min-h-12 flex-1 rounded-full px-4 py-2 font-body text-[16px] font-black ${currency === value ? "bg-vyva-purple text-white" : "text-vyva-text-2"}`}
+              className={`min-h-11 flex-1 rounded-full px-4 py-2 font-body text-[16px] font-black ${currency === value ? "bg-vyva-purple text-white" : "text-vyva-text-2"}`}
             >
               {value.toUpperCase()}
             </button>
@@ -190,7 +181,7 @@ const SubscriptionSettings = () => {
                 style={{ boxShadow: active ? "0 18px 42px rgba(107,33,168,0.14)" : "0 14px 34px rgba(53,28,87,0.07)" }}
                 data-testid={`card-plan-${plan.plan_id}`}
               >
-                <div className="px-6 pb-5 pt-6">
+                <div className="p-4">
                   {plan.plan_id === "unlimited" && (
                     <div className="mb-2 flex items-center gap-2">
                       <Sparkles size={16} className="text-vyva-gold" />
@@ -201,34 +192,31 @@ const SubscriptionSettings = () => {
                   )}
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h2 className="font-display text-[26px] font-semibold leading-tight text-vyva-text-1">{plan.name}</h2>
+                      <h2 className="font-display text-[21px] font-semibold leading-tight text-vyva-text-1">{plan.name}</h2>
                       {plan.description && <p className="mt-2 font-body text-[15px] leading-relaxed text-vyva-text-2">{plan.description}</p>}
                     </div>
-                    <div className="ml-auto text-right shrink-0">
-                      <span className="font-display text-[36px] font-semibold text-vyva-text-1">{price}</span>
-                      {!isFree && <span className="font-body text-[15px] font-semibold text-vyva-text-3"> / {plan.billing_interval ?? "month"}</span>}
+                    <div className="text-right">
+                      <span className="font-display text-[21px] font-semibold text-vyva-text-1">{price ?? "Price unavailable"}</span>
+                      {price && !isFree && <span className="font-body text-[15px] font-semibold text-vyva-text-3"> / {plan.billing_interval ?? "month"}</span>}
                     </div>
                   </div>
-                  {active && (
-                    <span className="mt-4 inline-block rounded-full bg-vyva-purple-light px-3 py-1 font-body text-[13px] font-black text-vyva-purple">
-                      Current plan
-                    </span>
-                  )}
+                  {active && <span className="mt-2 inline-flex items-center gap-1 text-[14px] font-bold text-vyva-purple"><Check size={16} /> Current plan</span>}
                 </div>
-                <div className="space-y-3 px-6 pb-6">
-                  {features.map((feature) => (
-                    <div key={feature} className="flex items-center gap-2">
-                      <Check size={18} className="flex-shrink-0 text-vyva-green" />
-                      <span className="font-body text-[15px] font-semibold leading-snug text-vyva-text-2">{feature}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="px-6 pb-6">
-                  {active ? (
-                    <div className="w-full rounded-full bg-vyva-purple-light py-4 text-center font-body text-[17px] font-black text-vyva-purple">
-                      Active plan
-                    </div>
-                  ) : (
+                {features.length > 0 && (
+                  <details className="border-t border-vyva-border px-4">
+                    <summary className="py-3 text-[16px] font-bold text-vyva-purple">What’s included</summary>
+                    <ul className="space-y-2 pb-4">
+                      {features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2">
+                          <Check size={18} className="mt-0.5 shrink-0 text-vyva-green" />
+                          <span className="text-[15px] leading-snug text-vyva-text-2">{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {!active && (
+                  <div className="px-4 pb-4">
                     <button
                       data-testid={`button-subscription-choose-${plan.plan_id}`}
                       className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full py-4 font-body text-[18px] font-black text-white shadow-[0_14px_28px_rgba(107,33,168,0.22)]"
@@ -239,15 +227,15 @@ const SubscriptionSettings = () => {
                       {loadingPlan === plan.plan_id && <Loader2 size={17} className="animate-spin" />}
                       {isFree ? "Use Free" : `Choose ${plan.name}`}
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </article>
             );
           })}
         </div>
 
         <p className="text-center font-body text-[13px] font-semibold leading-relaxed text-vyva-text-3">
-          Cancel anytime - Secure payment by Stripe - Trial available before paid support
+          Cancel anytime. Payments by Stripe. A trial is available before paid support.
         </p>
       </div>
     </PhoneFrame>

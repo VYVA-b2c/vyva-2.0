@@ -6,6 +6,7 @@ import {
   Brain,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   Clock,
   History,
   Pause,
@@ -13,8 +14,8 @@ import {
   Play,
   ShieldCheck,
 } from "lucide-react";
+import "./settings.css";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
-import { ProfileSectionHero } from "@/components/onboarding/ProfileSectionHero";
 import { apiFetch, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -94,7 +95,7 @@ const languageOptions = [
 ];
 
 const cardClassName =
-  "rounded-[28px] border border-[#EFE4D5] bg-white p-5 shadow-[0_14px_34px_rgba(53,28,87,0.06)]";
+  "rounded-[22px] border border-vyva-border bg-white p-4 shadow-sm";
 const detailPanelClassName = "mt-4 grid gap-3 rounded-[22px] bg-[#FFF9F1] p-4 text-[15px]";
 const inputClassName =
   "h-14 rounded-[18px] border border-[#DDC7FF] bg-white px-4 text-[17px] text-vyva-text-1 shadow-[0_8px_20px_rgba(53,28,87,0.05)] focus:border-vyva-purple focus:outline-none focus:ring-4 focus:ring-vyva-purple/15";
@@ -186,7 +187,7 @@ function StatusPill({ active }: { active: boolean }) {
 
 function EmptyState({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-[24px] bg-white p-5 text-center text-[15px] font-semibold text-vyva-text-2 shadow-[0_14px_34px_rgba(53,28,87,0.06)]">
+    <div className="rounded-[18px] bg-white p-4 text-left text-[15px] font-semibold text-vyva-text-2 shadow-[0_14px_34px_rgba(53,28,87,0.06)]">
       {children}
     </div>
   );
@@ -196,8 +197,8 @@ function SectionTitle({ title, subtitle, count, color = "purple" }: { title: str
   return (
     <div className="flex items-center justify-between gap-3 px-1">
       <div>
-        <h2 className="font-display text-[28px] leading-tight text-vyva-text-1">{title}</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">{subtitle}</p>
+        <h2 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{title}</h2>
+        <p className="sr-only">{subtitle}</p>
       </div>
       {typeof count === "number" ? (
         <span className={`rounded-full px-3 py-1 text-[12px] font-black ${color === "blue" ? "bg-[#EEF4FF] text-[#2563EB]" : "bg-[#F5F0FF] text-vyva-purple"}`}>
@@ -212,12 +213,12 @@ function ScheduledEventCard({ event }: { event: ScheduledEvent }) {
   return (
     <article className={cardClassName}>
       <div className="flex items-start gap-4">
-        <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EEF4FF] text-[#2563EB]">
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EEF4FF] text-[#2563EB]">
           <CalendarClock size={26} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-[26px] leading-tight text-vyva-text-1">{event.title}</h3>
+            <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{event.title}</h3>
             <span className="rounded-full bg-[#EEF4FF] px-3 py-1 text-[12px] font-black text-[#2563EB]">
               {event.status}
             </span>
@@ -278,11 +279,11 @@ function ScheduleCard({
     return (
       <article className="rounded-[28px] border-2 border-vyva-purple bg-white p-5 shadow-[0_18px_42px_rgba(107,33,168,0.14)]">
         <div className="flex items-start gap-4">
-          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
             <Icon size={26} />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-[26px] leading-tight text-vyva-text-1">{schedule.friendly_label || readableType(schedule.interaction_type)}</h3>
+            <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{schedule.friendly_label || readableType(schedule.interaction_type)}</h3>
             <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">{schedule.user_description}</p>
           </div>
         </div>
@@ -441,12 +442,12 @@ function ScheduleCard({
   return (
     <article className={cardClassName}>
       <div className="flex items-start gap-4">
-        <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
           <Icon size={26} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-[26px] leading-tight text-vyva-text-1">{schedule.friendly_label || readableType(schedule.interaction_type)}</h3>
+            <h3 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{schedule.friendly_label || readableType(schedule.interaction_type)}</h3>
             <StatusPill active={active} />
           </div>
           <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">{schedule.user_description}</p>
@@ -595,44 +596,33 @@ export default function ScheduledSupportSettings() {
   });
 
   return (
-    <PhoneFrame subtitle="Scheduled support" showBack onBack={() => navigate("/settings")}>
-      <div className="flex flex-col gap-6 px-1 pb-6 pt-5 sm:px-2 md:px-3">
-        <ProfileSectionHero
-          icon={CalendarClock}
-          title="Scheduled support"
-          kicker="Calls & reminders"
-          description="Choose when VYVA calls, reminds you, follows up, and asks for help if something needs attention."
-          badges={[
-            { label: "Check-ins", color: "purple" },
-            { label: "Medication", color: "green" },
-            { label: "Brain coach", color: "blue" },
-          ]}
-        />
-
+    <PhoneFrame layout="settings" className="settings-page" subtitle="Scheduled support" showBack onBack={() => navigate("/settings")}>
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-5">
         <section className={cardClassName}>
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EAFBF2] text-[#087443]">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[18px] bg-[#EAFBF2] text-[#087443]">
               <ShieldCheck size={26} />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[26px] leading-tight text-vyva-text-1">Caregiver help</h2>
+              <h2 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">Caregiver help</h2>
               <p className="mt-1 text-[15px] leading-relaxed text-vyva-text-2">
-                Changes made by a caregiver or by the VYVA team are recorded here, so you stay in control.
+                {schedules.length === 0 ? "Caregiver help is available once you have a schedule." : "You can review changes below."}
               </p>
             </div>
           </div>
           <button
             type="button"
+            aria-pressed={adminEditAllowed}
             disabled={consentMutation.isPending || schedules.length === 0}
-            className={`mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-[20px] px-4 text-left text-[16px] font-black transition ${adminEditAllowed ? "bg-[#EAFBF2] text-[#087443]" : "bg-[#F5F0FF] text-vyva-purple"} disabled:opacity-60`}
+            className={`mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-[16px] p-3 text-left text-[15px] font-bold transition ${adminEditAllowed ? "bg-[#EAFBF2] text-[#087443]" : "bg-[#F5F0FF] text-vyva-purple"} disabled:cursor-not-allowed`}
             onClick={() => consentMutation.mutate(!adminEditAllowed)}
           >
-            <span>Allow my caregiver to help manage my schedules</span>
-            <span className="rounded-full bg-white px-3 py-1 text-[12px]">{adminEditAllowed ? "Yes" : "No"}</span>
+            <span>Let my caregiver manage my schedules</span>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-3 py-1 text-[13px] text-vyva-purple">{adminEditAllowed ? "Yes" : "No"}</span>
           </button>
         </section>
 
-        <section className="grid gap-4">
+        <section className="grid gap-2">
           <SectionTitle
             title="Upcoming events"
             subtitle="Appointments, reminders, and one-off sessions scheduled by you or by VYVA."
@@ -647,13 +637,13 @@ export default function ScheduledSupportSettings() {
               <p className="mt-2">Refresh the page. If it keeps happening, contact the VYVA team.</p>
             </EmptyState>
           ) : scheduledEvents.length === 0 ? (
-            <EmptyState>No one-off events are scheduled.</EmptyState>
+            <EmptyState>No upcoming events.</EmptyState>
           ) : (
             scheduledEvents.map((event) => <ScheduledEventCard key={event.id} event={event} />)
           )}
         </section>
 
-        <section className="grid gap-4">
+        <section className="grid gap-2">
           <SectionTitle
             title="Recurring support"
             subtitle="Routines VYVA keeps active to support your day."
@@ -686,13 +676,14 @@ export default function ScheduledSupportSettings() {
           )}
         </section>
 
-        <section className={cardClassName}>
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#EEF4FF] text-[#2563EB]">
+        <details className={cardClassName + " group"}>
+          <summary className="flex cursor-pointer items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[18px] bg-[#EEF4FF] text-[#2563EB]">
               <History size={24} />
             </div>
-            <h2 className="font-display text-[26px] text-vyva-text-1">Activity history</h2>
-          </div>
+            <h2 className="font-display text-[20px] font-semibold text-vyva-text-1">Activity history</h2>
+            <ChevronDown className="ml-auto group-open:rotate-180" size={18} />
+          </summary>
           <div className="mt-4 grid gap-3">
             {logs.slice(0, 5).length === 0 ? (
               <p className="rounded-[20px] bg-[#FFF9F1] p-4 text-[15px] text-vyva-text-2">No completed calls or reminders yet.</p>
@@ -709,15 +700,16 @@ export default function ScheduledSupportSettings() {
               </div>
             ))}
           </div>
-        </section>
+        </details>
 
-        <section className={cardClassName}>
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
+        <details className={cardClassName + " group"}>
+          <summary className="flex cursor-pointer items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[18px] bg-[#F5F0FF] text-vyva-purple">
               <Clock size={24} />
             </div>
-            <h2 className="font-display text-[26px] text-vyva-text-1">Recent changes</h2>
-          </div>
+            <h2 className="font-display text-[20px] font-semibold text-vyva-text-1">Recent changes</h2>
+            <ChevronDown className="ml-auto group-open:rotate-180" size={18} />
+          </summary>
           <div className="mt-4 grid gap-3">
             {(auditQuery.data?.logs ?? []).slice(0, 4).length === 0 ? (
               <p className="rounded-[20px] bg-[#FFF9F1] p-4 text-[15px] text-vyva-text-2">No recent permission or schedule changes.</p>
@@ -728,7 +720,7 @@ export default function ScheduledSupportSettings() {
               </div>
             ))}
           </div>
-        </section>
+        </details>
       </div>
     </PhoneFrame>
   );

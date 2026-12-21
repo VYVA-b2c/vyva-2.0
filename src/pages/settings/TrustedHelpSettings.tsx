@@ -22,8 +22,8 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import "./settings.css";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
-import { ProfileSectionHero } from "@/components/onboarding/ProfileSectionHero";
 import { Input } from "@/components/ui/input";
 import {
   type ProviderCoverage,
@@ -178,28 +178,28 @@ const modeOptions: Array<{ id: HelpMode; icon: LucideIcon; label: string; detail
     icon: BellRing,
     label: "Ask Me First",
     detail: "Default safety mode",
-    guard: "VYVA prepares the next step and waits for the user.",
+    guard: "VYVA waits for your approval.",
   },
   {
     id: "prepare-only",
     icon: Sparkles,
     label: "Prepare Only",
     detail: "Options, drafts, no action",
-    guard: "No provider is contacted until someone confirms.",
+    guard: "VYVA drafts a request without contacting anyone.",
   },
   {
     id: "family-approval",
     icon: UsersRound,
     label: "Family Approval",
     detail: "Caregiver confirms",
-    guard: "The assigned caregiver approves bookings or payment.",
+    guard: "Your caregiver approves bookings and payments.",
   },
   {
     id: "auto-repeat",
     icon: PackageCheck,
     label: "Auto Repeat",
     detail: "Essentials within limits",
-    guard: "Only approved repeat essentials run automatically.",
+    guard: "Only approved essentials repeat within your limits.",
   },
 ];
 
@@ -518,8 +518,8 @@ function SectionHeader({
 }) {
   return (
     <div className="mb-4">
-      <p className="font-body text-[12px] font-black uppercase tracking-[0.12em] text-vyva-purple">{kicker}</p>
-      <h2 className="mt-1 font-body text-[24px] font-black leading-tight text-vyva-text-1">{title}</h2>
+      <p className="sr-only">{kicker}</p>
+      <h2 className="font-display text-[20px] font-semibold leading-tight text-vyva-text-1">{title}</h2>
       {showDetail && detail ? <p className="mt-1 font-body text-[15px] font-semibold leading-snug text-vyva-text-2">{detail}</p> : null}
     </div>
   );
@@ -849,32 +849,18 @@ export default function TrustedHelpSettings() {
       showBack
       onBack={() => navigate("/settings")}
       subtitle={t("settings.trustedHelp.navTitle", "Trusted Help")}
-      className="max-w-[980px]"
+      layout="settings"
+      className="settings-page"
       showCompanionMode={false}
     >
       <div
-        className={`grid gap-5 ${activeStepView.bottomNavClearanceClassName}`}
+        className={`mx-auto grid w-full max-w-[760px] gap-4 ${activeStepView.bottomNavClearanceClassName}`}
         data-testid="trusted-help-settings"
         data-step-label={activeStepView.label}
         {...activeStepDataAttributes}
       >
-        <ProfileSectionHero
-          icon={ShieldCheck}
-          kicker={t("settings.trustedHelp.kicker", "Concierge setup")}
-          title={t("settings.trustedHelp.title", "My Trusted Help")}
-          description={
-            activeStepView.showHeadingDetail
-              ? t(
-                  "settings.trustedHelp.subtitle",
-                  "Tell VYVA who to use, how to pay, and who in the family can approve practical help.",
-                )
-              : undefined
-          }
-          iconBgClassName="bg-[#0F766E]"
-        />
-
         <div className="rounded-[24px] border border-[#EFE4D5] bg-white p-2 shadow-[0_12px_26px_rgba(53,28,87,0.05)]" data-testid="trusted-help-tabs">
-          <div className="grid grid-cols-2 gap-1 sm:grid-cols-5">
+          <div className="flex flex-wrap gap-1">
             {setupTabs.map((tab) => {
               const active = activeTab === tab.stepId;
               return (
@@ -883,8 +869,8 @@ export default function TrustedHelpSettings() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setActiveTab(tab.stepId)}
-                  className={`vyva-tap min-h-[48px] rounded-[18px] px-2 font-body text-[13px] font-black transition sm:text-[15px] ${
-                    active ? "bg-[#0F766E] text-white shadow-[0_10px_22px_rgba(15,118,110,0.16)]" : "bg-[#FFFCF8] text-vyva-text-2"
+                  className={`vyva-tap min-h-[46px] grow basis-[28%] rounded-[16px] px-1 font-body text-[14px] font-bold sm:basis-[18%] transition sm:text-[15px] ${
+                    active ? "bg-vyva-purple text-white shadow-sm" : "bg-[#FFFCF8] text-vyva-text-2"
                   }`}
                   {...tab.dataAttributes}
                   data-testid={`button-trusted-help-tab-${tab.stepId}`}
@@ -898,21 +884,7 @@ export default function TrustedHelpSettings() {
 
         {activeTab === "dashboard" ? (
           <div className="grid gap-5" data-testid="section-trusted-help-dashboard">
-            <section className="rounded-[30px] border border-[#99F6E4] bg-[#F0FDFA] p-4 shadow-[0_16px_34px_rgba(15,118,110,0.08)] sm:p-5">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-body text-[12px] font-black uppercase tracking-[0.12em] text-[#0F766E]">
-                    {t("settings.trustedHelp.dashboard.kicker", "Overview")}
-                  </p>
-                  <h2 className="mt-1 font-body text-[26px] font-black leading-tight text-vyva-text-1">
-                    {t("settings.trustedHelp.dashboard.title", "Your trusted help")}
-                  </h2>
-                  {activeStepView.showHeadingDetail ? (
-                    <p className="mt-1 max-w-[520px] font-body text-[15px] font-bold leading-snug text-vyva-text-2">
-                      {t("settings.trustedHelp.dashboard.detail", "Providers, repeat orders, approvals, and limits in one place.")}
-                    </p>
-                  ) : null}
-                </div>
+            <div className="grid">
                 <button
                   type="button"
                   onClick={() => setActiveTab("service")}
@@ -922,29 +894,28 @@ export default function TrustedHelpSettings() {
                   <Plus size={18} aria-hidden="true" />
                   {t("settings.trustedHelp.dashboard.addService", "Add service")}
                 </button>
-              </div>
-            </section>
+            </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {dashboardStats.map((stat) => {
                 const Icon = stat.icon;
                 return (
                   <section
                     key={stat.id}
-                    className="min-h-[150px] rounded-[26px] border border-[#EFE4D5] bg-white p-4 shadow-[0_12px_28px_rgba(53,28,87,0.06)]"
+                    className="rounded-[20px] border border-vyva-border bg-white p-3 shadow-sm"
                     data-testid={`card-trusted-help-stat-${stat.id}`}
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span
-                        className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[17px]"
+                        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[13px]"
                         style={{ background: stat.bg, color: stat.color }}
                       >
                         <Icon size={23} aria-hidden="true" />
                       </span>
-                      <span className="font-body text-[42px] font-black leading-none text-vyva-text-1">{stat.value}</span>
+                      <span className="font-body text-[25px] font-bold leading-none text-vyva-text-1">{stat.value}</span>
                     </div>
-                    <h3 className="mt-4 font-body text-[18px] font-black leading-tight text-vyva-text-1">{stat.label}</h3>
-                    <p className="mt-1 font-body text-[13px] font-bold leading-snug text-vyva-text-2">{stat.detail}</p>
+                    <h3 className="mt-2 font-body text-[16px] font-bold leading-tight text-vyva-text-1">{stat.label}</h3>
+                    <p className="sr-only">{stat.detail}</p>
                   </section>
                 );
               })}
@@ -1349,8 +1320,8 @@ export default function TrustedHelpSettings() {
                         </span>
                         <span className="min-w-0">
                           <span className="block font-body text-[17px] font-black leading-tight text-vyva-text-1">{mode.label}</span>
-                          <span className="mt-1 block font-body text-[13px] font-bold leading-snug text-vyva-text-2">{mode.detail}</span>
-                          <span className="mt-2 block font-body text-[12px] font-black leading-snug text-[#0F766E]">{mode.guard}</span>
+                          <span className="sr-only">{mode.detail}</span>
+                          <span className="mt-1 block font-body text-[14px] leading-snug text-vyva-text-2">{mode.guard}</span>
                         </span>
                       </div>
                     </SelectButton>
@@ -1622,15 +1593,9 @@ export default function TrustedHelpSettings() {
                   <ServiceIcon size={25} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-body text-[12px] font-black uppercase tracking-[0.12em] text-[#0F766E]">
-                    {t("settings.trustedHelp.test.kicker", "New user guide")}
-                  </p>
                   <h2 id="trusted-help-test-run-title" className="mt-1 font-body text-[24px] font-black leading-tight text-vyva-text-1">
                     {t("settings.trustedHelp.test.title", "You approve before VYVA acts")}
                   </h2>
-                  <p className="mt-2 font-body text-[14px] font-bold leading-snug text-vyva-text-2">
-                    {t("settings.trustedHelp.test.modalDetail", "This setup tells VYVA who it may use and what limits apply. It appears once for new users.")}
-                  </p>
                 </div>
               </div>
               <div className="mt-4 grid gap-2" data-testid="trusted-help-test-run-copy">

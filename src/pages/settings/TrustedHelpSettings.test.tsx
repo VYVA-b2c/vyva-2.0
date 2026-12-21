@@ -11,24 +11,18 @@ vi.mock("@/components/onboarding/PhoneFrame", () => ({
     children,
     onBack,
     showCompanionMode,
+    subtitle,
   }: {
     children: React.ReactNode;
     onBack?: () => void;
     showCompanionMode?: boolean;
+    subtitle?: string;
   }) => (
     <div data-testid="phone-frame" data-show-companion-mode={String(showCompanionMode)}>
       <button type="button" onClick={onBack} data-testid="phone-frame-back">Back</button>
+      <h1>{subtitle}</h1>
       {children}
     </div>
-  ),
-}));
-
-vi.mock("@/components/onboarding/ProfileSectionHero", () => ({
-  ProfileSectionHero: (props: { title: string; description?: string }) => (
-    <header data-testid="trusted-help-hero">
-      <h1>{props.title}</h1>
-      <p>{props.description}</p>
-    </header>
   ),
 }));
 
@@ -75,14 +69,13 @@ describe("TrustedHelpSettings", () => {
     expect(screen.getByTestId("trusted-help-settings")).toHaveAttribute("data-heading-detail", "hidden");
     expect(screen.getByTestId("trusted-help-settings")).toHaveAttribute("data-bottom-nav-clearance", "112");
     expect(screen.getByTestId("phone-frame")).toHaveAttribute("data-show-companion-mode", "false");
-    expect(screen.getByTestId("trusted-help-hero")).toHaveTextContent("My Trusted Help");
-    expect(screen.getByTestId("trusted-help-hero")).not.toHaveTextContent("Tell VYVA who to use");
+    expect(screen.getByRole("heading", { name: "Trusted Help", level: 1 })).toBeVisible();
     expect(screen.getByTestId("trusted-help-tabs")).toHaveTextContent("Overview");
     expect(screen.getByTestId("trusted-help-tabs")).toHaveTextContent("Service");
     expect(screen.getByTestId("trusted-help-tabs")).toHaveTextContent("Provider");
     expect(screen.getByTestId("trusted-help-tabs")).toHaveTextContent("Controls");
     expect(screen.getByTestId("trusted-help-tabs")).toHaveTextContent("Review");
-    expect(screen.getByTestId("section-trusted-help-dashboard")).toHaveTextContent("Your trusted help");
+    expect(screen.getByTestId("button-trusted-help-dashboard-add-service")).toHaveTextContent("Add service");
     expect(screen.getByTestId("card-trusted-help-stat-providers")).toHaveTextContent("1");
     expect(screen.getByTestId("card-trusted-help-stat-orders")).toHaveTextContent("1");
     expect(screen.getByTestId("card-trusted-help-stat-ready")).toHaveTextContent("1/5");
@@ -276,7 +269,7 @@ describe("TrustedHelpSettings", () => {
     const { unmount } = renderTrustedHelp();
 
     openTrustedHelpTab("review");
-    expect(screen.getByTestId("modal-trusted-help-test-run")).toHaveTextContent("This setup tells VYVA");
+    expect(screen.getByTestId("modal-trusted-help-test-run")).toHaveTextContent("You approve before VYVA acts");
     expect(screen.queryByTestId("section-trusted-help-test-run")).not.toBeInTheDocument();
     expect(screen.getByTestId("button-trusted-help-modal-continue")).toHaveTextContent("Continue to review");
     fireEvent.click(screen.getByTestId("button-trusted-help-modal-continue"));

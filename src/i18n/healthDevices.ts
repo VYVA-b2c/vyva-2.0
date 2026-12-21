@@ -4,11 +4,11 @@ type HealthDeviceCopy = Record<string, unknown>;
 
 export const healthDeviceTranslations: Record<LanguageCode, HealthDeviceCopy> = {
   en: {
-    subtitle: "Health devices", compactKicker: "Device setup", compactBody: "Set up devices here. Add readings in Vitals.", openVitals: "Open Vitals",
-    pilotSection: "Bluetooth pilot devices", pilotBody: "The first models selected for physical VYVA compatibility testing.", pilotCandidate: "Pilot candidate",
-    experimentalSection: "Other standard Bluetooth devices", experimentalBody: "Experimental: these may work when they expose a standard Bluetooth health service.", experimental: "Experimental", tryExperimental: "Try experimental setup",
+    subtitle: "Health devices", compactKicker: "Device setup", compactBody: "Add readings in Vitals.", openVitals: "Open Vitals",
+    pilotSection: "Bluetooth devices", pilotBody: "These models are still being tested.", pilotCandidate: "In testing",
+    experimentalSection: "Other Bluetooth devices", experimentalBody: "Experimental setup for devices with a standard Bluetooth health service.", experimental: "Experimental", tryExperimental: "Try experimental setup",
     candidateDisclosure: "Not yet labelled Tested with VYVA — physical bench testing is still required.", experimentalDisclosure: "Compatibility depends on the device exposing the standard Bluetooth service.",
-    supported: "Supported", limited: "Limited", ready: "Ready", notSet: "Not set", lastReady: "Last checked: {{name}}", testAgain: "Test again", setUp: "Set up", saving: "Saving...", markReady: "Mark device ready",
+    supported: "Browser ready", limited: "Limited", ready: "Ready", notSet: "Not set", lastReady: "Last checked: {{name}}", testAgain: "Test again", setUp: "Set up", saving: "Saving...", markReady: "Mark device ready",
     readingFoundTitle: "Test reading found", fallbackBody: "No problem. Vitals can still read the number by photo, voice, or typing.", saveFailed: "Could not save this device.", removeFailed: "Could not remove this device.", removeDisclosure: "Removing a device from VYVA does not clear Bluetooth permission already granted in your browser.",
     steps: { power: "Turn on the device and keep it nearby.", search: "Tap Search, then choose {{model}} in the browser list.", measure: "Take a fresh measurement and wait for VYVA to find it." },
     errors: { unsupported: "Use Chrome or Edge on a compatible computer or Android device.", cancelled: "No device was selected. Search again when you are ready.", connection: "VYVA could not connect. Keep the device awake and nearby, then try again.", service: "This device does not expose the expected standard measurement service.", timeout: "No measurement arrived. Take a fresh reading while the device stays nearby.", empty: "The device connected but did not send a measurement.", parse: "The device sent a measurement format VYVA does not yet support." },
