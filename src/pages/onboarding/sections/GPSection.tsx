@@ -2,10 +2,12 @@ import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronLeft, Mic, Stethoscope } from "lucide-react";
+import { ExternalLink, Mail, MapPin, Mic, Pencil, Phone, Stethoscope } from "lucide-react";
 import { OnboardingCompanionModeChip } from "@/components/onboarding/OnboardingCompanionModeChip";
 import { OnboardingCompanionTarget } from "@/components/onboarding/OnboardingCompanionTarget";
-import { ProfileSectionHero, seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
+import "./doctorsProviders.css";
+import { AutoSaveStatusBadge } from "@/components/onboarding/AutoSaveStatusBadge";
+import { seniorInputClassName } from "@/components/onboarding/ProfileSectionHero";
 import { ProfileStandaloneHeader, ProfileVoiceAction } from "@/components/onboarding/ProfileSectionControls";
 import { ProfileVoiceDraftReview } from "@/components/onboarding/ProfileVoiceDraftReview";
 import { useOnboardingAgent } from "@/components/onboarding/useOnboardingAgent";
@@ -47,6 +49,7 @@ const GPSection = () => {
   const [initialGp, setInitialGp] = useState<PlaceResult | null>(null);
   const [initialGpEmail, setInitialGpEmail] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [isChangingGP, setIsChangingGP] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<ProfileVoiceDraft | null>(null);
@@ -130,7 +133,11 @@ const GPSection = () => {
     2000,
   );
 
-  const usingSearch = !!place;
+  const usingSearch = !!place && place !== initialGp;
+  // Existing GP edits can be cancelled, so only autosave a first entry.
+  const scheduleFirstEntry = () => {
+    if (!initialGp) scheduleAutoSave();
+  };
 
   const { startRuntimeCapture } = useOnboardingElevenLabsSectionRuntime({
     sectionConfig: gpAgentSectionConfig,
@@ -232,6 +239,7 @@ const GPSection = () => {
     setManualAddress(metadata.address || metadata.gp_address || gpDraftRow(voiceDraft, ["address", "gp_address"]));
     setManualPhone(metadata.phone || metadata.gp_phone || gpDraftRow(voiceDraft, ["phone", "gp_phone"]));
     setManualEmail(metadata.email || metadata.gp_email || gpDraftRow(voiceDraft, ["email", "gp_email"]));
+    setConfirmRemove(false);
     setIsChangingGP(true);
     setVoiceDraft(null);
     setGuidance({
@@ -254,7 +262,7 @@ const GPSection = () => {
     setManualAddress(p.full_address);
     setManualPhone(p.phone);
     setManualEmail("");
-    scheduleAutoSave();
+    scheduleFirstEntry();
   };
 
   const clearLocalPlace = () => {
@@ -266,12 +274,8 @@ const GPSection = () => {
     setManualEmail("");
   };
 
-  const handleChangeGP = () => {
-    clearLocalPlace();
-    setIsChangingGP(true);
-  };
-
   const handleCancelChange = () => {
+    cancelAutoSave();
     if (initialGp) {
       setPlace(initialGp);
       setManualName(initialGp.name);
@@ -307,6 +311,7 @@ const GPSection = () => {
       const msg = await friendlyError(err, res && !res.ok ? res : undefined);
       toast({ title: "Could not remove GP details", description: msg, variant: "destructive" });
     } finally {
+      setConfirmRemove(false);
       setRemoving(false);
     }
   };
@@ -347,15 +352,16 @@ const GPSection = () => {
   const showSavedCard = !!initialGp && !isChangingGP;
 
   return (
-    <div data-home-master-theme={isDark ? "dark" : "light"} className="home-master-profile-frame min-h-screen flex flex-col">
+    <div data-home-master-theme={isDark ? "dark" : "light"} className="home-master-profile-frame dp-screen min-h-screen flex flex-col">
       <ProfileStandaloneHeader title="GP details" backTestId="button-gp-back" onBack={() => navigate(window.location.pathname.startsWith("/dev/profile-overview/") ? "/dev/profile-overview/group/providers" : "/onboarding/profile/group/providers")} />
 
       <div className="mx-auto w-full max-w-[760px] flex-1 px-4 space-y-4">
         <OnboardingCompanionModeChip
+          compact
           compactLabel="VYVA mode"
           voiceLabel="Voice"
           voiceDescription="VYVA can talk you through this page."
-          tactileLabel="Tactile"
+          tactileLabel="Touch"
           tactileDescription="Use touch or keyboard controls quietly."
           accessibleLabel="Choose voice or tactile help for GP details"
           statusLabels={{
@@ -367,20 +373,8 @@ const GPSection = () => {
           }}
         />
 
-        <ProfileSectionHero
-          hideTitle
-          icon={Stethoscope}
-          title="Doctor details"
-          kicker="One click away"
-          description="Find your doctor or enter the practice details."
-          badges={[
-            { label: "Doctor access", color: "blue" },
-            { label: "Reports ready", color: "purple" },
-            { label: "Easy updates", color: "green" },
-          ]}
-          iconBgClassName="bg-[#1D4ED8]"
-          autoSave={{ autoSaveStatus, savedFading, retryCountdown, onRetryNow: retryNow, testId: "status-gp-autosave" }}
-        />
+        <AutoSaveStatusBadge autoSaveStatus={autoSaveStatus} savedFading={savedFading}
+          retryCountdown={retryCountdown} onRetryNow={retryNow} testId="status-gp-autosave" />
 
         {companionMode !== "voice" ? (
           <OnboardingCompanionTarget targetId={GP_COMPANION_TARGETS.addByVoice}>
@@ -424,147 +418,121 @@ const GPSection = () => {
         ) : null}
 
         {showSavedCard ? (
-          /* Saved GP summary card  server is not touched when navigating away */
-          <div
-            className="bg-white rounded-[18px] border border-vyva-border p-4 space-y-3"
-            style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
-            data-testid="card-gp-saved"
-          >
-            <div>
-              <p className="font-body text-[14px] font-extrabold text-vyva-text-2">Practice / Surgery name</p>
-              <p data-testid="text-gp-name" className="mt-1 font-body text-[20px] font-black text-vyva-text-1">{initialGp.name}</p>
+          <section className="dp-card p-5" data-testid="card-gp-saved">
+            <div className="flex items-center gap-3">
+              <span className="dp-icon"><Stethoscope size={24} /></span>
+              <h2 data-testid="text-gp-name" className="text-xl font-extrabold leading-tight">{initialGp.name}</h2>
             </div>
-            {initialGp.full_address && (
-              <div>
-                <p className="font-body text-[14px] font-extrabold text-vyva-text-2">Address</p>
-                <p data-testid="text-gp-address" className="mt-1 font-body text-[20px] font-black text-vyva-text-1">{initialGp.full_address}</p>
-              </div>
-            )}
-            {initialGp.phone && (
-              <div>
-                <p className="font-body text-[14px] font-extrabold text-vyva-text-2">Phone number</p>
-                <p data-testid="text-gp-phone" className="mt-1 font-body text-[20px] font-black text-vyva-text-1">{initialGp.phone}</p>
-              </div>
-            )}
-            {initialGpEmail && (
-              <div>
-                <p className="font-body text-[14px] font-extrabold text-vyva-text-2">Email</p>
-                <p data-testid="text-gp-email" className="mt-1 font-body text-[20px] font-black text-vyva-text-1">{initialGpEmail}</p>
-              </div>
-            )}
-            {initialGp.google_maps_url && (
-              <a
-                data-testid="link-gp-maps"
-                href={initialGp.google_maps_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-11 items-center rounded-full border border-[#E7DCF8] bg-white px-4 font-body text-[15px] font-black text-vyva-purple no-underline shadow-sm"
-              >
-                View on Google Maps</a>
-            )}
-            <div className="flex items-center gap-4 pt-1">
-              <button
-                data-testid="button-gp-change"
-                onClick={handleChangeGP}
-                className="font-body text-[15px] font-black text-vyva-purple underline"
-              >
-                Change GP
-              </button>
-              <button
-                data-testid="button-gp-remove"
-                onClick={removeGP}
-                disabled={removing}
-                className="font-body text-[15px] font-bold text-red-500 underline disabled:opacity-40"
-              >
-                {removing ? "Removing..." : "Remove GP"}
-              </button>
+            <div className="my-4 space-y-3">
+              {initialGp.full_address && (
+                <p className="dp-line" data-testid="text-gp-address">
+                  <MapPin /><span className="sr-only">Address</span>{initialGp.full_address}
+                </p>
+              )}
+              {initialGp.phone && (
+                <p className="dp-line" data-testid="text-gp-phone">
+                  <Phone /><span className="sr-only">Phone</span>{initialGp.phone}
+                </p>
+              )}
+              {initialGpEmail && (
+                <p className="dp-line" data-testid="text-gp-email">
+                  <Mail /><span className="sr-only">Email</span>{initialGpEmail}
+                </p>
+              )}
+              {initialGp.google_maps_url && (
+                <a className="dp-action" data-testid="link-gp-maps" href={initialGp.google_maps_url}
+                  target="_blank" rel="noreferrer">
+                  View on Google Maps <ExternalLink size={16} />
+                </a>
+              )}
             </div>
-          </div>
+            {confirmRemove ? (
+              <div className="dp-actions flex-col" role="group" aria-label="Remove GP">
+                <strong>Remove this GP from your profile?</strong>
+                <div className="flex gap-4">
+                  <button className="dp-action" disabled={removing} onClick={() => setConfirmRemove(false)}>Keep GP</button>
+                  <button className="dp-action dp-danger" disabled={removing} onClick={removeGP}>
+                    {removing ? "Removing…" : "Remove GP"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="dp-actions">
+                <button data-testid="button-gp-change" onClick={() => setIsChangingGP(true)} className="dp-action">
+                  <Pencil size={17} /> Edit details
+                </button>
+                <button data-testid="button-gp-remove" onClick={() => setConfirmRemove(true)} className="dp-action dp-danger">
+                  Remove GP
+                </button>
+              </div>
+            )}
+          </section>
         ) : (
           <>
-            {/* Search  wrapped for testid targeting */}
-            <div>
-              <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-                Search for your GP
-              </label>
+            <div className="dp-search">
+              <h2 className="mb-2 font-bold">{initialGp ? "Find a different GP" : "Find your GP"}</h2>
               <div data-testid="search-gp-places">
                 <PlacesSearch
                   category="doctor"
                   onSelect={handleSelect}
-                  placeholder="Search GP surgery or practice..."
+                  placeholder="Search by name"
                   initialValue={isChangingGP ? null : initialGp}
                 />
               </div>
             </div>
 
-            {/* Filled or manual details */}
-            <div
-              className="bg-white rounded-[18px] border border-vyva-border p-4 space-y-4"
-              style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
-              data-testid="form-gp-details"
-            >
+            <div className="dp-card p-4 space-y-3" data-testid="form-gp-details">
               <div>
-                <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-                  Practice / Surgery name
-                </label>
+                <label className="dp-label" htmlFor="gp-name">Doctor or practice name</label>
                 {isLoading ? (
                   <Skeleton className="h-10 w-full rounded-md" data-testid="skeleton-gp-name" />
                 ) : (
                   <Input
-                    data-testid="input-gp-name"
+                    id="gp-name" data-testid="input-gp-name"
                     value={manualName}
-                    onChange={(e) => { setManualName(e.target.value); setPlace(null); scheduleAutoSave(); }}
+                    onChange={(e) => { setManualName(e.target.value); setPlace(null); scheduleFirstEntry(); }}
                     placeholder="e.g. Riverside Medical Centre"
                     className={seniorInputClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-                  Address
-                </label>
+                <label className="dp-label" htmlFor="gp-address">Address</label>
                 {isLoading ? (
                   <Skeleton className="h-10 w-full rounded-md" data-testid="skeleton-gp-address" />
                 ) : (
                   <Input
-                    data-testid="input-gp-address"
+                    id="gp-address" data-testid="input-gp-address"
                     value={manualAddress}
-                    onChange={(e) => { setManualAddress(e.target.value); if (place) setPlace(null); scheduleAutoSave(); }}
-                    placeholder="Full address"
+                    onChange={(e) => { setManualAddress(e.target.value); if (place) setPlace(null); scheduleFirstEntry(); }}
                     className={seniorInputClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-                  Phone number
-                </label>
+                <label className="dp-label" htmlFor="gp-phone">Phone number</label>
                 {isLoading ? (
                   <Skeleton className="h-10 w-full rounded-md" data-testid="skeleton-gp-phone" />
                 ) : (
                   <Input
-                    data-testid="input-gp-phone"
+                    id="gp-phone" data-testid="input-gp-phone"
                     type="tel"
                     value={manualPhone}
-                    onChange={(e) => { setManualPhone(e.target.value); if (place) setPlace(null); scheduleAutoSave(); }}
-                    placeholder="+44 1234 567890"
+                    onChange={(e) => { setManualPhone(e.target.value); scheduleFirstEntry(); }}
                     className={seniorInputClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="mb-2 block font-body text-[15px] font-extrabold text-vyva-text-2">
-                  Email
-                </label>
+                <label className="dp-label" htmlFor="gp-email">Email</label>
                 {isLoading ? (
                   <Skeleton className="h-10 w-full rounded-md" data-testid="skeleton-gp-email" />
                 ) : (
                   <Input
-                    data-testid="input-gp-email"
+                    id="gp-email" data-testid="input-gp-email"
                     type="email"
                     value={manualEmail}
-                    onChange={(e) => { setManualEmail(e.target.value); if (place) setPlace(null); scheduleAutoSave(); }}
-                    placeholder="practice@example.com"
+                    onChange={(e) => { setManualEmail(e.target.value); scheduleFirstEntry(); }}
                     className={seniorInputClassName}
                   />
                 )}
@@ -584,7 +552,7 @@ const GPSection = () => {
                 <button
                   data-testid="button-gp-clear-place"
                   onClick={clearLocalPlace}
-                  className="font-body text-[12px] text-vyva-text-3 underline"
+                  className="dp-action"
                 >
                   Clear and enter manually
                 </button>
@@ -594,7 +562,7 @@ const GPSection = () => {
         )}
       </div>
 
-      <div className="px-5 py-6 space-y-3">
+      <div className="mx-auto w-full max-w-[760px] px-4 py-4 space-y-2">
         {!showSavedCard && (
           <OnboardingCompanionTarget targetId={GP_COMPANION_TARGETS.reviewSave}>
             <button
@@ -612,6 +580,7 @@ const GPSection = () => {
           <button
             data-testid="button-gp-cancel-change"
             onClick={handleCancelChange}
+            disabled={saving}
             className="w-full rounded-full border border-vyva-border bg-white py-3 font-body text-[15px] font-black text-vyva-text-2"
           >
             Cancel
