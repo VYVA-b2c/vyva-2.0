@@ -17,6 +17,7 @@ const SETTINGS_DETAIL_ROUTES = [
 
 const HOME_NAV_PROTOTYPE_DOCK_ROUTES = new Set([
   ...SETTINGS_DETAIL_ROUTES,
+  "/health/check-ins",
   "/",
   "/dev/home-master",
   "/dev/home-master/menu",
@@ -90,6 +91,7 @@ const HOME_NAV_PROTOTYPE_TOPBAR_ROUTES = new Set([
   ...SETTINGS_DETAIL_ROUTES,
   "/settings/account",
   "/health/check-in",
+  "/health/check-ins",
   "/meds",
   "/meds/my-medicines",
   "/meds/interactions",

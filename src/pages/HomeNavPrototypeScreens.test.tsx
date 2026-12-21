@@ -59,7 +59,7 @@ function renderScreen(ui: React.ReactElement, queryClient = new QueryClient({
   navigateMock.mockClear();
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         {ui}
       </MemoryRouter>
     </QueryClientProvider>,
@@ -520,6 +520,18 @@ describe("Home/Nav prototype screens", () => {
     expect(screen.queryByText("A little more")).not.toBeInTheDocument();
   });
 
+  it("replaces a revised answer without keeping stale detail", () => {
+    renderScreen(<PrototypeCheckInScreen />);
+    fireEvent.click(screen.getByTestId("button-checkin-option-not_my_best"));
+    fireEvent.click(screen.getByTestId("button-checkin-option-tired"));
+    fireEvent.click(screen.getByRole("button", { name: "Change my answer" }));
+    expect(screen.getByTestId("prototype-checkin-question")).toHaveAttribute("data-question-id", "detail");
+    fireEvent.click(screen.getByTestId("button-prototype-back"));
+    fireEvent.click(screen.getByTestId("button-checkin-option-great"));
+    expect(screen.getByTestId("checkin-flow-adapter-boundary")).toHaveAttribute("data-answer-count", "1");
+    expect(screen.getByTestId("prototype-checkin-summary")).not.toHaveTextContent("Tired");
+  });
+
   it("renders the storyboard follow-up path, summary and safety interruption", () => {
     const sosEvents: Event[] = [];
     const handler = (event: Event) => sosEvents.push(event);
@@ -543,7 +555,7 @@ describe("Home/Nav prototype screens", () => {
     expect(screen.queryByRole("button", { name: "Breathing feels harder" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Aches or discomfort" }));
     expect(screen.getByTestId("prototype-checkin-summary")).toBeInTheDocument();
-    expect(screen.getByText("Here’s what you told VYVA.")).toBeInTheDocument();
+    expect(screen.getByText(/aren’t saved to your history/)).toBeInTheDocument();
     expect(screen.getByText("Thanks for checking in.")).toBeInTheDocument();
     expect(screen.getByText("Feeling today")).toBeInTheDocument();
     expect(screen.getByText("A little more")).toBeInTheDocument();

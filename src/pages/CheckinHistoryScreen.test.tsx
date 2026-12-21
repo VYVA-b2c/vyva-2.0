@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import CheckinHistoryScreen from "./CheckinHistoryScreen";
@@ -62,7 +62,7 @@ function renderHistoryScreen() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/health/check-ins"]}>
+      <MemoryRouter initialEntries={["/health/check-ins"]}>
         <CheckinHistoryScreen />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -70,11 +70,30 @@ function renderHistoryScreen() {
 }
 
 describe("CheckinHistoryScreen", () => {
+  it("does not copy a report when sharing is cancelled", async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException("Cancelled", "AbortError"));
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    try {
+      renderHistoryScreen();
+      fireEvent.click(await screen.findByText("A careful day"));
+      fireEvent.click(await screen.findByText("Share check-in"));
+      await waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(writeText).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(await screen.findByText("Latest check-in")).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("renders saved reports with the profile GP actions", async () => {
     renderHistoryScreen();
 
-    expect(await screen.findByText("Historial de bienestar")).toBeVisible();
-    expect(screen.getAllByText("A careful day").length).toBeGreaterThan(0);
+    expect(screen.getByText("My Check-ins")).toBeVisible();
+    fireEvent.click(await screen.findByText("A careful day"));
+    expect(await screen.findByText(savedReport.watch_for)).toBeVisible();
+    expect(screen.getByText(savedReport.right_now[0])).toBeVisible();
     expect(screen.getByTestId("checkin-history-actions-checkin-1")).toBeVisible();
     expect(screen.getByTestId("button-checkin-history-action-call_gp")).toHaveTextContent("Call Dr Garcia");
     expect(screen.getByTestId("button-checkin-history-action-email_gp")).toHaveTextContent("Email GP");
