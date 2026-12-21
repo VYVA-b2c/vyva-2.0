@@ -4,11 +4,12 @@ import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 const database = vi.hoisted(() => ({ transaction: vi.fn(), select: vi.fn(), update: vi.fn(), execute: vi.fn() }));
 vi.mock("../db.js", () => ({ db: database }));
-import { forwardScheduledCallingOffers, getPrivateCallingChallenge, postPrivateCallingEvent, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
+import { forwardScheduledCallingOffers, getPrivateCallingChallenge, postPrivateCallingEvent, privateInboundOffers, postMarketCallingEvent } from "./vyvaHealthPrivateCalling.js";
 
 const app = express();
 app.get("/hook", getPrivateCallingChallenge);
 app.post("/hook", express.raw({ type: "application/json" }), postPrivateCallingEvent);
+app.post("/market", express.raw({ type: "application/json" }), postMarketCallingEvent);
 afterEach(() => vi.unstubAllEnvs());
 
 const now = 1_798_000_000_000;
@@ -87,4 +88,29 @@ it("forwards a market call with its original sender only when its app and receip
   expect(send).toHaveBeenCalledTimes(1);
   expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual(payload);
   expect(send.mock.calls[0][1]?.headers).toMatchObject({"x-vyva-live-webhook":"sha256="+createHmac("sha256",key).update("scheduled-live-webhook-v1:"+String(send.mock.calls[0][1]?.body)).digest("hex")});
+});
+
+
+it("stores market and health STOP requests on the dedicated webhook while calls are disabled", async () => {
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "0");
+  vi.stubEnv("BC_LIVE_RELAY_SECRET", "fixture-live-relay-key-".repeat(3));
+  vi.stubEnv("META_VYVA_HEALTH_APP_SECRET", "fixture-es-app");
+  vi.stubEnv("META_FR_SECRET", "fixture-fr-app");
+  vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({fr_sender:{accountId:"123456",phoneId:"654321",tokenEnv:"META_FR_TOKEN",appSecretEnv:"META_FR_SECRET",verifyTokenEnv:"META_FR_VERIFY"}}));
+  const values = vi.fn().mockResolvedValue(undefined);
+  database.transaction.mockImplementation(async fn=>fn({execute:vi.fn(),select:()=>({from:()=>({where:()=>({limit:vi.fn().mockResolvedValue([])})})}),insert:()=>({values})}));
+  function stop(account:string,phone:string,messageId:string,secret:string) {
+    const payload={object:"whatsapp_business_account",entry:[{id:account,changes:[{field:"messages",value:{metadata:{phone_number_id:phone},messages:[{id:messageId,from:tester,timestamp:String(Math.floor(Date.now()/1000)),type:"text",text:{body:"STOP"}}]}}]}]};
+    const body=JSON.stringify(payload);
+    const signature=createHmac("sha256",secret).update(body).digest("hex");
+    return request(app).post("/market").type("json").set("x-hub-signature-256",`sha256=${signature}`).send(body);
+  }
+  expect((await stop("123456","654321","wamid.fr","fixture-fr-app")).status).toBe(204);
+  expect((await stop("1154439700568227","1415540394986232","wamid.es","fixture-es-app")).status).toBe(204);
+  expect(values).toHaveBeenCalledTimes(2);
+  expect(values).toHaveBeenCalledWith(expect.objectContaining({purpose:"scheduled_brain_coach_whatsapp_optout",metadata:expect.objectContaining({senderRoute:"fr_sender"})}));
+  expect(values).toHaveBeenCalledWith(expect.objectContaining({purpose:"scheduled_brain_coach_whatsapp_optout",metadata:expect.objectContaining({senderRoute:"health227"})}));
+  vi.stubEnv("BC_LIVE_RELAY_SECRET", "");
+  expect((await stop("123456","654321","wamid.retry","fixture-fr-app")).status).toBe(503);
+  expect(values).toHaveBeenCalledTimes(2);
 });

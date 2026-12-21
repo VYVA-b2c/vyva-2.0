@@ -51,7 +51,19 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
   return matching;
 }
 
-export async function forwardScheduledCallingOffers(payload: unknown, secret: string, send = globalThis.fetch) {
+export async function forwardScheduledCallingOffers(payload: unknown, secret: string, send = globalThis.fetch, includeLegacyOptOut = false) {
+  // Inbound opt-outs must survive a pause in scheduled delivery. The original
+  // health webhook already persists its own replies; the dedicated market
+  // callback must also handle health opt-outs when it is used for that app.
+  for (const sender of registeredSenders()) {
+    if ((!includeLegacyOptOut && sender.id === legacyHealthSender.id) || process.env[sender.appSecretEnv] !== secret) continue;
+    for (const message of healthInboundMessages(payload, sender.phoneId, sender.accountId)) {
+      if (!chooseHealthFollowup(message.text).optOut) continue;
+      const key = process.env.BC_LIVE_RELAY_SECRET;
+      if (!key || key.length < 48) throw new Error("Scheduled WhatsApp opt-out storage unavailable");
+      await saveScheduledMarketOptOut(key, message.from, message.id, sender);
+    }
+  }
   const live = process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED === "1";
   const liveKey = liveScheduledRelayKey();
   const qa = scheduledQaPermit();
@@ -60,14 +72,6 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
   if (!parsed.success) return false;
   const scheduled = new Map<string,{sender:WhatsAppSender;offers:z.infer<typeof offer>[]}>();
   let qaForwarded = false;
-  // Market webhooks receive only routes authenticated by the callback app.
-  // Preserve the health account's existing inbound handling and private QA.
-  if (liveKey) for (const sender of registeredSenders()) {
-    if (sender.id === legacyHealthSender.id || process.env[sender.appSecretEnv] !== secret) continue;
-    for (const message of healthInboundMessages(payload, sender.phoneId, sender.accountId)) {
-      if (chooseHealthFollowup(message.text).optOut) await saveScheduledMarketOptOut(liveKey, message.from, message.id, sender);
-    }
-  }
   for (const entry of parsed.data.entry) {
     for (const change of entry.changes) {
       if (change.field !== "calls") continue;
@@ -135,7 +139,7 @@ export async function postMarketCallingEvent(req: Request, res: Response) {
   const signature = req.get("x-hub-signature-256") ?? "";
   const secret = registeredSenders().map(sender => process.env[sender.appSecretEnv]).find(value => value && validHealthSignature(req.body, signature, value));
   if (!secret) return res.sendStatus(401);
-  try { await forwardScheduledCallingOffers(JSON.parse(req.body.toString("utf8")), secret); return res.sendStatus(204); }
+  try { await forwardScheduledCallingOffers(JSON.parse(req.body.toString("utf8")), secret, globalThis.fetch, true); return res.sendStatus(204); }
   catch { return res.sendStatus(503); }
 }
 
