@@ -121,3 +121,13 @@
   .ci-title { font-size: 1.3rem; }
   .ci-icon { width: 34px; height: 34px; }
 }
+
+[data-vyva-text-size="large"] .checkin-ui { font-size: 1.125rem; }
+[data-vyva-text-size="large"] .checkin-ui .ci-title { font-size: 1.625rem; }
+[data-vyva-text-size="large"] .checkin-ui :is(.ci-label, .ci-primary) { font-size: 1.3125rem; }
+[data-vyva-text-size="large"] .checkin-ui .ci-meta { font-size: 1.125rem; }
+@media (max-height: 750px) {
+  [data-vyva-text-size="large"] .ci-history .ci-panel { gap: .5rem; padding: .75rem; }
+  [data-vyva-text-size="large"] .ci-history .ci-section { padding-top: .5rem; }
+  [data-vyva-text-size="large"] .ci-history dl > div { padding-block: .375rem; }
+}
