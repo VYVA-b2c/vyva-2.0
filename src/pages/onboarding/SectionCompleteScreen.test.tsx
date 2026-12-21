@@ -21,6 +21,13 @@ describe("SectionCompleteScreen", () => {
     expect(screen.getByTestId("text-section-complete-message")).toHaveTextContent("VYVA can use this next time you ask for help.");
   });
 
+  it("confirms the saved contact without implying that an emergency plan was created", () => {
+    renderSection("emergency");
+
+    expect(screen.getByTestId("text-section-complete-title")).toHaveTextContent("Emergency contact saved");
+    expect(screen.getByTestId("button-complete-back-to-profile")).toHaveTextContent("Back to my profile");
+  });
+
   it("keeps normal section completion copy for non-provider sections", () => {
     renderSection("basics");
 

@@ -76,7 +76,7 @@ function seedOnboardingState(profile: Record<string, unknown> = {}) {
 function renderSection(section: ReactNode) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         {section}
       </MemoryRouter>
     </QueryClientProvider>,
@@ -235,6 +235,48 @@ describe("Onboarding Agent profile expansion", () => {
     expect(screen.getByTestId("input-emergency-name")).toHaveValue("Sara");
     expect(screen.getByTestId("select-emergency-primary-country-code")).toHaveTextContent("+34");
     expect(screen.getByTestId("input-emergency-primary-phone")).toHaveValue("612 345 678");
+    expect(sectionPostCalls("/api/onboarding/section/emergency")).toHaveLength(0);
+  });
+
+  it("shows a saved contact, cancels edits and keeps both dial codes when saving", async () => {
+    seedOnboardingState({
+      emergency_contact: {
+        name: "Ana", relationship: "Daughter", primary_phone: "+34 600 300 400",
+        secondary_phone: "+44 7700 900123", address: "Calle Mayor 18",
+      },
+    });
+    renderSection(<EmergencySection />);
+    const summary = await screen.findByTestId("card-emergency-saved");
+    expect(summary).toHaveTextContent("Ana");
+    expect(summary).toHaveTextContent("+44 7700 900123");
+    fireEvent.click(screen.getByTestId("button-emergency-edit"));
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Draft" } });
+    fireEvent.click(screen.getByTestId("button-emergency-cancel"));
+    expect(screen.getByTestId("card-emergency-saved")).toHaveTextContent("Ana");
+    expect(sectionPostCalls("/api/onboarding/section/emergency")).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId("button-emergency-edit"));
+    expect(screen.getByLabelText("Full name")).toHaveValue("Ana");
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+33 123456789" } });
+    fireEvent.click(screen.getByTestId("button-emergency-extras"));
+    fireEvent.click(screen.getByTestId("button-emergency-save"));
+    await waitFor(() => expect(sectionPostCalls("/api/onboarding/section/emergency")).toHaveLength(1));
+    expect(JSON.parse(String(sectionPostCalls("/api/onboarding/section/emergency")[0][1]?.body))).toEqual({
+      emergency_name: "Ana", emergency_phone: "+33 123456789", emergency_role: "Daughter",
+      secondary_phone: "+44 7700 900123", address: "Calle Mayor 18",
+    });
+  });
+
+  it("requires only a name and a phone for a new emergency contact", async () => {
+    seedOnboardingState();
+    renderSection(<EmergencySection />);
+    const save = await screen.findByTestId("button-emergency-save");
+    expect(save).toBeDisabled();
+    expect(screen.getByLabelText("Their address")).not.toBeVisible();
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ana" } });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "600 300 400" } });
+    expect(save).toBeEnabled();
     expect(sectionPostCalls("/api/onboarding/section/emergency")).toHaveLength(0);
   });
 
