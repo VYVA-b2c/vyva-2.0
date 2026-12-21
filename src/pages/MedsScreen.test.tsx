@@ -316,7 +316,12 @@ describe("MedsScreen medication home and detail screens", () => {
     expect(screen.getByTestId("text-meds-priority-sub")).toHaveTextContent("Add medicines to start tracking today.");
     expect(screen.getByTestId("button-meds-dashboard-add-empty")).toHaveTextContent("Add your first medicine");
     expect(screen.queryByRole("button", { name: /^Add$/ })).not.toBeInTheDocument();
+    const reminders = screen.getByTestId("button-meds-primary-reminders");
+    expect(reminders).toBeEnabled();
+    fireEvent.click(reminders);
+    expect(mocks.navigate).toHaveBeenCalledWith("/settings/scheduled-support", { state: { from: "/meds" } });
     for (const button of screen.getByRole("region", { name: "Medication tools" }).querySelectorAll("button")) {
+      if (button === reminders) continue;
       expect(button).toBeDisabled();
       fireEvent.click(button);
     }

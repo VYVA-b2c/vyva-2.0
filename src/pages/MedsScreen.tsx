@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Check, Clock, AlertCircle, Link as LinkIcon, Mic, Leaf, ShoppingCart, Sparkles, Pencil, Trash2, Square, Loader2, ShieldCheck, ChevronLeft, ChevronRight, FileText, Download, Phone, Store, Footprints, Pill, Plus, CircleHelp, type LucideIcon } from "lucide-react";
+import { BellRing, Check, Clock, AlertCircle, Link as LinkIcon, Mic, Leaf, ShoppingCart, Sparkles, Pencil, Trash2, Square, Loader2, ShieldCheck, ChevronLeft, ChevronRight, FileText, Download, Phone, Store, Footprints, Pill, Plus, CircleHelp, type LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import VoiceActionFulfillmentPanel from "@/components/VoiceActionFulfillmentPanel";
 import ProviderSetupFallbackPanel from "@/components/ProviderSetupFallbackPanel";
@@ -1430,6 +1430,14 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
       testId: "button-meds-primary-my-medicines",
     },
     {
+      id: "reminders",
+      icon: BellRing,
+      label: t("meds.primary.reminders", "My Reminders"),
+      sub: "",
+      onClick: () => navigate("/settings/scheduled-support", { state: { from: "/meds" } }),
+      testId: "button-meds-primary-reminders",
+    },
+    {
       id: "interactions",
       icon: LinkIcon,
       label: t("meds.check.title", "Check my medicines"),
@@ -1869,7 +1877,7 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
             {medicineTools.map((card) => {
               const Icon = card.icon;
               return (
-                <button key={card.id} type="button" disabled={todayLoading || displayMeds.length === 0} onClick={card.onClick} data-testid={card.testId} className="vyva-tap flex min-h-[58px] w-full items-center gap-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-50">
+                <button key={card.id} type="button" disabled={card.id !== "reminders" && (todayLoading || displayMeds.length === 0)} onClick={card.onClick} data-testid={card.testId} className="vyva-tap flex min-h-[58px] w-full items-center gap-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-50">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[#F3E8FF] text-vyva-purple"><Icon size={20} aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
                     <strong className="medication-hub-title block font-body text-[16px] text-vyva-text-1">{card.label}</strong>
