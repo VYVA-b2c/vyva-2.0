@@ -75,12 +75,6 @@ const modules: AdminModule[] = [
         icon: ClipboardCheck,
       },
       {
-        label: "Agent Studio",
-        path: "https://www.vyva.life/admin/agent-studio",
-        icon: Bot,
-        newTab: true,
-      },
-      {
         label: "API documentation",
         path: "https://console.vyva.life/app/admin#api-documentation",
         icon: BookOpen,
@@ -140,6 +134,12 @@ const modules: AdminModule[] = [
     tone: "rose",
     tools: [
       { label: "Workflows", path: "/admin/workflows", icon: GitBranch },
+      {
+        label: "Agent Studio",
+        path: "https://www.vyva.life/admin/agent-studio",
+        icon: Bot,
+        newTab: true,
+      },
       { label: "Voice readiness", path: "/admin/voice-readiness", icon: Mic },
       { label: "Admin users", path: "/admin/users", icon: UserRoundCog, superAdminOnly: true },
     ],
