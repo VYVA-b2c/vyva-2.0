@@ -297,7 +297,15 @@ app.post("/api/router", orchestratorRouterHandler);
 app.post("/api/chat", authMiddleware, liveChatHandler);
 app.use("/api/public/callback-onboarding", callbackOnboardingRouter);
 app.use("/api/brain-coach-digest", brainCoachDigestRouter);
-app.post("/api/shared-memory", authMiddleware, requireUser, sharedHandler);
+const memoryLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  message: { error: "Too many memory requests. Please try again shortly." },
+});
+app.post("/api/shared-memory", memoryLimiter, authMiddleware, requireUser, sharedHandler);
 app.post("/api/voice-context", authMiddleware, requireUser, requireEntitlement("voice_assistant"), voiceContextHandler);
 app.post("/api/voice/recommendations/feedback", authMiddleware, requireUser, requireEntitlement("voice_assistant"), voiceRecommendationFeedbackHandler);
 app.get("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitlement("voice_assistant"), listOwnVoiceTimelineEventsHandler);
