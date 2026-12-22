@@ -1,4 +1,5 @@
-import { ALargeSmall, ArrowRight, ChevronRight, Hand, Heart, Mic, Pill, Settings, ShieldCheck, Stethoscope, UserRound, Users, X } from "lucide-react";
+import { MemoryAccess, memoriesPath } from "@/components/MemoryAccess";
+import { Bookmark, ALargeSmall, ArrowRight, ChevronRight, Hand, Heart, Mic, Pill, Settings, ShieldCheck, Stethoscope, UserRound, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { useReadableTextSize } from "@/hooks/useReadableTextSize";
@@ -62,6 +63,19 @@ export function ProfileMenu({
           </button>
         </div>
         <div className="grid md:grid-cols-2 md:gap-x-5" data-testid={id + "-links"}>
+          <MemoryAccess>
+            {(label, detail) => (
+              <button type="button" data-testid={prefix + "memories"} onClick={() => onNavigate(memoriesPath)}
+                className={`mb-1 flex min-h-[64px] items-center gap-3 rounded-[18px] px-3 py-3 text-left md:col-span-2 ${isDark ? "bg-[#36224E] text-[#F4E9FF]" : "bg-[#F6EFFF] text-[#57208D]"}`}>
+                <Bookmark size={23} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[18px] font-semibold leading-tight">{label}</span>
+                  <span className="mt-1 block text-[16px] leading-snug">{detail}</span>
+                </span>
+                <ChevronRight size={20} className="shrink-0" aria-hidden="true" />
+              </button>
+            )}
+          </MemoryAccess>
           {links.map(({ key, label, detail, icon, accent, color }) => (
             <button type="button" key={key} data-testid={prefix + key}
               onClick={() => onNavigate(key === "account" ? accountPath : "/onboarding/profile/" + key)}

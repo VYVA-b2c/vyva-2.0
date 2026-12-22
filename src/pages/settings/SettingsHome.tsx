@@ -1,3 +1,4 @@
+import { MemoryAccess, memoriesPath } from "@/components/MemoryAccess";
 import "./settings.css";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useState } from "react";
@@ -5,6 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
+  Bookmark,
   Bluetooth,
   CalendarClock,
   ChevronRight,
@@ -264,6 +266,14 @@ export default function SettingsHome() {
     >
       <div data-testid="settings-home-grid" className="mx-auto grid w-full max-w-[760px] gap-3 pb-6 md:grid-cols-2 md:items-start">
 
+        {!isHomeMasterPreview && <MemoryAccess>
+          {(title, description) => (
+            <div className="settings-list md:col-span-2">
+              <Row icon={Bookmark} iconBg="#F1E8FF" iconColor="#6B21A8" title={title} sub={description}
+                data-testid="button-settings-memories" onClick={() => navigate(memoriesPath)} />
+            </div>
+          )}
+        </MemoryAccess>}
         <Section title="Notifications & support">
           <Row
             icon={Bell}

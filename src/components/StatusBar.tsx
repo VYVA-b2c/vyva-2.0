@@ -1,4 +1,5 @@
-import { ALargeSmall, CircleUser, Hand, Mic, Settings } from "lucide-react";
+import { MemoryAccess, memoriesPath } from "@/components/MemoryAccess";
+import { Bookmark, ALargeSmall, CircleUser, Hand, Mic, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -314,6 +315,15 @@ const StatusBar = ({ wide = false, variant = "default", autoHideHomeControls }: 
                   </span>
                   <span>{t("settings.home.title", "Settings")}</span>
                 </button>
+                <MemoryAccess>
+                  {(title) => (
+                    <button type="button" className={homeMenuButtonClass} data-testid="button-home-master-memories"
+                      onClick={() => { closeHomeSettingsMenu(); navigate(memoriesPath); }}>
+                      <span className={homeMenuIconClass}><Bookmark size={16} aria-hidden="true" /></span>
+                      <span>{title}</span>
+                    </button>
+                  )}
+                </MemoryAccess>
                 {homeModeControl ? (
                   <button
                     type="button"
