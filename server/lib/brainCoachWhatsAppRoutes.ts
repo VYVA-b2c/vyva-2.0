@@ -4,7 +4,8 @@ const metaId = z.string().regex(/^\d{5,30}$/);
 const credentialName = z.string().regex(/^[A-Z][A-Z0-9_]{2,100}$/);
 const routeKey = z.string().regex(/^[a-z0-9_]{1,60}$/);
 const routeDefinition = z.object({ accountId: metaId, phoneId: metaId, tokenEnv: credentialName,
-  appSecretEnv: credentialName, verifyTokenEnv: credentialName }).strict();
+  appSecretEnv: credentialName, verifyTokenEnv: credentialName,
+  voiceTemplate: z.string().regex(/^[a-z0-9_]{1,512}$/).optional() }).strict();
 const marketMap = z.record(z.string().regex(/^[A-Z]{2}$/), routeKey);
 export type WhatsAppSender = z.infer<typeof routeDefinition> & { id: string };
 export const legacyHealthSender: WhatsAppSender = {
