@@ -114,9 +114,30 @@ describe("NotificationsSettings", () => {
     });
   });
 
+  it("preserves a channel choice while updating a browser alert", async () => {
+    renderPage();
+    const alert = await screen.findByTestId("switch-preventive-web-push");
+    await waitFor(() => expect(alert).not.toBeDisabled());
+    const row = screen.getByTestId("row-checkins");
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(row);
+    fireEvent.click(screen.getByTestId("button-checkin-channel-voice_app"));
+    fireEvent.click(screen.getByTestId("row-quiet"));
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(alert);
+    await waitFor(() => expect(alert).toHaveAttribute("data-state", "checked"));
+    fireEvent.click(screen.getByRole("button", { name: "settings.notifications.savePreferences" }));
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
+    expect(JSON.parse(String(apiFetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      preferred_checkin_channel: "voice_app",
+      preventive_web_push_enabled: true,
+    });
+  });
+
   it("enables preventive web push through the dedicated explicit-gesture helper", async () => {
     renderPage();
     const toggle = await screen.findByTestId("switch-preventive-web-push");
+    await waitFor(() => expect(toggle).not.toBeDisabled());
     expect(toggle).toHaveAttribute("data-state", "unchecked");
     fireEvent.click(toggle);
     await waitFor(() => expect(enablePreventiveWebPushMock).toHaveBeenCalledTimes(1));
@@ -126,6 +147,7 @@ describe("NotificationsSettings", () => {
   it("enables medication refill push only through its explicit opt-in helper", async () => {
     renderPage();
     const toggle = await screen.findByTestId("switch-medication-refill-push");
+    await waitFor(() => expect(toggle).not.toBeDisabled());
     expect(toggle).toHaveAttribute("data-state", "unchecked");
     fireEvent.click(toggle);
     await waitFor(() => expect(enableMedicationRefillPushMock).toHaveBeenCalledTimes(1));
