@@ -58,7 +58,6 @@ const modules: AdminModule[] = [
     tone: "purple",
     tools: [
       { label: "Users", path: "/admin/lifecycle", icon: UsersRound },
-      { label: "Admin users", path: "/admin/users", icon: UserRoundCog, superAdminOnly: true },
       { label: "Caregivers", path: "/admin/proxy-pending", icon: HeartHandshake },
       { label: "Phone onboarding", path: "/admin/phone-onboarding", icon: PhoneCall },
     ],
@@ -130,6 +129,7 @@ const modules: AdminModule[] = [
       { label: "Providers", path: "/admin/providers", icon: ScrollText },
       { label: "Expert Care", path: "/admin/expert-care", icon: Stethoscope },
       { label: "Supply packages", path: "/admin/concierge-supplies", icon: Package },
+      { label: "Concierge readiness", path: "/admin/concierge-readiness", icon: ClipboardCheck },
     ],
   },
   {
@@ -140,8 +140,8 @@ const modules: AdminModule[] = [
     tone: "rose",
     tools: [
       { label: "Workflows", path: "/admin/workflows", icon: GitBranch },
-      { label: "Concierge readiness", path: "/admin/concierge-readiness", icon: ClipboardCheck },
       { label: "Voice readiness", path: "/admin/voice-readiness", icon: Mic },
+      { label: "Admin users", path: "/admin/users", icon: UserRoundCog, superAdminOnly: true },
     ],
   },
 ];
