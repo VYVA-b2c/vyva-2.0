@@ -34,6 +34,7 @@ it("keeps live Graph credentials on the relay and checks readiness on the fixed 
       return Response.json({ calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
     expect(url.pathname).toBe("/v27.0/1154439700568227/message_templates");
     expect(url.searchParams.get("name")).toBe("vyva_brain_coach_voice_v1");
+    expect(url.searchParams.get("language")).toBe('["en_GB"]');
     return Response.json({ data: [{ name: "vyva_brain_coach_voice_v1", language: "en_GB", status: "APPROVED", category: "UTILITY" }] });
   });
   vi.stubGlobal("fetch", graph);
@@ -85,7 +86,7 @@ function marketFixture() {
   vi.stubEnv("BC_LIVE_RELAY_SECRET", key);
   vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
   vi.stubEnv("BC_WHATSAPP_MARKETS", JSON.stringify({ ES: "health227", FR: "fr_sender" }));
-  vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({ fr_sender: { accountId: "123456", phoneId: "654321", tokenEnv: "META_FR_TOKEN", appSecretEnv: "META_FR_SECRET", verifyTokenEnv: "META_FR_VERIFY" } }));
+  vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({ fr_sender: { accountId: "123456", phoneId: "654321", tokenEnv: "META_FR_TOKEN", appSecretEnv: "META_FR_SECRET", verifyTokenEnv: "META_FR_VERIFY", voiceTemplate: "vyva_brain_coach_voice_fr_v2" } }));
   vi.stubEnv("META_FR_TOKEN", "fixture-fr-token");
   vi.stubEnv("META_FR_SECRET", "fixture-fr-app");
   vi.stubEnv("META_FR_VERIFY", "fixture-fr-verify");
@@ -97,11 +98,14 @@ function marketFixture() {
 it("selects a sender by market, checks its own templates and never implicitly falls back", async () => {
   marketFixture();
   const graph = vi.fn<typeof fetch>().mockImplementation(async (raw, options) => {
-    const path = new URL(String(raw)).pathname;
+    const url = new URL(String(raw));
+    const path = url.pathname;
     if (path === "/v27.0/654321/settings") return Response.json({ calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
     expect(path).toBe("/v27.0/123456/message_templates");
     expect(options?.headers).toMatchObject({ authorization: "Bearer fixture-fr-token" });
-    return Response.json({ data: [{ name: "vyva_brain_coach_voice_v1", language: "de", status: "APPROVED", category: "UTILITY" }] });
+    expect(url.searchParams.get("name")).toBe("vyva_brain_coach_voice_fr_v2");
+    expect(url.searchParams.get("language")).toBe('["de"]');
+    return Response.json({ data: [{ name: "vyva_brain_coach_voice_fr_v2", language: "de", status: "APPROVED", category: "UTILITY" }] });
   });
   vi.stubGlobal("fetch", graph);
   const preflight = { type: "preflight", template: { mode: "voice", language: "de" } };
@@ -141,6 +145,7 @@ it("sends exactly once through the market sender and commits the sender with the
   expect((await post(payload)).status).toBe(200);
   expect(String(graph.mock.calls[0][0])).toBe("https://graph.facebook.com/v27.0/654321/messages");
   expect(graph.mock.calls[0][1]?.headers).toMatchObject({ authorization: "Bearer fixture-fr-token" });
+  expect(JSON.parse(String(graph.mock.calls[0][1]?.body)).template).toMatchObject({ name: "vyva_brain_coach_voice_fr_v2", language: { code: "en_GB" } });
   expect(values).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ senderRoute: "fr_sender", senderAccountId: "123456", senderPhoneNumberId: "654321", senderMarket: "FR" }) }));
   expect(graph).toHaveBeenCalledTimes(1);
 });
