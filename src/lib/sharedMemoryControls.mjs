@@ -226,7 +226,7 @@ export function controls(host, request, lang, options = {}) {
           [
             i.source === 'garden'
               ? 'Breath Garden'
-              : i.source === 'brain_coach' ? 'Brain Coach' : i.source === 'dashboard'
+              : i.source === 'concierge' ? 'Concierge' : i.source === 'brain_coach' ? 'Brain Coach' : i.source === 'dashboard'
                 ? w[0]
                 : i.source,
             new Date(i.created).toLocaleDateString(lang),
