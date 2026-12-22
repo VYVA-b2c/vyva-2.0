@@ -82,14 +82,15 @@ const BottomNav = ({ onSosClick, wide = false }: { onSosClick: () => void; wide?
         >
           <VyvaIcon
             icon={Icon}
-            size={usesHomeDockSurface ? 18 : 20}
+            size={22}
+            className={!activeVisual && !(usesHomeDockSurface && isHomeMasterDark) ? "stroke-[#736480]" : undefined}
             strokeWidth={activeVisual ? 2.15 : 1.85}
             tone={activeVisual ? "brand" : usesHomeDockSurface && isHomeMasterDark ? "inverse" : "muted"}
           />
         </div>
         <span
-          className={`${usesHomeDockSurface ? "max-w-[86px] whitespace-nowrap text-[10px]" : "max-w-[68px] text-[10.5px]"} text-center font-body font-bold leading-[1.05] transition-colors ${
-            activeVisual ? "text-vyva-purple" : usesHomeDockSurface && isHomeMasterDark ? "" : "text-vyva-text-3"
+          className={`max-w-full break-words text-[12.5px] sm:text-[14px] text-center font-body font-bold leading-[1.05] transition-colors ${
+            activeVisual ? "text-vyva-purple" : usesHomeDockSurface && isHomeMasterDark ? "" : "text-[#695b74]"
           }`}
           style={!activeVisual && usesHomeDockSurface && isHomeMasterDark ? { color: inactiveDarkColor } : undefined}
         >
