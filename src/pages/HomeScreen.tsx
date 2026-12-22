@@ -10,7 +10,7 @@ import MasterDashboardLayout, {
   type MasterFastHelpAction,
 } from "@/components/MasterDashboardLayout";
 import VyvaSessionCta from "@/components/VyvaSessionCta";
-import { HomeMasterProfileControl, HomeMasterTopbar } from "@/components/HomeMasterTopControls";
+import { HomeMasterTopbar } from "@/components/HomeMasterTopControls";
 import CrossPillarSubflowCanvas, {
   isCrossPillarCompletionAction,
   type CrossPillarSubflowResult,
@@ -2317,7 +2317,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
   const showHomeVoiceOrbCue = homeInteractionMode === "voice";
   const showHomeVoiceFirstUseHint = showHomeVoiceOrbCue && homeIntentLayer === "home" && showVoiceOrbFirstUseHint;
   const homeMasterHeroSubtitle = showHomeVoiceOrbCue
-    ? t("home.mode.tapToTalk", "Tap to talk to VYVA")
+    ? t("home.mode.voiceCta", "Talk to VYVA")
     : homeMasterNormalHeroSubtitle;
   const cardsByIntent: Record<HomeIntentLayer, MasterDashboardCard[]> = {
     home: homeMasterCards,
@@ -2982,14 +2982,19 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
             ].join(" ")}
             testId="home-topbar"
           >
-            <HomeMasterProfileControl
-              isDark={isHomeMasterDark}
-              ariaLabel={t("home.profileMenu.open", "Open my profile")}
-              testId="button-home-profile"
+            <button
+              type="button"
+              className={`vyva-tap flex min-h-11 items-center gap-2 rounded-full pr-3 font-body font-semibold ${isHomeMasterDark ? "text-white" : "text-vyva-purple"}`}
+              aria-label={t("home.profileMenu.open", "Open my profile")}
+              data-testid="button-home-profile"
               onClick={() => setHomeProfileMenuOpen(true)}
-              expanded={homeProfileMenuOpen}
-              controls={homeProfileMenuOpen ? "home-profile-menu" : undefined}
-            />
+              aria-haspopup="dialog"
+              aria-expanded={homeProfileMenuOpen}
+              aria-controls={homeProfileMenuOpen ? "home-profile-menu" : undefined}
+            >
+              <UserRound size={18} aria-hidden className="shrink-0" />
+              {t("home.mode.profileLabel", "Profile")}
+            </button>
             <span data-testid="home-dayline" aria-hidden="true" />
             <div
               className="justify-self-end"
@@ -2997,7 +3002,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
             >
               <button
                 type="button"
-                className={`vyva-tap flex min-h-11 items-center gap-2 rounded-full px-4 font-body font-bold ${isHomeMasterDark ? "bg-white/10 text-white" : "bg-[#F3EAFD] text-vyva-purple"}`}
+                className={`vyva-tap flex min-h-11 items-center gap-2 rounded-full px-4 font-body font-semibold ${isHomeMasterDark ? "bg-white/10 text-white" : "bg-[#F3EAFD] text-vyva-purple"}`}
                 aria-label={t("home.mode.openManual", "Open manual menu")}
                 onClick={() => handleHomeShellNavigate(menuPath)}
                 data-testid="button-home-mode-touch"
@@ -3051,7 +3056,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
         action: {
           kind: "voice",
           label: t("home.mode.voiceCta", "Talk to VYVA"),
-          supportingLabel: t("home.mode.tapToTalk", "Tap to talk to VYVA"),
+          supportingLabel: t("home.mode.voiceCta", "Talk to VYVA"),
           contextHint: `${t("home.master.voiceContext", "Home screen. Ask what the user needs and help them choose the safest next step.")} Current home context: ${selectedHomeContextMessage?.spokenText ?? selectedHomeContextMessage?.title ?? ""}`,
           voiceAgentSlug: "main-vyva",
           voiceDynamicVariables: {

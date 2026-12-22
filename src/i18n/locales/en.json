@@ -427,8 +427,9 @@
       "aria": "Ask VYVA where to start"
     },
     "mode": {
+      "profileLabel": "Profile",
       "menuLabel": "Menu",
-      "tapToTalk": "Tap to talk to VYVA",
+      "voiceCta": "Talk to VYVA",
       "switchToTouch": "Switch to touch",
       "switchToVoice": "Switch to voice"
     },

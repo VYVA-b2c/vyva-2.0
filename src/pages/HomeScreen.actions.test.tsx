@@ -172,7 +172,6 @@ const labels: Record<string, string> = {
   "home.mode.voiceCta": "Talk to VYVA",
   "home.master.chooseCategory": "Today tray",
   "home.master.heroSubtitle": "VYVA is ready when you are.",
-  "home.mode.tapToTalk": "Tap to talk to VYVA",
   "home.mode.menuLabel": "Menu",
   "home.master.proactiveGreeting.morning": "How are you feeling?",
   "home.master.proactiveGreeting.afternoon": "How are you feeling?",
@@ -402,7 +401,7 @@ describe("Home fast service actions", () => {
     expect(voiceLayout).toHaveAttribute("data-chips", "hidden");
     expect(voiceLayout).toHaveAttribute("data-bottom-nav-clearance", "112");
     expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Good evening, Karim");
-    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Tap to talk to VYVA");
+    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Talk to VYVA");
     expect(screen.getByTestId("button-home-hero-talk")).toHaveAccessibleName("Talk to VYVA");
     expect(screen.getByTestId("button-home-hero-talk")).not.toHaveClass("hover:-translate-y-0.5");
     expect(screen.getByTestId("home-topbar")).toBeInTheDocument();
@@ -410,9 +409,9 @@ describe("Home fast service actions", () => {
     const profileButton = screen.getByTestId("button-home-profile");
     const manualButton = actionPill.getByTestId("button-home-mode-touch");
     expect(profileButton).toHaveAccessibleName("Open my profile");
-    expect(profileButton).toHaveClass("h-9");
-    expect(profileButton).toHaveClass("w-9");
-    expect(profileButton).toHaveClass("!min-h-9");
+    expect(profileButton).toHaveTextContent(/^Profile$/);
+    expect(profileButton).toHaveClass("min-h-11");
+    expect(profileButton).toHaveAttribute("aria-haspopup", "dialog");
     expect(manualButton).toHaveAccessibleName("Open manual menu");
     expect(manualButton).toHaveTextContent("Menu");
     expect(manualButton).toHaveClass("min-h-11");
@@ -612,11 +611,11 @@ describe("Home fast service actions", () => {
 
     renderHomeScreen();
 
-    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Tap to talk to VYVA");
+    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Talk to VYVA");
 
     fireEvent.click(screen.getByTestId("button-home-hero-talk"));
 
-    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Tap to talk to VYVA");
+    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Talk to VYVA");
   });
 
   it("keeps live-signal pillar cards out of top-level Home", () => {
@@ -678,7 +677,7 @@ describe("Home fast service actions", () => {
 
     renderHomeScreen();
 
-    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Tap to talk to VYVA");
+    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Talk to VYVA");
     expect(screen.getByTestId("home-master-hero")).not.toHaveTextContent("Monoprost");
     expect(screen.queryByTestId("button-home-context-action")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-home-context-dismiss")).not.toBeInTheDocument();
@@ -1915,7 +1914,7 @@ describe("Home fast service actions", () => {
     });
 
     expect(screen.getByTestId("home-master-hero")).toBeInTheDocument();
-    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Tap to talk to VYVA");
+    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Talk to VYVA");
     expectHomeModeControl("voice", "button-home-mode-touch", "Switch to touch");
     expect(screen.queryByTestId("home-pillar-cards")).not.toBeInTheDocument();
     expect(screen.queryByTestId("card-home-health-symptoms")).not.toBeInTheDocument();

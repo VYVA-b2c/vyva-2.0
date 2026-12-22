@@ -256,8 +256,9 @@
       "aria": "VYVA fragen, wo man anfangen soll"
     },
     "mode": {
+      "profileLabel": "Profil",
       "menuLabel": "Menü",
-      "tapToTalk": "Tippen und mit VYVA sprechen",
+      "voiceCta": "Mit VYVA sprechen",
       "switchToTouch": "Zu Touch wechseln",
       "switchToVoice": "Zu Stimme wechseln"
     },
