@@ -163,9 +163,9 @@ describe("VoiceCallOverlay voice room", () => {
     expect(screen.queryByTestId("text-call-speaker")).not.toBeInTheDocument();
     expect(screen.queryByTestId("text-call-status")).not.toBeInTheDocument();
     expect(screen.getByAltText("VYVA")).toBeInTheDocument();
-    expect(screen.getByTestId("voice-private-listening-pill")).toHaveTextContent("Private listening on");
-    expect(screen.queryByTestId("button-toggle-call-mic")).not.toBeInTheDocument();
-    expect(screen.getByTestId("button-end-call")).toHaveTextContent("Pause");
+    expect(screen.getByRole("status")).toHaveTextContent("Speaking");
+    expect(screen.getByTestId("button-toggle-call-mic")).toHaveTextContent("Mute");
+    expect(screen.getByTestId("button-end-call")).toHaveTextContent("End");
     expect(screen.getByTestId("button-type-call")).toHaveTextContent("Type");
   });
 
@@ -183,8 +183,26 @@ describe("VoiceCallOverlay voice room", () => {
     });
 
     expect(screen.getByTestId("text-call-transcript")).toHaveTextContent("Mic is off");
-    expect(screen.queryByTestId("button-toggle-call-mic")).not.toBeInTheDocument();
-    expect(screen.getByTestId("button-end-call")).toHaveTextContent("Pause");
+    expect(screen.getByTestId("button-toggle-call-mic")).toHaveTextContent("Unmute");
+    expect(screen.getByTestId("button-end-call")).toHaveTextContent("End");
+  });
+
+  it("separates muting from ending and omits typing when it only minimizes", () => {
+    const onMicToggle = vi.fn();
+    renderOverlay([], { onMicToggle, onType: baseProps.onMinimize });
+    expect(screen.queryByTestId("button-type-call")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mute" }));
+    expect(onMicToggle).toHaveBeenCalledWith(true);
+    expect(baseProps.onEnd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    expect(baseProps.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a muted user resume with a single tap", () => {
+    const onMicToggle = vi.fn();
+    renderOverlay([], { onMicToggle, isMicMuted: true });
+    fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
+    expect(onMicToggle).toHaveBeenCalledWith(false);
   });
 
   it("keeps the latest VYVA caption visible after the user replies", () => {
@@ -230,7 +248,7 @@ describe("VoiceCallOverlay voice room", () => {
     renderOverlay([], { isConnecting: true });
 
     expect(screen.getByTestId("text-call-transcript")).toHaveTextContent("Getting ready");
-    expect(screen.getByTestId("text-call-subtitle")).toHaveTextContent("Opening voice with VYVA.");
+    expect(screen.queryByTestId("text-call-subtitle")).not.toBeInTheDocument();
   });
 
   it("keeps long main transcripts contained", () => {
@@ -239,7 +257,6 @@ describe("VoiceCallOverlay voice room", () => {
     expect(screen.queryByTestId("text-call-transcript-preview")).not.toBeInTheDocument();
     expect(screen.getByTestId("text-call-transcript")).toHaveStyle({
       maxWidth: "min(92vw, 760px)",
-      maxHeight: "min(42vh, 340px)",
       overflowWrap: "anywhere",
       margin: "0",
     });

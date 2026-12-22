@@ -436,7 +436,7 @@ const VoiceHero: React.FC<VoiceHeroProps> = ({
             connectionErrorCode={lastErrorCode}
             voiceDiagnostics={voiceDiagnostics}
             onRetry={handleRetryVoice}
-            onType={handleOverlayType}
+            onType={onChatClick ? handleOverlayType : undefined}
           />
         )}
 
@@ -541,7 +541,7 @@ const VoiceHero: React.FC<VoiceHeroProps> = ({
           connectionErrorCode={lastErrorCode}
           voiceDiagnostics={voiceDiagnostics}
           onRetry={handleRetryVoice}
-          onType={handleOverlayType}
+          onType={onChatClick ? handleOverlayType : undefined}
         />
       )}
 
