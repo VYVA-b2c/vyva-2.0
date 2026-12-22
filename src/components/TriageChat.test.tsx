@@ -77,6 +77,7 @@ async function renderTriageChat(props: Partial<ComponentProps<typeof TriageChat>
 describe("TriageChat MediSearch follow-ups", () => {
   afterEach(() => {
     cleanup();
+    window.localStorage.removeItem("vyva:home-master-theme:v1");
     apiFetchMock.mockReset();
     setLanguage("en");
     vi.useRealTimers();
@@ -202,7 +203,8 @@ describe("TriageChat MediSearch follow-ups", () => {
     expect(screen.getByText("Could caffeine make anxiety worse?")).toBeVisible();
   });
 
-  it("uses readable stacked safety cards without a false selected state", async () => {
+  it.each(["light", "dark"])("uses readable %s safety cards without a false selected state", async (theme) => {
+    window.localStorage.setItem("vyva:home-master-theme:v1", theme);
     apiFetchMock.mockResolvedValueOnce(triageResponse({
       role: "assistant",
       content: "Are any warning signs present?",
@@ -226,7 +228,7 @@ describe("TriageChat MediSearch follow-ups", () => {
     const mildChoice = screen.getByRole("button", { name: "Mild or only with activity" });
     const clearChoice = screen.getByRole("button", { name: "No, none of these" });
 
-    expect(warningChoice).toHaveClass("symptom-canonical-choice", "w-full", "rounded-[18px]", "bg-[#3A242E]", "text-left");
+    expect(warningChoice).toHaveClass("symptom-canonical-choice", "w-full", "rounded-[18px]", theme === "dark" ? "bg-[#3A242E]" : "bg-white", "text-left");
     expect(warningChoice).toHaveAttribute("data-safety-tone", "warning");
     expect(cautionChoice).toHaveAttribute("data-safety-tone", "caution");
     expect(mildChoice).toHaveAttribute("data-safety-tone", "clear");
