@@ -200,7 +200,10 @@ const TOP_LEVEL_AGENT_ENV_KEYS: Record<string, string[]> = {
   ],
 };
 
+// Dedicated signed private session. Leave legacy Concierge and outbound caller routing alone.
+const PRIVATE_CONCIERGE = "agent_0001m819rsyder389hy8scwqfd8f";
 const FIXED_AGENT_IDS: Record<string, string> = {
+  "private-b2b-concierge": PRIVATE_CONCIERGE,
   doctor: "agent_9201knfm6ep0fpp958kdyt0hev1b",
   "medical-doctor": "agent_9201knfm6ep0fpp958kdyt0hev1b",
 };
@@ -413,12 +416,27 @@ export async function conversationTokenHandler(req: Request, res: Response) {
     room_slug?: string;
   };
 
+  const privateRoute = normalizeSlug(agent_slug) === "private-b2b-concierge";
+  if (privateRoute && (agent_id !== undefined || room_slug !== undefined)) return res.sendStatus(403);
   const { normalizedRoomSlug, resolved } = resolveConversationAgent({ agent_id, agent_slug, room_slug });
 
   if (sendDrAiDisabledResponse(req, res, resolved.resolvedSlug)) return;
 
   if (!resolved.agentId) {
     return sendMissingAgentResponse(res, { agentSlug: agent_slug, roomSlug: room_slug, resolved });
+  }
+
+  if (privateRoute || resolved.agentId === PRIVATE_CONCIERGE) {
+    res.set("Cache-Control", "private, no-store");
+    if (!privateRoute ||
+        resolved.agentId !== PRIVATE_CONCIERGE || req.get("sec-fetch-site") === "cross-site" ||
+        !req.is("application/json")) return res.sendStatus(403);
+    try {
+      const { conciergeAllowed } = await import("../memory/shared.js");
+      if (!(await conciergeAllowed(req, req.body.revision))) return res.sendStatus(403);
+    } catch {
+      return res.sendStatus(503);
+    }
   }
 
   const ELEVENLABS_API_KEY = readElevenLabsApiKey();
@@ -450,7 +468,7 @@ async function signedUrlNoOverride(
   metadata: Record<string, unknown> = {},
 ) {
   const resp = await fetch(
-    `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agent_id)}`,
+    `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agent_id)}${agent_id === PRIVATE_CONCIERGE ? "&include_conversation_id=true" : ""}`,
     { headers: { "xi-api-key": apiKey } }
   );
 

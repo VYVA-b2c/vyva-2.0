@@ -97,6 +97,11 @@ export function interpret(message, agent) {
     )
   )
     return { op: 'recall' }
+  // A service request is a one-off task, even when it mentions a time or interest.
+  if (agent === 'concierge' && (
+    !/^i (?:prefer|like|love|enjoy|usually|always|avoid|am interested in)\b|^my (?:favou?rite|preferred)\b/i.test(clause) ||
+    /\d|\b(?:book\w*|taxi|ride|pickup|deliver\w*|order\w*|appoint\w*|clinic|doctor|pharmac\w*|insurance|pay\w*|bank|contact|send|form|address|street|avenue|road|flat|unit|passport|client|patient|today|tomorrow|tonight|reserve|call|buy|to get|would|could|need|transfer|access code|instruct the|always say)\b/i.test(clause)
+  )) return { op: 'recall' }
   const matches = patterns
     .filter(([, re]) => re.test(clause))
     .map(([key]) => key)
