@@ -135,6 +135,7 @@ describe("PrivacySettings Brain Coach caregiver consent", () => {
       expect(screen.getByText("Ana Caregiver")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByTestId("button-brain-member-1"));
     fireEvent.click(screen.getByTestId("toggle-brain-coach-member-1-manage_plan_preferences"));
 
     await waitFor(() => {
@@ -162,6 +163,7 @@ describe("PrivacySettings Brain Coach caregiver consent", () => {
       expect(screen.getByText("Controls enabled")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByTestId("button-brain-member-1"));
     fireEvent.click(screen.getByTestId("toggle-brain-coach-member-1-view_summary"));
 
     await waitFor(() => {
@@ -181,6 +183,8 @@ describe("PrivacySettings care-team sharing roster", () => {
 
     expect(await screen.findByText("Hassan Assad")).toBeInTheDocument();
     expect(screen.getByText("Son")).toBeInTheDocument();
+    expect(screen.queryByText("Daily wellbeing summary")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-privacy-expand-invite-1"));
     expect(screen.getByText("Daily wellbeing summary")).toBeInTheDocument();
     expect(screen.getByText("Caregiver dashboard")).toBeInTheDocument();
     expect(screen.queryByText("Sarah Collins")).not.toBeInTheDocument();
