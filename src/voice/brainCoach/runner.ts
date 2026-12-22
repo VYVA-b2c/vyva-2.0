@@ -216,6 +216,7 @@ export class BrainCoachVoiceRunner {
     private readonly timeoutMs = 20_000,
     private readonly onConnected: () => void = () => {},
     private readonly onMicMuted: (muted: boolean) => void = () => {},
+    private readonly guidance: {brief?:boolean;slow?:boolean} = {},
   ) {}
 
   private updateMicrophone(): void {
@@ -281,6 +282,7 @@ export class BrainCoachVoiceRunner {
     const language = step.content.language.split("-")[0] ?? "en";
     const label = activityLabels[language]?.[step.activity_key];
     if (!label) return undefined;
+    if (this.guidance.brief) return label + ".";
     return `${exerciseWords[language] ?? exerciseWords.en} ${step.step_index + 1}${language === "fr" ? " :" : ":"} ${label}.`;
   }
 
@@ -308,6 +310,10 @@ export class BrainCoachVoiceRunner {
       while (activeStep && !this.stopped) {
         const introduction = this.introduction(activeStep);
         if (introduction) await this.provider.say(introduction);
+        if (introduction && this.guidance.slow) {
+          await new Promise(resolve=>setTimeout(resolve,900));
+          if(this.stopped)break;
+        }
         await this.provider.say(activeStep.content.payload.prompt);
         const raw = await this.answer(activeStep);
         if (this.stopped) break;

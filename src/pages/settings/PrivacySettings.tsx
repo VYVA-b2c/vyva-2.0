@@ -1,3 +1,4 @@
+import { MyMemories } from "./MyMemories";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -662,6 +663,7 @@ const PrivacySettings = () => {
       </div>
 
       <div className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-10">
+        <MyMemories />
         <div
           className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
           data-testid="section-privacy-global"
