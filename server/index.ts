@@ -293,6 +293,19 @@ const sharedCoachLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
 app.post("/api/shared-coach/v1", sharedCoachLimiter, express.json({limit:"64kb"}), sharedCoach);
+const legacyConciergeToolLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+app.post(
+  "/api/integrations/legacy-concierge/authorize",
+  legacyConciergeToolLimiter,
+  express.json({ limit: "2kb" }),
+  legacyConciergeToolAuthHandler,
+);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
@@ -324,7 +337,6 @@ app.get("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitl
 app.post("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitlement("voice_assistant"), recordVoiceTimelineEventsHandler);
 app.post("/api/voice-readiness", authMiddleware, requireUser, requireEntitlement("voice_assistant"), conversationReadinessHandler);
 app.post("/api/elevenlabs-conversation-token", authMiddleware, requireUser, requireEntitlement("voice_assistant"), conversationTokenHandler);
-app.post("/api/integrations/legacy-concierge/authorize", legacyConciergeToolAuthHandler);
 app.get("/api/config/features/dr-ai-voice", authMiddleware, requireUser, requireEntitlement("voice_assistant"), drAiVoiceFeatureHandler);
 app.post("/api/elevenlabs/tools/retrieve-medical-profile", retrieveMedicalProfileToolHandler);
 app.post("/api/elevenlabs/tools/record-voice-recommendation-feedback", recordVoiceRecommendationFeedbackToolHandler);
