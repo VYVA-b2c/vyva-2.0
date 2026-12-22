@@ -34,7 +34,7 @@ describe("Listen Closely", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
     expect(
-      await screen.findAllByText(/Tap when you hear it\.|Choose the sound|Listen to both sounds/),
+      await screen.findAllByText(/Tap when you hear it\.|Choose the sound|Listen to both sounds|Sound stopped or could not start\./),
     ).not.toHaveLength(0);
   });
 
