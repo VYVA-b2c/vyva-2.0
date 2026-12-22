@@ -45,7 +45,7 @@ describe("verified profile adapter", () => {
     expect(await sharedContext(req(""), "companion")).toBeUndefined();
     expect(await sharedContext(req("wrong"), "garden")).toBeUndefined();
     expect(
-      await sharedContext({ ...req(), user: { id: "account" } }, "garden"),
+      await sharedContext(Object.assign(req(), { user: { id: "account" } }), "garden"),
     ).toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
   });
