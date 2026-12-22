@@ -169,6 +169,15 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     return () => controller.abort();
   }, [language, profile?.profileId, revision, source, token]);
 
+  useEffect(() => {
+    if (!profile?.profileId || !token) return;
+    document.documentElement.dataset.vyvaActiveProfile = profile.profileId;
+    return () => {
+      delete document.documentElement.dataset.vyvaActiveProfile;
+      window.dispatchEvent(new Event("vyva-memory-changed"));
+    };
+  }, [profile?.profileId, token]);
+
   return (
     <ProfileContext.Provider value={{ profile: profile ?? null, isLoading, fullName, initials, firstName }}>
       {children}
