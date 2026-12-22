@@ -25,7 +25,8 @@ describe("AdminModulesPage", () => {
     authEmail = "ops@example.com";
     renderPage();
 
-    expect(screen.getByRole("heading", { name: "People & access" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "B2C – People & access" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "B2B – Business console" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Marketing & communications" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Content & experiences" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Concierge operations" })).toBeInTheDocument();
