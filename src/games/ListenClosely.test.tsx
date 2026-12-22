@@ -17,6 +17,7 @@ vi.mock("./shared/brainCoachSessions", () => ({
 
 describe("Listen Closely", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.clearAllMocks();
     window.localStorage.clear();
@@ -48,6 +49,18 @@ describe("Listen Closely", () => {
 
   it("keeps an engine-controlled round running when the language changes", async () => {
     vi.useFakeTimers();
+    vi.stubGlobal("AudioContext", class {
+      state = "running";
+      get currentTime() { return performance.now() / 1000; }
+      destination = {};
+      createOscillator() {
+        return { frequency: { setValueAtTime: vi.fn() }, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+      }
+      createGain() {
+        return { gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn() };
+      }
+      async close() {}
+    });
     const onEngineTrace = vi.fn();
     const engineStep = {
       step_index: 2,
@@ -90,7 +103,7 @@ describe("Listen Closely", () => {
     );
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(8_500);
+      await vi.advanceTimersByTimeAsync(9_000);
     });
     expect(onEngineTrace).toHaveBeenCalledTimes(1);
   });

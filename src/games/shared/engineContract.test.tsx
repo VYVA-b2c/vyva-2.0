@@ -171,6 +171,7 @@ vi.mock("./listenCloselyAudio", () => ({
   scheduleListenCloselySoundscape: (ctx:{currentTime:number}, p:{target_sound_character:string}) => {
     expect(["ring","drip"]).toContain(p.target_sound_character);
     setTimeout(()=>{ctx.currentTime=19;},100);
+    return true;
   },
   playListenCloselySound: vi.fn(),
 }));
