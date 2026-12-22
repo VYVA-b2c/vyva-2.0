@@ -52,22 +52,23 @@ describe("StatusBar home master variant", () => {
 
     expect(screen.queryByLabelText("Health")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-readable-text-size")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("button-home-master-theme")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-home-master-settings")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("button-my-profile"));
     expect(navigateMock).not.toHaveBeenCalled();
     expect(screen.getByTestId("home-master-utility-menu")).toBeInTheDocument();
     expect(screen.getByTestId("button-readable-text-size")).toBeInTheDocument();
-    expect(screen.getByTestId("button-home-master-theme")).toBeInTheDocument();
+    expect(screen.getByTestId("button-home-master-settings")).toBeInTheDocument();
   });
 
-  it("toggles and remembers the home master theme", () => {
+  it("opens Settings without changing the saved theme", () => {
     render(<StatusBar variant="homeMaster" />);
 
     fireEvent.click(screen.getByTestId("button-my-profile"));
-    fireEvent.click(screen.getByTestId("button-home-master-theme"));
+    fireEvent.click(screen.getByTestId("button-home-master-settings"));
 
-    expect(window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY)).toBe("light");
+    expect(navigateMock).toHaveBeenCalledWith("/settings");
+    expect(window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY)).toBeNull();
     expect(screen.queryByTestId("home-master-utility-menu")).not.toBeInTheDocument();
   });
 
@@ -93,7 +94,7 @@ describe("StatusBar home master variant", () => {
     render(<StatusBar variant="homeMaster" autoHideHomeControls />);
 
     fireEvent.click(screen.getByTestId("button-my-profile"));
-    fireEvent.click(screen.getByTestId("button-home-master-theme"));
+    fireEvent.click(screen.getByTestId("button-home-master-settings"));
 
     expect(screen.queryByTestId("home-master-utility-menu")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-home-controls-reveal")).not.toBeInTheDocument();
@@ -126,14 +127,14 @@ describe("StatusBar home master variant", () => {
 
     expect(dock).toContainElement(screen.getByTestId("button-my-profile"));
     expect(screen.queryByTestId("button-readable-text-size")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("button-home-master-theme")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-home-master-settings")).not.toBeInTheDocument();
     expect(dock).toContainElement(modeButton);
     expect(modeButton).toHaveAccessibleName("Switch to touch");
 
     fireEvent.click(screen.getByTestId("button-my-profile"));
     const menu = screen.getByTestId("home-master-utility-menu");
     expect(menu).toContainElement(screen.getByTestId("button-readable-text-size"));
-    expect(menu).toContainElement(screen.getByTestId("button-home-master-theme"));
+    expect(menu).toContainElement(screen.getByTestId("button-home-master-settings"));
     expect(menu).toContainElement(screen.getByTestId("button-home-mode-menu"));
 
     fireEvent.click(screen.getByTestId("button-home-mode-menu"));

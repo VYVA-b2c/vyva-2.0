@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HOME_MASTER_THEME_STORAGE_KEY } from "@/hooks/useHomeMasterTheme";
 import SettingsHome from "./SettingsHome";
 
 const toastMock = vi.fn();
@@ -37,6 +38,7 @@ vi.mock("@/lib/queryClient", () => ({
 }));
 
 afterEach(() => {
+  window.localStorage.removeItem(HOME_MASTER_THEME_STORAGE_KEY);
   vi.useRealTimers();
   vi.restoreAllMocks();
   toastMock.mockClear();
@@ -44,6 +46,22 @@ afterEach(() => {
 });
 
 describe("SettingsHome action rows", () => {
+  it("defaults to light and remembers an explicit theme after reopening Settings", () => {
+    const open = () => render(<MemoryRouter><SettingsHome /></MemoryRouter>);
+    const first = open();
+    const toggle = screen.getByRole("switch", { name: "Dark mode" });
+    expect(toggle).not.toBeChecked();
+    expect(window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY)).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    first.unmount();
+    open();
+    const saved = screen.getByRole("switch", { name: "Dark mode" });
+    expect(saved).toBeChecked();
+    fireEvent.click(saved);
+    expect(window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY)).toBe("light");
+  });
+
   it("uses the canonical Settings shell without the legacy profile hero", () => {
     render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>

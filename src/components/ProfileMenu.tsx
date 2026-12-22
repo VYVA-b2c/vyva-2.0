@@ -1,4 +1,4 @@
-import { ALargeSmall, ArrowRight, ChevronRight, Hand, Heart, Mic, Moon, Pill, ShieldCheck, Stethoscope, Sun, UserRound, Users, X } from "lucide-react";
+import { ALargeSmall, ArrowRight, ChevronRight, Hand, Heart, Mic, Pill, Settings, ShieldCheck, Stethoscope, UserRound, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { useReadableTextSize } from "@/hooks/useReadableTextSize";
@@ -12,12 +12,11 @@ type ProfileMenuProps = {
   onClose: () => void;
   onNavigate: (path: string) => void;
   onMode: () => void;
-  onTheme: () => void;
 };
 
 export function ProfileMenu({
   source, accountPath = "/onboarding/profile/group/account", initial,
-  isDark, voiceMode, onClose, onNavigate, onMode, onTheme,
+  isDark, voiceMode, onClose, onNavigate, onMode,
 }: ProfileMenuProps) {
   const { t } = useTranslation();
   const { isLarge, toggleSize } = useReadableTextSize();
@@ -36,8 +35,7 @@ export function ProfileMenu({
   const actions = [
     { key: "text-size", label: t("home.profileMenu.textSize", "Text size"), icon: ALargeSmall, action: toggleSize,
       target: isLarge ? t("home.profileMenu.normal", "Normal") : t("home.profileMenu.large", "Large") },
-    { key: "theme", label: t("home.profileMenu.theme", "Theme"), icon: isDark ? Sun : Moon, action: onTheme,
-      target: isDark ? t("home.profileMenu.light", "Light") : t("home.profileMenu.dark", "Dark") },
+    { key: "settings", label: t("settings.home.title", "Settings"), icon: Settings, action: () => onNavigate("/settings"), target: null },
     { key: "mode", label: t("home.profileMenu.mode", "Mode"), icon: voiceMode ? Hand : Mic, action: onMode,
       target: voiceMode ? t("home.profileMenu.touch", "Touch") : t("home.profileMenu.voice", "Voice") },
   ];
@@ -82,7 +80,7 @@ export function ProfileMenu({
               className={`flex min-h-[80px] flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-center text-[14px] font-bold leading-tight ${isDark ? "bg-[#36224E] text-[#F4E9FF]" : "bg-[#F6EFFF] text-[#57208D]"}`}>
               <Icon size={20} aria-hidden="true" />
               {label}
-              <span className="flex items-center gap-1 text-[13px]"><ArrowRight size={14} aria-hidden="true" />{target}</span>
+              {target && <span className="flex items-center gap-1 text-[13px]"><ArrowRight size={14} aria-hidden="true" />{target}</span>}
             </button>
           ))}
         </div>

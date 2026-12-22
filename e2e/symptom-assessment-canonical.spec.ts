@@ -368,8 +368,8 @@ test("the real mobile Touch flow uses the canonical describe and safety scenes",
   const yesButton = controls.getByRole("button", { name: "Yes" });
   await expect(yesButton).toBeVisible();
   await expect(yesButton).toHaveAttribute("data-safety-tone", "warning");
-  await expect(yesButton).toHaveCSS("background-color", "rgb(58, 36, 46)");
-  await expect(yesButton).toHaveCSS("color", "rgb(253, 164, 175)");
+  await expect(yesButton).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(yesButton).toHaveCSS("color", "rgb(127, 29, 29)");
   await expect(page.getByTestId("input-triage-message")).toHaveCount(0);
 
   await page.screenshot({

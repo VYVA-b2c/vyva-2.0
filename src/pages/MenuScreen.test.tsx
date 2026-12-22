@@ -149,7 +149,7 @@ describe("MenuScreen", () => {
     expect(voiceHomeButton).toHaveClass("h-10");
     expect(voiceHomeButton).toHaveClass("w-10");
     expect(voiceHomeButton).toHaveClass("!min-h-10");
-    expect(voiceHomeButton).toHaveClass("bg-[#6D28D9]");
+    expect(voiceHomeButton).toHaveClass("bg-vyva-purple");
     expect(voiceHomeButton).toHaveClass("text-white");
   });
 

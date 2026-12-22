@@ -9,7 +9,7 @@
   --ct-red: #ac2449;
   --ct-ink: #271d32;
   color: var(--ct-ink);
-  background: linear-gradient(170deg, #f3eafd, #fffaf5 65%);
+  background: var(--vyva-light-surface);
 }
 .care-team[data-home-master-theme="dark"] {
   --ct-surface: #211634;

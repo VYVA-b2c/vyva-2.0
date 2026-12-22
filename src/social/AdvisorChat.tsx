@@ -512,7 +512,7 @@ export default function AdvisorChat({ preview = false }: { preview?: boolean }) 
     <>
       <SocialStyles />
       <main
-        className={`advisor-chat-theme vyva-page flex min-h-[calc(100vh-90px)] flex-col ${isDark ? "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]" : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)]"} ${showWellnessHub || showIntro ? "pb-[120px]" : "pb-[200px]"}`}
+        className={`advisor-chat-theme vyva-page flex min-h-[calc(100vh-90px)] flex-col ${isDark ? "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]" : "vyva-light-surface"} ${showWellnessHub || showIntro ? "pb-[120px]" : "pb-[200px]"}`}
         data-testid="advisor-chat-screen"
         data-home-master-theme={isDark ? "dark" : "light"}
       >

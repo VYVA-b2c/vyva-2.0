@@ -14,7 +14,7 @@ export function HealthWizardShell({ children, className, contentClassName, conte
   return (
     <div
       className={cn(
-        "min-h-full bg-[linear-gradient(180deg,var(--vyva-sky-a)_0%,var(--vyva-sky-b)_100%)]",
+        "min-h-full vyva-light-surface",
         className,
       )}
     >

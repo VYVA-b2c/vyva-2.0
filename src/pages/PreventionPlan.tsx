@@ -2955,7 +2955,7 @@ function PreventionPlanSkeleton({ isDark, copy }: { isDark: boolean; copy: Longe
         "min-h-[100svh] px-6 pb-40 pt-8",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)]",
+          : "vyva-light-surface",
       ].join(" ")}
       aria-label={copy.loadingLabel}
     >
@@ -3014,7 +3014,7 @@ export default function PreventionPlan({
         "min-h-[100svh] px-6 pb-40 pt-10 text-center",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F8F2FF]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+          : "vyva-light-surface text-[#241C30]",
       ].join(" ")}>
         <section className={["mx-auto max-w-[680px] rounded-[30px] border p-8", isDark ? "border-white/[0.12] bg-white/[0.07]" : "border-[#EEE8F1] bg-white shadow-[0_18px_42px_rgba(80,52,109,0.08)]"].join(" ")}>
           <h1 className="font-display text-[32px] font-semibold">{pageCopy.errorTitle}</h1>
@@ -3335,7 +3335,7 @@ export default function PreventionPlan({
 
   const surfaceClass = isDark
     ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F8F2FF]"
-    : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]";
+    : "vyva-light-surface text-[#241C30]";
   const cardClass = isDark
     ? "border-white/[0.12] bg-white/[0.07] shadow-[0_18px_48px_rgba(0,0,0,0.18)]"
     : "border-[#EEE8F1] bg-white shadow-[0_18px_42px_rgba(80,52,109,0.08)]";

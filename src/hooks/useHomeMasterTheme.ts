@@ -16,12 +16,12 @@ function readThemeOverride(): HomeMasterTheme | null {
 }
 
 export function readHomeMasterTheme(): HomeMasterTheme {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   if (window.location.pathname === "/shared-coach-frame") return "light";
   const override = readThemeOverride();
   if (override) return override;
   const stored = window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY);
-  return isHomeMasterTheme(stored) ? stored : "dark";
+  return isHomeMasterTheme(stored) ? stored : "light";
 }
 
 export function writeHomeMasterTheme(theme: HomeMasterTheme) {

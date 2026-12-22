@@ -90,7 +90,7 @@ export default function MenuScreen({
 }: MenuScreenProps = {}) {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const { isDark, toggleTheme } = useHomeMasterTheme();
+  const { isDark } = useHomeMasterTheme();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const navigateFromProfileMenu = (path: string) => {
@@ -104,7 +104,7 @@ export default function MenuScreen({
         "min-h-[calc(100svh-136px)]",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F7F0FF]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+          : "vyva-light-surface text-[#241C30]",
       ].join(" ")}
       data-testid="menu-screen"
       data-theme={isDark ? "dark" : "light"}
@@ -149,7 +149,6 @@ export default function MenuScreen({
             onClose={() => setProfileMenuOpen(false)}
             onNavigate={navigateFromProfileMenu}
             onMode={() => navigateFromProfileMenu(backPath)}
-            onTheme={toggleTheme}
           />
         ) : null}
 

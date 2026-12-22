@@ -4075,6 +4075,7 @@ describe("ConciergeScreen action hub", () => {
   });
 
   it.each([false, true])("offers the saved plumber before external search (decline: %s)", async (declineSaved) => {
+    window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
     voiceActionMock.action = {
       id: "voice-home-service-1",
       actionType: "concierge.home_service",

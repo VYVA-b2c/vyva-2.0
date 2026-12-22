@@ -87,7 +87,7 @@ describe("BenefitsNavigatorScreen", () => {
   it("uses Inés for the permanent voice and chat entry point", () => {
     renderScreen();
 
-    expect(screen.getByTestId("benefits-navigator-screen")).toHaveAttribute("data-home-master-theme", "dark");
+    expect(screen.getByTestId("benefits-navigator-screen")).toHaveAttribute("data-home-master-theme", "light");
     expect(canonicalVoiceButtonMock).toHaveBeenCalledWith(expect.objectContaining({
       agentSlug: "ines",
       dynamicVariables: expect.objectContaining({ app_entrypoint: "benefits_navigator" }),

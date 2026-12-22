@@ -23,7 +23,7 @@
 }
 .ci-public {
   min-height: 100svh;
-  background: linear-gradient(#f3e9fb, #fff9f2);
+  background: var(--vyva-light-surface);
 }
 .ci-public[data-home-master-theme="dark"] { background: linear-gradient(#20152e, #160f21); }
 .ci-frame {
@@ -130,4 +130,27 @@
   [data-vyva-text-size="large"] .ci-history .ci-panel { gap: .5rem; padding: .75rem; }
   [data-vyva-text-size="large"] .ci-history .ci-section { padding-top: .5rem; }
   [data-vyva-text-size="large"] .ci-history dl > div { padding-block: .375rem; }
+}
+
+[data-home-master-theme="light"] .ci-card {
+  border-color: transparent;
+  box-shadow: 0 6px 25px #3e15520a, 0 0 0 1px #3518440b;
+}
+[data-home-master-theme="light"] .checkin-ui :is(.ci-label, .ci-title, .ci-urgent) { font-weight: 600; }
+[data-home-master-theme="light"] .ci-answers { gap: 0; }
+[data-home-master-theme="light"] .ci-answers .ci-choice {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: .8rem 0;
+}
+[data-home-master-theme="light"] .ci-answers .ci-choice + .ci-choice { border-top: 1px solid #efeaf2; }
+[data-home-master-theme="light"] .ci-chevron { color: #8c789f; }
+[data-home-master-theme="light"] .ci-list { border: none; }
+[data-home-master-theme="light"] .ci-history .ci-meta { font-weight: 400; }
+@media (hover: hover) {
+  [data-home-master-theme="light"] .ci-answers button.ci-choice:hover {
+    box-shadow: none;
+    color: var(--ci-purple);
+  }
 }

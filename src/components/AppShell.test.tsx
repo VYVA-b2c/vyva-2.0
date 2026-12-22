@@ -351,7 +351,8 @@ describe("app shell route layout", () => {
     expect(content).toHaveClass(dockless ? "pb-0" : "pb-[112px]");
   });
 
-  it("uses the full current prototype surface for development Brain Coach hubs", () => {
+  it("uses the saved dark surface for development Brain Coach hubs", () => {
+    window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
     render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/dev/brain/focus"]}>
         <AppShell>
@@ -417,8 +418,9 @@ describe("app shell route layout", () => {
     "/informes/report-1",
     "/informes/brain-coach",
   ])(
-    "lets %s own the prototype topbar instead of rendering the global status surface",
+    "lets %s own the prototype topbar with a saved dark theme",
     (path) => {
+      window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
       render(
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
           <AppShell>

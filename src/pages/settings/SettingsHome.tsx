@@ -1,4 +1,5 @@
 import "./settings.css";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import {
   LogOut,
   type LucideIcon,
   MessageCircle,
+  Moon,
   Shield,
   Star,
   Trash2,
@@ -144,6 +146,7 @@ function formatPlanLabel(value: string | null | undefined) {
 export default function SettingsHome() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isDark, toggleTheme } = useHomeMasterTheme();
   const { logout } = useAuth();
   const { t } = useLanguage();
   const { toast } = useToast();
@@ -310,6 +313,17 @@ export default function SettingsHome() {
             onClick={() => navigate("/settings/account")}
             data-testid="button-settings-account"
           />
+          <button type="button" role="switch" aria-checked={isDark} onClick={toggleTheme}
+            data-testid="button-settings-dark-mode"
+            className="flex min-h-[57px] w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-vyva-purple/5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[14px] bg-[#F1E8FF] text-vyva-purple">
+              <Moon size={20} aria-hidden />
+            </span>
+            <span className="flex-1 text-[17px] font-bold leading-tight">{t("settings.home.rows.darkMode", "Dark mode")}</span>
+            <span aria-hidden className={`w-12 shrink-0 rounded-full p-1 ${isDark ? "bg-[#9B4CD9]" : "bg-[#82758F]"}`}>
+              <span className={`block size-5 rounded-full bg-white motion-safe:transition-transform ${isDark ? "translate-x-5" : ""}`} />
+            </span>
+          </button>
           <Row
             icon={Lock}
             iconBg="#EEF8F2"

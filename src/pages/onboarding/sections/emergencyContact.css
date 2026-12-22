@@ -2,7 +2,7 @@
   --em-brand: #6b21a8;
   --em-tint: #f3eaff;
   --em-muted: #64536e;
-  background: linear-gradient(165deg, #f8f2ff, var(--hm-profile-bg) 350px);
+  background: var(--vyva-light-surface);
   overflow-wrap: anywhere;
 }
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import type { NavigateOptions } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, Brain, Camera, Heart, Users, ConciergeBell, Stethoscope, Calendar, Car, PhoneCall, Mail, Pill, ShieldCheck, MessageCircle, MessageCircleHeart, FileText, HeartHandshake, HeartPulse, ChevronRight, ChevronDown, ChevronUp, PackageCheck, History, Headphones, Puzzle, Zap, Share2, Footprints, Hand, Home, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, Brain, Camera, Heart, Users, ConciergeBell, Stethoscope, Calendar, Car, PhoneCall, Mail, Pill, ShieldCheck, MessageCircle, MessageCircleHeart, FileText, HeartHandshake, HeartPulse, ChevronRight, ChevronDown, ChevronUp, PackageCheck, History, Headphones, Puzzle, Zap, Share2, Footprints, LayoutGrid, Home, UserRound, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import MedicationRefillAlertCard, { type MedicationRefillAlertResponse } from "@/features/medications/MedicationRefillAlertCard";
 import VoiceHero from "@/components/VoiceHero";
@@ -10,7 +10,7 @@ import MasterDashboardLayout, {
   type MasterFastHelpAction,
 } from "@/components/MasterDashboardLayout";
 import VyvaSessionCta from "@/components/VyvaSessionCta";
-import { HomeMasterActionControl, HomeMasterProfileControl, HomeMasterTopbar } from "@/components/HomeMasterTopControls";
+import { HomeMasterProfileControl, HomeMasterTopbar } from "@/components/HomeMasterTopControls";
 import CrossPillarSubflowCanvas, {
   isCrossPillarCompletionAction,
   type CrossPillarSubflowResult,
@@ -761,7 +761,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
     staleTime: 60 * 1000,
     retry: false,
   });
-  const { isDark: isHomeMasterDark, toggleTheme } = useHomeMasterTheme();
+  const { isDark: isHomeMasterDark } = useHomeMasterTheme();
   const voice = useOptionalVyvaVoice();
   const { firstName: profileFirstName, profile } = useProfile();
   const activeFastHelpImpressionIdRef = useRef<string | null>(null);
@@ -2317,7 +2317,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
   const showHomeVoiceOrbCue = homeInteractionMode === "voice";
   const showHomeVoiceFirstUseHint = showHomeVoiceOrbCue && homeIntentLayer === "home" && showVoiceOrbFirstUseHint;
   const homeMasterHeroSubtitle = showHomeVoiceOrbCue
-    ? t("home.master.touchOrbToBegin", "Touch the orb to begin.")
+    ? t("home.mode.tapToTalk", "Tap to talk to VYVA")
     : homeMasterNormalHeroSubtitle;
   const cardsByIntent: Record<HomeIntentLayer, MasterDashboardCard[]> = {
     home: homeMasterCards,
@@ -2958,7 +2958,6 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
       onClose={() => setHomeProfileMenuOpen(false)}
       onNavigate={handleProfileMenuNavigate}
       onMode={switchHomeModeFromProfileMenu}
-      onTheme={toggleTheme}
     />
   ) : null;
   // Home master design: latest VYVA wordmark header, greeting, dormant voice orb, four app-mode
@@ -2966,6 +2965,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
   return (
     <MasterDashboardLayout
       testId="home-master-layout"
+      presentationClassName="vyva-welcome"
       cardGridTestId="home-pillar-cards"
       fastHelpTestId="home-fast-help"
       launcherVariant="homeMaster"
@@ -2992,16 +2992,19 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
             />
             <span data-testid="home-dayline" aria-hidden="true" />
             <div
-              className="flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10"
+              className="justify-self-end"
               data-testid="home-topbar-action-pill"
             >
-              <HomeMasterActionControl
-                isDark={isHomeMasterDark}
-                icon={Hand}
-                ariaLabel={t("home.mode.openManual", "Open manual menu")}
+              <button
+                type="button"
+                className={`vyva-tap flex min-h-11 items-center gap-2 rounded-full px-4 font-body font-bold ${isHomeMasterDark ? "bg-white/10 text-white" : "bg-[#F3EAFD] text-vyva-purple"}`}
+                aria-label={t("home.mode.openManual", "Open manual menu")}
                 onClick={() => handleHomeShellNavigate(menuPath)}
-                testId="button-home-mode-touch"
-              />
+                data-testid="button-home-mode-touch"
+              >
+                <LayoutGrid size={18} aria-hidden />
+                {t("home.mode.menuLabel", "Menu")}
+              </button>
             </div>
           </HomeMasterTopbar>
           {homeProfileMenu}
@@ -3048,7 +3051,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
         action: {
           kind: "voice",
           label: t("home.mode.voiceCta", "Talk to VYVA"),
-          supportingLabel: t("home.master.voiceSupport", "Touch the orb to begin."),
+          supportingLabel: t("home.mode.tapToTalk", "Tap to talk to VYVA"),
           contextHint: `${t("home.master.voiceContext", "Home screen. Ask what the user needs and help them choose the safest next step.")} Current home context: ${selectedHomeContextMessage?.spokenText ?? selectedHomeContextMessage?.title ?? ""}`,
           voiceAgentSlug: "main-vyva",
           voiceDynamicVariables: {

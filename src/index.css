@@ -109,8 +109,9 @@
     --vyva-orb-purple: #7C3AED;
     --vyva-hero-a: #8B5CF6;
     --vyva-hero-b: #5B21B6;
-    --vyva-sky-a: #F4EAFB;
-    --vyva-sky-b: #FCF8F2;
+    --vyva-sky-a: #fffdfa;
+    --vyva-sky-b: #faf6ff;
+    --vyva-light-surface: linear-gradient(172deg, var(--vyva-sky-a) 30%, var(--vyva-sky-b));
     --vyva-green-deep: #0F7A50;
 
     --sidebar-background: 0 0% 98%;
@@ -155,6 +156,10 @@
 }
 
 @layer components {
+  .vyva-light-surface {
+    background: var(--vyva-light-surface);
+  }
+
   .vyva-page {
     @apply px-[22px] pb-8;
   }
@@ -802,7 +807,7 @@
 
 .home-master-profile-frame,
 .home-master-profile-page {
-  --hm-profile-bg: #fffcf8;
+  --hm-profile-bg: var(--vyva-sky-a);
   --hm-profile-border: #ede2d1;
   --hm-profile-text: #241c30;
   --hm-profile-muted: #806f85;
@@ -818,6 +823,10 @@
 
 .home-master-profile-page {
   background-color: var(--hm-profile-bg);
+}
+
+.home-master-profile-frame[data-home-master-theme="light"] {
+  background: var(--vyva-light-surface);
 }
 
 .home-master-profile-top-gradient {
@@ -1637,7 +1646,7 @@
   color: #F7F0FF;
 }
 [data-menu-canon="submenu"][data-home-master-theme="light"] {
-  background: radial-gradient(circle at 50% 0%, #F4EAFB 0%, #FFF9F3 72%);
+  background: var(--vyva-light-surface);
   color: #241C30;
 }
 [data-menu-canon="submenu"] header button[data-testid*="talk"],
@@ -1731,4 +1740,73 @@
 }
 .prototype-shell[data-home-master-theme="dark"] {
   --health-dock-base: #100a17;
+}
+
+/* Home and Health */
+.vyva-welcome[data-home-master-intent-layer="false"][data-home-master-theme="light"] {
+  background: radial-gradient(ellipse 52% 35% at 50% 46%, #f3eaff 0%, transparent 100%);
+}
+.vyva-welcome [data-testid="home-topbar"] { grid-template-columns: 44px 1fr auto; }
+.vyva-welcome [data-testid="button-home-hero-talk"] { width: 100%; }
+.vyva-welcome [data-testid="button-home-profile"] { width: 44px; height: 44px; }
+.vyva-welcome[data-home-master-theme="light"] [data-orb-state="idle"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  color: #6822a4 !important;
+  font-weight: 650;
+}
+@media (max-width: 767px) {
+  .vyva-welcome[data-home-master-intent-layer="false"] [data-testid="home-master-hero"] {
+    padding-top: clamp(.5rem, calc(26svh - 8.5rem), 7rem);
+  }
+  .vyva-welcome[data-home-master-intent-layer="false"] [data-testid="home-master-hero"] h1 {
+    font-weight: 600;
+    line-height: 1.12 !important;
+  }
+}
+@media (max-width: 360px) {
+  [data-vyva-text-size="large"] .vyva-welcome[data-home-master-intent-layer="false"] h1.vyva-home-master-readable {
+    font-size: 32px !important;
+  }
+}
+[data-home-master-theme="light"] [data-health-menu] {
+  margin-top: 1.5rem;
+  gap: 0;
+  background: white;
+  border-radius: 26px;
+  padding-inline: .875rem;
+  box-shadow: 0 6px 25px #3e15520a, 0 0 0 1px #3518440b;
+}
+[data-home-master-theme="light"] [data-health-menu] [data-vyva-card-layout] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: #281d34;
+  box-shadow: none;
+  padding-inline: 0;
+}
+[data-home-master-theme="light"] [data-health-menu] [data-vyva-card-layout] + [data-vyva-card-layout] { border-top: 1px solid #f0ebf2; }
+[data-home-master-theme="light"] [data-health-menu] [data-vyva-card-layout] > svg { color: #8c789f; }
+[data-home-master-theme="light"] [data-health-menu] [data-vyva-icon-tile="doctor"] { background: #f1e7ff; }
+[data-home-master-theme="light"] [data-health-menu] [data-vyva-icon-tile="utility"] { background: #e4f1ff; }
+[data-home-master-theme="light"] [data-health-menu] [data-vyva-card-layout] .mt-1 { color: #55495d; font-weight: 500; }
+@media (min-width: 768px) {
+  [data-home-master-theme="light"] [data-health-menu] {
+    grid-template-columns: 1fr;
+    width: 100%;
+    max-width: 36rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  [data-home-master-theme="light"] [data-health-menu] [data-vyva-card-layout] {
+    min-height: 94px;
+    grid-template-rows: auto;
+    align-items: center;
+  }
+  [data-home-master-theme="light"] [data-health-menu] [data-vyva-card-layout] > * {
+    grid-row: 1;
+    align-self: center;
+  }
 }

@@ -152,7 +152,7 @@ type CanonicalDetailFlowShellProps = {
 };
 
 const shellSurface = {
-  light: "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+  light: "vyva-light-surface text-[#241C30]",
   dark: "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]",
 };
 
