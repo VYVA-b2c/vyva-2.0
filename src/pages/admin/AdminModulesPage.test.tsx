@@ -43,12 +43,17 @@ describe("AdminModulesPage", () => {
     );
     const platformReadiness = screen.getByRole("heading", { name: "Platform readiness" }).closest("article")!;
     expect(within(platformReadiness).queryByRole("link", { name: "Concierge readiness" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Agent Studio" })).toHaveAttribute(
+    const businessConsole = screen.getByRole("heading", { name: "B2B – Business console" }).closest("article")!;
+    expect(within(businessConsole).queryByRole("link", { name: "Agent Studio" })).not.toBeInTheDocument();
+    expect(within(platformReadiness).getByRole("link", { name: "Agent Studio" })).toHaveAttribute(
       "href",
       "https://www.vyva.life/admin/agent-studio",
     );
-    expect(screen.getByRole("link", { name: "Agent Studio" })).toHaveAttribute("target", "_blank");
-    expect(screen.getByRole("link", { name: "Agent Studio" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(platformReadiness).getByRole("link", { name: "Agent Studio" })).toHaveAttribute("target", "_blank");
+    expect(within(platformReadiness).getByRole("link", { name: "Agent Studio" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
     expect(screen.queryByRole("link", { name: /welcome module/i })).not.toBeInTheDocument();
   });
 
