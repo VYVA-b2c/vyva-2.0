@@ -160,29 +160,29 @@ describe("MenuScreen", () => {
 
     expect(screen.getByTestId("menu-screen")).toHaveAttribute("data-theme", "dark");
     expect(screen.getByTestId("menu-screen")).toHaveClass("bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)]");
-    expect(screen.getByTestId("menu-tile-health")).toHaveClass("bg-transparent", "shadow-none");
+    expect(screen.getByTestId("menu-tile-health")).toHaveClass("md:bg-white/5");
     expect(screen.getByTestId("button-menu-profile")).toBeInTheDocument();
   });
 
-  it("uses the large canonical action grid shared with My Health", () => {
+  it("groups mobile actions with a single visible hint per destination", () => {
     renderMenu();
 
     const grid = screen.getByTestId("menu-tile-grid");
     const firstTile = screen.getByTestId("menu-tile-health");
 
-    expect(grid).toHaveClass("grid", "grid-cols-1", "gap-4", "md:grid-cols-2", "md:gap-5");
-    expect(firstTile).toHaveClass("min-h-[84px]", "md:min-h-[158px]", "w-full", "rounded-[26px]");
+    expect(grid).toHaveClass("grid", "grid-cols-1", "max-md:divide-y", "md:grid-cols-2", "md:gap-5");
+    expect(firstTile).toHaveClass("min-h-[92px]", "md:min-h-[136px]", "w-full", "md:rounded-[26px]");
     expect(screen.getByTestId("menu-tile-health-title")).toHaveTextContent("My Health");
     expect(screen.getByTestId("menu-tile-health-title")).toHaveClass("font-display", "text-[20px]", "font-semibold", "md:text-[24px]");
     expect(screen.getByTestId("menu-tile-health-title")).not.toHaveClass("truncate");
     expect(screen.getByTestId("menu-tile-health-title").parentElement).toHaveClass("vyva-home-master-fixed-type");
-    expect(screen.getByTestId("menu-tile-health-detail-text")).toHaveTextContent("Check-ins & medicines");
-    expect(screen.getByTestId("menu-tile-health-detail-text")).toHaveClass("sr-only");
-    expect(screen.getByTestId("menu-tile-health-detail")).toHaveClass("sr-only");
+    for (const tile of MENU_TILES) {
+      expect(within(grid).getByText(tile.detail)).not.toHaveClass("sr-only");
+    }
     expect(firstTile).toHaveAccessibleName("My Health. Check-ins & medicines");
     expect(firstTile.querySelector('[data-vyva-icon="utility"]')).toBeInTheDocument();
     expect(firstTile.querySelector("svg.lucide-chevron-right")).toBeInTheDocument();
-    expect(firstTile.querySelector("svg.lucide-arrow-up-right")).toBeInTheDocument();
+    expect(firstTile.querySelector("svg.lucide-arrow-up-right")).not.toBeInTheDocument();
   });
 
   it("matches the Home master responsive shell width without becoming fixed-width", () => {
@@ -195,16 +195,14 @@ describe("MenuScreen", () => {
     expect(shell).toHaveClass("max-w-[430px]");
     expect(shell).toHaveClass("sm:max-w-[680px]");
     expect(shell).toHaveClass("lg:max-w-[900px]");
-    expect(shell).toHaveClass("px-6", "sm:px-7", "pt-8");
+    expect(shell).toHaveClass("px-6", "sm:px-7", "pt-4");
     expect(topbar).toHaveClass("grid-cols-[40px_1fr_40px]");
     expect(topbar).not.toHaveClass("px-1", "sm:px-3", "lg:px-5");
     expect(screen.getByTestId("button-menu-profile")).toHaveClass("h-10", "w-10");
     expect(screen.getByTestId("button-menu-voice-home")).toHaveClass("h-10", "w-10");
     expect(screen.getByTestId("menu-screen")).not.toHaveClass("px-5", "md:px-8");
-    expect(screen.getByRole("heading", { name: "Menu" })).toHaveClass("sr-only");
-    expect(screen.getByRole("heading", { name: "Menu" })).toHaveClass("md:not-sr-only");
-    expect(screen.getByTestId("menu-grid-stage")).toHaveClass("mt-7");
-    expect(screen.getByTestId("menu-grid-stage")).not.toHaveClass("md:items-center");
+    expect(screen.getByRole("heading", { name: "Menu" })).not.toHaveClass("sr-only");
+    expect(screen.getByTestId("menu-grid-stage")).toHaveClass("md:items-center");
     expect(screen.getByTestId("menu-screen")).not.toHaveClass("pb-[calc(120px+env(safe-area-inset-bottom))]");
   });
 });

@@ -312,14 +312,12 @@ test.describe("home master visual contract", () => {
     expect(Math.abs(titleTops[0] - titleTops[1])).toBeLessThan(2);
     expect(Math.abs(titleTops[2] - titleTops[3])).toBeLessThan(2);
     expect(titleTops[2]).toBeGreaterThan(titleTops[0]);
-    const detailsAreScreenReaderOnly = await page.locator('[data-testid$="-detail"]').evaluateAll((elements) =>
-      elements.every((element) => {
-        const style = getComputedStyle(element);
-        return element.classList.contains("sr-only") && style.position === "absolute" &&
-          style.overflow === "hidden" && element.getBoundingClientRect().width <= 1;
-      }),
-    );
-    expect(detailsAreScreenReaderOnly).toBe(true);
+    const details = page.getByTestId("menu-tile-grid").locator('[data-testid$="-detail"]');
+    await expect(details).toHaveCount(4);
+    for (const hint of await details.all()) {
+      await expect(hint).toBeVisible();
+      expect((await hint.boundingBox())!.width).toBeGreaterThan(1);
+    }
 
     const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(hasHorizontalOverflow).toBe(false);
