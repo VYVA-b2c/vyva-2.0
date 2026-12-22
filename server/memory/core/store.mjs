@@ -1,3 +1,4 @@
+import { scheduledFact, preferenceCode } from './scheduled-facts.mjs'
 import { randomUUID } from 'node:crypto'
 
 import {
@@ -141,6 +142,13 @@ export function service(tx, flags, provider) {
         const state = await load(q, target)
         const links = await linksFor(q, target)
         await authorize(q, c, link)
+        if (c.scheduledSubject) {
+          const members = await q(`select 1 from users u join profile_memberships m
+            on m.user_id=u.id and m.profile_id=u.active_profile_id
+            where u.id=$1 and m.profile_id=$2 and m.status='active' and m.role='elder'
+            for share of u,m`, [c.actor,c.profile])
+          requireThat(members.length === 1)
+        }
         const rev = state.revision
         const response = apply(
           state,
@@ -184,11 +192,51 @@ export function service(tx, flags, provider) {
       throw error
     }
   }
+  // Trusted identity bridge only. No HTTP route, cross-tenant import or export.
+  async function bindScheduled(owner, subject, proof) {
+    requireThat(owner.tenant==='consumer' && owner.role==='self' &&
+      proof?.method==='verified-device' && proof.subject===subject &&
+      proof.profile===owner.profile && proof.actor===owner.actor &&
+      /^[a-f0-9]{64}$/.test(subject) && Date.parse(proof.expires)>Date.now())
+    return tx(async q=>{
+      const source=await lookup(q,owner,false)
+      requireThat(source.owner_account===owner.actor)
+      const state=await load(q,source.person)
+      await provision(q,{tenant:'scheduled_voice',profile:subject,actor:owner.actor},
+        source.person,{method:proof.method,expires:proof.expires})
+      state.scheduledVoice=null
+      state.revision++
+      await persist(q,source.person,state)
+      await audit(q,source.person,{agent:'bridge'},'scheduled_link','allowed',state.revision)
+    })
+  }
+  // Private invocation only. A one-use nonce cannot mint a second session.
+  async function scheduled(subject, nonce, deadline, cue, revision) {
+    requireThat(flags.scheduledVoice === true && flags.pilotSubject === subject && Date.now() < deadline)
+    const c = await tx(async q => {
+      const binding = await lookup(q, { tenant: 'scheduled_voice', profile: subject }, false)
+      const [owner] = await q("select * from shared_memory.links where person=$1 and tenant='consumer'", [binding.person])
+      requireThat(owner && binding.owner_account === owner.owner_account &&
+        binding.verified_by === 'verified-device' && Date.parse(binding.expires_at) > Date.now())
+      await q(`insert into shared_memory.sessions(id,person,tenant,channel,actor,role,method,expires_at)
+        values ($1,$2,'consumer','voice',$3,'self','verified-device',to_timestamp($4/1000.0))`,
+        [nonce, owner.person, owner.owner_account, deadline])
+      return { tenant:'consumer', actor:owner.owner_account, profile:owner.profile,
+        role:'self', agent:'brain_coach', channel:'voice', audience:'private',
+        session:nonce, scheduledSubject:subject }
+    })
+    try {
+      const fact=cue && scheduledFact(cue)
+      requireThat(!cue || fact)
+      const result = await run(c, fact ? {...fact, revision} : {op:'recall'})
+      return { revision:result.revision, cue:result.facts?.map(preferenceCode).find(Boolean) ?? null }
+    } finally { await revokeSession(nonce) }
+  }
   // Internal identity bridge only. Never expose link or verify to an end user or a model.
   async function link(owner, care, options) {
     requireThat(
       owner.tenant === 'consumer' &&
-        care.tenant !== 'consumer' &&
+        care.tenant !== 'consumer' && care.tenant !== 'scheduled_voice' &&
         options?.method &&
         options.expires &&
         Date.parse(options.expires) > Date.now(),
@@ -249,6 +297,7 @@ export function service(tx, flags, provider) {
         'update shared_memory.sessions set revoked_at=now() where tenant=$1 and person=$2',
         [tenant, link.person],
       )
+      if (tenant==='scheduled_voice') state.scheduledVoice=null
       state.grants = state.grants.filter((g) => g.tenant !== tenant)
       state.revision++
       await persist(q, link.person, state)
@@ -333,5 +382,5 @@ export function service(tx, flags, provider) {
     })
     return true
   }
-  return { run, work, link, verify, revokeSession, unlink }
+  return { run, work, link, verify, revokeSession, unlink, scheduled, bindScheduled }
 }

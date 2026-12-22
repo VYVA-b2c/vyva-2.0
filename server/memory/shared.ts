@@ -11,6 +11,7 @@ import { pool } from "../db.js";
 const endpoint = () => process.env.VYVA_MEMORY_URL;
 const credential = () => process.env.VYVA_MEMORY_TOKEN;
 const permitted = [
+  "scheduled_voice",
   "save",
   "capture",
   "context",
@@ -59,6 +60,8 @@ async function active(req: Request) {
 }
 type MemoryResponse = {
   status?: string;
+  scheduledAvailable?: boolean;
+  scheduledEnabled?: boolean;
   revision?: number;
   pendingRemoval?: boolean;
   pace?: string;
@@ -157,7 +160,7 @@ export async function sharedHandler(req: Request, res: Response) {
     const c = await active(req);
     if (!c || !permitted.includes(req.body?.op)) return res.sendStatus(403);
     const cmd = { ...req.body };
-    if (["capture", "context"].includes(cmd.op) && !configured())
+    if (["scheduled_voice", "capture", "context"].includes(cmd.op) && !configured())
       return res.sendStatus(403);
     if (c.role !== "self") {
       if (cmd.op === "review")
@@ -254,6 +257,8 @@ export async function sharedHandler(req: Request, res: Response) {
       return res.json({
         revision: result.revision,
         status: result.status,
+        scheduledAvailable: result.scheduledAvailable,
+        scheduledEnabled: result.scheduledEnabled,
         profile: c.profile,
       });
     if (cmd.op === "review") {

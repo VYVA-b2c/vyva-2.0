@@ -2,6 +2,36 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/queryClient";
 import { memoryAction, memoryVoice } from "@/lib/sharedMemory";
 
+function ScheduledPreferences({ profile }: {profile:string}) {
+  const [state,setState]=useState<{revision:number;status:string;scheduledEnabled:boolean;scheduledAvailable:boolean}>();
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    memoryAction({op:"status"},profile).then(s=>{if(live)setState(s)}).catch(()=>{});
+    return ()=>{ live=false };
+  },[profile]);
+  if (!state || (!state.scheduledAvailable && !state.scheduledEnabled)) return null;
+  const enabled=state.scheduledEnabled;
+  return <fieldset className="space-y-2" disabled={busy}>
+    <legend>Scheduled Brain Coach calls</legend>
+    <p>Allow your linked WhatsApp coach to use and save selected shared preferences before practice. These include speaking style, hobbies, puzzles, routines, goals and feedback. Your coach can use one preference in the opening conversation. Other authorized coaches can use saved preferences under their own access rules. This stays on until you turn it off or pause or clear memory. No answers, scores or transcripts are saved to memory.</p>
+    <p>Before starting, say “Please remember to speak slowly”, “Please remember to keep instructions short” or “Please remember to explain before starting”.</p>
+    <button type="button" className="rounded-xl border px-4 py-3" disabled={!enabled && state.status!=="on"}
+      onClick={async()=>{
+        setBusy(true);
+        try {
+          await memoryAction({op:"scheduled_voice",version:2,revision:state.revision,enabled:!enabled},profile);
+          setNotice("");
+        } catch { setNotice("Change not confirmed. Check the setting and try again."); }
+        try {setState(await memoryAction({op:"status"},profile));}
+        catch {setNotice("Refresh to verify the current setting.");}
+        setBusy(false);
+      }}>{enabled?"Turn off scheduled memory":"Allow scheduled memory"}</button>
+    <output aria-live="polite">{notice}</output>
+  </fieldset>;
+}
+
 // A private conversation. Scored games and room audio never enter this path.
 export function CoachConversation({ profile }: { profile: string }) {
   const [active, setActive] = useState("");
@@ -187,6 +217,7 @@ export function CoachConversation({ profile }: { profile: string }) {
         )}
       </div>
       <output aria-live="polite">{notice}</output>
+      <ScheduledPreferences key={profile} profile={profile} />
     </section>
   );
 }

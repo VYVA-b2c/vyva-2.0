@@ -1,3 +1,4 @@
+import { preferenceCode } from './scheduled-facts.mjs'
 import { randomUUID } from 'node:crypto'
 
 import { agents, careAgents, isCatalog, names, attributes } from './catalog.mjs'
@@ -116,6 +117,27 @@ export function apply(state, links, ctx, cmd, flags) {
   const changed = () => {
     state.revision++
   }
+  const scheduled = links.find(l => l.tenant === 'scheduled_voice' && l.profile === flags.pilotSubject &&
+    current(l) && l.expires_at && l.verified_by === 'verified-device' &&
+    l.owner_account === actor && l.person === link.person)
+  const consent = state.scheduledVoice
+  const opted = Boolean(scheduled && consent?.version === 2 &&
+    consent.binding === scheduled.alias && consent.owner === link.alias)
+  if (op === 'scheduled_voice') {
+    requireThat(manager && cmd.revision === state.revision &&
+      (cmd.enabled === false || (cmd.enabled === true && engaged && scheduled &&
+        flags.scheduledVoice === true && cmd.version === 2)))
+    state.scheduledVoice = cmd.enabled
+      ? { version: 2, binding: scheduled.alias, owner: link.alias } : null
+    state.journal.push({ at: now, action: cmd.enabled ? 'scheduled_on' : 'scheduled_off',
+      version: 2, revision: ++state.revision })
+    return { status: state.status, revision: state.revision }
+  }
+  if (channel === 'voice' && tenant === 'consumer' && flags.scheduledVoice) {
+    requireThat(self && !group && engaged && opted && agent === 'brain_coach' &&
+      ctx.scheduledSubject === scheduled.profile &&
+      (op === 'recall' || (op === 'save' && !cmd.cue && preferenceCode(cmd))))
+  }
   const management = [
     'enable',
     'pause',
@@ -223,7 +245,8 @@ export function apply(state, links, ctx, cmd, flags) {
     })
   }
   if (op === 'status' && manager)
-    return { status: state.status, revision: state.revision }
+    return { status: state.status, revision: state.revision,
+      scheduledAvailable: Boolean(flags.scheduledVoice && scheduled), scheduledEnabled: opted }
   if (op === 'review') {
     requireThat(
       manager ||
@@ -278,7 +301,8 @@ export function apply(state, links, ctx, cmd, flags) {
   }
   if (op === 'recall') {
     requireThat(self && engaged && flags.read && known)
-    const items = allowedItems()
+    const items = allowedItems().filter(i => !ctx.scheduledSubject ||
+      (preferenceCode(i) && i.tenant === 'consumer' && i.alias === link.alias))
     if (group)
       return { pace: items.some((i) => i.cue === 'slow') ? 'gentle' : null }
     const ranked = new Map((ctx.ranked || []).map((key, index) => [key, index]))
@@ -294,7 +318,7 @@ export function apply(state, links, ctx, cmd, flags) {
       )
     const selected = items
       .filter((i) => !ctx.requireMatch || Number.isFinite(score(i)))
-      .sort((a, b) => score(a) - score(b))
+      .sort((a, b) => ctx.scheduledSubject ? Date.parse(b.created) - Date.parse(a.created) : score(a) - score(b))
       .slice(0, 4)
     return {
       revision: state.revision,
@@ -354,6 +378,7 @@ export function apply(state, links, ctx, cmd, flags) {
           !disabled(flags, 'channels', channel) &&
           !disabled(flags, 'tenants', tenant)),
     )
+    if (op === 'pause') state.scheduledVoice = null
     state.status = op === 'pause' ? 'paused' : 'on'
     state.journal.push({
       at: now,
@@ -369,6 +394,7 @@ export function apply(state, links, ctx, cmd, flags) {
     requireThat(cmd.confirm === true, 'confirmation_required')
     state.items.forEach(retire)
     state.grants = []
+    state.scheduledVoice = null
     state.clearAt = now
   } else if (['remove', 'restrict', 'correct'].includes(op)) {
     const item = state.items.find((i) => i.id === cmd.id && !i.deleted)
