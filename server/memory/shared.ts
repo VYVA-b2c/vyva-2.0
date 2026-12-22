@@ -58,6 +58,16 @@ async function active(req: Request) {
     assigned: true,
   };
 }
+// Only a signed-in owner on the same live revision may open the private Concierge.
+export async function conciergeAllowed(req: Request, revision: unknown) {
+  if (!configured() || !Number.isSafeInteger(revision) ||
+      !req.get("x-vyva-memory-profile") || !speakers.includes("concierge")) return false;
+  const owner = await active(req);
+  if (owner?.role !== "self" || owner.profile !== req.get("x-vyva-memory-profile")) return false;
+  const state = await call(owner, "dashboard", { op: "status" });
+  return state.status === "on" && state.revision === revision;
+}
+
 type MemoryResponse = {
   status?: string;
   scheduledAvailable?: boolean;

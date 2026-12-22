@@ -152,12 +152,13 @@ export const agents = {
   }),
   companion: entry('Companion', companion, { shared: true }),
   concierge: entry('Concierge', [
-    ...base,
+    'communication_preferences',
+    'boundaries_and_avoidances',
+    'language_and_culture',
     'interests_and_hobbies',
     'social_preferences',
     'daily_routines',
-    'upcoming_events',
-  ]),
+  ], { shared: true }),
   social: entry('Social rooms', [], { write: [] }),
   provider: entry('Provider', [...base, 'care_preferences']),
   ...Object.fromEntries(

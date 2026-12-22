@@ -57,11 +57,19 @@ async function verify() {
     await verifyProject();
     console.log("[shared-memory] Project identity verified");
     await production();
+    const key = process.env.ELEVENLABS_API_KEY || process.env.ELEVENLABS_CONVAI_API_KEY;
+    if (!key) throw Error("concierge_signature");
+    const signed = await fetch("https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=agent_0001m819rsyder389hy8scwqfd8f&include_conversation_id=true", {
+      headers: { "xi-api-key": key }, redirect: "error", signal: AbortSignal.timeout(10000),
+    });
+    if (!signed.ok || !(await signed.json()).signed_url?.startsWith("wss://")) throw Error("concierge_signature");
+    console.log("[shared-memory] Private Concierge signing verified");
     console.log("[shared-memory] Private storage ready");
     run("dashboard", { op: "enable" });
-    for (const [from, to, text] of [
-      ["garden", "brain_coach", "I love growing roses in my garden."],
-      ["brain_coach", "garden", "I prefer a gentle pace with long pauses."],
+    for (const [from, text] of [
+      ["garden", "I love growing roses in my garden."],
+      ["brain_coach", "I prefer a gentle pace with long pauses."],
+      ["concierge", "I enjoy listening to jazz."],
     ]) {
       const fact = interpret(text, from);
       if (fact.op !== "save") throw Error("classification");
@@ -75,15 +83,18 @@ async function verify() {
         if (job.stage === "skipped") throw Error("unconfirmed");
       }
       if (job.stage !== "ready") throw Error("indexing");
-      const ranked = await provider.search(alias, to, text);
-      const ids = await inventory();
-      const verified = [...new Set([...ranked, ...ids.keys()])]
-        .filter((id) => ids.has(id))
-        .map((id) => id + ":" + ids.get(id));
-      const { facts } = run(to, { op: "recall" }, verified);
-      if (!facts.some((f) => f.source === from && f.text === text))
-        throw Error("recall");
-      console.log("[shared-memory] Verified " + from + " to " + to);
+      for (const recipient of ["garden", "brain_coach", "concierge"]) {
+        if (recipient === from) continue;
+        const ranked = await provider.search(alias, recipient);
+        const ids = await inventory();
+        const verified = [...new Set([...ranked, ...ids.keys()])]
+          .filter((id) => ids.has(id))
+          .map((id) => id + ":" + ids.get(id));
+        const { facts: matches } = run(recipient, { op: "recall" }, verified);
+        if (!matches.some((f) => f.source === from && f.text === text))
+          throw Error("recall");
+        console.log("[shared-memory] Verified " + from + " to " + recipient);
+      }
     }
   } finally {
     try {
@@ -106,6 +117,7 @@ if (
     await verify();
   } catch (error) {
     const safe = [
+      "concierge_signature",
       "classification",
       "unconfirmed",
       "indexing",
