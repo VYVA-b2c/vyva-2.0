@@ -758,6 +758,14 @@
     },
     "privacy": {
       "title": "Privacy & consent",
+      "teamTitle": "Care team sharing",
+      "coachTitle": "Brain Coach access",
+      "dataTitle": "Data use",
+      "dataHint": "You can’t change usage analytics or AI improvement settings here.",
+      "allowed": "Allowed",
+      "blocked": "Not allowed",
+      "reviewHint": "These permissions are set in the invitation. This view is read-only.",
+      "coachHint": "Every permission includes the summary. Turn off the summary to remove all access for this person.",
       "vyvaDataUse": "VYVA DATA USE",
       "whatIShare": "WHAT I SHARE & WITH WHOM",
       "analyticsLabel": "Usage analytics",
@@ -801,24 +809,24 @@
         },
         "permissions": {
           "viewSummary": {
-            "label": "View Brain Coach summary",
-            "description": "Current streak, plan completion, recent domains, and recent activities."
+            "label": "View summary",
+            "description": "See streaks, progress and recent activities."
           },
           "managePlanPreferences": {
-            "label": "Manage plan preferences",
-            "description": "Focus domains, excluded activities, session length, and weekly goal."
+            "label": "Edit training plan",
+            "description": "Choose focus areas, activities, session length and weekly goals."
           },
           "manageSchedule": {
             "label": "Manage schedule",
-            "description": "Pause or resume Brain Coach rhythm and training times."
+            "description": "Pause, resume or reschedule sessions."
           },
           "sendNudges": {
-            "label": "Send in-app nudges",
-            "description": "Gentle Brain Coach reminders inside VYVA only."
+            "label": "Send reminders",
+            "description": "Only inside VYVA."
           },
           "previewPlan": {
             "label": "Preview plan",
-            "description": "See proposed Brain Coach activities without changing today's plan."
+            "description": "See suggested activities without changing the plan."
           }
         }
       },

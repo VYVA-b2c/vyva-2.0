@@ -19,7 +19,6 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { ToggleRow } from "@/components/onboarding/ToggleRow";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import "./settings.css";
 import { useToast } from "@/hooks/use-toast";
@@ -268,11 +267,8 @@ const PrivacySettings = () => {
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [globalToggles, setGlobalToggles] = useState({
-    analytics: false,
-    dataImprovement: false,
-  });
-  const [expandedPerson, setExpandedPerson] = useState<string | null | undefined>(undefined);
+  const [expandedPerson, setExpandedPerson] = useState<string | null>(null);
+  const [expandedCoach, setExpandedCoach] = useState<string | null>(null);
   const [savingPermissionId, setSavingPermissionId] = useState<string | null>(null);
 
   const permissionStatusLabel = (permissions: Partial<BrainCoachCaregiverPermissions> | null | undefined) => {
@@ -390,9 +386,6 @@ const PrivacySettings = () => {
     onSettled: () => setSavingPermissionId(null),
   });
 
-  const toggleGlobal = (key: keyof typeof globalToggles) =>
-    setGlobalToggles((prev) => ({ ...prev, [key]: !prev[key] }));
-
   const handleBrainCoachPermissionToggle = (
     member: BrainCoachPermissionMember,
     key: BrainCoachCaregiverPermissionKey,
@@ -403,26 +396,6 @@ const PrivacySettings = () => {
     setSavingPermissionId(savingId);
     updateBrainCoachPermission.mutate({ member, key, nextValue });
   };
-
-  const renderReadOnlySwitch = (enabled: boolean, label: string, memberName: string) => (
-    <div
-      role="status"
-      aria-label={t("settings.privacy.careTeam.sharingAria", "{{label}} for {{member}}: {{status}}", {
-        label,
-        member: memberName,
-        status: enabled
-          ? t("settings.privacy.careTeam.shared", "shared")
-          : t("settings.privacy.careTeam.notShared", "not shared"),
-      })}
-      className={`relative h-8 w-14 flex-shrink-0 rounded-full ${enabled ? "bg-vyva-purple" : "bg-[#DDD5C8]"}`}
-    >
-      <div
-        className={`absolute top-0.5 h-7 w-7 rounded-full bg-white shadow ${
-          enabled ? "left-[26px]" : "left-0.5"
-        }`}
-      />
-    </div>
-  );
 
   const renderCareTeamPrivacy = () => {
     if (careTeamQuery.isLoading) {
@@ -439,7 +412,7 @@ const PrivacySettings = () => {
           <p className="font-body text-[15px] font-black text-vyva-text-1">
             {t("settings.privacy.careTeam.loadErrorTitle", "Care-team sharing could not be loaded.")}
           </p>
-          <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
+          <p className="mt-1 font-body text-[14px] leading-snug text-vyva-text-2">
             {t("settings.privacy.careTeam.loadErrorDescription", "Open Care Team to review invitations and sharing access.")}
           </p>
         </div>
@@ -453,7 +426,7 @@ const PrivacySettings = () => {
           <p className="font-body text-[16px] font-black text-vyva-text-1">
             {t("settings.privacy.careTeam.emptyTitle", "No care-team members yet.")}
           </p>
-          <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
+          <p className="mt-1 font-body text-[14px] leading-snug text-vyva-text-2">
             {t("settings.privacy.careTeam.emptyDescription", "Add a caregiver, family member, or doctor before sharing profile updates.")}
           </p>
           <button
@@ -468,10 +441,9 @@ const PrivacySettings = () => {
       );
     }
 
-    const activeExpandedPerson = expandedPerson === undefined ? members[0]?.id ?? null : expandedPerson;
     return members.map((member) => {
       const memberName = careTeamDisplayName(member);
-      const isOpen = activeExpandedPerson === member.id;
+      const isOpen = expandedPerson === member.id;
       return (
         <div
           key={member.id}
@@ -480,20 +452,21 @@ const PrivacySettings = () => {
         >
           <button
             data-testid={`button-privacy-expand-${member.id}`}
+            aria-expanded={isOpen}
             onClick={() => setExpandedPerson(isOpen ? null : member.id)}
-            className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-vyva-warm/40"
+            className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-vyva-warm/40"
           >
             <div
-              className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl font-body text-[16px] font-black text-white shadow-[0_10px_22px_rgba(107,33,168,0.16)]"
-              style={{ background: "#6B21A8" }}
+              aria-hidden
+              className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#F0E7FF] text-[18px] font-bold text-vyva-purple"
               data-testid={`avatar-privacy-${member.id}`}
             >
               {memberName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-body text-[17px] font-black text-vyva-text-1">{memberName}</p>
-                <span className={`rounded-full px-2.5 py-1 font-body text-[11px] font-black ${careTeamStatusClassName(member.status)}`}>
+                <p className="font-body text-[17px] font-bold text-vyva-text-1 [overflow-wrap:anywhere]">{memberName}</p>
+                <span className={`rounded-full px-2.5 py-1 font-body text-[13px] font-bold ${careTeamStatusClassName(member.status)}`}>
                   {careTeamStatusLabel(member.status)}
                 </span>
               </div>
@@ -507,27 +480,28 @@ const PrivacySettings = () => {
 
           {isOpen && (
             <div
-              className="border-t border-vyva-border bg-vyva-cream/60"
+              className="border-t border-vyva-border bg-white"
               data-testid={`section-privacy-detail-${member.id}`}
             >
+              <p className="settings-help px-4 py-3">{t("settings.privacy.reviewHint")}</p>
               {SHARING_PERMISSION_COPY.map((permission) => {
                 const label = t(`settings.privacy.sharingPermissions.${permission.translationKey}.label`, permission.label);
+                const allowed = Boolean(member[permission.key]);
+                const Icon = permission.icon;
                 return (
-                  <ToggleRow
-                  key={permission.key}
-                  icon={permission.icon}
-                  iconBg="#F5F3FF"
-                  iconColor="#6B21A8"
-                  label={label}
-                  sub={t(`settings.privacy.sharingPermissions.${permission.translationKey}.description`, permission.description)}
-                  rightContent={renderReadOnlySwitch(Boolean(member[permission.key]), label, memberName)}
-                  testId={`sharing-status-${member.id}-${permission.key}`}
-                />
+                  <div
+                    key={permission.key}
+                    className="flex items-center gap-2 border-t border-vyva-border px-4 py-3"
+                    data-testid={`sharing-status-${member.id}-${permission.key}`}
+                  >
+                    <Icon size={17} className="shrink-0 text-vyva-purple" aria-hidden />
+                    <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{label}</span>
+                    <span className={`max-w-[40%] rounded-xl px-2 py-1 text-center text-[14px] font-bold leading-tight ${allowed ? "bg-[#DCF7ED] text-[#116658]" : "bg-[#F3F0F6] text-[#5D5369]"}`}>
+                      {allowed ? t("settings.privacy.allowed") : t("settings.privacy.blocked")}
+                    </span>
+                  </div>
                 );
               })}
-              <p className="border-t border-vyva-border px-5 py-3 font-body text-[12px] font-bold text-vyva-text-3">
-                {t("settings.privacy.careTeam.sharingSource", "Sharing access is based on the latest care-team invitation settings.")}
-              </p>
             </div>
           )}
         </div>
@@ -550,7 +524,7 @@ const PrivacySettings = () => {
           <p className="font-body text-[15px] font-black text-vyva-text-1">
             {t("settings.privacy.brainCoach.loadErrorTitle", "Brain Coach access could not be loaded.")}
           </p>
-          <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
+          <p className="mt-1 font-body text-[14px] leading-snug text-vyva-text-2">
             {t("settings.privacy.brainCoach.seniorOnly", "Only the senior account can change caregiver Brain Coach permissions.")}
           </p>
         </div>
@@ -564,7 +538,7 @@ const PrivacySettings = () => {
           <p className="font-body text-[15px] font-black text-vyva-text-1">
             {t("settings.privacy.brainCoach.emptyTitle", "No active caregivers yet.")}
           </p>
-          <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
+          <p className="mt-1 font-body text-[14px] leading-snug text-vyva-text-2">
             {t("settings.privacy.brainCoach.emptyDescription", "Invite a caregiver or family member before granting Brain Coach access.")}
           </p>
         </div>
@@ -573,75 +547,82 @@ const PrivacySettings = () => {
 
     return members.map((member) => {
       const permissions = normalizeBrainCoachCaregiverPermissions(member.brainCoachPermissions);
+      const isOpen = expandedCoach === member.id;
       const statusLabel = permissionStatusLabel(permissions);
       return (
         <div key={member.id} className="border-t border-vyva-border first:border-t-0" data-testid={`brain-coach-permissions-member-${member.id}`}>
-          <div className="flex items-center gap-4 px-4 py-3">
-            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-[#6B21A8] font-body text-[16px] font-black text-white shadow-[0_10px_22px_rgba(107,33,168,0.16)]">
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            data-testid={`button-brain-${member.id}`}
+            onClick={() => setExpandedCoach(isOpen ? null : member.id)}
+            className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-purple-50"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#E3F8F3] text-[18px] font-bold text-[#087568]" aria-hidden>
               {memberDisplayName(member).charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-body text-[17px] font-black text-vyva-text-1">{memberDisplayName(member)}</p>
-              <p className="font-body text-[14px] text-vyva-text-2">{memberRoleLabel(member)}</p>
-            </div>
-            <span className="rounded-full bg-[#F5F0FF] px-3 py-1 text-[12px] font-black text-vyva-purple">
-              {statusLabel}
             </span>
-          </div>
-
-          <div className="border-t border-vyva-border bg-vyva-cream/60">
-            {BRAIN_COACH_PERMISSION_COPY
-              .filter((permission) => BRAIN_COACH_CAREGIVER_PERMISSION_KEYS.includes(permission.key))
-              .map((permission) => {
-                const isOn = permissions[permission.key];
-                const savingId = `${member.id}:${permission.key}`;
-                const isSaving = savingPermissionId === savingId;
-                const isBusy = Boolean(savingPermissionId);
-                const Icon = permission.icon;
-                return (
-                  <div
-                    key={permission.key}
-                    className="flex items-center gap-4 border-t border-vyva-border px-4 py-4 first:border-t-0"
-                    data-testid={`row-brain-coach-${member.id}-${permission.key}`}
-                  >
-                    <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[11px] bg-[#F5F3FF]">
-                      <Icon size={18} className="text-vyva-purple" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-body text-[16px] font-black leading-tight text-vyva-text-1">
-                        {t(`settings.privacy.brainCoach.permissions.${permission.translationKey}.label`, permission.label)}
-                      </p>
-                      <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
-                        {t(`settings.privacy.brainCoach.permissions.${permission.translationKey}.description`, permission.description)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleBrainCoachPermissionToggle(member, permission.key)}
-                      disabled={isBusy}
-                      aria-pressed={isOn}
-                      aria-label={`${isOn
-                        ? t("settings.privacy.brainCoach.revoke", "Revoke")
-                        : t("settings.privacy.brainCoach.grant", "Grant")} ${t(
-                          `settings.privacy.brainCoach.permissions.${permission.translationKey}.label`,
-                          permission.label,
-                        )} ${t("settings.privacy.brainCoach.for", "for")} ${memberDisplayName(member)}`}
-                      data-testid={`toggle-brain-coach-${member.id}-${permission.key}`}
-                      className={`relative h-8 w-14 flex-shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-70 ${
-                        isOn ? "bg-vyva-purple" : "bg-[#DDD5C8]"
-                      }`}
+            <span className="min-w-0 flex-1">
+              <span className="settings-heading block [overflow-wrap:anywhere]">{memberDisplayName(member)}</span>
+              <span className="block text-[15px] font-semibold text-vyva-purple">{member.displayName?.trim() && <span className="text-vyva-text-2">{memberRoleLabel(member)} · </span>}<span>{statusLabel}</span></span>
+            </span>
+            <ChevronDown size={18} aria-hidden className={isOpen ? "rotate-180" : ""} />
+          </button>
+          {isOpen && (
+            <div className="border-t border-vyva-border">
+              <p className="settings-help bg-[#FAF6FF] px-4 py-3">{t("settings.privacy.coachHint")}</p>
+              {BRAIN_COACH_PERMISSION_COPY
+                .filter((permission) => BRAIN_COACH_CAREGIVER_PERMISSION_KEYS.includes(permission.key))
+                .map((permission) => {
+                  const isOn = permissions[permission.key];
+                  const savingId = `${member.id}:${permission.key}`;
+                  const isSaving = savingPermissionId === savingId;
+                  const isBusy = Boolean(savingPermissionId);
+                  const Icon = permission.icon;
+                  return (
+                    <div
+                      key={permission.key}
+                      className="flex items-center gap-3 border-t border-vyva-border px-4 py-3 first:border-t-0"
+                      data-testid={`row-brain-coach-${member.id}-${permission.key}`}
                     >
-                      <span
-                        className={`absolute top-0.5 h-7 w-7 rounded-full bg-white shadow transition-transform ${
-                          isOn ? "left-[26px]" : "left-0.5"
+                      <div className="hidden sm:flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[11px] bg-[#F5F3FF]">
+                        <Icon size={18} className="text-vyva-purple" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-body text-[16px] font-bold leading-tight text-vyva-text-1">
+                          {t(`settings.privacy.brainCoach.permissions.${permission.translationKey}.label`, permission.label)}
+                        </p>
+                        <p className="mt-1 font-body text-[14px] leading-snug text-vyva-text-2">
+                          {t(`settings.privacy.brainCoach.permissions.${permission.translationKey}.description`, permission.description)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleBrainCoachPermissionToggle(member, permission.key)}
+                        disabled={isBusy}
+                        aria-pressed={isOn}
+                        aria-label={`${isOn
+                          ? t("settings.privacy.brainCoach.revoke", "Revoke")
+                          : t("settings.privacy.brainCoach.grant", "Grant")} ${t(
+                            `settings.privacy.brainCoach.permissions.${permission.translationKey}.label`,
+                            permission.label,
+                          )} ${t("settings.privacy.brainCoach.for", "for", { name: memberDisplayName(member) })}`}
+                        data-testid={`toggle-brain-coach-${member.id}-${permission.key}`}
+                        className={`relative h-8 w-14 flex-shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-70 ${
+                          isOn ? "bg-vyva-purple" : "bg-[#DDD5C8]"
                         }`}
-                      />
-                      {isSaving ? <span className="sr-only">{t("settings.privacy.brainCoach.saving", "Saving")}</span> : null}
-                    </button>
-                  </div>
-                );
-              })}
-          </div>
+                      >
+                        <span
+                          className={`absolute top-0.5 h-7 w-7 rounded-full bg-white shadow transition-transform ${
+                            isOn ? "left-[26px]" : "left-0.5"
+                          }`}
+                        />
+                        {isSaving ? <span className="sr-only">{t("settings.privacy.brainCoach.saving", "Saving")}</span> : null}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
         </div>
       );
     });
@@ -658,92 +639,45 @@ const PrivacySettings = () => {
         >
           <ChevronLeft size={22} className="text-vyva-purple" />
         </button>
-        <h1 className="min-w-0 flex-1 text-center font-display text-[21px] font-semibold leading-tight text-vyva-text-1">{t("settings.privacy.title")}</h1>
+        <h1 className="min-w-0 flex-1 text-center font-display text-[clamp(18px,5.6vw,22px)] font-semibold leading-tight text-vyva-text-1">{t("settings.privacy.title")}</h1>
         <div aria-hidden="true" className="w-11 shrink-0" />
       </div>
 
-      <div className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-10">
+      <div className="mx-auto w-full max-w-[760px] space-y-5 px-4 pb-32">
         <MyMemories />
-        <div
-          className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
-          data-testid="section-privacy-global"
-        >
-          <div className="border-b border-vyva-border bg-vyva-warm px-4 py-3">
-            <span className="settings-heading">
-              {t("settings.privacy.vyvaDataUse")}
-            </span>
-          </div>
-          <ToggleRow
-            icon={FileText}
-            iconBg="#EDE9FE"
-            iconColor="#6B21A8"
-            label={t("settings.privacy.analyticsLabel")}
-            sub={t("settings.privacy.analyticsSub")}
-            value={globalToggles.analytics}
-            onToggle={() => toggleGlobal("analytics")}
-            testId="toggle-privacy-analytics"
-          />
-          <ToggleRow
-            icon={Eye}
-            iconBg="#EDE9FE"
-            iconColor="#6B21A8"
-            label={t("settings.privacy.aiImprovementLabel")}
-            sub={t("settings.privacy.aiImprovementSub")}
-            value={globalToggles.dataImprovement}
-            onToggle={() => toggleGlobal("dataImprovement")}
-            testId="toggle-privacy-ai-improvement"
-          />
+        <section data-testid="section-privacy-per-person">
+          <h2 className="mb-2 flex items-center gap-2 px-1 text-[18px] font-bold">
+            <Users size={20} className="text-vyva-purple" aria-hidden />
+            {t("settings.privacy.teamTitle")}
+          </h2>
+          <div className="settings-list">{renderCareTeamPrivacy()}</div>
+        </section>
+
+        <section data-testid="section-privacy-brain-coach">
+          <h2 className="mb-2 flex items-center gap-2 px-1 text-[18px] font-bold">
+            <Brain size={20} className="text-vyva-purple" aria-hidden />
+            {t("settings.privacy.coachTitle")}
+          </h2>
+          <div className="settings-list">{renderBrainCoachPermissions()}</div>
+        </section>
+
+        <section className="settings-list" data-testid="section-privacy-global">
+          <header className="px-4 py-3">
+            <h2 className="settings-heading">{t("settings.privacy.dataTitle")}</h2>
+            <p className="settings-help mt-1">{t("settings.privacy.dataHint")}</p>
+          </header>
           <a
             href="https://vyva.life/privacypolicy"
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-[60px] items-center justify-between gap-3 border-t border-vyva-border bg-[var(--hm-profile-surface-subtle)] px-4 py-3 text-left hover:bg-vyva-warm/60"
+            className="flex min-h-[54px] items-center gap-3 border-t border-vyva-border px-4 py-3 text-[16px] font-bold text-vyva-purple hover:bg-purple-50"
             data-testid="link-privacy-policy"
           >
-            <span className="font-body text-[15px] font-black text-vyva-text-2">
-              {t("settings.home.rows.privacyPolicy")}
-            </span>
-            <ExternalLink size={18} className="text-vyva-purple" />
+            <Shield size={20} aria-hidden />
+            <span className="flex-1">{t("settings.home.rows.privacyPolicy")}</span>
+            <ExternalLink size={17} aria-hidden />
           </a>
-        </div>
-
-        <div
-          className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
-          data-testid="section-privacy-brain-coach"
-        >
-          <div className="flex items-start gap-3 border-b border-vyva-border bg-vyva-warm px-4 py-3">
-            <div className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[14px] bg-[#F5F0FF] text-vyva-purple">
-              <Brain size={20} />
-            </div>
-            <div className="min-w-0">
-              <span className="settings-heading">
-                {t("settings.privacy.brainCoach.title", "Brain Coach caregiver access")}
-              </span>
-              <p className="mt-1 font-body text-[13px] leading-snug text-vyva-text-2">
-                {t("settings.privacy.brainCoach.description", "Decide what each approved caregiver can see or control in Brain Coach.")}
-              </p>
-            </div>
-          </div>
-          {renderBrainCoachPermissions()}
-        </div>
-
-        <div
-          className="overflow-hidden rounded-[26px] border border-[#EFE4D5] bg-white shadow-[0_14px_34px_rgba(53,28,87,0.06)]"
-          data-testid="section-privacy-per-person"
-        >
-          <div className="flex items-center gap-3 border-b border-vyva-border bg-vyva-warm px-4 py-3">
-            <Users size={18} className="text-vyva-purple" />
-            <span className="settings-heading">
-              {t("settings.privacy.whatIShare")}
-            </span>
-          </div>
-
-          {renderCareTeamPrivacy()}
-        </div>
-
-        <p className="font-body text-center text-[13px] font-semibold text-vyva-text-3">
-          {t("settings.privacy.gdprFooter")}
-        </p>
+        </section>
       </div>
     </div>
   );
