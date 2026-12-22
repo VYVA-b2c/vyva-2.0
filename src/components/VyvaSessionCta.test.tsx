@@ -161,6 +161,19 @@ describe("VyvaSessionCta", () => {
     expect(screen.getByTestId("button-session")).not.toHaveTextContent("Speak anytime");
   });
 
+  it("shows a microphone error before connecting only after a Home voice request", () => {
+    const home = () => <VyvaSessionCta visual="voiceOrb" focusVoiceOrb label="Talk to VYVA" testId="home-voice" />;
+    const view = render(home());
+    fireEvent.click(screen.getByTestId("home-voice"));
+    voiceState.lastError = "Microphone permission was denied.";
+    voiceState.voiceSessionPhase = "error";
+    view.rerender(home());
+    expect(screen.getByTestId("voice-call-overlay")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-minimize-call"));
+    view.rerender(home());
+    expect(screen.queryByTestId("voice-call-overlay")).not.toBeInTheDocument();
+  });
+
   it("opens Home call controls and can return to an existing call without restarting it", () => {
     const home = <VyvaSessionCta visual="voiceOrb" focusVoiceOrb label="Talk to VYVA" testId="home-voice" />;
     const view = render(home);

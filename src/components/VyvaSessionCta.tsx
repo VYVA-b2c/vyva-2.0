@@ -235,8 +235,8 @@ export function VyvaSessionCta({
   const isActive = status === "connected";
   const isVoiceRail = visual === "voiceRail";
   const isVoiceOrb = visual === "voiceOrb";
-  const hasConnectionError = Boolean(lastError && !isActive && !isConnecting);
-  const showOverlay = (!isVoiceOrb || focusVoiceOrb) && focusedOverlayRequested && (isActive || isConnecting || (hasConnectionError && focusedOverlayHasStarted));
+  const hasConnectionError = Boolean(lastError && !isPreparing && !isActive && !isConnecting);
+  const showOverlay = (!isVoiceOrb || focusVoiceOrb) && focusedOverlayRequested && (isActive || isConnecting || hasConnectionError);
   const isButtonDisabled = Boolean(disabled || isPreparing);
   const shouldHideButton = hideWhenSessionActive && (isActive || isConnecting);
 
@@ -255,10 +255,8 @@ export function VyvaSessionCta({
       return;
     }
 
-    if (hasConnectionError) {
-      if (!focusedOverlayHasStarted) setFocusedOverlayRequested(false);
-      return;
-    }
+    // A microphone or readiness check can fail before the connection starts.
+    if (isPreparing || hasConnectionError) return;
 
     if (focusedOverlayHasStarted) {
       setFocusedOverlayHasStarted(false);
@@ -271,7 +269,7 @@ export function VyvaSessionCta({
     }, 5000);
 
     return () => window.clearTimeout(clearPendingOverlay);
-  }, [focusedOverlayHasStarted, focusedOverlayRequested, hasConnectionError, isActive, isConnecting]);
+  }, [focusedOverlayHasStarted, focusedOverlayRequested, hasConnectionError, isActive, isConnecting, isPreparing]);
 
   const openFocusedOverlay = () => {
     setFocusedOverlayHasStarted(isActive || isConnecting);
