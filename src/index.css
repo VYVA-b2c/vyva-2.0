@@ -1746,29 +1746,40 @@
 .vyva-welcome[data-home-master-intent-layer="false"][data-home-master-theme="light"] {
   background: radial-gradient(ellipse 52% 35% at 50% 46%, #f3eaff 0%, transparent 100%);
 }
-.vyva-welcome [data-testid="home-topbar"] { grid-template-columns: 44px 1fr auto; }
+.vyva-welcome [data-testid="home-topbar"] { grid-template-columns: auto 1fr auto; }
 .vyva-welcome [data-testid="button-home-hero-talk"] { width: 100%; }
-.vyva-welcome [data-testid="button-home-profile"] { width: 44px; height: 44px; }
-.vyva-welcome[data-home-master-theme="light"] [data-orb-state="idle"] {
+.vyva-welcome [data-testid="home-master-hero-subtitle"][data-orb-state="idle"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .5rem;
-  color: #6822a4 !important;
+  gap: .55rem;
+  padding: .8rem 1.25rem;
+  width: min(100%, 17rem);
+  min-height: 56px;
+  max-width: 100%;
+  border-radius: 999px;
+  background: #7022aa;
+  box-shadow: 0 7px 20px #64149822;
+  color: white !important;
+  font-size: clamp(18px, 5vw, 21px);
   font-weight: 650;
+}
+.vyva-welcome [data-testid="button-home-hero-talk"]:hover [data-testid="home-master-hero-subtitle"][data-orb-state="idle"] {
+  background: #59168e;
+}
+.vyva-welcome[data-home-master-intent-layer="false"] [data-testid="home-master-hero"] h1:not(.vyva-home-master-context-title) {
+  font-size: clamp(28px, 7.6vw, 38px) !important;
+  font-weight: 600;
+  line-height: 1.16 !important;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-vyva-text-size="large"] .vyva-welcome[data-home-master-intent-layer="false"] [data-testid="home-master-hero"] h1:not(.vyva-home-master-context-title) {
+  font-size: clamp(30px, 8.2vw, 42px) !important;
 }
 @media (max-width: 767px) {
   .vyva-welcome[data-home-master-intent-layer="false"] [data-testid="home-master-hero"] {
-    padding-top: clamp(.5rem, calc(26svh - 8.5rem), 7rem);
-  }
-  .vyva-welcome[data-home-master-intent-layer="false"] [data-testid="home-master-hero"] h1 {
-    font-weight: 600;
-    line-height: 1.12 !important;
-  }
-}
-@media (max-width: 360px) {
-  [data-vyva-text-size="large"] .vyva-welcome[data-home-master-intent-layer="false"] h1.vyva-home-master-readable {
-    font-size: 32px !important;
+    padding-top: clamp(.5rem, calc(30svh - 9.5rem), 8rem);
   }
 }
 [data-home-master-theme="light"] [data-health-menu] {
