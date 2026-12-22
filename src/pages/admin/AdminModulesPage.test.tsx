@@ -60,7 +60,10 @@ describe("AdminModulesPage", () => {
 
     authEmail = "karim.assad@mokadigital.net";
     renderPage();
-    expect(screen.getByRole("link", { name: "Admin users" })).toHaveAttribute("href", "/admin/users");
+    const peopleAndAccess = screen.getByRole("heading", { name: "B2C – People & access" }).closest("article")!;
+    expect(within(peopleAndAccess).queryByRole("link", { name: "Admin users" })).not.toBeInTheDocument();
+    const platformReadiness = screen.getByRole("heading", { name: "Platform readiness" }).closest("article")!;
+    expect(within(platformReadiness).getByRole("link", { name: "Admin users" })).toHaveAttribute("href", "/admin/users");
   });
 
   it("opens Console with all six verticals and their application review links", () => {

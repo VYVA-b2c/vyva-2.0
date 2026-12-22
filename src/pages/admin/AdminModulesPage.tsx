@@ -58,7 +58,6 @@ const modules: AdminModule[] = [
     tone: "purple",
     tools: [
       { label: "Users", path: "/admin/lifecycle", icon: UsersRound },
-      { label: "Admin users", path: "/admin/users", icon: UserRoundCog, superAdminOnly: true },
       { label: "Caregivers", path: "/admin/proxy-pending", icon: HeartHandshake },
       { label: "Phone onboarding", path: "/admin/phone-onboarding", icon: PhoneCall },
     ],
@@ -142,6 +141,7 @@ const modules: AdminModule[] = [
     tools: [
       { label: "Workflows", path: "/admin/workflows", icon: GitBranch },
       { label: "Voice readiness", path: "/admin/voice-readiness", icon: Mic },
+      { label: "Admin users", path: "/admin/users", icon: UserRoundCog, superAdminOnly: true },
     ],
   },
 ];
