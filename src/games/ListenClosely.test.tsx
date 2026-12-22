@@ -15,6 +15,21 @@ vi.mock("./shared/brainCoachSessions", () => ({
   recordCognitiveSession: vi.fn(async () => ({ persisted: false })),
 }));
 
+function stubRunningAudio() {
+  vi.stubGlobal("AudioContext", class {
+    state = "running";
+    get currentTime() { return performance.now() / 1000; }
+    destination = {};
+    createOscillator() {
+      return { frequency: { setValueAtTime: vi.fn() }, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+    }
+    createGain() {
+      return { gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn() };
+    }
+    async close() {}
+  });
+}
+
 describe("Listen Closely", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -26,12 +41,16 @@ describe("Listen Closely", () => {
   });
 
   it("offers a sound preview and Start on the first screen", async () => {
+    stubRunningAudio();
     render(<ListenClosely userId="" onExit={vi.fn()} />);
     expect(await screen.findByRole("heading", { name: "How to play" })).toBeVisible();
     expect(screen.getByText("Tap to hear a sample.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toHaveClass("min-h-[60px]");
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    });
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
 
     expect(
       await screen.findAllByText(/Tap when you hear it\.|Choose the sound|Listen to both sounds/),
@@ -49,18 +68,7 @@ describe("Listen Closely", () => {
 
   it("keeps an engine-controlled round running when the language changes", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal("AudioContext", class {
-      state = "running";
-      get currentTime() { return performance.now() / 1000; }
-      destination = {};
-      createOscillator() {
-        return { frequency: { setValueAtTime: vi.fn() }, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
-      }
-      createGain() {
-        return { gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn() };
-      }
-      async close() {}
-    });
+    stubRunningAudio();
     const onEngineTrace = vi.fn();
     const engineStep = {
       step_index: 2,
