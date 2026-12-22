@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { SECTION_VOICE_AUTO_START_KEY } from "@/hooks/useRouteVoiceAutoStart";
 import ChatScreen from "./ChatScreen";
@@ -79,9 +79,22 @@ describe("ChatScreen", () => {
   it("shows a usable empty state for direct text-mode chat links", () => {
     renderChat("/chat?mode=type");
 
-    expect(screen.getByTestId("chat-empty-state")).toHaveTextContent("Ask VYVA");
+    expect(screen.getByTestId("chat-empty-state")).toHaveTextContent("How can I help?");
     expect(screen.getByTestId("input-chat-type")).toBeInTheDocument();
     expect(screen.queryByTestId("voice-call-overlay")).not.toBeInTheDocument();
+  });
+
+  it("lets a user edit a suggestion before sending and protects an existing draft", () => {
+    renderChat("/chat?mode=type");
+    const field = screen.getByTestId("input-chat-type");
+    expect(screen.getByTestId("button-chat-send")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Help me plan my day" }));
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("Help me plan my day");
+    expect(screen.queryByTestId("bubble-chat-user-0")).not.toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "A draft" } });
+    expect(screen.getByRole("button", { name: "Help me write a message" })).toBeDisabled();
+    expect(screen.getByTestId("button-chat-send")).toBeEnabled();
   });
 
   it("renders only the focused voice overlay for voice mode links", async () => {
