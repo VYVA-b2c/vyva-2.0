@@ -36,6 +36,13 @@ describe("AdminModulesPage", () => {
     expect(screen.getByRole("link", { name: "Email replies" })).toHaveAttribute("href", "/admin/concierge-email-replies");
     expect(screen.getByRole("link", { name: "Hero messages" })).toHaveAttribute("href", "/admin/hero-messages");
     expect(screen.getByRole("link", { name: "Task queue" })).toHaveAttribute("href", "/admin/concierge-queue");
+    const conciergeOperations = screen.getByRole("heading", { name: "Concierge operations" }).closest("article")!;
+    expect(within(conciergeOperations).getByRole("link", { name: "Concierge readiness" })).toHaveAttribute(
+      "href",
+      "/admin/concierge-readiness",
+    );
+    const platformReadiness = screen.getByRole("heading", { name: "Platform readiness" }).closest("article")!;
+    expect(within(platformReadiness).queryByRole("link", { name: "Concierge readiness" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Agent Studio" })).toHaveAttribute(
       "href",
       "https://www.vyva.life/admin/agent-studio",
