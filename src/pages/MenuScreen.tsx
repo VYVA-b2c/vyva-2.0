@@ -1,6 +1,4 @@
-import { MENU_GRID_CLASS, MENU_TILE_CLASS, MENU_ICON_CLASS, menuTileTheme, menuIconTheme } from "@/design/canonicalMenuLayout";
 import {
-  ArrowUpRight,
   BellRing,
   Brain,
   ChevronRight,
@@ -30,6 +28,7 @@ type MenuTile = {
   path: string;
   icon: LucideIcon;
   iconAccent: VyvaIconAccent;
+  iconBackground: string;
 };
 
 const MENU_TILES: MenuTile[] = [
@@ -42,6 +41,7 @@ const MENU_TILES: MenuTile[] = [
     path: "/health",
     icon: Heart,
     iconAccent: "pulse",
+    iconBackground: "bg-[#ffe7ef]",
   },
   {
     id: "brain",
@@ -52,6 +52,7 @@ const MENU_TILES: MenuTile[] = [
     path: "/mind-memory",
     icon: Brain,
     iconAccent: "bridge",
+    iconBackground: "bg-[#f1e7ff]",
   },
   {
     id: "community",
@@ -62,6 +63,7 @@ const MENU_TILES: MenuTile[] = [
     path: "/social-rooms/experts",
     icon: Users,
     iconAccent: "link",
+    iconBackground: "bg-[#e4f1ff]",
   },
   {
     id: "concierge",
@@ -72,6 +74,7 @@ const MENU_TILES: MenuTile[] = [
     path: "/concierge",
     icon: BellRing,
     iconAccent: "clapper",
+    iconBackground: "bg-[#fff1c5]",
   },
 ];
 
@@ -110,11 +113,11 @@ export default function MenuScreen({
       data-theme={isDark ? "dark" : "light"}
     >
       <div
-        className="mx-auto flex min-h-[calc(100svh-136px)] w-full max-w-[430px] flex-col px-6 pt-8 sm:max-w-[680px] sm:px-7 lg:max-w-[900px] lg:!max-w-[880px]"
+        className="mx-auto flex min-h-[calc(100svh-136px)] w-full max-w-[430px] flex-col px-6 pt-4 max-[359px]:px-4 sm:max-w-[680px] sm:px-7 lg:max-w-[900px] lg:!max-w-[880px]"
         data-testid="menu-shell"
       >
         <HomeMasterTopbar
-          className="mb-5 sm:mb-7 md:mb-0"
+          className="mb-6"
           testId="menu-topbar"
           compact
         >
@@ -128,8 +131,8 @@ export default function MenuScreen({
             compact
           />
           <div className="flex h-9 items-center justify-center sm:h-10">
-            <h1 className={["sr-only md:not-sr-only", CANONICAL_MENU_HEADER_CLASS, isDark ? "md:text-[#FFF8FF]" : "md:text-[var(--vyva-ink)]"].join(" ")}>
-              Menu
+            <h1 className={[CANONICAL_MENU_HEADER_CLASS, isDark ? "text-[#FFF8FF]" : "text-[var(--vyva-ink)]"].join(" ")}>
+              {t("home.mode.menuLabel", "Menu")}
             </h1>
           </div>
           <HomeMasterActionControl
@@ -152,8 +155,17 @@ export default function MenuScreen({
           />
         ) : null}
 
-        <div className="mt-7" data-testid="menu-grid-stage">
-          <section className={MENU_GRID_CLASS} aria-label="VYVA main menu" data-testid="menu-tile-grid">
+        <div className="md:flex md:flex-1 md:items-center" data-testid="menu-grid-stage">
+          <section
+            className={[
+              "grid w-full grid-cols-1 md:grid-cols-2 md:gap-5 max-md:divide-y max-md:rounded-[26px] max-md:border max-md:px-3.5",
+              isDark
+                ? "divide-white/15 border-white/15 max-md:bg-white/5"
+                : "divide-[#f0ebf2] border-[#f2edf5] max-md:bg-white max-md:shadow-[0_6px_25px_#3e15520a]",
+            ].join(" ")}
+            aria-label={t("home.mode.menuLabel", "Menu")}
+            data-testid="menu-tile-grid"
+          >
             {MENU_TILES.map((tile) => {
               const Icon = tile.icon;
               const destination = tilePathOverrides?.[tile.id] ?? tile.path;
@@ -164,8 +176,10 @@ export default function MenuScreen({
                   key={tile.id}
                   type="button"
                   className={[
-                    MENU_TILE_CLASS,
-                    menuTileTheme(isDark),
+                    "vyva-tap group grid min-h-[92px] w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 text-left focus-visible:outline-offset-2 max-[359px]:gap-x-2 md:min-h-[136px] md:rounded-[26px] md:border md:px-4 lg:gap-x-4 lg:px-6",
+                    isDark
+                      ? "md:border-white/15 md:bg-white/5 hover:text-white"
+                      : "hover:text-vyva-purple md:border-[#f2edf5] md:bg-white md:shadow-[0_6px_25px_#3e15520a]",
                   ].join(" ")}
                   data-testid={`menu-tile-${tile.id}`}
                   onClick={() => navigate(destination)}
@@ -173,38 +187,27 @@ export default function MenuScreen({
                 >
                   <span
                     className={[
-                      MENU_ICON_CLASS,
-                      menuIconTheme(isDark),
+                      "grid h-14 w-14 place-items-center rounded-[20px] max-[359px]:h-12 max-[359px]:w-12 lg:h-16 lg:w-16",
+                      isDark ? "bg-[#3C2956]" : tile.iconBackground,
                     ].join(" ")}
                   >
                     <VyvaIcon icon={Icon} accent={tile.iconAccent} size={29} strokeWidth={2.55} tone="brand" />
                   </span>
-                  <span className="vyva-home-master-fixed-type min-w-0 self-center md:self-start">
+                  <span className="vyva-home-master-fixed-type min-w-0">
                     <span data-testid={`menu-tile-${tile.id}-title`} className={`block whitespace-normal break-words ${CANONICAL_MENU_ITEM_TITLE_CLASS}`}>
                       {title}
                     </span>
                     <span
-                      data-testid={`menu-tile-${tile.id}-detail-text`}
-                      className="sr-only"
+                      data-testid={`menu-tile-${tile.id}-detail`}
+                      className={`mt-1.5 block break-words font-body text-[14px] font-medium leading-snug md:text-[15px] ${isDark ? "text-[#DCCFEF]" : "text-[#64566e]"}`}
                     >
                       {detail}
                     </span>
-                    <span data-testid={`menu-tile-${tile.id}-detail`} className="sr-only">
-                      {detail}
-                    </span>
-                  </span>
-                  <span className="hidden opacity-70 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:col-start-3 md:row-start-2 md:block md:self-end md:justify-self-end">
-                    <ArrowUpRight
-                      size={20}
-                      strokeWidth={2.35}
-                      className={isDark ? "text-[#DCCFEF]" : "text-[#B6AAB8]"}
-                      aria-hidden="true"
-                    />
                   </span>
                   <ChevronRight
                     size={20}
                     strokeWidth={2.5}
-                    className={["flex-shrink-0 md:hidden", isDark ? "text-[#DCCFEF]" : "text-vyva-purple"].join(" ")}
+                    className={isDark ? "text-[#DCCFEF]" : "text-[#8c789f] group-hover:text-vyva-purple"}
                     aria-hidden="true"
                   />
                 </button>
