@@ -10,6 +10,8 @@ import "dotenv/config";
 import { orchestratorRouterHandler } from "./orchestrator/orchestrator.js";
 import { liveChatHandler } from "./routes/chat.js";
 import { conversationReadinessHandler, conversationTokenHandler } from "./routes/conversationToken.js";
+import { scheduledMemory } from "./memory/scheduled.mjs";
+import { production as scheduledEngine, verifyProject as checkMemoryProject } from "./memory/production.js";
 import { sharedHandler } from "./memory/shared.js";
 import { voiceContextHandler } from "./routes/voiceContext.js";
 import { voiceRecommendationFeedbackHandler } from "./routes/voiceRecommendationFeedback.js";
@@ -304,6 +306,15 @@ const memoryLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => ipKeyGenerator(req.ip),
   message: { error: "Too many memory requests. Please try again shortly." },
+});
+app.post("/api/internal/scheduled-memory", memoryLimiter, async (req,res) => {
+  res.set("Cache-Control","no-store");
+  try {
+    const result = await scheduledMemory(req.body,req.get("x-scheduled-memory"),process.env,
+      async () => { await checkMemoryProject(); return scheduledEngine(); });
+    if (result) return res.json(result);
+  } catch { /* No session or memory details in errors. */ }
+  return res.sendStatus(204);
 });
 app.post("/api/shared-memory", memoryLimiter, authMiddleware, requireUser, sharedHandler);
 app.post("/api/voice-context", authMiddleware, requireUser, requireEntitlement("voice_assistant"), voiceContextHandler);
