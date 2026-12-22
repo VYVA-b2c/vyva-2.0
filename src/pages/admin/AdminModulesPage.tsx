@@ -51,7 +51,7 @@ type AdminModule = {
 
 const modules: AdminModule[] = [
   {
-    title: "People & access",
+    title: "B2C – People & access",
     description: "Users, caregivers, onboarding and admin access.",
     path: "/admin/lifecycle",
     icon: UsersRound,
@@ -64,7 +64,7 @@ const modules: AdminModule[] = [
     ],
   },
   {
-    title: "Console",
+    title: "B2B – Business console",
     description: "Manage accounts and onboarding across all verticals.",
     path: "/admin?module=console",
     icon: ClipboardCheck,
