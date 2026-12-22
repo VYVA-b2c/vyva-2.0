@@ -3,7 +3,8 @@ import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/i18n/index";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, PhoneCall, UserRound, X } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { PhoneCall, UserRound, X } from "lucide-react";
 import StatusBar from "./StatusBar";
 import BottomNav from "./BottomNav";
 import VoiceCallOverlay from "./VoiceCallOverlay";
@@ -242,72 +243,71 @@ export const SosSheet = ({
   const contactHref = sanitizePhoneHref(contactPhone);
   const contactName = profileContact?.name || t("sos.emergencyContact", "emergency contact");
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   if (!open) return null;
 
+  const emergencyLabel = localEmergency.telHref
+    ? t("sos.callEmergencyNumber", "Call {{number}} now", { number: localEmergency.label })
+    : t("sos.callEmergency", "Call emergency now");
+
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center" onClick={() => onOpenChange(false)}>
-      <div className="absolute inset-0 bg-black/50" />
-      <div
-        className="relative w-full max-w-[520px] rounded-t-[28px] bg-white p-6"
-        onClick={(e) => e.stopPropagation()}
-        style={{ boxShadow: "0 -4px 32px rgba(0,0,0,0.18)" }}
-      >
-        <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-vyva-warm2" />
-
-        <div
-          className="sos-btn mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full"
-          style={{ background: "#FEE2E2" }}
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-[#21132e]/45 backdrop-blur-[3px]" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed bottom-0 left-1/2 z-[71] max-h-[100dvh] w-full max-w-[480px] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pt-6 text-center text-[#241c30] shadow-[0_-8px_36px_#2e104219] sm:bottom-1/2 sm:max-h-[94dvh] sm:translate-y-1/2 sm:rounded-[28px] sm:px-7"
+          style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))" }}
+          onOpenAutoFocus={(event) => {
+            // Opening SOS should never focus a call link by default.
+            event.preventDefault();
+            headingRef.current?.focus();
+          }}
         >
-          <AlertCircle size={28} style={{ color: "#B91C1C" }} />
-        </div>
-
-        <h3 className="mb-1 text-center font-display text-[22px] text-vyva-text-1">{t("sos.title", "Need urgent help?")}</h3>
-        <p className="mb-5 px-2 text-center font-body text-[15px] font-semibold leading-relaxed text-vyva-text-2">
-          {t("sos.description", "Call emergency services now, or call the emergency contact saved in your profile.")}
-        </p>
-
-        <div className="grid gap-3">
-          <a
-            href={localEmergency.telHref}
-            onClick={() => onOpenChange(false)}
-            className="vyva-primary-action flex min-h-[58px] items-center justify-center gap-2 rounded-full text-[18px] font-black"
-            style={{ background: "#B91C1C" }}
-            data-testid="button-sos-confirm"
-            aria-label={t("sos.callEmergencyAria", "Call emergency services now")}
-          >
-            <PhoneCall size={20} />
-            <span>
-              {localEmergency.telHref
-                ? t("sos.callEmergencyNumber", "Call {{number}} now", { number: localEmergency.label })
-                : t("sos.callEmergency", "Call emergency now")}
-            </span>
-          </a>
-          {contactHref ? (
-            <a
-              href={contactHref}
-              onClick={() => onOpenChange(false)}
-              className="vyva-secondary-action flex min-h-[54px] items-center justify-center gap-2 rounded-full text-[16px] font-black"
-              data-testid="button-sos-call-contact"
-              aria-label={t("sos.callContactAria", "Call {{name}}", { name: contactName })}
+          <Dialog.Title ref={headingRef} tabIndex={-1} className="mb-5 text-balance font-display text-[24px] font-semibold leading-tight tracking-[-0.025em] outline-none">
+            {t("sos.title", "Need urgent help?")}
+          </Dialog.Title>
+          <div className="grid gap-3">
+            {localEmergency.telHref ? (
+              <a
+                href={localEmergency.telHref}
+                onClick={() => onOpenChange(false)}
+                className="flex min-h-[64px] items-center justify-center gap-2.5 rounded-[32px] bg-[#c51e26] px-4 py-3 font-body text-[21px] font-bold text-white hover:bg-[#b11921] focus-visible:outline-offset-2"
+                data-testid="button-sos-confirm"
+              >
+                <PhoneCall size={23} className="shrink-0" aria-hidden="true" />
+                <span>{emergencyLabel}</span>
+                <span className="sr-only">{t("sos.callEmergencyAria", "Call emergency services now")}</span>
+              </a>
+            ) : (
+              <p className="font-body text-[18px] font-bold text-[#b91c1c]">{emergencyLabel}</p>
+            )}
+            {contactHref ? (
+              <a
+                href={contactHref}
+                onClick={() => onOpenChange(false)}
+                className="flex min-h-[56px] items-center justify-center gap-2 rounded-[28px] bg-[#f3eafd] px-4 py-3 font-body text-[18px] font-semibold text-vyva-purple hover:bg-[#eadbfc] focus-visible:outline-offset-2"
+                data-testid="button-sos-call-contact"
+              >
+                <UserRound size={21} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{t("sos.callContact", "Call {{name}}", { name: contactName })}</span>
+              </a>
+            ) : contactLoading ? (
+              <p role="status" className="py-3 font-body text-[15px] text-[#61556e]">
+                {t("sos.loadingContact", "Checking emergency contact...")}
+              </p>
+            ) : null}
+            <Dialog.Close
+              className="min-h-[48px] rounded-full font-body text-[17px] font-semibold text-[#544562] hover:bg-[#faf6ff]"
+              data-testid="button-sos-cancel"
             >
-              <UserRound size={19} />
-              <span>{t("sos.callContact", "Call {{name}}", { name: contactName })}</span>
-            </a>
-          ) : contactLoading ? (
-            <div className="min-h-[54px] rounded-full border border-vyva-border bg-[#FFFCF8] px-4 py-4 text-center font-body text-[14px] font-bold text-vyva-text-2">
-              {t("sos.loadingContact", "Checking emergency contact...")}
-            </div>
-          ) : null}
-          <button
-            onClick={() => onOpenChange(false)}
-            className="vyva-secondary-action min-h-[50px]"
-            data-testid="button-sos-cancel"
-          >
-            {t("sos.cancel", "Cancel")}
-          </button>
-        </div>
-      </div>
-    </div>
+              {t("sos.cancel", "Cancel")}
+            </Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
 
