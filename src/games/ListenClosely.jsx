@@ -157,8 +157,11 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     feedbackTimerRef.current = null;
   }, []);
 
+  const attempt = useRef(0);
   const closeAudio = useCallback(() => {
+    attempt.current++;
     const context = audioContextRef.current;
+    if (context) context.onstatechange = null;
     audioContextRef.current = null;
     if (context?.close) {
       context.close().catch(() => undefined);
@@ -171,15 +174,20 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       context = createListenCloselyAudioContext();
       audioContextRef.current = context;
     }
-    if (!context) {
-      setAudioWarning(t("games.listenClosely.audioUnavailable", "Sound is not available in this browser, but you can still view the game."));
-      return null;
-    }
-    if (context.state === "suspended" && context.resume) {
-      await context.resume().catch(() => undefined);
-    }
+    if (!context) throw new Error("Audio unavailable");
+    if (context.state === "suspended") await context.resume();
+    if (context.state !== "running") throw new Error("Audio stopped");
     return context;
-  }, [t]);
+  }, []);
+
+  const retryAudio = useCallback((id) => {
+    if (id !== attempt.current) return;
+    stopTimers();
+    closeAudio();
+    finalizingRef.current = true;
+    setScreen("intro");
+    setAudioWarning(t("games.listenClosely.retryAudio", "Sound stopped or could not start. No score was saved. Check your sound and press Start to retry."));
+  }, [closeAudio, stopTimers, t]);
 
   const loadUserState = useCallback(async () => {
     if (!userId) return getDefaultListenCloselyUserState("");
@@ -438,16 +446,47 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   }, [closeAudio, comparisonCounts, engineMode, onEngineTrace, saveSession, soundscapeRef, stopTimers, updateUserState, userStateRef]);
 
   const playSoundSample = useCallback(async (soundCharacter) => {
-    const context = await getAudioContext();
-    if (!context || !soundCharacter) return;
-    playListenCloselySound(context, soundCharacter, context.currentTime + 0.04, { volume: 0.28 });
-  }, [getAudioContext]);
+    const id = ++attempt.current;
+    try {
+      const context = await getAudioContext();
+      if (id === attempt.current && soundCharacter) {
+        playListenCloselySound(context, soundCharacter, context.currentTime + 0.04, { volume: 0.28 });
+      }
+    } catch {
+      retryAudio(id);
+    }
+  }, [getAudioContext, retryAudio]);
 
   const startSession = useCallback(async () => {
     if (!normalizedSoundscape) return;
-    const context = await getAudioContext();
-    setAudioWarning(context ? "" : audioWarning);
     stopTimers();
+    closeAudio();
+    const id = attempt.current;
+    const delayMs = 650;
+    let context;
+    let startAt;
+    const active = () => {
+      if (id !== attempt.current) return false;
+      if (context.state === "running") return true;
+      retryAudio(id);
+      return false;
+    };
+    const timeout = window.setTimeout(() => retryAudio(id), 5000);
+    try {
+      context = await getAudioContext();
+      if (!active()) return;
+      context.onstatechange = active;
+      startAt = context.currentTime + delayMs / 1000;
+      if (!scheduleListenCloselySoundscape(context, normalizedSoundscape, startAt)) {
+        return retryAudio(id);
+      }
+      if (!active()) return;
+    } catch {
+      return retryAudio(id);
+    } finally {
+      window.clearTimeout(timeout);
+    }
+    setAudioWarning("");
     finalizingRef.current = false;
     sessionSavedRef.current = false;
     tapTimesRef.current = [];
@@ -457,19 +496,16 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     setProgressPct(0);
     setScreen("playing");
 
-    const delayMs = context ? 650 : 0;
-    const contextStartAt = context ? context.currentTime + (delayMs / 1000) : 0;
     playStartMsRef.current = performance.now() + delayMs;
-    if (context) {
-      scheduleListenCloselySoundscape(context, normalizedSoundscape, contextStartAt);
-    }
-
     progressTimerRef.current = window.setInterval(() => {
+      if (!active()) return;
       const elapsed = Math.max(0, performance.now() - playStartMsRef.current);
       setProgressPct(Math.min(100, (elapsed / (normalizedSoundscape.duration_seconds * 1000)) * 100));
     }, 200);
 
     endTimerRef.current = window.setTimeout(() => {
+      if (!active()) return;
+      if (context.currentTime < startAt + Number(normalizedSoundscape.duration_seconds)) return retryAudio(id);
       setProgressPct(100);
       if (normalizedSoundscape.mode === "count_compare") {
         stopTimers();
@@ -479,7 +515,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
         void finishSession(false);
       }
     }, (normalizedSoundscape.duration_seconds * 1000) + delayMs + 250);
-  }, [audioWarning, closeAudio, finishSession, getAudioContext, normalizedSoundscape, stopTimers]);
+  }, [retryAudio, closeAudio, finishSession, getAudioContext, normalizedSoundscape, stopTimers]);
 
   const handleTapTarget = useCallback(() => {
     const current = soundscapeRef.current ? normalizeListenCloselySoundscape(soundscapeRef.current) : null;

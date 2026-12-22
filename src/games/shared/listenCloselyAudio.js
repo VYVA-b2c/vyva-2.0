@@ -115,9 +115,11 @@ export function playListenCloselySound(context, soundCharacter, when = context?.
 }
 
 export function scheduleListenCloselySoundscape(context, soundscape, startAt = context?.currentTime ?? 0) {
-  if (!context || !soundscape) return;
+  if (!context || !soundscape) return false;
 
-  getListenCloselyTimeline(soundscape).forEach((event) => {
+  const events = getListenCloselyTimeline(soundscape);
+  if (!events.length) return false;
+  events.forEach((event) => {
     const volume = event.role === "distractor" ? 0.16 : 0.27;
     playListenCloselySound(context, event.sound_character, startAt + (event.time_ms / 1000), { volume });
   });
@@ -128,4 +130,5 @@ export function scheduleListenCloselySoundscape(context, soundscape, startAt = c
       playListenCloselySound(context, "hum", startAt + second + 0.8, { volume: 0.05 });
     }
   }
+  return true;
 }
