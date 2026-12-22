@@ -675,6 +675,40 @@ describe("useVyvaVoice", () => {
     expect(createdConversations[0].sendUserActivity).not.toHaveBeenCalled();
   });
 
+  it("passes the server-issued concierge capability and verified user only to session variables", async () => {
+    const defaultApiFetch = voiceMocks.apiFetch.getMockImplementation();
+    voiceMocks.apiFetch.mockImplementation(async (url: string, ...args: unknown[]) => {
+      if (url === "/api/elevenlabs-conversation-token") {
+        return jsonResponse({
+          signed_url: "wss://example.test/concierge",
+          legacy_concierge_tool_token: "test-capability",
+          legacy_concierge_user_id: "verified-user",
+        });
+      }
+      return defaultApiFetch!(url, ...args);
+    });
+    let controller: VoiceController | null = null;
+    render(
+      <VyvaVoiceProvider>
+        <VoiceHarness onController={(nextController) => { controller = nextController; }} />
+      </VyvaVoiceProvider>,
+    );
+    await waitFor(() => expect(controller).not.toBeNull());
+    await act(async () => {
+      await controller?.startVoice("help with a task", undefined, {
+        agentSlug: "concierge",
+        skipMicrophone: true,
+        dynamicVariables: { user_id: "untrusted-client-id" },
+      });
+    });
+    expect(voiceMocks.startSession.mock.calls[0]?.[0]).toMatchObject({
+      dynamicVariables: {
+        secret__legacy_concierge_tool_token: "test-capability",
+        user_id: "verified-user",
+      },
+    });
+  });
+
   it("does not send a Dr. AI first-message override that the ElevenLabs agent rejects", async () => {
     let controller: VoiceController | null = null;
     const defaultApiFetch = voiceMocks.apiFetch.getMockImplementation();

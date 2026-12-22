@@ -10,6 +10,7 @@ import "dotenv/config";
 import { orchestratorRouterHandler } from "./orchestrator/orchestrator.js";
 import { liveChatHandler } from "./routes/chat.js";
 import { conversationReadinessHandler, conversationTokenHandler } from "./routes/conversationToken.js";
+import { legacyConciergeToolAuthHandler } from "./routes/legacyConciergeToolAuth.js";
 import { scheduledMemory } from "./memory/scheduled.mjs";
 import { production as scheduledEngine, verifyProject as checkMemoryProject } from "./memory/production.js";
 import { sharedHandler } from "./memory/shared.js";
@@ -323,6 +324,7 @@ app.get("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitl
 app.post("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitlement("voice_assistant"), recordVoiceTimelineEventsHandler);
 app.post("/api/voice-readiness", authMiddleware, requireUser, requireEntitlement("voice_assistant"), conversationReadinessHandler);
 app.post("/api/elevenlabs-conversation-token", authMiddleware, requireUser, requireEntitlement("voice_assistant"), conversationTokenHandler);
+app.post("/api/integrations/legacy-concierge/authorize", legacyConciergeToolAuthHandler);
 app.get("/api/config/features/dr-ai-voice", authMiddleware, requireUser, requireEntitlement("voice_assistant"), drAiVoiceFeatureHandler);
 app.post("/api/elevenlabs/tools/retrieve-medical-profile", retrieveMedicalProfileToolHandler);
 app.post("/api/elevenlabs/tools/record-voice-recommendation-feedback", recordVoiceRecommendationFeedbackToolHandler);
