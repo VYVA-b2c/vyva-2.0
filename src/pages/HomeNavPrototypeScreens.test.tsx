@@ -280,7 +280,14 @@ describe("Home/Nav prototype screens", () => {
     }
   });
 
+  it("opens the quick check-in from My Health", () => {
+    renderScreen(<PrototypeHealthScreen checkInPath="/health/check-in" />);
+    fireEvent.click(screen.getByTestId("button-health-checkin"));
+    expect(navigateMock).toHaveBeenCalledWith("/health/check-in");
+  });
+
   it("renders Health as a calm responsive action grid with check-in and symptom report separated", () => {
+    window.localStorage.setItem(HOME_MASTER_THEME_STORAGE_KEY, "dark");
     renderScreen(<PrototypeHealthScreen />);
 
     expect(screen.getByTestId("button-prototype-back")).toBeInTheDocument();
@@ -443,7 +450,7 @@ describe("Home/Nav prototype screens", () => {
     expect(screen.getByText("Text size")).toBeInTheDocument();
     expect(screen.getByText("Currently Large")).toBeInTheDocument();
     expect(screen.getByText("Theme")).toBeInTheDocument();
-    expect(screen.getByText("Currently Dark")).toBeInTheDocument();
+    expect(screen.getByText("Currently Light")).toBeInTheDocument();
     expect(screen.getAllByText("Change")).toHaveLength(2);
   });
 

@@ -150,7 +150,7 @@ const rowTonePalettes: Record<RowTone, { chip: string; icon: string; border: str
 };
 
 const shellSurface = {
-  light: "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+  light: "vyva-light-surface text-[#241C30]",
   dark: "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F7F0FF]",
 };
 
@@ -864,6 +864,7 @@ export function PrototypeMenuScreen({
 }
 
 export function PrototypeHealthScreen({
+  checkInPath,
   healthPlanPath = "/dev/home-master/health-plan",
   askDrAiPath = "/dev/home-master/ask-dr-ai?fresh=1",
   vitalsPath = "/dev/home-master/vitals",
@@ -903,6 +904,11 @@ export function PrototypeHealthScreen({
   const vitalsBadge = compactHealthHubVital(latestVitals?.recent_readings);
   const medicationBadge = compactHealthHubMedication(medicationReport);
   const healthRows: RowItem[] = [
+    ...(checkInPath ? [{
+      icon: Smile, title: t("healthHub.checkinsTitle", "My Check-ins"),
+      subtitle: t("healthHub.checkinsDetail", "How you feel today"), path: checkInPath,
+      tone: "health" as const, testId: "button-health-checkin",
+    }] : []),
     { icon: Stethoscope, brandIcon: "doctor", title: t("healthHub.askTitle", "Ask Dr. AI"), subtitle: t("healthHub.askSubtitle", "Check your symptoms"), meta: "Telehealth", tone: "health", path: askDrAiPath, testId: "button-health-symptom-report", emphasis: "alert", solidSurface: true, compactTitle: true },
     { icon: ShieldCheck, brandIcon: "longevity", title: t("healthHub.longevityTitle", "Longevity"), subtitle: t("healthHub.longevitySubtitle", "Daily health activities"), meta: preventionBadge, tone: "brain", path: healthPlanPath, testId: "button-health-plan", solidSurface: true },
     { icon: HeartPulse, brandIcon: "vitals", title: t("healthHub.vitalsTitle", "My Vitals"), subtitle: t("healthHub.vitalsSubtitle", "View or add readings"), meta: vitalsBadge, tone: "community", path: vitalsPath, testId: "button-health-vitals", solidSurface: true },
@@ -1591,7 +1597,7 @@ export function PrototypeCheckInScreen({ returnPath = "/dev/home-master/health" 
                 </span>
                 <h2 className="ci-title">{question.title}</h2>
               </div>
-              <div className="grid gap-2">
+              <div className="ci-answers grid gap-2">
                 {question.options.map((option) => (
                   <button key={option.id} type="button" data-testid={`button-checkin-option-${option.id}`}
                     className="ci-choice" onClick={() => actions.answer(question.id, option.id, "touch")}>

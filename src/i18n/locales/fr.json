@@ -256,6 +256,8 @@
       "aria": "Demander à VYVA par où commencer"
     },
     "mode": {
+      "menuLabel": "Menu",
+      "tapToTalk": "Touchez pour parler à VYVA",
       "switchToTouch": "Passer au tactile",
       "switchToVoice": "Passer à la voix"
     },
@@ -502,6 +504,7 @@
         "dangerZone": "Zone de danger"
       },
       "rows": {
+        "darkMode": "Mode sombre",
         "myAccount": "Mon compte",
         "myAccountSub": "Nom, téléphone, langue, mot de passe",
         "notifications": "Notifications et contact",
@@ -2327,6 +2330,8 @@
   },
   "healthHub": {
     "title": "Ma santé",
+    "checkinsTitle": "Mes bilans",
+    "checkinsDetail": "Comment vous vous sentez aujourd’hui",
     "askTitle": "Demander au Dr AI",
     "askSubtitle": "Vérifiez vos symptômes",
     "start": "Commencer",

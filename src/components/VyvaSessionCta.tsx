@@ -432,6 +432,7 @@ export function VyvaSessionCta({
               {displayedVoiceOrbCaption ? (
                 <span
                   data-testid={voiceOrbCaptionTestId}
+                  data-orb-state={voiceOrbState}
                   className={[
                     "vyva-home-master-readable mx-auto mt-4 block max-w-[20rem] font-body text-[14px] font-semibold leading-snug min-[390px]:text-[15px] sm:text-[17px]",
                     voiceOrbState === "error"
@@ -443,6 +444,7 @@ export function VyvaSessionCta({
                         : "!text-[#A86610]",
                   ].join(" ")}
                 >
+                  {voiceOrbState === "idle" && voiceOrbCaptionTestId && !voiceOrbDark && <Mic size={20} aria-hidden className="shrink-0" />}
                   {displayedVoiceOrbCaption}
                 </span>
               ) : null}

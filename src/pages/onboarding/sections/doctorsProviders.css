@@ -6,7 +6,7 @@
   --dp-tint: #f3eaff;
   --dp-mint: #dff8ef;
   --dp-green: #076451;
-  background: linear-gradient(165deg, #f8f2ff, var(--hm-profile-bg) 350px);
+  background: var(--vyva-light-surface);
   color: var(--hm-profile-text);
   overflow-wrap: anywhere;
 }

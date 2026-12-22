@@ -65,7 +65,7 @@ export function BrainCoachFlowShell({
         "prototype-shell relative min-h-[calc(100svh-112px)] w-full overflow-x-clip",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+          : "vyva-light-surface text-[#241C30]",
         className,
       )}
       data-testid={testId}
@@ -195,7 +195,7 @@ export function BrainCoachActivityShell({
         !sharedPractice && "min-h-[100dvh]",
         usesDarkSurface
           ? "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_74%)] text-[#241C30]",
+          : "vyva-light-surface text-[#241C30]",
         className,
       )}
       data-testid={testId}

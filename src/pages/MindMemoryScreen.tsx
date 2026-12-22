@@ -72,7 +72,7 @@ export default function MindMemoryScreen() {
         "prototype-shell relative min-h-[calc(100svh-112px)] w-full overflow-x-hidden",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F7F0FF]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+          : "vyva-light-surface text-[#241C30]",
       )}
     >
       <div className="vyva-home-master-fixed-type mx-auto flex w-full max-w-[540px] flex-col px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 [@media(max-height:640px)]:pt-3 sm:px-7 md:max-w-[760px]">

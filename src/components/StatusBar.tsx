@@ -1,4 +1,4 @@
-import { ALargeSmall, CircleUser, Hand, Mic, Moon, Settings, Sun } from "lucide-react";
+import { ALargeSmall, CircleUser, Hand, Mic, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -24,7 +24,7 @@ type StatusBarProps = {
 const StatusBar = ({ wide = false, variant = "default", autoHideHomeControls }: StatusBarProps) => {
   const navigate = useNavigate();
   const { language, t } = useLanguage();
-  const { isDark, toggleTheme } = useHomeMasterTheme();
+  const { isDark } = useHomeMasterTheme();
   const { isLarge: isReadableTextLarge, toggleSize: toggleReadableTextSize } = useReadableTextSize();
   const [homeControlsVisible, setHomeControlsVisible] = useState(true);
   const [homeSettingsMenuOpen, setHomeSettingsMenuOpen] = useState(false);
@@ -303,17 +303,16 @@ const StatusBar = ({ wide = false, variant = "default", autoHideHomeControls }: 
                   onClick={() => {
                     revealHomeControls();
                     closeHomeSettingsMenu();
-                    toggleTheme();
+                    navigate("/settings");
                     collapseHomeControlsSoon();
                   }}
                   className={homeMenuButtonClass}
-                  data-testid="button-home-master-theme"
-                  aria-label={isDark ? t("home.master.header.lightMode", "Use light mode") : t("home.master.header.darkMode", "Use dark mode")}
+                  data-testid="button-home-master-settings"
                 >
                   <span className={homeMenuIconClass}>
-                    <VyvaIcon icon={isDark ? Sun : Moon} size={14} strokeWidth={2.4} tone={isDark ? "inverse" : "brand"} />
+                    <VyvaIcon icon={Settings} size={15} strokeWidth={2.4} tone={isDark ? "inverse" : "brand"} />
                   </span>
-                  <span>{t("home.master.header.theme", "Theme")}</span>
+                  <span>{t("settings.home.title", "Settings")}</span>
                 </button>
                 {homeModeControl ? (
                   <button

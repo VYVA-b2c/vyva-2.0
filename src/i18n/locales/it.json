@@ -15,6 +15,8 @@
   },
   "healthHub": {
     "title": "La mia salute",
+    "checkinsTitle": "I miei check-in",
+    "checkinsDetail": "Come ti senti oggi",
     "askTitle": "Chiedi al Dr. AI",
     "askSubtitle": "Controlla i sintomi",
     "start": "Inizia",
@@ -413,6 +415,8 @@
       "aria": "Chiedi a VYVA da dove iniziare"
     },
     "mode": {
+      "menuLabel": "Menu",
+      "tapToTalk": "Tocca per parlare con VYVA",
       "switchToTouch": "Passa al touch",
       "switchToVoice": "Passa alla voce"
     },
@@ -659,6 +663,7 @@
         "dangerZone": "Zona pericolosa"
       },
       "rows": {
+        "darkMode": "Modalità scura",
         "myAccount": "Il mio account",
         "myAccountSub": "Nome, telefono, lingua, password",
         "notifications": "Notifiche e contatti",

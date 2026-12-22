@@ -1027,6 +1027,7 @@ function HealthHubRoute() {
   return (
     <AppShell>
       <PrototypeHealthScreen
+        checkInPath="/health/check-in"
         healthPlanPath="/health/prevention-plan"
         askDrAiPath="/health/symptom-check?fresh=1"
         vitalsPath="/health/vitals"
