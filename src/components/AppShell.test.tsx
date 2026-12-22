@@ -170,6 +170,22 @@ describe("SOS service actions", () => {
     expect(screen.getByTestId("button-sos-call-contact")).toHaveTextContent("Call Maria");
   });
 
+  it("opens on the SOS heading and keeps the emergency link available while the contact loads", () => {
+    render(<SosSheet open onOpenChange={vi.fn()} country="US" contactLoading />);
+
+    expect(screen.getByRole("dialog", { name: "Need urgent help?" })).toBeVisible();
+    expect(screen.getByRole("heading")).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Checking emergency contact");
+    expect(screen.getByTestId("button-sos-confirm")).toHaveAttribute("href", "tel:911");
+    expect(screen.queryByTestId("button-sos-call-contact")).not.toBeInTheDocument();
+  });
+
+  it("does not offer an unlinked call button for an unmapped country", () => {
+    render(<SosSheet open onOpenChange={vi.fn()} country="XX" />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Call emergency now")).toBeVisible();
+  });
+
   it("keeps the cancel action as a close-only action", () => {
     const onOpenChange = vi.fn();
     render(<SosSheet open onOpenChange={onOpenChange} country="ES" />);
