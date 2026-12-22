@@ -28,7 +28,8 @@ const input = z.discriminatedUnion("type", [
   z.object({ type: z.literal("call"), ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/),
     operation: z.enum(["pre_accept", "accept", "terminate"]), answer: z.string().startsWith("v=0").max(65536).optional() }).strict(),
 ]);
-const templateName = ({ mode }: z.infer<typeof template>) => "vyva_brain_coach_" + mode + "_v1";
+const templateName = ({ mode }: z.infer<typeof template>, sender: WhatsAppSender) =>
+  mode === "voice" && sender.voiceTemplate ? sender.voiceTemplate : "vyva_brain_coach_" + mode + "_v1";
 
 export function liveScheduledRelayKey() {
   const key = process.env.BC_LIVE_RELAY_SECRET;
@@ -78,7 +79,7 @@ export async function claimScheduledLiveCall(key: string, voiceTicket: string, c
   return Boolean(claimed);
 }
 
-export function scheduledInviteBody(request: z.infer<typeof invite>) {
+export function scheduledInviteBody(request: z.infer<typeof invite>, sender = legacyHealthSender) {
   const { phone, template, touch, voice } = request;
   if (Boolean(touch) !== (template.mode !== "voice") || Boolean(voice) !== (template.mode !== "touch")) return null;
   const components = [];
@@ -87,7 +88,7 @@ export function scheduledInviteBody(request: z.infer<typeof invite>) {
     { type: "ttl_minutes", ttl_minutes: 60 }, { type: "payload", payload: "bc1_" + voice },
   ] });
   return { messaging_product: "whatsapp", to: phone.slice(1), type: "template",
-    template: { name: templateName(template), language: { code: template.language }, components } };
+    template: { name: templateName(template, sender), language: { code: template.language }, components } };
 }
 
 export async function postScheduledLive(req: Request, res: Response) {
@@ -113,9 +114,11 @@ export async function postScheduledLive(req: Request, res: Response) {
       const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
       if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return res.sendStatus(503);
       if (operation.type === "route") return res.json({ ready: true, senderRoute: sender.id });
-      const name = templateName(operation.template);
+      const name = templateName(operation.template, sender);
+      const query = new URLSearchParams({ name, language: JSON.stringify([operation.template.language]),
+        fields: "name,status,language,category", limit: "100" });
       const [templates, settings] = await Promise.all([
-        graph(sender, sender.accountId + "/message_templates?name=" + name + "&fields=name,status,language,category&limit=100"),
+        graph(sender, sender.accountId + "/message_templates?" + query.toString()),
         operation.template.mode === "touch" ? Promise.resolve(null) : graph(sender, sender.phoneId + "/settings"),
       ]);
       const result = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
@@ -160,7 +163,7 @@ export async function postScheduledLive(req: Request, res: Response) {
     }
     const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
     if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv] || operation.senderRoute !== sender.id))) return res.sendStatus(503);
-    const body = scheduledInviteBody(operation);
+    const body = scheduledInviteBody(operation, sender);
     if (!body) return res.sendStatus(400);
     if (await scheduledContactOptedOut(key, operation.phone)) return res.sendStatus(403);
     const claimed = await db.transaction(async tx => {
