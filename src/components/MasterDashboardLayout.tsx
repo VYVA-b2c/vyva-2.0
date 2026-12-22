@@ -441,6 +441,7 @@ export default function MasterDashboardLayout({
               voiceOrbCaptionTestId={movesHomeMasterSubtitleBelowOrb ? "home-master-hero-subtitle" : undefined}
               onFirstVoiceOrbActivation={hero.action.onFirstVoiceOrbActivation}
               visual="voiceOrb"
+              focusVoiceOrb={!isHomeMasterIntentLayer}
               voiceOrbDark={isHomeMasterDark}
               voiceOrbSize={isHomeMasterIntentLayer ? 112 : 204}
               className="vyva-tap mx-auto flex flex-col items-center text-center disabled:cursor-wait disabled:opacity-75"

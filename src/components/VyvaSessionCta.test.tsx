@@ -161,6 +161,21 @@ describe("VyvaSessionCta", () => {
     expect(screen.getByTestId("button-session")).not.toHaveTextContent("Speak anytime");
   });
 
+  it("opens Home call controls and can return to an existing call without restarting it", () => {
+    const home = <VyvaSessionCta visual="voiceOrb" focusVoiceOrb label="Talk to VYVA" testId="home-voice" />;
+    const view = render(home);
+    fireEvent.click(screen.getByTestId("home-voice"));
+    voiceState.status = "connected";
+    voiceState.voiceSessionPhase = "listening";
+    view.rerender(<VyvaSessionCta visual="voiceOrb" focusVoiceOrb label="Talk to VYVA" testId="home-voice" />);
+    fireEvent.click(screen.getByTestId("button-minimize-call"));
+    expect(screen.queryByTestId("voice-call-overlay")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("home-voice"));
+    expect(screen.getByTestId("voice-call-overlay")).toBeInTheDocument();
+    expect(voiceState.startVoice).toHaveBeenCalledTimes(1);
+    expect(voiceState.stopVoice).not.toHaveBeenCalled();
+  });
+
   it("keeps active voice mode on the shared animated orb visual", () => {
     voiceState.status = "connected";
     voiceState.voiceSessionPhase = "speaking";

@@ -873,7 +873,6 @@ const AppShell = ({ children }: { children: ReactNode }) => {
             connectionError={lastError}
             connectionErrorCode={lastErrorCode}
             voiceDiagnostics={voiceDiagnostics}
-            onType={() => setDockVoiceOverlayOpen(false)}
             canvasViewModel={activeCanvasScene?.viewModel}
             onCanvasChoice={handleCanvasChoice}
             onCanvasPrimary={handleCanvasPrimary}

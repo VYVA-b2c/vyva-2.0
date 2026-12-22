@@ -36,6 +36,7 @@ type VyvaSessionCtaProps = {
   visual?: "default" | "voiceRail" | "voiceOrb";
   voiceOrbDark?: boolean;
   voiceOrbSize?: number;
+  focusVoiceOrb?: boolean;
   voiceOrbCaptionTestId?: string;
   onFirstVoiceOrbActivation?: () => void;
 };
@@ -206,6 +207,7 @@ export function VyvaSessionCta({
   visual = "default",
   voiceOrbDark = false,
   voiceOrbSize = 144,
+  focusVoiceOrb = false,
   voiceOrbCaptionTestId,
   onFirstVoiceOrbActivation,
 }: VyvaSessionCtaProps) {
@@ -234,7 +236,7 @@ export function VyvaSessionCta({
   const isVoiceRail = visual === "voiceRail";
   const isVoiceOrb = visual === "voiceOrb";
   const hasConnectionError = Boolean(lastError && !isActive && !isConnecting);
-  const showOverlay = !isVoiceOrb && focusedOverlayRequested && (isActive || isConnecting || (hasConnectionError && focusedOverlayHasStarted));
+  const showOverlay = (!isVoiceOrb || focusVoiceOrb) && focusedOverlayRequested && (isActive || isConnecting || (hasConnectionError && focusedOverlayHasStarted));
   const isButtonDisabled = Boolean(disabled || isPreparing);
   const shouldHideButton = hideWhenSessionActive && (isActive || isConnecting);
 
@@ -280,7 +282,7 @@ export function VyvaSessionCta({
     if (isButtonDisabled) return;
 
     if (isActive || isConnecting) {
-      if (isVoiceOrb) return;
+      if (isVoiceOrb && !focusVoiceOrb) return;
       openFocusedOverlay();
       return;
     }
@@ -386,7 +388,9 @@ export function VyvaSessionCta({
           : supportingLabel ?? label;
 
   const displayedVoiceOrbCaption =
-    hasVoiceOrbError || voiceOrbState === "idle" ? voiceOrbCaption : undefined;
+    focusVoiceOrb && (isActive || isConnecting) && !showOverlay
+      ? activeLabel ?? label
+      : hasVoiceOrbError || voiceOrbState === "idle" ? voiceOrbCaption : undefined;
 
   return (
     <>
@@ -404,7 +408,7 @@ export function VyvaSessionCta({
           connectionErrorCode={lastErrorCode}
           voiceDiagnostics={voiceDiagnostics}
           onRetry={handleRetry}
-          onType={handleMinimize}
+          showSos={focusVoiceOrb}
         />
       ) : null}
 
