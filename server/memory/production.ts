@@ -23,7 +23,9 @@ export const categories = [
     .map(([k]) => k),
 ];
 async function transaction<T>(
-  fn: (q: (sql: string, args?: any[]) => Promise<any[]>) => Promise<T>,
+  fn: (
+    q: (sql: string, args?: unknown[]) => Promise<Record<string, unknown>[]>,
+  ) => Promise<T>,
 ) {
   const client = await pool.connect();
   try {
@@ -103,7 +105,7 @@ export async function production() {
     },
   );
   const provider = {
-    async sync(job: any) {
+    async sync(job: { stage: string }) {
       try {
         await verifyProject();
       } catch (error) {

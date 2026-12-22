@@ -28,7 +28,11 @@ it("prevents preview deployments from accessing shared production data", () => {
   expect(configured()).toBe(false);
 });
 it("supplies the category and extraction rules on a single write without patching project settings", async () => {
-  const calls: any[] = [];
+  const calls: [
+    unknown,
+    string | undefined,
+    { custom_categories: object[]; custom_instructions: string },
+  ][] = [];
   const client = mem0("fake", async (url, params) => {
     calls.push([url, params.method, JSON.parse(String(params.body))]);
     return Response.json({ status: "PENDING", event_id: "first" });

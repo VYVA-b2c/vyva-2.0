@@ -64,7 +64,7 @@ export function MyMemories() {
       if (!res.ok || stopped) throw Error();
       const data = await res.json();
       if (stopped) throw Error();
-      if ((cmd as any).op === "review")
+      if ((cmd as { op: string }).op === "review")
         setEnabled(data.status === "on" ? profile : undefined);
       return data;
     };
@@ -79,8 +79,9 @@ export function MyMemories() {
           try {
             const r = await request({ op });
             output.textContent =
-              (r.guidance ?? r.details.map((i: any) => i.text)).join(" · ") ||
-              "—";
+              (
+                r.guidance ?? r.details.map((i: { text: string }) => i.text)
+              ).join(" · ") || "—";
           } catch {
             output.textContent = "—";
           }
@@ -92,14 +93,17 @@ export function MyMemories() {
     const emit = () => window.dispatchEvent(new Event("vyva-memory-changed"));
     const panel = controls(node, request, language, {
       recipient,
-      changed: (cmd: any) => {
+      changed: (cmd: { op: string }) => {
         if (cmd.op !== "save") emit();
       },
 
       permissions: (
         body: HTMLElement,
         change: (cmd: object) => void,
-        state: any,
+        state: {
+          status: string;
+          relatives?: Array<{ name: string; actor: string; role: string }>;
+        },
       ) => {
         if (state.status !== "on") return;
         for (const r of state.relatives || []) {

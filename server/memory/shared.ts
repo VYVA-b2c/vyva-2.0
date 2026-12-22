@@ -57,11 +57,20 @@ async function active(req: Request) {
     assigned: true,
   };
 }
+type MemoryResponse = {
+  status?: string;
+  revision?: number;
+  pendingRemoval?: boolean;
+  pace?: string;
+  facts?: { text: string; cue?: string }[];
+  items?: { id: string; category: string; source: string; pending: boolean }[];
+  relatives?: unknown[];
+};
 type Context = NonNullable<Awaited<ReturnType<typeof active>>>;
 async function call(ctx: Context, agent: string, cmd: Record<string, unknown>) {
   if (configured()) {
     const engine = await production();
-    const result: any = await engine.run(
+    const result: MemoryResponse = await engine.run(
       {
         ...ctx,
         agent,
@@ -100,7 +109,7 @@ async function call(ctx: Context, agent: string, cmd: Record<string, unknown>) {
     }),
   });
   if (!res.ok) throw Error();
-  return res.json() as Promise<any>;
+  return res.json() as Promise<MemoryResponse>;
 }
 export async function sharedContext(req: Request, agent: string) {
   try {

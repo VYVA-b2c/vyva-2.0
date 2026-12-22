@@ -1,3 +1,4 @@
+import type { Request, Response as ExpressResponse } from "express";
 import { describe, it, beforeEach, afterEach, expect, vi } from "vitest";
 import { sharedContext, sharedHandler } from "./shared";
 
@@ -16,7 +17,7 @@ const req = (profile = "p", op = "review") =>
     is: () => true,
     get: (key: string) =>
       key === "x-vyva-memory-profile" ? profile : undefined,
-  }) as any;
+  }) as unknown as Request;
 const response = () => ({
   set: vi.fn(),
   sendStatus: vi.fn(),
@@ -67,14 +68,14 @@ describe("verified profile adapter", () => {
     const request = req("p", "pause"),
       res = response();
     request.body.ctx = { role: "staff", profile: "forged" };
-    await sharedHandler(request, res as any);
+    await sharedHandler(request, res as unknown as ExpressResponse);
     expect(JSON.parse(fetcher.mock.calls[0][1].body).ctx).toMatchObject({
       profile: "p",
       actor: "account",
       role: "self",
     });
     fake.query.mockResolvedValue({ rows: [{ ...owner, role: "family" }] });
-    await sharedHandler(request, res as any);
+    await sharedHandler(request, res as unknown as ExpressResponse);
     expect(res.sendStatus).toHaveBeenCalledWith(403);
   });
   it("returns no personalization during a service outage", async () => {
