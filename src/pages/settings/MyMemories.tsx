@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { CoachConversation } from "./CoachConversation";
 import { useEffect, useRef, useState } from "react";
 import { useOptionalProfile } from "@/contexts/ProfileContext";
@@ -44,6 +45,8 @@ const sharing = {
 };
 
 export function MyMemories() {
+  const [params] = useSearchParams();
+  const expanded = params.get("section") === "memories";
   const profile = useOptionalProfile()?.profile?.profileId;
   const { language } = useLanguage();
   const [enabled, setEnabled] = useState<string>();
@@ -92,6 +95,7 @@ export function MyMemories() {
     };
     const emit = () => window.dispatchEvent(new Event("vyva-memory-changed"));
     const panel = controls(node, request, language, {
+      expanded,
       recipient,
       changed: (cmd: { op: string }) => {
         if (cmd.op !== "save") emit();
@@ -137,7 +141,7 @@ export function MyMemories() {
       stopped = true;
       panel.close();
     };
-  }, [profile, language]);
+  }, [profile, language, expanded]);
   return (
     <>
       <div ref={host} />

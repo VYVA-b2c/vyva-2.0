@@ -127,6 +127,7 @@ export function controls(host, request, lang, options = {}) {
   const details = el(root, 'details'),
     summary = el(details, 'summary', w[0]),
     badge = el(summary, 'span')
+  details.open = options.expanded === true
   const body = el(details, 'section'),
     content = el(body, 'div'),
     feedback = el(body, 'output')

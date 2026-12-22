@@ -1,3 +1,4 @@
+import { CoachMemoryLink } from "@/components/MemoryAccess";
 import BrainGameCompletionDialog from "./shared/BrainGameCompletionDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Headphones, Loader2, Pause, Play, Eye } from "lucide-react";
@@ -715,6 +716,7 @@ export default function BreathGarden({
               <Play size={20} fill="currentColor" aria-hidden="true" />
               {t("common.start", "Start")}
             </button>
+            {!assessmentPractice && userId && <CoachMemoryLink />}
           </section>
         ) : null}
 
