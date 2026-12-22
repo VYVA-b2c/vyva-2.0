@@ -1,4 +1,5 @@
-import { ArrowLeft, CheckCircle2, Mic, Settings, UserCheck, UserRound } from "lucide-react";
+import { MemoryAccess, memoriesPath } from "@/components/MemoryAccess";
+import { Bookmark, ArrowLeft, CheckCircle2, Mic, Settings, UserCheck, UserRound } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
@@ -64,6 +65,10 @@ const ProfileOverview = ({ preview = false }: { preview?: boolean }) => {
         </div>
 
         <div className={"mt-3 " + profileListClass}>
+          {!preview && <MemoryAccess>
+            {(title, description) => <ProfileRow compact item={{ id: "memories", title, icon: Bookmark, description }}
+              testId="button-profile-memories" onClick={() => navigate(memoriesPath)} />}
+          </MemoryAccess>}
           <ProfileRow compact item={{ id: "settings", title: "Settings", icon: Settings, description: "Plan & billing, privacy, notifications and account access" }}
             testId="button-profile-settings" onClick={() => navigate(preview ? "/dev/home-master/settings" : "/settings")} />
         </div>
