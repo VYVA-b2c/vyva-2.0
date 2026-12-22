@@ -1,6 +1,8 @@
 import { useCallback, useState, useRef, useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Settings, ArrowUp } from "lucide-react";
+import { VyvaIcon } from "@/components/brand/VyvaIcon";
+import { VyvaMark } from "@/components/VyvaMark";
+import { ChevronLeft, Settings, ArrowUp, CalendarDays, PenLine, MessageCircle, LoaderCircle } from "lucide-react";
 import { useVyvaVoice, type TranscriptEntry } from "@/hooks/useVyvaVoice";
 import { SECTION_VOICE_AUTO_START_KEY } from "@/hooks/useRouteVoiceAutoStart";
 import VoiceCallOverlay from "@/components/VoiceCallOverlay";
@@ -32,7 +34,8 @@ const ChatScreen = () => {
   const [typedTranscript, setTypedTranscript] = useState<TranscriptEntry[]>([]);
   const [isTextSending, setIsTextSending] = useState(false);
   const pendingRef = useRef<string | null>(searchParams.get("q"));
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const routeState = location.state as Record<string, unknown> | null;
   const hasRouteVoiceAutoStart = routeState?.[SECTION_VOICE_AUTO_START_KEY] === true;
@@ -137,18 +140,34 @@ const ChatScreen = () => {
   }, [isVoiceMode, sendText, sendTypedMessage, status]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [visibleTranscript, isTextSending]);
+    const messages = messagesRef.current;
+    if (!messages) return;
+    followLatest.current = true;
+    messages.scrollTop = messages.scrollHeight;
+  }, [visibleTranscript, isTextSending, isVoiceMode]);
+
+  useEffect(() => {
+    const messages = messagesRef.current;
+    if (!messages || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) messages.scrollTop = messages.scrollHeight;
+    });
+    observer.observe(messages);
+    return () => observer.disconnect();
+  }, [isVoiceMode]);
 
   const handleSend = () => {
-    if (!text.trim()) return;
+    if (isTextSending || !text.trim()) return;
     void sendTypedMessage(text.trim());
     setText("");
   };
 
-  const connectionLabel = isTextSending
-    ? t("chat.mode.thinking", "VYVA is replying")
-    : t("chat.mode.typeStatus", "Text mode");
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = field.scrollHeight + "px";
+  }, [text, isVoiceMode]);
 
   const handleEndVoiceMode = () => {
     stopVoice();
@@ -182,170 +201,137 @@ const ChatScreen = () => {
     );
   }
 
-  return (
-    <div
-      className="flex flex-col"
-      style={{ height: "100vh", background: "#2D0A5E" }}
-    >
-      {/* Minimal top bar */}
-      <div className="flex items-center px-4 pt-[52px] pb-2 flex-shrink-0">
-        <button
-          onClick={() => { stopVoice(); navigate("/"); }}
-          data-testid="button-chat-back"
-          className="w-9 h-9 rounded-full flex items-center justify-center"
-          style={{ background: "rgba(255,255,255,0.12)" }}
-        >
-          <ChevronLeft size={18} className="text-white" />
-        </button>
-        <div className="flex-1 text-center">
-          <span className="font-body text-[15px] font-medium" style={{ color: "rgba(255,255,255,0.80)" }}>
-            VYVA
-          </span>
-          <div className="font-body text-[11px]" style={{ color: "rgba(255,255,255,0.38)" }}>
-            {connectionLabel}
-          </div>
-        </div>
-        <div className="w-9 h-9" />
-      </div>
+  const prompts = [
+    { icon: CalendarDays, label: t("chat.plan", "Help me plan my day"), color: "bg-[#eee6ff]" },
+    { icon: PenLine, label: t("chat.write", "Help me write a message"), color: "bg-[#e2f5ef]" },
+  ];
+  const title = t("chat.title", "Chat with VYVA");
+  const headerButton = "grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#eee5f5] bg-white text-vyva-purple shadow-sm hover:bg-[#f5eeff]";
 
-      {/* Messages */}
-      <div
-        className="flex-1 overflow-y-auto px-4 py-2 flex flex-col gap-3"
-        style={{ scrollbarWidth: "none" }}
+  return (
+    <div className="flex h-dvh flex-col bg-gradient-to-b from-[#fffdfa] via-[#fdfaff] to-[#f8f3fc] font-body text-[#241c30]">
+      <header
+        className="mx-auto flex w-full max-w-[760px] shrink-0 items-center justify-between gap-2 px-4 pb-4"
+        style={{ paddingTop: "max(20px, env(safe-area-inset-top))" }}
       >
-        {visibleTranscript.length === 0 ? (
-          <div
-            data-testid="chat-empty-state"
-            className="mx-auto flex min-h-[44vh] w-full max-w-[360px] flex-col items-center justify-center text-center"
-          >
-            <div
-              className="mb-5 flex h-16 w-16 items-center justify-center rounded-full font-display text-[30px] font-black text-white"
-              style={{
-                background: "linear-gradient(135deg, #5B12A0 0%, #7C3AED 100%)",
-                boxShadow: "0 18px 42px rgba(124,58,237,0.24)",
-              }}
-              aria-hidden="true"
-            >
-              V
+        <button
+          type="button"
+          onClick={() => { stopVoice(); navigate("/"); }}
+          aria-label={t("nav.home", "Home")}
+          data-testid="button-chat-back"
+          className={headerButton}
+        >
+          <ChevronLeft size={23} aria-hidden />
+        </button>
+        <h1 className="text-center font-display text-[22px] max-[359px]:!text-[19px] font-semibold leading-tight tracking-[-0.025em] sm:text-[24px]">{title}</h1>
+        <button
+          type="button"
+          onClick={() => navigate("/settings")}
+          aria-label={t("chat.settings", "Settings")}
+          data-testid="button-chat-settings"
+          className={headerButton}
+        >
+          <Settings size={21} aria-hidden />
+        </button>
+      </header>
+
+      <div
+        ref={messagesRef}
+        onScroll={({ currentTarget }) => {
+          followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 24;
+        }}
+        role="log"
+        aria-label={title}
+        className="mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-3"
+      >
+        {visibleTranscript.length === 0 && (
+          <section data-testid="chat-empty-state" className="mx-auto my-auto flex w-full max-w-[340px] shrink-0 flex-col items-center">
+            <div className="mb-5 grid h-[76px] w-[76px] place-items-center rounded-[26px] bg-[#f0e5ff]">
+              <VyvaIcon icon={MessageCircle} accent="spark" size={40} strokeWidth={2} />
             </div>
-            <h1 className="font-body text-[30px] font-black leading-tight text-white">
-              {t("chat.emptyTitle", "Ask VYVA")}
-            </h1>
-            <p className="mt-3 max-w-[280px] font-body text-[16px] font-semibold leading-relaxed" style={{ color: "rgba(255,255,255,0.66)" }}>
-              {t("chat.emptyBody", "Health, rides, reminders, or a quiet chat.")}
-            </p>
-          </div>
-        ) : (
-          <div className="text-center py-3">
-            <span className="font-body text-[13px]" style={{ color: "rgba(255,255,255,0.38)" }}>
-              {t("chat.started")}
-            </span>
-          </div>
+            <h2 className="mb-6 text-balance text-center font-display text-[28px] font-semibold leading-tight tracking-[-0.03em]">
+              {t("chat.welcome", "How can I help?")}
+            </h2>
+            <div className="grid w-full gap-3">
+              {prompts.map(({ icon: Icon, label, color }) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={Boolean(text.trim())}
+                  onClick={() => {
+                    setText(label);
+                    inputRef.current?.focus();
+                  }}
+                  className="flex min-h-[60px] items-center gap-3 rounded-[20px] border border-[#eee6f4] bg-white p-3 text-left text-[16px] font-semibold leading-tight shadow-[0_4px_18px_#40186606] hover:border-[#d3b6ef] disabled:opacity-50"
+                >
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-vyva-purple ${color}`}>
+                    <Icon size={19} aria-hidden />
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         {visibleTranscript.map((msg, i) => (
           <div
             key={i}
-            className={`flex gap-3 ${msg.from === "user" ? "justify-end" : "justify-start"}`}
+            className={`flex shrink-0 items-end gap-2 ${msg.from === "user" ? "justify-end" : "justify-start"}`}
             data-testid={`bubble-chat-${msg.from}-${i}`}
           >
             {msg.from === "vyva" && (
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 self-end"
-                style={{ background: "linear-gradient(135deg, #5B12A0 0%, #7C3AED 100%)" }}
-              >
-                <span className="font-display text-[13px] font-bold text-white">V</span>
-              </div>
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eee5ff]">
+                <VyvaMark className="h-6 w-6" />
+              </span>
             )}
-            <div
-              className="max-w-[78%] px-4 py-3"
-              style={
-                msg.from === "user"
-                  ? { background: "#3D1070", borderRadius: "20px 20px 6px 20px" }
-                  : { background: "rgba(255,255,255,0.10)", borderRadius: "20px 20px 20px 6px" }
-              }
-            >
-              <p className="font-body text-[16px] leading-[1.6] text-white">{msg.text}</p>
-            </div>
+            <p className={`max-w-[84%] whitespace-pre-wrap rounded-[21px] px-4 py-3 text-[16px] leading-relaxed [overflow-wrap:anywhere] sm:max-w-[76%] ${msg.from === "user"
+              ? "rounded-br-md bg-vyva-purple text-white"
+              : "rounded-bl-md border border-[#eee6f4] bg-white shadow-[0_3px_14px_#40186606]"
+            }`}>
+              {msg.text}
+            </p>
           </div>
         ))}
-
         {isTextSending && (
-          <div className="flex justify-start gap-3" data-testid="bubble-chat-vyva-thinking">
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 self-end"
-              style={{ background: "linear-gradient(135deg, #5B12A0 0%, #7C3AED 100%)" }}
-            >
-              <span className="font-display text-[13px] font-bold text-white">V</span>
-            </div>
-            <div
-              className="max-w-[78%] px-4 py-3"
-              style={{ background: "rgba(255,255,255,0.10)", borderRadius: "20px 20px 20px 6px" }}
-            >
-              <p className="font-body text-[16px] leading-[1.6] text-white">
-                {t("chat.mode.thinkingBody", "Thinking with you...")}
-              </p>
-            </div>
+          <div className="flex shrink-0 items-center gap-2 px-2 text-[15px] font-medium text-[#695b74]" data-testid="bubble-chat-vyva-thinking">
+            <LoaderCircle size={18} aria-hidden className="text-vyva-purple motion-safe:animate-spin" />
+            {t("chat.replying", "VYVA is replying…")}
           </div>
         )}
 
-        <div ref={messagesEndRef} />
       </div>
 
-      {/* Input bar */}
-      <div className="px-4 pb-8 pt-2 flex-shrink-0">
-        <div
-          className="flex flex-col rounded-[22px] px-4 pt-3 pb-2"
-          style={{
-            background: "rgba(255,255,255,0.09)",
-            border: "1px solid rgba(255,255,255,0.14)",
-          }}
-        >
+      <div className="mx-auto w-full max-w-[760px] shrink-0 px-4 pt-3" style={{ paddingBottom: "max(18px, env(safe-area-inset-bottom))" }}>
+        <div className="flex items-end gap-2 rounded-[30px] border border-[#e4d7f0] bg-white p-2 pl-5 shadow-[0_6px_24px_#4018660a] focus-within:border-vyva-purple">
           <textarea
             ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 handleSend();
               }
             }}
-            placeholder={t("chat.sendMessage")}
+            aria-label={t("chat.placeholder", "Type a message")}
+            placeholder={t("chat.placeholder", "Type a message")}
             data-testid="input-chat-type"
             rows={1}
-            className="w-full bg-transparent font-body text-[16px] text-white resize-none focus:outline-none leading-[1.5]"
-            style={{ minHeight: "28px", maxHeight: "120px", color: "white" }}
+            className="max-h-[min(28dvh,140px)] min-h-11 min-w-0 flex-1 resize-none bg-transparent py-[10px] font-body text-[16px] leading-6 placeholder:text-[#756781] focus:outline-none"
           />
-          <style>{`
-            textarea[data-testid="input-chat-type"]::placeholder { color: rgba(255,255,255,0.38); }
-          `}</style>
-
-          <div className="flex items-center justify-between mt-2">
-            <button
-              onClick={() => navigate("/settings")}
-              data-testid="button-chat-settings"
-              className="w-9 h-9 flex items-center justify-center rounded-full"
-              style={{ color: "rgba(255,255,255,0.50)" }}
-            >
-              <Settings size={18} />
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleSend}
-                disabled={!text.trim() || isTextSending}
-                data-testid="button-chat-send"
-                className="w-9 h-9 flex items-center justify-center rounded-full disabled:opacity-30 transition-opacity"
-                style={{ background: "#7C3AED" }}
-              >
-                <ArrowUp size={16} className="text-white" />
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={handleSend}
+            disabled={!text.trim() || isTextSending}
+            aria-label={t("chat.sendMessage", "Send message")}
+            data-testid="button-chat-send"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-vyva-purple text-white disabled:bg-[#f0e7fc] disabled:text-[#8463a6]"
+          >
+            <ArrowUp size={23} strokeWidth={2.5} aria-hidden />
+          </button>
         </div>
       </div>
-
     </div>
   );
 };

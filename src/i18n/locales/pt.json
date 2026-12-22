@@ -369,6 +369,13 @@
     "africaMiddleEast": "África / Médio Oriente"
   },
   "chat": {
+    "title": "Chat com a VYVA",
+    "welcome": "Como posso ajudar?",
+    "plan": "Ajuda-me a planear o dia",
+    "write": "Ajuda-me a escrever uma mensagem",
+    "placeholder": "Escreva uma mensagem",
+    "replying": "A VYVA está a responder…",
+    "settings": "Definições",
     "started": "Chat iniciado",
     "sendMessage": "Enviar uma mensagem",
     "connecting": "A ligar…",
