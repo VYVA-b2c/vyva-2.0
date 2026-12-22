@@ -15,7 +15,7 @@ describe("voice context domain resolution", () => {
   });
 
   it("uses each My Team role's least-privileged context domain", () => {
-    expect(resolveVoiceContextDomain({ agent_slug: "amara" })).toBe("health");
+    expect(resolveVoiceContextDomain({ agent_slug: "amara" })).toBe("wellness");
     expect(resolveVoiceContextDomain({ agent_slug: "nora" })).toBe("health");
     expect(resolveVoiceContextDomain({ agent_slug: "diego" })).toBe("safety");
     expect(resolveVoiceContextDomain({ agent_slug: "tomas" })).toBe("companion");
