@@ -52,6 +52,25 @@ describe("Marketing communications workspace", () => {
     });
   });
 
+  it("shows Rosa's internal flags on her card and details, and includes draft-status flags in Needs review", async () => {
+    const notes = ["Review duplicate website submissions together.", "WhatsApp permission has not been established."];
+    const rosa = { ...pendingDraft, id: "rosa", language: "es", body: "Hola Rosa", metadata: { contactId: "rosa", recipientName: "Rosa", recipientPhone: "+34650383500", requiresHumanReview: true, reviewNotes: notes } };
+    render(<MemoryRouter><MarketingCommunicationsWorkspace content={[rosa, { ...pendingDraft, id: "ordinary" }]} contacts={[]} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("tab", { name: /Drafts/ }));
+    fireEvent.change(screen.getByLabelText("Review status"), { target: { value: "review" } });
+    expect(await screen.findByText(/Rosa · Spanish · Personalised outgoing draft/)).toBeInTheDocument();
+    expect(screen.queryByText(/Unknown contact · French · Personalised outgoing draft/)).not.toBeInTheDocument();
+    const card = screen.getByLabelText("Internal review notes");
+    notes.forEach((note) => expect(within(card).getByText(note)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    const dialog = screen.getByRole("dialog");
+    notes.forEach((note) => expect(within(dialog).getByText(note)).toBeInTheDocument());
+    expect(within(dialog).getByText("Hola Rosa")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Send · unavailable" })).toBeDisabled();
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    expect(api.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
+  });
+
   it("shows Pierre's stored incoming text and a chronological provider-confirmed reply", async () => {
     renderWorkspace();
     expect(await screen.findByText(/Pierre Martin · French · Incoming WhatsApp reply/)).toBeInTheDocument();
