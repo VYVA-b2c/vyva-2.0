@@ -6,13 +6,16 @@ import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { healthContactOptedOut } from "../services/vyvaHealthInbound.js";
 import { legacyHealthSender, marketSender, senderForReceipt, senderMetadata, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
+import { checkinPreflight, checkinReply, checkinSend } from "../lib/checkinWhatsApp.js";
+import { relayCheckin } from "./vyvaHealthCheckinRelay.js";
 
 const purpose = "scheduled_studio_brain_coach";
 const reportPurpose = "scheduled_brain_coach_progress_report";
 const reportTemplateName = "vyva_brain_coach_progress_v1";
 const summaryReportTemplateName = "vyva_brain_coach_progress_v2";
 const summaryReportButton = "https://console.vyva.life/member/brain-coach/report#{{1}}";
-const optOutPurpose = "scheduled_brain_coach_whatsapp_optout";
+export const scheduledOptOutPurpose = "scheduled_brain_coach_whatsapp_optout";
+const optOutPurpose = scheduledOptOutPurpose;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const ticket = z.string().regex(/^[a-f0-9]{64}$/);
 const language = z.enum(["en_GB", "de", "es", "fr", "pt_PT"]);
@@ -32,6 +35,7 @@ const report = z.object({
   reportFormat: z.literal("summary").optional(), reportLinkToken: ticket.optional(),
 }).strict();
 const input = z.discriminatedUnion("type", [
+  checkinPreflight, checkinSend, checkinReply,
   z.object({ type: z.literal("report_preflight"), language, market, transitionalMarket: market.optional(),
     occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional(), summary: z.literal(true).optional() }).strict(),
   report,
@@ -50,7 +54,7 @@ export function liveScheduledRelayKey() {
   return process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED === "1" && key && key.length >= 48 ? key : null;
 }
 
-function recipientHash(key: string, phone: string) {
+export function recipientHash(key: string, phone: string) {
   return createHmac("sha256", key).update("scheduled-destination-v1:" + phone).digest("hex");
 }
 
@@ -124,6 +128,8 @@ export async function postScheduledLive(req: Request, res: Response) {
     ...(payload ? { body: JSON.stringify(payload) } : {}), redirect: "error", signal: AbortSignal.timeout(6000),
   });
   try {
+    if (operation.type === "checkin_preflight" || operation.type === "checkin" || operation.type === "checkin_reply")
+      return await relayCheckin(operation, res, { graph, recipientFor: phone => recipientHash(key, phone), optedOut: phone => scheduledContactOptedOut(key, phone) });
     if (operation.type === "report_preflight" || operation.type === "report") {
       if (Boolean(operation.occurrence) !== Boolean(operation.phone)) return res.sendStatus(400);
       if (operation.type === "report" && (Boolean(operation.reportFormat) !== Boolean(operation.reportLinkToken) ||

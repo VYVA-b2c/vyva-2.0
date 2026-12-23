@@ -1,6 +1,7 @@
 import {receiveCheckins} from "./publicCheckin.js";
 import { handlePrivateReplies } from "./privateAppointment.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { forwardCheckinEvents } from "./vyvaHealthCheckinInbound.js";
 import type { Request, Response } from "express";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -141,7 +142,7 @@ export async function postMarketCallingEvent(req: Request, res: Response) {
   const signature = req.get("x-hub-signature-256") ?? "";
   const secret = registeredSenders().map(sender => process.env[sender.appSecretEnv]).find(value => value && validHealthSignature(req.body, signature, value));
   if (!secret) return res.sendStatus(401);
-  try { const payload=JSON.parse(req.body.toString("utf8")); const handled = await handlePrivateReplies(payload,secret); await receiveCheckins(payload,secret,handled); await forwardScheduledCallingOffers(payload, secret, globalThis.fetch, true); return res.sendStatus(204); }
+  try { const payload=JSON.parse(req.body.toString("utf8")); const handled = await handlePrivateReplies(payload,secret); await receiveCheckins(payload,secret,handled); await forwardScheduledCallingOffers(payload, secret, globalThis.fetch, true); await forwardCheckinEvents(payload, secret, handled); return res.sendStatus(204); }
   catch { return res.sendStatus(503); }
 }
 
