@@ -481,6 +481,7 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
   }, [params]);
   const { data, isLoading, isError, refetch, dataUpdatedAt } = useQuery<CaregiverSafetyResponse>({
     queryKey: ["/api/vitals-engine/caregiver/latest-alerts", scope],
+    refetchInterval: 60_000,
     queryFn: async () => {
       const response = await apiFetch("/api/vitals-engine/caregiver/latest-alerts");
       if (!response.ok) throw new Error("Could not load caregiver safety alerts");
@@ -490,6 +491,7 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
   });
   const { data: dailyCheckin, isError: checkinError, isLoading: checkinLoading } = useQuery<DailyCheckinToday>({
     queryKey: ["/api/checkins/today", scope],
+    refetchInterval: 60_000,
     queryFn: async () => {
       const response = await apiFetch("/api/checkins/today");
       if (!response.ok) throw new Error("Could not load check-in status");
@@ -715,10 +717,11 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
 
   function content(): ReactNode {
     if (waiting) return <p role="status">Loading care information…</p>;
-    if (unavailable) return <>
+    if (unavailable && view !== "more") return <>
       <div className="cg-banner warn" role="alert"><h1>Updates unavailable</h1><p>We couldn’t load the latest care information.</p></div>
       <button className="cg-primary" onClick={() => { void refetch(); void reloadDashboard(); }}><RefreshCw/> Try again</button>
       <button className="cg-link" onClick={switchProfile}>Choose profile</button>
+      <button className="cg-link" onClick={() => navigate("/settings/help")}>Help & support</button>
     </>;
     switch(view) {
       case "today": return <>
@@ -734,10 +737,14 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
             {urgent ? "Urgent help" : needsReview ? "Needs attention" : "No open alerts"}
             {first && " · " + openAlerts.length + " open"}
           </strong>
-          {status !== "steady" && <h2>{statusHeadline(status, caredForName)}</h2>}
+          {status !== "steady" && (!first || status === "urgent_help" || status === "contact_doctor") && <h2>{statusHeadline(status, caredForName)}</h2>}
           {first && <p className="whitespace-pre-line">{first.message}</p>}
-          {analysis && (analysis.caregiver_note || analysis.senior_message) && <p>{analysis.caregiver_note || analysis.senior_message}</p>}
-          {!first && status === "steady" && <p>{overdue ? "Check-in overdue" : !medsIsError && missedDoseCount ? "Medication follow-up" : checkText}</p>}
+          {analysis && (!first || status === "urgent_help" || status === "contact_doctor") && (analysis.caregiver_note || analysis.senior_message) && <p>{analysis.caregiver_note || analysis.senior_message}</p>}
+          {!first && status === "steady" && (overdue || (!medsIsError && missedDoseCount > 0)) &&
+            <button className="cg-primary" onClick={() => go(overdue ? "checkin" : "meds")}>
+              {overdue ? "Review overdue check-in" : "Review missed doses"}
+            </button>}
+          {!needsReview && !analysis?.caregiver_note && !analysis?.senior_message && <p>{checkText}</p>}
           {first && <button className="cg-primary" onClick={() => go("alert", first.id)}>Review alert <ChevronRight size={20}/></button>}
           {!first && status !== "steady" && <button className="cg-primary" onClick={() => go("alerts")}>Review update</button>}
         </section>
@@ -750,6 +757,7 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
         </div>
       </>;
       case "more": return <>
+        {!unavailable && <>
         <h2>Care tools</h2>
         <div className="cg-list">
           <CareRow icon={NotebookPen} color="green" title="Care notes" onClick={() => go("notes")}/>
@@ -757,9 +765,10 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
           <CareRow icon={Brain} color="gold" title="Brain Coach" onClick={() => go("brain")}/>
           {refillRow}
         </div>
+        </>}
         <h2>Account</h2>
         <div className="cg-list">
-          <CareRow icon={UsersRound} title="Switch profile" detail={name} onClick={switchProfile}/>
+          <CareRow icon={UsersRound} title="Switch profile" detail={unavailable ? undefined : name} onClick={switchProfile}/>
           <CareRow icon={Settings} title="Settings" onClick={() => navigate("/settings")}/>
           <CareRow icon={CircleHelp} color="green" title="Help & support" onClick={() => navigate("/settings/help")}/>
         </div>
@@ -853,9 +862,7 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
         if (refillLoading) return <p>Loading medication supply…</p>;
         if (!canViewRefills) return <p>Refill information isn’t available.</p>;
         const manage = () => go("stock");
-        if (view === "stock" && canManageRefills) return <ServiceGateRoute service="medications">
-          <RefillManager caregiverProfileId={caregiverProfileId}/>
-        </ServiceGateRoute>;
+
         return <section data-testid="caregiver-refill-access">
           <h1>Medication supply</h1>
           {refillAlerts.map((alert,index) => <MedicationRefillAlertCard key={index} alert={alert}
@@ -864,7 +871,7 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
             <CareRow icon={PackageOpen} key={m.medicineId} title={m.medicineName}
               detail={m.daysRemaining == null ? "Supply setup needed" : "About " + m.daysRemaining + " days remaining"}/>)}</div>
           {!refillMedicines.length && <p>No supply details to show.</p>}
-          {canManageRefills && <button className="cg-primary" data-testid="button-caregiver-manage-refills" onClick={manage}>Manage refills</button>}
+          {canManageRefills && refillMedicines.length > 0 && <button className="cg-primary" data-testid="button-caregiver-manage-refills" onClick={manage}>Manage refills</button>}
         </section>;
       }
       case "vitals": return <section data-testid="caregiver-vitals-card">
@@ -916,6 +923,12 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
       case "brain": return <CaregiverBrainCoachPanel scope={scope}/>;
       default: return <button className="cg-link" onClick={() => go("today")}>Back to Today</button>;
     }
+  }
+
+  if (view === "stock" && !waiting && !unavailable && canManageRefills) {
+    return <ServiceGateRoute service="medications">
+      <RefillManager caregiverProfileId={caregiverProfileId} caregiverName={name} caregiverScope={scope}/>
+    </ServiceGateRoute>;
   }
 
   return <main className="cg-page">

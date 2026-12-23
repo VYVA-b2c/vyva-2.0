@@ -157,7 +157,7 @@ export default function ProfileSelectPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg font-bold text-[#2f2135]">{profileName(profile)}</span>
-                      <span className="mt-1 block text-sm text-[#7d6b65]">
+                      <span className="mt-1 block text-base text-[#574d65]">
                         {roleLabel(profile.role)}
                         {profile.relationship ? ` - ${profile.relationship}` : ""}
                       </span>

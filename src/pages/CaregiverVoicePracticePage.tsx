@@ -129,7 +129,8 @@ function ProgressCard({ o }: { o: Overview }) {
   const { v, date, act } = useCopy();
   const [area, setArea] = useState<Area>(o.progress.find((p) => p.status === "ready")?.area ?? "memory");
   const [lineIdx, setLineIdx] = useState(0);
-  const areaData = o.progress.find((x) => x.area === area)!;
+  const areaData = o.progress.find((x) => x.area === area) ?? o.progress[0];
+  if (!areaData) return null;
   const p = areaData.lines[lineIdx] ?? areaData;
   const W = 320, H = 150, L = 34, R = 8, T = 10, B = 24;
   const x = (i: number) => L + (i * (W - L - R)) / Math.max(p.points.length - 1, 1);
@@ -304,7 +305,7 @@ export default function CaregiverVoicePracticePage() {
   return (
     <main className="cg-voice min-h-screen bg-white px-4 py-6 text-[#32183E] sm:px-6">
       <div className="mx-auto max-w-2xl space-y-4">
-        <button type="button" onClick={() => navigate("/caregiver?view=brain")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-[#7130C7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><ArrowLeft className="h-4 w-4" aria-hidden /> {v("back")}</button>
+        <button type="button" onClick={() => navigate("/caregiver")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-[#7130C7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><ArrowLeft className="h-4 w-4" aria-hidden /> {v("back")}</button>
         <header>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7130C7]">{v("eyebrow")}</p>
           <h1 className="mt-1 font-body font-bold text-3xl sm:text-4xl">{name ? v("titleNamed", { name }) : v("title")}</h1>
@@ -330,7 +331,7 @@ export default function CaregiverVoicePracticePage() {
             {day ? <DayPanel profileId={profileId} date={day} onClose={() => setDay(null)} neighbours={neighbours} onGo={setDay} /> : null}
             <details><summary>{v("weekTitle")}</summary><Card title={v("weekTitle")} subtitle={v("weekSub")}><WeeklyBars weeks={o.weeks} /></Card>
             <ProgressCard o={o} /></details>
-            <Card title={v("areasTitle")} subtitle={v("areasSub")}><AreaList o={o} /></Card>
+            {o.areas.length > 0 && <Card title={v("areasTitle")} subtitle={v("areasSub")}><AreaList o={o} /></Card>}
             <details><summary>{v("joinTitle")}</summary><Card title={v("joinTitle")} subtitle={v("joinSub")}><ul className="space-y-3">{joins(o).map((t, i) => <li key={i} className="flex gap-3 text-sm"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#C7822A]" aria-hidden /><span>{t}</span></li>)}</ul></Card>
             <Card title={v("todTitle")} subtitle={v("todSub")}><TimeOfDay t={o.timeOfDay} /></Card></details>
             <p className="px-1 text-xs text-[#6b5a75]">{v("note")}</p>
