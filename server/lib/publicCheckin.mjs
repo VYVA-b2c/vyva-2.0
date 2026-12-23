@@ -139,6 +139,21 @@ function identity(key,phone){
   const recipient=createHmac("sha256",key).update(purpose+phone).digest("hex");
   return {recipient,id:recipient.slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,"$1-$2-$3-$4-$5")};
 }
+// One counter per recipient across all trusted-contact schedules, without storing the phone.
+export async function reserveAlertCall(db,key,phone,now,limit){
+  if(!Number.isSafeInteger(limit)||limit<1)return false;
+  const {id,recipient}=identity(key,"trusted-voice/"+phone);
+  const day=clock.format(now).slice(0,10);
+  const r=await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
+    values ($1,'voice',$2,$3,'accepted',jsonb_build_object('day',$4::text,'count',1))
+    on conflict(id) do update set metadata=jsonb_build_object('day',$4::text,'count',
+      case when communications_log.metadata->>'day'=$4 then (communications_log.metadata->>'count')::int+1 else 1 end)
+    where communications_log.purpose=$3 and communications_log.recipient=$2 and
+      (communications_log.metadata->>'day'<$4 or (communications_log.metadata->>'day'=$4 and
+        (communications_log.metadata->>'count')::int<$5)) returning id`,
+    [id,recipient,"vyva_b2c_trusted_voice_daily",day,limit]);
+  return r.rows.length===1;
+}
 function protect(key,phone){
   const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);
   return Buffer.concat([iv,cipher.update(phone,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");

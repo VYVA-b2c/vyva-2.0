@@ -1,5 +1,6 @@
 import {approved,alertTemplate,deliverAlerts} from "../lib/trustedCheckin.mjs";
-import {reveal} from "../lib/publicCheckin.mjs";
+import {effectiveDailyCallLimit} from "../../shared/contactPolicy.js";
+import {reveal,reserveAlertCall} from "../lib/publicCheckin.mjs";
 import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
@@ -25,10 +26,10 @@ async function alertReady(c:Context,phone:string,language:string,leg:string,disp
   const relay=liveScheduledRelayKey(),apiKey=process.env.ELEVENLABS_API_KEY;
   if(!relay||!apiKey||await scheduledContactOptedOut(relay,phone))return false;
   if(dispatching){
-  const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
-  const requested_channel=leg==="whatsapp"?"whatsapp_outbound":"voice_outbound";
-  const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(Date.now());
-  if(outboundDecision({policy,local_time,calls_today:0,purpose:"checkin",requested_channel}).decided_channel!==requested_channel)return false;
+    const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
+    const requested_channel=leg==="whatsapp"?"whatsapp_outbound":"voice_outbound";
+    const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(Date.now());
+    if(outboundDecision({policy,local_time,calls_today:0,purpose:"checkin",requested_channel}).decided_channel!==requested_channel)return false;
   }
   if(leg==="whatsapp"){
     if(!["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??""))return false;
@@ -148,6 +149,8 @@ export async function runCheckins(){
         });
         return result.messages?.[0]?.id;
       }
+      const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
+      if(!await reserveAlertCall(pool,c.key,phone,Date.now(),effectiveDailyCallLimit(policy)))return;
       const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),
         body:JSON.stringify({agent_id:process.env.CHECKIN_TRUSTED_AGENT_ID,agent_phone_number_id:c.route.line,to_number:phone,async:true,
           conversation_initiation_client_data:{dynamic_variables:{preferred_language:language,appointment_id:token},

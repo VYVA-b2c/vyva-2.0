@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {PGlite} from "@electric-sql/pglite";
-import {schedule,invite,receive,dispatch,finish,purpose,reveal} from "../server/lib/publicCheckin.mjs";
+import {reserveAlertCall,schedule,invite,receive,dispatch,finish,purpose,reveal} from "../server/lib/publicCheckin.mjs";
 import {agent} from "../server/lib/privateAppointment.mjs";
 import {afterCall,deliverAlerts,approved,alertTemplate} from "../server/lib/trustedCheckin.mjs";
 const key="a".repeat(64),route={digits:"34856634176",line:"mock",phoneId:"test"};
@@ -30,6 +30,9 @@ const now=Date.parse("2032-03-27T09:00:00Z");
 for(const scenario of ["ack","fallback","stop","answered"]){
  const db=new PGlite();
  await db.exec("create table communications_log(id uuid primary key,channel text,recipient text,purpose text,status text,metadata jsonb)");
+ const reserve=()=>reserveAlertCall(db,key,proche.numero,now,1);
+ assert.equal((await Promise.all([reserve(),reserve()])).filter(Boolean).length,1);
+ assert(await reserveAlertCall(db,key,proche.numero,now+86400000,1));
  const read=async()=> (await db.query("select metadata from communications_log where purpose=$1",[purpose])).rows[0].metadata;
  let payload,appointment,at=now;
  const yes=async()=>true;
