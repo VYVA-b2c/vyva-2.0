@@ -187,7 +187,7 @@ export function latestChoices(response: unknown): TriageWizardAnswer[] {
       const kind = typeof choice.kind === "string" ? choice.kind : id;
       return id && label ? { id, label, value, kind } : null;
     })
-    .filter((item): item is TriageWizardAnswer => Boolean(item));
+    .filter((item) => item !== null);
 
   return choices.filter((choice, index) => (
     choices.findIndex((candidate) => candidate.id === choice.id) === index
@@ -764,7 +764,7 @@ async function runVoiceTriageSessionTurnUnlocked(input: VoiceTriageSessionTurnIn
     quickAnswers: nextQuickAnswers,
   };
   const userText = selectedChoice?.value || input.utterance || "I am not sure.";
-  const messages: ChatMessage[] = [...priorMessages, { role: "user", content: userText }].slice(-20);
+  const messages: ChatMessage[] = [...priorMessages, { role: "user" as const, content: userText }].slice(-20);
 
   const response = await runTriageStep({
     messages,
@@ -773,7 +773,7 @@ async function runVoiceTriageSessionTurnUnlocked(input: VoiceTriageSessionTurnIn
     healthMemory,
   });
 
-  const nextMessages = [...messages, { role: "assistant", content: response.content }].slice(-20);
+  const nextMessages = [...messages, { role: "assistant" as const, content: response.content }].slice(-20);
   const status = statusForResponse(response);
   const completion = status === "complete"
     ? await saveCompletedVoiceReport({ userId: input.userId, response, wizard: nextWizard })

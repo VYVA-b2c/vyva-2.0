@@ -84,14 +84,14 @@ export function proactiveDescriptorSafeDeepInertClone(value: unknown): unknown {
 
 function withDescriptorSafeBoundary<T extends z.ZodTypeAny>(
   schema: T,
-): z.ZodEffects<T, z.output<T>, unknown> {
+) {
   return z.preprocess((value) => {
     try {
       return proactiveDescriptorSafeDeepInertClone(value);
     } catch {
       return PROACTIVE_INVALID_INERT_INPUT;
     }
-  }, schema) as z.ZodEffects<T, z.output<T>, unknown>;
+  }, schema);
 }
 
 export function isProactiveIanaTimeZone(value: string): boolean {

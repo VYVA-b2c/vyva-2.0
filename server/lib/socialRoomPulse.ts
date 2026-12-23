@@ -39,7 +39,7 @@ import type {
   SocialRoomVisibilityState,
 } from "../../src/social/types.js";
 
-type LocalizedText = Record<SocialLanguage, string>;
+type LocalizedText = Partial<Record<SocialLanguage, string>> & Record<"es" | "en" | "de", string>;
 
 type SeedPlan = {
   key: string;
@@ -134,7 +134,7 @@ const ISSUE_POLL_PREFIX = "issue-";
 const SAFE_DB_TIMEOUT_MS = 1400;
 const COMFORT_NEED_OPTIONS: SocialRoomComfortNeed[] = ["listen_first", "quiet_pace", "easy_access", "seating", "transport_help", "arrival_buddy", "clear_cost"];
 const PLAN_HELPER_ACTIONS: SocialRoomPlanHelperAction[] = ["choose", "pace", "buddy", "notify"];
-const PLAN_HELPER_REPLY_BODIES: Record<SocialLanguage, Record<SocialRoomPlanHelperAction, string>> = {
+const PLAN_HELPER_REPLY_BODIES: Record<"es" | "en" | "de", Record<SocialRoomPlanHelperAction, string>> = {
   es: {
     choose: "Puedo ayudar a elegir una opcion sencilla para el grupo.",
     pace: "Un ritmo tranquilo, con pausas, me ayudaria.",
@@ -492,7 +492,7 @@ function publicRoomId(roomSlug: string) {
   return roomSlug || TOGETHER_ROOM_SLUG;
 }
 
-function localize<T extends { [key in SocialLanguage]: string }>(value: T, language: SocialLanguage) {
+function localize(value: LocalizedText, language: SocialLanguage) {
   return value[language] || value.en || value.es;
 }
 
@@ -1663,17 +1663,16 @@ function publicReply(reply: MemoryReply, language: SocialLanguage, userId?: stri
 
 function helperActionForReplyBody(body: string): SocialRoomPlanHelperAction | null {
   const normalized = body.trim();
-  for (const language of Object.keys(PLAN_HELPER_REPLY_BODIES) as SocialLanguage[]) {
+  for (const bodies of Object.values(PLAN_HELPER_REPLY_BODIES)) {
     for (const action of PLAN_HELPER_ACTIONS) {
-      if (PLAN_HELPER_REPLY_BODIES[language][action] === normalized) return action;
+      if (bodies[action] === normalized) return action;
     }
   }
   return null;
 }
 
 function helperBodiesForAction(action: SocialRoomPlanHelperAction) {
-  return (Object.keys(PLAN_HELPER_REPLY_BODIES) as SocialLanguage[])
-    .map((language) => PLAN_HELPER_REPLY_BODIES[language][action]);
+  return Object.values(PLAN_HELPER_REPLY_BODIES).map((bodies) => bodies[action]);
 }
 
 function uniqueHelperActions(actions: Array<SocialRoomPlanHelperAction | null>) {
@@ -2968,7 +2967,7 @@ export async function buildTogetherRoomPulse(
 ): Promise<SocialRoomPulse> {
   if (!roomId) return fallbackPulse(userId, language, memberPresence);
 
-  return safeDb(
+  return safeDb<SocialRoomPulse>(
     "build pulse",
     async () => {
       await ensureSeedRows(roomId);
@@ -3260,7 +3259,7 @@ export async function respondToTogetherPlan(input: {
   language: SocialLanguage;
 }) {
   const isClearResponse = input.response === "clear";
-  const planResponseValue = isClearResponse ? null : input.response;
+  const planResponseValue = input.response === "clear" ? null : input.response;
   const interestResponse =
     planResponseValue === "join" || planResponseValue === "maybe" ? planResponseValue : null;
   const sharesInterest = interestResponse !== null;

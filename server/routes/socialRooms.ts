@@ -1198,7 +1198,7 @@ async function loadProfileSummary(userId: string) {
     },
     () => ({
       firstName: "amiga",
-      appLanguage: "es",
+      appLanguage: "es" as const,
       language: "es" as SocialLanguage,
       countryCode: null,
       discoverable: false,

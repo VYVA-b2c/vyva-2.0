@@ -264,12 +264,12 @@ function restorationAllowed(row: EntryTokenRow): boolean {
 
 function successfulRedemption(
   outcome: "opened" | "flow_started" | "already_opened" | "already_started",
-  token: Pick<EntryTokenRow, "id" | "delivery_id">,
+  token: Pick<EntryTokenRow, "id" | "delivery_id"> | Pick<InMemoryEntryToken, "id" | "deliveryId">,
 ): PreventiveWebPushEntryRedemption {
   return {
     outcome,
     entryId: token.id,
-    deliveryId: token.delivery_id,
+    deliveryId: "delivery_id" in token ? token.delivery_id : token.deliveryId,
     route: PREVENTIVE_WEB_PUSH_ALLOWED_ROUTE,
     flowId: PREVENTIVE_WEB_PUSH_FLOW_ID,
     flowVersion: PREVENTIVE_WEB_PUSH_FLOW_VERSION,

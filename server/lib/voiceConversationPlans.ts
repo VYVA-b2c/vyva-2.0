@@ -8,7 +8,7 @@ export type VoiceConversationPlanId =
 
 export type VoiceConversationPlan = {
   plan_id: VoiceConversationPlanId;
-  agent_domain: AgentPolicyDomain;
+  agent_domain: AgentPolicyDomain | "onboarding_profile";
   goal: string;
   opening_instruction: string;
   steps: string[];
@@ -21,7 +21,7 @@ export type VoiceConversationPlan = {
 };
 
 type PlanSelectionInput = {
-  domain: AgentPolicyDomain;
+  domain: VoiceConversationPlan["agent_domain"];
   appEntrypoint?: string;
   priorVoiceExchangeCount?: number;
 };
