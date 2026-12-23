@@ -167,6 +167,40 @@ it("preflights all five progress report languages without sending or switching m
   expect(graph).toHaveBeenCalledTimes(5);
 });
 
+it("negotiates the compact report button only for the approved private report URL", async () => {
+  marketFixture();
+  database.execute.mockResolvedValue({ rows: [{ blocked: false }] });
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue([]) }) }) });
+  database.update.mockReturnValue({ set: () => ({ where: vi.fn().mockResolvedValue(undefined) }) });
+  const values = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: "receipt" }]) });
+  database.transaction.mockImplementation(async fn => fn({ execute: vi.fn(), select: () => ({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue([]) }) }) }), insert: () => ({ values }) }));
+  let url = "https://unrelated.example/{{1}}";
+  const token = "b".repeat(64);
+  const graph = vi.fn<typeof fetch>().mockImplementation(async (raw, options) => {
+    if (options?.method === "GET") {
+      const name = new URL(String(raw)).searchParams.get("name");
+      return Response.json({ data: [{ name, language: "fr", status: "APPROVED", category: "UTILITY",
+        components: [{ type: "BUTTONS", buttons: [{ type: "URL", url }] }] }] });
+    }
+    expect(JSON.parse(String(options?.body)).template).toEqual({ name: "vyva_brain_coach_progress_v2", language: { code: "fr" }, components: [
+      { type: "body", parameters: [{ type: "text", text: "8" }] },
+      { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: token }] },
+    ] });
+    return Response.json({ messages: [{ id: "wamid.compact", message_status: "accepted" }] });
+  });
+  vi.stubGlobal("fetch", graph);
+  const preview = { type: "report_preflight", market: "FR", language: "fr", summary: true };
+  expect((await post(preview)).body).toEqual({ ready: true, senderRoute: "fr_sender" });
+  url = "https://console.vyva.life/member/brain-coach/report#{{1}}";
+  expect((await post(preview)).body).toEqual({ ready: true, senderRoute: "fr_sender", reportFormat: "summary" });
+  const payload = { type: "report", market: "FR", senderRoute: "fr_sender", occurrence: "a".repeat(64),
+    phone: "+15555550123", language: "fr", parameters: ["8", "2", "1", "private link"], reportFormat: "summary", reportLinkToken: token };
+  expect((await post({...payload, reportLinkToken: "bad"})).status).toBe(400);
+  expect((await post(payload)).status).toBe(200);
+  expect(graph.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
+  expect(JSON.stringify(values.mock.calls)).not.toContain(token);
+});
+
 it("uses the approved market report template and reconciles an accepted report without a duplicate send", async () => {
   marketFixture();
   database.execute.mockResolvedValue({ rows: [{ blocked: false }] });
