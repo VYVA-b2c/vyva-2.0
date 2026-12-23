@@ -517,6 +517,21 @@
     "home": {
       "title": "Paramètres",
       "subtitle": "Gérez votre compte, vos notifications, votre confidentialité et votre abonnement.",
+      "help": {
+        "title": "Aide et assistance",
+        "email": "Écrire à l’assistance",
+        "copy": "Copier l’adresse e-mail",
+        "copied": "Adresse copiée",
+        "failed": "Sélectionnez l’adresse ci-dessus pour la copier.",
+        "voice": "Parler à VYVA",
+        "questions": "Questions fréquentes",
+        "account": "Comment modifier mes informations ?",
+        "accountAnswer": "Ouvrez Mon compte, modifiez vos informations et enregistrez les changements.",
+        "alerts": "Comment modifier mes alertes ?",
+        "alertsAnswer": "Dans Notifications, choisissez vos alertes, vos moyens de contact et vos heures de tranquillité.",
+        "plan": "Où trouver mon forfait ?",
+        "planAnswer": "Dans Forfait et facturation, consultez votre forfait et comparez les autres offres."
+      },
       "sections": {
         "account": "Compte",
         "privacy": "Confidentialité",

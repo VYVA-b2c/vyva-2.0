@@ -136,3 +136,31 @@
   .account-settings-frame [data-testid="prototype-home-master-topbar"] { gap: 4px; }
   #account-screen-title { font-size: 19px !important; }
 }
+
+.help-support-frame {
+  padding-inline: 16px;
+  padding-top: 0;
+}
+.help-support-frame > .sticky {
+  margin-inline: 0;
+  padding: 8px 0;
+}
+[data-home-master-theme="light"] .help-support-frame > .sticky { background: #fffcf9f5; }
+#support-title { white-space: normal; overflow-wrap: anywhere; }
+.help-support-frame .support-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 53px;
+  padding: 10px 16px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.help-support-frame .support-link svg:first-child { color: #7427ae; }
+.help-support-frame .support-link svg:last-child { margin-left: auto; opacity: .7; }
+.help-support-frame :is(a, button):focus-visible { outline: 3px solid #9961d4; outline-offset: -3px; }
+[data-home-master-theme="dark"] .support-contact { background: #30213e; border-color: #543c68; }
+[data-home-master-theme="dark"] .help-support-frame :is(.support-accent, .support-link svg:first-child) { color: #e6ccff; }
+@media (max-width: 364px) {
+  #support-title { font-size: 19px !important; }
+}

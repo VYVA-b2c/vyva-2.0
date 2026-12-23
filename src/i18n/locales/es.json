@@ -676,6 +676,21 @@
     "home": {
       "title": "Configuración",
       "subtitle": "Gestiona tu cuenta, notificaciones, privacidad y suscripción.",
+      "help": {
+        "title": "Ayuda y soporte",
+        "email": "Escribir al soporte",
+        "copy": "Copiar correo electrónico",
+        "copied": "Correo copiado",
+        "failed": "Selecciona la dirección de arriba para copiarla.",
+        "voice": "Hablar con VYVA",
+        "questions": "Preguntas frecuentes",
+        "account": "¿Cómo actualizo mis datos?",
+        "accountAnswer": "Abre Mi cuenta, edita los datos y pulsa Guardar cambios.",
+        "alerts": "¿Cómo cambio los avisos?",
+        "alertsAnswer": "En Notificaciones puedes elegir los avisos, las formas de contacto y las horas de silencio.",
+        "plan": "¿Dónde veo mi plan?",
+        "planAnswer": "En Plan y facturación puedes consultar tu plan y comparar otras opciones."
+      },
       "sections": {
         "account": "Cuenta",
         "privacy": "Privacidad",
