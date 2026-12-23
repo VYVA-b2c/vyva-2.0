@@ -201,12 +201,12 @@ function supplySummary(medicine: RefillMedicine) {
   return `You have about ${days} ${days === 1 ? "day" : "days"} left`;
 }
 
-export default function MedicationRefillsScreen() {
+export default function MedicationRefillsScreen({ caregiverProfileId }: { caregiverProfileId?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const profileId = searchParams.get("profileId") || "me";
-  const returnTo = searchParams.get("returnTo") || "/meds";
+  const profileId = caregiverProfileId || searchParams.get("profileId") || "me";
+  const returnTo = caregiverProfileId ? "/caregiver?view=refills" : searchParams.get("returnTo") || "/meds";
   const [step, setStep] = useState<"overview" | "choose" | "review" | "success">("overview");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<UpdateDraft | null>(null);
@@ -327,11 +327,15 @@ export default function MedicationRefillsScreen() {
     saveMutation.mutate(draft);
   };
 
+  if (caregiverProfileId && (refillQuery.isError || refillQuery.data?.permissions?.manage_inventory !== true)) {
+    return <p role="status">{refillQuery.isLoading ? "Loading supply…" : "Refill management is unavailable."}</p>;
+  }
+
   return (
     <CanonicalDetailFlowShell
       shellContract={shellContract}
       onBack={() => step === "overview" ? navigate(returnTo) : setStep("overview")}
-      headerAction={<CanonicalVoiceButton contextHint="Medication refill tracking. Help me check remaining supply, update a purchase, or count what I have now. Never order or contact anyone." testId="button-refills-voice" />}
+      headerAction={caregiverProfileId ? null : <CanonicalVoiceButton contextHint="Medication refill tracking. Help me check remaining supply, update a purchase, or count what I have now. Never order or contact anyone." testId="button-refills-voice" />}
       shellTestId="medication-refills-screen"
       contentTestId="medication-refills-content"
       backTestId="button-refills-back"
@@ -508,7 +512,7 @@ export default function MedicationRefillsScreen() {
               <CanonicalFlowIcon icon={PackageOpen} tone="purple" goldAccent="spark" />
               <h2 className="mt-3 font-display text-[22px] font-bold">Add a medicine to start tracking</h2>
               <p className="mt-2 text-vyva-text-2">VYVA estimates supply from your quantity and daily routine.</p>
-              {canManageInventory && (
+              {!caregiverProfileId && canManageInventory && (
                 <button type="button" onClick={() => navigate("/meds/my-medicines", { state: { startAdd: true } })} className="vyva-tap mt-4 min-h-[52px] w-full rounded-full bg-vyva-purple font-bold text-white">
                   Add medicine
                 </button>

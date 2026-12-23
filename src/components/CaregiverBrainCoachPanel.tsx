@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
-  Brain,
+  Brain, ChevronRight, Mic, SlidersHorizontal,
   CalendarClock,
   CheckCircle2,
   Clock,
@@ -14,7 +14,7 @@ import {
   Send,
   Target,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiFetch } from "@/lib/queryClient";
 import { useTranslation } from "react-i18next";
 
@@ -276,14 +276,15 @@ function pluralize(count: number, singular: string, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-export function CaregiverBrainCoachPanel() {
+export function CaregiverBrainCoachPanel({ scope }: { scope: string }) {
+  const [params, setParams] = useSearchParams();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<BrainCoachSettings>(DEFAULT_SETTINGS);
 
   const summaryQuery = useQuery<SummaryResponse>({
-    queryKey: ["/api/caregiver/brain-coach/me/summary"],
+    queryKey: ["/api/caregiver/brain-coach/me/summary", scope],
     queryFn: async () => {
       const response = await apiFetch("/api/caregiver/brain-coach/me/summary");
       if (!response.ok) throw new Error("Could not load Brain Coach summary");
@@ -293,7 +294,7 @@ export function CaregiverBrainCoachPanel() {
   });
 
   const settingsQuery = useQuery<SettingsResponse>({
-    queryKey: ["/api/caregiver/brain-coach/me/settings"],
+    queryKey: ["/api/caregiver/brain-coach/me/settings", scope],
     queryFn: async () => {
       const response = await apiFetch("/api/caregiver/brain-coach/me/settings");
       if (!response.ok) throw new Error("Could not load Brain Coach settings");
@@ -313,8 +314,8 @@ export function CaregiverBrainCoachPanel() {
     },
     onSuccess: (data) => {
       setDraft(data.settings);
-      queryClient.setQueryData(["/api/caregiver/brain-coach/me/settings"], data);
-      void queryClient.invalidateQueries({ queryKey: ["/api/caregiver/brain-coach/me/summary"] });
+      queryClient.setQueryData(["/api/caregiver/brain-coach/me/settings", scope], data);
+      void queryClient.invalidateQueries({ queryKey: ["/api/caregiver/brain-coach/me/summary", scope] });
     },
   });
 
@@ -328,7 +329,7 @@ export function CaregiverBrainCoachPanel() {
       return response.json() as Promise<NudgeResponse>;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["/api/caregiver/brain-coach/me/summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/caregiver/brain-coach/me/summary", scope] });
     },
   });
 
@@ -375,9 +376,9 @@ export function CaregiverBrainCoachPanel() {
 
   if (summaryQuery.isLoading) {
     return (
-      <section className="rounded-[16px] border border-[#D8DED6] bg-white p-5">
-        <div className="flex items-center gap-3 font-body text-[15px] font-bold text-[#5F6B63]">
-          <Clock className="h-5 w-5 animate-pulse text-[#2F6F5E]" />
+      <section className="rounded-[16px] border border-[#e4dced] bg-white p-5">
+        <div className="flex items-center gap-3 font-body text-[15px] font-bold text-[#574d65]">
+          <Clock className="h-5 w-5 animate-pulse text-[#6b21a8]" />
           Loading Brain Coach view
         </div>
       </section>
@@ -392,165 +393,16 @@ export function CaregiverBrainCoachPanel() {
     );
   }
 
-  return (
-    <section className="rounded-[16px] border border-[#D8DED6] bg-white p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-body text-[12px] font-bold uppercase tracking-[0.13em] text-[#5F6B63]">Brain Coach</p>
-          <h2 className="mt-1 font-body text-[22px] font-bold text-[#26312B]">
-            {canManagePreferences || canManageSchedule || canSendNudges ? "Training plan controls" : "Read-only training view"}
-          </h2>
-        </div>
-        <Brain className="h-6 w-6 text-[#2F6F5E]" />
-      </div>
-      <button
-        type="button"
-        onClick={() => navigate("/caregiver/brain-coach/me")}
-        className="mt-3 rounded-full border border-[#2F6F5E] px-4 py-2 font-body text-[14px] font-bold text-[#2F6F5E] hover:bg-[#F0F7F4]"
-        data-testid="caregiver-brain-coach-voice-practice-link"
-      >
-        {t("voicePractice.link", "See practice day by day")}
-      </button>
-
-      {summary?.performance && (summary.performance.areas.length > 0 || summary.performance.relaxationMinutes > 0) ? (
-        <div className="mt-4 rounded-[12px] bg-[#F8FAF8] p-3" data-testid="caregiver-brain-coach-performance">
-          <p className="font-body text-[14px] font-bold text-[#26312B]">{t("reports.brainCoach.performanceTitle", "How your thinking areas are doing")}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {summary.performance.areas.map((item) => (
-              <span key={item.area} className="rounded-full bg-white px-3 py-1 font-body text-[12px] font-bold text-[#26312B]">
-                {t(`reports.brainCoach.areas.${item.area}`, labelize(item.area))}: {t(`reports.brainCoach.status.${item.status}`, item.status)}
-              </span>
-            ))}
-          </div>
-          {summary.performance.relaxationMinutes > 0 ? (
-            <p className="mt-2 font-body text-[12px] font-semibold text-[#5F6B63]">
-              {t("reports.brainCoach.relaxationThisWeek", "Relaxation this week: {{count}} min", { count: summary.performance.relaxationMinutes })}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-[12px] bg-[#F8FAF8] p-3">
-          <p className="font-body text-[12px] font-bold text-[#5F6B63]">Streak</p>
-          <p className="mt-1 font-body text-[20px] font-bold text-[#26312B]">{summary?.currentStreakDays ?? 0} days</p>
-        </div>
-        <div className="rounded-[12px] bg-[#F8FAF8] p-3">
-          <p className="font-body text-[12px] font-bold text-[#5F6B63]">Status</p>
-          <p className="mt-1 font-body text-[18px] font-bold text-[#26312B]">{statusLabel(summary)}</p>
-        </div>
-        <div className="rounded-[12px] bg-[#F8FAF8] p-3">
-          <p className="font-body text-[12px] font-bold text-[#5F6B63]">Today's plan</p>
-          <p className="mt-1 font-body text-[18px] font-bold text-[#26312B]">{planText(summary)}</p>
-        </div>
-        <div className="rounded-[12px] bg-[#F8FAF8] p-3">
-          <p className="font-body text-[12px] font-bold text-[#5F6B63]">7-day adherence</p>
-          <p className="mt-1 font-body text-[18px] font-bold text-[#26312B]">{summary?.adherence7d.completionPct ?? 0}%</p>
-        </div>
-      </div>
-
-      <div className="mt-4 rounded-[12px] bg-[#F8FAF8] p-3">
-        <p className="mb-2 flex items-center gap-2 font-body text-[14px] font-bold text-[#26312B]">
-          <Target className="h-4 w-4 text-[#2F6F5E]" />
-          Recent domains
-        </p>
-        {summary?.recentDomains.length ? (
-          <div className="flex flex-wrap gap-2">
-            {summary.recentDomains.slice(0, 4).map((domain) => (
-              <span key={domain.domain} className="rounded-full bg-white px-3 py-1 font-body text-[12px] font-bold text-[#26312B]">
-                {labelize(domain.domain)} - {domain.completedSessions}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="font-body text-[13px] font-semibold text-[#5F6B63]">No Brain Coach activity recorded yet.</p>
-        )}
-      </div>
-
-      {summary?.recentActivities.length ? (
-        <div className="mt-3 space-y-2">
-          {summary.recentActivities.slice(0, 3).map((activity) => (
-            <div key={activity.id ?? `${activity.activityType}-${activity.playedAt}`} className="flex items-center justify-between gap-3 rounded-[12px] border border-[#D8DED6] bg-white p-3">
-              <div>
-                <p className="font-body text-[14px] font-bold text-[#26312B]">{labelize(activity.activityType)}</p>
-                <p className="font-body text-[12px] font-semibold text-[#5F6B63]">{labelize(activity.domain)}</p>
-              </div>
-              <span className="font-body text-[12px] font-bold text-[#5F6B63]">{formatTime(activity.playedAt)}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {summary?.weeklyInsights && (
-        <div className="mt-4 rounded-[14px] border border-[#D8DED6] bg-[#FBFCFB] p-4" data-testid="brain-coach-weekly-insights">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-2 font-body text-[15px] font-bold text-[#26312B]">
-              <CalendarClock className="h-4 w-4 text-[#2F6F5E]" />
-              Weekly insight
-            </p>
-            <span className="rounded-full bg-white px-3 py-1 font-body text-[12px] font-bold text-[#26312B]">
-              Last 7 days
-            </span>
-          </div>
-          <p className="mt-3 font-body text-[14px] font-bold leading-relaxed text-[#26312B]">
-            {summary.weeklyInsights.trendCopy}
-          </p>
-          <p className="mt-1 font-body text-[13px] font-semibold leading-relaxed text-[#5F6B63]">
-            {summary.weeklyInsights.changeSummary}
-          </p>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-[12px] bg-white p-3">
-              <p className="font-body text-[12px] font-bold text-[#5F6B63]">Active days</p>
-              <p className="mt-1 font-body text-[18px] font-bold text-[#26312B]">
-                {summary.weeklyInsights.currentWeek.activeSessionDays}
-              </p>
-            </div>
-            <div className="rounded-[12px] bg-white p-3">
-              <p className="font-body text-[12px] font-bold text-[#5F6B63]">Missed planned days</p>
-              <p className="mt-1 font-body text-[18px] font-bold text-[#26312B]">
-                {summary.weeklyInsights.missedPlannedDays}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 rounded-[12px] bg-white p-3">
-            <p className="mb-2 flex items-center gap-2 font-body text-[13px] font-bold text-[#26312B]">
-              <Target className="h-4 w-4 text-[#2F6F5E]" />
-              Domains this week
-            </p>
-            {summary.weeklyInsights.domainsPracticed.length ? (
-              <div className="flex flex-wrap gap-2">
-                {summary.weeklyInsights.domainsPracticed.slice(0, 4).map((domain) => (
-                  <span key={domain.domain} className="rounded-full bg-[#F8FAF8] px-3 py-1 font-body text-[12px] font-bold text-[#26312B]">
-                    {labelize(domain.domain)} - {domain.completedSessions}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="font-body text-[13px] font-semibold text-[#5F6B63]">No domains practiced this week yet.</p>
-            )}
-          </div>
-
-          <div className="mt-3 rounded-[12px] bg-white p-3">
-            <p className="mb-2 flex items-center gap-2 font-body text-[13px] font-bold text-[#26312B]">
-              <Bell className="h-4 w-4 text-[#2F6F5E]" />
-              Nudge outcomes this week
-            </p>
-            <p className="font-body text-[13px] font-semibold leading-relaxed text-[#5F6B63]">
-              {pluralize(summary.weeklyInsights.nudgeOutcomes.sent, "sent", "sent")} - {pluralize(summary.weeklyInsights.nudgeOutcomes.seen, "seen", "seen")} - {pluralize(summary.weeklyInsights.nudgeOutcomes.dismissed, "dismissed", "dismissed")}
-            </p>
-            <p className="mt-1 font-body text-[13px] font-semibold leading-relaxed text-[#5F6B63]">
-              Completion after nudge: {summary.weeklyInsights.nudgeOutcomes.completionAfterNudgePct}%
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 rounded-[14px] border border-[#D8DED6] bg-[#FBFCFB] p-4">
+  const panel = params.get("panel");
+  const open = (next: string) => setParams({ view: "brain", panel: next });
+  if (!summary) return <p>Practice data isn’t available.</p>;
+  return <section className="cg-brain">
+    {panel === "settings" ? <>
+      <h1>Practice settings</h1>
+      <div className="mt-4 rounded-[14px] border border-[#e4dced] bg-[#fff] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-body text-[15px] font-bold text-[#26312B]">Plan preferences</p>
-          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[12px] font-bold ${canManagePreferences ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
+          <p className="font-body text-[15px] font-bold text-[#241a34]">Plan preferences</p>
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[16px] font-bold ${canManagePreferences ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
             {canManagePreferences ? <CheckCircle2 className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             {canManagePreferences ? "Control enabled" : "Needs senior consent"}
           </span>
@@ -558,7 +410,7 @@ export function CaregiverBrainCoachPanel() {
 
         <fieldset disabled={preferencesDisabled} className={`mt-4 space-y-4 ${preferencesDisabled ? "opacity-70" : ""}`}>
           <div>
-            <p className="mb-2 font-body text-[13px] font-bold text-[#5F6B63]">Focus domains</p>
+            <p className="mb-2 font-body text-[16px] font-bold text-[#574d65]">Focus domains</p>
             <div className="flex flex-wrap gap-2">
               {DOMAIN_OPTIONS.map((option) => {
                 const selected = draft.preferredDomains.includes(option.value);
@@ -568,8 +420,8 @@ export function CaregiverBrainCoachPanel() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setDraft((current) => ({ ...current, preferredDomains: toggleValue(current.preferredDomains, option.value) }))}
-                    className={`min-h-[38px] rounded-full border px-3 font-body text-[12px] font-bold ${
-                      selected ? "border-[#2F6F5E] bg-[#E8F5F0] text-[#1F5A4A]" : "border-[#D8DED6] bg-white text-[#26312B]"
+                    className={`min-h-[38px] rounded-full border px-3 font-body text-[16px] font-bold ${
+                      selected ? "border-[#6b21a8] bg-[#E8F5F0] text-[#1F5A4A]" : "border-[#e4dced] bg-white text-[#241a34]"
                     }`}
                   >
                     {option.label}
@@ -580,11 +432,11 @@ export function CaregiverBrainCoachPanel() {
           </div>
 
           <label className="block">
-            <span className="mb-2 block font-body text-[13px] font-bold text-[#5F6B63]">Weekly goal</span>
+            <span className="mb-2 block font-body text-[16px] font-bold text-[#574d65]">Weekly goal</span>
             <select
               value={draft.weeklyTargetDays}
               onChange={(event) => setDraft((current) => ({ ...current, weeklyTargetDays: Number(event.target.value) }))}
-              className="h-11 w-full rounded-[12px] border border-[#D8DED6] bg-white px-3 font-body text-[15px] font-bold text-[#26312B]"
+              className="h-11 w-full rounded-[12px] border border-[#e4dced] bg-white px-3 font-body text-[15px] font-bold text-[#241a34]"
             >
               {[1, 2, 3, 4, 5, 6, 7].map((day) => (
                 <option key={day} value={day}>{day} days</option>
@@ -593,23 +445,23 @@ export function CaregiverBrainCoachPanel() {
           </label>
 
           <div>
-            <p className="mb-2 font-body text-[13px] font-bold text-[#5F6B63]">Session length</p>
+            <p className="mb-2 font-body text-[16px] font-bold text-[#574d65]">Session length</p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setDraft((current) => ({ ...current, sessionLengthMinutes: Math.max(5, current.sessionLengthMinutes - 1) }))}
-                className="h-10 w-10 rounded-full border border-[#D8DED6] bg-white font-body text-[18px] font-bold text-[#26312B]"
+                className="h-10 w-10 rounded-full border border-[#e4dced] bg-white font-body text-[18px] font-bold text-[#241a34]"
                 aria-label="Decrease session length"
               >
                 -
               </button>
-              <span className="min-w-[88px] rounded-[12px] bg-white px-3 py-2 text-center font-body text-[15px] font-bold text-[#26312B]">
+              <span className="min-w-[88px] rounded-[12px] bg-white px-3 py-2 text-center font-body text-[15px] font-bold text-[#241a34]">
                 {draft.sessionLengthMinutes} min
               </span>
               <button
                 type="button"
                 onClick={() => setDraft((current) => ({ ...current, sessionLengthMinutes: Math.min(10, current.sessionLengthMinutes + 1) }))}
-                className="h-10 w-10 rounded-full border border-[#D8DED6] bg-white font-body text-[18px] font-bold text-[#26312B]"
+                className="h-10 w-10 rounded-full border border-[#e4dced] bg-white font-body text-[18px] font-bold text-[#241a34]"
                 aria-label="Increase session length"
               >
                 +
@@ -618,7 +470,7 @@ export function CaregiverBrainCoachPanel() {
           </div>
 
           <div>
-            <p className="mb-2 font-body text-[13px] font-bold text-[#5F6B63]">Excluded activities</p>
+            <p className="mb-2 font-body text-[16px] font-bold text-[#574d65]">Excluded activities</p>
             <div className="flex flex-wrap gap-2">
               {ACTIVITY_OPTIONS.map((option) => {
                 const selected = draft.excludedActivityTypes.includes(option.value);
@@ -628,8 +480,8 @@ export function CaregiverBrainCoachPanel() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setDraft((current) => ({ ...current, excludedActivityTypes: toggleValue(current.excludedActivityTypes, option.value) }))}
-                    className={`min-h-[38px] rounded-full border px-3 font-body text-[12px] font-bold ${
-                      selected ? "border-[#B45309] bg-[#FFF7ED] text-[#9A3412]" : "border-[#D8DED6] bg-white text-[#26312B]"
+                    className={`min-h-[38px] rounded-full border px-3 font-body text-[16px] font-bold ${
+                      selected ? "border-[#B45309] bg-[#FFF7ED] text-[#9A3412]" : "border-[#e4dced] bg-white text-[#241a34]"
                     }`}
                   >
                     {option.label}
@@ -641,25 +493,25 @@ export function CaregiverBrainCoachPanel() {
         </fieldset>
 
         {!canManagePreferences && (
-          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[13px] font-bold leading-relaxed text-[#9A3412]">
+          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[16px] font-bold leading-relaxed text-[#9A3412]">
             Needs senior consent before caregiver plan preference edits are available.
           </p>
         )}
 
         {selectedDomainLabels.length > 0 && (
-          <p className="mt-3 font-body text-[12px] font-semibold leading-relaxed text-[#5F6B63]">
+          <p className="mt-3 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
             Focus: {selectedDomainLabels.join(", ")}
           </p>
         )}
       </div>
 
-      <div className="mt-4 rounded-[14px] border border-[#D8DED6] bg-[#FBFCFB] p-4">
+      <div className="mt-4 rounded-[14px] border border-[#e4dced] bg-[#fff] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-body text-[15px] font-bold text-[#26312B]">
-            <CalendarClock className="h-4 w-4 text-[#2F6F5E]" />
+          <p className="flex items-center gap-2 font-body text-[15px] font-bold text-[#241a34]">
+            <CalendarClock className="h-4 w-4 text-[#6b21a8]" />
             Schedule rhythm
           </p>
-          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[12px] font-bold ${canManageSchedule ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[16px] font-bold ${canManageSchedule ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
             {canManageSchedule ? <CheckCircle2 className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             {canManageSchedule ? "Schedule enabled" : "Needs senior consent"}
           </span>
@@ -667,7 +519,7 @@ export function CaregiverBrainCoachPanel() {
 
         <fieldset disabled={scheduleDisabled} className={`mt-4 space-y-4 ${scheduleDisabled ? "opacity-70" : ""}`}>
           <label className="block">
-            <span className="mb-2 block font-body text-[13px] font-bold text-[#5F6B63]">Training time</span>
+            <span className="mb-2 block font-body text-[16px] font-bold text-[#574d65]">Training time</span>
             <input
               type="time"
               value={preferredTime}
@@ -675,7 +527,7 @@ export function CaregiverBrainCoachPanel() {
                 ...current,
                 preferredTrainingTimes: event.target.value ? [event.target.value] : [],
               }))}
-              className="h-11 w-full rounded-[12px] border border-[#D8DED6] bg-white px-3 font-body text-[15px] font-bold text-[#26312B]"
+              className="h-11 w-full rounded-[12px] border border-[#e4dced] bg-white px-3 font-body text-[15px] font-bold text-[#241a34]"
             />
           </label>
 
@@ -683,7 +535,7 @@ export function CaregiverBrainCoachPanel() {
             type="button"
             aria-pressed={draft.paused}
             onClick={() => setDraft((current) => ({ ...current, paused: !current.paused }))}
-            className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-3 font-body text-[13px] font-bold ${
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-3 font-body text-[16px] font-bold ${
               draft.paused ? "bg-[#FFF7ED] text-[#9A3412]" : "bg-[#ECFDF5] text-[#047857]"
             }`}
           >
@@ -693,64 +545,65 @@ export function CaregiverBrainCoachPanel() {
         </fieldset>
 
         {!canManageSchedule && (
-          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[13px] font-bold leading-relaxed text-[#9A3412]">
+          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[16px] font-bold leading-relaxed text-[#9A3412]">
             Needs senior consent before caregiver schedule changes are available.
           </p>
         )}
       </div>
 
-      <div className="mt-4 rounded-[14px] border border-[#D8DED6] bg-white p-4">
+      <div className="mt-4 rounded-[14px] border border-[#e4dced] bg-white p-4">
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={!canSaveDirtyChanges || saveMutation.isPending}
             onClick={() => saveMutation.mutate(settingsPatch)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#2F6F5E] px-4 font-body text-[13px] font-bold text-white disabled:cursor-not-allowed disabled:bg-[#A8B6AF]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#6b21a8] px-4 font-body text-[16px] font-bold text-white disabled:cursor-not-allowed disabled:bg-[#A8B6AF]"
           >
             <Save className="h-4 w-4" />
             {saveMutation.isPending ? "Saving" : "Save Brain Coach changes"}
           </button>
           {saveMutation.isSuccess && !isDirty && (
-            <span className="font-body text-[13px] font-bold text-[#047857]">Saved</span>
+            <span className="font-body text-[16px] font-bold text-[#047857]">Saved</span>
           )}
           {saveMutation.isError && (
-            <span className="font-body text-[13px] font-bold text-[#B91C1C]">Could not save settings</span>
+            <span className="font-body text-[16px] font-bold text-[#B91C1C]">Could not save settings</span>
           )}
         </div>
       </div>
-
-      <div className="mt-4 rounded-[14px] border border-[#D8DED6] bg-white p-4">
+    </> : panel === "reminder" ? <>
+      <h1>Send a reminder?</h1>
+      <div className="mt-4 rounded-[14px] border border-[#e4dced] bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-body text-[15px] font-bold text-[#26312B]">
-            <Bell className="h-4 w-4 text-[#2F6F5E]" />
+          <p className="flex items-center gap-2 font-body text-[15px] font-bold text-[#241a34]">
+            <Bell className="h-4 w-4 text-[#6b21a8]" />
             In-app nudge
           </p>
-          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[12px] font-bold ${canSendNudges ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[16px] font-bold ${canSendNudges ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
             {canSendNudges ? <CheckCircle2 className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             {canSendNudges ? "Nudges enabled" : "Needs senior consent"}
           </span>
         </div>
-        <p className="mt-2 font-body text-[13px] font-semibold leading-relaxed text-[#5F6B63]">
+        <p className="mt-2 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
           Sends a Brain Coach reminder inside VYVA only.
         </p>
-        <div className="mt-3 rounded-[12px] border border-[#D8DED6] bg-[#F8FAF8] p-3" data-testid="brain-coach-nudge-outcome">
+        <div className="mt-3 rounded-[12px] border border-[#e4dced] bg-[#f8f4fc] p-3" data-testid="brain-coach-nudge-outcome">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-body text-[13px] font-bold text-[#5F6B63]">Latest nudge</p>
-            <span className={`rounded-full px-3 py-1 font-body text-[12px] font-bold ${
+            <p className="font-body text-[16px] font-bold text-[#574d65]">Latest nudge</p>
+            <span className={`rounded-full px-3 py-1 font-body text-[16px] font-bold ${
               summary?.latestNudge?.status === "dismissed"
                 ? "bg-[#FFF7ED] text-[#9A3412]"
                 : summary?.latestNudge?.status === "seen"
                   ? "bg-[#ECFDF5] text-[#047857]"
-                  : "bg-white text-[#26312B]"
+                  : "bg-white text-[#241a34]"
             }`}>
               {nudgeStatusLabel(summary)}
             </span>
           </div>
-          <p className="mt-2 font-body text-[13px] font-semibold leading-relaxed text-[#5F6B63]">
+          <p className="mt-2 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
             {nudgeOutcomeText(summary)}
           </p>
           {summary?.latestNudge?.sentAt && (
-            <p className="mt-1 font-body text-[12px] font-semibold text-[#7A857D]">
+            <p className="mt-1 font-body text-[16px] font-semibold text-[#7A857D]">
               Sent {formatTime(summary.latestNudge.sentAt)}
             </p>
           )}
@@ -759,84 +612,238 @@ export function CaregiverBrainCoachPanel() {
           type="button"
           disabled={nudgeDisabled}
           onClick={() => nudgeMutation.mutate(nudgeType)}
-          className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C9D6CF] bg-[#F8FAF8] px-3 font-body text-[13px] font-bold text-[#26312B] disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C9D6CF] bg-[#f8f4fc] px-3 font-body text-[16px] font-bold text-[#241a34] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Send className="h-4 w-4" />
           {nudgeMutation.isPending ? "Sending nudge" : "Send in-app nudge"}
         </button>
 
         {canSendNudges && !summary?.todayPlan.planId && (
-          <p className="mt-3 rounded-[12px] bg-[#EFF6FF] p-3 font-body text-[13px] font-bold text-[#1E3A8A]">
+          <p className="mt-3 rounded-[12px] bg-[#EFF6FF] p-3 font-body text-[16px] font-bold text-[#1E3A8A]">
             VYVA will create today's Brain Coach plan before sending the in-app nudge.
           </p>
         )}
         {!canSendNudges && (
-          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[13px] font-bold text-[#9A3412]">
+          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[16px] font-bold text-[#9A3412]">
             Needs senior consent before caregiver nudges are available.
           </p>
         )}
         {nudgeMutation.isSuccess && (
-          <p className="mt-3 rounded-[12px] bg-[#ECFDF5] p-3 font-body text-[13px] font-bold text-[#047857]">
+          <p className="mt-3 rounded-[12px] bg-[#ECFDF5] p-3 font-body text-[16px] font-bold text-[#047857]">
             Nudge sent in-app.
           </p>
         )}
         {nudgeMutation.isError && (
-          <p className="mt-3 rounded-[12px] bg-[#FEF2F2] p-3 font-body text-[13px] font-bold text-[#B91C1C]">
+          <p className="mt-3 rounded-[12px] bg-[#FEF2F2] p-3 font-body text-[16px] font-bold text-[#B91C1C]">
             Could not send the nudge.
           </p>
         )}
       </div>
-
-      <div className="mt-4 rounded-[14px] border border-[#D8DED6] bg-white p-4">
+    </> : panel === "plan" ? <>
+      <h1>Tomorrow’s plan</h1>
+      <div className="mt-4 rounded-[14px] border border-[#e4dced] bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-body text-[15px] font-bold text-[#26312B]">Plan preview</p>
-          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[12px] font-bold ${canPreview ? "bg-[#EFF6FF] text-[#0369A1]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
+          <p className="font-body text-[15px] font-bold text-[#241a34]">Plan preview</p>
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-body text-[16px] font-bold ${canPreview ? "bg-[#EFF6FF] text-[#0369A1]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>
             {canPreview ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             {canPreview ? "Preview enabled" : "Needs senior consent"}
           </span>
         </div>
-        <p className="mt-2 font-body text-[13px] font-semibold leading-relaxed text-[#5F6B63]">
-          Shows tomorrow's deterministic plan without saving it.
+        <p className="mt-2 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
+          See tomorrow’s activities without changing the plan.
         </p>
         <button
           type="button"
           disabled={!canPreview || previewMutation.isPending}
           onClick={() => previewMutation.mutate()}
-          className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C9D6CF] bg-[#F8FAF8] px-3 font-body text-[13px] font-bold text-[#26312B] disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C9D6CF] bg-[#f8f4fc] px-3 font-body text-[16px] font-bold text-[#241a34] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Eye className="h-4 w-4" />
           {previewMutation.isPending ? "Building preview" : "Preview next plan"}
         </button>
 
         {!canPreview && (
-          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[13px] font-bold text-[#9A3412]">
+          <p className="mt-3 rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[16px] font-bold text-[#9A3412]">
             Needs senior consent before caregiver plan previews are available.
           </p>
         )}
 
         {previewMutation.isError && (
-          <p className="mt-3 rounded-[12px] bg-[#FEF2F2] p-3 font-body text-[13px] font-bold text-[#B91C1C]">
+          <p className="mt-3 rounded-[12px] bg-[#FEF2F2] p-3 font-body text-[16px] font-bold text-[#B91C1C]">
             Plan preview could not be built.
           </p>
         )}
 
         {preview && (
           <div className="mt-3 space-y-2">
-            <p className="font-body text-[13px] font-bold text-[#5F6B63]">{preview.estimatedDurationMinutes} minutes total</p>
+            <p className="font-body text-[16px] font-bold text-[#574d65]">{preview.estimatedDurationMinutes} minutes total</p>
             {preview.activities.length === 0 ? (
-              <p className="rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[13px] font-bold text-[#9A3412]">Planning is paused.</p>
+              <p className="rounded-[12px] bg-[#FFF7ED] p-3 font-body text-[16px] font-bold text-[#9A3412]">Planning is paused.</p>
             ) : (
               preview.activities.map((activity) => (
-                <div key={activity.activityType} className="rounded-[12px] border border-[#D8DED6] bg-[#FBFCFB] p-3">
-                  <p className="font-body text-[14px] font-bold text-[#26312B]">{activity.title}</p>
-                  <p className="font-body text-[12px] font-semibold text-[#5F6B63]">{labelize(activity.domain)} - {activity.estimatedDurationMinutes} min</p>
-                  <p className="mt-1 font-body text-[12px] font-semibold leading-relaxed text-[#5F6B63]">{activity.rationale}</p>
+                <div key={activity.activityType} className="rounded-[12px] border border-[#e4dced] bg-[#fff] p-3">
+                  <p className="font-body text-[16px] font-bold text-[#241a34]">{activity.title}</p>
+                  <p className="font-body text-[16px] font-semibold text-[#574d65]">{labelize(activity.domain)} - {activity.estimatedDurationMinutes} min</p>
+                  <p className="mt-1 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">{activity.rationale}</p>
                 </div>
               ))
             )}
           </div>
         )}
       </div>
-    </section>
-  );
+    </> : panel === "progress" ? <>
+      <h1>Practice progress</h1>
+      {summary?.performance && (summary.performance.areas.length > 0 || summary.performance.relaxationMinutes > 0) ? (
+        <div className="mt-4 rounded-[12px] bg-[#f8f4fc] p-3" data-testid="caregiver-brain-coach-performance">
+          <p className="font-body text-[16px] font-bold text-[#241a34]">{t("reports.brainCoach.performanceTitle", "How your thinking areas are doing")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {summary.performance.areas.map((item) => (
+              <span key={item.area} className="rounded-full bg-white px-3 py-1 font-body text-[16px] font-bold text-[#241a34]">
+                {t(`reports.brainCoach.areas.${item.area}`, labelize(item.area))}: {t(`reports.brainCoach.status.${item.status}`, item.status)}
+              </span>
+            ))}
+          </div>
+          {summary.performance.relaxationMinutes > 0 ? (
+            <p className="mt-2 font-body text-[16px] font-semibold text-[#574d65]">
+              {t("reports.brainCoach.relaxationThisWeek", "Relaxation this week: {{count}} min", { count: summary.performance.relaxationMinutes })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-[12px] bg-[#f8f4fc] p-3">
+          <p className="font-body text-[16px] font-bold text-[#574d65]">Streak</p>
+          <p className="mt-1 font-body text-[20px] font-bold text-[#241a34]">{summary?.currentStreakDays ?? 0} days</p>
+        </div>
+        <div className="rounded-[12px] bg-[#f8f4fc] p-3">
+          <p className="font-body text-[16px] font-bold text-[#574d65]">Status</p>
+          <p className="mt-1 font-body text-[18px] font-bold text-[#241a34]">{statusLabel(summary)}</p>
+        </div>
+        <div className="rounded-[12px] bg-[#f8f4fc] p-3">
+          <p className="font-body text-[16px] font-bold text-[#574d65]">Today's plan</p>
+          <p className="mt-1 font-body text-[18px] font-bold text-[#241a34]">{planText(summary)}</p>
+        </div>
+        <div className="rounded-[12px] bg-[#f8f4fc] p-3">
+          <p className="font-body text-[16px] font-bold text-[#574d65]">7-day adherence</p>
+          <p className="mt-1 font-body text-[18px] font-bold text-[#241a34]">{summary?.adherence7d.completionPct ?? 0}%</p>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-[12px] bg-[#f8f4fc] p-3">
+        <p className="mb-2 flex items-center gap-2 font-body text-[16px] font-bold text-[#241a34]">
+          <Target className="h-4 w-4 text-[#6b21a8]" />
+          Recent domains
+        </p>
+        {summary?.recentDomains.length ? (
+          <div className="flex flex-wrap gap-2">
+            {summary.recentDomains.slice(0, 4).map((domain) => (
+              <span key={domain.domain} className="rounded-full bg-white px-3 py-1 font-body text-[16px] font-bold text-[#241a34]">
+                {labelize(domain.domain)} - {domain.completedSessions}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="font-body text-[16px] font-semibold text-[#574d65]">No Brain Coach activity recorded yet.</p>
+        )}
+      </div>
+
+      {summary?.recentActivities.length ? (
+        <div className="mt-3 space-y-2">
+          {summary.recentActivities.slice(0, 3).map((activity) => (
+            <div key={activity.id ?? `${activity.activityType}-${activity.playedAt}`} className="flex items-center justify-between gap-3 rounded-[12px] border border-[#e4dced] bg-white p-3">
+              <div>
+                <p className="font-body text-[16px] font-bold text-[#241a34]">{labelize(activity.activityType)}</p>
+                <p className="font-body text-[16px] font-semibold text-[#574d65]">{labelize(activity.domain)}</p>
+              </div>
+              <span className="font-body text-[16px] font-bold text-[#574d65]">{formatTime(activity.playedAt)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {summary?.weeklyInsights && (
+        <div className="mt-4 rounded-[14px] border border-[#e4dced] bg-[#fff] p-4" data-testid="brain-coach-weekly-insights">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 font-body text-[15px] font-bold text-[#241a34]">
+              <CalendarClock className="h-4 w-4 text-[#6b21a8]" />
+              Weekly insight
+            </p>
+            <span className="rounded-full bg-white px-3 py-1 font-body text-[16px] font-bold text-[#241a34]">
+              Last 7 days
+            </span>
+          </div>
+          <p className="mt-3 font-body text-[16px] font-bold leading-relaxed text-[#241a34]">
+            {summary.weeklyInsights.trendCopy}
+          </p>
+          <p className="mt-1 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
+            {summary.weeklyInsights.changeSummary}
+          </p>
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-[12px] bg-white p-3">
+              <p className="font-body text-[16px] font-bold text-[#574d65]">Active days</p>
+              <p className="mt-1 font-body text-[18px] font-bold text-[#241a34]">
+                {summary.weeklyInsights.currentWeek.activeSessionDays}
+              </p>
+            </div>
+            <div className="rounded-[12px] bg-white p-3">
+              <p className="font-body text-[16px] font-bold text-[#574d65]">Missed planned days</p>
+              <p className="mt-1 font-body text-[18px] font-bold text-[#241a34]">
+                {summary.weeklyInsights.missedPlannedDays}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 rounded-[12px] bg-white p-3">
+            <p className="mb-2 flex items-center gap-2 font-body text-[16px] font-bold text-[#241a34]">
+              <Target className="h-4 w-4 text-[#6b21a8]" />
+              Domains this week
+            </p>
+            {summary.weeklyInsights.domainsPracticed.length ? (
+              <div className="flex flex-wrap gap-2">
+                {summary.weeklyInsights.domainsPracticed.slice(0, 4).map((domain) => (
+                  <span key={domain.domain} className="rounded-full bg-[#f8f4fc] px-3 py-1 font-body text-[16px] font-bold text-[#241a34]">
+                    {labelize(domain.domain)} - {domain.completedSessions}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="font-body text-[16px] font-semibold text-[#574d65]">No domains practiced this week yet.</p>
+            )}
+          </div>
+
+          <div className="mt-3 rounded-[12px] bg-white p-3">
+            <p className="mb-2 flex items-center gap-2 font-body text-[16px] font-bold text-[#241a34]">
+              <Bell className="h-4 w-4 text-[#6b21a8]" />
+              Nudge outcomes this week
+            </p>
+            <p className="font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
+              {pluralize(summary.weeklyInsights.nudgeOutcomes.sent, "sent", "sent")} - {pluralize(summary.weeklyInsights.nudgeOutcomes.seen, "seen", "seen")} - {pluralize(summary.weeklyInsights.nudgeOutcomes.dismissed, "dismissed", "dismissed")}
+            </p>
+            <p className="mt-1 font-body text-[16px] font-semibold leading-relaxed text-[#574d65]">
+              Completion after nudge: {summary.weeklyInsights.nudgeOutcomes.completionAfterNudgePct}%
+            </p>
+          </div>
+        </div>
+      )}
+    </> : <>
+      <h1>Last 7 days</h1>
+      <div className="cg-banner">
+        <strong><Brain/> Practice</strong>
+        <h2>{summary.adherence7d.activeSessionDays} active days</h2>
+        <p>Today’s plan · {planText(summary)}</p>
+      </div>
+      <h2>{canManagePreferences || canManageSchedule || canSendNudges ? "Training plan controls" : "Read-only training view"}</h2>
+      <div className="cg-list">
+        <button className="cg-row" onClick={() => open("progress")}><Target/>Practice progress<ChevronRight className="ml-auto"/></button>
+        <button className="cg-row" onClick={() => open("plan")}><CalendarClock/>Tomorrow’s plan<ChevronRight className="ml-auto"/></button>
+        <button className="cg-row" onClick={() => open("settings")}><SlidersHorizontal/>Practice settings<ChevronRight className="ml-auto"/></button>
+        <button className="cg-row" data-testid="caregiver-brain-coach-voice-practice-link" onClick={() => navigate("/caregiver/brain-coach/me")}>
+          <Mic/>{t("voicePractice.link", "See practice day by day")}<ChevronRight className="ml-auto"/>
+        </button>
+      </div>
+      <button className="cg-primary" onClick={() => open("reminder")}><Bell/>Reminders</button>
+    </>}
+  </section>;
 }

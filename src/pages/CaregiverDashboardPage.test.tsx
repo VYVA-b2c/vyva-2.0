@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CaregiverDashboardPage, { caregiverAlertContext, caregiverAlertServiceActionKindsFor, caregiverAlertServiceActionsFor } from "./CaregiverDashboardPage";
 import { apiFetch } from "@/lib/queryClient";
+
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "test", activeProfileId: "profile-1" } }) }));
 
 vi.mock("@/lib/queryClient", () => ({
   apiFetch: vi.fn(),
@@ -405,13 +407,13 @@ function LocationProbe() {
   );
 }
 
-function renderPage() {
+function renderPage(view = "") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/?view=" + view]}>
         <Routes>
           <Route path="/" element={<CaregiverDashboardPage />} />
           <Route path="/health/doctor" element={<LocationProbe />} />
@@ -429,12 +431,33 @@ afterEach(() => {
 });
 
 describe("CaregiverDashboardPage", () => {
+  it("keeps a locally resolved urgent alert visible until the source resolves it", async () => {
+    mockApi();
+    renderPage();
+    fireEvent.click(await screen.findByText("Review alert"));
+    fireEvent.click(screen.getByText("Mark locally resolved"));
+    expect(screen.getByText("The shared alert remains open.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByText(/Seek urgent help now/i)).toBeInTheDocument();
+  });
+
+  it("shows refill information without inventory controls for alert-only access", async () => {
+    mockApi({ refillsResponse: {
+      permissions: { receive_refill_alerts: true, manage_inventory: false },
+      alerts: [], medicines: [{ medicineId: "a", medicineName: "Vitamin D", daysRemaining: 8 }],
+    } });
+    renderPage("stock");
+    expect(await screen.findByText("Vitamin D")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-caregiver-manage-refills")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("medication-refills-screen")).not.toBeInTheDocument();
+  });
+
   it("keeps caregiver Welcome messaging paused", async () => {
     mockApi();
 
     renderPage();
 
-    await screen.findByText("Caregiver action center");
+    await screen.findByText("Review alert");
 
     expect(screen.queryByTestId("caregiver-welcome-card")).not.toBeInTheDocument();
     expect(vi.mocked(apiFetch).mock.calls.some(([input]) => String(input).includes("/api/welcome-module"))).toBe(false);
@@ -446,12 +469,13 @@ describe("CaregiverDashboardPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Caregiver aware")).toBeInTheDocument();
+      expect(screen.getByText("Review alert")).toBeInTheDocument();
     });
-    expect(screen.getByText("Caregiver action center")).toBeInTheDocument();
-    expect(screen.getByText("Unified safety summary")).toBeInTheDocument();
-    expect(screen.getByText("Alert timeline")).toBeInTheDocument();
-    expect(screen.getAllByText("1 open").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Urgent help/)).toBeInTheDocument();
+    expect(screen.getByText("Today", {selector:"h2"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
+    expect(screen.getByText("Caregiver aware")).toBeInTheDocument();
+    expect(screen.getByText("Open · 1")).toBeInTheDocument();
     expect(screen.getAllByText(/Symptom report: chest discomfort/i).length).toBeGreaterThan(0);
   });
 
@@ -465,6 +489,8 @@ describe("CaregiverDashboardPage", () => {
     });
 
     expect(screen.getByRole("link", { name: /call maria/i })).toHaveAttribute("href", "tel:+34600111222");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", {name: "Care notes"}));
     expect(screen.getByTestId("caregiver-notes-card")).toHaveTextContent("Evening call went well");
     expect(screen.getByTestId("caregiver-notes-card")).toHaveTextContent("Karim");
   });
@@ -472,17 +498,17 @@ describe("CaregiverDashboardPage", () => {
   it("keeps caregiver dashboard usable when refill permissions are absent", async () => {
     mockApi({ refillsResponse: { alerts: [], medicines: [] } });
 
-    renderPage();
+    renderPage("more");
 
-    await screen.findByText("Caregiver action center");
-
+    await screen.findByText("Care tools");
+    expect(screen.queryByText("Medication refills")).not.toBeInTheDocument();
     expect(screen.queryByTestId("caregiver-refill-access")).not.toBeInTheDocument();
   });
 
   it("saves new caregiver notes to the caregiver dashboard API", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("write");
 
     await waitFor(() => {
       expect(screen.getByLabelText("Add caregiver note")).toBeInTheDocument();
@@ -513,23 +539,25 @@ describe("CaregiverDashboardPage", () => {
   it("renders medication adherence and raw vitals trends for the selected profile", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("meds");
 
     await waitFor(() => {
-      expect(screen.getByTestId("caregiver-meds-card")).toHaveTextContent("Today's adherence: 2 of 3 doses today");
+      expect(screen.getByTestId("caregiver-meds-card")).toHaveTextContent("2 of 3 doses recorded");
     });
 
     const medsCard = screen.getByTestId("caregiver-meds-card");
     expect(medsCard).toHaveTextContent("1 missed dose this week");
-    fireEvent.click(within(medsCard).getByRole("button", { name: /details/i }));
-    expect(medsCard).toHaveTextContent("Atorvastatin - 21:00");
+
+    expect(medsCard).toHaveTextContent("Atorvastatin · 21:00");
     expect(medsCard).toHaveTextContent("Call Dr Garcia");
 
-    const vitalsCard = screen.getByTestId("caregiver-vitals-card");
+    fireEvent.click(screen.getByRole("button", {name:"Today"}));
+    fireEvent.click(screen.getByRole("button", {name:/Vitals/}));
+    const vitalsCard = await screen.findByTestId("caregiver-vitals-card");
     expect(vitalsCard).toHaveTextContent("72 bpm");
     expect(vitalsCard).toHaveTextContent("120/80 mmHg");
     expect(vitalsCard).toHaveTextContent("16 breaths/min");
-    fireEvent.click(within(vitalsCard).getByRole("button", { name: /details/i }));
+
     expect(vitalsCard).toHaveTextContent("70 bpm");
     expect(vitalsCard).toHaveTextContent("118/78 mmHg");
   });
@@ -537,26 +565,27 @@ describe("CaregiverDashboardPage", () => {
   it("lets a caregiver acknowledge an alert without changing the alert message", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("alert&alert=alert-1");
 
     await waitFor(() => {
-      expect(screen.getByText("New")).toBeInTheDocument();
+      expect(screen.getByRole("button", {name:/Follow-up status/})).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Acknowledge" }));
+    fireEvent.click(screen.getByRole("button", {name:/Follow-up status/}));
+    fireEvent.click(screen.getByRole("button", {name:"Acknowledged"}));
 
-    expect(screen.getByText("Acknowledged")).toBeInTheDocument();
+    expect(screen.getByRole("button", {name:/Follow-up status Acknowledged/})).toBeInTheDocument();
     expect(screen.getByText(/Seek urgent help now/i)).toBeInTheDocument();
-    expect(window.localStorage.getItem("vyva_caregiver_alert_workflow_v1")).toContain("acknowledged");
+    expect(window.localStorage.getItem('vyva_caregiver_alert_workflow_v1:["test","profile-1"]')).toContain("acknowledged");
   });
 
   it("shows that caregiver status tracking is local to this device", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("alert&alert=alert-1");
 
     await waitFor(() => {
-      expect(screen.getByText("Local caregiver workspace")).toBeInTheDocument();
+      expect(screen.getByRole("button", {name:/Follow-up status/})).toBeInTheDocument();
     });
 
     expect(screen.getByText("These status updates are stored on this device only.")).toBeInTheDocument();
@@ -565,7 +594,7 @@ describe("CaregiverDashboardPage", () => {
   it("renders contact actions from existing alert recipients", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("alert&alert=alert-1");
 
     await waitFor(() => {
       expect(screen.getByRole("link", { name: /call \+1 555 0100/i })).toBeInTheDocument();
@@ -609,7 +638,7 @@ describe("CaregiverDashboardPage", () => {
   it("renders saved GP call and email actions inside caregiver alert fast services", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("alert&alert=alert-1");
 
     await waitFor(() => {
       expect(screen.getByTestId("button-caregiver-alert-service-alert-1-call_gp")).toBeInTheDocument();
@@ -624,7 +653,7 @@ describe("CaregiverDashboardPage", () => {
   it("opens doctor support with caregiver alert context", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("alert&alert=alert-1");
 
     await waitFor(() => {
       expect(screen.getByTestId("button-caregiver-alert-service-alert-1-doctor_help")).toBeInTheDocument();
@@ -639,7 +668,7 @@ describe("CaregiverDashboardPage", () => {
   it("opens concierge with prepared appointment and ride requests", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("alert&alert=alert-1");
 
     await waitFor(() => {
       expect(screen.getByTestId("button-caregiver-alert-service-alert-1-schedule_appointment")).toBeInTheDocument();
@@ -654,7 +683,7 @@ describe("CaregiverDashboardPage", () => {
   it("builds a weekly caregiver digest from the existing alert feed", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("week");
 
     await waitFor(() => {
       expect(screen.getByText("Weekly caregiver digest")).toBeInTheDocument();
@@ -668,19 +697,26 @@ describe("CaregiverDashboardPage", () => {
   it("renders Brain Coach caregiver summary and authorized controls", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Training plan controls")).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByText("Practice progress"));
 
     expect(screen.getAllByText("4 days").length).toBeGreaterThan(0);
     expect(screen.getByText("1/2 complete")).toBeInTheDocument();
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("Visual Memory - 3")).toBeInTheDocument();
     expect(screen.getAllByText("Memory Match").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", {name:"Back"}));
+    fireEvent.click(screen.getByRole("button", {name:"Practice settings"}));
     expect(screen.getByText("Control enabled")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Back"}));
+    fireEvent.click(screen.getByRole("button", {name:"Tomorrow’s plan"}));
     expect(screen.getByText("Preview enabled")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Back"}));
+    fireEvent.click(screen.getByRole("button", {name:"Reminders"}));
     expect(screen.getByTestId("brain-coach-nudge-outcome")).toHaveTextContent("Seen");
     expect(screen.getByTestId("brain-coach-nudge-outcome")).toHaveTextContent("plan completion is still pending");
   });
@@ -688,7 +724,7 @@ describe("CaregiverDashboardPage", () => {
   it("renders read-only Brain Coach weekly insights for caregivers", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("brain&panel=progress");
 
     await waitFor(() => {
       expect(screen.getByTestId("brain-coach-weekly-insights")).toHaveTextContent("Weekly insight");
@@ -707,12 +743,13 @@ describe("CaregiverDashboardPage", () => {
   it("saves caregiver Brain Coach plan preferences when consent allows editing", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Training plan controls")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", {name:"Practice settings"}));
     fireEvent.click(screen.getByRole("button", { name: "Navigation" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Brain Coach changes" }));
 
@@ -735,27 +772,33 @@ describe("CaregiverDashboardPage", () => {
   it("shows disabled Brain Coach controls when senior consent is missing", async () => {
     mockApi({ brainCoachPermissions: summaryOnlyBrainCoachPermissions });
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Read-only training view")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", {name:"Practice settings"}));
     expect(screen.getAllByText("Needs senior consent").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Save Brain Coach changes" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", {name:"Back"}));
+    fireEvent.click(screen.getByRole("button", {name:"Tomorrow’s plan"}));
     expect(screen.getByRole("button", { name: "Preview next plan" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", {name:"Back"}));
+    fireEvent.click(screen.getByRole("button", {name:"Reminders"}));
     expect(screen.getByRole("button", { name: "Send in-app nudge" })).toBeDisabled();
   });
 
   it("keeps Brain Coach schedule controls disabled without schedule consent", async () => {
     mockApi({ brainCoachPermissions: planPreferenceOnlyBrainCoachPermissions });
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Training plan controls")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", {name:"Practice settings"}));
     expect(screen.getByRole("button", { name: "Navigation" })).not.toBeDisabled();
     expect(screen.getByLabelText("Training time")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Brain Coach active" })).toBeDisabled();
@@ -764,12 +807,13 @@ describe("CaregiverDashboardPage", () => {
   it("sends an in-app Brain Coach nudge when consent allows it", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Training plan controls")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", {name:"Reminders"}));
     fireEvent.click(screen.getByRole("button", { name: "Send in-app nudge" }));
 
     await waitFor(() => {
@@ -797,12 +841,13 @@ describe("CaregiverDashboardPage", () => {
       },
     });
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Training plan controls")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", {name:"Reminders"}));
     expect(screen.getByRole("button", { name: "Send in-app nudge" })).not.toBeDisabled();
     expect(screen.getByText("VYVA will create today's Brain Coach plan before sending the in-app nudge.")).toBeInTheDocument();
   });
@@ -815,7 +860,7 @@ describe("CaregiverDashboardPage", () => {
       },
     });
 
-    renderPage();
+    renderPage("brain&panel=reminder");
 
     await waitFor(() => {
       expect(screen.getByTestId("brain-coach-nudge-outcome")).toHaveTextContent("No nudge sent");
@@ -836,7 +881,7 @@ describe("CaregiverDashboardPage", () => {
       },
     });
 
-    renderPage();
+    renderPage("brain&panel=reminder");
 
     await waitFor(() => {
       expect(screen.getByTestId("brain-coach-nudge-outcome")).toHaveTextContent("Dismissed");
@@ -857,7 +902,7 @@ describe("CaregiverDashboardPage", () => {
       },
     });
 
-    renderPage();
+    renderPage("brain&panel=reminder");
 
     await waitFor(() => {
       expect(screen.getByTestId("brain-coach-nudge-outcome")).toHaveTextContent("Plan completed after nudge");
@@ -867,12 +912,13 @@ describe("CaregiverDashboardPage", () => {
   it("shows a non-persisted Brain Coach plan preview", async () => {
     mockApi();
 
-    renderPage();
+    renderPage("brain");
 
     await waitFor(() => {
       expect(screen.getByText("Training plan controls")).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", {name:"Tomorrow’s plan"}));
     fireEvent.click(screen.getByRole("button", { name: "Preview next plan" }));
 
     await waitFor(() => {

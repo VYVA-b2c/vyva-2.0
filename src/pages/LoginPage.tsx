@@ -2441,7 +2441,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
               )}
 
               <div className="mb-5">
-                <h2 className="font-body text-[34px] font-black leading-tight tracking-[-0.035em] text-[#2F183F]">{!adminOnly && activeView === "register" ? copy.createAccount : !adminOnly && activeView === "login" ? copy.titles.login : authTitle}</h2>
+                <h2 className="font-body text-[34px] font-black leading-tight tracking-[-0.035em] text-[#2F183F]">{isCaregiverEntryRoute && language === "en" && (activeView === "login" || activeView === "register") ? (activeView === "login" ? "Caregiver sign in" : "Create a caregiver account") : !adminOnly && activeView === "register" ? copy.createAccount : !adminOnly && activeView === "login" ? copy.titles.login : authTitle}</h2>
                 {(adminOnly || activeView === "magic" || activeView === "forgot") && <p className="mt-1 text-base">{authSubtitle}</p>}
               </div>
 

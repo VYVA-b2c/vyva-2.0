@@ -1,3 +1,5 @@
+import "./caregiver.css";
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, Lightbulb, Mic, Sparkles, X } from "lucide-react";
@@ -51,7 +53,7 @@ async function getJson<T>(url: string, accessMsg: string, loadMsg: string): Prom
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-3xl border border-[#eadff5] bg-white p-5 shadow-sm">
-      <h2 className="font-serif text-xl text-[#32183E]">{title}</h2>
+      <h2 className="font-body font-bold text-xl text-[#32183E]">{title}</h2>
       {subtitle ? <p className="mt-1 text-sm text-[#6b5a75]">{subtitle}</p> : null}
       <div className="mt-4">{children}</div>
     </section>
@@ -62,7 +64,7 @@ function Stat({ icon: Icon, value, label, sub }: { icon: typeof Mic; value: stri
   return (
     <div className="rounded-3xl bg-[#F4EFFB] p-4">
       <Icon className="h-5 w-5 text-[#7130C7]" aria-hidden />
-      <p className="mt-2 font-serif text-3xl text-[#24132F]">{value}</p>
+      <p className="mt-2 font-body font-bold text-3xl text-[#24132F]">{value}</p>
       <p className="text-sm font-semibold text-[#32183E]">{label}</p>
       {sub ? <p className="text-xs text-[#6b5a75]">{sub}</p> : null}
     </div>
@@ -231,12 +233,13 @@ function DayPanel({ profileId, date, onClose, neighbours, onGo }: { profileId: s
     ref.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
     ref.current?.querySelector<HTMLElement>("h2")?.focus();
   }, [date]);
-  const q = useQuery({ queryKey: ["voice-day", profileId, date], queryFn: () => getJson<DayDetail>(`/api/caregiver/brain-coach/${encodeURIComponent(profileId)}/voice-practice/day/${date}?tz=${encodeURIComponent(TZ)}`, v("errAccess"), v("errLoad")) });
+  const { user } = useAuth();
+  const q = useQuery({ queryKey: ["voice-day", user?.id, user?.activeProfileId, profileId, date], queryFn: () => getJson<DayDetail>(`/api/caregiver/brain-coach/${encodeURIComponent(profileId)}/voice-practice/day/${date}?tz=${encodeURIComponent(TZ)}`, v("errAccess"), v("errLoad")) });
   const [open, setOpen] = useState<string | null>(null);
   const btn = "inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#eadff5] px-4 py-2 text-sm font-semibold text-[#7130C7] disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]";
   return (
     <section ref={ref} aria-labelledby="day-h" className="scroll-mt-20 rounded-3xl border-2 border-[#7130C7] bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between"><h2 id="day-h" tabIndex={-1} className="font-serif text-xl text-[#32183E] focus:outline-none">{cap(fmt(date))}</h2>
+      <div className="flex items-start justify-between"><h2 id="day-h" tabIndex={-1} className="font-body font-bold text-xl text-[#32183E] focus:outline-none">{cap(fmt(date))}</h2>
         <button type="button" onClick={onClose} aria-label={v("dayClose")} className="flex h-11 w-11 items-center justify-center rounded-full text-[#6b5a75] hover:bg-[#F4EFFB] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><X className="h-5 w-5" /></button></div>
       <div className="mt-2 flex gap-2">
         <button type="button" disabled={!neighbours.prev} onClick={() => neighbours.prev && onGo(neighbours.prev)} className={btn}><ChevronLeft className="h-4 w-4" aria-hidden />{v("dayEarlier")}</button>
@@ -268,7 +271,8 @@ export default function CaregiverVoicePracticePage() {
   const { v, act } = useCopy();
   const [days, setDays] = useState<14 | 28 | 84>(28);
   const [day, setDay] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ["voice-overview", profileId, days], queryFn: () => getJson<Overview>(`/api/caregiver/brain-coach/${encodeURIComponent(profileId)}/voice-practice?days=${days}&tz=${encodeURIComponent(TZ)}`, v("errAccess"), v("errLoad")), staleTime: 30_000 });
+  const { user } = useAuth();
+  const q = useQuery({ queryKey: ["voice-overview", user?.id, user?.activeProfileId, profileId, days], queryFn: () => getJson<Overview>(`/api/caregiver/brain-coach/${encodeURIComponent(profileId)}/voice-practice?days=${days}&tz=${encodeURIComponent(TZ)}`, v("errAccess"), v("errLoad")), staleTime: 30_000 });
   const o = q.data;
   const weeks = o ? o.days / 7 : 0;
   const sub = useMemo(() => {
@@ -298,12 +302,12 @@ export default function CaregiverVoicePracticePage() {
   void act;
 
   return (
-    <main className="min-h-screen bg-[#F7F3F9] px-4 py-6 text-[#32183E] sm:px-6">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <button type="button" onClick={() => navigate("/caregiver")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-[#7130C7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><ArrowLeft className="h-4 w-4" aria-hidden /> {v("back")}</button>
+    <main className="cg-voice min-h-screen bg-white px-4 py-6 text-[#32183E] sm:px-6">
+      <div className="mx-auto max-w-2xl space-y-4">
+        <button type="button" onClick={() => navigate("/caregiver?view=brain")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-[#7130C7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7]"><ArrowLeft className="h-4 w-4" aria-hidden /> {v("back")}</button>
         <header>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7130C7]">{v("eyebrow")}</p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl">{name ? v("titleNamed", { name }) : v("title")}</h1>
+          <h1 className="mt-1 font-body font-bold text-3xl sm:text-4xl">{name ? v("titleNamed", { name }) : v("title")}</h1>
           {o ? <div aria-live="polite"><p className="mt-2 text-lg font-semibold">{o.total.sessions === 0 ? v("headlineNone", { weeks }) : v("headline", { n: o.total.activeDays, days: o.days })}</p>{sub ? <p className="text-sm text-[#6b5a75]">{sub}</p> : null}</div> : null}
           <div role="group" aria-label={v("period")} className="sticky top-2 z-10 mt-3 inline-flex rounded-full bg-white p-1 shadow-md">
             {([14, 28, 84] as const).map((d) => <button key={d} type="button" aria-pressed={days === d} onClick={() => { setDays(d); setDay(null); }} className={`min-h-[44px] rounded-full px-4 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7130C7] ${days === d ? "bg-[#7130C7] text-white" : "text-[#32183E]"}`}>{v(`p${d}`)}</button>)}
@@ -315,7 +319,7 @@ export default function CaregiverVoicePracticePage() {
         ) : o ? (
           <>
             {o.synthetic ? <p role="note" className="rounded-2xl border border-fuchsia-300 bg-fuchsia-50 p-3 text-sm font-semibold text-fuchsia-900">{v("demo")}</p> : null}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               <Stat icon={CalendarDays} value={`${o.total.activeDays}`} label={v("statDays")} sub={v("statOf", { n: o.days })} />
               <Stat icon={Mic} value={`${o.total.sessions}`} label={v("statSessions")} sub={v("statFinished", { n: o.total.completed })} />
               <Stat icon={Clock} value={o.total.minutes >= 60 ? `${Math.floor(o.total.minutes / 60)}h ${o.total.minutes % 60}m` : `${o.total.minutes}m`} label={v("statTime")} />
@@ -324,11 +328,11 @@ export default function CaregiverVoicePracticePage() {
 
             <Card title={v("calTitle")} subtitle={v("calSub")}><CalendarHeat days={o.calendar} selected={day} onPick={(d) => setDay(day === d ? null : d)} /></Card>
             {day ? <DayPanel profileId={profileId} date={day} onClose={() => setDay(null)} neighbours={neighbours} onGo={setDay} /> : null}
-            <Card title={v("weekTitle")} subtitle={v("weekSub")}><WeeklyBars weeks={o.weeks} /></Card>
-            <ProgressCard o={o} />
+            <details><summary>{v("weekTitle")}</summary><Card title={v("weekTitle")} subtitle={v("weekSub")}><WeeklyBars weeks={o.weeks} /></Card>
+            <ProgressCard o={o} /></details>
             <Card title={v("areasTitle")} subtitle={v("areasSub")}><AreaList o={o} /></Card>
-            <Card title={v("joinTitle")} subtitle={v("joinSub")}><ul className="space-y-3">{joins(o).map((t, i) => <li key={i} className="flex gap-3 text-sm"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#C7822A]" aria-hidden /><span>{t}</span></li>)}</ul></Card>
-            <Card title={v("todTitle")} subtitle={v("todSub")}><TimeOfDay t={o.timeOfDay} /></Card>
+            <details><summary>{v("joinTitle")}</summary><Card title={v("joinTitle")} subtitle={v("joinSub")}><ul className="space-y-3">{joins(o).map((t, i) => <li key={i} className="flex gap-3 text-sm"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#C7822A]" aria-hidden /><span>{t}</span></li>)}</ul></Card>
+            <Card title={v("todTitle")} subtitle={v("todSub")}><TimeOfDay t={o.timeOfDay} /></Card></details>
             <p className="px-1 text-xs text-[#6b5a75]">{v("note")}</p>
           </>) : null}
       </div>
