@@ -1,3 +1,4 @@
+import { cleanField, command } from "./memoryWriter.mjs";
 import { pick } from "./callerIdeas.mjs";
 // Finite vocabulary only. Never copy a transcript span or provider-generated prose.
 const languages = ["en", "es", "fr", "de", "pt", "it", "ar"];
@@ -68,9 +69,10 @@ export function choices(line) {
   }
   if (
     !x ||
+    (Object.hasOwn(x, "ai_memory") && typeof x.ai_memory !== "boolean") ||
     (Object.hasOwn(x, "mood") && typeof x.mood !== "boolean") ||
     Object.keys(x)
-      .filter((k) => k !== "mood")
+      .filter((k) => k !== "mood" && k !== "ai_memory")
       .sort()
       .join() !==
       "avoid_topics,memory,other_topic,preferred_name,style,topics" ||
@@ -81,19 +83,25 @@ export function choices(line) {
     !["", "light", "calm", "stimulating", "varied"].includes(x.style)
   )
     return;
-  for (const field of [x.preferred_name, x.other_topic, x.avoid_topics])
+  for (const key of ["preferred_name", "other_topic", "avoid_topics"]) {
     if (
-      typeof field !== "string" ||
-      field.length > 100 ||
-      /[\p{C}]/u.test(field)
+      typeof x[key] !== "string" ||
+      x[key].length > (key === "preferred_name" ? 40 : 100)
     )
       return;
+    x[key] = cleanField(x[key]);
+    if (command.test(x[key])) x[key] = "";
+  }
+  if (x.preferred_name && !/^[\p{L}\p{M} .’'-]+$/u.test(x.preferred_name))
+    return;
   return {
     ...x,
-    preferred_name: name(x.preferred_name.trim()),
     topics: [...new Set(x.topics)],
-    other_topic: topic(x.other_topic) || "",
-    avoid_topics: x.avoid_topics.split(",").map(topic).filter(Boolean),
+    avoid_topics: x.avoid_topics
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    freeText: true,
   };
 }
 const rows = [
@@ -227,7 +235,7 @@ function fact(value, l) {
     key,
   };
 }
-export function extract(d, l) {
+export function eligible(d) {
   if (
     d.status !== "done" ||
     !(Number(d.metadata?.call_duration_secs) >= 30) ||
@@ -254,6 +262,12 @@ export function extract(d, l) {
     )
   )
     return;
+  return turns;
+}
+// Legacy finite vocabulary retained for rendering previously stored memories.
+export function extract(d, l) {
+  const turns = eligible(d);
+  if (!turns) return;
   const facts = new Map();
   for (const s of turns) {
     // Require every clause to stand alone. Never infer a preference from
@@ -307,9 +321,24 @@ export function translate(item, l) {
 }
 export function variables(form, l, memory = {}) {
   const label = (k) => (Object.hasOwn(words, k) ? loc(words[k], l) : "");
-  const avoid = new Set(form?.avoid_topics || []);
+  const raw = form?.avoid_topics || [];
+  const avoid = new Set(raw.map((k) => topic(k) || k));
+  if (
+    raw.some((k) =>
+      /divorc|mort|décès|death|muerte|famil|mari\b|طلاق|وفاة/i.test(k),
+    )
+  )
+    for (const k of ["famille", "souvenirs"]) avoid.add(k);
+  if (raw.some((k) => /guerre|war\b|guerra|krieg|حرب/i.test(k)))
+    avoid.add("actualites");
+  const quote = (s) => (s ? JSON.stringify(s) : "none");
+  const blocked = (s) =>
+    raw.some((k) => s?.toLowerCase().includes(k.toLowerCase()));
   const safe = (memory.facts || [])
-    .map((item) => ({ item, text: translate(item, l) }))
+    .map((item) => ({
+      item,
+      text: item.briefLanguage === l ? item.text : translate(item, l),
+    }))
     .filter((x) => x.text);
   for (const { item, text } of safe) {
     if (item.category === "boundaries_and_avoidances") {
@@ -321,7 +350,8 @@ export function variables(form, l, memory = {}) {
     !avoid.has(k) &&
     !(avoid.has("musique") && ["piano", "jazz", "classique"].includes(k));
   const visible = (item, text) => {
-    if (!text || item.category === "boundaries_and_avoidances") return false;
+    if (!text || blocked(text) || item.category === "boundaries_and_avoidances")
+      return false;
     if (item.category === "personal_identity") return !form?.preferred_name;
     if (item.category === "interests_and_hobbies")
       return allowed(topic(text.split(": ")[1] || ""));
@@ -343,24 +373,49 @@ export function variables(form, l, memory = {}) {
       ? candidate
       : null;
   return {
-    preferred_name: form?.preferred_name || "none",
+    preferred_name: quote(form?.preferred_name),
     topics: form?.topics.filter(allowed).map(label).join(", ") || "none",
-    other_topic:
-      (allowed(form?.other_topic) && label(form?.other_topic)) || "none",
+    other_topic: quote(
+      allowed(topic(form?.other_topic || "")) && !blocked(form?.other_topic)
+        ? form?.freeText
+          ? form.other_topic
+          : label(form?.other_topic)
+        : "",
+    ),
     style: form?.style || "none",
-    avoid_topics: [...avoid].map(label).join(", ") || "none",
+    avoid_topics: quote(
+      [
+        ...new Set([
+          ...(form?.freeText ? raw : []),
+          ...[...avoid]
+            .filter((k) => !form?.freeText || !raw.some((s) => topic(s) === k))
+            .map(label)
+            .filter(Boolean),
+        ]),
+      ].join(", "),
+    ),
     profile_summary: facts.join("; ").slice(0, 300) || "none",
-    last_call: note
-      ? (
-          loc(
-            "Last time|La última vez|La dernière fois|Letztes Mal|Da última vez|L’ultima volta|المرة الماضية",
-            l,
-          ) +
-          ": " +
-          note
-        ).slice(0, 200)
-      : "none",
-    today_ideas: pick(form?.topics, [...avoid], memory.history),
+    last_call:
+      memory.lastCall && !blocked(memory.lastCall)
+        ? memory.lastCall
+        : note
+          ? (
+              loc(
+                "Last time|La última vez|La dernière fois|Letztes Mal|Da última vez|L’ultima volta|المرة الماضية",
+                l,
+              ) +
+              ": " +
+              note
+            ).slice(0, 200)
+          : "none",
+    today_ideas: pick(
+      form?.topics,
+      [...avoid],
+      memory.history,
+      undefined,
+      undefined,
+      form?.previous,
+    ),
     call_approach: "usual",
     memories: facts.join("; ") || "none",
   };

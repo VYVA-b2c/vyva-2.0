@@ -1,8 +1,8 @@
 import {propose} from "../memory/memoryWriter.mjs";
-import {mentioned} from "../memory/callerIdeas.mjs";
+
 import {recent,approach,recordMood} from "./checkinMood.mjs";
 import {resolve,ownerProof} from "../memory/core/checkin.mjs";
-import {enabled,choices,extract,beforeCall} from "../memory/checkinFacts.mjs";
+import {enabled,choices,eligible,beforeCall} from "../memory/checkinFacts.mjs";
 import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
 import {hash,agent,callBody} from "./privateAppointment.mjs";
 
@@ -311,6 +311,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         if(enabled()&&p.choices){
           try{form={...JSON.parse(reveal(key,p.choices)),memory:p.memory===true&&!p.memoryPaused&&!p.forget}}catch{}
         }
+        if(form?.memory)form.previous=p.ideaCodes||[];
         const variables=await beforeCall(form,p.language,()=>memory({id,phone,purpose,receipt:p.receipt,call:appointment}));
         if(enabled()){
           if(process.env.CHECKIN_MOOD_ENABLED==="true"&&p.mood&&!p.memoryPaused)variables.call_approach=approach(recent(p,key,now),p.moodFresh,now);
@@ -364,7 +365,7 @@ export async function remember(db,key,route,event,memory,transport=undefined,rea
   const {rows:[row]}=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'conversation'=$3",[id,purpose,d.conversation_id]);
   const p=row?.metadata;
   if(!p||p.memoryPaused||p.forget||p.phase!=="active"||p.memoryDone===d.conversation_id||p.call!==d.conversation_initiation_client_data?.dynamic_variables?.appointment_id||p.sender!==route.phoneId||p.line!==route.line)return;
-  const facts=extract(d,p.language);
+  const facts=eligible(d);
   if(!facts||!p.consent||p.outcome!=="done")return;
   const conversation=d.conversation_id;
   if(p.mood&&readMood)await recordMood(db,key,id,conversation,readMood).catch(()=>{});
@@ -373,18 +374,12 @@ export async function remember(db,key,route,event,memory,transport=undefined,rea
   const claim=await db.query("update communications_log set metadata=metadata||jsonb_build_object('writerClaim',$3::text) where id=$1 and metadata->>'call'=$2 and metadata->>'conversation'=$3 and metadata->>'memory'='true' and metadata->>'phase'='active' and metadata->>'writerClaim' is distinct from $3 returning id",[id,p.call,conversation]);
   if(!claim.rows.length)return;
   const codes=p.ideaCodes||[];
-  let update={facts,discussed:codes.slice(0,1)};
-  if(process.env.CHECKIN_MEMORY_WRITER_ENABLED==="true"){
-    if(!(await memory({...ctx,facts:[],authorizeOnly:true}))?.authorized)return;
-    const candidates=facts.filter(f=>f.category!=="personal_identity");
-    const mentions=mentioned(codes,d.transcript);
-    update=await propose({candidates,codes,mentions,language:p.language},transport)??{facts:[],writerFailed:true,discussed:codes.slice(0,1)};
-  }
-  if(!update.writerFailed){
-    // Name requests stay local to the approved memory pipeline. Enforce
-    // explicit boundaries even if the model failed to select them.
-    const explicit=facts.filter(f=>["personal_identity","boundaries_and_avoidances"].includes(f.category));
-    update.facts=[...new Set([...explicit,...update.facts])].slice(0,5);
+  let update={facts:[],writerFailed:true,discussed:codes.slice(0,1)};
+  if(process.env.CHECKIN_MEMORY_WRITER_ENABLED==="true"&&p.choices){
+    const form=JSON.parse(reveal(key,p.choices));
+    if(form.ai_memory===true&&form.memory===true&&(await memory({...ctx,facts:[],authorizeOnly:true}))?.authorized){
+      update=await propose({turns:d.transcript,codes,language:p.language,ownName:form.preferred_name,avoid:form.avoid_topics},transport)??update;
+    }
   }
   await memory({...ctx,...update});
 }
@@ -423,9 +418,9 @@ export function readyInvite(t,lang){
 }
 function invitationId(key,phone){return identity(key,"invite/"+phone).id}
 export function inviteBody(phone,p,nonce){
-  const optIn={fr:" avec mémorisation de vos préférences",en:" with preference memory enabled",es:" con memoria de preferencias",de:" mit Speicherung Ihrer Vorlieben",pt:" com memória de preferências"};
+  const optIn={fr:" avec notes IA sur la conversation",en:" with AI conversation notes",es:" con notas de conversación por IA",de:" mit KI-Gesprächsnotizen",pt:" com notas da conversa por IA"};
   const tone={fr:" avec adaptation du ton sur 30 jours",en:" with tone adaptation for 30 days",es:" con adaptación del tono durante 30 días",de:" mit Tonanpassung für 30 Tage",pt:" com adaptação do tom por 30 dias"};
-  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"");
+  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory&&p.form?.ai_memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"");
   const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
   return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
     name:inviteName,language:{code:locale(p.language)},components:[

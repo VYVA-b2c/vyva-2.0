@@ -31,6 +31,7 @@ export function pick(
     Date.now(),
   ),
   random = Math.random,
+  previous = [],
 ) {
   const month = +date.slice(5, 7);
   const pool = [...new Set(topics.length ? topics : light)]
@@ -52,6 +53,7 @@ export function pick(
   let options = library
     .filter(
       (x) =>
+        !previous.includes(x.code) &&
         pool.includes(x.code.split("-")[0]) &&
         (!x.months.length || x.months.includes(month)) &&
         (!history[x.code] || oldEnough(history[x.code])),
@@ -81,50 +83,9 @@ export function pick(
   }
   return result.length ? JSON.stringify(result) : "none";
 }
-// An offered prompt alone, a refusal, or an acknowledgement is not discussion.
-// Match complete words so e.g. "art" is not inferred from "part".
-function substantive(turn) {
-  if (
-    turn?.role !== "user" ||
-    turn.interrupted ||
-    typeof turn.message !== "string"
-  )
-    return false;
-  const s = turn.message.trim().toLowerCase().replaceAll("’", "'");
-  return (
-    s.split(/\s+/u).length >= 3 &&
-    !/(?:^|[^\p{L}])(?:no|nope|not|don't|skip|next|stop|avoid|pass|non|pas|jamais|suivant|cambiemos|otra cosa|siguiente|nein|nicht|überspringen|não|outro assunto|altro argomento|لا|تخطي|غير الموضوع)(?:$|[^\p{L}])/u.test(
-      s,
-    ) &&
-    !/^(?:yes please|yes of course|thank you|oui merci|sí gracias|ja danke|sim obrigado|sì grazie|نعم شكرا)/u.test(
-      s,
-    )
-  );
-}
-export function mentioned(codes, turns) {
-  const normalize = (s) =>
-    s
-      .toLowerCase()
-      .normalize("NFC")
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim();
-  return codes.filter((code) => {
-    const item = library.find((x) => x.code === code);
-    return (
-      item &&
-      turns.some((t, i) => {
-        if (t?.interrupted || typeof t?.message !== "string") return false;
-        const text = " " + normalize(t.message) + " ";
-        if (
-          ![item.opener, item.theme, item.deeper, item.together].some(
-            (s) => s && text.includes(" " + normalize(s) + " "),
-          )
-        )
-          return false;
-        return (
-          substantive(t) || (t.role === "agent" && substantive(turns[i + 1]))
-        );
-      })
-    );
-  });
+export function offered(codes) {
+  return codes
+    .map((code) => library.find((x) => x.code === code))
+    .filter(Boolean)
+    .map(({ code, theme, opener }) => ({ code, theme, opener }));
 }

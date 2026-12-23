@@ -61,12 +61,16 @@ assert((await tool("get_schedule", { phone: "fake" })).error);
 assert((await tool("get_schedule", {}, now + 900000)).error);
 assert.equal(
   (await tool("change_schedule", { days: [7], time: "25:80" })).nearest.time,
-  "23:59",
+  "20:59",
+);
+assert.equal(
+  (await tool("change_schedule", { days: [7], time: "03:00" })).nearest.time,
+  "08:00",
 );
 for (let i = 0; i < 2; i++)
   assert.equal(
-    (await tool("change_schedule", { days: [6, 7], time: "02:30" })).next,
-    "2032-03-28T01:30:00.000Z",
+    (await tool("change_schedule", { days: [6, 7], time: "08:00" })).next,
+    "2032-03-28T06:00:00.000Z",
   );
 assert.equal((await state()).changeLog.length, 1);
 assert.equal(
@@ -78,7 +82,7 @@ assert.equal(
 assert((await tool("pause_until", { date: "2033-01-01" })).error);
 assert.equal(
   (await tool("pause_until", { date: "2032-04-04" })).next,
-  "2032-04-04T00:30:00.000Z",
+  "2032-04-04T06:00:00.000Z",
 );
 await tool("update_topics", {
   add: ["lecture", "musique"],

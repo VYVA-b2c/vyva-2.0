@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { hash, agent, callBody } from "../server/lib/privateAppointment.mjs";
 import {
+  protect,
+  reveal,
   parseRequest,
   receive,
   dispatch,
@@ -38,6 +40,7 @@ const form = {
   style: "calm",
   avoid_topics: "politique",
   memory: true,
+  ai_memory: true,
 };
 function message(x) {
   const body = base + (x ? "\nVYVA2 " + JSON.stringify(x) : "");
@@ -71,7 +74,7 @@ assert(
 const safe = parseRequest(message(form)).form;
 assert.equal(safe.other_topic, "");
 assert.equal(variables(safe, "fr").topics, "musique");
-assert.equal(variables(safe, "es").avoid_topics, "política");
+assert.equal(variables(safe, "es").avoid_topics, JSON.stringify("politique"));
 let reads = 0;
 await beforeCall({ ...safe, memory: false }, "fr", () => reads++);
 assert.equal(reads, 0);
@@ -287,8 +290,17 @@ data.metadata.phone_call = {
 };
 const payload = { type: "post_call_transcription", data };
 await finish(db, key, route, payload, now + 70000);
+process.env.CHECKIN_MEMORY_WRITER_ENABLED = "true";
+const mockNotes = () => ({
+  facts: [
+    { turn: 1, category: "interests_and_hobbies", text: "Le gusta la música" },
+    { turn: 2, category: "daily_routines", text: "Lee cada mañana" },
+  ],
+  last_call: "Hablamos de música",
+  discussed: [],
+});
 for (let i = 0; i < 2; i++)
-  await remember(db, key, route, payload, svc.checkin);
+  await remember(db, key, route, payload, svc.checkin, async () => mockNotes());
 assert.equal(
   (
     await q(
@@ -306,7 +318,7 @@ assert.deepEqual(Object.keys(got.history), [
     body.conversation_initiation_client_data.dynamic_variables.today_ideas,
   )[0].code,
 ]);
-assert(got.note);
+assert.equal(got.lastCall, "Hablamos de música");
 assert.equal(
   (await svc.run({ ...manager, agent: "companion" }, { op: "recall" })).facts
     .length,
@@ -315,7 +327,7 @@ assert.equal(
 const review = await svc.run(manager, { op: "review" });
 await svc.run(manager, {
   op: "remove",
-  id: got.note.checkinId,
+  id: got.facts.find((f) => f.text === "Lee cada mañana").checkinId,
   revision: review.revision,
 });
 assert.equal((await svc.checkin(scope)).note, undefined);
@@ -423,8 +435,8 @@ let writes = 0;
 for (let i = 0; i < 2; i++)
   await remember(db, key, route, payload, svc.checkin, async (input) => {
     writes++;
-    assert(!input.includes("triste") && !input.includes(phone));
-    return { facts: [0, 1], note: 0, discussed: [] };
+    assert(input.includes("triste") && !input.includes(phone));
+    return mockNotes();
   });
 assert.equal(writes, 1);
 await svc.work();
@@ -450,13 +462,39 @@ for (let i = 0; i < 2; i++)
   });
 assert.equal(attempts, 2);
 const after = await svc.checkin(scope);
-assert.deepEqual(after.note, prior.note);
+assert.deepEqual(after.lastCall, prior.lastCall);
 assert.deepEqual(after.facts, prior.facts);
 assert.deepEqual(Object.keys(after.history), [
   JSON.parse(
     isolated.conversation_initiation_client_data.dynamic_variables.today_ideas,
   )[0].code,
 ]);
+for (const mode of ["disabled", "old_consent"]) {
+  const p = (
+    await q("select metadata from communications_log where id=$1", [scope.id])
+  )[0].metadata;
+  const form = JSON.parse(reveal(key, p.choices));
+  if (mode === "old_consent") delete form.ai_memory;
+  process.env.CHECKIN_MEMORY_WRITER_ENABLED = String(mode !== "disabled");
+  data.conversation_id = mode;
+  await q(
+    "update communications_log set metadata=metadata||$2::jsonb where id=$1",
+    [
+      scope.id,
+      JSON.stringify({
+        conversation: mode,
+        choices: protect(key, JSON.stringify(form)),
+      }),
+    ],
+  );
+  let count = 0;
+  await remember(db, key, route, payload, svc.checkin, async () => {
+    count++;
+    return mockNotes();
+  });
+  assert.equal(count, 0);
+  assert.deepEqual((await svc.checkin(scope)).facts, prior.facts);
+}
 await q("delete from profiles where id='two'");
 assert.deepEqual(await svc.checkin(scope), {});
 await db.close();

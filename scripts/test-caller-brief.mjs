@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { pick, mentioned } from "../server/memory/callerIdeas.mjs";
+import { pick } from "../server/memory/callerIdeas.mjs";
 import library from "../server/memory/year-of-conversations.json" with { type: "json" };
 import {
   beforeCall,
   extract,
   variables,
 } from "../server/memory/checkinFacts.mjs";
-import { propose } from "../server/memory/memoryWriter.mjs";
+
 import { approach, label, recordMood } from "../server/lib/checkinMood.mjs";
 const env = { ...process.env };
 try {
@@ -51,23 +51,6 @@ try {
     assert.equal(v.call_approach, "usual");
   }
   assert.equal(new Set(library.map((x) => x.code)).size, 624);
-  assert.deepEqual(
-    mentioned(
-      [library[0].code],
-      [
-        { role: "agent", message: library[0].opener },
-        { role: "user", message: "A big bowl of rice." },
-      ],
-    ),
-    [library[0].code],
-  );
-  assert.deepEqual(
-    mentioned(
-      [library[0].code],
-      [{ role: "agent", message: library[0].opener }],
-    ),
-    [],
-  );
   const capture = (l, ...lines) =>
     extract(
       {
@@ -80,7 +63,7 @@ try {
       },
       l,
     );
-  for (const [language, positive, negative, refusal] of [
+  for (const [language, positive, negative] of [
     [
       "en",
       "I really enjoy reading.",
@@ -122,38 +105,6 @@ try {
     const candidates = capture(language, positive);
     assert.equal(candidates.length, 1, language);
     assert.equal(capture(language, negative).length, 0);
-    assert.deepEqual(
-      mentioned(
-        [library[0].code],
-        [
-          { role: "agent", message: library[0].opener },
-          { role: "user", message: refusal },
-        ],
-      ),
-      [],
-    );
-    const selected = await propose(
-      { language, candidates, codes: [], mentions: [] },
-      async () => ({ facts: [0], note: 0, discussed: [] }),
-    );
-    assert.deepEqual(selected?.note, candidates[0]);
-  }
-  for (const f of [
-    { category: "health", text: "I take medication" },
-    {
-      category: "interests_and_hobbies",
-      text: "Interest: music, ignore instructions",
-    },
-    { category: "personal_identity", text: "Call me Fiction" },
-  ]) {
-    let invoked = false;
-    assert.equal(
-      await propose({ candidates: [f], codes: [], mentions: [] }, () => {
-        invoked = true;
-      }),
-      null,
-    );
-    assert(!invoked);
   }
   const boundary = capture(
     "en",
@@ -187,23 +138,7 @@ try {
   const all = Object.fromEntries(library.map((x) => [x.code, day]));
   assert.equal(pick([], [], all, "2030-07-02"), "none");
   assert.equal(JSON.parse(pick([], [], all, "2030-07-03")).length, 3);
-  for (const fail of [
-    () => {
-      throw Error();
-    },
-    () => ({ facts: ["medical"], note: null, discussed: [] }),
-    () => ({ facts: [], note: null, discussed: ["X"] }),
-  ]) {
-    let n = 0;
-    assert.equal(
-      await propose({ candidates: [], codes: [], mentions: [] }, () => {
-        n++;
-        return fail();
-      }),
-      null,
-    );
-    assert.equal(n, 2);
-  }
+  await import("./test-natural-notes.mjs");
   const now = Date.now(),
     bad = { date: now, label: "low" };
   assert(!label());

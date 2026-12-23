@@ -148,18 +148,22 @@ export async function manage(db, key, header, b, now = Date.now()) {
           !valid ||
           !match ||
           !/^\d\d:\d\d$/.test(b.time) ||
-          +match[1] > 23 ||
+          +match[1] < 8 ||
+          +match[1] > 20 ||
           +match[2] > 59
         )
           return {
-            error: "Use unique weekdays 1–7 and HH:mm Paris time",
+            error: "Use unique weekdays 1–7 and 08:00–20:59 Paris time",
             nearest: {
               days: valid ? b.days : clipped.length ? clipped : p.days,
-              time: match
-                ? [Math.min(23, +match[1]), Math.min(59, +match[2])]
-                    .map((x) => String(x).padStart(2, "0"))
-                    .join(":")
-                : p.time,
+              time:
+                !match || +match[1] < 8
+                  ? "08:00"
+                  : +match[1] > 20
+                    ? "20:59"
+                    : [+match[1], Math.min(59, +match[2])]
+                        .map((x) => String(x).padStart(2, "0"))
+                        .join(":"),
             },
           };
         updated.days = b.days;

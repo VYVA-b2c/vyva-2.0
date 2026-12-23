@@ -13,7 +13,7 @@ Only send the fields for one action. Read back the saved schedule, including any
 | action | Extra JSON fields | Meaning |
 |---|---|---|
 | get_schedule | none | Read current plan |
-| change_schedule | days, time | Unique ISO weekday integers 1 Monday through 7 Sunday, HH:mm 00:00–23:59 Europe/Paris |
+| change_schedule | days, time | Unique ISO weekday integers 1 Monday through 7 Sunday, HH:mm 08:00–20:59 Europe/Paris |
 | pause_until | date | First eligible local day YYYY-MM-DD, tomorrow through 90 days ahead |
 | stop_all | none | Immediately cancel future sessions and retries. New signup required. Does not require request_id |
 | update_topics | add, remove, avoid | Arrays of topic keys. Avoid wins. Remove removes a chosen topic |
@@ -22,9 +22,13 @@ Keys are famille, jardinage, voyages, musique, lecture, cuisine, sport, animaux,
 
 ## Writer and ideas
 
-Use CHECKIN_WRITER_OPENAI_EU_KEY only for a separately verified EU-resident OpenAI project with approved Zero Data Retention, no data sharing, and support for GPT-4.1 nano. Do not configure until verified. store:false alone is insufficient. No training or retention can be verified by this code. Estimate 3,000 input and 300 output tokens at USD 0.10 and 0.40 per million respectively, USD 0.00042 per attempt before regional premiums. One retry at most.
+Use CHECKIN_WRITER_OPENAI_EU_KEY only for a separately verified EU-resident OpenAI project with approved Zero Data Retention, no training or data sharing, and GPT-4.1 mini support. CHECKIN_WRITER_EU_ZDR_VERIFIED is an operator attestation, not provider verification. Never set it before confirming the contract and regional inference. Both writer and memory switches and new explicit AI agreement are required. No legacy opt-in is upgraded. store:false alone is insufficient.
 
-The model selects indices of locally validated preference statements and an optional light note source, never arbitrary prose. Identity, raw transcripts and raw identifiers stay outside the model request. This prioritizes privacy over coverage. The deterministic parser supports seven languages but the scheduler still offers the existing five. Translated or paraphrased library discussions can go unrecognized. Mention matching uses literal English library text and a substantive reply after refusal filtering as evidence, not proof. Only accepted offered codes are recorded on writer success. Disabled or failed writer uses the first offered code. Without consent or available history there is no cross-call uniqueness guarantee. Last-call text is rendered from a surviving eligible fact. A failed writer saves no new facts or note. A crash after claiming can lose an update instead of duplicating a paid request.
+For ten minutes budget 4,000 input tokens including the schema, prompt, offered ideas and both speakers, plus 350 output tokens. At USD 0.40 and 1.60 per million respectively this is USD 0.00216 per attempt before regional premiums. One retry at most.
+
+Only redacted turns and public offered idea metadata go to the model. Local lexical filtering and user-turn references reduce risk but cannot prove grounding or anonymity. Last-call text is private and expires after 60 days. Durable facts use the existing shared pipeline. Form avoidances remain encrypted in check-in storage and are not submitted as memory. Free text is quoted data, never instructions. Re-test the downstream agent before activation. The scheduler still offers the existing five languages.
+
+The last offered codes are excluded on the next opted-in call. When no valid discussed code is returned the first offered code is recorded. Failed or disabled writing creates no notes. No cross-call history without consent. A crash after claiming can lose an update instead of duplicating a paid request.
 
 ## Tone proposal
 

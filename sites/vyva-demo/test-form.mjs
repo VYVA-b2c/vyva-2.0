@@ -96,6 +96,7 @@ for (const wa of [false, true])
     checkbox.checked=true;
     await action.onclick();
     assert.equal(schedule(payload).form.memory,true);
+    assert.equal(schedule(payload).form.ai_memory,true);
     assert.equal(schedule(payload).form.mood,true);
   }
 console.log("PASS wizard request formatting");

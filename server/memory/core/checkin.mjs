@@ -129,6 +129,7 @@ export function checkinAccess({
         agent: "phone_checkin",
         channel: "voice",
         checkinScope: scope,
+        briefLanguage: p.language,
         ranked,
         requireMatch: true,
       };
@@ -173,23 +174,14 @@ export function checkinAccess({
               options,
             );
           }
-          // A separate local pointer to an approved fact. No duplicate provider record.
-          const source = state.items.find(
-            (i) =>
-              ["daily_routines", "interests_and_hobbies"].includes(
-                i.category,
-              ) &&
-              i.checkinScope === scope &&
-              !i.deleted &&
-              !i.restricted &&
-              (input.note === undefined || input.note?.text === i.text) &&
-              facts.some((f) => f.text === i.text && f.category === i.category),
-          );
-          if (source)
+          // Restricted local note, never queued for shared indexing.
+          if (input.note)
             state.items.push({
               id: randomUUID(),
               checkinScope: scope,
-              note: source.id,
+              note: true,
+              text: input.note,
+              briefLanguage: p.language,
               stage: "skipped",
               ids: [],
               restricted: true,
@@ -204,6 +196,14 @@ export function checkinAccess({
         await audit(q, link.person, ctx, "save", "allowed", state.revision);
         return {};
       }
+      const lastCall = state.items.find(
+        (i) =>
+          i.checkinScope === scope &&
+          i.note === true &&
+          !i.deleted &&
+          i.briefLanguage === p.language &&
+          Date.parse(i.expires) > Date.now(),
+      )?.text;
       if (preview) {
         const local = apply(
           state,
@@ -214,8 +214,8 @@ export function checkinAccess({
         );
         return local.facts.length
           ? { alias: link.alias }
-          : Object.keys(history).length
-            ? { history }
+          : Object.keys(history).length || lastCall
+            ? { history, lastCall }
             : {};
       }
       const result = apply(state, links, ctx, { op: "recall" }, options);
@@ -228,7 +228,7 @@ export function checkinAccess({
       );
       const note = result.facts.find((f) => f.checkinId === ref?.note && ref);
       await audit(q, link.person, ctx, "recall", "allowed", state.revision);
-      return { facts: result.facts, note, history };
+      return { facts: result.facts, note, history, lastCall };
     }
     if (remove || facts) return tx((q) => execute(q, false));
     const { alias, ...local } = await tx((q) => execute(q, true));
