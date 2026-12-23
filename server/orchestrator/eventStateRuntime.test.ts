@@ -10,6 +10,7 @@ import {
 import { InMemoryEventStateCompatibilityStore } from "./eventStatePersistence.js";
 import { resetEventStateTelemetrySink } from "./eventStateTelemetry.js";
 import { createEventStateShellObserver } from "./eventStateRuntime.js";
+import type { EventStateShellObservationInput } from "./orchestratorTypes.js";
 
 const shadowEnv = {
   [EVENT_STATE_SHADOW_ENV.mode]: "shadow_emit",
@@ -20,7 +21,7 @@ const shadowEnv = {
   [EVENT_STATE_SHADOW_ENV.environment]: "test",
 };
 
-const minimizedObservation = {
+const minimizedObservation: EventStateShellObservationInput = {
   observationId: "event-state-observation-1",
   idempotencyReference: "authoritative-interaction-1",
   shellCorrelationId: "shell-correlation-task7",
@@ -208,7 +209,7 @@ describe("Task 7 shell runtime safety", () => {
         };
       },
       taskScheduler: (task) => tasks.push(task),
-      telemetryEmitter: (record) => telemetry.push(record),
+      telemetryEmitter: (record) => { telemetry.push(record); },
       currentTime: () => {
         currentTimeCalls += 1;
         return new Date("2026-08-02T12:00:00.000Z");
@@ -265,7 +266,7 @@ describe("Task 7 shell runtime safety", () => {
       env: shadowEnv,
       currentTime: () => new Date("2026-08-02T12:00:00.000Z"),
       idFactory: () => "event-state-observation-1",
-      telemetryEmitter: (record) => telemetry.push(record),
+      telemetryEmitter: (record) => { telemetry.push(record); },
       taskScheduler: (task) => tasks.push(task),
     });
 
@@ -296,7 +297,7 @@ describe("Task 7 shell runtime safety", () => {
       store,
       env: shadowEnv,
       currentTime: () => new Date("2026-08-02T12:00:00.000Z"),
-      telemetryEmitter: (record) => telemetry.push(record),
+      telemetryEmitter: (record) => { telemetry.push(record); },
       taskScheduler: (task) => tasks.push(task),
     });
     observer(minimizedObservation);

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { IntakeTable, UserDetailModal } from "./components";
-import { caregiverInviteWithProfileDefaults, defaultCaregiverInviteDraft, type CaregiverInviteDraft, type Intake, type LoginMapping } from "./shared";
+import { caregiverInviteWithProfileDefaults, defaultCaregiverInviteDraft, emptyScheduledEvent, type CaregiverInviteDraft, type Intake, type LoginMapping } from "./shared";
 
 function intake(overrides: Partial<Intake>): Intake {
   return {
@@ -182,6 +182,7 @@ describe("UserDetailModal", () => {
         onDelete={vi.fn()}
         onDeleteLoginAccount={onDeleteLoginAccount}
         newEvent={{
+          ...emptyScheduledEvent,
           event_type: "custom",
           title: "",
           description: "",
@@ -192,7 +193,6 @@ describe("UserDetailModal", () => {
           timezone: "Europe/Madrid",
           recurrence: "none",
           status: "upcoming",
-          source: "admin",
         }}
         setNewEvent={vi.fn()}
         onCreateEvent={vi.fn()}
@@ -249,6 +249,7 @@ describe("UserDetailModal", () => {
         onToggle={vi.fn()}
         onDelete={vi.fn()}
         newEvent={{
+          ...emptyScheduledEvent,
           event_type: "custom",
           title: "",
           description: "",
@@ -259,7 +260,6 @@ describe("UserDetailModal", () => {
           timezone: "Europe/Madrid",
           recurrence: "none",
           status: "upcoming",
-          source: "admin",
         }}
         setNewEvent={vi.fn()}
         onCreateEvent={vi.fn()}
@@ -348,6 +348,7 @@ describe("UserDetailModal", () => {
         onToggle={vi.fn()}
         onDelete={vi.fn()}
         newEvent={{
+          ...emptyScheduledEvent,
           event_type: "custom",
           title: "",
           description: "",
@@ -358,7 +359,6 @@ describe("UserDetailModal", () => {
           timezone: "Europe/Madrid",
           recurrence: "none",
           status: "upcoming",
-          source: "admin",
         }}
         setNewEvent={vi.fn()}
         onCreateEvent={vi.fn()}
@@ -446,6 +446,7 @@ describe("UserDetailModal", () => {
         onToggle={vi.fn()}
         onDelete={vi.fn()}
         newEvent={{
+          ...emptyScheduledEvent,
           event_type: "custom",
           title: "",
           description: "",
@@ -456,7 +457,6 @@ describe("UserDetailModal", () => {
           timezone: "Europe/Madrid",
           recurrence: "none",
           status: "upcoming",
-          source: "admin",
         }}
         setNewEvent={vi.fn()}
         onCreateEvent={vi.fn()}
@@ -547,6 +547,7 @@ describe("UserDetailModal", () => {
         onToggle={vi.fn()}
         onDelete={vi.fn()}
         newEvent={{
+          ...emptyScheduledEvent,
           event_type: "custom",
           title: "",
           description: "",
@@ -557,7 +558,6 @@ describe("UserDetailModal", () => {
           timezone: "Europe/Madrid",
           recurrence: "none",
           status: "upcoming",
-          source: "admin",
         }}
         setNewEvent={vi.fn()}
         onCreateEvent={vi.fn()}

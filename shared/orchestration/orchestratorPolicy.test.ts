@@ -19,6 +19,7 @@ import {
   ORCHESTRATOR_VERDICTS,
   POLICY_SUBJECT_TYPES,
   type OrchestratorPolicyDecision,
+  type OrchestratorPolicyEvaluationRequest,
   collectAdjudicableSubjects,
   orchestratorPolicyDecisionSchema,
   orchestratorPolicyEvaluationRequestSchema,
@@ -1476,7 +1477,7 @@ describe("Task 4 freeze-blocker hardening", () => {
     const request = clonePolicyFixture(validSafeFailurePolicyRequest);
     const decision = clonePolicyFixture(validSafeFailureDecision);
     setStageCorrelation(request, decision, stage);
-    if (["specialist_response", "proposal_adjudication"].includes(stage)) {
+    if (stage === "specialist_response" || stage === "proposal_adjudication") {
       request.specialistRequest = clonePolicyFixture(
         validSpecialistResponsePolicyRequest.specialistRequest,
       );
@@ -1574,7 +1575,7 @@ describe("Task 4 freeze-blocker hardening", () => {
       return { request, decision, options: {} };
     }
     if (verdict === "defer") {
-      if (["specialist_response", "proposal_adjudication"].includes(stage)) {
+      if (stage === "specialist_response" || stage === "proposal_adjudication") {
         return {
           ...deferredResponseStageScenario(stage),
           options: {},
@@ -2153,7 +2154,7 @@ describe("Task 4 freeze-blocker hardening", () => {
     ["show_document_upload", "document"],
   ] as const)(
     "requires a retention descriptor for approved %s evidence UI",
-    (type) => {
+    (type, _kind) => {
       const request = clonePolicyFixture(
         validRequestMoreInformationPolicyRequest,
       );
@@ -4663,7 +4664,7 @@ describe("Task 4 focused hardening", () => {
     const { request, decision, catalogue } =
       clinicianEmergencyExceptionScenario();
     request.escalationContext.allowedTypes = [
-      ...new Set([...request.escalationContext.allowedTypes, "emergency"]),
+      ...new Set([...request.escalationContext.allowedTypes, "emergency" as const]),
     ];
     decision.escalationAuthorization!.type = "emergency";
     decision.escalationAuthorization!.targetId = undefined;
@@ -4726,7 +4727,7 @@ describe("Task 4 focused hardening", () => {
       const base = buildEscalationScenario(escalationEntry);
       const sourceId = "consent-emergency-exception-matrix";
       const findingId = "finding-emergency-exception-matrix";
-      const source = {
+      const source: OrchestratorPolicyEvaluationRequest["consentContext"]["decisions"][number] = {
         scope: "clinician_disclosure" as const,
         decisionId: sourceId,
         status: "granted" as const,
@@ -4800,7 +4801,7 @@ describe("Task 4 focused hardening", () => {
         "clinician_disclosure", "escalation", "emergency_exception"]
         .includes(entry.consentArea);
     const emergency = entry.consentArea === "emergency_exception";
-    const source = {
+    const source: OrchestratorPolicyEvaluationRequest["consentContext"]["decisions"][number] = {
       scope,
       decisionId: sourceId,
       status: "granted" as const,
@@ -4875,7 +4876,7 @@ describe("Task 4 focused hardening", () => {
     } else if (entry.dimension === "wrong_target") {
       decision.consentAuthorizations.at(-1)!.targetId = "target-unapproved";
     }
-    return { request, decision };
+    return { request, decision, options: undefined };
   }
 
   function buildEscalationScenario(
@@ -4905,7 +4906,7 @@ describe("Task 4 focused hardening", () => {
     }
     if (entry.escalationType === "operator") {
       request.escalationContext.allowedTypes =
-        [...new Set([...request.escalationContext.allowedTypes, "operator"])];
+        [...new Set([...request.escalationContext.allowedTypes, "operator" as const])];
       request.escalationContext.operatorDisclosureAllowed = true;
       proposal.type = "operator";
       proposal.targetId = "operator-1";

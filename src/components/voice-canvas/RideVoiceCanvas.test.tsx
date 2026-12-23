@@ -121,7 +121,7 @@ it("does not restore an in-flight external request after reconnect",()=>{
 
 it("synchronizes voice commands and place choices with the visual scene",async()=>{
   render(<RideVoiceCanvas {...props()}/>);
-  const emit=(text:string)=>act(()=>window.dispatchEvent(new CustomEvent<VoiceUserMessageDetail>(VYVA_VOICE_USER_MESSAGE_EVENT,{detail:{text,transcriptEntry:{from:"user",text}}})));
+  const emit=(text:string)=>act(()=>window.dispatchEvent(new CustomEvent<VoiceUserMessageDetail>(VYVA_VOICE_USER_MESSAGE_EVENT,{detail:{text,transcriptEntry:{timestamp: 1, from:"user",text}}})));
   emit("start");
   expect(screen.getByRole("heading",{name:"Where are you going?"})).toBeInTheDocument();
   emit("Please take me to Riverside Clinic");
@@ -141,7 +141,7 @@ it("synchronizes voice commands and place choices with the visual scene",async()
 
 it("cancels stale spoken-choice feedback before it can advance",async()=>{
   render(<RideVoiceCanvas {...props()}/>);
-  const emit=(text:string)=>act(()=>window.dispatchEvent(new CustomEvent<VoiceUserMessageDetail>(VYVA_VOICE_USER_MESSAGE_EVENT,{detail:{text,transcriptEntry:{from:"user",text}}})));
+  const emit=(text:string)=>act(()=>window.dispatchEvent(new CustomEvent<VoiceUserMessageDetail>(VYVA_VOICE_USER_MESSAGE_EVENT,{detail:{text,transcriptEntry:{timestamp: 1, from:"user",text}}})));
   emit("start");
   emit("Please take me to Riverside Clinic");
   expect(screen.getByRole("button",{name:/Clinic with an intentionally long/})).toHaveAttribute("data-spoken-selected","true");
@@ -152,7 +152,7 @@ it("cancels stale spoken-choice feedback before it can advance",async()=>{
 });
 
 it("ignores an unrelated voice interruption without losing the current scene",()=>{
-  render(<RideVoiceCanvas {...props()}/>);click("Arrange a ride");act(()=>window.dispatchEvent(new CustomEvent<VoiceUserMessageDetail>(VYVA_VOICE_USER_MESSAGE_EVENT,{detail:{text:"What is the weather?",transcriptEntry:{from:"user",text:"What is the weather?"}}})));expect(screen.getByRole("heading",{name:"Where are you going?"})).toBeInTheDocument();
+  render(<RideVoiceCanvas {...props()}/>);click("Arrange a ride");act(()=>window.dispatchEvent(new CustomEvent<VoiceUserMessageDetail>(VYVA_VOICE_USER_MESSAGE_EVENT,{detail:{text:"What is the weather?",transcriptEntry:{timestamp: 1, from:"user",text:"What is the weather?"}}})));expect(screen.getByRole("heading",{name:"Where are you going?"})).toBeInTheDocument();
 });
 
 it("supports keyboard-only progression through choices and actions",()=>{

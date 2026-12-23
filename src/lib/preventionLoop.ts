@@ -11,6 +11,8 @@ export type PreventionLoopActionStep =
   | "Review"
   | "Plan"
   | "Sleep"
+  | "Avoid"
+  | "Follow-up"
   | "NEXT STEP"
   | "WATCH FOR"
   | "RIGHT NOW"

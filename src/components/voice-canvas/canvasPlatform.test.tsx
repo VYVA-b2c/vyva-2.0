@@ -224,7 +224,7 @@ describe("Canvas multimodal interaction layer", () => {
       label: "Clinic",
       expectedStep: "choice",
       event: { type: "PICK" },
-      detail: { text: "clinic", transcriptEntry: { from: "user", text: "clinic" } },
+      detail: { text: "clinic", transcriptEntry: { timestamp: 1, from: "user", text: "clinic" } },
     }));
 
     expect(result.current.viewModel.spokenChoiceFeedback?.message).toBe("VYVA heard Clinic");
@@ -264,7 +264,7 @@ describe("Canvas multimodal interaction layer", () => {
       label: "Clinic",
       expectedStep: "choice",
       event: { type: "PICK" },
-      detail: { text: "clinic", transcriptEntry: { from: "user", text: "clinic" } },
+      detail: { text: "clinic", transcriptEntry: { timestamp: 1, from: "user", text: "clinic" } },
     }));
     stateRef.current = { step: "other" };
     act(() => vi.advanceTimersByTime(650));
