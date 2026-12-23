@@ -12,7 +12,6 @@ import {
   Search,
   UserRound,
 } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 import {
@@ -359,7 +358,6 @@ export default function PhoneOnboardingPage() {
           {message && <span className="rounded-xl bg-purple-50 px-3 py-2 text-sm font-bold text-purple-800">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           {phoneSummary.map((item) => (

@@ -1,3 +1,4 @@
+import AdminMenu from "./AdminMenu";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,7 +121,7 @@ function jsonResponse(data: unknown, status = 200) {
 function renderPage(rowsOverride?: ConciergeReadinessRow[], channelRowsOverride = defaultChannelRows()) {
   return render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/concierge-readiness"]}>
-      <ConciergeReadinessAdminPage rowsOverride={rowsOverride} channelRowsOverride={channelRowsOverride} />
+      <AdminMenu><ConciergeReadinessAdminPage rowsOverride={rowsOverride} channelRowsOverride={channelRowsOverride} /></AdminMenu>
     </MemoryRouter>,
   );
 }
@@ -143,7 +144,7 @@ describe("ConciergeReadinessAdminPage", () => {
 
     expect(screen.getByTestId("page-concierge-readiness")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /concierge flow readiness/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /concierge readiness.*flow coverage and launch gates/i }))
+    expect(screen.getByRole("link", { name: /^Concierge$/i, current: "page" }))
       .toHaveAttribute("aria-current", "page");
 
     expect(within(screen.getByTestId("metric-concierge-readiness-total")).getByText("10")).toBeInTheDocument();

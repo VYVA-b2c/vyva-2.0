@@ -85,7 +85,7 @@ import { accountAuditRouter } from "./routes/accountAudit.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
-import { requestAppointment } from "./routes/privateAppointment.js";
+import { checkAppointment, requestAppointment } from "./routes/privateAppointment.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
 import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
 import { postScheduledQa } from "./routes/vyvaHealthScheduledQa.js";
@@ -228,6 +228,7 @@ app.post("/api/billing/packages/webhook", express.raw({ type: "application/json"
 app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
+app.post("/api/private/checkin/readiness", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), checkAppointment);
 app.post("/api/private/checkin/once", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), requestAppointment);
 app.get(vyvaHealthWebhook, getPrivateCallingChallenge);
 app.post(vyvaHealthWebhook, express.raw({ type: "application/json", limit: "256kb" }), postVyvaHealthWebhook);

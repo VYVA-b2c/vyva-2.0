@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Search, ShieldAlert, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/queryClient";
@@ -146,7 +145,6 @@ export default function AdminUsersPage() {
           </button>
         </AdminPageHeader>
 
-        <AdminMenu />
 
         {message && (
           <div

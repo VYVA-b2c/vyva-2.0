@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
 
+# Cancel obsolete PR runs while allowing each push and scheduled scan to finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -31,7 +36,7 @@ jobs:
         run: npm run check:content-exposure
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Typecheck
         run: npm run typecheck
@@ -75,7 +80,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
       - name: Browser tests
@@ -134,7 +139,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Report PostgreSQL version
         run: |
@@ -237,7 +242,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Report PostgreSQL version
         run: |
@@ -329,7 +334,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Report PostgreSQL version
         run: |
@@ -421,7 +426,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Report PostgreSQL version
         run: |

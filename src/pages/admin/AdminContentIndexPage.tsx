@@ -21,7 +21,6 @@ import type {
   AdminContentType,
 } from "../../../shared/adminContentIndex";
 import { apiFetch } from "@/lib/queryClient";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 
 type TypeFilter = "all" | AdminContentType;
@@ -148,7 +147,6 @@ export default function AdminContentIndexPage() {
           </button>
         </AdminPageHeader>
 
-        <AdminMenu />
 
         {error ? (
           <div className="mt-5 flex items-start gap-3 rounded-[12px] border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-800" role="alert">

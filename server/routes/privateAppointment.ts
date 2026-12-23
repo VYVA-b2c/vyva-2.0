@@ -1,7 +1,7 @@
 import type {Request,Response} from "express";
 import {pool} from "../db.js";
 import {marketSender} from "../lib/brainCoachWhatsAppRoutes.js";
-import {config, separateTrunk, validate, templateOK, templateName, invitation, pinned, replies, reserve, sent, decide, dueNow, purpose} from "../lib/privateAppointment.mjs";
+import {hash, config, separateTrunk, validate, templateOK, templateName, invitation, pinned, replies, reserve, sent, decide, dueNow, purpose} from "../lib/privateAppointment.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
@@ -28,6 +28,38 @@ async function graph(path:string,body?:object){
   if(!res.ok)throw Error("Meta unavailable");
   return await res.json() as {status?:string;display_phone_number?:string;data?:unknown[];messages?:{id?:string}[]};
 }
+async function senderReady(){
+    const [number,templates]=await Promise.all([
+      graph(pinned.phoneId+"?fields=display_phone_number,status"),
+      graph(pinned.accountId+"/message_templates?name="+templateName+"&fields=name,status,language,category,components")
+    ]);
+    return number.status==="CONNECTED" && number.display_phone_number?.replace(/\D/g,"")===pinned.digits &&
+       templateOK(templates.data);
+}
+
+// No writes or dispatch. Only the invitation holder can run these readiness checks.
+export async function checkAppointment(req:Request,res:Response) {
+  res.setHeader("Cache-Control","no-store");
+  const c=config(process.env);
+  if(!c || typeof req.body?.invite!=="string" || hash(req.body.invite)!==c.invite)return res.sendStatus(403);
+  const env=process.env;
+  let stage="configuration";
+  try{
+    if(!env.CRON_SECRET || !env.META_VYVA_HEALTH_APP_SECRET || !env.ELEVENLABS_API_KEY ||
+       env.PRIVATE_CHECKIN_VOICE_READY!=="1")return res.status(503).json({stage});
+    stage="line";
+    if(!await isolatedLine(env.ELEVENLABS_API_KEY))return res.status(503).json({stage});
+    stage="sender";
+    if(!await senderReady())return res.status(503).json({stage});
+    stage="policy";
+    if(!await allowed(c.phone,"whatsapp_outbound") || !await allowed(c.phone,"voice_outbound"))
+      return res.status(403).json({stage});
+    stage="storage";
+    const prior=await pool.query("select id,provider_message_id,metadata from communications_log where id=$1",[c.id]);
+    return res.json({ready:prior.rows.length===0});
+  }catch{return res.status(503).json({stage})}
+}
+
 export async function requestAppointment(req:Request,res:Response) {
   res.setHeader("Cache-Control","no-store");
   const c=config(process.env);
@@ -37,12 +69,7 @@ export async function requestAppointment(req:Request,res:Response) {
     if(process.env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !process.env.CRON_SECRET || !process.env.ELEVENLABS_API_KEY ||
        !await isolatedLine(process.env.ELEVENLABS_API_KEY) || !await allowed(c.phone,"whatsapp_outbound") ||
        !await allowed(c.phone,"voice_outbound",due))return res.sendStatus(403);
-    const [number,templates]=await Promise.all([
-      graph(pinned.phoneId+"?fields=display_phone_number,status"),
-      graph(pinned.accountId+"/message_templates?name="+templateName+"&fields=name,status,language,category,components")
-    ]);
-    if(number.status!=="CONNECTED" || number.display_phone_number?.replace(/\D/g,"")!==pinned.digits ||
-       !templateOK(templates.data))return res.status(409).json({status:"unavailable"});
+    if(!await senderReady())return res.status(409).json({status:"unavailable"});
     if(!validate(req.body,c) || !await reserve(pool,c,due))return res.sendStatus(409);
     const response=await graph(pinned.phoneId+"/messages",invitation(c,due));
     await sent(pool,c,response.messages?.[0]?.id);

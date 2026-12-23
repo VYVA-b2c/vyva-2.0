@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Loader2, Plus, RefreshCw, Upload, X } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 import { HOME_SERVICE_TYPES } from "../../../shared/serviceIntake";
@@ -108,7 +107,6 @@ export default function VettedPartnersAdminPage() {
           </button>
           {message && <span className="rounded-2xl bg-purple-50 px-4 py-3 text-sm font-bold text-purple-900" role="status">{message}</span>}
         </AdminPageHeader>
-        <AdminMenu />
 
         <section className="mt-5 grid gap-5 lg:grid-cols-[320px_1fr]">
           <div className="rounded-[24px] border border-[#eadfd5] bg-white p-5 shadow-sm">

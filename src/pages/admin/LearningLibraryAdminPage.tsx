@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Archive, CheckCircle2, ChevronLeft, ChevronRight, Download, FilePlus2, ImagePlus, Loader2, Save, Search, Sparkles, Upload } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 
@@ -858,7 +857,6 @@ export default function LearningLibraryAdminPage() {
             </button>
           </div>
         </AdminPageHeader>
-        <AdminMenu />
 
         <section className="mt-4 rounded-2xl border border-[#eadfd5] bg-white p-4 shadow-sm" aria-labelledby="learning-template-title">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

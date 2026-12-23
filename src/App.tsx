@@ -301,6 +301,7 @@ const RoomScreen = lazy(() => import("./social/RoomScreen"));
 const MovementLibraryPreview = lazy(() => import("./social/MovementLibraryPreview"));
 const MovementLibraryScreen = lazy(() => import("./social/MovementLibraryScreen"));
 const ScreenContactSheet = lazy(() => import("./pages/dev/ScreenContactSheet"));
+const AdminMenu = lazy(() => import("./pages/admin/AdminMenu"));
 const AdminModulesPage = lazy(() => import("./pages/admin/AdminModulesPage"));
 const ProxyPendingPage = lazy(() => import("./pages/admin/ProxyPendingPage"));
 const LifecycleAdminPage = lazy(() => import("./pages/admin/LifecycleAdminPage"));
@@ -702,7 +703,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (isLoading) return <AdminLoadingScreen message="Checking admin access" />;
-  if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
   if (user.role !== "admin") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f7f2eb] px-6 text-center text-[#2f2135]">
@@ -726,7 +727,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return (
     <AdminRouteErrorBoundary>
       <Suspense fallback={<AdminLoadingScreen />}>
-        {children}
+        <AdminMenu>{children}</AdminMenu>
       </Suspense>
     </AdminRouteErrorBoundary>
   );
@@ -1422,7 +1423,7 @@ const App = () => (
                     <Route path="/dev/dual-task-result" element={<DualTaskWalkResultPreviewRoute />} />
                     <Route path="/dev/trusted-help" element={<TrustedHelpSettings />} />
                     <Route path="/dev/trusted-help-partners" element={<TrustedHelpPartnersAdminPage />} />
-                    <Route path="/dev/admin-modules" element={<AdminModulesPage />} />
+                    <Route path="/dev/admin-modules" element={<AdminMenu><AdminModulesPage /></AdminMenu>} />
                   </>
                 ) : null}
                 <Route path="/admin" element={<AdminRoute><AdminModulesPage /></AdminRoute>} />

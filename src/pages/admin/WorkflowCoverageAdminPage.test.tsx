@@ -1,3 +1,4 @@
+import AdminMenu from "./AdminMenu";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -79,7 +80,7 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/workflows"]}>
-        <WorkflowCoverageAdminPage />
+        <AdminMenu><WorkflowCoverageAdminPage /></AdminMenu>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -115,7 +116,7 @@ describe("WorkflowCoverageAdminPage", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { name: "Workflow coverage" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /workflows.*coverage and next steps/i })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: /^Platform$/i, current: "page" })).toHaveAttribute("aria-current", "page");
     const workflowMetricLabel = screen.getAllByText("Workflows").find((element) => element.tagName === "P");
     expect(within(workflowMetricLabel!.parentElement!).getByText(String(WORKFLOW_DEFINITIONS.length))).toBeInTheDocument();
     expect(screen.getByText("Incomplete workflows first")).toBeInTheDocument();

@@ -15,7 +15,6 @@ import {
   Sparkles,
   TestTube2,
 } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import ElevenLabsConversationReviewPanel from "./ElevenLabsConversationReviewPanel";
 import { useVoiceActionContext } from "@/contexts/VoiceActionContext";
@@ -542,7 +541,6 @@ export default function VoiceReadinessAdminPage() {
           </Pill>
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <ElevenLabsConversationReviewPanel />
 

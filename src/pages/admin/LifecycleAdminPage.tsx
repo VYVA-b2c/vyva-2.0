@@ -1,6 +1,6 @@
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, Copy, History, Send, Upload, UserRound, UsersRound, XCircle } from "lucide-react";
 import { useEffect, useState, type ChangeEvent } from "react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 import {
@@ -503,7 +503,14 @@ async function readAdminResponse(res: Response, fallback: string) {
 }
 
 export default function LifecycleAdminPage() {
-  const [activeTab, setActiveTab] = useState<LifecycleTabId>("users");
+  const [params, setParams] = useSearchParams();
+  const activeTab = adminTabs.find(tab => tab.id === params.get("tab"))?.id ?? "users";
+  function setActiveTab(tab: LifecycleTabId) {
+    const next = new URLSearchParams(params);
+    if (tab === "users") next.delete("tab");
+    else next.set("tab", tab);
+    setParams(next);
+  }
   const [filters, setFilters] = useState({ entry_point: "", user_type: "", status: "", tier: "" });
   const [peopleSearchInput, setPeopleSearchInput] = useState("");
   const [peopleSearch, setPeopleSearch] = useState("");
@@ -2108,13 +2115,12 @@ export default function LifecycleAdminPage() {
     <main className="min-h-screen bg-[#f7f2eb] px-4 py-4 text-[#2f2135] sm:px-6">
       <section className="mx-auto max-w-7xl">
         <AdminPageHeader
-          title="Lifecycle"
+          title={adminTabs.find(tab => tab.id === activeTab)?.label ?? "People"}
           subtitle="Users, forms, access."
         >
           <button className="rounded-xl bg-purple-700 px-4 py-2 text-sm font-bold text-white" onClick={() => refresh().catch((err) => setMessage(err.message))}>Refresh</button>
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <SchemaHealthBanner health={schemaHealth} />
 
@@ -2126,6 +2132,8 @@ export default function LifecycleAdminPage() {
           onClearHistory={() => setAdminActionHistory([])}
         />
 
+        <details className="my-3 rounded-2xl border border-purple-100 bg-white p-4">
+          <summary className="cursor-pointer font-bold text-purple-800">Account overview</summary>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {operationalCards.map((card) => {
             const toneClass = card.tone === "danger"
@@ -2155,6 +2163,7 @@ export default function LifecycleAdminPage() {
           })}
         </div>
 
+        </details>
         <nav className="mt-3 flex flex-wrap gap-2">
           {adminTabs.map((tab) => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`rounded-xl px-4 py-2 text-sm font-bold shadow-sm ${activeTab === tab.id ? "bg-purple-700 text-white" : "border border-purple-100 bg-white text-purple-700 hover:bg-purple-50"}`}>
