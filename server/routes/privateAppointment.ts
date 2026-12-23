@@ -26,7 +26,7 @@ async function graph(path:string,body?:object){
     headers:{authorization:"Bearer "+process.env.META_VYVA_HEALTH_ACCESS_TOKEN,"content-type":"application/json"},
     ...(body?{method:"POST",body:JSON.stringify(body)}:{})});
   if(!res.ok)throw Error("Meta unavailable");
-  return await res.json() as Record<string,any>;
+  return await res.json() as {status?:string;display_phone_number?:string;data?:unknown[];messages?:{id?:string}[]};
 }
 export async function requestAppointment(req:Request,res:Response) {
   res.setHeader("Cache-Control","no-store");
@@ -41,7 +41,7 @@ export async function requestAppointment(req:Request,res:Response) {
       graph(pinned.phoneId+"?fields=display_phone_number,status"),
       graph(pinned.accountId+"/message_templates?name="+templateName+"&fields=name,status,language,category,components")
     ]);
-    if(number.status!=="CONNECTED" || number.display_phone_number.replace(/\D/g,"")!==pinned.digits ||
+    if(number.status!=="CONNECTED" || number.display_phone_number?.replace(/\D/g,"")!==pinned.digits ||
        !templateOK(templates.data))return res.status(409).json({status:"unavailable"});
     if(!validate(req.body,c) || !await reserve(pool,c,due))return res.sendStatus(409);
     const response=await graph(pinned.phoneId+"/messages",invitation(c,due));
@@ -75,7 +75,7 @@ export async function runAppointment(){
     body:JSON.stringify({agent_id:agent,agent_phone_number_id:line,to_number:c.phone,
       conversation_initiation_client_data:{dynamic_variables:{preferred_language:"fr"}}})
   });
-  const reply=await result.json() as Record<string,any>;
+  const reply=await result.json() as {success?:boolean;conversation_id?:string};
   if(!result.ok || reply.success!==true || typeof reply.conversation_id!=="string" || !reply.conversation_id)throw Error("Call unconfirmed");
   await pool.query("update communications_log set metadata=metadata||jsonb_build_object('phase','dispatched','conversation',$2::text) where id=$1 and purpose=$3 and metadata->>'phase'='claimed'",[c.id,reply.conversation_id,purpose]);
 }
