@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { authMiddleware } from "../middleware/auth.js";
 import { onboardingRouter } from "../routes/onboarding.js";
 import { db } from "../db.js";
-import { communicationsLog, profiles, onboardingState, userChannelPreferences, teamInvitations, userMedications } from "../../shared/schema.js";
+import { communicationsLog, profiles, onboardingState, userChannelPreferences, teamInvitations, userMedications, users } from "../../shared/schema.js";
 import { eq } from "drizzle-orm";
 
 function buildApp() {
@@ -28,10 +28,20 @@ async function cleanupUser(userId: string) {
     await db.delete(userChannelPreferences).where(eq(userChannelPreferences.user_id, userId));
     await db.delete(onboardingState).where(eq(onboardingState.user_id, userId));
     await db.delete(profiles).where(eq(profiles.id, userId));
+    await db.delete(users).where(eq(users.id, userId));
   } catch (err) {
     console.error(`[test] cleanupUser failed for ${userId}:`, err);
     throw err;
   }
+}
+
+async function startSelfProfile(userId: string) {
+  await db.insert(users).values({ id: userId, password_hash: "test-password-hash" });
+  await request(app)
+    .post("/api/onboarding/start-profile")
+    .set("x-user-id", userId)
+    .send({ setup_for: "self", language: "en" })
+    .expect(200);
 }
 
 describe("Onboarding journey — end-to-end", () => {
@@ -62,7 +72,8 @@ describe("Onboarding journey — end-to-end", () => {
     expect(res.body.profile).toBeNull();
   });
 
-  it("POST /basics creates profile and advances to stage_2_preferences", async () => {
+  it("POST /basics completes initial profile details and advances to stage_2_preferences", async () => {
+    await startSelfProfile(TEST_USER_ID);
     const res = await request(app)
       .post("/api/onboarding/basics")
       .set("x-user-id", TEST_USER_ID)
@@ -163,6 +174,7 @@ describe("Onboarding journey — end-to-end", () => {
 
   it("POST /channel is blocked when basics not yet completed (stage gate)", async () => {
     const otherUser = randomUUID();
+    await startSelfProfile(otherUser);
     const res = await request(app)
       .post("/api/onboarding/channel")
       .set("x-user-id", otherUser)
@@ -170,6 +182,7 @@ describe("Onboarding journey — end-to-end", () => {
       .expect(400);
 
     expect(res.body).toHaveProperty("error");
+    await cleanupUser(otherUser);
   });
 
   it("POST /section/conditions saves health conditions", async () => {
@@ -237,6 +250,7 @@ describe("Onboarding journey — end-to-end", () => {
     await cleanupUser(externalUserId);
 
     try {
+      await startSelfProfile(externalUserId);
       await request(app)
         .post("/api/onboarding/basics")
         .set("x-user-id", externalUserId)
@@ -614,11 +628,18 @@ describe("Onboarding journey — proxy flow", () => {
 
   beforeAll(async () => {
     await cleanupUser(PROXY_USER_ID);
+    await startSelfProfile(PROXY_USER_ID);
 
     await request(app)
       .post("/api/onboarding/basics")
       .set("x-user-id", PROXY_USER_ID)
-      .send({ full_name: "Elder Person", language: "en" });
+      .send({ full_name: "Elder Person", language: "en" })
+      .expect(200);
+    await request(app)
+      .post("/api/onboarding/channel")
+      .set("x-user-id", PROXY_USER_ID)
+      .send({ preferred_checkin_channel: "voice_outbound" })
+      .expect(200);
   });
 
   afterAll(async () => {
@@ -637,6 +658,7 @@ describe("Onboarding journey — proxy flow", () => {
 
   it("POST /proxy rejects too-short proxy names", async () => {
     const otherUser = randomUUID();
+    await startSelfProfile(otherUser);
     await request(app)
       .post("/api/onboarding/basics")
       .set("x-user-id", otherUser)
@@ -689,6 +711,7 @@ describe("Onboarding journey — proxy flow", () => {
 
   it("POST /elder-confirm returns 400 for non-proxy accounts", async () => {
     const directUser = randomUUID();
+    await startSelfProfile(directUser);
     await request(app)
       .post("/api/onboarding/basics")
       .set("x-user-id", directUser)
