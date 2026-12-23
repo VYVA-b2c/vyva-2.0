@@ -57,11 +57,14 @@ const med=(()=>{
    row('dose','Quantité fictive','<select aria-label="Quantité fictive" data-field="dose">'+options(doses,data.dose)+'</select>')+
    row('frequence','Fréquence',Object.keys(freqs).map(x=>chip('frequence',x,freqs[x],x===f)).join(''))+
    (f==='semaine'?row('jours','Jours de rappel',days.map((x,i)=>chip('jours',i+1,x,data.jours?.includes(i+1))).join('')):'')+
-   (f==='intervalle'?row('intervalle','Intervalle en jours (2 à 90)','<input aria-label="Intervalle en jours" type="number" min="2" max="90" data-field="intervalle" value="'+(data.intervalle||'')+'">')+row('debut','Premier jour','<input aria-label="Premier jour" type="date" min="'+today()+'" data-field="debut" value="'+(data.debut||'')+'">'):'')+
-   row('heures','Heures de rappel · Paris',(data.heures||['']).map((v,i)=>'<div class="mh"><input type="time" aria-label="Heure '+(i+1)+'" data-time="'+i+'" value="'+v+'">'+(data.heures?.length>1?'<button data-remove="'+i+'" aria-label="Retirer l’horaire '+(i+1)+'">Retirer</button>':'')+'</div>').join('')+'<button data-add>＋ Ajouter une heure</button>')+
+   (f==='intervalle'?row('intervalle','Intervalle en jours (2 à 90)','<input aria-label="Intervalle en jours" type="number" min="2" max="90" data-field="intervalle">')+row('debut','Premier jour','<input aria-label="Premier jour" type="date" min="'+today()+'" data-field="debut">'):'')+
+   row('heures','Heures de rappel · Paris',(data.heures||['']).map((_,i)=>'<div class="mh"><input type="time" aria-label="Heure '+(i+1)+'" data-time="'+i+'">'+(data.heures?.length>1?'<button data-remove="'+i+'" aria-label="Retirer l’horaire '+(i+1)+'">Retirer</button>':'')+'</div>').join('')+'<button data-add>＋ Ajouter une heure</button>')+
    row('tentatives','Si je ne réponds pas',Object.entries(retryChoices).map(([v,t])=>chip('tentatives',v,t,data.tentatives===v)).join(''))+
    (data.tentatives>1?row('delai','Délai entre deux essais',Object.entries(retryWait).map(([v,t])=>chip('delai',v,t,data.delai===v)).join('')):''))+
    '<div class="medactions">'+(done?'<button data-edit>Modifier</button>':'<button class="medok" data-ok '+(key==='confirmation'?'':'disabled')+'>Confirmer mes choix</button>')+(voice?'':(done&&topicsChosen.has(0)?'<button data-calls>'+(checkin.done?'Revoir mes appels':'Configurer mes appels')+'</button>':'')+'<button data-return>Retour aux activités</button>')+'</div>'
+  // Restore form values as data, outside the HTML parser.
+  box.querySelectorAll('input[data-field]').forEach(input=>{input.value=data[input.dataset.field]??''})
+  box.querySelectorAll('input[data-time]').forEach(input=>{input.value=data.heures?.[input.dataset.time]??''})
   box.querySelector('small').textContent=recap()
   journey.decorate(box,next()[0]==='confirmation')
   wizard.rows(box,key,scroll)

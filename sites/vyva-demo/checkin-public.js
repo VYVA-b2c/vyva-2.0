@@ -39,11 +39,13 @@ const checkin=(()=>{
    '<div class="medsummary" role="status">'+(done?'Mes rendez-vous · Choix confirmés':q)+'<small></small></div>'+
    (done?'':row('canal','Comment prendre de vos nouvelles ?',chips('canal',channel)+'<small>Sur WhatsApp, le bouton « Appelez-moi » vous permet de demander un appel à tout moment.</small>')+
     row('jours','Mes jours préférés',Object.keys(presets).map(k=>chip('jours',presets[k],labels[k])).join('')+'<small>Ou choisissez vos jours</small>'+days.map((d,i)=>chip('day',i+1,d,!!data.jours?.split(',').includes(String(i+1)))).join(''))+
-    row('heure',message()?'Heure du message · Paris':'Heure de l’appel · Paris','<div class="callTimes" role="group" aria-label="Horaires proposés">'+chips('heure',callTimes)+'</div><input type="time" aria-label="Horaire à Paris" value="'+(data.heure||'')+'">')+
+    row('heure',message()?'Heure du message · Paris':'Heure de l’appel · Paris','<div class="callTimes" role="group" aria-label="Horaires proposés">'+chips('heure',callTimes)+'</div><input type="time" aria-label="Horaire à Paris">')+
     (message()?'':row('tentatives','En cas d’appel manqué, combien de fois vous rappeler ?',chips('tentatives',{1:'Ne pas rappeler',2:'1 fois',3:'2 fois',4:'3 fois',5:'4 fois'})))+
     (data.tentatives>1?row('delai','Délai entre deux essais',chips('delai',{10:'10 minutes',15:'15 minutes',30:'30 minutes'})):''))+
     '<div class="medactions">'+(done?'<button data-edit>Modifier mon rendez-vous</button>':'<button class="medok" data-ok '+(key==='confirmation'?'':'disabled')+'>Confirmer mes choix</button>')+
     (voice?'':(done&&topicsChosen.has(2)?'<button data-med>'+(med.done?'Revoir mes rappels':'Configurer mes rappels')+'</button>':'')+'<button data-return>Retour aux activités</button>')+'</div>'
+  // Restore form values as data, outside the HTML parser.
+  box.querySelectorAll('input[type="time"]').forEach(input=>{input.value=data.heure??''})
   box.querySelector('small').textContent=recap()
   journey.decorate(box,next()[0]==='confirmation')
   wizard.rows(box,key,scroll,journey.beforeCheckReview)
