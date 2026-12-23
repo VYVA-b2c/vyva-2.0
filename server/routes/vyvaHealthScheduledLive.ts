@@ -5,6 +5,8 @@ import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { healthContactOptedOut } from "../services/vyvaHealthInbound.js";
+import { recipientHash } from "../lib/scheduledRecipient.js";
+import { checkinOperations, runCheckinOperation } from "../services/checkinRelay.js";
 import { legacyHealthSender, marketSender, senderForReceipt, senderMetadata, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
 
 const purpose = "scheduled_studio_brain_coach";
@@ -32,6 +34,7 @@ const report = z.object({
   reportFormat: z.literal("summary").optional(), reportLinkToken: ticket.optional(),
 }).strict();
 const input = z.discriminatedUnion("type", [
+  ...checkinOperations,
   z.object({ type: z.literal("report_preflight"), language, market, transitionalMarket: market.optional(),
     occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional(), summary: z.literal(true).optional() }).strict(),
   report,
@@ -48,10 +51,6 @@ const templateName = ({ mode }: z.infer<typeof template>, sender: WhatsAppSender
 export function liveScheduledRelayKey() {
   const key = process.env.BC_LIVE_RELAY_SECRET;
   return process.env.VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED === "1" && key && key.length >= 48 ? key : null;
-}
-
-function recipientHash(key: string, phone: string) {
-  return createHmac("sha256", key).update("scheduled-destination-v1:" + phone).digest("hex");
 }
 
 export async function saveScheduledMarketOptOut(key: string, phone: string, messageId: string, sender: WhatsAppSender) {
@@ -124,6 +123,10 @@ export async function postScheduledLive(req: Request, res: Response) {
     ...(payload ? { body: JSON.stringify(payload) } : {}), redirect: "error", signal: AbortSignal.timeout(6000),
   });
   try {
+    if (operation.type === "checkin_preflight" || operation.type === "checkin" || operation.type === "checkin_reply") {
+      const answer = await runCheckinOperation(operation, key, graph, scheduledContactOptedOut);
+      return answer.body ? res.status(answer.status).json(answer.body) : res.sendStatus(answer.status);
+    }
     if (operation.type === "report_preflight" || operation.type === "report") {
       if (Boolean(operation.occurrence) !== Boolean(operation.phone)) return res.sendStatus(400);
       if (operation.type === "report" && (Boolean(operation.reportFormat) !== Boolean(operation.reportLinkToken) ||

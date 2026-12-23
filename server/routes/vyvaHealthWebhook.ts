@@ -4,6 +4,8 @@ import { responses, bridge } from "../lib/bouyguesMedication.mjs";
 import type { Request, Response } from "express";
 import { healthDeliveryStatuses, healthInboundMessages, validHealthSignature } from "../lib/vyvaHealthInbound.js";
 import { saveHealthDelivery } from "../services/vyvaHealthDelivery.js";
+import { saveScheduledMarketOptOut } from "./vyvaHealthScheduledLive.js";
+import { forwardCheckinEvents } from "../services/checkinRelay.js";
 import { saveHealthInbound } from "../services/vyvaHealthInbound.js";
 import { forwardPrivateCallingEvent, forwardScheduledCallingOffers, privateInboundOffers } from "./vyvaHealthPrivateCalling.js";
 
@@ -30,6 +32,7 @@ export async function postVyvaHealthWebhook(req: Request, res: Response) {
     const handled = await handlePrivateReplies(payload,secret); await receiveCheckins(payload,secret,handled);
     const events = responses(payload);
     for (const event of events) if (event.op === "reply") handled.add(event.messageId);
+    await forwardCheckinEvents(payload, secret, handled, saveScheduledMarketOptOut);
     for (const message of messages) if (!handled.has(message.id)) await saveHealthInbound(message);
     if (process.env.BOUYGUES_MED_BRIDGE) {
       for (const event of events) await bridge(event.op, event.data);

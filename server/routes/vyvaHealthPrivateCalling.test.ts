@@ -97,6 +97,8 @@ it("stores market and health STOP requests on the dedicated webhook while calls 
   vi.stubEnv("META_VYVA_HEALTH_APP_SECRET", "fixture-es-app");
   vi.stubEnv("META_FR_SECRET", "fixture-fr-app");
   vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({fr_sender:{accountId:"123456",phoneId:"654321",tokenEnv:"META_FR_TOKEN",appSecretEnv:"META_FR_SECRET",verifyTokenEnv:"META_FR_VERIFY"}}));
+  const none = async () => [];
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: none, orderBy: () => ({ limit: none }) }) }) }); // No check-in to answer.
   const values = vi.fn().mockResolvedValue(undefined);
   database.transaction.mockImplementation(async fn=>fn({execute:vi.fn(),select:()=>({from:()=>({where:()=>({limit:vi.fn().mockResolvedValue([])})})}),insert:()=>({values})}));
   function stop(account:string,phone:string,messageId:string,secret:string) {

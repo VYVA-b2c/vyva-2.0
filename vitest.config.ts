@@ -63,6 +63,7 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           "server/routes/vyvaHealthScheduledLive.test.ts",
           "server/lib/brainCoachWhatsAppRoutes.test.ts",
           "server/routes/vyvaHealthPrivateCalling.test.ts",
+          "server/services/checkinRelay.test.ts",
         ],
       },
     }]
