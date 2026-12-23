@@ -650,7 +650,7 @@ export default function CareTeamFlow() {
         showAllSections
         onAllSections={() => navigate("/onboarding/profile")}
       >
-        <div className="ct-stack">
+        <div className="ct-stack ct-invite-start">
           <StepDots current={1} />
           <h2>{plainLabel(t("onboarding.careTeam.step1.heading"))}</h2>
           <div className="grid gap-3">
