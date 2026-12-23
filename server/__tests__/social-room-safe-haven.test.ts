@@ -1,19 +1,22 @@
 import express from "express";
 import request from "supertest";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authMiddleware, requireAdminUser } from "../middleware/auth.js";
 import socialRoomsRouter from "../routes/socialRooms.js";
 import { createSocialProfileFixture } from "./socialProfileFixture.js";
 
-const socialProfiles = createSocialProfileFixture();
-afterAll(() => socialProfiles.cleanup());
 import adminSocialRoomsRouter from "../routes/adminSocialRooms.js";
 import { summarizePollVoteState } from "../lib/socialRoomPulse.js";
+
+const socialProfiles = createSocialProfileFixture();
+beforeAll(() => socialProfiles.seed("admin-test-user"));
+afterAll(() => socialProfiles.cleanup());
 
 function buildSocialApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api/social", authMiddleware, socialProfiles.middleware, socialRoomsRouter);
+  app.use("/api/social", socialProfiles.middleware);
+  app.use("/api/social", authMiddleware, socialRoomsRouter);
   return app;
 }
 
@@ -30,7 +33,7 @@ function buildBypassAdminApp() {
   app.use("/api/admin/social", (req, _res, next) => {
     req.user = { id: "admin-test-user", role: "admin" };
     next();
-  }, socialProfiles.middleware, adminSocialRoomsRouter);
+  }, adminSocialRoomsRouter);
   return app;
 }
 

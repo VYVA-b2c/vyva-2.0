@@ -31,7 +31,8 @@ afterAll(() => socialProfiles.cleanup());
 function app() {
   const testApp = express();
   testApp.use(express.json({ limit: "12mb" }));
-  testApp.use("/api/social", authMiddleware, socialProfiles.middleware, socialRoomsRouter);
+  testApp.use("/api/social", socialProfiles.middleware);
+  testApp.use("/api/social", authMiddleware, socialRoomsRouter);
   return testApp;
 }
 

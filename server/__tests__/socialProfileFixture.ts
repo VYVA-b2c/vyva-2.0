@@ -3,7 +3,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "../db.js";
 import { profiles } from "../../shared/schema.js";
 
-/** Give authenticated social test requests persisted profiles for their foreign keys. */
+/** Seed persisted profiles for the synthetic identities used by social API tests. */
 export function createSocialProfileFixture() {
   const createdIds = new Set<string>();
   async function seed(id: string, values: Partial<typeof profiles.$inferInsert> = {}) {
@@ -15,8 +15,9 @@ export function createSocialProfileFixture() {
   }
   const middleware: RequestHandler = async (req, _res, next) => {
     try {
-      if (req.user?.id && !createdIds.has(req.user.id)) {
-        await seed(req.user.id);
+      const testUserId = req.header("x-user-id");
+      if (testUserId && !createdIds.has(testUserId)) {
+        await seed(testUserId);
       }
       next();
     } catch (error) {
