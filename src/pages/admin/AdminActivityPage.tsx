@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Filter, RefreshCw, Search, XCircle } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 
@@ -188,7 +187,6 @@ export default function AdminActivityPage() {
           {message && <span className="rounded-xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <section className="mt-5 grid gap-3 md:grid-cols-4">
           <SummaryCard label="Events loaded" value={summary.total} />

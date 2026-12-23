@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 
@@ -205,7 +204,6 @@ export default function HomeCardsAdminPage() {
           {message && <span className="max-w-full break-words rounded-2xl bg-purple-50 px-4 py-3 text-purple-800">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         {!setupMissing && cards.length > 0 && (
           <section className="mt-5 rounded-[2rem] border border-[#eadfd5] bg-white p-5 shadow-sm" data-testid="admin-home-card-queue">

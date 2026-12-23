@@ -1,116 +1,628 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
-  BadgeCheck,
-  BookOpen,
-  Brain,
-  CalendarCheck,
-  ClipboardCheck,
-  ClipboardList,
-  HeartHandshake,
-  Home,
-  Megaphone,
-  MessageSquare,
-  Mail,
-  LibraryBig,
-  LayoutGrid,
-  Mic,
-  Package,
-  ScrollText,
-  PhoneCall,
-  GitBranch,
-  Sparkles,
-  UserRoundCog,
+  ArrowLeft,
+  ChevronRight,
+  Search,
+  X,
+  House,
+  Inbox,
+  Menu,
+  LogOut,
+  ExternalLink,
   UsersRound,
+  UserRound,
+  HeartHandshake,
+  PhoneCall,
+  ShieldCheck,
+  ListChecks,
+  ClipboardList,
+  Building2,
+  Layers,
+  MessagesSquare,
+  ChartNoAxesColumn,
+  ConciergeBell,
+  Mail,
+  ContactRound,
+  BadgeCheck,
+  MapPin,
+  Package,
   Stethoscope,
+  ClipboardCheck,
+  LibraryBig,
+  BookOpenCheck,
+  BookOpen,
+  CalendarDays,
+  PanelsTopLeft,
+  MessageSquareText,
+  Brain,
+  Mic,
+  Gamepad2,
+  BrainCircuit,
+  Megaphone,
+  Image,
+  Route,
+  Files,
+  WandSparkles,
+  Settings2,
+  GitBranch,
+  AudioLines,
+  Bot,
+  CreditCard,
+  History,
+  UserRoundCog,
+  Monitor,
+  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-
-const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "karim.assad@mokadigital.net").toLowerCase();
-
-type AdminItem = {
+import { VyvaWordmark } from "@/components/VyvaWordmark";
+import "./admin-light.css";
+export type Tool = {
   label: string;
-  path: string;
-  description: string;
   icon: LucideIcon;
+  description: string;
+  path: string;
 };
-
-const adminItems: AdminItem[] = [
-  { label: "Modules", path: "/admin", description: "All admin areas", icon: LayoutGrid },
-  { label: "Lifecycle", path: "/admin/lifecycle", description: "Users, forms, consent and orgs", icon: UsersRound },
-  { label: "Activity", path: "/admin/activity", description: "Admin audit trail", icon: Activity },
-  { label: "Admins", path: "/admin/users", description: "Manage admin access", icon: UserRoundCog },
-  { label: "Phone onboarding", path: "/admin/phone-onboarding", description: "Inbound caller intake", icon: PhoneCall },
-  { label: "Home cards", path: "/admin/home-cards", description: "Personalized Today cards", icon: Home },
-  { label: "Hero messages", path: "/admin/hero-messages", description: "Banner copy and rules", icon: MessageSquare },
-  { label: "Marketing", path: "/admin/marketing", description: "Campaigns, contacts and sync", icon: Megaphone },
-  { label: "Workflows", path: "/admin/workflows", description: "Coverage and next steps", icon: GitBranch },
-  { label: "Content index", path: "/admin/content-index", description: "Readiness across content", icon: LibraryBig },
-  { label: "Learning library", path: "/admin/learning-library", description: "Daily lessons and interests", icon: BookOpen },
-  { label: "Content review", path: "/admin/content-review", description: "Curious Minds and Scent drafts", icon: Sparkles },
-  { label: "Brain Coach voice", path: "/admin/brain-coach", description: "Live sessions, trends and actions", icon: Brain },
-  { label: "Cognitive assessment", path: "/admin/cognitive-assessment", description: "Cognitive Compass upload", icon: Brain },
-  { label: "What's On", path: "/admin/curated-activities", description: "Upload and review activities", icon: CalendarCheck },
-  { label: "Room prompts", path: "/admin/room-prompts", description: "Daily room topics", icon: MessageSquare },
-  { label: "Concierge readiness", path: "/admin/concierge-readiness", description: "Flow coverage and launch gates", icon: ClipboardCheck },
-  { label: "Expert Care", path: "/admin/expert-care", description: "Clinical gates and specialist verification", icon: Stethoscope },
-  { label: "Concierge queue", path: "/admin/concierge-queue", description: "Confirmed task status", icon: ClipboardList },
-  { label: "Email replies", path: "/admin/concierge-email-replies", description: "Replies needing review", icon: Mail },
-  { label: "Providers", path: "/admin/providers", description: "Trusted contacts", icon: ScrollText },
-  { label: "Voice readiness", path: "/admin/voice-readiness", description: "Agent context contracts", icon: Mic },
-  { label: "Supply packages", path: "/admin/concierge-supplies", description: "Concierge supplies and kits", icon: Package },
-  { label: "Trusted partners", path: "/admin/trusted-help-partners", description: "Concierge provider catalog", icon: BadgeCheck },
-  { label: "Partner providers", path: "/admin/partner-providers", description: "Vetted local providers by area", icon: BadgeCheck },
-  { label: "Caregivers", path: "/admin/proxy-pending", description: "Elder assignments and support", icon: HeartHandshake },
+const groups: (Tool & { tools: Tool[] })[] = [
+  {
+    label: "People",
+    icon: UsersRound,
+    description: "Accounts, caregivers and consent",
+    path: "/admin?area=people",
+    tools: [
+      {
+        label: "Users",
+        icon: UserRound,
+        description: "Find an account or check access",
+        path: "/admin/lifecycle",
+      },
+      {
+        label: "Caregivers",
+        icon: HeartHandshake,
+        description: "Check profile assignments",
+        path: "/admin/proxy-pending",
+      },
+      {
+        label: "Phone onboarding",
+        icon: PhoneCall,
+        description: "People who started setup by phone",
+        path: "/admin/phone-onboarding",
+      },
+      {
+        label: "Consent",
+        icon: ShieldCheck,
+        description: "View recorded permissions",
+        path: "/admin/lifecycle?tab=consent",
+      },
+      {
+        label: "Data quality",
+        icon: ListChecks,
+        description: "Check incomplete profiles",
+        path: "/admin/lifecycle?tab=quality",
+      },
+      {
+        label: "Forms",
+        icon: ClipboardList,
+        description: "Review submitted forms",
+        path: "/admin/lifecycle?tab=forms",
+      },
+      {
+        label: "Organisations",
+        icon: Building2,
+        description: "Manage linked accounts",
+        path: "/admin/lifecycle?tab=organizations",
+      },
+      {
+        label: "Plans & tiers",
+        icon: Layers,
+        description: "Review account plans",
+        path: "/admin/lifecycle?tab=tiers",
+      },
+      {
+        label: "Communications",
+        icon: MessagesSquare,
+        description: "Review account messages",
+        path: "/admin/lifecycle?tab=communications",
+      },
+      {
+        label: "Account analytics",
+        icon: ChartNoAxesColumn,
+        description: "Recent sign-ups and activation",
+        path: "/admin/lifecycle?tab=analytics",
+      },
+    ],
+  },
+  {
+    label: "Concierge",
+    icon: ConciergeBell,
+    description: "Requests, replies and providers",
+    path: "/admin?area=concierge",
+    tools: [
+      {
+        label: "Task queue",
+        icon: ClipboardList,
+        description: "Track confirmed requests",
+        path: "/admin/concierge-queue",
+      },
+      {
+        label: "Email replies",
+        icon: Mail,
+        description: "Check replies before taking action",
+        path: "/admin/concierge-email-replies",
+      },
+      {
+        label: "Providers",
+        icon: ContactRound,
+        description: "Search the provider directory",
+        path: "/admin/providers",
+      },
+      {
+        label: "Trusted partners",
+        icon: BadgeCheck,
+        description: "Manage the trusted help list",
+        path: "/admin/trusted-help-partners",
+      },
+      {
+        label: "Local providers",
+        icon: MapPin,
+        description: "Find vetted providers by area",
+        path: "/admin/partner-providers",
+      },
+      {
+        label: "Supply packages",
+        icon: Package,
+        description: "Manage supplies and kits",
+        path: "/admin/concierge-supplies",
+      },
+      {
+        label: "Expert Care",
+        icon: Stethoscope,
+        description: "Check specialist verification",
+        path: "/admin/expert-care",
+      },
+      {
+        label: "Concierge readiness",
+        icon: ClipboardCheck,
+        description: "Check which services can launch",
+        path: "/admin/concierge-readiness",
+      },
+    ],
+  },
+  {
+    label: "Content",
+    icon: LibraryBig,
+    description: "Home, lessons and activities",
+    path: "/admin?area=content",
+    tools: [
+      {
+        label: "Content review",
+        icon: BookOpenCheck,
+        description: "Review drafts before publication",
+        path: "/admin/content-review",
+      },
+      {
+        label: "Content index",
+        icon: LibraryBig,
+        description: "Check content availability",
+        path: "/admin/content-index",
+      },
+      {
+        label: "Learning library",
+        icon: BookOpen,
+        description: "Browse lessons and interests",
+        path: "/admin/learning-library",
+      },
+      {
+        label: "What’s On",
+        icon: CalendarDays,
+        description: "Manage local activities",
+        path: "/admin/curated-activities",
+      },
+      {
+        label: "Home cards",
+        icon: PanelsTopLeft,
+        description: "Choose what appears on Today",
+        path: "/admin/home-cards",
+      },
+      {
+        label: "Hero messages",
+        icon: MessageSquareText,
+        description: "Edit home screen greetings",
+        path: "/admin/hero-messages",
+      },
+      {
+        label: "Room prompts",
+        icon: MessagesSquare,
+        description: "Plan daily conversations",
+        path: "/admin/room-prompts",
+      },
+    ],
+  },
+  {
+    label: "Brain Coach",
+    icon: Brain,
+    description: "Practice, sessions and assessments",
+    path: "/admin?area=brain",
+    tools: [
+      {
+        label: "Voice sessions",
+        icon: Mic,
+        description: "Review practice and trends",
+        path: "/admin/brain-coach",
+      },
+      {
+        label: "Game testing",
+        icon: Gamepad2,
+        description: "Preview games without member data",
+        path: "/admin?module=brain-coach-test",
+      },
+      {
+        label: "Cognitive assessment",
+        icon: BrainCircuit,
+        description: "Check Cognitive Compass uploads",
+        path: "/admin/cognitive-assessment",
+      },
+    ],
+  },
+  {
+    label: "Marketing",
+    icon: Megaphone,
+    description: "Campaigns, contacts and channels",
+    path: "/admin?area=marketing",
+    tools: [
+      {
+        label: "Campaigns",
+        icon: Megaphone,
+        description: "Track communications in one place",
+        path: "/admin/marketing",
+      },
+      {
+        label: "Social studio",
+        icon: Image,
+        description: "Prepare social posts",
+        path: "/admin/marketing/social-studio",
+      },
+      {
+        label: "Journeys",
+        icon: Route,
+        description: "Review automated messages",
+        path: "/admin/marketing/journeys",
+      },
+      {
+        label: "Campaign content",
+        icon: Files,
+        description: "Manage marketing drafts",
+        path: "/admin/marketing/content",
+      },
+      {
+        label: "Content tools",
+        icon: WandSparkles,
+        description: "Prepare campaign materials",
+        path: "/admin/marketing/content-tools",
+      },
+      {
+        label: "Calendar",
+        icon: CalendarDays,
+        description: "Review scheduled campaigns",
+        path: "/admin/marketing/calendar",
+      },
+      {
+        label: "Contacts",
+        icon: ContactRound,
+        description: "Check subscription preferences",
+        path: "/admin/marketing/contacts",
+      },
+      {
+        label: "Marketing settings",
+        icon: Settings2,
+        description: "Review channels and connections",
+        path: "/admin/marketing/settings",
+      },
+    ],
+  },
+  {
+    label: "Platform",
+    icon: Settings2,
+    description: "Readiness, billing and access",
+    path: "/admin?area=platform",
+    tools: [
+      {
+        label: "Workflows",
+        icon: GitBranch,
+        description: "Check coverage and next steps",
+        path: "/admin/workflows",
+      },
+      {
+        label: "Voice readiness",
+        icon: AudioLines,
+        description: "Check voice setup by task",
+        path: "/admin/voice-readiness",
+      },
+      {
+        label: "Agent Studio",
+        icon: Bot,
+        description: "Open the existing agent tools",
+        path: "https://www.vyva.life/admin/agent-studio",
+      },
+      {
+        label: "Billing setup",
+        icon: CreditCard,
+        description: "Check payment notifications",
+        path: "/admin/package-billing",
+      },
+      {
+        label: "Admin activity",
+        icon: History,
+        description: "See who changed what",
+        path: "/admin/activity",
+      },
+      {
+        label: "Admin access",
+        icon: UserRoundCog,
+        description: "Manage administrator permissions",
+        path: "/admin/users",
+      },
+    ],
+  },
+  {
+    label: "Business",
+    icon: Building2,
+    description: "Partner programmes and setup",
+    path: "/admin?area=business",
+    tools: [
+      {
+        label: "Business console",
+        icon: Monitor,
+        description: "Open business tools",
+        path: "/admin?module=console",
+      },
+      {
+        label: "API documentation",
+        icon: BookOpen,
+        description: "Console developer resources",
+        path: "https://console.vyva.life/app/admin#api-documentation",
+      },
+    ],
+  },
 ];
-
-export default function AdminMenu() {
-  const location = useLocation();
+const superEmail = (
+  import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "karim.assad@mokadigital.net"
+).toLowerCase();
+export function useAreas() {
   const { user } = useAuth();
-  const items = user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL
-    ? adminItems
-    : adminItems.filter((item) => item.path !== "/admin/users");
-
+  const superAdmin = user?.email?.toLowerCase() === superEmail;
+  return {
+    superAdmin,
+    areas: groups.map((g) => ({
+      ...g,
+      tools: g.tools.filter((t) => superAdmin || t.path !== "/admin/users"),
+    })),
+  };
+}
+export function Row({
+  tool,
+  colour = 0,
+  count,
+  detail,
+}: {
+  tool: Tool;
+  colour?: number;
+  count?: number;
+  detail?: string;
+}) {
+  const { icon: Icon, label, description, path } = tool;
+  const external = path.startsWith("https:");
+  const body = (
+    <>
+      <span className={"ico c" + colour}>
+        <Icon size={21} />
+      </span>
+      <span>
+        <b>{label}</b>
+        <small>{detail ?? description}</small>
+      </span>
+      <span className="tail">
+        {count != null && <span className="count">{count}</span>}
+        {external ? <ExternalLink size={20} /> : <ChevronRight size={20} />}
+      </span>
+    </>
+  );
+  return external ? (
+    <a className="row" href={path} target="_blank" rel="noopener noreferrer">
+      {body}
+    </a>
+  ) : (
+    <Link className="row" to={path}>
+      {body}
+    </Link>
+  );
+}
+export default function AdminMenu({ children }: { children?: ReactNode }) {
+  const { user, logout } = useAuth(),
+    { areas, superAdmin } = useAreas();
+  const { pathname, search, hash } = useLocation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState("");
+  const tools = areas.flatMap((a) => a.tools);
+  const key = pathname + search;
+  const current = areas.find(
+    (g) =>
+      key === g.path ||
+      g.tools.some(
+        (t) =>
+          t.path === key ||
+          t.path === pathname ||
+          pathname.startsWith(t.path + "/"),
+      ) ||
+      (pathname === "/admin/curious-minds" && g.label === "Content"),
+  );
+  const review = "/admin?area=review",
+    menu = "/admin?area=menu";
+  const matches = (query.trim() ? [...areas, ...tools] : areas).filter((t) =>
+    (t.label + " " + t.description + " " + t.path)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  useEffect(() => {
+    dialog.current?.close?.();
+    setQuery("");
+    window.scrollTo(0, 0);
+    if (!hash.startsWith("#review-")) return;
+    function focusRecord() {
+      const record = document.getElementById(hash.slice(1));
+      if (!record) return false;
+      record.scrollIntoView({ block: "center" });
+      return true;
+    }
+    if (focusRecord()) return;
+    const observer = new MutationObserver(() => {
+      if (focusRecord()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timer = setTimeout(() => observer.disconnect(), 30000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [key, hash]);
+  useEffect(() => {
+    function open(e: KeyboardEvent) {
+      if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !(e.target as HTMLElement)?.closest?.(
+          "input,textarea,select,[contenteditable=true]",
+        ) &&
+        !document.querySelector("dialog[open],[role=dialog]")
+      ) {
+        e.preventDefault();
+        dialog.current?.showModal();
+      }
+    }
+    document.addEventListener("keydown", open);
+    return () => document.removeEventListener("keydown", open);
+  }, []);
+  function nav(
+    path: string,
+    label: string,
+    Icon: LucideIcon,
+    active = key === path,
+  ) {
+    return (
+      <Link
+        key={path}
+        to={path}
+        className={active ? "on" : ""}
+        aria-current={active ? "page" : undefined}
+      >
+        <Icon size={21} />
+        {label}
+      </Link>
+    );
+  }
   return (
-    <nav aria-label="Admin sections" className="mt-3 rounded-[14px] border border-[#eadfd5] bg-white shadow-sm">
-      <div className="flex gap-1 overflow-x-auto p-1.5">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = item.path === "/admin"
-            ? location.pathname === item.path
-            : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
-
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              aria-current={active ? "page" : undefined}
-              className={`group relative flex min-w-[166px] shrink-0 items-center gap-3 rounded-[10px] px-3 py-2.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 ${
-                active
-                  ? "bg-[#2f2135] text-white shadow-sm"
-                  : "text-[#4f4352] hover:bg-[#fbf8f5] hover:text-purple-700"
-              }`}
+    <div className="admin-layout">
+      <div className="admin-ui">
+        <aside aria-label="Admin sections">
+          <div id="logo">
+            <VyvaWordmark className="w-[103px]" />
+            <span>Admin</span>
+          </div>
+          {nav("/admin", "Dashboard", House)}
+          {nav(review, "Review queue", Inbox)}
+          <h3>Work areas</h3>
+          {areas.map((g) => nav(g.path, g.label, g.icon, current === g))}
+          <div className="end">
+            <button onClick={logout}>
+              <LogOut size={20} />
+              Sign out
+            </button>
+          </div>
+        </aside>
+        <header>
+          <Link to="/admin" className="mark">
+            <VyvaWordmark className="w-[96px]" />
+          </Link>
+          <button
+            className="search"
+            aria-label="Search admin tools"
+            onClick={() => {
+              dialog.current?.showModal();
+              dialog.current?.querySelector("input")?.focus();
+            }}
+          >
+            <Search size={21} />
+            <span>Search admin tools</span>
+            <kbd>/</kbd>
+          </button>
+          <div className="account">
+            <div>
+              <b>{user?.email}</b>
+              <small>{superAdmin ? "Super admin" : "Administrator"}</small>
+            </div>
+            <span className="badge">
+              {user?.email?.slice(0, 2).toUpperCase()}
+            </span>
+            <button
+              className="mobileonly"
+              onClick={logout}
+              aria-label="Sign out"
             >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border ${
-                  active
-                    ? "border-white/15 bg-white/10 text-white"
-                    : "border-[#eadfd5] bg-[#fffaf4] text-purple-700 group-hover:border-purple-200"
-                }`}
-              >
-                <Icon size={17} aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-black">{item.label}</span>
-                <span className="sr-only">
-                  {item.description}
-                </span>
-              </span>
-            </Link>
-          );
-        })}
+              <LogOut size={20} />
+            </button>
+          </div>
+        </header>
+        <footer>
+          {nav("/admin", "Dashboard", House)}
+          {nav(review, "Review", Inbox)}
+          {nav(menu, "Menu", Menu, !!current || key === menu)}
+        </footer>
+        <dialog
+          ref={dialog}
+          aria-label="Find a tool"
+          onClose={() => setQuery("")}
+        >
+          <div className="head">
+            <h2>Find a tool</h2>
+            <button aria-label="Close" onClick={() => dialog.current?.close()}>
+              <X />
+            </button>
+          </div>
+          <label className="find">
+            <Search size={20} />
+            <input
+              autoFocus
+              aria-label="Search by name or task"
+              placeholder="Search by name or task"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <div
+            id="results"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a"))
+                dialog.current?.close();
+            }}
+          >
+            {matches.map((t) => (
+              <Row key={t.path} tool={t} />
+            ))}
+            {!matches.length && <p className="blank">No tools found.</p>}
+          </div>
+        </dialog>
       </div>
-    </nav>
+      {current && pathname !== "/admin" && (
+        <div className="admin-ui px-5 pt-3">
+          <Link className="crumb" to={current.path}>
+            <ArrowLeft size={18} />
+            {current.label}
+          </Link>
+        </div>
+      )}
+      {children}
+    </div>
   );
 }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Copy, History, ListChecks, ShieldCheck } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 import type {
@@ -1273,7 +1272,6 @@ export default function ConciergeReadinessAdminPage({
           subtitle="A production launch view of every Concierge flow, its entry points, setup gates, tool dependencies, and user confirmation coverage."
         />
 
-        <AdminMenu />
 
         <section className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <MetricTile

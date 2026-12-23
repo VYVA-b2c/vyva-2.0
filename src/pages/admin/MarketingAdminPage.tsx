@@ -40,7 +40,6 @@ import {
   MessageSquare,
   Timer,
 } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import SocialStudioPanel from "./SocialStudioPanel";
 import MarketingCommunicationsWorkspace from "./MarketingCommunicationsWorkspace";
