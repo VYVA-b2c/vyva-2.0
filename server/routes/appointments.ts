@@ -955,7 +955,7 @@ router.get("/requests/active-home-service", async (req: Request, res: Response) 
   }
 });
 
-router.get("/requests/:id", async (req: Request, res: Response) => {
+router.get("/requests/:id", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   try {
@@ -1029,7 +1029,7 @@ router.post("/requests", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/requests/:id/home-service-draft", async (req: Request, res: Response) => {
+router.patch("/requests/:id/home-service-draft", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const request = await loadRequestForUser(req.params.id, userId);
@@ -1072,7 +1072,7 @@ router.patch("/requests/:id/home-service-draft", async (req: Request, res: Respo
   }
 });
 
-router.post("/requests/:id/options", async (req: Request, res: Response) => {
+router.post("/requests/:id/options", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -1153,7 +1153,7 @@ router.post("/requests/:id/options", async (req: Request, res: Response) => {
   }
 });
 
-router.post("/requests/:id/discover-options", async (req: Request, res: Response) => {
+router.post("/requests/:id/discover-options", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -1486,7 +1486,7 @@ router.post("/requests/:id/options/:optionId/verify", async (req: Request, res: 
   }
 });
 
-router.post("/requests/:id/prepare-attempt", async (req: Request, res: Response) => {
+router.post("/requests/:id/prepare-attempt", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const request = await loadRequestForUser(req.params.id, userId);
@@ -1598,7 +1598,7 @@ router.post("/requests/:id/prepare-attempt", async (req: Request, res: Response)
   }
 });
 
-async function executeAppointmentAttempt(req: Request, res: Response, preparedAttemptId?: string) {
+async function executeAppointmentAttempt(req: Request<{ id?: string; attemptId?: string }>, res: Response, preparedAttemptId?: string) {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const preparedAttempt = preparedAttemptId ? await loadAttemptForUser(preparedAttemptId, userId) : null;
@@ -2140,10 +2140,10 @@ async function executeAppointmentAttempt(req: Request, res: Response, preparedAt
   }
 }
 
-router.post("/requests/:id/confirm-attempt", (req: Request, res: Response) => executeAppointmentAttempt(req, res));
-router.post("/attempts/:attemptId/execute", (req: Request, res: Response) => executeAppointmentAttempt(req, res, req.params.attemptId));
+router.post("/requests/:id/confirm-attempt", (req: Request<{ id: string }>, res: Response) => executeAppointmentAttempt(req, res));
+router.post("/attempts/:attemptId/execute", (req: Request<{ attemptId: string }>, res: Response) => executeAppointmentAttempt(req, res, req.params.attemptId));
 
-router.post("/attempts/:attemptId/commit-booking", async (req: Request, res: Response) => {
+router.post("/attempts/:attemptId/commit-booking", async (req: Request<{ attemptId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const parsed = commitBookingSchema.safeParse(req.body);
@@ -2212,7 +2212,7 @@ router.post("/attempts/:attemptId/commit-booking", async (req: Request, res: Res
   }
 });
 
-router.post("/requests/:id/mark-booked", async (req: Request, res: Response) => {
+router.post("/requests/:id/mark-booked", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 

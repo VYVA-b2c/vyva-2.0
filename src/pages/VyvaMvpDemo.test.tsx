@@ -153,7 +153,7 @@ function renderRoute(path: string, element: React.ReactNode, queryMap: Record<st
 
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path={path.replace("maria", ":seniorKey").replace("john-profile", ":seniorId").replace("ana", ":caregiverKey")} element={element} />
           <Route path="/vyva-demo/senior/:seniorKey/my-week" element={<VyvaSeniorMyWeek />} />

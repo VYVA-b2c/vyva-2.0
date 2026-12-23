@@ -108,7 +108,7 @@ const campaignStatusSchema = z.enum(campaignStatuses);
 const contentStatusSchema = z.enum(contentStatuses);
 const journeyStatusSchema = z.enum(journeyStatuses);
 const consentStatusSchema = z.enum(consentStatuses);
-const metadataSchema = z.record(z.unknown()).optional().default({});
+const metadataSchema = z.record(z.string(), z.unknown()).optional().default({});
 
 const nullableDateSchema = z.string().datetime().nullable().optional();
 const nullableUuidSchema = z.string().uuid().nullable().optional();
@@ -183,7 +183,7 @@ const mediaPatchSchema = z.object({
   localUrl: z.string().trim().max(1000).nullable().optional(),
   status: z.string().trim().min(1).max(80).optional(),
   lovableExternalId: z.string().trim().max(160).nullable().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 const journeyStepInputSchema = z.object({

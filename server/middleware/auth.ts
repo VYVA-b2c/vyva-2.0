@@ -76,8 +76,15 @@ async function getLegacyAuthenticatedAccount(userId: string): Promise<{
 
 declare global {
   namespace Express {
+    interface User {
+      id: string;
+      role?: string;
+      authProvider?: "legacy" | "supabase";
+      [key: string]: unknown;
+    }
+
     interface Request {
-      user?: { id: string; role?: string; authProvider?: "legacy" | "supabase"; [key: string]: unknown };
+      user?: User;
     }
   }
 }

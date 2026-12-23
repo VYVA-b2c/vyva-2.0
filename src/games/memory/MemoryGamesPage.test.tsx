@@ -27,7 +27,7 @@ function LocationProbe() {
 
 function renderPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/memory-games"]}>
+    <MemoryRouter initialEntries={["/memory-games"]}>
       <Routes>
         <Route path="/memory-games" element={<MemoryGamesPage />} />
         <Route path="/mind-memory" element={<LocationProbe />} />

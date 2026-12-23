@@ -295,7 +295,7 @@ describe("app shell route layout", () => {
 
   it("shows the bottom dock on the canonical Brain Coach main menu", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/mind-memory"]}>
+      <MemoryRouter initialEntries={["/mind-memory"]}>
         <AppShell>
           <div>Brain menu</div>
         </AppShell>
@@ -309,7 +309,7 @@ describe("app shell route layout", () => {
     window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/benefits"]}>
+      <MemoryRouter initialEntries={["/benefits"]}>
         <AppShell>
           <div>Benefits content</div>
         </AppShell>
@@ -326,7 +326,7 @@ describe("app shell route layout", () => {
 
   it("hides the bottom dock inside Brain Coach module hubs", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/memory-games"]}>
+      <MemoryRouter initialEntries={["/memory-games"]}>
         <AppShell>
           <div>Memory module</div>
         </AppShell>
@@ -353,7 +353,7 @@ describe("app shell route layout", () => {
     ["/mind-memory/cognitive-assessment", false],
   ] as const)("starts the owned Brain Coach surface flush with the viewport on %s", (path, dockless) => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path]}>
         <AppShell>
           <div>Brain Coach page content</div>
         </AppShell>
@@ -370,7 +370,7 @@ describe("app shell route layout", () => {
   it("uses the saved dark surface for development Brain Coach hubs", () => {
     window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/dev/brain/focus"]}>
+      <MemoryRouter initialEntries={["/dev/brain/focus"]}>
         <AppShell>
           <div>Focus hub</div>
         </AppShell>
@@ -386,7 +386,7 @@ describe("app shell route layout", () => {
 
   it("removes the global dock and bottom reservation from a focused Concierge task", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/concierge/task/task-1"]}>
+      <MemoryRouter initialEntries={["/concierge/task/task-1"]}>
         <AppShell><div>Provider task</div></AppShell>
       </MemoryRouter>,
     );
@@ -397,7 +397,7 @@ describe("app shell route layout", () => {
 
   it("lets the dev movement guide own the full screen without the global header or dock", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/dev/social-rooms/morning-movement/exercises/chair-yoga"]}>
+      <MemoryRouter initialEntries={["/dev/social-rooms/morning-movement/exercises/chair-yoga"]}>
         <AppShell>
           <div>Movement guide content</div>
         </AppShell>
@@ -438,7 +438,7 @@ describe("app shell route layout", () => {
     (path) => {
       window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
       render(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+        <MemoryRouter initialEntries={[path]}>
           <AppShell>
             <div>Menu page content</div>
           </AppShell>
@@ -494,7 +494,7 @@ describe("app shell route layout", () => {
     "hides the prototype dock on %s",
     (path) => {
       render(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+        <MemoryRouter initialEntries={[path]}>
           <AppShell>
             <div>Focused page content</div>
           </AppShell>
@@ -508,7 +508,7 @@ describe("app shell route layout", () => {
   it.each(["/social-rooms/morning-movement", "/dev/social-rooms/morning-movement"])(
     "lets the Movement page own its canonical header on %s",
     (path) => {
-      render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+      render(<MemoryRouter initialEntries={[path]}>
         <AppShell><div>Movement page content</div></AppShell>
       </MemoryRouter>);
       expect(screen.queryByTestId("status-bar")).not.toBeInTheDocument();
@@ -520,7 +520,7 @@ describe("app shell route layout", () => {
     "uses the canonical single-header shell and shared dock on %s",
     (path) => {
       render(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+        <MemoryRouter initialEntries={[path]}>
           <AppShell>
             <div>Vitals page content</div>
           </AppShell>
@@ -539,7 +539,7 @@ describe("app shell route layout", () => {
 
   it("keeps the shared prototype dock on the canonical longevity plan", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/dev/home-master/health-plan"]}>
+      <MemoryRouter initialEntries={["/dev/home-master/health-plan"]}>
         <AppShell>
           <div>Longevity plan content</div>
         </AppShell>
@@ -551,7 +551,7 @@ describe("app shell route layout", () => {
 
   it("keeps the shared prototype dock on the canonical symptom report", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/dev/home-master/symptom-report"]}>
+      <MemoryRouter initialEntries={["/dev/home-master/symptom-report"]}>
         <AppShell>
           <div>Symptom report content</div>
         </AppShell>
@@ -590,7 +590,7 @@ describe("app shell voice dock", () => {
 
   function renderShell(path = "/") {
     return render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path]}>
         <AppShell>
           <div>Page content</div>
         </AppShell>

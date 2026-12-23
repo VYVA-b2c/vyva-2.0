@@ -228,7 +228,7 @@ function renderScreen(
 
   const renderTree = () => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={initialEntries}>
+      <MemoryRouter initialEntries={initialEntries}>
         <LocationProbe />
         {mode === "route"
           ? <RoutedConciergeRoutes />

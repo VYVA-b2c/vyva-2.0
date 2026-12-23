@@ -120,7 +120,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 function renderPage(rowsOverride?: ConciergeReadinessRow[], channelRowsOverride = defaultChannelRows()) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/concierge-readiness"]}>
+    <MemoryRouter initialEntries={["/admin/concierge-readiness"]}>
       <AdminMenu><ConciergeReadinessAdminPage rowsOverride={rowsOverride} channelRowsOverride={channelRowsOverride} /></AdminMenu>
     </MemoryRouter>,
   );

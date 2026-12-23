@@ -11,7 +11,7 @@ describe("AttentionBoostersPage", () => {
 
   it("opens Listen Closely from the Focus & React hub", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/attention-boosters"]}>
+      <MemoryRouter initialEntries={["/attention-boosters"]}>
         <Routes>
           <Route path="/attention-boosters" element={<AttentionBoostersPage />} />
           <Route path="/brain-coach/activity/listen_closely" element={<h1>Listen Closely game</h1>} />

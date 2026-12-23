@@ -2882,7 +2882,7 @@ router.get("/participate/pulse", async (req: Request, res: Response) => {
   return res.json({ pulse });
 });
 
-router.post("/participate/events/:eventId/respond", async (req: Request, res: Response) => {
+router.post("/participate/events/:eventId/respond", async (req: Request<{ eventId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -2903,7 +2903,7 @@ router.post("/participate/events/:eventId/respond", async (req: Request, res: Re
   }
 });
 
-router.post("/participate/events/:eventId/ask-vyva", async (req: Request, res: Response) => {
+router.post("/participate/events/:eventId/ask-vyva", async (req: Request<{ eventId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3053,7 +3053,7 @@ router.post("/share-dropbox/notes", async (req: Request, res: Response) => {
   });
 });
 
-router.patch("/share-dropbox/notes/:noteId", async (req: Request, res: Response) => {
+router.patch("/share-dropbox/notes/:noteId", async (req: Request<{ noteId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3089,7 +3089,7 @@ router.patch("/share-dropbox/notes/:noteId", async (req: Request, res: Response)
   return res.json({ ok: true, note: formatShareDropboxNote(updated, audio, normalizeLanguage(req.body?.lang)) });
 });
 
-router.get("/share-dropbox/notes/:noteId/audio", async (req: Request, res: Response) => {
+router.get("/share-dropbox/notes/:noteId/audio", async (req: Request<{ noteId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3106,7 +3106,7 @@ router.get("/share-dropbox/notes/:noteId/audio", async (req: Request, res: Respo
   return res.send(bytes);
 });
 
-router.delete("/share-dropbox/notes/:noteId", async (req: Request, res: Response) => {
+router.delete("/share-dropbox/notes/:noteId", async (req: Request<{ noteId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3115,7 +3115,7 @@ router.delete("/share-dropbox/notes/:noteId", async (req: Request, res: Response
   return res.json({ ok: true });
 });
 
-router.post("/share-dropbox/notes/:noteId/publish", async (req: Request, res: Response) => {
+router.post("/share-dropbox/notes/:noteId/publish", async (req: Request<{ noteId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3250,7 +3250,7 @@ router.post("/share-dropbox/notes/:noteId/publish", async (req: Request, res: Re
   });
 });
 
-router.get("/rooms/:slug", async (req: Request, res: Response) => {
+router.get("/rooms/:slug", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolvePublicUserId(req);
   const profile = await loadProfileSummary(userId);
   const rawLanguage = (req.query.lang as string | undefined) ?? profile.appLanguage;
@@ -3315,7 +3315,7 @@ router.get("/rooms/:slug", async (req: Request, res: Response) => {
   });
 });
 
-router.get("/rooms/:slug/pulse", async (req: Request, res: Response) => {
+router.get("/rooms/:slug/pulse", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolvePublicUserId(req);
   const profile = await loadProfileSummary(userId);
   const language = normalizeLanguage((req.query.lang as string | undefined) ?? profile.language);
@@ -3331,7 +3331,7 @@ router.get("/rooms/:slug/pulse", async (req: Request, res: Response) => {
   return res.json({ pulse });
 });
 
-router.post("/rooms/:slug/plans/:planId/respond", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/plans/:planId/respond", async (req: Request<{ slug: string; planId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3381,7 +3381,7 @@ router.post("/rooms/:slug/plans/:planId/respond", async (req: Request, res: Resp
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/plans/:planId/replies", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/plans/:planId/replies", async (req: Request<{ slug: string; planId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3413,7 +3413,7 @@ router.post("/rooms/:slug/plans/:planId/replies", async (req: Request, res: Resp
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/plans/:planId/replies/:replyId/withdraw", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/plans/:planId/replies/:replyId/withdraw", async (req: Request<{ slug: string; planId: string; replyId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3438,7 +3438,7 @@ router.post("/rooms/:slug/plans/:planId/replies/:replyId/withdraw", async (req: 
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/plans/:planId/helpers/:action/clear", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/plans/:planId/helpers/:action/clear", async (req: Request<{ slug: string; planId: string; action: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3468,7 +3468,7 @@ router.post("/rooms/:slug/plans/:planId/helpers/:action/clear", async (req: Requ
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/music-threads/:threadId/entries", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/music-threads/:threadId/entries", async (req: Request<{ slug: string; threadId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3500,7 +3500,7 @@ router.post("/rooms/:slug/music-threads/:threadId/entries", async (req: Request,
   return res.json({ ok: true, entry: result.entry, thread: result.thread });
 });
 
-router.post("/rooms/:slug/music-circle/items", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/music-circle/items", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3540,7 +3540,7 @@ router.post("/rooms/:slug/music-circle/items", async (req: Request, res: Respons
   return res.json({ ok: true, item: result.item, musicCircle: result.musicCircle });
 });
 
-router.post("/rooms/:slug/music-circle/items/:itemId/reactions", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/music-circle/items/:itemId/reactions", async (req: Request<{ slug: string; itemId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3574,7 +3574,7 @@ router.post("/rooms/:slug/music-circle/items/:itemId/reactions", async (req: Req
   return res.json({ ok: true, item: result.item, musicCircle: result.musicCircle });
 });
 
-router.post("/rooms/:slug/polls/:pollId/vote", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/polls/:pollId/vote", async (req: Request<{ slug: string; pollId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3620,7 +3620,7 @@ router.post("/rooms/:slug/polls/:pollId/vote", async (req: Request, res: Respons
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/proposals", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/proposals", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3655,7 +3655,7 @@ router.post("/rooms/:slug/proposals", async (req: Request, res: Response) => {
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/plans/:planId/withdraw", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/plans/:planId/withdraw", async (req: Request<{ slug: string; planId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3679,7 +3679,7 @@ router.post("/rooms/:slug/plans/:planId/withdraw", async (req: Request, res: Res
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/safety-reports", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/safety-reports", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3741,7 +3741,7 @@ router.post("/rooms/:slug/safety-reports", async (req: Request, res: Response) =
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/safety-acknowledgement", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/safety-acknowledgement", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3764,7 +3764,7 @@ router.post("/rooms/:slug/safety-acknowledgement", async (req: Request, res: Res
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/comfort-check", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/comfort-check", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3788,7 +3788,7 @@ router.post("/rooms/:slug/comfort-check", async (req: Request, res: Response) =>
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/quiet-pause", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/quiet-pause", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3812,7 +3812,7 @@ router.post("/rooms/:slug/quiet-pause", async (req: Request, res: Response) => {
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/notifications/:notificationId/read", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/notifications/:notificationId/read", async (req: Request<{ slug: string; notificationId: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3836,7 +3836,7 @@ router.post("/rooms/:slug/notifications/:notificationId/read", async (req: Reque
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/notifications/read-all", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/notifications/read-all", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3859,7 +3859,7 @@ router.post("/rooms/:slug/notifications/read-all", async (req: Request, res: Res
   return res.json({ ok: true, ...result });
 });
 
-router.post("/rooms/:slug/enter", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/enter", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3947,7 +3947,7 @@ router.post("/rooms/:slug/leave", async (req: Request, res: Response) => {
   return res.json({ ok: true });
 });
 
-router.post("/rooms/:slug/game-round", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/game-round", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -3972,7 +3972,7 @@ router.post("/rooms/:slug/game-round", async (req: Request, res: Response) => {
   });
 });
 
-router.post("/rooms/:slug/message", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/message", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -4003,7 +4003,7 @@ router.post("/rooms/:slug/message", async (req: Request, res: Response) => {
   });
 });
 
-router.post("/rooms/:slug/match", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/match", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -4164,7 +4164,7 @@ router.post("/rooms/:slug/match", async (req: Request, res: Response) => {
   });
 });
 
-router.post("/rooms/:slug/connect", async (req: Request, res: Response) => {
+router.post("/rooms/:slug/connect", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 

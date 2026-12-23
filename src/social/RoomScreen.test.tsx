@@ -297,7 +297,7 @@ type RoomInitialEntry = string | { pathname: string; state?: unknown };
 
 function renderRoom(initialEntry: RoomInitialEntry = "/social-rooms/morning-movement") {
   render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialEntry]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/social-rooms/morning-movement/exercises/:exerciseId" element={<><MovementExerciseGuideScreen /><LocationProbe /></>} />
         <Route path="/dev/social-rooms/morning-movement/exercises/:exerciseId" element={<><MovementExerciseGuideScreen /><LocationProbe /></>} />

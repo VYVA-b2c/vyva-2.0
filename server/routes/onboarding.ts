@@ -1582,7 +1582,7 @@ async function mergeSectionIntoConsent(
     .where(eq(profiles.id, userId));
 }
 
-onboardingRouter.post("/section/:sectionId", async (req: Request, res: Response) => {
+onboardingRouter.post("/section/:sectionId", async (req: Request<{ sectionId: string }>, res: Response) => {
   const accountUserId = requireUser(req, res);
   if (!accountUserId) return;
   const userId = await requireActiveProfileId(accountUserId, res);

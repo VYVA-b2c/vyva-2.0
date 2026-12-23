@@ -79,7 +79,7 @@ function renderPage() {
   queryClient.setQueryData(["/api/admin/home/fast-help-outcomes?days=30"], fastHelpOutcomes);
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/workflows"]}>
+      <MemoryRouter initialEntries={["/admin/workflows"]}>
         <AdminMenu><WorkflowCoverageAdminPage /></AdminMenu>
       </MemoryRouter>
     </QueryClientProvider>,

@@ -60,12 +60,12 @@ const updateSessionBodySchema = z.object({
   comfortRating: z.number().int().min(1).max(5).optional(),
   stoppedReason: z.string().trim().max(240).optional(),
   eventType: z.string().trim().max(80).optional(),
-  eventPayload: z.record(z.unknown()).optional(),
+  eventPayload: z.record(z.string(), z.unknown()).optional(),
 });
 
 const eventBodySchema = z.object({
   eventType: z.string().trim().min(1).max(80),
-  payload: z.record(z.unknown()).default({}),
+  payload: z.record(z.string(), z.unknown()).default({}),
 });
 
 async function activeProfileId(req: Request, res: Response) {
@@ -376,7 +376,7 @@ router.patch("/sessions/:id", async (req: Request, res: Response) => {
   }
 });
 
-router.post("/sessions/:id/events", async (req: Request, res: Response) => {
+router.post("/sessions/:id/events", async (req: Request<{ id: string }>, res: Response) => {
   const profileId = await activeProfileId(req, res);
   if (!profileId) return;
 

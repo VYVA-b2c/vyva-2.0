@@ -11,7 +11,7 @@ function LocationProbe() {
 
 function renderLanguageGames() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/language"]}>
+    <MemoryRouter initialEntries={["/language"]}>
       <Routes>
         <Route path="/language" element={<LanguageGamesPage />} />
         <Route path="/learn" element={<LocationProbe />} />

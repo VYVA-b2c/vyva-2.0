@@ -78,7 +78,7 @@ function seedOnboardingState(profile: Record<string, unknown> = {}) {
 function renderSection(section: ReactNode, initialState: Record<string, unknown> = {}) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[{ pathname: "/onboarding/profile", state: initialState }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={[{ pathname: "/onboarding/profile", state: initialState }]}>
         {section}
       </MemoryRouter>
     </QueryClientProvider>,

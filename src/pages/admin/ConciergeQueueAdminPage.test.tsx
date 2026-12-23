@@ -410,7 +410,7 @@ function renderPage(items: OperatorConciergeQueueItem[] = [confirmedTask, needsI
   });
 
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/concierge-queue"]}>
+    <MemoryRouter initialEntries={["/admin/concierge-queue"]}>
       <ConciergeQueueAdminPage />
     </MemoryRouter>,
   );

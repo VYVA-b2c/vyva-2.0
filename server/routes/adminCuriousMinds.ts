@@ -10,7 +10,7 @@ const reviewQuerySchema = z.object({
 
 const reviewPatchSchema = z.object({
   action: z.enum(["approve", "reject"]),
-  values: z.record(z.string()).optional().default({}),
+  values: z.record(z.string(), z.string()).optional().default({}),
   reviewer: z.string().trim().min(1).max(160).optional(),
 });
 

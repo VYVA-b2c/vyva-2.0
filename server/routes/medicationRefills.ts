@@ -37,11 +37,11 @@ const photoSchema = z.object({
   medicineId: z.string().uuid().optional(),
 });
 
-async function resolveProfileId(req: Request, res: Response) {
+async function resolveProfileId(req: Request<{ profileId: string }>, res: Response) {
   return req.params.profileId === "me" ? requireActiveProfileId(req.user!.id, res) : req.params.profileId;
 }
 
-async function requireInventoryAccess(req: Request, res: Response): Promise<{ profileId: string; access: CaregiverDomainAccessContext } | null> {
+async function requireInventoryAccess(req: Request<{ profileId: string }>, res: Response): Promise<{ profileId: string; access: CaregiverDomainAccessContext } | null> {
   const profileId = await resolveProfileId(req, res);
   if (!profileId) return null;
   const access = await resolveDomainAccess({
@@ -59,7 +59,7 @@ async function requireInventoryAccess(req: Request, res: Response): Promise<{ pr
   return { profileId, access };
 }
 
-async function requireRefillReadAccess(req: Request, res: Response): Promise<{ profileId: string; access: CaregiverDomainAccessContext } | null> {
+async function requireRefillReadAccess(req: Request<{ profileId: string }>, res: Response): Promise<{ profileId: string; access: CaregiverDomainAccessContext } | null> {
   const profileId = await resolveProfileId(req, res);
   if (!profileId) return null;
   const access = await resolveDomainAccess({
@@ -100,7 +100,7 @@ async function actorName(actorUserId: string) {
   return actor?.preferredName?.trim() || actor?.fullName?.trim() || actor?.email?.trim() || "VYVA user";
 }
 
-async function saveInventoryEvent(req: Request, res: Response, eventType: "purchase" | "stock_count") {
+async function saveInventoryEvent(req: Request<{ profileId: string; medicineId: string }>, res: Response, eventType: "purchase" | "stock_count") {
   const context = await requireInventoryAccess(req, res);
   if (!context) return;
   const parsed = inventoryEventSchema.safeParse(req.body);
@@ -151,7 +151,7 @@ async function saveInventoryEvent(req: Request, res: Response, eventType: "purch
   return res.status(201).json({ summary, alerts: alerts.map((alert) => serializeRefillAlert(alert, summaries.find((item) => item.medicineId === alert.medicine_id)?.medicineName)) });
 }
 
-router.get("/:profileId", async (req: Request, res: Response) => {
+router.get("/:profileId", async (req: Request<{ profileId: string }>, res: Response) => {
   try {
     const context = await requireRefillReadAccess(req, res);
     if (!context) return;

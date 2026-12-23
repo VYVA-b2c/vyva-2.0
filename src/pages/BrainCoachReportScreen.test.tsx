@@ -112,7 +112,7 @@ function renderReport(data: unknown = progress) {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/informes/brain-coach"]}>
+      <MemoryRouter initialEntries={["/informes/brain-coach"]}>
         <LocationProbe />
         <BrainCoachReportScreen />
       </MemoryRouter>

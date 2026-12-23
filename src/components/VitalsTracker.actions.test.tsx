@@ -74,7 +74,7 @@ function renderTracker(
 ) {
   setupApi(recommendedAction, acknowledgedAt);
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/health/vitals"]}>
+    <MemoryRouter initialEntries={["/health/vitals"]}>
       <Routes>
         <Route
           path="/health/vitals"
@@ -120,7 +120,7 @@ describe("Vitals safety service actions", () => {
     apiFetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VitalsTracker userId="user-1" userConditions={[]} language="en" />
       </MemoryRouter>,
     );
