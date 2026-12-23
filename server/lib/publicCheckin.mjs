@@ -1,0 +1,135 @@
+import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
+import {hash,agent,callBody} from "./privateAppointment.mjs";
+
+export const purpose="vyva_b2c_checkin_weekly_v1";
+const weekdays={es:"lun mar mié jue vie sáb dom",fr:"lun mar mer jeu ven sam dim"};
+const clock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
+export function nextDue(p,now){
+  const first=Date.parse(clock.format(now).slice(0,10)+"T12:00Z");
+  for(let i=0;i<8;i++){
+    const date=new Date(first+i*86400000);
+    if(!p.days.includes(date.getUTCDay()||7))continue;
+    const local=date.toISOString().slice(0,10)+" "+p.time;
+    for(const offset of ["01","02"]){
+      const at=Date.parse(local.replace(" ","T")+":00+"+offset+":00");
+      if(at>now&&clock.format(at)===local)return at;
+    }
+  }
+  throw Error("Invalid schedule");
+}
+export function parseRequest(m){
+  if(m.type!=="text"||!/^\+34[6789]\d{8}$/.test(m.from))return;
+  const [title,when,retry,tag,...extra]=m.text.trim().split(/\r?\n/);
+  const language=title==="VYVA · Confirmo llamadas automáticas semanales en español"?"es":
+    ["fr","en","de","pt"].find((_,i)=>title==="VYVA · Je confirme les appels automatiques hebdomadaires en "+["français","anglais","allemand","portugais"][i]);
+  if(!language||extra.length||!tag||tag!=="#"+hash(m.from+"|"+[title,when,retry].join("\n")).slice(0,16))return;
+  const [labels,time,tz,...rest]=when.split(" · ");
+  if(rest.length||tz!=="Paris"||!/^(0[89]|1\d|20):[0-5]\d$/.test(time))return;
+  const days=labels.split(", ").map(v=>(weekdays[language]||weekdays.fr).split(" ").indexOf(v)+1);
+  if(days.includes(0)||new Set(days).size!==days.length)return;
+  const match=(language==="es"?/^Reintentos sin respuesta: ([0-4]) x (0|10|15|30) min$/:/^Rappels sans réponse : ([0-4]) x (0|10|15|30) min$/).exec(retry);
+  if(!match||(+match[1]===0)!==(+match[2]===0))return;
+  return {days,time,language,retries:+match[1],delay:+match[2]};
+}
+
+// A signed Meta message from the number itself is the consent record.
+// Never take a destination from the text. Keep raw numbers out of the log.
+function identity(key,phone){
+  const recipient=createHmac("sha256",key).update(purpose+phone).digest("hex");
+  return {recipient,id:recipient.slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,"$1-$2-$3-$4-$5")};
+}
+function protect(key,phone){
+  const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);
+  return Buffer.concat([iv,cipher.update(phone,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");
+}
+function reveal(key,value){
+  const data=Buffer.from(value,"base64"),dec=createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),data.subarray(0,12));
+  dec.setAuthTag(data.subarray(-16));
+  return Buffer.concat([dec.update(data.subarray(12,-16)),dec.final()]).toString();
+}
+export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
+  const stamp=Date.parse(m.receivedAt),stop=/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
+  const request=m.type==="text"&&m.text.startsWith("VYVA · ");
+  if(!stop&&!request)return false;
+  if(!/^\+34[6789]\d{8}$/.test(m.from))return false;
+  const {id,recipient}=identity(key,m.from);
+  if(!Number.isFinite(stamp)||stamp>now+60000)return request;
+  if(stop){
+    const row=await db.query(`update communications_log set metadata=jsonb_build_object('phase','stopped','stamp',$3::bigint,'language',metadata->>'language')
+      where id=$1 and purpose=$2 and (metadata->>'stamp')::bigint<=$3 and metadata->>'phase'='active' returning metadata`,[id,purpose,stamp]);
+    if(row.rows.length&&stamp>now-86400000)await reply(m.from,row.rows[0].metadata.language==="es"?"Llamadas de VYVA canceladas.":"Appels VYVA arrêtés.");
+    return / vyva[.!]?$/i.test(m.text);
+  }
+  if(now-stamp>3600000)return true;
+  const p=parseRequest(m);
+  if(!p){
+    await reply(m.from,"VYVA · Vérifiez le numéro et renvoyez le message sans modification. / Comprueba el número y envía el mensaje sin cambios.");
+    return true;
+  }
+  const due=nextDue(p,now),es=p.language==="es";
+  if(!await allowed(m.from,due,false,0,p.language)){
+    await reply(m.from,es?"No se han activado las llamadas. Revisa tus preferencias.":"Appels non activés. Vérifiez vos préférences.");
+    return true;
+  }
+  const data={...p,stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
+  const result=await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
+    values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
+    on conflict(id) do update set metadata=excluded.metadata ||
+      jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
+    where communications_log.purpose=$3 and communications_log.recipient=$2 and
+      (communications_log.metadata->>'stamp')::bigint < $5 returning id`,[id,recipient,purpose,JSON.stringify(data),stamp]);
+  if(result.rows.length){
+    const first=new Intl.DateTimeFormat(es?"es":"fr",{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(due);
+    await reply(m.from,es?"Llamadas semanales activadas. Primera llamada: "+first+" (París). Para cancelar, envía STOP VYVA.":"Appels hebdomadaires activés. Premier appel le "+first+" (Paris). Pour arrêter, envoyez STOP VYVA.");
+  }
+  return true;
+}
+
+export async function dispatch(db,key,route,allowed,send,now=Date.now()){
+  const rows=await db.query(`select id,metadata from communications_log where purpose=$1 and metadata->>'phase'='active'
+    and (metadata->>'due')::bigint <= $2 order by (metadata->>'due')::bigint desc`,[purpose,now]);
+  const queue=rows.rows.slice();
+  let errors=0;
+  async function worker(){
+    while(queue.length){
+      const {id,metadata:p}=queue.shift();
+      try{
+        const phone=reveal(key,p.number);
+        if(identity(key,phone).id!==id||p.line!==route.line||p.sender!==route.phoneId||!p.consent||!["es","fr","en","de","pt"].includes(p.language))continue;
+        const date=clock.format(p.due).slice(0,10),count=p.lastDate===date?Number(p.count):0;
+        const fresh=()=>Math.max(Date.now(),now)-p.due<120000;
+        const go=fresh()&&await allowed(phone,p.due,p.attempt>0,count,p.language)&&fresh();
+        const appointment=randomUUID(),patch={due:nextDue(p,now),attempt:0};
+        if(go)Object.assign(patch,{call:appointment,lastDate:date,count:count+1,attempted:p.attempt,claim:p.due,outcome:"claimed",conversation:null});
+        const claimed=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
+          and metadata=$3::jsonb returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
+        if(!go||!claimed.rows.length||!fresh())continue;
+        // Advance before sending. A timeout is ambiguous and must never redial.
+        const result=await send(callBody({route,phone,id:appointment},p.language));
+        if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
+        await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
+          where id=$1 and metadata->>'call'=$2 and metadata->>'outcome'='claimed'`,[id,appointment,result.conversation_id]);
+      }catch{errors++}
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(8,queue.length)},worker));
+  if(errors)throw Error("Check-in dispatch incomplete");
+}
+export async function finish(db,key,route,event,now=Date.now()){
+  const d=event?.data,fail=event?.type==="call_initiation_failure",sip=d?.metadata?.body,call=d?.metadata?.phone_call;
+  if(d?.agent_id!==agent||!d.conversation_id)return;
+  if(fail?(d.metadata?.type!=="sip"||sip?.from_number!=="+"+route.digits):
+    (event.type!=="post_call_transcription"||call?.direction!=="outbound"||call.agent_number!=="+"+route.digits||!["done","failed"].includes(d.status)))return;
+  const phone=fail?sip.to_number:call.external_number;
+  if(typeof phone!=="string")return;
+  const {id}=identity(key,phone);
+  const r=await db.query(`select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'outcome'='dispatched' and metadata->>'conversation'=$3`,[id,purpose,d.conversation_id]);
+  const p=r.rows[0]?.metadata;
+  if(!p||(!fail&&d.conversation_initiation_client_data?.dynamic_variables?.appointment_id!==p.call))return;
+  const patch={outcome:fail?"failed":d.status};
+  const retry=now+p.delay*60000;
+  const reason=String(d.failure_reason??d.metadata?.termination_reason??"").toLowerCase();
+  if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due&&clock.format(retry).slice(0,10)===p.lastDate)
+    Object.assign(patch,{due:retry,attempt:p.attempted+1});
+  await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and metadata=$2::jsonb",[id,JSON.stringify(p),JSON.stringify(patch)]);
+}
