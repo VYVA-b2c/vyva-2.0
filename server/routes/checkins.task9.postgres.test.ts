@@ -383,15 +383,22 @@ describeRealPostgres("Task 9 real PostgreSQL repository and route idempotency", 
 
   it("uses the real PostgreSQL route path for trusted modality and persisted retry", async () => {
     const app = await createApp({ modality: "voice" });
+    const lowAnswers = {
+      ...baseAnswers,
+      energy_level: 2,
+      mood: "triste",
+      sleep_quality: "mal",
+      social_contact: "no",
+    };
     const first = await request(app)
       .post("/api/checkins/analyze")
-      .send({ language: "es", duration_seconds: 20, answers: baseAnswers });
+      .send({ language: "es", duration_seconds: 20, answers: lowAnswers });
     expect(first.status).toBe(200);
     expect(first.body.meta.orchestration.persistence_status).toBe("created");
 
     const retry = await request(app)
       .post("/api/checkins/analyze")
-      .send({ language: "es", duration_seconds: 20, modality: "text", answers: baseAnswers });
+      .send({ language: "es", duration_seconds: 20, modality: "text", answers: lowAnswers });
     expect(retry.status).toBe(200);
     expect(retry.body.session_id).toBe(first.body.session_id);
     expect(retry.body.result).toEqual(first.body.result);
@@ -404,6 +411,32 @@ describeRealPostgres("Task 9 real PostgreSQL repository and route idempotency", 
     );
     expect(Number(rows.rows[0]?.count ?? 0)).toBe(1);
     expect(rows.rows[0]?.status).toBe("completed");
+
+    const readTrend = () => postgres().query(
+      `select total_checkins, consecutive_low_energy, consecutive_poor_sleep,
+              consecutive_no_social, consecutive_low_mood
+       from public.checkin_trend_state where user_id = 'user-task9-pg'`,
+    );
+    expect((await readTrend()).rows).toEqual([{
+      total_checkins: 1,
+      consecutive_low_energy: 1,
+      consecutive_poor_sleep: 1,
+      consecutive_no_social: 1,
+      consecutive_low_mood: 1,
+    }]);
+
+    const next = await request(app)
+      .post("/api/checkins/analyze")
+      .send({ language: "es", duration_seconds: 20, answers: baseAnswers });
+    expect(next.status).toBe(200);
+    expect(next.body.meta.orchestration.persistence_status).toBe("created");
+    expect((await readTrend()).rows).toEqual([{
+      total_checkins: 2,
+      consecutive_low_energy: 0,
+      consecutive_poor_sleep: 0,
+      consecutive_no_social: 0,
+      consecutive_low_mood: 0,
+    }]);
     expect(postgresVersion).toMatch(/PostgreSQL/i);
   });
 
