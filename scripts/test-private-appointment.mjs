@@ -12,6 +12,9 @@ for(const [country,language,expected] of [["ES",undefined,"es"],["FR",undefined,
    PRIVATE_CHECKIN_MARKET:country,PRIVATE_CHECKIN_FR_ENABLED:"1",PRIVATE_CHECKIN_FR_PHONE_ID:"fake-fr",PRIVATE_CHECKIN_FR_ACCOUNT_ID:"fake",
    PRIVATE_CHECKIN_ENABLED:"1",VERCEL_ENV:"production"};
  const c=config(env,[sender]);
+ assert(!config(env,[sender],c.end+1));
+ assert.equal(config(env,[sender],c.end+1,true).id,c.id);
+ assert(!config(env,[sender],c.end+86400000,true));
  assert(c.route.digits.endsWith(es?"4176":"0212"));
  for(const bad of [{VERCEL_ENV:"preview"},{PRIVATE_CHECKIN_ENABLED:"0"},{PRIVATE_CHECKIN_MARKET:""},{PRIVATE_CHECKIN_MARKET:es?"FR":"ES"}])assert(!config({...env,...bad},[sender]));
  if(!es)assert(!config({...env,PRIVATE_CHECKIN_FR_ENABLED:"0"},[sender]));
@@ -39,7 +42,7 @@ for(const [country,language,expected] of [["ES",undefined,"es"],["FR",undefined,
  assert.equal(yes.state,"confirmed");assert.equal(no.state,"cancelled");
  assert.deepEqual(replies(event(0),{...c,phone:"+34000000001"}),[]);
  assert.deepEqual(replies(event(0),{...c,route:{...c.route,phoneId:"wrong"}}),[]);
- if(db)for(const cancel of [true,false]){
+ if(db)for(const scenario of ["cancel","done","busy"]){
   await db.exec("truncate communications_log");
   assert(await reserve(db,c,prefs));assert(!await reserve(db,c,prefs));
   await assert.rejects(decide(db,c,yes),/Awaiting WhatsApp receipt/);
@@ -48,9 +51,9 @@ for(const [country,language,expected] of [["ES",undefined,"es"],["FR",undefined,
   assert(!await decide(db,c,{...yes,parent:"wamid.other"}));
   assert(!await decide(db,c,{...yes,language:"de"}));
   assert(await decide(db,c,yes));assert(!await decide(db,c,yes));assert(!await dueNow(db,c));
-  if(cancel){assert(await decide(db,c,no));assert(!await decide(db,c,yes))}
+  if(scenario==="cancel"){assert(await decide(db,c,no));assert(!await decide(db,c,yes))}
   await db.exec("update communications_log set metadata=metadata||jsonb_build_object('due',floor(extract(epoch from now())*1000)-500)");
-  if(cancel){assert(!await dueNow(db,c));continue}
+  if(scenario==="cancel"){assert(!await dueNow(db,c));continue}
   const saved=await dueNow(db,c);
   assert.equal(saved,expected);
   const claims=await Promise.all([dueNow(db,c,saved),dueNow(db,c,saved)]);
@@ -59,6 +62,14 @@ for(const [country,language,expected] of [["ES",undefined,"es"],["FR",undefined,
   assert.equal(body.conversation_initiation_client_data.conversation_config_override.agent.language,expected);
   assert.equal(body.agent_phone_number_id,c.route.line);
   const data={...body,status:"done",conversation_id:"fake",metadata:{phone_call:{direction:"outbound",external_number:phone,agent_number:"+"+c.route.digits}}};
+  if(scenario==="busy"){
+    const failure={type:"call_initiation_failure",data:{agent_id:agent,conversation_id:"fake",metadata:{type:"sip",body:{from_number:"+"+c.route.digits,to_number:phone}}}};
+    assert(!await finishCall(db,c,failure));
+    await db.exec("update communications_log set metadata=metadata||jsonb_build_object('phase','dispatched','conversation','fake')");
+    assert(!await finishCall(db,c,{...failure,data:{...failure.data,conversation_id:"wrong"}}));
+    assert(await finishCall(db,c,failure));assert(!await finishCall(db,c,failure));assert(!await dueNow(db,c,saved));
+    continue;
+  }
   const cb={type:"post_call_transcription",data};
   assert(!await finishCall(db,c,{...cb,data:{...data,agent_id:"wrong"}}));
   assert(await finishCall(db,c,cb));assert(!await finishCall(db,c,cb));assert(!await dueNow(db,c,saved));

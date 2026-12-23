@@ -6,16 +6,16 @@ import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthSchedu
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
 
-function active(){
+function active(receiptOnly=false){
   const env=process.env,market=env.PRIVATE_CHECKIN_MARKET;
   if(!market)return null;
   const sender=marketSender(market);
   if(!sender||!env[sender.tokenEnv]||!env[sender.appSecretEnv])return null;
-  return config(env,registeredSenders().filter(s=>s.id===sender.id||s.phoneId===sender.phoneId));
+  return config(env,registeredSenders().filter(s=>s.id===sender.id||s.phoneId===sender.phoneId),Date.now(),receiptOnly);
 }
 type Booking=NonNullable<ReturnType<typeof active>>;
 export async function finishPrivateCall(payload:unknown){
-  const c=active();
+  const c=active(true);
   if(c)await finishCall(pool,c,payload);
 }
 const wizard="https://vyva-demo.mokadigital.chatgpt.site";
@@ -123,7 +123,12 @@ async function reconcile(c:Booking,key:string){
 
 export async function runAppointment(){
   const env=process.env,c=active(),key=env.ELEVENLABS_API_KEY;
-  if(!c || !env.CRON_SECRET || env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !key)return;
+  if(!env.CRON_SECRET || env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !key)return;
+  if(!c){
+    const receipt=active(true);
+    if(receipt)return reconcile(receipt,key);
+    return;
+  }
   const language=await dueNow(pool,c);
   if(!language)return reconcile(c,key);
   if(!await allowed(c.phone,"voice_outbound") || !await isolatedLine(c,key,language) || !await dueNow(pool,c,language))return;

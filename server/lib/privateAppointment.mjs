@@ -23,11 +23,11 @@ export function routeFor(phone,env,senders){
   if(r.country==="FR" && (env.PRIVATE_CHECKIN_FR_ENABLED!=="1"||sender.phoneId!==env.PRIVATE_CHECKIN_FR_PHONE_ID||sender.accountId!==env.PRIVATE_CHECKIN_FR_ACCOUNT_ID))return null;
   return {...r,phoneId:sender.phoneId,accountId:sender.accountId,appSecretEnv:sender.appSecretEnv};
 }
-export function config(env,senders,now=Date.now()){
+export function config(env,senders,now=Date.now(),receiptOnly=false){
   const {PRIVATE_CHECKIN_PHONE:phone,PRIVATE_CHECKIN_INVITE_HASH:invite,PRIVATE_CHECKIN_EXPIRES:until}=env;
   const end=Date.parse(until);
   if(env.VERCEL_ENV!=="production"||env.PRIVATE_CHECKIN_ENABLED!=="1"||
-    !/^\+3[34]\d{9}$/.test(phone)||!/^[a-f0-9]{64}$/.test(invite)||!(end>now&&end<=now+7*86400000))return null;
+    !/^\+3[34]\d{9}$/.test(phone)||!/^[a-f0-9]{64}$/.test(invite)||!(end>now-(receiptOnly?86400000:0)&&end<=now+7*86400000))return null;
   const route=routeFor(phone,env,senders);
   if(!route)return null;
   const digest=hash(purpose+":"+invite);
@@ -153,6 +153,17 @@ export function separateTrunk(rows,c,approvedHash) {
 
 export async function finishCall(db,c,payload){
   const d=payload?.data,call=d?.metadata?.phone_call;
+  if(c && payload?.type==="call_initiation_failure"){
+    const sip=d?.metadata?.body;
+    if(d?.agent_id!==agent || d.metadata?.type!=="sip" || sip?.to_number!==c.phone ||
+      sip.from_number!=="+"+c.route.digits || typeof d.conversation_id!=="string" || !d.conversation_id)return false;
+    const failed=await db.query(`update communications_log set metadata=metadata||
+      jsonb_build_object('phase','failed','finishedAt',now())
+      where id=$1 and recipient=$2 and purpose=$3 and metadata->>'line'=$4
+      and metadata->>'phase'='dispatched' and metadata->>'conversation'=$5`,
+      [c.id,c.recipient,purpose,c.route.line,d.conversation_id]);
+    return failed.rowCount===1||failed.affectedRows===1;
+  }
   if(!c||payload?.type!=="post_call_transcription"||d?.agent_id!==agent||
     d?.conversation_initiation_client_data?.dynamic_variables?.appointment_id!==c.id||
     call?.direction!=="outbound"||call.external_number!==c.phone||
