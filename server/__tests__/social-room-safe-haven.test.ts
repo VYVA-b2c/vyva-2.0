@@ -1,15 +1,19 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { authMiddleware, requireAdminUser } from "../middleware/auth.js";
 import socialRoomsRouter from "../routes/socialRooms.js";
+import { createSocialProfileFixture } from "./socialProfileFixture.js";
+
+const socialProfiles = createSocialProfileFixture();
+afterAll(() => socialProfiles.cleanup());
 import adminSocialRoomsRouter from "../routes/adminSocialRooms.js";
 import { summarizePollVoteState } from "../lib/socialRoomPulse.js";
 
 function buildSocialApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api/social", authMiddleware, socialRoomsRouter);
+  app.use("/api/social", authMiddleware, socialProfiles.middleware, socialRoomsRouter);
   return app;
 }
 
@@ -26,7 +30,7 @@ function buildBypassAdminApp() {
   app.use("/api/admin/social", (req, _res, next) => {
     req.user = { id: "admin-test-user", role: "admin" };
     next();
-  }, adminSocialRoomsRouter);
+  }, socialProfiles.middleware, adminSocialRoomsRouter);
   return app;
 }
 
@@ -354,6 +358,7 @@ describe("Together Room safe haven API", () => {
   });
 
   it("matches Reading Room companions from reader profile preferences and sends a protected greeting", async () => {
+    await socialProfiles.seed("reading-profile-candidate", { discoverable: true });
     await request(socialApp)
       .post("/api/social/rooms/reading-room/enter")
       .set("x-user-id", "reading-profile-candidate")
