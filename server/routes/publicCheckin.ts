@@ -1,3 +1,5 @@
+import {approved,alertTemplate,deliverAlerts} from "../lib/trustedCheckin.mjs";
+import {reveal} from "../lib/publicCheckin.mjs";
 import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
@@ -19,6 +21,29 @@ function active(){
   return {key,route};
 }
 type Context=NonNullable<ReturnType<typeof active>>;
+async function alertReady(c:Context,phone:string,language:string,leg:string,dispatching=false){
+  const relay=liveScheduledRelayKey(),apiKey=process.env.ELEVENLABS_API_KEY;
+  if(!relay||!apiKey||await scheduledContactOptedOut(relay,phone))return false;
+  if(dispatching){
+  const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
+  const requested_channel=leg==="whatsapp"?"whatsapp_outbound":"voice_outbound";
+  const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(Date.now());
+  if(outboundDecision({policy,local_time,calls_today:0,purpose:"checkin",requested_channel}).decided_channel!==requested_channel)return false;
+  }
+  if(leg==="whatsapp"){
+    if(!["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??""))return false;
+    const templates=await graph(c,c.route.accountId+"/message_templates?name="+alertTemplate+"&fields=name,status,language,category,components");
+    return templates.data?.filter(t=>approved(t,language,locale(language))).length===1;
+  }
+  const id=process.env.CHECKIN_TRUSTED_AGENT_ID;
+  if(!id||id===agent||!/^agent_[a-zA-Z0-9_]+$/.test(id)||!await isolatedLine(c,apiKey,language))return false;
+  const response=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+id,
+    {headers:{"xi-api-key":apiKey},redirect:"error",signal:AbortSignal.timeout(6000)});
+  if(!response.ok)return false;
+  const info=await response.json();
+  return info.agent_id===id && info.platform_settings?.overrides?.conversation_config_override?.agent?.language===true &&
+    (info.conversation_config?.agent?.language===language||!!info.conversation_config?.language_presets?.[language]);
+}
 function eligibility(c:Context){
   const checks=new Map<string,Promise<boolean>>();
   return async (phone:string,at:number,retry:boolean,count:number,language:string,channel="phone")=>{
@@ -111,6 +136,26 @@ export async function runCheckins(){
       if(data.conversation_id===id&&data.agent_id===agent)await finish(pool,c.key,c.route,{type:"post_call_transcription",data});
     }
   }));
+  await deliverAlerts(pool,purpose,c.key,c.route,reveal,
+    (phone:string,language:string,leg:string)=>alertReady(c,phone,language,leg,true),
+    async(phone:string,language:string,leg:string,token:string)=>{
+      if(leg==="whatsapp"){
+        const result=await graph(c,c.route.phoneId+"/messages",{
+          messaging_product:"whatsapp",to:phone.slice(1),type:"template",
+          template:{name:alertTemplate,language:{code:locale(language)},components:[
+            {type:"button",sub_type:"quick_reply",index:"0",parameters:[{type:"payload",payload:"weekly:trusted:"+token}]}
+          ]}
+        });
+        return result.messages?.[0]?.id;
+      }
+      const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({agent_id:process.env.CHECKIN_TRUSTED_AGENT_ID,agent_phone_number_id:c.route.line,to_number:phone,async:true,
+          conversation_initiation_client_data:{dynamic_variables:{preferred_language:language,appointment_id:token},
+            conversation_config_override:{agent:{language}}}})});
+      if(!response.ok)return;
+      const result=await response.json();
+      return result.success===true?result.conversation_id:undefined;
+    });
 }
 
 export async function requestWeeklyCheckin(req:Request,res:Response){
@@ -122,6 +167,12 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
   if(!c)return res.sendStatus(503);
   try{
     const phone=req.body.phone;
+    if("proche" in p && p.proche){
+      const contact=p.proche;
+      for(const leg of contact.canal==="les_deux"?["whatsapp","phone"]:[contact.canal==="appel"?"phone":"whatsapp"]){
+        if(!await alertReady(c,contact.numero,p.language,leg))return res.sendStatus(422);
+      }
+    }
     if(!await eligibility(c)(phone,nextDue(p,Date.now()),false,0,p.language,p.channel))return res.sendStatus(409);
     const templates=await graph(c,c.route.accountId+"/message_templates?name="+inviteName+"&fields=name,status,language,category,components");
     if(templates.data?.filter(t=>readyInvite(t,p.language)).length!==1)return res.sendStatus(503);

@@ -1,3 +1,4 @@
+import {trustedContact,afterCall,acknowledgeAlert,disposition} from "./trustedCheckin.mjs";
 import {resolve,ownerProof} from "../memory/core/checkin.mjs";
 import {enabled,choices,extract,beforeCall} from "../memory/checkinFacts.mjs";
 import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
@@ -142,7 +143,7 @@ function protect(key,phone){
   const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);
   return Buffer.concat([iv,cipher.update(phone,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");
 }
-function reveal(key,value){
+export function reveal(key,value){
   const data=Buffer.from(value,"base64"),dec=createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),data.subarray(0,12));
   dec.setAuthTag(data.subarray(-16));
   return Buffer.concat([dec.update(data.subarray(12,-16)),dec.final()]).toString();
@@ -172,6 +173,10 @@ async function acknowledge(db,id,m,reply){
   await db.query("update communications_log set metadata=metadata||jsonb_build_object('ackSent',true) where id=$1 and metadata->>'receipt'=$2",[id,receipt]);
 }
 export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
+  if(m.type==="button"&&m.payload?.startsWith("weekly:trusted:")){
+    await acknowledgeAlert(db,purpose,key,route,m,reveal);
+    return true;
+  }
   if(m.type==="button"&&m.payload?.startsWith("weekly:")){
     if(/^\+34[6789]\d{8}$/.test(m.from))await decideInvite(db,key,route,m,allowed,reply,now);
     return true;
@@ -306,7 +311,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           try{form={...JSON.parse(reveal(key,p.choices)),memory:p.memory===true&&!p.memoryPaused&&!p.forget}}catch{}
         }
         const variables=await beforeCall(form,p.language,()=>memory({id,phone,purpose,receipt:p.receipt,call:appointment}));
-        if(enabled()){
+        if(enabled()||p.trusted){
           const current=await db.query("select id from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused)]);
           if(!current.rows.length||!fresh())continue;
         }
@@ -339,17 +344,18 @@ export async function finish(db,key,route,event,now=Date.now()){
   const r=await db.query(`select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'outcome'='dispatched' and metadata->>'conversation'=$3`,[id,purpose,d.conversation_id]);
   const p=r.rows[0]?.metadata;
   if(!p||(!fail&&d.conversation_initiation_client_data?.dynamic_variables?.appointment_id!==p.call))return;
-  const patch={outcome:fail?"failed":d.status};
-  const retry=now+p.delay*60000;
-  const reason=String(d.failure_reason??d.metadata?.termination_reason??"").toLowerCase();
-  if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due)
-    Object.assign(patch,{due:retry,attempt:p.attempted+1});
+  if(p.sender!==route.phoneId||p.line!==route.line)return;
+  const contact=p.trusted?JSON.parse(reveal(key,p.trusted)):null;
+  const patch=afterCall(p,fail?{status:"failed",failure_reason:d.failure_reason}:d,contact,now);
+  // Reconciliation can see a completed call before the analysis webhook arrives.
+  if(patch.disposition==="unknown" && d.status==="done" && !d.analysis?.data_collection_results?.checkin_disposition && now-p.claim<600000)return;
   await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and (metadata-'ackSent'-'ackAt')=($2::jsonb-'ackSent'-'ackAt')",[id,JSON.stringify(p),JSON.stringify(patch)]);
 }
 // Called only after signature validation. Reconciliation may have finished first.
 export async function remember(db,key,route,event,memory){
   if(!enabled()||event?.type!=="post_call_transcription")return;
   const d=event.data,call=d?.metadata?.phone_call,phone=call?.external_number;
+  if(!d||disposition(d)==="missed")return;
   if(d?.agent_id!==agent||typeof phone!=="string"||call.direction!=="outbound"||call.agent_number!=="+"+route.digits||!d.conversation_id)return;
   const {id}=identity(key,phone);
   const {rows:[row]}=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'conversation'=$3",[id,purpose,d.conversation_id]);
@@ -378,13 +384,16 @@ export function schedule(input){
   if(typeof time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;
   if(!Number.isInteger(retries)||retries<0||retries>4||channel==="whatsapp"&&retries!==0)return;
   if(retries?![10,15,30].includes(delay):delay!==0)return;
+  const proche=trustedContact(input);
+  if(input.proche!==undefined&&!proche)return;
+  const extra=proche?{proche}:{};
   if(input.form!==undefined){
     if(channel!=="phone"||!enabled())return;
     const form=choices("VYVA2 "+JSON.stringify(input.form));
     if(!form)return;
-    return {channel,language,days:[...days].sort(),time,retries,delay,form};
+    return {...extra,channel,language,days:[...days].sort(),time,retries,delay,form};
   }
-  return {channel,language,days:[...days].sort(),time,retries,delay};
+  return {...extra,channel,language,days:[...days].sort(),time,retries,delay};
 }
 export function readyInvite(t,lang){
   if(t?.name!==inviteName||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
@@ -394,7 +403,9 @@ export function readyInvite(t,lang){
 function invitationId(key,phone){return identity(key,"invite/"+phone).id}
 export function inviteBody(phone,p,nonce){
   const optIn={fr:" avec mémorisation de vos préférences",en:" with preference memory enabled",es:" con memoria de preferencias",de:" mit Speicherung Ihrer Vorlieben",pt:" com memória de preferências"};
-  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory?optIn[p.language]:"");
+  const alertCopy={fr:"contact de confiance",es:"contacto de confianza",en:"trusted contact",de:"Vertrauensperson",pt:"contacto de confiança"};
+  const contact=p.proche?" · "+alertCopy[p.language]+" •••• "+p.proche.numero.slice(-4):"";
+  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory?optIn[p.language]:"")+contact;
   const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
   return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
     name:inviteName,language:{code:locale(p.language)},components:[
@@ -436,7 +447,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
     if(v.decision===receipt)await acknowledge(db,id,m,reply);
     return;
   }
-  const {form,...p}=JSON.parse(reveal(key,v.sealed)),yes=m.payload==="weekly:"+v.nonce+":yes";
+  const {form,proche,...p}=JSON.parse(reveal(key,v.sealed)),yes=m.payload==="weekly:"+v.nonce+":yes";
   if(!yes&&m.payload!=="weekly:"+v.nonce+":no")return;
   if(m.text!==languages[p.language][yes?2:3])return;
   if(!yes){
@@ -456,7 +467,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...p,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
+  const data={...p,...(proche?{trusted:protect(key,JSON.stringify(proche))}:{}),...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
 
   // Consume the invitation and update the schedule atomically. An intervening STOP wins.
   await db.query(`with decision as (

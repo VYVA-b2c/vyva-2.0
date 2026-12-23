@@ -23,35 +23,24 @@ const checkinInvite=(()=>{
   }
   const payload={phone,language,channel,days:p.jours.split(',').map(Number),time:p.heure,
    retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}
-  line('h3',channel==='phone'?'Appel en '+names[language]:'Message WhatsApp en '+names[language])
-  line('p',checkin.recap())
-  line('p','Recevez la demande de confirmation sur WhatsApp au •••• '+phone.slice(-4)+'.')
   const message=channel==='whatsapp'
-  const controls={}
-  const profile=personal.forCheckin().profil||{}
-  let enhanced=false
-  function fields(){
-   const input=(key,title,value='')=>{
-    const label=line('label',title+' ')
-    panel.insertBefore(label,action);label.style.display='block'
-    const el=document.createElement(key==='style'?'select':'input')
-    el.maxLength=100
-    if(key==='memory'){el.type='checkbox';el.checked=false}
-    else if(key==='style'){
-     for(const [v,t] of Object.entries({'':'Sans préférence',light:'Léger',calm:'Calme',stimulating:'Stimulant',varied:'Varié'}))
-      el.add(new Option(t,v))
-    }else el.value=value.slice(0,100)
-    label.append(el)
-    controls[key]=el
-   }
-   input('preferred_name','Prénom ou surnom',profile.surnom?.trim().split(/\s+/)[0]||contacts.firstName())
-   input('other_topic','Autre sujet',profile.autre||'')
-   input('style','Style de conversation')
-   input('avoid_topics','Sujets à éviter, séparés par des virgules')
-   input('memory','Facultatif · Je souhaite que VYVA retienne mes préférences et mes centres d’intérêt pour les prochains appels et les partage avec mes assistants VYVA. Une courte note sera conservée 60 jours maximum. Pause : PAUSE MEMORY VYVA. Pour retirer mon accord et effacer ces souvenirs, envoyez FORGET VYVA.')
-
-   enhanced=true
+  const {profil:profile={},proche}=personal.forCheckin()
+  if(!message&&proche)payload.proche=proche
+  let memory
+  function addMemoryChoice(){
+   const label=line('label','')
+   label.className='memoryChoice'
+   memory=document.createElement('input')
+   memory.type='checkbox'
+   memory.checked=false
+   label.append(memory,'Je souhaite que mes assistants VYVA partagent et retiennent mes préférences et centres d’intérêt pendant 60 jours maximum (facultatif).')
+   const info=line('details','')
+   const summary=document.createElement('summary')
+   summary.textContent='Gérer ma mémoire VYVA'
+   info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
+   panel.prepend(label,info)
   }
+  line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
   const action=line('button','Recevoir la confirmation')
   action.type='button';action.className='primary'
   const note=line('p','')
@@ -60,7 +49,7 @@ const checkinInvite=(()=>{
   if(!message){
    action.disabled=true
    fetch('https://v2.vyva.life/api/public/checkin/memory-enabled',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(4500)})
-    .then(r=>r.ok?r.json():null).then(flags=>{if(flags?.enabled===true&&panel.isConnected)fields()})
+    .then(r=>r.ok?r.json():null).then(flags=>{if(flags?.enabled===true&&panel.isConnected)addMemoryChoice()})
     .catch(()=>{}).finally(()=>{action.disabled=false})
   }
   action.onclick=async()=>{
@@ -68,10 +57,10 @@ const checkinInvite=(()=>{
    if(phone!==contacts.phone()||language!==contacts.language()||JSON.stringify(p)!==JSON.stringify(checkin.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
-   if(enhanced)payload.form={
-    preferred_name:controls.preferred_name.value,topics:profile.sujets||[],
-    other_topic:controls.other_topic.value,style:controls.style.value,
-    avoid_topics:controls.avoid_topics.value,memory:controls.memory.checked
+   if(memory)payload.form={
+    preferred_name:contacts.firstName().slice(0,100),topics:profile.sujets||[],
+    other_topic:(profile.autre||'').slice(0,100),style:'',
+    avoid_topics:'',memory:memory.checked
    }
    sending=true
    const locked=[...box.querySelectorAll('button:enabled,input:enabled,select:enabled')]
@@ -82,13 +71,14 @@ const checkinInvite=(()=>{
      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
     })
+    if(res.status===422){note.textContent='Impossible d’activer les alertes pour votre personne de confiance. Vérifiez ses coordonnées et vos choix.';return}
     if(res.status===429){note.textContent='Vérifiez WhatsApp ou réessayez dans une minute.';return}
     if(res.status!==202||(await res.json()).status!=='pending')throw Error()
     if(!box.contains(panel))return
     const title=document.createElement('h2')
     title.textContent='Vérifiez WhatsApp'
     box.replaceChildren(title,panel)
-    panel.replaceChildren()
+    panel.replaceChildren();panel.className='nextSteps'
     line('p','VYVA a envoyé une demande de confirmation en '+names[language]+' au •••• '+phone.slice(-4)+'.')
     line('p','Appuyez sur « '+({fr:'Confirmer',es:'Confirmar',en:'Confirm',de:'Bestätigen',pt:'Confirmar'})[language]+' » dans le message pour activer '+(channel==='phone'?'vos appels.':'vos messages WhatsApp.'))
     line('small','La demande expire dans 24 h.')
