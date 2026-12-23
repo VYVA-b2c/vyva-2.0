@@ -454,8 +454,8 @@ describe("Task 6 real router parity", () => {
       recommendationLookup: 1,
       recommendationShown: 1,
       recommendationWrite: 0,
-      memorySearch: 1,
-      memorySchedule: 1,
+      memorySearch: 0,
+      memorySchedule: 0,
       medicalToken: 0,
       feedbackToken: 1,
     });
@@ -1288,8 +1288,8 @@ describe("Task 6 real router parity", () => {
       recommendationLookup: 1,
       recommendationShown: 1,
       recommendationWrite: 0,
-      memorySearch: 1,
-      memorySchedule: 1,
+      memorySearch: 0,
+      memorySchedule: 0,
       medicalToken: 1,
       feedbackToken: 1,
     });

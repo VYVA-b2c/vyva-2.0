@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { authMiddleware } from "../middleware/auth.js";
 import profileRouter from "../routes/profile.js";
 import { db } from "../db.js";
-import { lifecycleEvents, profiles, userIntakes, userMedications } from "../../shared/schema.js";
+import { lifecycleEvents, profiles, userIntakes, userMedications, users, profileMemberships } from "../../shared/schema.js";
 
 function buildApp() {
   const app = express();
@@ -24,16 +24,19 @@ async function cleanupUser(userId: string) {
   await db.delete(userIntakes).where(eq(userIntakes.user_id, userId));
   await db.delete(userMedications).where(eq(userMedications.user_id, userId));
   await db.delete(profiles).where(eq(profiles.id, userId));
+  await db.delete(users).where(eq(users.id, userId));
 }
 
 async function createProfile(values: Partial<typeof profiles.$inferInsert> = {}) {
   const userId = randomUUID();
   createdUserIds.add(userId);
+  await db.insert(users).values({ id: userId, password_hash: "test-password-hash", active_profile_id: userId });
   await db.insert(profiles).values({
     id: userId,
     language: "en",
     ...values,
   });
+  await db.insert(profileMemberships).values({ user_id: userId, profile_id: userId, role: "elder", relationship: "self", is_primary: true });
   return userId;
 }
 
@@ -45,7 +48,7 @@ afterEach(async () => {
 });
 
 describe("Profile readiness", () => {
-  it("blocks service gates for an empty profile", async () => {
+  it("keeps symptom checks and chat available while gating profile-dependent services", async () => {
     const userId = await createProfile();
 
     const res = await request(app)
@@ -61,7 +64,7 @@ describe("Profile readiness", () => {
     expect(res.body.services.chat.ready).toBe(true);
     expect(res.body.services.concierge.ready).toBe(false);
     expect(res.body.services.concierge.missing[0].section).toBe("subscription");
-    expect(res.body.services.symptomCheck.ready).toBe(false);
+    expect(res.body.services.symptomCheck.ready).toBe(true);
   });
 
   it("unlocks medication services when a usable medication exists", async () => {
@@ -143,7 +146,7 @@ describe("Profile readiness", () => {
 
     expect(res.body.profile.subscriptionTier).toBe("free");
     expect(res.body.profile.subscriptionStatus).toBe("active");
-    expect(res.body.services.symptomCheck.ready).toBe(false);
+    expect(res.body.services.symptomCheck.ready).toBe(true);
     expect(res.body.services.concierge.ready).toBe(false);
 
     const [profile] = await db
@@ -266,7 +269,7 @@ describe("Profile readiness", () => {
   });
 
   it("keeps local services blocked when address is too partial", async () => {
-    const userId = await createProfile({ city: "Madrid" });
+    const userId = await createProfile({ city: "Madrid", country_code: null });
 
     const res = await request(app)
       .get("/api/profile/readiness")

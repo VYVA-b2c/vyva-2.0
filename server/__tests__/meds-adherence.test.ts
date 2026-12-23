@@ -13,6 +13,7 @@ import {
   myMedicines,
   myMedicinesChangeLog,
   userMedications,
+  profiles,
 } from "../../shared/schema.js";
 
 function buildApp() {
@@ -75,10 +76,12 @@ async function seedTakenLog(options: {
 describe("Medication adherence routes", () => {
   beforeAll(async () => {
     await cleanupUser(TEST_USER_ID);
+    await db.insert(profiles).values({ id: TEST_USER_ID });
   });
 
   afterAll(async () => {
     await cleanupUser(TEST_USER_ID);
+    await db.delete(profiles).where(eq(profiles.id, TEST_USER_ID));
   });
 
   it("returns 401 when the user is not authenticated", async () => {

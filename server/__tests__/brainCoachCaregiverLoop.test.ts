@@ -94,7 +94,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("../db.js", () => ({ db: mocks.db }));
+vi.mock("../db.js", () => ({ db: mocks.db, pool: { query: vi.fn(async () => ({ rows: [] })) } }));
 vi.mock("../lib/profileAccess.js", () => ({
   getActiveProfileContext: mocks.getActiveProfileContext,
   requireActiveProfileId: vi.fn(async () => mocks.seniorId),
