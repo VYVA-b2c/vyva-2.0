@@ -1,6 +1,7 @@
 import { withAccountAudit } from '../lib/accountAudit.js';
 import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import { and, desc, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
@@ -71,6 +72,14 @@ import { mergeIdentityGender } from "../lib/userPersonalization.js";
 import { premiumTrialEndsAt } from "../lib/premiumTrial.js";
 
 export const adminLifecycleRouter = Router();
+const adminUserRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? "unknown"),
+  message: { error: "Too many admin user requests. Try again shortly." },
+});
 
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL ?? "karim.assad@mokadigital.net").toLowerCase();
 const DUPLICATE_PROFILE_PHONE_ERROR = "That phone number is already used on another profile. Choose a different profile phone number.";
@@ -3319,7 +3328,7 @@ adminLifecycleRouter.patch("/account-subscriptions/:profileId", async (req: Requ
   });
 });
 
-adminLifecycleRouter.get("/users/:id/details", async (req: Request<{ id: string }>, res: Response) => {
+adminLifecycleRouter.get("/users/:id/details", adminUserRateLimiter, async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   try {
@@ -3518,7 +3527,7 @@ adminLifecycleRouter.post("/users/:id/caregiver-invite", async (req: Request<{ i
   }
 });
 
-adminLifecycleRouter.patch("/users/:id/profile", async (req: Request<{ id: string }>, res: Response) => {
+adminLifecycleRouter.patch("/users/:id/profile", adminUserRateLimiter, async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = profileUpdateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid profile update" });
@@ -3782,7 +3791,7 @@ adminLifecycleRouter.post("/users/:id/enable", async (req: Request<{ id: string 
   return res.json({ profile: enabledProfiles[0] ?? null, profiles: enabledProfiles });
 });
 
-adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request<{ id: string }>, res: Response) => {
+adminLifecycleRouter.post("/users/:id/delete-login-account", adminUserRateLimiter, async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = loginAccountDeleteSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: "Type DELETE LOGIN before deleting the login account." });
