@@ -1,56 +1,66 @@
 import type {Request,Response} from "express";
 import {pool} from "../db.js";
-import {marketSender} from "../lib/brainCoachWhatsAppRoutes.js";
-import {hash, config, separateTrunk, validate, templateOK, templateName, invitation, pinned, replies, reserve, sent, decide, dueNow, purpose} from "../lib/privateAppointment.mjs";
+import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
+import {hash, config, separateTrunk, selection, templateOK, templateName, invitation, agent, callBody, finishCall, voiceReady, replies, reserve, sent, decide, dueNow, purpose} from "../lib/privateAppointment.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
 
-const agent="agent_1701mac6v9ezew4anvyf6ftya8pd";
-const line="phnum_2701m7tm3c8heb6rbfykgrs4yfr7";
+function active(){
+  const env=process.env,market=env.PRIVATE_CHECKIN_MARKET;
+  if(!market||!env.ELEVENLABS_POST_CALL_WEBHOOK_SECRET?.trim())return null;
+  const sender=marketSender(market);
+  if(!sender||!env[sender.tokenEnv]||!env[sender.appSecretEnv])return null;
+  return config(env,registeredSenders().filter(s=>s.id===sender.id||s.phoneId===sender.phoneId));
+}
+type Booking=NonNullable<ReturnType<typeof active>>;
+export async function finishPrivateCall(payload:unknown){
+  const c=active();
+  if(c)await finishCall(pool,c,payload);
+}
 const wizard="https://vyva-demo.mokadigital.chatgpt.site";
 const opts=()=>({redirect:"error" as const,signal:AbortSignal.timeout(6000)});
 async function allowed(phone:string,channel:"whatsapp_outbound"|"voice_outbound",at=Date.now()) {
   const key=liveScheduledRelayKey();
-  const sender=marketSender("ES");
-  if(!key || !["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??"") || sender?.accountId!==pinned.accountId || sender.phoneId!==pinned.phoneId ||
-     sender.tokenEnv!=="META_VYVA_HEALTH_ACCESS_TOKEN" || !process.env[sender.tokenEnv] ||
-     await scheduledContactOptedOut(key,phone))return false;
+  if(!key||!["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??"")||
+      await scheduledContactOptedOut(key,phone))return false;
   const policy=await getContactPolicyForDeployment("vyva_private_checkin");
   const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(at);
   // This isolated invitation has a single possible call and no resident profile.
   return outboundDecision({policy,local_time,calls_today:0,purpose,requested_channel:channel}).decided_channel===channel;
 }
-async function graph(path:string,body?:object){
+async function graph(c:Booking,path:string,body?:object){
   const res=await fetch("https://graph.facebook.com/v27.0/"+path,{...opts(),
-    headers:{authorization:"Bearer "+process.env.META_VYVA_HEALTH_ACCESS_TOKEN,"content-type":"application/json"},
+    headers:{authorization:"Bearer "+process.env[c.route.tokenEnv],"content-type":"application/json"},
     ...(body?{method:"POST",body:JSON.stringify(body)}:{})});
   if(!res.ok)throw Error("Meta unavailable");
   return await res.json() as {status?:string;display_phone_number?:string;data?:unknown[];messages?:{id?:string}[]};
 }
-async function senderReady(){
+async function senderReady(c:Booking,language:string){
     const [number,templates]=await Promise.all([
-      graph(pinned.phoneId+"?fields=display_phone_number,status"),
-      graph(pinned.accountId+"/message_templates?name="+templateName+"&fields=name,status,language,category,components")
+      graph(c,c.route.phoneId+"?fields=display_phone_number,status"),
+      graph(c,c.route.accountId+"/message_templates?name="+templateName+"&fields=name,status,language,category,components")
     ]);
-    return number.status==="CONNECTED" && number.display_phone_number?.replace(/\D/g,"")===pinned.digits &&
-       templateOK(templates.data);
+    return number.status==="CONNECTED" && number.display_phone_number?.replace(/\D/g,"")===c.route.digits &&
+       templateOK(templates.data,language);
 }
 
 // No writes or dispatch. Only the invitation holder can run these readiness checks.
 export async function checkAppointment(req:Request,res:Response) {
   res.setHeader("Cache-Control","no-store");
-  const c=config(process.env);
+  const c=active();
   if(!c || typeof req.body?.invite!=="string" || hash(req.body.invite)!==c.invite)return res.sendStatus(403);
   const env=process.env;
+  const language=req.body.language??c.route.language;
+  if(!["es","fr"].includes(language))return res.sendStatus(403);
   let stage="configuration";
   try{
-    if(!env.CRON_SECRET || !env.META_VYVA_HEALTH_APP_SECRET || !env.ELEVENLABS_API_KEY ||
+    if(!env.CRON_SECRET || !env.ELEVENLABS_API_KEY ||
        env.PRIVATE_CHECKIN_VOICE_READY!=="1")return res.status(503).json({stage});
     stage="line";
-    if(!await isolatedLine(env.ELEVENLABS_API_KEY))return res.status(503).json({stage});
+    if(!await isolatedLine(c,env.ELEVENLABS_API_KEY,language))return res.status(503).json({stage});
     stage="sender";
-    if(!await senderReady())return res.status(503).json({stage});
+    if(!await senderReady(c,language))return res.status(503).json({stage});
     stage="policy";
     if(!await allowed(c.phone,"whatsapp_outbound") || !await allowed(c.phone,"voice_outbound"))
       return res.status(403).json({stage});
@@ -62,45 +72,49 @@ export async function checkAppointment(req:Request,res:Response) {
 
 export async function requestAppointment(req:Request,res:Response) {
   res.setHeader("Cache-Control","no-store");
-  const c=config(process.env);
-  if(!c || req.get("origin")!==wizard || !validate(req.body,c))return res.sendStatus(403);
-  const due=req.body.due;
+  const c=active();
+  const chosen=selection(req.body,c);
+  if(!c || req.get("origin")!==wizard || !chosen)return res.sendStatus(403);
+  const {due,language}=chosen;
   try {
     if(process.env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !process.env.CRON_SECRET || !process.env.ELEVENLABS_API_KEY ||
-       !await isolatedLine(process.env.ELEVENLABS_API_KEY) || !await allowed(c.phone,"whatsapp_outbound") ||
+       !await isolatedLine(c,process.env.ELEVENLABS_API_KEY,language) || !await allowed(c.phone,"whatsapp_outbound") ||
        !await allowed(c.phone,"voice_outbound",due))return res.sendStatus(403);
-    if(!await senderReady())return res.status(409).json({status:"unavailable"});
-    if(!validate(req.body,c) || !await reserve(pool,c,due))return res.sendStatus(409);
-    const response=await graph(pinned.phoneId+"/messages",invitation(c,due));
+    if(!await senderReady(c,language))return res.status(409).json({status:"unavailable"});
+    if(!selection(req.body,c)||!await reserve(pool,c,chosen))return res.sendStatus(409);
+    const response=await graph(c,c.route.phoneId+"/messages",invitation(c,chosen));
     await sent(pool,c,response.messages?.[0]?.id);
     return res.json({status:"awaiting_confirmation"});
   }catch{return res.sendStatus(503)}
 }
 
-export async function handlePrivateReplies(payload:unknown) {
+export async function handlePrivateReplies(payload:unknown,secret:string) {
   const handled=new Set<string>();
-  const c=config(process.env);
-  if(c)for(const d of replies(payload,c)){
+  const c=active();
+  if(c&&process.env[c.route.appSecretEnv]===secret)for(const d of replies(payload,c)){
     await decide(pool,c,d);
     handled.add(d.message);
   }
   return handled;
 }
 
-async function isolatedLine(key:string){
+async function isolatedLine(c:Booking,key:string,language:string){
   const response=await fetch("https://api.elevenlabs.io/v1/convai/phone-numbers",{...opts(),headers:{"xi-api-key":key}});
   if(!response.ok)return false;
-  return separateTrunk(await response.json(),line,process.env.PRIVATE_CHECKIN_TRUNK_HASH);
+  if(!separateTrunk(await response.json(),c,process.env.PRIVATE_CHECKIN_TRUNK_HASH))return false;
+  const info=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+agent,{...opts(),headers:{"xi-api-key":key}});
+  return info.ok&&voiceReady(await info.json(),language);
 }
 export async function runAppointment(){
-  const env=process.env,c=config(env),key=env.ELEVENLABS_API_KEY;
-  if(!c || !env.CRON_SECRET || env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !key || !await dueNow(pool,c))return;
-  if(!await allowed(c.phone,"voice_outbound") || !await isolatedLine(key) || !await dueNow(pool,c,true))return;
+  const env=process.env,c=active(),key=env.ELEVENLABS_API_KEY;
+  if(!c || !env.CRON_SECRET || env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !key)return;
+  const language=await dueNow(pool,c);
+  if(!language)return;
+  if(!await allowed(c.phone,"voice_outbound") || !await isolatedLine(c,key,language) || !await dueNow(pool,c,language))return;
   // Never retry an ambiguous provider response.
   const result=await fetch("https://api.elevenlabs.io/v1/convai/sip-trunk/outbound-call",{
     ...opts(),method:"POST",headers:{"xi-api-key":key,"content-type":"application/json"},
-    body:JSON.stringify({agent_id:agent,agent_phone_number_id:line,to_number:c.phone,
-      conversation_initiation_client_data:{dynamic_variables:{preferred_language:"fr"}}})
+    body:JSON.stringify(callBody(c,language))
   });
   const reply=await result.json() as {success?:boolean;conversation_id?:string};
   if(!result.ok || reply.success!==true || typeof reply.conversation_id!=="string" || !reply.conversation_id)throw Error("Call unconfirmed");
