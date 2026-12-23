@@ -76,6 +76,13 @@ export async function sent(db,c,message){
   if(!r.rows.length)throw Error("lost reservation");
 }
 export async function decide(db,c,d){
+  // The signed webhook returns 503 on this transient race so Meta can retry.
+  // Read before the update so a concurrently saved receipt cannot hide the race.
+  const pending=await db.query(`select id from communications_log where id=$1 and recipient=$2
+    and purpose=$3 and provider_message_id is null and metadata->>'phase'='sending'
+    and (metadata->>'due')::bigint > extract(epoch from clock_timestamp())*1000`,
+    [c.id,c.recipient,purpose]);
+  if(pending.rows.length)throw Error("Awaiting WhatsApp receipt");
   const result=await db.query(`update communications_log set metadata=metadata||
     jsonb_build_object('phase',$5::text,'reply',$6::text,'decisionAt',now())
     where id=$1 and recipient=$2 and purpose=$3 and provider_message_id=$4

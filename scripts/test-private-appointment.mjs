@@ -26,7 +26,10 @@ if(process.argv.includes("--db")){
  for(const cancel of [true,false]){
   await db.exec("truncate communications_log");
   assert(await reserve(db,c,due));assert(!await reserve(db,c,due));
-  assert(!await decide(db,c,yes));await sent(db,c,"wamid.out");
+  await assert.rejects(decide(db,c,yes),/Awaiting WhatsApp receipt/);
+  await assert.rejects(decide(db,c,no),/Awaiting WhatsApp receipt/);
+  assert(!await dueNow(db,c,true));
+  await sent(db,c,"wamid.out");
   assert(!await decide(db,c,{...yes,parent:"wamid.other"}));
   assert(await decide(db,c,yes));assert(!await decide(db,c,yes));assert(!await dueNow(db,c,true));
   if(cancel){assert(await decide(db,c,no));assert(!await decide(db,c,yes))}
