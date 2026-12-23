@@ -8,6 +8,8 @@ import { healthContactOptedOut } from "../services/vyvaHealthInbound.js";
 import { legacyHealthSender, marketSender, senderForReceipt, senderMetadata, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
 
 const purpose = "scheduled_studio_brain_coach";
+const reportPurpose = "scheduled_brain_coach_progress_report";
+const reportTemplateName = "vyva_brain_coach_progress_v1";
 const optOutPurpose = "scheduled_brain_coach_whatsapp_optout";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const ticket = z.string().regex(/^[a-f0-9]{64}$/);
@@ -20,7 +22,16 @@ const invite = z.object({
   type: z.literal("invite"), occurrence: ticket, phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
   template, market: market.optional(), transitionalMarket: market.optional(), senderRoute: routeKey.optional(), touch: ticket.optional(), voice: ticket.optional(),
 }).strict();
+const reportParameter = z.string().min(1).max(500).refine(value => !/[\r\n\t]| {5}/.test(value));
+const report = z.object({
+  type: z.literal("report"), occurrence: ticket, phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
+  language, market, transitionalMarket: market.optional(), senderRoute: routeKey,
+  parameters: z.tuple([reportParameter, reportParameter, reportParameter, reportParameter]),
+}).strict();
 const input = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("report_preflight"), language, market, transitionalMarket: market.optional(),
+    occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional() }).strict(),
+  report,
   z.object({ type: z.literal("route"), market }).strict(),
   z.object({ type: z.literal("preflight"), template, market: market.optional(), transitionalMarket: market.optional() }).strict(),
   invite,
@@ -110,6 +121,68 @@ export async function postScheduledLive(req: Request, res: Response) {
     ...(payload ? { body: JSON.stringify(payload) } : {}), redirect: "error", signal: AbortSignal.timeout(6000),
   });
   try {
+    if (operation.type === "report_preflight" || operation.type === "report") {
+      if (Boolean(operation.occurrence) !== Boolean(operation.phone)) return res.sendStatus(400);
+      // A retry must be able to recover an accepted receipt during a provider
+      // outage, even after the report template or sender has been retired.
+      if (operation.occurrence && operation.phone) {
+        const [prior] = await db.select({ status: communicationsLog.status, recipient: communicationsLog.recipient,
+          provider: communicationsLog.provider_message_id, metadata: communicationsLog.metadata })
+          .from(communicationsLog).where(and(eq(communicationsLog.purpose, reportPurpose),
+            sql`${communicationsLog.metadata}->>'occurrence'=${operation.occurrence}`)).limit(1);
+        if (prior) {
+          const pinned = (prior.metadata as { senderRoute?: string } | null)?.senderRoute;
+          if (!pinned || prior.recipient !== recipientHash(key, operation.phone) ||
+            (operation.type === "report" && pinned !== operation.senderRoute)) return res.sendStatus(403);
+          if (prior.status === "accepted" && prior.provider?.startsWith("wamid."))
+            return operation.type === "report" ? res.json({ messages: [{ id: prior.provider }] })
+              : res.json({ ready: true, senderRoute: pinned, acceptedId: prior.provider });
+          return operation.type === "report" ? res.sendStatus(409) : res.json({ state: "pending" });
+        }
+      }
+      const sender = marketSender(operation.market, process.env, operation.transitionalMarket);
+      if (!sender || !process.env[sender.tokenEnv] || !process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv])
+        return res.sendStatus(503);
+      const query = new URLSearchParams({ name: reportTemplateName, fields: "name,status,language,category",
+        language: JSON.stringify([operation.language]), limit: "100" });
+      const templates = await graph(sender, sender.accountId + "/message_templates?" + query.toString());
+      const result = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
+      if (!templates.ok || !result.data?.some(row => row.name === reportTemplateName && row.language === operation.language &&
+        row.status === "APPROVED" && row.category === "UTILITY")) return res.sendStatus(503);
+      if (operation.type === "report_preflight") return res.json({ ready: true, senderRoute: sender.id });
+      if (sender.id !== operation.senderRoute || await scheduledContactOptedOut(key, operation.phone)) return res.sendStatus(403);
+      const recipient = recipientHash(key, operation.phone);
+      const claim = await db.transaction(async tx => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${operation.occurrence}))`);
+        const [prior] = await tx.select({ id: communicationsLog.id, status: communicationsLog.status,
+          recipient: communicationsLog.recipient, provider: communicationsLog.provider_message_id, metadata: communicationsLog.metadata })
+          .from(communicationsLog).where(and(eq(communicationsLog.purpose, reportPurpose),
+            sql`${communicationsLog.metadata}->>'occurrence'=${operation.occurrence}`)).limit(1);
+        if (prior) return prior.status === "accepted" && prior.recipient === recipient &&
+          senderForReceipt(prior.metadata)?.id === sender.id && prior.provider?.startsWith("wamid.")
+          ? { accepted: prior.provider } : null;
+        const [row] = await tx.insert(communicationsLog).values({
+          purpose: reportPurpose, recipient, channel: "whatsapp", status: "pending",
+          metadata: { occurrence: operation.occurrence, ...senderMetadata(sender), senderMarket: operation.market },
+        }).returning({ id: communicationsLog.id });
+        return { claimed: row.id };
+      });
+      if (!claim) return res.sendStatus(409);
+      if ("accepted" in claim) return res.json({ messages: [{ id: claim.accepted }] });
+      const delivered = await graph(sender, sender.phoneId + "/messages", {
+        messaging_product: "whatsapp", to: operation.phone.slice(1), type: "template",
+        template: { name: reportTemplateName, language: { code: operation.language }, components: [
+          { type: "body", parameters: operation.parameters.map(text => ({ type: "text", text })) },
+        ] },
+      });
+      const body = await delivered.json() as { messages?: { id?: string; message_status?: string }[] };
+      const message = body.messages?.[0];
+      if (!delivered.ok || !message?.id?.startsWith("wamid.") ||
+        (message.message_status && message.message_status !== "accepted")) return res.sendStatus(502);
+      await db.update(communicationsLog).set({ status: "accepted", provider_message_id: message.id, sent_at: new Date() })
+        .where(eq(communicationsLog.id, claim.claimed));
+      return res.json({ messages: [message] });
+    }
     if (operation.type === "route" || operation.type === "preflight") {
       const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
       if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return res.sendStatus(503);

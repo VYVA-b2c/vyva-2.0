@@ -149,3 +149,65 @@ it("sends exactly once through the market sender and commits the sender with the
   expect(values).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ senderRoute: "fr_sender", senderAccountId: "123456", senderPhoneNumberId: "654321", senderMarket: "FR" }) }));
   expect(graph).toHaveBeenCalledTimes(1);
 });
+
+it("preflights all five progress report languages without sending or switching markets", async () => {
+  marketFixture();
+  const graph = vi.fn<typeof fetch>().mockImplementation(async (raw, options) => {
+    const url = new URL(String(raw));
+    expect(url.pathname).toBe("/v27.0/123456/message_templates");
+    expect(options?.method).toBe("GET");
+    expect(url.searchParams.get("name")).toBe("vyva_brain_coach_progress_v1");
+    return Response.json({ data: [{ name: "vyva_brain_coach_progress_v1",
+      language: JSON.parse(url.searchParams.get("language")!)[0], status: "APPROVED", category: "UTILITY" }] });
+  });
+  vi.stubGlobal("fetch", graph);
+  for (const language of ["en_GB", "de", "es", "fr", "pt_PT"])
+    expect((await post({ type: "report_preflight", market: "FR", language })).body).toMatchObject({ senderRoute: "fr_sender", ready: true });
+  expect((await post({ type: "report_preflight", market: "DE", language: "de" })).status).toBe(503);
+  expect(graph).toHaveBeenCalledTimes(5);
+});
+
+it("uses the approved market report template and reconciles an accepted report without a duplicate send", async () => {
+  marketFixture();
+  database.execute.mockResolvedValue({ rows: [{ blocked: false }] });
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue([]) }) }) });
+  database.update.mockReturnValue({ set: () => ({ where: vi.fn().mockResolvedValue(undefined) }) });
+  const values = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: "receipt" }]) });
+  let prior: unknown[] = [];
+  database.transaction.mockImplementation(async fn => fn({ execute: vi.fn(),
+    select: () => ({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue(prior) }) }) }),
+    insert: () => ({ values }) }));
+  let approved = false;
+  const graph = vi.fn<typeof fetch>().mockImplementation(async (raw, options) => {
+    if (options?.method === "GET") return Response.json({ data: [{ name: "vyva_brain_coach_progress_v1", language: "fr",
+      status: approved ? "APPROVED" : "PENDING", category: "UTILITY" }] });
+    expect(String(raw)).toBe("https://graph.facebook.com/v27.0/654321/messages");
+    expect(JSON.parse(String(options?.body)).template).toMatchObject({ name: "vyva_brain_coach_progress_v1",
+      language: { code: "fr" }, components: [{ type: "body", parameters: [
+        { type: "text", text: "8" }, { type: "text", text: "8/9" }, { type: "text", text: "67% → 89%" }, { type: "text", text: "Continuez à pratiquer." },
+      ] }] });
+    return Response.json({ messages: [{ id: "wamid.report", message_status: "accepted" }] });
+  });
+  vi.stubGlobal("fetch", graph);
+  const payload = { type: "report", market: "FR", senderRoute: "fr_sender", occurrence: "a".repeat(64),
+    phone: "+15555550123", language: "fr", parameters: ["8", "8/9", "67% → 89%", "Continuez à pratiquer."] };
+  expect((await post(payload)).status).toBe(503);
+  expect(values).not.toHaveBeenCalled();
+  approved = true;
+  expect((await post(payload)).status).toBe(200);
+  expect(values).toHaveBeenCalledTimes(1);
+  prior = [{ status: "accepted", recipient: createHmac("sha256", key).update("scheduled-destination-v1:" + payload.phone).digest("hex"),
+    provider: "wamid.report", metadata: { senderRoute: "fr_sender", senderAccountId: "123456", senderPhoneNumberId: "654321" } }];
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue(prior) }) }) });
+  // Receipt recovery must not depend on either Graph readiness or a template remaining approved.
+  approved = false;
+  const before = graph.mock.calls.length;
+  expect((await post(payload)).body).toEqual({ messages: [{ id: "wamid.report" }] });
+  expect((await post({ type: "report_preflight", market: "FR", language: "fr", occurrence: payload.occurrence, phone: payload.phone })).body)
+    .toEqual({ ready: true, senderRoute: "fr_sender", acceptedId: "wamid.report" });
+  expect(graph.mock.calls.length).toBe(before);
+  expect((await post({ ...payload, phone: "+15555550124" })).status).toBe(403);
+  expect(graph.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
+  expect(values).toHaveBeenCalledTimes(1);
+  expect((await post({ ...payload, parameters: ["8", "8/9", "x\ny", "Continuez."] })).status).toBe(400);
+});
