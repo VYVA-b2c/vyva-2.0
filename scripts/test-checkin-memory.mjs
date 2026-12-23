@@ -295,6 +295,7 @@ await svc.work();
 await svc.work();
 const got = await svc.checkin(scope);
 assert.equal(got.facts.length, 3);
+assert.deepEqual(Object.keys(got.history),[JSON.parse(body.conversation_initiation_client_data.dynamic_variables.today_ideas)[0].code]);
 assert(got.note);
 assert.equal(
   (await svc.run({ ...manager, agent: "companion" }, { op: "recall" })).facts
@@ -327,6 +328,7 @@ await svc.checkin({ id: scope.id, purpose, remove: true });
 await svc.work();
 await svc.work();
 assert.equal(ids.size, 1);
+assert(!Object.keys((await q("select state from shared_memory.people"))[0].state.ideaHistory||{}).length);
 assert(
   !(await q("select state from shared_memory.people"))[0].state.items.some(
     (i) => i.checkinScope && i.text,
@@ -401,7 +403,10 @@ data.conversation_id = "mock_isolated";
 data.conversation_initiation_client_data =
   isolated.conversation_initiation_client_data;
 await finish(db, key, route, payload, now + 70000);
-await remember(db, key, route, payload, svc.checkin);
+process.env.CHECKIN_MEMORY_WRITER_ENABLED="true";
+let writes=0;
+for(let i=0;i<2;i++)await remember(db,key,route,payload,svc.checkin,async input=>{writes++;assert(!input.includes("triste")&&!input.includes(phone));return {facts:[0,1],note:0,discussed:[]}});
+assert.equal(writes,1);
 await svc.work();
 await svc.work();
 assert.equal((await svc.checkin(scope)).facts.length, 2);

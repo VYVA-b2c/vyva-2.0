@@ -46,7 +46,7 @@ for (const wa of [false, true])
           payload=JSON.parse(options.body);
           return {status:429};
         }
-        return {ok:true,json:async()=>({enabled})};
+        return {ok:true,json:async()=>({enabled,mood:true})};
       },
       checkin: {
         message: () => wa,
@@ -87,9 +87,15 @@ for (const wa of [false, true])
     if(wa||!enabled){assert(!checkbox);assert(!result.form);continue}
     assert.equal(checkbox.checked,false);
     assert.equal(result.form.memory,false);
+    const mood=nodes.filter(n=>n.type==="checkbox")[1];
+    assert.equal(mood.checked,false);
+    assert.equal(result.form.mood,false);
+    process.env.CHECKIN_MOOD_ENABLED="true";
+    mood.checked=true;
     assert.deepEqual(result.form.topics,["musique"]);
     checkbox.checked=true;
     await action.onclick();
     assert.equal(schedule(payload).form.memory,true);
+    assert.equal(schedule(payload).form.mood,true);
   }
 console.log("PASS wizard request formatting");

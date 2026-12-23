@@ -401,6 +401,7 @@ export function apply(state, links, ctx, cmd, flags) {
     state.items.forEach(retire)
     state.grants = []
     state.scheduledVoice = null
+    delete state.ideaHistory
     state.clearAt = now
   } else if (['remove', 'restrict', 'correct'].includes(op)) {
     const item = state.items.find((i) => i.id === cmd.id && !i.deleted)

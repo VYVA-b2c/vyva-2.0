@@ -30,13 +30,13 @@ const checkinInvite=(()=>{
   const controls={}
   const profile=personal.forCheckin().profil||{}
   let enhanced=false
-  function fields(){
+  function fields(flags){
    const input=(key,title,value='')=>{
     const label=line('label',title+' ')
     panel.insertBefore(label,action);label.style.display='block'
     const el=document.createElement(key==='style'?'select':'input')
     el.maxLength=100
-    if(key==='memory'){el.type='checkbox';el.checked=false}
+    if(key==='memory'||key==='mood'){el.type='checkbox';el.checked=false}
     else if(key==='style'){
      for(const [v,t] of Object.entries({'':'Sans préférence',light:'Léger',calm:'Calme',stimulating:'Stimulant',varied:'Varié'}))
       el.add(new Option(t,v))
@@ -49,6 +49,7 @@ const checkinInvite=(()=>{
    input('style','Style de conversation')
    input('avoid_topics','Sujets à éviter, séparés par des virgules')
    input('memory','Facultatif · Je souhaite que VYVA retienne mes préférences et mes centres d’intérêt pour les prochains appels et les partage avec mes assistants VYVA. Une courte note sera conservée 60 jours maximum. Pause : PAUSE MEMORY VYVA. Pour retirer mon accord et effacer ces souvenirs, envoyez FORGET VYVA.')
+   if(flags.mood===true)input('mood','Facultatif · Je souhaite que VYVA adapte le ton des appels selon mes échanges récents. Seuls une indication de ton et sa date seront conservées pendant 30 jours maximum, sans évaluation médicale. Envoyez FORGET VYVA pour retirer les deux accords.')
 
    enhanced=true
   }
@@ -60,7 +61,7 @@ const checkinInvite=(()=>{
   if(!message){
    action.disabled=true
    fetch('https://v2.vyva.life/api/public/checkin/memory-enabled',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(4500)})
-    .then(r=>r.ok?r.json():null).then(flags=>{if(flags?.enabled===true&&panel.isConnected)fields()})
+    .then(r=>r.ok?r.json():null).then(flags=>{if(flags?.enabled===true&&panel.isConnected)fields(flags)})
     .catch(()=>{}).finally(()=>{action.disabled=false})
   }
   action.onclick=async()=>{
@@ -71,7 +72,7 @@ const checkinInvite=(()=>{
    if(enhanced)payload.form={
     preferred_name:controls.preferred_name.value,topics:profile.sujets||[],
     other_topic:controls.other_topic.value,style:controls.style.value,
-    avoid_topics:controls.avoid_topics.value,memory:controls.memory.checked
+    avoid_topics:controls.avoid_topics.value,memory:controls.memory.checked,...(controls.mood?{mood:controls.mood.checked}:{})
    }
    sending=true
    const locked=[...box.querySelectorAll('button:enabled,input:enabled,select:enabled')]
