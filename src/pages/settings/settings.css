@@ -103,3 +103,34 @@
 [data-home-master-theme="dark"] .home-master-profile-account-content :is(.text-vyva-text-2, .home-master-profile-field-badge-optional) {
   color: #e2d8ec;
 }
+
+.account-settings-frame {
+  padding-inline: 16px;
+  padding-top: 0;
+}
+.account-settings-frame > .sticky {
+  margin-inline: 0;
+  padding: 8px 0;
+  background: #fffcf9f5;
+}
+#account-screen-title {
+  font-size: clamp(18px, 5.55vw, 23px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.account-settings-frame .home-master-profile-field-badge-optional {
+  display: none;
+}
+.account-settings-frame :is(input, [role="combobox"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+.account-settings-frame button:focus-visible {
+  outline: 3px solid #9961d4;
+  outline-offset: -3px;
+}
+
+@media (max-width: 364px) {
+  .account-settings-frame [data-testid="prototype-home-master-topbar"] { gap: 4px; }
+  #account-screen-title { font-size: 19px !important; }
+}
