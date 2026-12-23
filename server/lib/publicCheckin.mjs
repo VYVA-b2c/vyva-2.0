@@ -1,3 +1,4 @@
+import {appointmentCredential} from "./checkinCredential.mjs";
 import {propose} from "../memory/memoryWriter.mjs";
 
 import {recent,approach,recordMood} from "./checkinMood.mjs";
@@ -318,7 +319,10 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           const current=await db.query("update communications_log set metadata=metadata||jsonb_build_object('ideaCodes',$7::jsonb) where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6 returning id",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused),JSON.stringify(form?.memory&&variables.today_ideas!=='none'?JSON.parse(variables.today_ideas).map(x=>x.code):[])]);
           if(!current.rows.length||!fresh())continue;
         }
-        const result=await send(callBody({route,phone,id:appointment,variables},p.language));
+        const body=callBody({route,phone,id:appointment,variables},p.language);
+        const credential=appointmentCredential(appointment);
+        if(credential)Object.assign(body.conversation_initiation_client_data.dynamic_variables,{secret__checkin_auth:credential});
+        const result=await send(body);
           if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
             where id=$1 and metadata->>'call'=$2 and metadata->>'outcome'='claimed'`,[id,appointment,result.conversation_id]);
@@ -368,6 +372,10 @@ export async function remember(db,key,route,event,memory,transport=undefined,rea
   const facts=eligible(d);
   if(!facts||!p.consent||p.outcome!=="done")return;
   const conversation=d.conversation_id;
+  if(p.mood&&process.env.CHECKIN_MOOD_ENABLED==="true"&&!readMood){
+    // Only signed, eligible calls can enter reconciliation. No transcript or score here.
+    await db.query("update communications_log set metadata=metadata||jsonb_build_object('tonePending',$2::text) where id=$1 and metadata->>'conversation'=$2 and metadata->>'mood'='true' and metadata->>'phase'='active' and metadata->>'moodDone' is distinct from $2",[id,conversation]).catch(()=>undefined);
+  }
   if(p.mood&&readMood)await recordMood(db,key,id,conversation,readMood).catch(()=>{});
   if(!p.memory)return;
   const ctx={id,phone,purpose,call:p.call,receipt:p.receipt,conversation};
