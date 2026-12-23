@@ -2,7 +2,8 @@ import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
 import {routeFor,agent} from "../lib/privateAppointment.mjs";
-import {dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
+import type {Request,Response} from "express";
+import {inviteName,readyInvite,schedule,invite,nextDue,dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
@@ -110,4 +111,27 @@ export async function runCheckins(){
       if(data.conversation_id===id&&data.agent_id===agent)await finish(pool,c.key,c.route,{type:"post_call_transcription",data});
     }
   }));
+}
+
+export async function requestWeeklyCheckin(req:Request,res:Response){
+  res.set("Cache-Control","no-store");
+  if(req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site"||!req.is("application/json"))return res.sendStatus(403);
+  const p=schedule(req.body);
+  if(!p)return res.sendStatus(400);
+  const c=active();
+  if(!c)return res.sendStatus(503);
+  try{
+    const phone=req.body.phone;
+    if(!await eligibility(c)(phone,nextDue(p,Date.now()),false,0,p.language,p.channel))return res.sendStatus(409);
+    const templates=await graph(c,c.route.accountId+"/message_templates?name="+inviteName+"&fields=name,status,language,category,components");
+    if(templates.data?.filter(t=>readyInvite(t,p.language)).length!==1)return res.sendStatus(503);
+    const status=await invite(pool,c.key,c.route,phone,p,async(body:object)=>{
+      const result=await graph(c,c.route.phoneId+"/messages",body);
+      return result.messages?.[0]?.id;
+    });
+    if(status==="busy")return res.sendStatus(429);
+    return res.status(202).json({status});
+  }catch{
+    return res.sendStatus(503);
+  }
 }

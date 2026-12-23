@@ -172,7 +172,11 @@ async function acknowledge(db,id,m,reply){
   await db.query("update communications_log set metadata=metadata||jsonb_build_object('ackSent',true) where id=$1 and metadata->>'receipt'=$2",[id,receipt]);
 }
 export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
-  const stamp=Date.parse(m.receivedAt),stop=/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
+  if(m.type==="button"&&m.payload?.startsWith("weekly:")){
+    if(/^\+34[6789]\d{8}$/.test(m.from))await decideInvite(db,key,route,m,allowed,reply,now);
+    return true;
+  }
+  const stamp=Date.parse(m.receivedAt),stop=m.type==="text"&&/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
   const request=m.type==="text"&&m.text.startsWith("VYVA · ");
   const button=m.type==="button"&&m.replyTo&&Object.values(labels).some(l=>l.slice(0,2).includes(m.text));
   const pause=enabled()&&m.type==="text"&&/^PAUSE MEMORY VYVA$/i.test(m.text.trim());
@@ -267,7 +271,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
       try{
         const phone=reveal(key,p.number);
         if(identity(key,phone).id!==id||p.line!==route.line||p.sender!==route.phoneId||!p.consent||!["es","fr","en","de","pt"].includes(p.language))continue;
-        if(p.channel&&p.channel!=="whatsapp")continue;
+        if(p.channel&&!["phone","whatsapp"].includes(p.channel))continue;
         const wa=p.channel==="whatsapp";
         const callback=wa&&p.callbackAt>0&&p.callbackAt<=now;
         const message=wa&&!callback;
@@ -353,4 +357,120 @@ export async function remember(db,key,route,event,memory){
   if(!p?.memory||p.memoryPaused||p.forget||p.phase!=="active"||p.memoryDone===d.conversation_id||p.call!==d.conversation_initiation_client_data?.dynamic_variables?.appointment_id||p.sender!==route.phoneId||p.line!==route.line)return;
   const facts=extract(d,p.language);
   if(facts)await memory({id,phone,purpose,call:p.call,receipt:p.receipt,conversation:d.conversation_id,facts});
+}
+
+// Public onboarding never trusts a destination or schedule supplied in a reply.
+// Only a signed button from the recipient, bound to the latest invitation, can activate it.
+export const inviteName="vyva_weekly_confirm_v1";
+const invitePurpose="vyva_b2c_weekly_invite_v1";
+const languages={
+  fr:["appel téléphonique","message WhatsApp","Confirmer","Annuler"],
+  es:["llamada telefónica","mensaje de WhatsApp","Confirmar","Cancelar"],
+  en:["phone call","WhatsApp message","Confirm","Cancel"],
+  de:["Telefonanruf","WhatsApp-Nachricht","Bestätigen","Abbrechen"],
+  pt:["chamada telefónica","mensagem WhatsApp","Confirmar","Cancelar"]
+};
+export function schedule(input){
+  if(!input||input.consent!==true||typeof input.phone!=="string"||!/^\+34[6789]\d{8}$/.test(input.phone))return;
+  const {channel,language,days,time,retries,delay}=input;
+  if(typeof language!=="string"||!Object.hasOwn(languages,language)||!["phone","whatsapp"].includes(channel))return;
+  if(!Array.isArray(days)||!days.length||days.length>7||days.some(d=>!Number.isInteger(d)||d<1||d>7)||new Set(days).size!==days.length)return;
+  if(typeof time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;
+  if(!Number.isInteger(retries)||retries<0||retries>4||channel==="whatsapp"&&retries!==0)return;
+  if(retries?![10,15,30].includes(delay):delay!==0)return;
+  if(input.form!==undefined){
+    if(channel!=="phone"||!enabled())return;
+    const form=choices("VYVA2 "+JSON.stringify(input.form));
+    if(!form)return;
+    return {channel,language,days:[...days].sort(),time,retries,delay,form};
+  }
+  return {channel,language,days:[...days].sort(),time,retries,delay};
+}
+export function readyInvite(t,lang){
+  if(t?.name!==inviteName||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
+  const b=t.components?.find(x=>x.type==="BUTTONS")?.buttons;
+  return b?.length===2&&b.every((x,i)=>x.type==="QUICK_REPLY"&&x.text===languages[lang][2+i]);
+}
+function invitationId(key,phone){return identity(key,"invite/"+phone).id}
+export function inviteBody(phone,p,nonce){
+  const optIn={fr:" avec mémorisation de vos préférences",en:" with preference memory enabled",es:" con memoria de preferencias",de:" mit Speicherung Ihrer Vorlieben",pt:" com memória de preferências"};
+  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory?optIn[p.language]:"");
+  const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
+  return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
+    name:inviteName,language:{code:locale(p.language)},components:[
+      {type:"body",parameters:[label,days,p.time].map(text=>({type:"text",text}))},
+      ...["yes","no"].map((choice,i)=>({type:"button",sub_type:"quick_reply",index:String(i),
+        parameters:[{type:"payload",payload:"weekly:"+nonce+":"+choice}]}))
+    ]}};
+}
+export async function invite(db,key,route,phone,p,send,now=Date.now()){
+  const id=invitationId(key,phone),{recipient}=identity(key,phone);
+  const nonce=randomUUID(),fingerprint=createHmac("sha256",key).update(JSON.stringify(p)).digest("hex");
+  const pending={nonce,fingerprint,created:now,expires:now+86400000,phase:"sending",sealed:protect(key,JSON.stringify(p)),sender:route.phoneId};
+  const claim=await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
+    values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
+    on conflict(id) do update set metadata=excluded.metadata
+    where communications_log.purpose=$3 and communications_log.recipient=$2 and
+      (communications_log.metadata->>'created')::bigint<=$5 returning id`,
+    [id,recipient,invitePurpose,JSON.stringify(pending),now-60000]);
+  if(!claim.rows.length){
+    const row=await db.query("select metadata from communications_log where id=$1 and purpose=$2",[id,invitePurpose]);
+    const old=row.rows[0]?.metadata;
+    return old?.phase==="pending"&&old.fingerprint===fingerprint?"pending":"busy";
+  }
+  const receipt=await send(inviteBody(phone,p,nonce));
+  if(!receipt?.startsWith("wamid."))throw Error("Missing confirmation receipt");
+  const saved=await db.query(`update communications_log set metadata=metadata||jsonb_build_object('phase','pending','parent',$4::text)
+    where id=$1 and purpose=$2 and metadata->>'nonce'=$3 returning id`,[id,invitePurpose,nonce,receipt]);
+  if(!saved.rows.length)throw Error("Superseded invitation");
+  return "pending";
+}
+async function decideInvite(db,key,route,m,allowed,reply,now){
+  const {id,recipient}=identity(key,m.from),pendingId=invitationId(key,m.from);
+  const result=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and recipient=$3",[pendingId,invitePurpose,recipient]);
+  const v=result.rows[0]?.metadata,stamp=Date.parse(m.receivedAt);
+  if(!v||v.sender!==route.phoneId||!v.parent||v.parent!==m.replyTo||now>=v.expires||
+    !Number.isFinite(stamp)||stamp<v.created-1000||stamp>now+60000||stamp>=v.expires)return;
+  const receipt=hash(m.id);
+  if(v.phase!=="pending"){
+    if(v.decision===receipt)await acknowledge(db,id,m,reply);
+    return;
+  }
+  const {form,...p}=JSON.parse(reveal(key,v.sealed)),yes=m.payload==="weekly:"+v.nonce+":yes";
+  if(!yes&&m.payload!=="weekly:"+v.nonce+":no")return;
+  if(m.text!==languages[p.language][yes?2:3])return;
+  if(!yes){
+    await db.query(`update communications_log set metadata=(metadata-'sealed')||'{"phase":"cancelled"}'::jsonb
+      where id=$1 and purpose=$2 and metadata=$3::jsonb`,[pendingId,invitePurpose,JSON.stringify(v)]);
+    return;
+  }
+  const due=nextDue(p,now);
+  if(!await allowed(m.from,due,false,0,p.language,p.channel)){
+    await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
+    return;
+  }
+  let proof;
+  if(form?.memory){
+    try{
+      const owner=await resolve(async(sql,args)=>(await db.query(sql,args)).rows,m.from,recipient);
+      proof=ownerProof(owner,recipient);
+    }catch{ /* no identity proof means form-only calls */ }
+  }
+  const data={...p,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
+
+  // Consume the invitation and update the schedule atomically. An intervening STOP wins.
+  await db.query(`with decision as (
+    update communications_log set metadata=(metadata-'sealed')||jsonb_build_object('phase','confirmed','decision',$4::text)
+    where id=$1 and purpose=$2 and metadata=$3::jsonb and (metadata->>'expires')::bigint>$10 returning id)
+    insert into communications_log(id,channel,recipient,purpose,status,metadata)
+    select $5,'whatsapp',$6,$7,'accepted',$8::jsonb from decision
+    on conflict(id) do update set metadata=excluded.metadata ||
+      case when communications_log.metadata->>'forget'='true' or
+        (communications_log.metadata->>'memory'='true' and excluded.metadata->>'memory' is distinct from 'true')
+        then '{"forget":true}'::jsonb else '{}'::jsonb end ||
+      jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
+    where communications_log.purpose=$7 and communications_log.recipient=$6 and
+      (communications_log.metadata->>'stamp')::bigint < $9`,
+    [pendingId,invitePurpose,JSON.stringify(v),receipt,id,recipient,purpose,JSON.stringify(data),Math.floor(v.created/1000)*1000,Math.max(now,Date.now())]);
+  await acknowledge(db,id,m,reply);
 }

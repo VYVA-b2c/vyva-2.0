@@ -85,6 +85,7 @@ import { accountAuditRouter } from "./routes/accountAudit.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
+import { requestWeeklyCheckin } from "./routes/publicCheckin.js";
 import { checkAppointment, requestAppointment } from "./routes/privateAppointment.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
 import { postPrivateCallingControl } from "./routes/vyvaHealthPrivateCallingControl.js";
@@ -232,6 +233,7 @@ app.get("/api/public/checkin/memory-enabled", (_req, res) => {
   res.set("Cache-Control", "no-store").json({enabled: process.env.CHECKIN_MEMORY_ENABLED === "true"});
 });
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
+app.post("/api/public/checkin/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), requestWeeklyCheckin);
 app.post("/api/private/checkin/readiness", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), checkAppointment);
 app.post("/api/private/checkin/once", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), requestAppointment);
 app.get(vyvaHealthWebhook, getPrivateCallingChallenge);
