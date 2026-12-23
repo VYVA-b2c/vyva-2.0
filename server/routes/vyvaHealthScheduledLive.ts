@@ -64,7 +64,7 @@ export async function saveScheduledMarketOptOut(key: string, phone: string, mess
   });
 }
 
-async function scheduledContactOptedOut(key: string, phone: string) {
+export async function scheduledContactOptedOut(key: string, phone: string) {
   if (await healthContactOptedOut(phone)) return true;
   const [record] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
     eq(communicationsLog.purpose, optOutPurpose), eq(communicationsLog.recipient, recipientHash(key, phone)))).limit(1);
