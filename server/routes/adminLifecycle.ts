@@ -2293,7 +2293,7 @@ adminLifecycleRouter.post("/home-plan-cards", async (req: Request, res: Response
   }
 });
 
-adminLifecycleRouter.patch("/home-plan-cards/:cardId", async (req: Request, res: Response) => {
+adminLifecycleRouter.patch("/home-plan-cards/:cardId", async (req: Request<{ cardId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const parsed = homePlanCardUpdateSchema.safeParse(req.body);
@@ -2533,7 +2533,7 @@ adminLifecycleRouter.post("/hero-messages", async (req: Request, res: Response) 
   }
 });
 
-adminLifecycleRouter.patch("/hero-messages/:messageId", async (req: Request, res: Response) => {
+adminLifecycleRouter.patch("/hero-messages/:messageId", async (req: Request<{ messageId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const parsed = heroMessageUpdateSchema.safeParse(req.body);
@@ -2857,7 +2857,7 @@ adminLifecycleRouter.post("/users/bulk", async (req: Request, res: Response) => 
   return res.json({ action: parsed.data.action, total: ids.length, succeeded, failed, results });
 });
 
-adminLifecycleRouter.post("/callbacks/:id/trigger", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/callbacks/:id/trigger", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const [intake] = await db.select().from(userIntakes).where(eq(userIntakes.id, req.params.id)).limit(1);
@@ -3057,7 +3057,7 @@ adminLifecycleRouter.get("/account-subscriptions", async (req: Request, res: Res
   return res.json({ accounts });
 });
 
-adminLifecycleRouter.post("/account-subscriptions/:profileId/repair-entitlement", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/account-subscriptions/:profileId/repair-entitlement", async (req: Request<{ profileId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const parsed = accountSubscriptionRepairSchema.safeParse(req.body ?? {});
@@ -3124,7 +3124,7 @@ adminLifecycleRouter.post("/account-subscriptions/:profileId/repair-entitlement"
   });
 });
 
-adminLifecycleRouter.patch("/account-subscriptions/:profileId", async (req: Request, res: Response) => {
+adminLifecycleRouter.patch("/account-subscriptions/:profileId", async (req: Request<{ profileId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const parsed = accountSubscriptionUpdateSchema.safeParse(req.body);
@@ -3319,7 +3319,7 @@ adminLifecycleRouter.patch("/account-subscriptions/:profileId", async (req: Requ
   });
 });
 
-adminLifecycleRouter.get("/users/:id/details", async (req: Request, res: Response) => {
+adminLifecycleRouter.get("/users/:id/details", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   try {
@@ -3378,7 +3378,7 @@ adminLifecycleRouter.get("/users/:id/details", async (req: Request, res: Respons
   }
 });
 
-adminLifecycleRouter.post("/users/:id/caregiver-invite", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/users/:id/caregiver-invite", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = caregiverInviteSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid caregiver invite" });
@@ -3518,7 +3518,7 @@ adminLifecycleRouter.post("/users/:id/caregiver-invite", async (req: Request, re
   }
 });
 
-adminLifecycleRouter.patch("/users/:id/profile", async (req: Request, res: Response) => {
+adminLifecycleRouter.patch("/users/:id/profile", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = profileUpdateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid profile update" });
@@ -3688,7 +3688,7 @@ adminLifecycleRouter.patch("/users/:id/profile", async (req: Request, res: Respo
   });
 });
 
-adminLifecycleRouter.post("/users/:id/disable", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/users/:id/disable", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const reason = z.object({ reason: z.string().optional().default("") }).parse(req.body ?? {}).reason;
   const [intake] = await db.select().from(userIntakes).where(eq(userIntakes.id, req.params.id)).limit(1);
@@ -3734,7 +3734,7 @@ adminLifecycleRouter.post("/users/:id/disable", async (req: Request, res: Respon
   return res.json({ profile: disabledProfiles[0] ?? null, profiles: disabledProfiles });
 });
 
-adminLifecycleRouter.post("/users/:id/enable", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/users/:id/enable", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const [intake] = await db.select().from(userIntakes).where(eq(userIntakes.id, req.params.id)).limit(1);
   if (!intake) return res.status(404).json({ error: "User intake not found" });
@@ -3782,7 +3782,7 @@ adminLifecycleRouter.post("/users/:id/enable", async (req: Request, res: Respons
   return res.json({ profile: enabledProfiles[0] ?? null, profiles: enabledProfiles });
 });
 
-adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = loginAccountDeleteSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: "Type DELETE LOGIN before deleting the login account." });
@@ -4051,7 +4051,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", async (req: Request
   }
 });
 
-adminLifecycleRouter.delete("/users/:id", async (req: Request, res: Response) => {
+adminLifecycleRouter.delete("/users/:id", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = z.object({ confirm: z.enum(["REMOVE_FROM_USERS", "DELETE"]) }).safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: "Confirm removal from the Users table." });
@@ -4181,7 +4181,7 @@ adminLifecycleRouter.delete("/users/:id", async (req: Request, res: Response) =>
   });
 });
 
-adminLifecycleRouter.post("/users/:id/restore", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/users/:id/restore", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const [intake] = await db.select().from(userIntakes).where(eq(userIntakes.id, req.params.id)).limit(1);
@@ -4259,7 +4259,7 @@ adminLifecycleRouter.post("/users/:id/restore", async (req: Request, res: Respon
   });
 });
 
-adminLifecycleRouter.post("/users/:id/scheduled-events", async (req: Request, res: Response) => {
+adminLifecycleRouter.post("/users/:id/scheduled-events", async (req: Request<{ id: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = scheduledEventAdminSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid scheduled event" });
@@ -4290,7 +4290,7 @@ adminLifecycleRouter.post("/users/:id/scheduled-events", async (req: Request, re
   return res.status(201).json({ event });
 });
 
-adminLifecycleRouter.patch("/scheduled-events/:eventId", async (req: Request, res: Response) => {
+adminLifecycleRouter.patch("/scheduled-events/:eventId", async (req: Request<{ eventId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const parsed = scheduledEventAdminSchema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid scheduled event update" });
@@ -4316,7 +4316,7 @@ adminLifecycleRouter.patch("/scheduled-events/:eventId", async (req: Request, re
 });
 
 for (const [action, status] of [["pause", "paused"], ["resume", "upcoming"], ["cancel", "cancelled"]] as const) {
-  adminLifecycleRouter.post(`/scheduled-events/:eventId/${action}`, async (req: Request, res: Response) => {
+  adminLifecycleRouter.post(`/scheduled-events/:eventId/${action}`, async (req: Request<{ eventId: string }>, res: Response) => {
     if (!requireAdmin(req, res)) return;
     const [event] = await db.update(scheduledEvents).set({ status, updated_at: new Date(), updated_by: "admin" }).where(eq(scheduledEvents.id, req.params.eventId)).returning();
     if (!event) return res.status(404).json({ error: "Scheduled event not found" });

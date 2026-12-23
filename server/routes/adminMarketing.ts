@@ -2,6 +2,7 @@ import { LinkedInCampaignAssociationError, publishLinkedInCampaignVariant } from
 import { Router, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
 import OpenAI from "openai";
+import { imageGenerationOptions } from "../lib/imageGenerationOptions.js";
 import { z } from "zod";
 import { db } from "../db.js";
 import { dispatchCommunicationsByIds } from "../services/communicationDispatcher.js";
@@ -2891,12 +2892,12 @@ async function generateAndStoreMarketingSocialImage({
   const outputFormat = "jpeg";
   const mimeType = "image/jpeg";
   const prompt = variant.imagePrompt;
-  const size = process.env.OPENAI_IMAGE_SIZE?.trim() || variant.imageSize;
+  const { size, quality } = imageGenerationOptions(variant.imageSize);
   const result = await client.images.generate({
     model,
     prompt,
     size,
-    quality: process.env.OPENAI_IMAGE_QUALITY?.trim() || "medium",
+    quality,
     output_format: outputFormat,
     output_compression: 82,
   });
@@ -4685,7 +4686,7 @@ adminMarketingRouter.patch("/journeys/:journeyId", async (req, res) => {
   }
 });
 
-adminMarketingRouter.post("/journeys/:journeyId/activate", requireSuperAdmin, async (req, res) => {
+adminMarketingRouter.post("/journeys/:journeyId/activate", requireSuperAdmin, async (req: Request<{ journeyId: string }>, res) => {
   if (req.body?.confirm !== true) return res.status(400).json({ error: "Confirm starting this journey before contacts are enrolled." });
   try {
     const now = new Date();

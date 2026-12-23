@@ -1335,7 +1335,7 @@ router.post("/my-medicines", requireUser, async (req: Request, res: Response) =>
   }
 });
 
-router.patch("/my-medicines/:id", requireUser, async (req: Request, res: Response) => {
+router.patch("/my-medicines/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const parsed = myMedicinePatchSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1381,7 +1381,7 @@ router.patch("/my-medicines/:id", requireUser, async (req: Request, res: Respons
   }
 });
 
-router.post("/my-medicines/:id/discontinue", requireUser, async (req: Request, res: Response) => {
+router.post("/my-medicines/:id/discontinue", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   try {
     await ensureMyMedicinesTables();
@@ -1700,7 +1700,7 @@ router.post("/safety/cases", requireUser, async (req: Request, res: Response) =>
   }
 });
 
-router.patch("/safety/cases/:id", requireUser, async (req: Request, res: Response) => {
+router.patch("/safety/cases/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const { id } = req.params;
   const parsed = medicationSafetyCasePatchSchema.safeParse(req.body);
@@ -1753,7 +1753,7 @@ router.patch("/safety/cases/:id", requireUser, async (req: Request, res: Respons
   }
 });
 
-router.post("/safety/cases/:id/export", requireUser, async (req: Request, res: Response) => {
+router.post("/safety/cases/:id/export", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const { id } = req.params;
 

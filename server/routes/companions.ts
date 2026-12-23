@@ -439,7 +439,7 @@ const patchBodySchema = z.object({
   status: z.enum(["accepted", "declined"]),
 });
 
-router.patch("/connect/:id", async (req: Request, res: Response) => {
+router.patch("/connect/:id", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
 

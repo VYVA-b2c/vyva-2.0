@@ -302,7 +302,7 @@ router.post("/sessions", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/sessions/:id", async (req: Request, res: Response) => {
+router.patch("/sessions/:id", async (req: Request<{ id: string }>, res: Response) => {
   const profileId = await activeProfileId(req, res);
   if (!profileId) return;
 

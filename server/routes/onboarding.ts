@@ -75,7 +75,7 @@ async function requireStage(
   userId: string,
   minStage: OnboardingStage,
   res: Response
-): Promise<string | null> {
+): Promise<OnboardingStage | null> {
   const rows = await db
     .select({ current_stage: profiles.current_stage })
     .from(profiles)
@@ -554,7 +554,7 @@ onboardingRouter.get("/careteam", async (req: Request, res: Response) => {
 // Body: { reason?: string }
 // ============================================================
 
-onboardingRouter.patch("/careteam/:id", async (req: Request, res: Response) => {
+onboardingRouter.patch("/careteam/:id", async (req: Request<{ id: string }>, res: Response) => {
   const accountUserId = requireUser(req, res);
   if (!accountUserId) return;
   const userId = await requireActiveProfileId(accountUserId, res);
@@ -606,7 +606,7 @@ onboardingRouter.patch("/careteam/:id", async (req: Request, res: Response) => {
 // for audit history.
 // ============================================================
 
-onboardingRouter.post("/careteam/:id/resend", async (req: Request, res: Response) => {
+onboardingRouter.post("/careteam/:id/resend", async (req: Request<{ id: string }>, res: Response) => {
   const accountUserId = requireUser(req, res);
   if (!accountUserId) return;
   const userId = await requireActiveProfileId(accountUserId, res);
@@ -1035,7 +1035,7 @@ onboardingRouter.post("/proxy", async (req: Request, res: Response) => {
 //   frontend can render the confirmation screen.
 // ============================================================
 
-onboardingRouter.get("/confirm/:token", async (req: Request, res: Response) => {
+onboardingRouter.get("/confirm/:token", async (req: Request<{ token: string }>, res: Response) => {
   const { token } = req.params;
 
   try {
@@ -1070,7 +1070,7 @@ onboardingRouter.get("/confirm/:token", async (req: Request, res: Response) => {
 //   Sets elder_confirmed_at and clears the token (single-use).
 // ============================================================
 
-onboardingRouter.post("/confirm/:token", async (req: Request, res: Response) => {
+onboardingRouter.post("/confirm/:token", async (req: Request<{ token: string }>, res: Response) => {
   const { token } = req.params;
 
   try {

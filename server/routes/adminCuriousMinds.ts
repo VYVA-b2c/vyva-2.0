@@ -107,7 +107,7 @@ router.get("/review", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/review/:type/:id", async (req: Request, res: Response) => {
+router.patch("/review/:type/:id", async (req: Request<{ type: string; id: string }>, res: Response) => {
   const type = req.params.type;
   if (type !== "hooks" && type !== "prompts" && type !== "scent") {
     return res.status(400).json({ error: "Invalid Curious Minds content type." });

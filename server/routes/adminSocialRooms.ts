@@ -201,7 +201,7 @@ router.get("/room-prompts", async (_req: Request, res: Response) => {
   }
 });
 
-router.patch("/room-prompts/:sessionId", async (req: Request, res: Response) => {
+router.patch("/room-prompts/:sessionId", async (req: Request<{ sessionId: string }>, res: Response) => {
   const parsed = roomPromptPatchSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 

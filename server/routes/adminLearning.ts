@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import OpenAI from "openai";
+import { imageGenerationOptions } from "../lib/imageGenerationOptions.js";
 import { z } from "zod";
 import { db } from "../db.js";
 import { learningCategories, learningLessonImages, learningLessons } from "../../shared/schema.js";
@@ -475,8 +476,7 @@ async function generateAndStoreLessonImage({
   const result = await client.images.generate({
     model,
     prompt,
-    size: process.env.OPENAI_IMAGE_SIZE?.trim() || "1536x1024",
-    quality: process.env.OPENAI_IMAGE_QUALITY?.trim() || "medium",
+    ...imageGenerationOptions("1536x1024"),
     output_format: outputFormat,
     output_compression: 82,
   });
@@ -564,7 +564,7 @@ async function createCategoryHandler(req: Request, res: Response) {
   }
 }
 
-async function updateCategoryHandler(req: Request, res: Response) {
+async function updateCategoryHandler(req: Request<{ slug: string }>, res: Response) {
   const parsed = categoryPatchSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid learning category update." });
 
@@ -647,7 +647,7 @@ async function createLessonHandler(req: Request, res: Response) {
   }
 }
 
-async function updateLessonHandler(req: Request, res: Response) {
+async function updateLessonHandler(req: Request<{ id: string }>, res: Response) {
   const parsed = lessonPatchSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid learning lesson update." });
 
@@ -678,7 +678,7 @@ async function updateLessonHandler(req: Request, res: Response) {
   }
 }
 
-async function generateLessonImageHandler(req: Request, res: Response) {
+async function generateLessonImageHandler(req: Request<{ id: string }>, res: Response) {
   const parsed = generateImageBodySchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: "Invalid image generation request." });
 
@@ -800,7 +800,7 @@ async function bulkGenerateMissingLessonImagesHandler(req: Request, res: Respons
   }
 }
 
-async function publishLessonHandler(req: Request, res: Response) {
+async function publishLessonHandler(req: Request<{ id: string }>, res: Response) {
   try {
     const [row] = await db
       .update(learningLessons)
@@ -853,7 +853,7 @@ async function bulkPublishDraftLessonsHandler(req: Request, res: Response) {
   }
 }
 
-async function archiveLessonHandler(req: Request, res: Response) {
+async function archiveLessonHandler(req: Request<{ id: string }>, res: Response) {
   try {
     const [row] = await db
       .update(learningLessons)
