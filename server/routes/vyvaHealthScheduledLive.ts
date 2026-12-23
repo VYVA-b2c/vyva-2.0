@@ -29,7 +29,8 @@ const report = z.object({
   parameters: z.tuple([reportParameter, reportParameter, reportParameter, reportParameter]),
 }).strict();
 const input = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("report_preflight"), language, market, transitionalMarket: market.optional() }).strict(),
+  z.object({ type: z.literal("report_preflight"), language, market, transitionalMarket: market.optional(),
+    occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional() }).strict(),
   report,
   z.object({ type: z.literal("route"), market }).strict(),
   z.object({ type: z.literal("preflight"), template, market: market.optional(), transitionalMarket: market.optional() }).strict(),
@@ -121,6 +122,24 @@ export async function postScheduledLive(req: Request, res: Response) {
   });
   try {
     if (operation.type === "report_preflight" || operation.type === "report") {
+      if (Boolean(operation.occurrence) !== Boolean(operation.phone)) return res.sendStatus(400);
+      // A retry must be able to recover an accepted receipt during a provider
+      // outage, even after the report template or sender has been retired.
+      if (operation.occurrence && operation.phone) {
+        const [prior] = await db.select({ status: communicationsLog.status, recipient: communicationsLog.recipient,
+          provider: communicationsLog.provider_message_id, metadata: communicationsLog.metadata })
+          .from(communicationsLog).where(and(eq(communicationsLog.purpose, reportPurpose),
+            sql`${communicationsLog.metadata}->>'occurrence'=${operation.occurrence}`)).limit(1);
+        if (prior) {
+          const pinned = (prior.metadata as { senderRoute?: string } | null)?.senderRoute;
+          if (!pinned || prior.recipient !== recipientHash(key, operation.phone) ||
+            (operation.type === "report" && pinned !== operation.senderRoute)) return res.sendStatus(403);
+          if (prior.status === "accepted" && prior.provider?.startsWith("wamid."))
+            return operation.type === "report" ? res.json({ messages: [{ id: prior.provider }] })
+              : res.json({ ready: true, senderRoute: pinned, acceptedId: prior.provider });
+          return operation.type === "report" ? res.sendStatus(409) : res.json({ state: "pending" });
+        }
+      }
       const sender = marketSender(operation.market, process.env, operation.transitionalMarket);
       if (!sender || !process.env[sender.tokenEnv] || !process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv])
         return res.sendStatus(503);

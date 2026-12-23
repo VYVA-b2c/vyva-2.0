@@ -198,7 +198,15 @@ it("uses the approved market report template and reconciles an accepted report w
   expect(values).toHaveBeenCalledTimes(1);
   prior = [{ status: "accepted", recipient: createHmac("sha256", key).update("scheduled-destination-v1:" + payload.phone).digest("hex"),
     provider: "wamid.report", metadata: { senderRoute: "fr_sender", senderAccountId: "123456", senderPhoneNumberId: "654321" } }];
+  database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue(prior) }) }) });
+  // Receipt recovery must not depend on either Graph readiness or a template remaining approved.
+  approved = false;
+  const before = graph.mock.calls.length;
   expect((await post(payload)).body).toEqual({ messages: [{ id: "wamid.report" }] });
+  expect((await post({ type: "report_preflight", market: "FR", language: "fr", occurrence: payload.occurrence, phone: payload.phone })).body)
+    .toEqual({ ready: true, senderRoute: "fr_sender", acceptedId: "wamid.report" });
+  expect(graph.mock.calls.length).toBe(before);
+  expect((await post({ ...payload, phone: "+15555550124" })).status).toBe(403);
   expect(graph.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
   expect(values).toHaveBeenCalledTimes(1);
   expect((await post({ ...payload, parameters: ["8", "8/9", "x\ny", "Continuez."] })).status).toBe(400);
