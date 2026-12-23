@@ -104,7 +104,7 @@ export function isValidPreventiveWebPushProviderConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): { reason: "valid" | "missing" | "invalid" } {
   const resolved = resolvePreventiveWebPushProviderConfig(env);
-  return resolved.ok ? { reason: "valid" } : { reason: resolved.reason };
+  return resolved.ok === true ? { reason: "valid" } : { reason: resolved.reason };
 }
 
 function classifyWebPushError(error: unknown): PreventiveWebPushProviderSendResult {

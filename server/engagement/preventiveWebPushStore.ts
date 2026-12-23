@@ -64,7 +64,9 @@ export type PreventiveWebPushDeliveryClaim =
 
 export type PreventiveWebPushProviderAttemptStart =
   | { outcome: "started"; delivery: PreventiveWebPushDeliveryRecord; providerAttemptId: string; providerAttemptNumber: number }
-  | { outcome: "duplicate" | "pending" | "uncertain"; delivery: PreventiveWebPushDeliveryRecord }
+  | { outcome: "duplicate"; delivery: PreventiveWebPushDeliveryRecord }
+  | { outcome: "pending"; delivery: PreventiveWebPushDeliveryRecord }
+  | { outcome: "uncertain"; delivery: PreventiveWebPushDeliveryRecord }
   | { outcome: "conflict"; reason: "claim_mismatch" | "semantic_conflict" }
   | { outcome: "unavailable"; reason: "persistence_unavailable" };
 

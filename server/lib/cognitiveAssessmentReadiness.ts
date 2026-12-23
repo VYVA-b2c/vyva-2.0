@@ -180,15 +180,12 @@ export function evaluateCognitiveAssessmentReadiness(
       if (definition.key === "static_content") {
         return requirement(definition.key, definition.label, staticCountFor(input.taskDefinitions, language), definition.expectedCount);
       }
-      if ("taskDefinitionId" in definition) {
-        return requirement(
-          definition.key,
-          definition.label,
-          itemCountFor(input.itemCounts, definition.taskDefinitionId, language),
-          definition.expectedCount,
-        );
-      }
-      return requirement(definition.key, definition.label, 0, definition.expectedCount);
+      return requirement(
+        definition.key,
+        definition.label,
+        itemCountFor(input.itemCounts, definition.taskDefinitionId, language),
+        definition.expectedCount,
+      );
     });
     const blockers = languageBlockers(requirements);
     return {

@@ -4223,7 +4223,7 @@ router.post("/rooms/:slug/connect", async (req: Request<{ slug: string }>, res: 
     );
     const matchedTopic = typeof req.body?.matchedTopic === "string" && req.body.matchedTopic.trim()
       ? req.body.matchedTopic.trim().slice(0, 80)
-      : member.sharedTopic ?? "";
+      : ("sharedTopic" in member ? member.sharedTopic : undefined) ?? "";
     const thread = await createOrReuseMusicThread({
       userId,
       roomSlug: canonicalSlug,
