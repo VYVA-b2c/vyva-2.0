@@ -275,7 +275,7 @@ const ActivitiesScreen = () => {
         heroSurface="brain"
         sourceText={t("brain.voiceSource")}
         headline={<>{t("brain.headline")}</>}
-        subtitle={t("brain.subtitle", { streak })}
+        subtitle={t("brain.subtitle", undefined, { streak })}
         contextHint="brain training"
         voiceAgentSlug="brain-coach"
         autoStartVoice={autoStartVoice ? "brain-coach" : false}

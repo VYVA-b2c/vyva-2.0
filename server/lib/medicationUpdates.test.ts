@@ -33,7 +33,7 @@ function officialSourceFetcher(options: MockSourceOptions = {}): typeof fetch {
   const isoDate = options.stale ? "2020-01-20" : "2026-03-20";
   const epochDate = Date.parse(options.stale ? "2020-01-10T00:00:00.000Z" : "2026-03-10T00:00:00.000Z");
 
-  return vi.fn(async (input: RequestInfo | URL) => {
+  return vi.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input));
 
     if (url.hostname === "cima.aemps.es" && url.pathname.endsWith("/medicamentos")) {

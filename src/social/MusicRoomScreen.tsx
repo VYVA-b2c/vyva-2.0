@@ -72,7 +72,7 @@ type MusicOriginStamp = {
   label: string;
 };
 
-const copyByLanguage: Record<SocialLanguage, {
+const copyByLanguage: Record<"es" | "en" | "de", {
   backLabel: string;
   headline: string;
   hostLine: string;
@@ -1068,7 +1068,7 @@ export default function MusicRoomScreen({
   onBack,
 }: MusicRoomScreenProps) {
   const { room, members } = roomResponse;
-  const copy = copyByLanguage[language];
+  const copy = copyByLanguage[language === "es" || language === "de" ? language : "en"];
   const initialThreads = useMemo(() => normalizeMusicThreads(roomResponse.musicThreads), [roomResponse.musicThreads]);
   const initialCircle = useMemo(() => normalizeMusicCircle(roomResponse.musicCircle), [roomResponse.musicCircle]);
   const [selectedCauseId, setSelectedCauseId] = useState<MusicCauseId>("bridge");

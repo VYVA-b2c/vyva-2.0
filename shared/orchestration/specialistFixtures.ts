@@ -117,8 +117,8 @@ export const needsInformationResponse: SpecialistResponse = {
     flowVersion: "1",
     answerKind: "option",
     options: [
-      { id: "rarely", label: "Rarely" },
-      { id: "often", label: "Often" },
+      { id: "rarely", label: "Rarely", voiceAliases: [] },
+      { id: "often", label: "Often", voiceAliases: [] },
     ],
   },
   flowStateUpdate: {
@@ -129,8 +129,8 @@ export const needsInformationResponse: SpecialistResponse = {
       flowVersion: "1",
       answerKind: "option",
       options: [
-        { id: "rarely", label: "Rarely" },
-        { id: "often", label: "Often" },
+        { id: "rarely", label: "Rarely", voiceAliases: [] },
+        { id: "often", label: "Often", voiceAliases: [] },
       ],
     },
     reasonCode: "MORE_INFORMATION_REQUIRED",

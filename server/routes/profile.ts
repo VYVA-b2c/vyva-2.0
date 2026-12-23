@@ -927,7 +927,7 @@ router.get("/export", async (req: Request, res: Response) => {
 
     if (!databaseAvailable) {
       const databaseMessage = preflightError ?? "Database did not respond in time";
-      if (IS_PROD) {
+      if (process.env.NODE_ENV === "production") {
         return res.status(503).json({
           error: "Profile database is temporarily unavailable. Please try again shortly.",
         });

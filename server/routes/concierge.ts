@@ -1224,7 +1224,7 @@ function actionPayloadFor(
   return {
     flow: base.flow,
     needs: base.needs,
-    search_terms: "search_terms" in base ? base.search_terms : base.searchTerms,
+    search_terms: "search_terms" in base ? base.search_terms : "searchTerms" in base ? base.searchTerms : undefined,
     title: candidate.title[locale === "es" ? "es" : "en"],
     category: candidate.category,
     personal_signals: signals,

@@ -5,7 +5,6 @@ import {
   acknowledgeCrossPillarHandoff,
   buildCrossPillarHandoff,
   completeCrossPillarHandoff,
-  chooseAnotherCrossPillarProvider,
   executeCrossPillarHandoff,
   failCrossPillarHandoff,
   readCrossPillarHandoff,

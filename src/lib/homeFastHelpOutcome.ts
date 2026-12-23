@@ -468,7 +468,7 @@ export function reconcileHomeFastHelpJourneys(
         && (entry.status === "completed" || entry.status === "dismissed" || entry.status === "blocked")
       ))
       .sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime())[0];
-    if (!matching) continue;
+    if (!matching || matching.status === "used") continue;
     markHomeFastHelpJourney(homeFastHelpContextForJourney(journey, storageKey), matching.status, {
       occurredAtMs: new Date(matching.occurredAt).getTime(),
       reason: "existing_outcome_record",

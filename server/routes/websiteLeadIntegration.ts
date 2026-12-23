@@ -32,9 +32,9 @@ const websiteLeadSchema = z.object({
 }).passthrough();
 
 const syncBodySchema = z.union([
-  z.object({ lead: websiteLeadSchema }),
+  z.object({ lead: websiteLeadSchema }).transform((value) => value.lead),
   websiteLeadSchema,
-]).transform((value) => "lead" in value ? value.lead : value);
+]);
 
 type WebsiteLead = z.infer<typeof websiteLeadSchema>;
 

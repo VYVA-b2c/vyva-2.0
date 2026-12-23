@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     startListening: vi.fn(),
     stopListening: vi.fn(),
   },
-  speakText: vi.fn(() => true),
+  speakText: vi.fn((_text: string, _locale: string, _options?: { onComplete?: () => void; onError?: () => void }) => true),
   stopTts: vi.fn(),
   sharedVoice: null as null | {
     status: string;

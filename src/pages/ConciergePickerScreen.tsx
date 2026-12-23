@@ -117,12 +117,12 @@ function setupRequirementsForOption(option: PickerOptionConfig, profile: Concier
     CONCIERGE_FLOW_REFERENCES.transportBooking,
     CONCIERGE_FLOW_REFERENCES.shoppingSupport,
     CONCIERGE_FLOW_REFERENCES.homeService,
-  ].includes(flow) && !hasHomeAddress(profile)) requirements.push("home_address");
+  ].some((reference) => reference === flow) && !hasHomeAddress(profile)) requirements.push("home_address");
   if ([
     CONCIERGE_FLOW_REFERENCES.transportBooking,
     CONCIERGE_FLOW_REFERENCES.otcPharmacy,
     CONCIERGE_FLOW_REFERENCES.medicalAppointment,
-  ].includes(flow) && !hasSavedProvider(profile, flow)) requirements.push("trusted_provider");
+  ].some((reference) => reference === flow) && !hasSavedProvider(profile, flow)) requirements.push("trusted_provider");
   return requirements;
 }
 

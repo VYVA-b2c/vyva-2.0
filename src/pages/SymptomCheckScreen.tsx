@@ -17,6 +17,7 @@ import {
 } from "@/components/health/SeverityScaleControl";
 import { SymptomSafetyChoiceCard } from "@/components/health/SymptomSafetyChoiceCard";
 import { SymptomChoiceCard } from "@/components/health/SymptomChoiceCard";
+import { TRIAGE_VITAL_SIGNAL_MAP } from "../../shared/vitalsAcquisition";
 import { VitalsAcquisitionPanel, type TriageVitalValues } from "@/components/VitalsAcquisitionPanel";
 import { VyvaIcon, type VyvaIconAccent } from "@/components/brand/VyvaIcon";
 import { PrototypeSymptomAssessmentShell } from "@/pages/HomeNavPrototypeScreens";
@@ -1117,7 +1118,7 @@ export function VoiceTriageLivePanel({
                 <VitalsAcquisitionPanel
                   actions={[
                     ...(vitalsPrompt.camera_action ? [{ id: "camera_vitals" as const, label: vitalsPrompt.camera_action.label }] : []),
-                    ...vitalsPrompt.actions,
+                    ...vitalsPrompt.actions.filter((action): action is typeof action & { id: keyof typeof TRIAGE_VITAL_SIGNAL_MAP } => Object.hasOwn(TRIAGE_VITAL_SIGNAL_MAP, action.id)),
                   ]}
                   disabled={!canTapAnswer}
                   onApply={(values, _disclosure, affectsTriage, source) => applyVoiceVitals(values, affectsTriage, source)}

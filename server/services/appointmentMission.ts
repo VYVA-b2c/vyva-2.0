@@ -193,7 +193,7 @@ export function missionStateFor(input: {
     user_control_state: {
       listening: status === "contacting_provider",
       muted: false,
-      stopped: status === "stopped",
+      stopped: false,
       awaiting_confirmation: status !== "booked",
     },
     activity_log: activityLog,

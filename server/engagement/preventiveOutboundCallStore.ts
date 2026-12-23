@@ -81,13 +81,17 @@ export type PreventiveOutboundCallAttemptRecord = Readonly<{
 
 export type PreventiveOutboundCallClaim =
   | { outcome: "acquired"; attempt: PreventiveOutboundCallAttemptRecord }
-  | { outcome: "duplicate" | "pending" | "uncertain"; attempt: PreventiveOutboundCallAttemptRecord }
+  | { outcome: "duplicate"; attempt: PreventiveOutboundCallAttemptRecord }
+  | { outcome: "pending"; attempt: PreventiveOutboundCallAttemptRecord }
+  | { outcome: "uncertain"; attempt: PreventiveOutboundCallAttemptRecord }
   | { outcome: "conflict"; reason: "semantic_conflict" | "consent_mismatch" }
   | { outcome: "unavailable"; reason: "persistence_unavailable" };
 
 export type PreventiveOutboundCallProviderAttemptStart =
   | { outcome: "started"; attempt: PreventiveOutboundCallAttemptRecord; providerAttemptNumber: number }
-  | { outcome: "duplicate" | "pending" | "uncertain"; attempt: PreventiveOutboundCallAttemptRecord }
+  | { outcome: "duplicate"; attempt: PreventiveOutboundCallAttemptRecord }
+  | { outcome: "pending"; attempt: PreventiveOutboundCallAttemptRecord }
+  | { outcome: "uncertain"; attempt: PreventiveOutboundCallAttemptRecord }
   | { outcome: "conflict"; reason: "claim_mismatch" }
   | { outcome: "unavailable"; reason: "persistence_unavailable" };
 
@@ -512,7 +516,7 @@ export class PostgresPreventiveOutboundCallStore implements PreventiveOutboundCa
     now: Date;
   }): Promise<PreventiveOutboundCallConsentState> {
     const phone = normalizeE164Phone(input.phoneE164);
-    if (!phone.ok) throw new Error(phone.reason);
+    if (phone.ok === false) throw new Error(phone.reason);
     return this.connection.withClient(async (client) => {
       await client.query("begin");
       try {
@@ -1321,7 +1325,7 @@ export class InMemoryPreventiveOutboundCallStore implements PreventiveOutboundCa
     now: Date;
   }): Promise<PreventiveOutboundCallConsentState> {
     const phone = normalizeE164Phone(input.phoneE164);
-    if (!phone.ok) throw new Error(phone.reason);
+    if (phone.ok === false) throw new Error(phone.reason);
     const current = await this.readConsent(input);
     const next: PreventiveOutboundCallConsentState = {
       id: current.id ?? randomUUID(),

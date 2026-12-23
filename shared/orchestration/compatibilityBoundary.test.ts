@@ -1626,10 +1626,12 @@ describe("Task 5 feature flag, rollback and safe failure", () => {
   });
 
   it("rejects production-authoritative state", () => {
-    const flag = cloneCompatibilityFixture(validShadowFeatureFlagFixture);
-    flag.requestedMode = "authoritative";
-    flag.effectiveMode = "authoritative";
-    flag.environmentClass = "production";
+    const flag = {
+      ...cloneCompatibilityFixture(validShadowFeatureFlagFixture),
+      requestedMode: "authoritative",
+      effectiveMode: "authoritative",
+      environmentClass: "production",
+    };
     expectCode(
       () => parseCompatibilityFeatureFlagState(flag),
       "COMPATIBILITY_FEATURE_FLAG_INVALID",

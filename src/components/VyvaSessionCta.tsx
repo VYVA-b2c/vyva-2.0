@@ -370,7 +370,7 @@ export function VyvaSessionCta({
   }, [voiceOrbState]);
 
   const stableVoiceOrbAudioLevel =
-    voiceOrbState === "idle" || voiceOrbState === "ending" || voiceOrbState === "error"
+    voiceOrbState === "idle" || voiceOrbState === "error"
       ? 0
       : voiceOrbAudioLevel;
   const voiceOrbCaption = hasVoiceOrbError

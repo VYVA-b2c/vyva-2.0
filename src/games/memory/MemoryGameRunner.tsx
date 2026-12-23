@@ -15,7 +15,7 @@ import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavig
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/i18n";
 import { useOptionalVyvaVoice, useTtsReadout } from "@/hooks/useVyvaVoice";
-import { BrainCoachActivityShell, BrainCoachFullscreenActivity, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
+import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import VoiceActionFulfillmentPanel from "@/components/VoiceActionFulfillmentPanel";
 import {
   cognitiveAssessmentPracticeStateFromRoute,
@@ -1757,8 +1757,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     plan.gameType !== "memory_match"
     && plan.gameType !== "sequence_memory"
     && plan.gameType !== "word_recall"
-    && plan.gameType !== "number_memory"
-    && plan.gameType !== "association_memory"
   ) {
     return renderBrainRunnerScreen("stub", "stub", "message", (
       <div className="px-[22px] pb-6">

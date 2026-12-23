@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { QueryResultRow } from "pg";
 import {
   COGNITIVE_ASSESSMENT_EXPECTED_TASK_IDS,
   COGNITIVE_ASSESSMENT_LANGUAGE_REQUIREMENTS,
@@ -13,6 +13,10 @@ import {
 } from "../../shared/cognitiveAssessmentReadiness.js";
 import type { CognitiveAssessmentLanguage } from "../../shared/cognitiveAssessmentRunner.js";
 import { pool } from "../db.js";
+
+type CognitiveReadinessDatabase = {
+  query<Row extends QueryResultRow>(sql: string, values?: unknown[]): Promise<{ rows: Row[] }>;
+};
 
 export type CognitiveReadinessTaskDefinitionRow = {
   id: string;
@@ -180,15 +184,12 @@ export function evaluateCognitiveAssessmentReadiness(
       if (definition.key === "static_content") {
         return requirement(definition.key, definition.label, staticCountFor(input.taskDefinitions, language), definition.expectedCount);
       }
-      if ("taskDefinitionId" in definition) {
-        return requirement(
-          definition.key,
-          definition.label,
-          itemCountFor(input.itemCounts, definition.taskDefinitionId, language),
-          definition.expectedCount,
-        );
-      }
-      return requirement(definition.key, definition.label, 0, definition.expectedCount);
+      return requirement(
+        definition.key,
+        definition.label,
+        itemCountFor(input.itemCounts, definition.taskDefinitionId, language),
+        definition.expectedCount,
+      );
     });
     const blockers = languageBlockers(requirements);
     return {
@@ -250,7 +251,7 @@ function testCandidateFromRow(row: CognitiveReadinessTestCandidateRow): Cognitiv
 }
 
 export async function loadCognitiveAssessmentOperationsReadiness(
-  database: Pick<Pool, "query"> = pool,
+  database: CognitiveReadinessDatabase = pool,
 ): Promise<CognitiveAssessmentOperationsReadiness> {
   const intervalMs = numberEnv("COMMUNICATION_DISPATCH_INTERVAL_MS", 0);
   const dispatcherEnabled = intervalMs > 0;
@@ -379,7 +380,7 @@ export async function loadCognitiveAssessmentOperationsReadiness(
 }
 
 export async function loadCognitiveAssessmentReadiness(
-  database: Pick<Pool, "query"> = pool,
+  database: CognitiveReadinessDatabase = pool,
 ) {
   const itemTaskIds = COGNITIVE_ASSESSMENT_LANGUAGE_REQUIREMENTS.flatMap((requirementDefinition) => (
     "taskDefinitionId" in requirementDefinition ? [requirementDefinition.taskDefinitionId] : []

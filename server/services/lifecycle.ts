@@ -17,7 +17,7 @@ import {
 } from "../../shared/schema.js";
 import { normalizeAppLanguage } from "../../shared/language.js";
 
-type Database = typeof db;
+type Database = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
 type Intake = typeof userIntakes.$inferSelect;
 type IntakeStatus = "created" | "link_sent" | "consent_pending" | "active" | "dropped";
 type EntryPoint = "form" | "phone" | "whatsapp" | "admin";
@@ -1091,7 +1091,7 @@ export async function ensurePasswordlessUser(input: {
     ? input.profile.preferred_name.trim()
     : input.name.split(" ")[0] ?? input.name;
   const dateOfBirth = typeof input.profile?.date_of_birth === "string" ? input.profile.date_of_birth : null;
-  const language = normalizeAppLanguage(input.profile?.language, "es");
+  const language = normalizeAppLanguage(typeof input.profile?.language === "string" ? input.profile.language : undefined, "es");
   const timezone = typeof input.profile?.timezone === "string" && input.profile.timezone ? input.profile.timezone : "Europe/Madrid";
   const countryCode = typeof input.profile?.country_code === "string" && input.profile.country_code ? input.profile.country_code : "ES";
   const whatsappNumber = typeof input.profile?.whatsapp_number === "string" && input.profile.whatsapp_number.trim()
@@ -2295,7 +2295,7 @@ export async function importBulkIntakes(input: {
   const skipped = preview.rows.filter((row) => !row.valid);
 
   return db.transaction(async (tx) => {
-    const database = tx as Database;
+    const database: Database = tx;
     const imported = [];
     const links = [];
 

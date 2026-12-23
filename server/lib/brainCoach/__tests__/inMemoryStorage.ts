@@ -47,7 +47,7 @@ export class InMemoryBrainCoachStorage implements BrainCoachStorage {
     accuracies.forEach((accuracyPct, index) => this.steps.set(`${sessionId}:${index}`, {
       id: `seed-step-${this.sequence}-${index}`, sessionId, stepIndex: index,
       activityKey: "seed_activity", area, level: this.areaLevels.get(`${profileId}:${area}`)?.level ?? 1, contentItemId: null,
-      contentVersion: null, rawResponse: {}, accuracyPct, completed: true,
+      contentVersion: null, rawResponse: {}, accuracyPct, score: null, completed: true,
       createdAt: new Date(createdAt.getTime() + index),
     }));
   }
