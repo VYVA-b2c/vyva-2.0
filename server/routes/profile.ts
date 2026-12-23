@@ -226,7 +226,7 @@ const scheduledEventBodySchema = z.object({
   recurrence: z.string().min(1).default("none"),
   status: z.string().min(1).default("upcoming"),
   source: z.string().min(1).default("app"),
-  metadata: z.record(z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 const contactChannelSchema = z.enum(["voice_outbound", "whatsapp_outbound", "voice_app"]);
@@ -1760,7 +1760,7 @@ router.post("/scheduled-events", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const parsed = scheduledEventBodySchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message ?? "Invalid scheduled event" });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid scheduled event" });
 
   try {
     const data = parsed.data;
@@ -1789,7 +1789,7 @@ router.post("/scheduled-events", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/scheduled-events/:id", async (req: Request, res: Response) => {
+router.patch("/scheduled-events/:id", async (req: Request<{ id: string }>, res: Response) => {
   const userId = await resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const parsed = scheduledEventBodySchema.partial().safeParse(req.body);
@@ -1824,7 +1824,7 @@ router.patch("/scheduled-events/:id", async (req: Request, res: Response) => {
 });
 
 for (const [action, status] of [["pause", "paused"], ["resume", "upcoming"], ["cancel", "cancelled"]] as const) {
-  router.post(`/scheduled-events/:id/${action}`, async (req: Request, res: Response) => {
+  router.post(`/scheduled-events/:id/${action}`, async (req: Request<{ id: string }>, res: Response) => {
     const userId = await resolveUserId(req);
     if (!userId) return res.status(401).json({ error: "Not authenticated" });
     if (req.params.id.startsWith("medication:")) return res.status(400).json({ error: "Medication reminders are edited from Medications" });

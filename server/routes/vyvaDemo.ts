@@ -36,7 +36,7 @@ const weeklyAnswerSchema = z.object({
 
 const submitWeeklySchema = z.object({
   answers: z.array(weeklyAnswerSchema).min(1),
-  selectedReasons: z.record(z.string()).optional().default({}),
+  selectedReasons: z.record(z.string(), z.string()).optional().default({}),
 });
 
 const dailyAnswerSchema = z.object({

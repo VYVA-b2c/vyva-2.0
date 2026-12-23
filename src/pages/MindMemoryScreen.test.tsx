@@ -56,7 +56,7 @@ function renderMindMemory(progress?: BrainCoachProgress, enrollment?: BrainCoach
   if (progress) queryClient.setQueryData(["/api/games/progress"], progress);
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/mind-memory"]}>
+      <MemoryRouter initialEntries={["/mind-memory"]}>
         <Routes>
           <Route path="/mind-memory" element={<MindMemoryScreen />} />
           <Route path="*" element={<LocationProbe />} />

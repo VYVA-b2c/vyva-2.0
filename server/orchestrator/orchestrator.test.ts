@@ -402,7 +402,7 @@ describe("orchestrator shell failure fallback", () => {
       shadowEvaluator: () => {
         throw new Error("shadow failed");
       },
-      telemetryEmitter: (record) => records.push(record),
+      telemetryEmitter: (record) => { records.push(record); },
     })).post("/api/router").expect(200);
     expect(response.body).toEqual({ legacy: true });
     tasks[0]();
@@ -424,7 +424,7 @@ describe("orchestrator shell failure fallback", () => {
       taskScheduler: (task) => tasks.push(task),
       shadowTimeoutMs: 5,
       shadowEvaluator: () => new Promise(() => {}),
-      telemetryEmitter: (record) => records.push(record),
+      telemetryEmitter: (record) => { records.push(record); },
     })).post("/api/router").expect(200);
     expect(response.body).toEqual({ legacy: true });
     tasks[0]();
@@ -465,7 +465,7 @@ describe("orchestrator shell failure fallback", () => {
         taskScheduler: () => {
           throw new Error("scheduler unavailable");
         },
-        telemetryEmitter: (record) => records.push(record),
+        telemetryEmitter: (record) => { records.push(record); },
       },
     )).post("/api/router").expect(200);
     expect(response.body).toEqual({ legacy: true });
@@ -533,7 +533,7 @@ describe("orchestrator shell telemetry minimization and mode inactivity", () => 
     const records: OrchestratorShellDecisionRecord[] = [];
     await request(shellApp(
       (_req, res) => res.json({ token: "response-secret" }),
-      { telemetryEmitter: (record) => records.push(record) },
+      { telemetryEmitter: (record) => { records.push(record); } },
     )).post("/api/router").send({
       user_id: "user-secret",
       session_id: "session-secret",

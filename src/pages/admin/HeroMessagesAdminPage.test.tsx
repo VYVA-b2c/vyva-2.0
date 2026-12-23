@@ -82,7 +82,7 @@ function renderPage(initialRows = [rowWithHeadline("VYVA")]) {
   });
 
   render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/hero-messages"]}>
+    <MemoryRouter initialEntries={["/admin/hero-messages"]}>
       <HeroMessagesAdminPage />
     </MemoryRouter>,
   );

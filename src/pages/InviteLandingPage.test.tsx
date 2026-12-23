@@ -40,7 +40,7 @@ function LocationSpy() {
 
 function renderInvite(initialEntry: string) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialEntry]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/invite" element={<InviteLandingPage />} />
         <Route path="/login" element={<LocationSpy />} />

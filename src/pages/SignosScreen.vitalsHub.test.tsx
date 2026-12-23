@@ -247,7 +247,7 @@ function renderScreen(options: {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/health/vitals"]}>
+      <MemoryRouter initialEntries={["/health/vitals"]}>
         <Routes>
           <Route path="/health/vitals" element={<SignosScreen />} />
           <Route path="/settings/health-devices" element={<div data-testid="health-devices-route">Health devices settings</div>} />

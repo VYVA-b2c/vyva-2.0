@@ -116,7 +116,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -241,7 +241,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -294,7 +294,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -370,7 +370,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -404,7 +404,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -451,7 +451,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -495,7 +495,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -555,7 +555,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -591,7 +591,7 @@ describe("LearningLibraryAdminPage", () => {
 
     try {
       render(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+        <MemoryRouter initialEntries={["/admin/learning-library"]}>
           <LearningLibraryAdminPage />
         </MemoryRouter>,
       );

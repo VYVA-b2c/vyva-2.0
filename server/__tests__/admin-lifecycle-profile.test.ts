@@ -255,7 +255,7 @@ describe("Admin lifecycle profile updates", () => {
       invitee_email: `helper-${randomUUID()}@example.com`,
       role: "caregiver",
       invite_token: randomUUID(),
-      invite_channel: "email",
+      invite_channel: "admin_template",
       status: "pending",
       expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     }).returning({ id: teamInvitations.id });

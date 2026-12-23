@@ -96,7 +96,7 @@ const participationEventSchema = z.object({
   isCurated: z.boolean().optional(),
   needsLiveCheck: z.boolean().optional(),
   safetyStatus: z.enum(["approved", "needs_review", "hidden"]).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 const participationEventPatchSchema = participationEventSchema.omit({ eventKey: true }).partial().refine(
@@ -201,7 +201,7 @@ router.get("/room-prompts", async (_req: Request, res: Response) => {
   }
 });
 
-router.patch("/room-prompts/:sessionId", async (req: Request, res: Response) => {
+router.patch("/room-prompts/:sessionId", async (req: Request<{ sessionId: string }>, res: Response) => {
   const parsed = roomPromptPatchSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
@@ -280,7 +280,7 @@ router.post("/participate/discover", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/participate/events/:eventId", async (req: Request, res: Response) => {
+router.patch("/participate/events/:eventId", async (req: Request<{ eventId: string }>, res: Response) => {
   const parsed = participationEventPatchSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
@@ -296,7 +296,7 @@ router.get("/participate/activity", async (_req: Request, res: Response) => {
   return res.json({ activity });
 });
 
-router.get("/rooms/:slug/moderation", async (req: Request, res: Response) => {
+router.get("/rooms/:slug/moderation", async (req: Request<{ slug: string }>, res: Response) => {
   const slug = resolveSocialRoomSlug(req.params.slug);
   if (!isSupportedReportModerationRoom(slug)) {
     return res.status(400).json({ error: "This room does not support social moderation" });

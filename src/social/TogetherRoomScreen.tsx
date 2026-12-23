@@ -91,6 +91,8 @@ type SocialRoomPostResponse = {
   ok?: boolean;
   pulse?: SocialRoomPulse;
   quietPausedAt?: string | null;
+  withdrawnItem?: { withdrawn?: boolean };
+  withdrawnReply?: { withdrawn?: boolean };
   proposal?: {
     needsReview?: boolean;
     status?: string;
@@ -349,7 +351,9 @@ function hasUnkindProposalTone(value: string) {
   return /\b(stupid|idiot|dumb|worthless|shut up|go away|ridiculous|nonsense|liar|estupido|idiota|callate|tonto|basura|dumm|halt die klappe|laecherlich|lacherlich|luegner)\b/.test(text);
 }
 
-const copyByLanguage: Record<SocialLanguage, {
+type RoomCopyLanguage = "en" | "es" | "de";
+
+const baseRoomCopy: Record<RoomCopyLanguage, {
   back: string;
   safeStatus: string;
   statusLabel: string;
@@ -3200,7 +3204,16 @@ const copyByLanguage: Record<SocialLanguage, {
   },
 };
 
-const simpleRoomCopy: Record<SocialLanguage, {
+// Languages without a complete room dictionary retain the English room copy
+// while requests and speech continue using the member's selected language.
+const copyByLanguage: Record<SocialLanguage, (typeof baseRoomCopy)["en"]> = {
+  ...baseRoomCopy,
+  fr: baseRoomCopy.en,
+  it: baseRoomCopy.en,
+  pt: baseRoomCopy.en,
+};
+
+const baseSimpleRoomCopy: Record<RoomCopyLanguage, {
   mainStepLabel: string;
   moreOptions: string;
   hideOptions: string;
@@ -3228,6 +3241,13 @@ const simpleRoomCopy: Record<SocialLanguage, {
     moreOptionsBody: "Vote, comfort, messages, notes and more plans.",
     planFinePrint: "No commitment. Private contact stays inside VYVA.",
   },
+};
+
+const simpleRoomCopy: Record<SocialLanguage, (typeof baseSimpleRoomCopy)["en"]> = {
+  ...baseSimpleRoomCopy,
+  fr: baseSimpleRoomCopy.en,
+  it: baseSimpleRoomCopy.en,
+  pt: baseSimpleRoomCopy.en,
 };
 
 const compactRoomDetailTargets = new Set([
@@ -9375,7 +9395,7 @@ export default function TogetherRoomScreen({
               }}
             >
               {proposalKind === "plan" && (
-                <ChoiceButtonGroup
+                <ChoiceButtonGroup<SocialRoomExperienceCategory>
                   label={copy.proposalCategoryPrompt}
                   options={experienceCategoryOptions}
                   selectedValue={proposalCategory}
@@ -9415,7 +9435,7 @@ export default function TogetherRoomScreen({
               )}
               {proposalKind === "plan" && (
                 <div className="grid gap-0 sm:grid-cols-2 sm:gap-3">
-                  <ChoiceButtonGroup
+                  <ChoiceButtonGroup<SocialRoomPreferredTime>
                     label={copy.proposalTimePrompt}
                     options={preferredTimeOptions}
                     selectedValue={proposalPreferredTime}
@@ -9424,7 +9444,7 @@ export default function TogetherRoomScreen({
                     testIdPrefix="together-proposal-time"
                     compact
                   />
-                  <ChoiceButtonGroup
+                  <ChoiceButtonGroup<SocialRoomCostRange>
                     label={copy.proposalCostPrompt}
                     options={costRangeOptions}
                     selectedValue={proposalCostRange}
@@ -9436,7 +9456,7 @@ export default function TogetherRoomScreen({
                 </div>
               )}
               {proposalKind === "plan" && (
-                <ChoiceButtonGroup
+                <ChoiceButtonGroup<SocialRoomGroupSize>
                   label={copy.proposalGroupPrompt}
                   options={groupSizeOptions}
                   selectedValue={proposalGroupSize}

@@ -109,7 +109,7 @@ function LocationProbe() {
 
 function renderActivities() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/activities"]}>
+    <MemoryRouter initialEntries={["/activities"]}>
       <Routes>
         <Route path="/activities" element={<ActivitiesScreen />} />
         <Route path="/activity" element={<LocationProbe />} />

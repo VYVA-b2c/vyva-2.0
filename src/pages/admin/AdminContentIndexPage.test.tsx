@@ -58,7 +58,7 @@ describe("AdminContentIndexPage", () => {
   it("shows readiness signals, filters content, and links to source editors", async () => {
     apiFetchMock.mockResolvedValue(new Response(JSON.stringify(response), { status: 200, headers: { "Content-Type": "application/json" } }));
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/content-index"]}>
+      <MemoryRouter initialEntries={["/admin/content-index"]}>
         <AdminContentIndexPage />
       </MemoryRouter>,
     );

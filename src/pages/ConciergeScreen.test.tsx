@@ -228,7 +228,7 @@ function renderScreen(
 
   const renderTree = () => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={initialEntries}>
+      <MemoryRouter initialEntries={initialEntries}>
         <LocationProbe />
         {mode === "route"
           ? <RoutedConciergeRoutes />
@@ -2970,7 +2970,7 @@ describe("ConciergeScreen action hub", () => {
       source_label: "Local directory",
       source_status: "reported",
     });
-    let pendingItems = [{
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [{
       id: "shortlist-active-1",
       use_case: "find_provider",
       provider_name: "Harbour Clinic",
@@ -3068,7 +3068,7 @@ describe("ConciergeScreen action hub", () => {
       shortlistOption("harbour", "Harbour Clinic", "EUR 60", "Tuesday"),
       shortlistOption("garden", "Garden Care", "EUR 55", "Friday"),
     ];
-    let pendingItems = [{
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [{
       id: "shortlist-recheck-1",
       use_case: "find_provider",
       provider_name: "Harbour Clinic",
@@ -3209,7 +3209,7 @@ describe("ConciergeScreen action hub", () => {
       }],
       no_external_action_without_confirmation: true,
     };
-    let pendingItems = [{
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [{
       id: "shortlist-contact-1",
       use_case: "find_provider",
       provider_name: "Harbour Clinic",
@@ -3340,7 +3340,7 @@ describe("ConciergeScreen action hub", () => {
       language: "en",
       confirmed_at: "2026-07-15T10:05:00.000Z",
     };
-    let pendingItems = [contact, shortlist];
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [contact, shortlist];
     let shortlistPatch: Record<string, unknown> | null = null;
     let contactCompletion: Record<string, unknown> | null = null;
     apiFetchMock.mockImplementation(async (url, init) => {
@@ -3453,7 +3453,7 @@ describe("ConciergeScreen action hub", () => {
       language: "en",
       confirmed_at: "2026-07-15T10:05:00.000Z",
     };
-    let pendingItems = [contact, shortlist];
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [contact, shortlist];
     let shortlistPatch: Record<string, unknown> | null = null;
     let contactPatch: Record<string, unknown> | null = null;
     let contactCompletion: { outcome_payload?: Record<string, unknown> } | null = null;

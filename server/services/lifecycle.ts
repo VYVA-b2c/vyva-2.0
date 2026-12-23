@@ -96,7 +96,7 @@ export type BulkRowInput = {
   tier?: string;
 };
 
-export function accessLinkTypeForTier(tier: string) {
+export function accessLinkTypeForTier(tier: string): "unlimited" | "trial" {
   return normalizeSubscriptionTier(tier) === "premium" ? "unlimited" : "trial";
 }
 

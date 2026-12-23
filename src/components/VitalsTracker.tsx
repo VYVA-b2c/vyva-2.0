@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/queryClient";
 import VitalsAddReadingFlow, { type VitalsAcquisitionContext } from "@/components/VitalsAddReadingFlow";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
-import { VITALS_SIGNAL_CATALOG, promptSignalsForProfile, type VitalsCaptureMethod, type VitalsDisplayGroup } from "../../shared/vitalsSignalCatalog";
+import { VITALS_SIGNAL_CATALOG, isFutureReadyVitalsSignal, promptSignalsForProfile, type VitalsCaptureMethod, type VitalsDisplayGroup } from "../../shared/vitalsSignalCatalog";
 import type { VitalsVoiceFlowState, VitalsVoiceReading, VitalsVoiceUiState } from "@/lib/vitalsVoiceContext";
 
 type Language = "es" | "de" | "en" | "fr" | "it" | "pt";
@@ -1158,7 +1158,7 @@ export default function VitalsTracker({
       if (reading.signal_type in SIGNAL_CONFIG) available.add(reading.signal_type as SignalKey);
     }
     const profileSignals = promptSignalsForProfile(userConditions)
-      .filter((key): key is SignalKey => key in SIGNAL_CONFIG && !VITALS_SIGNAL_CATALOG[key].futureReady);
+      .filter((key): key is SignalKey => key in SIGNAL_CONFIG && !isFutureReadyVitalsSignal(key));
     const diabetesProfile = /diabet|insulin|metformin|glucose|blood sugar|cgm/i.test(userConditions.join(" "));
     const ordered: SignalKey[] = [];
     if (diabetesProfile || available.has("glucose_mgdl")) ordered.push("glucose_mgdl");
@@ -1605,7 +1605,7 @@ export default function VitalsTracker({
   const activeHeroSignal = activeHeroMarker?.signal_type as SignalKey | undefined;
   const activeHeroConfig = activeHeroSignal ? SIGNAL_CONFIG[activeHeroSignal] : null;
   const activeHeroDeviation = numberValue(activeHeroMarker?.deviation_pct);
-  const visibleSignalEntries = visibleSignals.filter(([key]) => !VITALS_SIGNAL_CATALOG[key].futureReady);
+  const visibleSignalEntries = visibleSignals.filter(([key]) => !isFutureReadyVitalsSignal(key));
   const readingGroups = DISPLAY_GROUP_ORDER.flatMap((group) => {
     const signals = visibleSignalEntries.filter(([key]) => VITALS_SIGNAL_CATALOG[key].displayGroup === group);
     return signals.length ? [{ group, signals }] : [];
@@ -1825,7 +1825,7 @@ function latestReadingMap(readings: RecentReading[]): Partial<Record<SignalKey, 
 }
 
 function previewAcquisitionContext(readings: RecentReading[]): VitalsAcquisitionContext {
-  const currentReadings = readings.flatMap((reading) => {
+  const currentReadings = readings.flatMap<VitalsAcquisitionContext["readings"][number]>((reading) => {
     if (!(reading.signal_type in VITALS_SIGNAL_CATALOG)) return [];
     if (reading.source !== "connected_device" && reading.source !== "clinical") return [];
     const signalType = reading.signal_type as SignalKey;

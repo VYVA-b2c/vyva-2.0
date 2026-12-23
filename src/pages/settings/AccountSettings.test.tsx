@@ -71,7 +71,7 @@ function profileResponse(overrides = {}) {
 function renderAccountSettings(initialPath = "/settings/account") {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialPath]}>
+      <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route path="/settings/account" element={<AccountSettings />} />
           <Route path="/dev/home-master/profile/account" element={<AccountSettings />} />

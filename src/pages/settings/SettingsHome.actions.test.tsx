@@ -107,7 +107,7 @@ describe("SettingsHome action rows", () => {
 
   it("uses the canonical Settings shell without the legacy profile hero", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <SettingsHome />
       </MemoryRouter>,
     );
@@ -118,7 +118,7 @@ describe("SettingsHome action rows", () => {
 
   it("does not duplicate Profile inside Settings", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <SettingsHome />
       </MemoryRouter>,
     );
@@ -133,7 +133,7 @@ describe("SettingsHome action rows", () => {
     Object.assign(navigator, { clipboard: { writeText: clipboardWrite } });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <SettingsHome />
       </MemoryRouter>,
     );
@@ -152,7 +152,7 @@ describe("SettingsHome action rows", () => {
 
   it("opens Health devices from Settings", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <Routes>
           <Route path="/settings" element={<SettingsHome />} />
           <Route path="/settings/health-devices" element={<div data-testid="health-devices-route">Health devices</div>} />
@@ -167,7 +167,7 @@ describe("SettingsHome action rows", () => {
 
   it("opens Trusted Help setup from Settings", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <Routes>
           <Route path="/settings" element={<SettingsHome />} />
           <Route path="/settings/trusted-help" element={<div data-testid="trusted-help-route">Trusted Help</div>} />

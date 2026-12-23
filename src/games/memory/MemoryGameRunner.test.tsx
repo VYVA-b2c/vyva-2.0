@@ -50,7 +50,7 @@ vi.mock("./gameStorage", async () => {
 
 function renderMemoryGame(initialEntry: string) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialEntry]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/memory-games/:gameType" element={<MemoryGameRunner />} />
         <Route path="/brain-coach/activity/:gameType" element={<MemoryGameRunner />} />
@@ -66,7 +66,7 @@ function renderWordRecall() {
 
 function renderRhythmTap() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/attention-boosters/rhythm-tap?level=1&variant=sequence_memory-l1-v1"]}>
+    <MemoryRouter initialEntries={["/attention-boosters/rhythm-tap?level=1&variant=sequence_memory-l1-v1"]}>
       <Routes>
         <Route
           path="/attention-boosters/rhythm-tap"

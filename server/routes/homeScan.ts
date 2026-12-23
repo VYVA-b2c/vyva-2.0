@@ -161,7 +161,7 @@ export async function homeScanHistoryHandler(req: Request, res: Response) {
   }
 }
 
-export async function homeScanDeleteHandler(req: Request, res: Response) {
+export async function homeScanDeleteHandler(req: Request<{ id: string }>, res: Response) {
   const userId = (req as Request & { user?: { id: string } }).user?.id ?? DEMO_USER_ID;
   const { id } = req.params;
   if (!id) {

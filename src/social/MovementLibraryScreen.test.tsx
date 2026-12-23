@@ -14,7 +14,7 @@ function ExerciseDestination() {
 
 function renderLibrary(preview = false) {
   const base = preview ? MOVEMENT_PREVIEW_PATH : MOVEMENT_LIBRARY_PATH;
-  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[base]}>
+  render(<MemoryRouter initialEntries={[base]}>
     <Routes>
       <Route path={base} element={<MovementLibraryScreen preview={preview} />} />
       <Route path={`${base}/exercises/:exerciseId`} element={<ExerciseDestination />} />

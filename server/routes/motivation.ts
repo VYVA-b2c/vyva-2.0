@@ -15,7 +15,7 @@ const router = Router();
 
 const acknowledgeBodySchema = z.object({
   achieved_value: z.number().int().min(0).optional(),
-  source_ref: z.record(z.unknown()).optional(),
+  source_ref: z.record(z.string(), z.unknown()).optional(),
 });
 
 let motivationTablesPromise: Promise<void> | null = null;
@@ -146,7 +146,7 @@ export async function pendingMotivationMilestonesHandler(req: Request, res: Resp
   }
 }
 
-export async function acknowledgeMotivationMilestoneHandler(req: Request, res: Response) {
+export async function acknowledgeMotivationMilestoneHandler(req: Request<{ id: string }>, res: Response) {
   const milestone = parseMotivationMilestoneId(req.params.id);
   if (!milestone) {
     return res.status(400).json({ error: "Unknown milestone." });

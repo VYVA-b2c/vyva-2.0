@@ -32,6 +32,7 @@ import { VITALS_DEVICE_CATALOG, vitalsDeviceModelById } from "@/lib/vitalsDevice
 import { bluetoothReadErrorCode, isWebBluetoothSupported, readStandardBluetoothDevice } from "@/lib/vitalsBluetooth";
 import {
   VITALS_SIGNAL_CATALOG,
+  isFutureReadyVitalsSignal,
   VITALS_SIGNAL_KEYS,
   type VitalsCaptureMethod,
   type VitalsDisplayGroup,
@@ -413,7 +414,7 @@ export default function VitalsAddReadingFlow({
   const [vitalLensStatus, setVitalLensStatus] = useState<VitalsVoiceScanStatus>("idle");
 
   const activeSignals = useMemo(
-    () => VITALS_SIGNAL_KEYS.filter((key) => !VITALS_SIGNAL_CATALOG[key].futureReady),
+    () => VITALS_SIGNAL_KEYS.filter((key) => !isFutureReadyVitalsSignal(key)),
     [],
   );
   const groupedSignals = useMemo(() => GROUP_ORDER.flatMap((group) => {

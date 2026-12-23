@@ -1109,7 +1109,7 @@ async function loadMissedDosesSince(userId: string, since: Date) {
   }));
 }
 
-export async function caregiverMedsSummaryHandler(req: Request, res: Response) {
+export async function caregiverMedsSummaryHandler(req: Request<{ profileId: string }>, res: Response) {
   try {
     const profileId = await resolveProfileParam(req, res, req.params.profileId);
     if (!profileId) return;
@@ -1335,7 +1335,7 @@ router.post("/my-medicines", requireUser, async (req: Request, res: Response) =>
   }
 });
 
-router.patch("/my-medicines/:id", requireUser, async (req: Request, res: Response) => {
+router.patch("/my-medicines/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const parsed = myMedicinePatchSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1381,7 +1381,7 @@ router.patch("/my-medicines/:id", requireUser, async (req: Request, res: Respons
   }
 });
 
-router.post("/my-medicines/:id/discontinue", requireUser, async (req: Request, res: Response) => {
+router.post("/my-medicines/:id/discontinue", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   try {
     await ensureMyMedicinesTables();
@@ -1492,19 +1492,19 @@ async function recordMedicineQuestionForFamily(userId: string) {
   return permitted;
 }
 
-router.post("/safety-check/flags/:key/ask", requireUser, async (req, res) => {
+router.post("/safety-check/flags/:key/ask", requireUser, async (req: Request<{ key: string }>, res) => {
   try { return res.json({ state: await upsertFlagState(req.user!.id, req.params.key, { status: "asked", asked_at: new Date() }) }); }
   catch (err) { console.error("[meds/safety-check ask]", err); return res.status(500).json({ error: "Failed to save outcome" }); }
 });
 
-router.post("/safety-check/flags/:key/outcome", requireUser, async (req, res) => {
+router.post("/safety-check/flags/:key/outcome", requireUser, async (req: Request<{ key: string }>, res) => {
   const parsed = flagOutcomeSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: "Invalid outcome" });
   const status = parsed.data.outcome === "fine" ? "resolved_fine" : parsed.data.outcome === "changed" ? "asked" : "unsure";
   try { const state = await upsertFlagState(req.user!.id, req.params.key, { status, asked_at: new Date(), snooze_until: status === "unsure" ? new Date(Date.now() + 3 * 86400000) : null }); if (status === "unsure") await recordMedicineQuestionForFamily(req.user!.id); return res.json({ state }); }
   catch (err) { console.error("[meds/safety-check outcome]", err); return res.status(500).json({ error: "Failed to save outcome" }); }
 });
 
-router.post("/safety-check/flags/:key/snooze", requireUser, async (req, res) => {
+router.post("/safety-check/flags/:key/snooze", requireUser, async (req: Request<{ key: string }>, res) => {
   const userId = req.user!.id;
   try {
     const existing = await db.select().from(interactionFlagStates).where(and(eq(interactionFlagStates.user_id, userId), eq(interactionFlagStates.flag_key, req.params.key))).limit(1).then((rows) => rows[0]);
@@ -1700,7 +1700,7 @@ router.post("/safety/cases", requireUser, async (req: Request, res: Response) =>
   }
 });
 
-router.patch("/safety/cases/:id", requireUser, async (req: Request, res: Response) => {
+router.patch("/safety/cases/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const { id } = req.params;
   const parsed = medicationSafetyCasePatchSchema.safeParse(req.body);
@@ -1753,7 +1753,7 @@ router.patch("/safety/cases/:id", requireUser, async (req: Request, res: Respons
   }
 });
 
-router.post("/safety/cases/:id/export", requireUser, async (req: Request, res: Response) => {
+router.post("/safety/cases/:id/export", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const { id } = req.params;
 
@@ -2067,7 +2067,7 @@ const patchMedSchema = z.object({
   medication_name: z.string().optional(),
 });
 
-router.patch("/:id", requireUser, async (req: Request, res: Response) => {
+router.patch("/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const { id } = req.params;
 
@@ -2135,7 +2135,7 @@ router.patch("/:id", requireUser, async (req: Request, res: Response) => {
   }
 });
 
-router.delete("/:id", requireUser, async (req: Request, res: Response) => {
+router.delete("/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
   const userId = req.user!.id;
   const { id } = req.params;
 
