@@ -8,7 +8,7 @@ import {outboundDecision} from "../lib/outboundDecision.js";
 
 function active(){
   const env=process.env,market=env.PRIVATE_CHECKIN_MARKET;
-  if(!market||!env.ELEVENLABS_POST_CALL_WEBHOOK_SECRET?.trim())return null;
+  if(!market)return null;
   const sender=marketSender(market);
   if(!sender||!env[sender.tokenEnv]||!env[sender.appSecretEnv])return null;
   return config(env,registeredSenders().filter(s=>s.id===sender.id||s.phoneId===sender.phoneId));
@@ -105,11 +105,27 @@ async function isolatedLine(c:Booking,key:string,language:string){
   const info=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+agent,{...opts(),headers:{"xi-api-key":key}});
   return info.ok&&voiceReady(await info.json(),language);
 }
+// Reconcile only the recorded dispatch. No retry or transcript storage.
+async function reconcile(c:Booking,key:string){
+  const pending=await pool.query(`select metadata->>'conversation' as conversation
+    from communications_log where id=$1 and recipient=$2 and purpose=$3
+    and metadata->>'phase'='dispatched' and metadata->>'line'=$4
+    and (metadata->>'due')::bigint between extract(epoch from clock_timestamp())*1000-1800000
+      and extract(epoch from clock_timestamp())*1000`,[c.id,c.recipient,purpose,c.route.line]);
+  const id=pending.rows[0]?.conversation;
+  if(typeof id!=="string"||!/^conv_[a-zA-Z0-9_-]+$/.test(id))return;
+  const response=await fetch("https://api.elevenlabs.io/v1/convai/conversations/"+id,
+    {...opts(),headers:{"xi-api-key":key}});
+  if(!response.ok)return;
+  const data=await response.json() as {conversation_id?:string};
+  if(data.conversation_id===id)await finishCall(pool,c,{type:"post_call_transcription",data});
+}
+
 export async function runAppointment(){
   const env=process.env,c=active(),key=env.ELEVENLABS_API_KEY;
   if(!c || !env.CRON_SECRET || env.PRIVATE_CHECKIN_VOICE_READY!=="1" || !key)return;
   const language=await dueNow(pool,c);
-  if(!language)return;
+  if(!language)return reconcile(c,key);
   if(!await allowed(c.phone,"voice_outbound") || !await isolatedLine(c,key,language) || !await dueNow(pool,c,language))return;
   // Never retry an ambiguous provider response.
   const result=await fetch("https://api.elevenlabs.io/v1/convai/sip-trunk/outbound-call",{

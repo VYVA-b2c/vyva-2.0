@@ -5,6 +5,8 @@ import { createContext, createElement, useCallback, useContext, useEffect, useRe
 import { Conversation } from "@elevenlabs/client";
 import type { Conversation as ElevenConversation, DisconnectionDetails, PartialOptions } from "@elevenlabs/client";
 import { getToken } from "@/lib/auth";
+import type { LanguageCode } from "@/i18n/languages";
+import { normalizeLanguageCode } from "@/i18n/detectLanguage";
 import { getAgentAppContextVariables, subscribeAgentAppContext } from "@/lib/agentAppContext";
 import { apiFetch } from "@/lib/queryClient";
 import {
@@ -288,7 +290,7 @@ class VoiceConnectionError extends Error {
 }
 
 export type VoiceAgentOverrides = {
-  language: string;
+  language: LanguageCode;
   firstMessage: string;
 };
 
@@ -962,9 +964,10 @@ function sessionOverridesForResolvedContext(
     : sessionOptions.overrides;
   const drAiFirstMessage = dynamicString(resolvedDynamicVariables, "dr_ai_first_message");
   if (resolvedDomain === "health" && drAiFirstMessage) {
-    const language = dynamicString(resolvedDynamicVariables, "language")
-      || dynamicString(resolvedDynamicVariables, "preferred_language")
-      || "en";
+    const language = normalizeLanguageCode(
+      dynamicString(resolvedDynamicVariables, "language") || dynamicString(resolvedDynamicVariables, "preferred_language"),
+      "en",
+    );
     return {
       ...existing,
       agent: {
@@ -2097,7 +2100,7 @@ function useVyvaVoiceController() {
                     lastEvent: "client tool received",
                   }));
               const result = dispatchOnboardingElevenLabsOutput(parameters);
-              return result.ok
+              return result.ok === true
                 ? `Onboarding ${result.event.type} was shared with the app for local review.`
                 : `Onboarding output was rejected: ${result.reason}`;
             },

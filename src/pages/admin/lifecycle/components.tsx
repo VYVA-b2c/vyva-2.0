@@ -11,6 +11,7 @@ import {
   type Intake,
   type JourneyDropoff,
   type JsonRecord,
+  type LoginMapping,
   type Organization,
   type PlanEntitlement,
   type ScheduledEvent,
@@ -33,6 +34,7 @@ import {
   keywordsToText,
   languageOptions,
   lifecycleStatusLabel,
+  tiers,
   looksLikeContactEmail,
   profileCountryOptions,
   profileGenderOptions,
@@ -1364,27 +1366,27 @@ export function UserDetailModal({ detail, draft, setDraft, organizations, planOp
               </div>
             </div>
             <div className="mt-4 grid gap-3">
-              <Field label="Full name"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.full_name ?? ""} onChange={(e) => setDraft({ ...draft, full_name: e.target.value })} /></Field>
+              <Field label="Full name"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.full_name ?? "")} onChange={(e) => setDraft({ ...draft, full_name: e.target.value })} /></Field>
               <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Preferred name"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.preferred_name ?? ""} onChange={(e) => setDraft({ ...draft, preferred_name: e.target.value })} /></Field>
-                <Field label="Date of birth"><input className="w-full rounded-xl border px-3 py-2.5" type="date" value={draft.date_of_birth ?? ""} onChange={(e) => setDraft({ ...draft, date_of_birth: e.target.value })} /></Field>
+                <Field label="Preferred name"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.preferred_name ?? "")} onChange={(e) => setDraft({ ...draft, preferred_name: e.target.value })} /></Field>
+                <Field label="Date of birth"><input className="w-full rounded-xl border px-3 py-2.5" type="date" value={String(draft.date_of_birth ?? "")} onChange={(e) => setDraft({ ...draft, date_of_birth: e.target.value })} /></Field>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Contact number"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.phone_number ?? ""} onChange={(e) => setDraft({ ...draft, phone_number: e.target.value })} /></Field>
-                <Field label="WhatsApp"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.whatsapp_number ?? ""} onChange={(e) => setDraft({ ...draft, whatsapp_number: e.target.value })} /></Field>
+                <Field label="Contact number"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.phone_number ?? "")} onChange={(e) => setDraft({ ...draft, phone_number: e.target.value })} /></Field>
+                <Field label="WhatsApp"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.whatsapp_number ?? "")} onChange={(e) => setDraft({ ...draft, whatsapp_number: e.target.value })} /></Field>
               </div>
-              <Field label="Email"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.email ?? ""} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
+              <Field label="Email"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.email ?? "")} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
               <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Country"><select className="w-full rounded-xl border px-3 py-2.5" value={draft.country_code ?? "ES"} onChange={(e) => setDraft({ ...draft, country_code: e.target.value })}>{profileCountryOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></Field>
-                <Field label="Gender"><select className="w-full rounded-xl border px-3 py-2.5" value={draft.gender ?? "prefer_not"} onChange={(e) => setDraft({ ...draft, gender: e.target.value })}>{profileGenderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
-              </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Caregiver name"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.caregiver_name ?? ""} onChange={(e) => setDraft({ ...draft, caregiver_name: e.target.value })} /></Field>
-                <Field label="Caregiver contact"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.caregiver_contact ?? ""} onChange={(e) => setDraft({ ...draft, caregiver_contact: e.target.value })} /></Field>
+                <Field label="Country"><select className="w-full rounded-xl border px-3 py-2.5" value={String(draft.country_code ?? "ES")} onChange={(e) => setDraft({ ...draft, country_code: e.target.value })}>{profileCountryOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></Field>
+                <Field label="Gender"><select className="w-full rounded-xl border px-3 py-2.5" value={String(draft.gender ?? "prefer_not")} onChange={(e) => setDraft({ ...draft, gender: e.target.value })}>{profileGenderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                <Field label="Language"><select className="w-full rounded-xl border px-3 py-2.5" value={draft.language ?? "es"} onChange={(e) => setDraft({ ...draft, language: e.target.value })}>{languageOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
-                <Field label="Timezone"><input className="w-full rounded-xl border px-3 py-2.5" value={draft.timezone ?? "Europe/Madrid"} onChange={(e) => setDraft({ ...draft, timezone: e.target.value })} /></Field>
+                <Field label="Caregiver name"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.caregiver_name ?? "")} onChange={(e) => setDraft({ ...draft, caregiver_name: e.target.value })} /></Field>
+                <Field label="Caregiver contact"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.caregiver_contact ?? "")} onChange={(e) => setDraft({ ...draft, caregiver_contact: e.target.value })} /></Field>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="Language"><select className="w-full rounded-xl border px-3 py-2.5" value={String(draft.language ?? "es")} onChange={(e) => setDraft({ ...draft, language: e.target.value })}>{languageOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
+                <Field label="Timezone"><input className="w-full rounded-xl border px-3 py-2.5" value={String(draft.timezone ?? "Europe/Madrid")} onChange={(e) => setDraft({ ...draft, timezone: e.target.value })} /></Field>
               </div>
               <div className="flex flex-wrap gap-2"><button type="button" className="rounded-xl bg-purple-700 px-5 py-2.5 font-bold text-white disabled:opacity-60" disabled={saving || deleting} onClick={onSave}>{saving ? "Saving..." : "Save profile"}</button></div>
               {statusMessage && (
@@ -1572,8 +1574,8 @@ export function UserDetailModal({ detail, draft, setDraft, organizations, planOp
               </p>
             )}
             <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <Field label="Admin tier"><select className="w-full rounded-xl border px-3 py-2.5" value={draft.tier ?? "free"} onChange={(e) => setDraft({ ...draft, tier: e.target.value })}>{planOptions.map((plan) => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select></Field>
-              <Field label="Organization"><select className="w-full rounded-xl border px-3 py-2.5" value={draft.organization_id ?? ""} onChange={(e) => setDraft({ ...draft, organization_id: e.target.value })}><option value="">None</option>{organizations.filter((org) => org.is_active).map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></Field>
+              <Field label="Admin tier"><select className="w-full rounded-xl border px-3 py-2.5" value={String(draft.tier ?? "free")} onChange={(e) => setDraft({ ...draft, tier: e.target.value })}>{planOptions.map((plan) => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select></Field>
+              <Field label="Organization"><select className="w-full rounded-xl border px-3 py-2.5" value={String(draft.organization_id ?? "")} onChange={(e) => setDraft({ ...draft, organization_id: e.target.value })}><option value="">None</option>{organizations.filter((org) => org.is_active).map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></Field>
             </div>
             <div className="mt-4 grid gap-3">
               {(detail.account_mappings ?? []).length === 0 && (
@@ -1951,7 +1953,7 @@ export function LogPanel({ title, rows }: { title: string; rows: JsonRecord[] })
       <h3 className="font-black">{title}</h3>
       <div className="mt-3 max-h-72 overflow-auto text-sm">
         {rows.length === 0 ? <p className="text-[#7d6b65]">No records yet.</p> : rows.map((row) => (
-          <div key={row.id} className="mb-2 rounded-2xl bg-[#fbf8f5] p-3">
+          <div key={row.id == null ? undefined : String(row.id)} className="mb-2 rounded-2xl bg-[#fbf8f5] p-3">
             <p className="font-bold">{cleanLabel(stringValue(row.purpose) ?? stringValue(row.event_type) ?? stringValue(row.interaction_type) ?? stringValue(row.outcome) ?? stringValue(row.status) ?? stringValue(row.action) ?? stringValue(row.changed_by_role) ?? "Record")}</p>
             <p className="text-[#7d6b65]">{row.channel ? `${cleanLabel(stringValue(row.channel))} - ` : ""}{row.created_at ? new Date(String(row.created_at)).toLocaleString() : ""}</p>
           </div>
@@ -2411,7 +2413,7 @@ export function AnalyticsSection({ summary }: { summary: JsonRecord | null }) {
           <p className="mt-2 max-w-3xl text-sm text-[#7d6b65]">Track each entry channel from intake through consent, link delivery, activation, and drop-off.</p>
         </div>
         <span className="rounded-full bg-purple-50 px-4 py-2 text-sm font-bold text-purple-700">
-          {summary?.total ?? 0} total users
+          {String(summary?.total ?? 0)} total users
         </span>
       </div>
 

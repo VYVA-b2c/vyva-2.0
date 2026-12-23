@@ -626,7 +626,7 @@ router.get("/vitals/history", async (req: Request, res: Response) => {
 });
 
 // ─── GET /triage/:id ─────────────────────────────────────────────────────────
-router.get("/triage/:id", async (req: Request, res: Response) => {
+router.get("/triage/:id", async (req: Request<{ id: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const { id } = req.params;

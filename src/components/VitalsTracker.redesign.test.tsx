@@ -36,7 +36,7 @@ const previewData: VitalsTrackerPreviewData = {
 
 function renderTracker(onVoiceStateChange?: Parameters<typeof VitalsTracker>[0]["onVoiceStateChange"]) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <VitalsTracker userId="preview-user" userConditions={[]} language="en" previewData={previewData} onVoiceStateChange={onVoiceStateChange} />
     </MemoryRouter>,
   );
@@ -77,7 +77,7 @@ describe("VitalsTracker redesign", () => {
       latest_alert: null,
     };
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VitalsTracker userId="preview-user" userConditions={["Type 2 diabetes"]} language="en" previewData={diabeticPreview} />
       </MemoryRouter>,
     );
@@ -225,7 +225,7 @@ describe("VitalsTracker redesign", () => {
     };
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VitalsTracker
           userId="preview-user"
           userConditions={[]}

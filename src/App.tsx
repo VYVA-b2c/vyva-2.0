@@ -331,11 +331,6 @@ const CuratedActivitiesAdminPage = lazy(() => import("./pages/admin/CuratedActiv
 const AdminContentIndexPage = lazy(() => import("./pages/admin/AdminContentIndexPage"));
 const RoomPromptsAdminPage = lazy(() => import("./pages/admin/RoomPromptsAdminPage"));
 
-const routerFutureFlags = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-} as const;
-
 const SECTION_MAP: Record<string, React.ElementType> = {
   allergies: AllergiesSection,
   basics: BasicsSection,
@@ -1326,7 +1321,7 @@ const App = () => (
           <TooltipProvider>
             <Toaster />
             <Sonner />
-            <BrowserRouter future={routerFutureFlags}>
+            <BrowserRouter>
               <LanguageFrameBoundary>
                 {showDevelopmentPreviewRoutes ? <HomeMasterPreviewLanguageSync /> : null}
                 <VyvaVoiceProvider>

@@ -78,7 +78,7 @@ function mockShoppingApiWithPackages(packages: unknown[], nextRecommendationResp
 
 function renderScreen(initialEntries: ComponentProps<typeof MemoryRouter>["initialEntries"] = ["/concierge/shopping"]) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={initialEntries}>
+    <MemoryRouter initialEntries={initialEntries}>
       <LocationProbe />
       <ConciergeShoppingScreen />
     </MemoryRouter>,

@@ -85,7 +85,7 @@ describe("Task 8 proactive engagement shadow runtime", () => {
     const telemetry: ProactiveEngagementTelemetryRecord[] = [];
     const observer = createProactiveEngagementShadowObserver({
       store,
-      telemetryEmitter: (record) => telemetry.push(record),
+      telemetryEmitter: (record) => { telemetry.push(record); },
       idFactory: () => "observation.runtime.valid",
       currentTime,
       env: validEnv(),

@@ -80,7 +80,7 @@ const signalReadingSchema = z.object({
   capture_method: z.enum(VITALS_CAPTURE_METHODS).default("manual"),
   context_tag: z.string().min(1).max(80).default("general"),
   unit: z.string().min(1).max(24).optional(),
-  source_ref: z.record(z.unknown()).optional(),
+  source_ref: z.record(z.string(), z.unknown()).optional(),
   recorded_at: z.string().datetime().optional(),
   condition_tags: z.array(z.string()).optional().default([]),
   assessment_session_id: z.string().max(160).optional(),
@@ -1215,7 +1215,7 @@ router.get("/latest", async (req: Request, res: Response) => {
   return sendLatestVitalsIntelligence(profileId, res);
 });
 
-router.get("/latest/:requestedUserId", async (req: Request, res: Response) => {
+router.get("/latest/:requestedUserId", async (req: Request<{ requestedUserId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req);
   if (!targetMatchesRequest(req, profileId, req.params.requestedUserId)) {
     return res.status(403).json({ error: "Cannot read readings for another user" });

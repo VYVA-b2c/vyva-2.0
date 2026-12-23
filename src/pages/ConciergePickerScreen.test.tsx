@@ -77,7 +77,7 @@ function renderPicker(
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[`/concierge/${category}`]}>
+      <MemoryRouter initialEntries={[`/concierge/${category}`]}>
         <LocationProbe />
         <Routes>
           <Route path={`/concierge/${category}`} element={<ConciergePickerScreen category={category} backPath={backPath} />} />

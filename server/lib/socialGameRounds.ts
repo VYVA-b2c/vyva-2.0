@@ -11,7 +11,10 @@ import type {
 } from "../../src/social/types.js";
 import { buildDominoTablePuzzleBank } from "./dominoTableRounds.js";
 
-type ExtraGameLanguage = Exclude<SocialGameLanguage, SocialLanguage>;
+// The original puzzle banks and dedicated extended-language banks use distinct
+// content structures, even though the public game language supports all six.
+type OriginalGameLanguage = Extract<SocialGameLanguage, "en" | "es" | "de">;
+type ExtraGameLanguage = Exclude<SocialGameLanguage, OriginalGameLanguage>;
 
 const socialGameLanguages: SocialGameLanguage[] = ["es", "en", "fr", "de", "it", "pt"];
 const socialGameDifficultyOrder: SocialGameDifficulty[] = ["easy", "medium", "hard", "expert"];
@@ -275,13 +278,13 @@ const readyMembers: Record<SocialGameLanguage, SocialGameReadyMember[]> = {
   ],
 };
 
-type LocalizedText = Record<SocialLanguage, string>;
+type LocalizedText = Record<OriginalGameLanguage, string>;
 
 type CuratedGamePuzzleTheme = {
   id: string;
   tag: string;
   body: LocalizedText;
-  choices: Record<SocialLanguage, string[]>;
+  choices: Record<OriginalGameLanguage, string[]>;
   answer: LocalizedText;
   hint: LocalizedText;
   successMessage: LocalizedText;
@@ -289,7 +292,7 @@ type CuratedGamePuzzleTheme = {
     suffix?: string;
     body?: LocalizedText;
     prompt: LocalizedText;
-    choices?: Record<SocialLanguage, string[]>;
+    choices?: Record<OriginalGameLanguage, string[]>;
     answer?: LocalizedText;
     hint?: LocalizedText;
     successMessage?: LocalizedText;
@@ -2523,7 +2526,7 @@ function chessMoveRoundExplanation(moveLabel: string, tacticName: string, hint: 
   return `Move: ${moveLabel}. Idea: ${tacticName}. Why this works: ${hint}`;
 }
 
-function buildChessPuzzleBank(language: SocialLanguage): SocialGameRound[] {
+function buildChessPuzzleBank(language: OriginalGameLanguage): SocialGameRound[] {
   return chessPuzzleThemes.flatMap((theme, themeIndex) =>
     theme.variants.map((variant, index) => {
       const hint = (variant.hint ?? theme.hint)[language];
@@ -2733,7 +2736,7 @@ type WordPuzzleVariant = {
   clue?: LocalizedText;
   baseWord?: LocalizedText;
   letter?: LocalizedText;
-  choices: Record<SocialLanguage, string[]>;
+  choices: Record<OriginalGameLanguage, string[]>;
   answer: LocalizedText;
   hint: LocalizedText;
   estimatedDurationSeconds?: number;
@@ -2744,7 +2747,7 @@ type WordPuzzleTheme = {
   tag: string;
   body: LocalizedText;
   successMessage: LocalizedText;
-  prompt: (variant: WordPuzzleVariant, language: SocialLanguage) => string;
+  prompt: (variant: WordPuzzleVariant, language: OriginalGameLanguage) => string;
   variants: WordPuzzleVariant[];
 };
 
@@ -2771,7 +2774,7 @@ const wordRoundTitles: LocalizedText = {
   de: "Wortsteine",
 };
 
-function localizedField(variant: WordPuzzleVariant, field: keyof WordPuzzleVariant, language: SocialLanguage) {
+function localizedField(variant: WordPuzzleVariant, field: keyof WordPuzzleVariant, language: OriginalGameLanguage) {
   const value = variant[field];
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";
   return (value as LocalizedText)[language] ?? "";
@@ -3195,7 +3198,7 @@ function wordLengthCue(answer: string, language: SocialGameLanguage) {
   return lengthCue[language];
 }
 
-function wordTilesPrompt(themeTag: string, variant: WordPuzzleVariant, language: SocialLanguage) {
+function wordTilesPrompt(themeTag: string, variant: WordPuzzleVariant, language: OriginalGameLanguage) {
   const baseWord = localizedField(variant, "baseWord", language);
   const clue = localizedField(variant, "clue", language);
   const answer = localizedField(variant, "answer", language);
@@ -3203,7 +3206,7 @@ function wordTilesPrompt(themeTag: string, variant: WordPuzzleVariant, language:
   return `${wordTablePrompt(wordTableThemeTag(themeTag), language, baseWord, clue)} ${wordLengthCue(answer, language)}`;
 }
 
-function buildWordTilesVisual(themeTag: string, variant: WordPuzzleVariant, language: SocialLanguage): SocialGameRoundVisual {
+function buildWordTilesVisual(themeTag: string, variant: WordPuzzleVariant, language: OriginalGameLanguage): SocialGameRoundVisual {
   const strategyTag = wordTableThemeTag(themeTag);
   const answer = variant.answer[language];
   const clue = localizedField(variant, "clue", language);
@@ -3224,7 +3227,7 @@ function buildWordTilesVisual(themeTag: string, variant: WordPuzzleVariant, lang
   };
 }
 
-function buildWordPuzzleBank(language: SocialLanguage): SocialGameRound[] {
+function buildWordPuzzleBank(language: OriginalGameLanguage): SocialGameRound[] {
   return wordPuzzleThemes.flatMap((theme) =>
     theme.variants.map((variant) => {
       const hint = variant.hint[language];
@@ -4519,8 +4522,8 @@ type DominoesPuzzleTheme = {
   tag: string;
   body: LocalizedText;
   successMessage: LocalizedText;
-  prompt: (variant: DominoesPuzzleVariant, language: SocialLanguage) => string;
-  hint: (variant: DominoesPuzzleVariant, language: SocialLanguage) => string;
+  prompt: (variant: DominoesPuzzleVariant, language: OriginalGameLanguage) => string;
+  hint: (variant: DominoesPuzzleVariant, language: OriginalGameLanguage) => string;
   variants: DominoesPuzzleVariant[];
 };
 
@@ -4748,7 +4751,7 @@ function buildDominoesInteraction(
   };
 }
 
-function buildDominoesPuzzleBank(language: SocialLanguage): SocialGameRound[] {
+function buildDominoesPuzzleBank(language: OriginalGameLanguage): SocialGameRound[] {
   return dominoesPuzzleThemes.flatMap((theme) =>
     theme.variants.map((variant) => {
       const choices = variant.tileChoices

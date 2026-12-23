@@ -28,7 +28,7 @@ import {
 
 type AdminSource = "built_in" | "database";
 
-type HeroMessageAdmin = HeroMessageDefinition & {
+type HeroMessageAdmin = Omit<HeroMessageDefinition, "source"> & {
   message_id: string;
   is_enabled: boolean;
   admin_notes?: string | null;
@@ -524,7 +524,7 @@ export default function HeroMessagesAdminPage() {
       title: diagnosticResult.headline,
       supportingText: diagnosticResult.subtitle,
       actionLabel: diagnosticResult.ctaLabel,
-      actionRoute: diagnosticResult.ctaRoute,
+      actionRoute: diagnosticResult.actionRoute,
       priority: allMessages.find((item) => item.message_id === diagnosticResult.messageId)?.priority ?? 50,
       nonUrgent: true,
       source: diagnosticResult.source === "managed" ? "managed" : "built_in",

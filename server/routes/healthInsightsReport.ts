@@ -5557,7 +5557,7 @@ async function resolvePendingOutcomes(): Promise<void> {
   }
 }
 
-router.get("/prevention/plan/:userId", async (req: Request, res: Response) => {
+router.get("/prevention/plan/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req, res, req.params.userId);
   if (!profileId) return;
   const userId = storageUserId(profileId, req.user?.id);
@@ -5569,7 +5569,7 @@ router.get("/prevention/plan/:userId", async (req: Request, res: Response) => {
   }
 });
 
-router.get("/prevention/companion/:userId", async (req: Request, res: Response) => {
+router.get("/prevention/companion/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req, res, req.params.userId);
   if (!profileId) return;
   const userId = storageUserId(profileId, req.user?.id);
@@ -5660,7 +5660,7 @@ router.get("/prevention/companion/:userId", async (req: Request, res: Response) 
   }
 });
 
-router.get("/prevention/daily-content/:userId", async (req: Request, res: Response) => {
+router.get("/prevention/daily-content/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req, res, req.params.userId);
   if (!profileId) return;
   const userId = storageUserId(profileId, req.user?.id);
@@ -5767,7 +5767,7 @@ router.post("/prevention/daily-content/engage", async (req: Request, res: Respon
   }
 });
 
-router.get("/prevention/pillar-status/:userId", async (req: Request, res: Response) => {
+router.get("/prevention/pillar-status/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req, res, req.params.userId);
   if (!profileId) return;
   const userId = storageUserId(profileId, req.user?.id);
@@ -5825,7 +5825,7 @@ router.post("/prevention/refresh", async (req: Request, res: Response) => {
 
 // Longevity is canonical; /agewell remains a compatibility alias for already
 // deployed clients and database delivery records.
-router.get(["/longevity/today/:userId", "/agewell/today/:userId"], async (req: Request, res: Response) => {
+router.get(["/longevity/today/:userId", "/agewell/today/:userId"], async (req: Request<{ userId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req, res, req.params.userId);
   if (!profileId) return;
   const userId = storageUserId(profileId, req.user?.id);
@@ -5885,7 +5885,7 @@ router.post(["/longevity/feedback", "/agewell/feedback"], async (req: Request, r
   }
 });
 
-router.get("/smart-nudge/current/:userId", async (req: Request, res: Response) => {
+router.get("/smart-nudge/current/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   const profileId = await resolveProfileId(req, res, req.params.userId);
   if (!profileId) return;
   const userId = storageUserId(profileId, req.user?.id);

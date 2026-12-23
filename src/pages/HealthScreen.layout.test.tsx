@@ -224,7 +224,7 @@ function renderHealthScreen(initialEntries = ["/health"], overrides: Record<stri
 
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={initialEntries}>
+      <MemoryRouter initialEntries={initialEntries}>
         <HealthScreen />
       </MemoryRouter>
     </QueryClientProvider>,

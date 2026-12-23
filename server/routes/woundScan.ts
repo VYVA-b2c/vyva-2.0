@@ -231,7 +231,7 @@ export async function woundScanHistoryHandler(req: Request, res: Response) {
   }
 }
 
-export async function woundScanDeleteHandler(req: Request, res: Response) {
+export async function woundScanDeleteHandler(req: Request<{ id: string }>, res: Response) {
   const userId = (req as Request & { user?: { id: string } }).user?.id ?? DEMO_USER_ID;
   const { id } = req.params;
   if (!id) {

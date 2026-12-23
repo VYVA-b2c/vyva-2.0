@@ -10,7 +10,7 @@ const reviewQuerySchema = z.object({
 
 const reviewPatchSchema = z.object({
   action: z.enum(["approve", "reject"]),
-  values: z.record(z.string()).optional().default({}),
+  values: z.record(z.string(), z.string()).optional().default({}),
   reviewer: z.string().trim().min(1).max(160).optional(),
 });
 
@@ -107,7 +107,7 @@ router.get("/review", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/review/:type/:id", async (req: Request, res: Response) => {
+router.patch("/review/:type/:id", async (req: Request<{ type: string; id: string }>, res: Response) => {
   const type = req.params.type;
   if (type !== "hooks" && type !== "prompts" && type !== "scent") {
     return res.status(400).json({ error: "Invalid Curious Minds content type." });

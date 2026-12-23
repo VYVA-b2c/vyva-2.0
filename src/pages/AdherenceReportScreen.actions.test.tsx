@@ -120,7 +120,7 @@ function LocationProbe() {
 
 function adherenceReportUi(initialEntries: ComponentProps<typeof MemoryRouter>["initialEntries"] = ["/meds/adherence-report"]) {
   return (
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={initialEntries}>
+    <MemoryRouter initialEntries={initialEntries}>
       <Routes>
         <Route path="/meds/adherence-report" element={<AdherenceReportScreen />} />
         <Route path="/meds/refills" element={<LocationProbe />} />

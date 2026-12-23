@@ -1,5 +1,5 @@
 import { index, pgTable, text, integer, boolean, timestamp, uuid, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
+import { createInsertSchema } from "./insertSchema.js";
 import { z } from "zod";
 import { profiles } from "./schema.js";
 

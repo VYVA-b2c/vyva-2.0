@@ -243,7 +243,7 @@ describe("Auth endpoints", () => {
         full_name: `Care profile ${index + 1}`,
         language: "en",
       })));
-      await db.insert(profileMemberships).values(profileIds.map((id, index) => ({
+      await db.insert(profileMemberships).values(profileIds.map((id, index): typeof profileMemberships.$inferInsert => ({
         user_id: user.id,
         profile_id: id,
         role: index === 0 ? "elder" : "caregiver",
@@ -592,7 +592,7 @@ describe("Care-team invite claim flow", () => {
         role: "caregiver",
         relationship: "son",
         invite_token: newInviteToken,
-        invite_channel: "email",
+        invite_channel: "admin_template",
         status: "pending",
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         can_receive_safety_alerts: true,
@@ -663,7 +663,7 @@ describe("Care-team invite claim flow", () => {
         role: "caregiver",
         relationship: "daughter",
         invite_token: mismatchInviteToken,
-        invite_channel: "email",
+        invite_channel: "admin_template",
         status: "pending",
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       });

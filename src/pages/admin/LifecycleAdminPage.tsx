@@ -563,9 +563,9 @@ export default function LifecycleAdminPage() {
   const [bulkUserOrganizationId, setBulkUserOrganizationId] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  async function api(path: string, options: RequestInit = {}) {
+  async function api<T extends object = JsonRecord>(path: string, options: RequestInit = {}): Promise<T> {
     const res = await apiFetch(`/api/admin/lifecycle${path}`, options);
-    return readAdminResponse(res, lifecycleRequestFailedMessage);
+    return await readAdminResponse(res, lifecycleRequestFailedMessage) as T;
   }
 
   async function rootApi(path: string, options: RequestInit = {}) {
@@ -609,19 +609,20 @@ export default function LifecycleAdminPage() {
       { key: "schema-health", label: "schema health", optional: true, load: () => api("/schema-health"), apply: (data: JsonRecord) => setSchemaHealth(data as SchemaHealth) },
       { key: "summary", label: "summary", load: () => api("/summary"), apply: (data: JsonRecord) => setSummary(data) },
       { key: "users", label: "users", load: () => api(`/users?${params.toString()}`), apply: (data: JsonRecord) => {
-        const nextUsers = showRemovedUsers ? (data.users ?? []) : (data.users ?? []).filter(isVisibleLifecycleUser);
+        const users = (data.users ?? []) as Intake[];
+        const nextUsers = showRemovedUsers ? users : users.filter(isVisibleLifecycleUser);
         const nextUserIds = new Set(nextUsers.map((user: Intake) => user.id));
         setUsers(nextUsers);
         setSelectedUserIds((current) => current.filter((id) => nextUserIds.has(id)));
         setUsersLoadError("");
       } },
-      { key: "organizations", label: "organizations", load: () => api("/organizations"), apply: (data: JsonRecord) => setOrganizations(data.organizations ?? []) },
-      { key: "consent", label: "consent", load: () => api("/consent"), apply: (data: JsonRecord) => setConsentAttempts(data.attempts ?? []) },
+      { key: "organizations", label: "organizations", load: () => api("/organizations"), apply: (data: JsonRecord) => setOrganizations((data.organizations ?? []) as Organization[]) },
+      { key: "consent", label: "consent", load: () => api("/consent"), apply: (data: JsonRecord) => setConsentAttempts((data.attempts ?? []) as ConsentAttempt[]) },
       { key: "communications", label: "communications", load: () => api("/communications"), apply: (data: JsonRecord) => {
-        setCommunications(data.communications ?? []);
-        setCommunicationProviderStatus(data.provider_status ?? []);
+        setCommunications((data.communications ?? []) as Communication[]);
+        setCommunicationProviderStatus((data.provider_status ?? []) as CommunicationProviderStatus[]);
       } },
-      { key: "plans", label: "plans", load: () => api("/plans"), apply: (data: JsonRecord) => setPlans(data.plans ?? []) },
+      { key: "plans", label: "plans", load: () => api("/plans"), apply: (data: JsonRecord) => setPlans((data.plans ?? []) as SubscriptionPlanAdmin[]) },
     ];
     const results = await Promise.allSettled(requests.map((request) => request.load()));
     const failed: string[] = [];
@@ -1125,7 +1126,7 @@ export default function LifecycleAdminPage() {
     }
 
     try {
-      const data = await api("/organizations", {
+      const data = await api<{ organization: Organization }>("/organizations", {
         method: "POST",
         body: JSON.stringify(newOrg),
       });
@@ -1160,7 +1161,7 @@ export default function LifecycleAdminPage() {
     }
 
     try {
-      const data = await api(`/organizations/${org.id}`, {
+      const data = await api<{ organization: Organization }>(`/organizations/${org.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           name: orgDraft.name,
@@ -1252,7 +1253,7 @@ export default function LifecycleAdminPage() {
     setMessage("");
     setUserDetailMessage("");
     try {
-      const data = await api(`/users/${intake.id}/details`);
+      const data = await api<UserDetail>(`/users/${intake.id}/details`);
       const detailIntake = (data.intake && typeof data.intake === "object" ? data.intake : intake) as Intake;
       const detailProfile = recordValue(data.profile);
       const primaryMapping = Array.isArray(data.account_mappings) ? data.account_mappings[0] as LoginMapping | undefined : undefined;
@@ -1290,7 +1291,7 @@ export default function LifecycleAdminPage() {
       if (typeof profilePayload.full_name === "string" && !profilePayload.full_name.trim()) {
         delete profilePayload.full_name;
       }
-      const data = await api(`/users/${selectedUser.intake.id}/profile`, {
+      const data = await api<Partial<UserDetail>>(`/users/${selectedUser.intake.id}/profile`, {
         method: "PATCH",
         body: JSON.stringify(profilePayload),
       });
@@ -1759,7 +1760,7 @@ export default function LifecycleAdminPage() {
 
   async function previewBulk() {
     if (!bulkOrg) return;
-    const data = await api(`/organizations/${bulkOrg.id}/bulk-intakes/preview`, {
+    const data = await api<BulkPreviewResponse>(`/organizations/${bulkOrg.id}/bulk-intakes/preview`, {
       method: "POST",
       body: JSON.stringify({ rows: bulkRows }),
     });
@@ -1768,7 +1769,7 @@ export default function LifecycleAdminPage() {
 
   async function importBulk() {
     if (!bulkOrg) return;
-    const data = await api(`/organizations/${bulkOrg.id}/bulk-intakes/import`, {
+    const data = await api<{ summary: { imported: number; skipped: number } }>(`/organizations/${bulkOrg.id}/bulk-intakes/import`, {
       method: "POST",
       body: JSON.stringify({ rows: bulkRows, send_links: sendBulkLinks }),
     });

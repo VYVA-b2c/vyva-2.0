@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 describe("VitalsTracker capture selection", () => {
   it("forgets a cancelled card selection before generic capture and allows another card", () => {
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    render(<MemoryRouter>
       <VitalsTracker userId="preview-user" language="en" userConditions={[]} previewData={{
         analysis: null, latest_alert: null,
         recent_readings: [

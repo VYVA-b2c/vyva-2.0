@@ -42,7 +42,7 @@ function renderPage() {
   });
 
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/users"]}>
+    <MemoryRouter initialEntries={["/admin/users"]}>
       <AdminUsersPage />
     </MemoryRouter>,
   );

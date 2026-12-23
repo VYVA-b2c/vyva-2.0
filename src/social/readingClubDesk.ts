@@ -1,3 +1,5 @@
+import type { SocialLanguage } from "./types";
+
 export const READING_CLUB_DESK_STORAGE_KEY = "vyva.readingClubDesk.v1";
 
 export const READING_CLUB_INTENT_IDS = [
@@ -1108,9 +1110,9 @@ export function getReadingClubPreferenceTags(state: unknown) {
   ]));
 }
 
-export function buildReadingClubBridgePrompt(state: unknown, language: "es" | "de" | "en") {
+export function buildReadingClubBridgePrompt(state: unknown, language: SocialLanguage) {
   const current = normalizeReadingClubDeskState(state);
-  const shelfLabels: Record<ReadingClubShelfId, Record<typeof language, string>> = {
+  const shelfLabels: Record<ReadingClubShelfId, Record<"es" | "de" | "en", string>> = {
     memoir: {
       es: "memorias y recuerdos de vida",
       de: "Memoiren und Lebenserinnerungen",
@@ -1132,7 +1134,7 @@ export function buildReadingClubBridgePrompt(state: unknown, language: "es" | "d
       en: "classics and old favourites",
     },
   };
-  const paceLabels: Record<ReadingClubPaceId, Record<typeof language, string>> = {
+  const paceLabels: Record<ReadingClubPaceId, Record<"es" | "de" | "en", string>> = {
     quiet: {
       es: "una conversacion tranquila",
       de: "ein ruhiges Gespraech",
@@ -1149,7 +1151,7 @@ export function buildReadingClubBridgePrompt(state: unknown, language: "es" | "d
       en: "a kind written note",
     },
   };
-  const intentLabels: Record<ReadingClubIntentId, Record<typeof language, string>> = {
+  const intentLabels: Record<ReadingClubIntentId, Record<"es" | "de" | "en", string>> = {
     "share-memory": {
       es: "compartir un recuerdo",
       de: "eine Erinnerung teilen",
