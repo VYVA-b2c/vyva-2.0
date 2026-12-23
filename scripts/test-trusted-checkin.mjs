@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import {PGlite} from "@electric-sql/pglite";
 import {reserveAlertCall,schedule,invite,receive,dispatch,finish,purpose,reveal} from "../server/lib/publicCheckin.mjs";
 import {agent} from "../server/lib/privateAppointment.mjs";
-import {afterCall,deliverAlerts,approved,alertTemplate} from "../server/lib/trustedCheckin.mjs";
+import {alertBody,afterCall,deliverAlerts,approved,alertTemplate} from "../server/lib/trustedCheckin.mjs";
 const key="a".repeat(64),route={digits:"34856634176",line:"mock",phoneId:"test"};
-const phone="+34600000000",proche={numero:"+34600000001",nom:"Test",autorisation:"oui",accord:"oui",quand:"un",canal:"les_deux"};
+const phone="+34600000000",proche={numero:"+34600000001",nom:"Ana Test",participant_first_name:"Sam Example",autorisation:"oui",accord:"oui",quand:"un",canal:"les_deux"};
 const input={phone,language:"fr",consent:true,days:[1,2,3,4,5,6,7],time:"10:01",retries:2,delay:10,channel:"phone",proche};
 for(const bad of [{numero:phone},{accord:"non"},{autorisation:"non"},{canal:"both"},{quand:"unknown"}])
   assert(!schedule({...input,proche:{...proche,...bad}}));
@@ -21,6 +21,15 @@ for(const [i,quand] of ["un","deux","trois"].entries()){
     assert(!afterCall({...p,attempted:2},data("voicemail"),c,0).due);
     assert(!afterCall(p,data("unknown"),c,0).alert);
   }
+}
+for(const lang of ["es","en","pt","fr","de"])for(const quand of ["demande","un"]){
+ const body=alertBody(route,proche.numero,lang,"alert-id",{...proche,quand,memories:"private"});
+ assert.equal(body.agent_id,agent);
+ assert.equal(body.agent_phone_number_id,route.line);
+ assert.deepEqual(body.conversation_initiation_client_data.dynamic_variables,{
+   call_purpose:"trusted_contact_alert",alert_reason:quand==="demande"?"user_request":"missed_calls",
+   participant_first_name:"Sam",trusted_contact_first_name:"Ana",preferred_language:lang,appointment_id:"alert-id"
+ });
 }
 const manual={...proche,quand:"demande",canal:"appel"};
 assert(!afterCall(base,data("voicemail"),manual,0).alert);
@@ -47,6 +56,12 @@ for(const scenario of ["ack","fallback","stop","answered"]){
  assert.equal(JSON.parse(reveal(key,active.trusted)).numero,proche.numero);
  at=active.due;
  const tick=()=>dispatch(db,key,route,yes,async b=>{
+   assert.equal(b.agent_id,agent);
+   const vars=b.conversation_initiation_client_data.dynamic_variables;
+   assert.equal(vars.call_purpose,"checkin");
+   assert.equal(vars.alert_reason,"none");
+   assert.equal(vars.participant_first_name,"Sam");
+   assert.equal(vars.trusted_contact_first_name,"Ana");
    appointment=b.conversation_initiation_client_data.dynamic_variables.appointment_id;
    return {success:true,conversation_id:"conv_"+appointment};
  },at);
@@ -60,7 +75,8 @@ for(const scenario of ["ack","fallback","stop","answered"]){
  assert.equal(missed.misses,1);
  assert.equal(missed.due,at+600000);
  const legs=[];
- const flush=()=>deliverAlerts(db,purpose,key,route,reveal,yes,async(to,lang,leg)=>{
+ const flush=()=>deliverAlerts(db,purpose,key,route,reveal,yes,async(to,lang,leg,token,c)=>{
+   assert.equal(c.participant_first_name,"Sam");assert.equal(c.nom,"Ana Test");
    assert.equal(to,proche.numero);legs.push(leg);return "wamid.contact";
  },()=>at);
  if(scenario==="answered"){

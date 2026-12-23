@@ -1,4 +1,4 @@
-import {trustedContact,afterCall,acknowledgeAlert,disposition} from "./trustedCheckin.mjs";
+import {firstName,trustedContact,afterCall,acknowledgeAlert,disposition} from "./trustedCheckin.mjs";
 import {resolve,ownerProof} from "../memory/core/checkin.mjs";
 import {enabled,choices,extract,beforeCall} from "../memory/checkinFacts.mjs";
 import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
@@ -330,7 +330,14 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           const current=await db.query("select id from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused)]);
           if(!current.rows.length||!fresh())continue;
         }
-        const result=await send(callBody({route,phone,id:appointment,variables},p.language));
+        const body=callBody({route,phone,id:appointment,variables},p.language);
+        const contact=p.trusted?JSON.parse(reveal(key,p.trusted)):null;
+        Object.assign(body.conversation_initiation_client_data.dynamic_variables,{
+          call_purpose:"checkin",alert_reason:"none",
+          participant_first_name:firstName(contact?.participant_first_name??form?.preferred_name),
+          trusted_contact_first_name:firstName(contact?.nom)
+        });
+        const result=await send(body);
           if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
             where id=$1 and metadata->>'call'=$2 and metadata->>'outcome'='claimed'`,[id,appointment,result.conversation_id]);
@@ -350,6 +357,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
 }
 export async function finish(db,key,route,event,now=Date.now()){
   const d=event?.data,fail=event?.type==="call_initiation_failure",sip=d?.metadata?.body,call=d?.metadata?.phone_call;
+  if(d?.conversation_initiation_client_data?.dynamic_variables?.call_purpose==="trusted_contact_alert")return;
   if(d?.agent_id!==agent||!d.conversation_id)return;
   if(fail?(d.metadata?.type!=="sip"||sip?.from_number!=="+"+route.digits):
     (event.type!=="post_call_transcription"||call?.direction!=="outbound"||call.agent_number!=="+"+route.digits||!["done","failed"].includes(d.status)))return;
@@ -370,7 +378,7 @@ export async function finish(db,key,route,event,now=Date.now()){
 export async function remember(db,key,route,event,memory){
   if(!enabled()||event?.type!=="post_call_transcription")return;
   const d=event.data,call=d?.metadata?.phone_call,phone=call?.external_number;
-  if(!d||disposition(d)==="missed")return;
+  if(!d||d.conversation_initiation_client_data?.dynamic_variables?.call_purpose==="trusted_contact_alert"||disposition(d)==="missed")return;
   if(d?.agent_id!==agent||typeof phone!=="string"||call.direction!=="outbound"||call.agent_number!=="+"+route.digits||!d.conversation_id)return;
   const {id}=identity(key,phone);
   const {rows:[row]}=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'conversation'=$3",[id,purpose,d.conversation_id]);

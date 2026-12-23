@@ -1,4 +1,24 @@
+import {agent} from "./privateAppointment.mjs";
 import {randomUUID} from "node:crypto";
+
+export function firstName(value){
+  if(typeof value!=="string")return "none";
+  const first=value.normalize("NFC").trim().split(/\s+/)[0];
+  return /^[\p{L}][\p{L}\p{M}'’.-]{0,59}$/u.test(first)?first:"none";
+}
+
+// Build from an allowlist. Never merge Check-in memory variables into an alert.
+export function alertBody(route,phone,language,token,contact){
+  const dynamic_variables={
+    call_purpose:"trusted_contact_alert",
+    alert_reason:contact.quand==="demande"?"user_request":"missed_calls",
+    participant_first_name:firstName(contact.participant_first_name),
+    trusted_contact_first_name:firstName(contact.nom),
+    preferred_language:language,appointment_id:token
+  };
+  return {agent_id:agent,agent_phone_number_id:route.line,to_number:phone,async:true,
+    conversation_initiation_client_data:{dynamic_variables,conversation_config_override:{agent:{language}}}};
+}
 
 const thresholds = new Map([["un",1],["deux",2],["trois",3],["demande",0]]);
 export function trustedContact(input) {
@@ -7,7 +27,7 @@ export function trustedContact(input) {
     typeof c.nom!=="string" || !c.nom.trim() || c.nom.length>100 ||
     typeof c.numero!=="string" || !/^\+[1-9]\d{7,14}$/.test(c.numero) || c.numero===input.phone ||
     !thresholds.has(c.quand) || !["appel","whatsapp","les_deux"].includes(c.canal)) return;
-  return {nom:c.nom.trim(),lien:typeof c.lien==="string"?c.lien.slice(0,80):"",
+  return {participant_first_name:firstName(c.participant_first_name),nom:c.nom.trim(),lien:typeof c.lien==="string"?c.lien.slice(0,80):"",
     numero:c.numero,quand:c.quand,canal:c.canal,autorisation:"oui",accord:"oui"};
 }
 
@@ -82,7 +102,7 @@ export async function deliverAlerts(db,purpose,key,route,reveal,ready,send,clock
       and metadata->>'receipt'=$5 returning id`,[id,purpose,JSON.stringify(old),JSON.stringify(value),p.receipt]);
     if(!(await set(a,claim)).rows.length)continue;
     try{
-      const message=await send(c.numero,p.language,a.stage,a.token);
+      const message=await send(c.numero,p.language,a.stage,a.token,c);
       if(!message)throw Error("No receipt");
       const fallback=c.canal==="les_deux" && a.stage==="whatsapp";
       await set(claim,{...claim,stage:fallback?"phone":"sent",message,at:clock()+300000});

@@ -1,4 +1,4 @@
-import {approved,alertTemplate,deliverAlerts} from "../lib/trustedCheckin.mjs";
+import {alertBody,approved,alertTemplate,deliverAlerts} from "../lib/trustedCheckin.mjs";
 import {effectiveDailyCallLimit} from "../../shared/contactPolicy.js";
 import {reveal,reserveAlertCall} from "../lib/publicCheckin.mjs";
 import {pool} from "../db.js";
@@ -36,14 +36,7 @@ async function alertReady(c:Context,phone:string,language:string,leg:string,disp
     const templates=await graph(c,c.route.accountId+"/message_templates?name="+alertTemplate+"&fields=name,status,language,category,components");
     return templates.data?.filter(t=>approved(t,language,locale(language))).length===1;
   }
-  const id=process.env.CHECKIN_TRUSTED_AGENT_ID;
-  if(!id||id===agent||!/^agent_[a-zA-Z0-9_]+$/.test(id)||!await isolatedLine(c,apiKey,language))return false;
-  const response=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+id,
-    {headers:{"xi-api-key":apiKey},redirect:"error",signal:AbortSignal.timeout(6000)});
-  if(!response.ok)return false;
-  const info=await response.json();
-  return info.agent_id===id && info.platform_settings?.overrides?.conversation_config_override?.agent?.language===true &&
-    (info.conversation_config?.agent?.language===language||!!info.conversation_config?.language_presets?.[language]);
+  return isolatedLine(c,apiKey,language);
 }
 function eligibility(c:Context){
   const checks=new Map<string,Promise<boolean>>();
@@ -139,7 +132,7 @@ export async function runCheckins(){
   }));
   await deliverAlerts(pool,purpose,c.key,c.route,reveal,
     (phone:string,language:string,leg:string)=>alertReady(c,phone,language,leg,true),
-    async(phone:string,language:string,leg:string,token:string)=>{
+    async(phone:string,language:string,leg:string,token:string,contact:Parameters<typeof alertBody>[4])=>{
       if(leg==="whatsapp"){
         const result=await graph(c,c.route.phoneId+"/messages",{
           messaging_product:"whatsapp",to:phone.slice(1),type:"template",
@@ -152,9 +145,7 @@ export async function runCheckins(){
       const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
       if(!await reserveAlertCall(pool,c.key,phone,Date.now(),effectiveDailyCallLimit(policy)))return;
       const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),
-        body:JSON.stringify({agent_id:process.env.CHECKIN_TRUSTED_AGENT_ID,agent_phone_number_id:c.route.line,to_number:phone,async:true,
-          conversation_initiation_client_data:{dynamic_variables:{preferred_language:language,appointment_id:token},
-            conversation_config_override:{agent:{language}}}})});
+        body:JSON.stringify(alertBody(c.route,phone,language,token,contact))});
       if(!response.ok)return;
       const result=await response.json();
       return result.success===true?result.conversation_id:undefined;

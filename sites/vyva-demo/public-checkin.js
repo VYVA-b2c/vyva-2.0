@@ -25,7 +25,7 @@ const checkinInvite=(()=>{
    retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}
   const message=channel==='whatsapp'
   const {profil:profile={},proche}=personal.forCheckin()
-  if(!message&&proche)payload.proche=proche
+  if(!message&&proche)payload.proche={...proche,participant_first_name:contacts.firstName().slice(0,100)}
   let memory
   function addMemoryChoice(){
    const label=line('label','')
