@@ -222,6 +222,12 @@ describe("TogetherRoomScreen", () => {
     window.localStorage.clear();
   });
 
+  it.each(["fr", "it", "pt"] as const)("uses the available room copy for %s", (language) => {
+    render(<TogetherRoomScreen roomResponse={roomResponse} language={language} visitId="visit-1" onBack={vi.fn()} />);
+    expect(screen.getByText("Today's step")).toBeInTheDocument();
+    expect(screen.getByTestId("together-safety-quick-help")).toBeInTheDocument();
+  });
+
   it("renders the simple safe-haven hierarchy", () => {
     render(<TogetherRoomScreen roomResponse={roomResponse} language="en" visitId="visit-1" onBack={vi.fn()} />);
 

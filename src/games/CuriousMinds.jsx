@@ -132,8 +132,8 @@ export default function CuriousMinds({
   onExit,
   previewData = null,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
 }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);

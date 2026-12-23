@@ -10,7 +10,11 @@ export type PreventionLoopActionStep =
   | "Medicine"
   | "Review"
   | "Plan"
-  | "Sleep";
+  | "Sleep"
+  | "NEXT STEP"
+  | "WATCH FOR"
+  | "RIGHT NOW"
+  | "IF NEEDED";
 
 export type PreventionLoopActionTone = "food" | "movement" | "check" | "support" | "medicine";
 

@@ -1297,11 +1297,11 @@ function contentMediaAssetsFrom(row: Record<string, unknown>) {
   const urlAssets = contentMediaUrlKeys.flatMap((key) => {
     const url = emptyToNull(contentText(row, [key]));
     return url ? { url, sourceField: key } : null;
-  }).filter((item): item is { url: string; sourceField: string } => Boolean(item));
+  }).filter((item) => item !== null);
   const genericUrlAssets = contentGenericUrlMediaKeys.flatMap((key) => {
     const url = emptyToNull(contentText(row, [key]));
     return url && looksLikeMediaUrl(url) ? { url, sourceField: key } : null;
-  }).filter((item): item is { url: string; sourceField: string } => Boolean(item));
+  }).filter((item) => item !== null);
   const seen = new Set<string>();
   return [...nestedAssets, ...urlAssets, ...genericUrlAssets].filter((asset) => {
     const key = JSON.stringify(asset);
@@ -1446,7 +1446,7 @@ function journeyStepHasPresetTranslations(raw: unknown) {
 }
 
 function journeyStepPresetContentExportCount(journeyPayload: unknown[]) {
-  return journeyPayload.reduce((count, item) => (
+  return journeyPayload.reduce<number>((count, item) => (
     count + arrayFrom(asRecord(item).steps).filter(journeyStepHasPresetTranslations).length
   ), 0);
 }
@@ -1634,7 +1634,7 @@ function lovableExportSummary(payload: Record<string, unknown>) {
   const campaignRecipientExportCount = campaignPayload.reduce((count, item) => (
     count + campaignRecipientSourceCount(asRecord(item), audienceContactExternalIdsByAudienceExternalId)
   ), 0);
-  const nestedJourneyStepEventExportCount = journeyEnrollmentPayload.reduce((count, item) => count + journeyEnrollmentEventPayload(asRecord(item)).length, 0);
+  const nestedJourneyStepEventExportCount = journeyEnrollmentPayload.reduce<number>((count, item) => count + journeyEnrollmentEventPayload(asRecord(item)).length, 0);
   const journeyStepPresetExportCount = journeyStepPresetContentExportCount(journeyPayload);
   const contentSourceCounts = contentPayload.reduce<Record<string, number>>((counts, item) => {
     const sourceType = String(asRecord(item)[SOURCE_CONTENT_SOURCE_KEY] ?? "content");
@@ -4500,7 +4500,7 @@ adminMarketingRouter.patch("/content/:contentId", async (req, res) => {
       ...(parsed.data.metadata ?? {}),
       socialStudio: {
         ...socialStudioContentMetadata(existingContent),
-        ...asRecord(parsed.data.metadata).socialStudio,
+        ...asRecord(asRecord(parsed.data.metadata).socialStudio),
         approvalStatus: "pending",
         approvedBy: null,
         approvedAt: null,
@@ -4686,7 +4686,8 @@ adminMarketingRouter.patch("/journeys/:journeyId", async (req, res) => {
   }
 });
 
-adminMarketingRouter.post("/journeys/:journeyId/activate", requireSuperAdmin, async (req: Request<{ journeyId: string }>, res) => {
+adminMarketingRouter.post("/journeys/:journeyId/activate", async (req: Request<{ journeyId: string }>, res) => {
+  if (!requireSuperAdmin(req, res, "activate marketing journeys")) return;
   if (req.body?.confirm !== true) return res.status(400).json({ error: "Confirm starting this journey before contacts are enrolled." });
   try {
     const now = new Date();
@@ -5254,7 +5255,7 @@ async function replaceContentMediaAssetReferences(content: MarketingContentAsset
       last_synced_at: now,
       updated_at: now,
     };
-  }).filter((row): row is typeof marketingMediaAssets.$inferInsert => Boolean(row));
+  }).filter((row) => row !== null);
   if (!rows.length) return 0;
   for (const row of rows) {
     await db.insert(marketingMediaAssets)
@@ -6198,7 +6199,7 @@ adminMarketingRouter.post("/sync/source/run", async (req, res) => {
     const campaignRecipientExportCount = campaignPayload.reduce((count, item) => (
       count + campaignRecipientSourceCount(asRecord(item), audienceContactExternalIdsByAudienceExternalId)
     ), 0);
-    const nestedJourneyStepEventExportCount = journeyEnrollmentPayload.reduce((count, item) => (
+    const nestedJourneyStepEventExportCount = journeyEnrollmentPayload.reduce<number>((count, item) => (
       count + journeyEnrollmentEventPayload(asRecord(item)).length
     ), 0);
     const journeyStepPresetExportCount = journeyStepPresetContentExportCount(journeyPayload);

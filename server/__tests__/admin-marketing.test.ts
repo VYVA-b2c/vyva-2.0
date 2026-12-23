@@ -230,6 +230,14 @@ describe("admin marketing router", () => {
     expect(dispatchMock.dispatchCommunicationsByIds).not.toHaveBeenCalled();
   });
 
+  it("requires super-admin access and explicit confirmation before activating a journey", async () => {
+    const path = "/api/admin/marketing/journeys/00000000-0000-4000-8000-000000000001/activate";
+
+    await request(buildApp("ops@example.com")).post(path).send({ confirm: true }).expect(403);
+    await request(buildApp("karim.assad@mokadigital.net")).post(path).send({ confirm: false }).expect(400);
+    expect(dispatchMock.dispatchCommunicationsByIds).not.toHaveBeenCalled();
+  });
+
   it("generates marketing campaign copy with a safe fallback when OpenAI is not configured", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
 

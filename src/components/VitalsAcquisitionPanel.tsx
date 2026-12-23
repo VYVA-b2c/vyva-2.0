@@ -52,7 +52,7 @@ const METHOD_COPY: Record<VitalsCaptureMethod, { label: string; Icon: typeof Act
   clinical_import: { label: "Clinical record", Icon: Activity },
 };
 
-function readingValues(readings: Array<Pick<VitalsMeasurementEnvelope | ProposedVitalsReading, "signalType" | "value"> | ProposedVitalsReading>): TriageVitalValues {
+function readingValues(readings: Array<Pick<VitalsMeasurementEnvelope, "signalType" | "value"> | ProposedVitalsReading>): TriageVitalValues {
   const values: TriageVitalValues = {};
   for (const reading of readings) {
     const signal = "signalType" in reading ? reading.signalType : reading.signal_type;
@@ -108,7 +108,7 @@ export function VitalsAcquisitionPanel({ actions, assessmentSessionId, disabled,
   const [rememberDevice, setRememberDevice] = useState(true);
   const appliedCurrentRef = useRef("");
 
-  const requestedSignals = useMemo(() => [...new Set(actions.flatMap((action) => TRIAGE_VITAL_SIGNAL_MAP[action.id]))], [actions]);
+  const requestedSignals = useMemo<VitalsSignalKey[]>(() => [...new Set(actions.flatMap((action) => TRIAGE_VITAL_SIGNAL_MAP[action.id]))], [actions]);
   const requestedSignalKey = requestedSignals.join(",");
 
   useEffect(() => {
@@ -140,7 +140,7 @@ export function VitalsAcquisitionPanel({ actions, assessmentSessionId, disabled,
     onApply(readingValues(usableCurrentReadings), `Using ${readingLabel(newest)} · ${readingSourceLabel(newest)} · ${ageLabel(newest.recordedAt)}`, true, newest.source);
   }, [usableCurrentReadings, onApply]);
 
-  const selectedSignals = selected ? [...TRIAGE_VITAL_SIGNAL_MAP[selected.id]] : [];
+  const selectedSignals: VitalsSignalKey[] = selected ? [...TRIAGE_VITAL_SIGNAL_MAP[selected.id]] : [];
   const methods = selected
     ? (context?.signals ?? []).find((signal) => signal.signal_type === selectedSignals[0])?.compatible_methods ?? []
     : [];
