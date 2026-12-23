@@ -133,6 +133,8 @@ export default function MarketingCommunicationsWorkspace({ content, contacts, on
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError("");
     Promise.all([
       apiFetch("/api/admin/marketing/communications").then(async (r) => { if (!r.ok) throw new Error("Delivery history could not be loaded."); return r.json(); }),
       apiFetch("/api/admin/marketing/conversation-state").then(async (r) => { if (!r.ok) throw new Error("Conversation states could not be loaded."); return r.json(); }),
@@ -143,7 +145,7 @@ export default function MarketingCommunicationsWorkspace({ content, contacts, on
     }).catch((e) => { if (active) setLoadError(e instanceof Error ? e.message : "Communication history could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [content]);
 
   const assetById = useMemo(() => new Map(content.map((a) => [a.id, a])), [content]);
   const inboundAssets = useMemo(() => content.filter(isInbound), [content]);

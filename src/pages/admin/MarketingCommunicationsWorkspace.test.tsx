@@ -52,6 +52,17 @@ describe("Marketing communications workspace", () => {
     });
   });
 
+  it("refreshes delivery history when the parent reloads drafts after a manual send", async () => {
+    api.mockImplementation((url) => ok(String(url).endsWith("/communications") ? { communications: [] } : { states: [] }));
+    const view = render(<MemoryRouter><MarketingCommunicationsWorkspace content={[pendingDraft]} contacts={contacts} /></MemoryRouter>);
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    const accepted = { ...communications[0], id: "accepted", status: "accepted", metadata: { draftId: pendingDraft.id } };
+    api.mockImplementation((url) => ok(String(url).endsWith("/communications") ? { communications: [accepted] } : { states: [] }));
+    view.rerender(<MemoryRouter><MarketingCommunicationsWorkspace content={[{ ...pendingDraft, metadata: { ...pendingDraft.metadata, manualWhatsappAttempt: { status: "accepted" } } }]} contacts={contacts} /></MemoryRouter>);
+    expect(await screen.findByRole("tab", { name: /Sent 1/ })).toBeInTheDocument();
+    expect(api.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
+  });
+
   it("shows Rosa's internal flags on her card and details, and includes draft-status flags in Needs review", async () => {
     const notes = ["Review duplicate website submissions together.", "WhatsApp permission has not been established."];
     const rosa = { ...pendingDraft, id: "rosa", language: "es", body: "Hola Rosa", metadata: { contactId: "rosa", recipientName: "Rosa", recipientPhone: "+34650383500", requiresHumanReview: true, reviewNotes: notes } };
