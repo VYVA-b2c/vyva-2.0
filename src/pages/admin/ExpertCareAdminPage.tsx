@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ClipboardCheck, Loader2, RefreshCw, ShieldAlert, Stethoscope, TriangleAlert } from "lucide-react";
 import { apiFetch } from "@/lib/queryClient";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import type { ExpertCareVerifiedProfile, SpecialistCandidate } from "../../../shared/expertCare";
 
@@ -134,7 +133,6 @@ export default function ExpertCareAdminPage() {
 
   return <main className="min-h-screen bg-[#f7f2eb] px-4 py-6 text-[#2f2135] sm:px-6 sm:py-8"><section className="mx-auto max-w-7xl">
     <AdminPageHeader title="Expert Care operations" subtitle="Clinical launch gates, specialist verification, and safety signals for second-opinion coordination."><button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-purple-700 px-4 text-sm font-black text-white disabled:opacity-60"><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh</button></AdminPageHeader>
-    <AdminMenu />
     {message && <p role="status" className="mt-4 rounded-xl border border-purple-100 bg-white px-4 py-3 text-sm font-bold text-purple-800">{message}</p>}
     <section className="mt-5 grid gap-4 lg:grid-cols-[1.3fr_.7fr]">
       <article className="rounded-[16px] border border-[#eadfd5] bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.14em] text-purple-700">Launch readiness</p><h2 className="mt-1 font-serif text-2xl">{readiness?.ready ? "Ready for configured stage" : "Release blocked safely"}</h2><p className="mt-1 text-sm text-[#7d6b65]">Mode: {readiness?.mode ?? "loading"}</p></div>{readiness?.ready ? <CheckCircle2 className="text-emerald-600" /> : <ShieldAlert className="text-rose-600" />}</div><div className="mt-4 grid gap-2">{readiness?.gates.map((gate) => <div key={gate.id} className="flex gap-3 rounded-xl border border-[#eee4dc] p-3">{gate.passed ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-600" /> : <TriangleAlert size={18} className="mt-0.5 shrink-0 text-amber-600" />}<div><strong className="text-sm">{gate.id.replaceAll("_", " ")}</strong><p className="mt-1 text-xs leading-relaxed text-[#7d6b65]">{gate.detail}{!gate.required ? " Not required at this stage." : ""}</p></div></div>)}</div></article>
