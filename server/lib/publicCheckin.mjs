@@ -238,7 +238,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         if(identity(key,phone).id!==id||p.line!==route.line||p.sender!==route.phoneId||!p.consent||!["es","fr","en","de","pt"].includes(p.language))continue;
         if(p.channel&&p.channel!=="whatsapp")continue;
         const wa=p.channel==="whatsapp";
-        const callback=wa&&p.callbackAt>0&&p.callbackAt<=now&&p.due>now;
+        const callback=wa&&p.callbackAt>0&&p.callbackAt<=now;
         const message=wa&&!callback;
         const at=callback?p.callbackAt:p.due;
         const date=clock.format(at).slice(0,10),count=p.lastDate===date?Number(p.count):0;
@@ -246,26 +246,38 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         const go=fresh()&&await allowed(phone,at,p.attempt>0,count,p.language,message?"whatsapp":"phone")&&fresh();
         const appointment=randomUUID(),patch=callback?{callbackAt:null}:{due:nextDue(p,now),attempt:0};
         if(message){
-          Object.assign(patch,{callbackAt:null,messageId:null,messageDue:p.due,requested:false,well:false,outcome:go?"sending":"skipped"});
+          Object.assign(patch,{callbackAt:null,messageId:null,messageDue:p.due,requested:false,well:false,messageOutcome:go?"sending":"skipped"});
           const result=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
             and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
           if(!go||!result.rows.length||!fresh())continue;
           const messageId=await sendMessage(phone,p.language);
           if(!messageId)throw Error("Missing message receipt");
-          await db.query(`update communications_log set metadata=metadata||jsonb_build_object('messageId',$4::text,'outcome','sent')
-            where id=$1 and purpose=$2 and metadata->>'receipt'=$3 and metadata->>'messageDue'=$5 and metadata->>'outcome'='sending'`,
+          await db.query(`update communications_log set metadata=metadata||jsonb_build_object('messageId',$4::text,'messageOutcome','sent')
+            where id=$1 and purpose=$2 and metadata->>'receipt'=$3 and metadata->>'messageDue'=$5 and metadata->>'messageOutcome'='sending'`,
             [id,purpose,p.receipt,messageId,String(at)]);
           continue;
         }
         if(go)Object.assign(patch,{call:appointment,lastDate:date,count:count+1,attempted:p.attempt,claim:at,outcome:"claimed",conversation:null});
         const claimed=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
           and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
-        if(!go||!claimed.rows.length||!fresh())continue;
-        // Advance before sending. A timeout is ambiguous and must never redial.
-        const result=await send(callBody({route,phone,id:appointment},p.language));
-        if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
-        await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
-          where id=$1 and metadata->>'call'=$2 and metadata->>'outcome'='claimed'`,[id,appointment,result.conversation_id]);
+        if(!claimed.rows.length)continue;
+        // A callback and the next check-in can fall in the same scheduler tick.
+        // Reload after the callback claim so STOP or a replacement wins.
+        try{
+          if(!go||!fresh())continue;
+          // Advance before sending. A timeout is ambiguous and must never redial.
+          const result=await send(callBody({route,phone,id:appointment},p.language));
+          if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
+          await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
+            where id=$1 and metadata->>'call'=$2 and metadata->>'outcome'='claimed'`,[id,appointment,result.conversation_id]);
+          }finally{
+          if(callback&&p.due<=now){
+            const current=await db.query(`select id,metadata from communications_log where id=$1 and purpose=$2
+              and metadata->>'phase'='active' and metadata->>'receipt'=$3 and metadata->>'due'=$4
+              and metadata->>'callbackAt' is null`,[id,purpose,p.receipt,String(p.due)]);
+            if(current.rows.length)queue.push(current.rows[0]);
+          }
+        }
       }catch{errors++}
     }
   }

@@ -84,6 +84,16 @@ if(process.argv.includes("--db")){
  await submit({...tap,replyTo:"wamid.2",receivedAt:new Date(tomorrow+3000).toISOString()},tomorrow+3000);
  await submit({...stop,receivedAt:new Date(tomorrow+4000).toISOString()},tomorrow+4000);
  await run(tomorrow+5000);assert.equal(calls.length,7);
+ // Callback accepted one second before the next recurring message.
+ await db.exec("truncate communications_log");
+ await submit(enrol);await run(due);
+ await submit({...tap,replyTo:"wamid.3",receivedAt:new Date(tomorrow-1000).toISOString()},tomorrow-1000);
+ await Promise.all([run(tomorrow),run(tomorrow)]);
+ await run(tomorrow+60000);
+ assert.equal(calls.length,8);assert.equal(messages.length,4);
+ const saved=(await db.query("select metadata from communications_log")).rows[0].metadata;
+ assert.equal(saved.messageId,"wamid.4");assert.equal(saved.outcome,"dispatched");
+ assert.equal(saved.due,nextDue(saved,tomorrow));assert.equal(saved.callbackAt,null);
  await db.close();
 }
 console.log("Weekly check-in tests passed");
