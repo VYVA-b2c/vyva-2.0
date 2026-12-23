@@ -1,3 +1,4 @@
+import {inboundBrain,finishBrain} from './publicBrain.mjs';
 import {manage} from "../lib/manageCheckin.mjs";
 import {purgeMood} from "../lib/checkinMood.mjs";
 import {pool} from "../db.js";
@@ -48,6 +49,7 @@ function eligibility(c:Context){
 
 // Both Meta endpoints verify the raw signature before invoking this function.
 export async function receiveCheckins(payload:unknown,secret:string,handled:Set<string>){
+  await inboundBrain(payload,secret,handled);
   const c=active();
   if(!c||secret!==process.env[c.route.appSecretEnv])return;
   const allowed=eligibility(c);
@@ -66,6 +68,7 @@ async function memory(input: Record<string, unknown>) {
 }
 
 export async function finishCheckin(payload:unknown){
+  await finishBrain(payload);
   const c=active();
   if(!c)return;
   await finish(pool,c.key,c.route,payload);
