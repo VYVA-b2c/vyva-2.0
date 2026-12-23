@@ -66,7 +66,8 @@ describe("Marketing communications workspace", () => {
     const dialog = screen.getByRole("dialog");
     notes.forEach((note) => expect(within(dialog).getByText(note)).toBeInTheDocument());
     expect(within(dialog).getByText("Hola Rosa")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Send · unavailable" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Review WhatsApp" })).toBeEnabled();
+    expect(within(dialog).queryByRole("button", { name: "Send this WhatsApp message now" })).not.toBeInTheDocument();
     await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
     expect(api.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
   });
@@ -97,14 +98,15 @@ describe("Marketing communications workspace", () => {
     expect(await screen.findByText("First welcome · B2B · French")).toBeInTheDocument();
   });
 
-  it("saves read state and keeps send unavailable without issuing a send request", async () => {
+  it("saves read state and requires a separate manual review without issuing a send request", async () => {
     renderWorkspace();
     await screen.findByText(/Pierre Martin · French · Incoming WhatsApp reply/);
     fireEvent.click(screen.getByRole("button", { name: "Mark read" }));
     await waitFor(() => expect(api).toHaveBeenCalledWith("/api/admin/marketing/conversation-state", expect.objectContaining({ method: "PATCH" })));
     fireEvent.click(screen.getByRole("tab", { name: /Drafts/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Pierre Martin · French · Personalised outgoing draft/ }));
-    expect(await screen.findByRole("button", { name: "Send · unavailable" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Review WhatsApp" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Send this WhatsApp message now" })).not.toBeInTheDocument();
     expect(within(screen.getByRole("dialog")).getByText("Provider result: Failed")).toBeInTheDocument();
     expect(api.mock.calls.some(([url, options]) => /send|dispatch/i.test(String(url)) || /send|dispatch/i.test(String(options?.method ?? "")))).toBe(false);
   });
