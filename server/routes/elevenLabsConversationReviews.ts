@@ -1,3 +1,4 @@
+import {finishWellness} from "./publicWellness.mjs";
 import {finishCheckin} from "./publicCheckin.js";
 import { finishPrivateCall } from "./privateAppointment.js";
 import type { Request, Response } from "express";
@@ -58,6 +59,7 @@ export async function elevenLabsPostCallWebhookHandler(req: Request, res: Respon
   }
 
   try {
+    if(await finishWellness(payload))return res.status(200).json({received:true});
     await finishPrivateCall(payload);
     await finishCheckin(payload);
     const result = await ingestElevenLabsPostCall(payload);

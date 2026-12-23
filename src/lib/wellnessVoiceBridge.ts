@@ -105,7 +105,7 @@ export function requestWellnessVoiceTool(
   parameters: Record<string, unknown> = {},
 ): Promise<WellnessVoiceToolResult> {
   if (typeof window === "undefined") {
-    return Promise.resolve({ ok: false, code: "wellness_ui_unavailable", activity: "wellness_routine" });
+    return Promise.resolve({routine_id:"",routine_title:"",session_state:"unavailable", ok: false, code: "wellness_ui_unavailable", activity: "wellness_routine" });
   }
 
   return new Promise((resolve) => {
@@ -114,7 +114,7 @@ export function requestWellnessVoiceTool(
       if (settled) return;
       settled = true;
       window.clearTimeout(timeoutId);
-      resolve(result);
+      resolve({routine_id:"",routine_title:"",session_state:"inactive",...result});
     };
     const timeoutId = window.setTimeout(() => {
       finish({ ok: false, code: "wellness_ui_inactive", activity: "wellness_routine" });
@@ -127,14 +127,19 @@ export function requestWellnessVoiceTool(
 }
 
 export function subscribeWellnessVoiceTools(
-  handler: (name: WellnessVoiceToolName, parameters: Record<string, unknown>) => WellnessVoiceToolResult,
+  handler: (name: WellnessVoiceToolName, parameters: Record<string, unknown>) => WellnessVoiceToolResult | Promise<WellnessVoiceToolResult>,
 ) {
   if (typeof window === "undefined") return () => undefined;
   const listener = (event: Event) => {
     const detail = (event as CustomEvent<WellnessVoiceToolDetail>).detail;
     if (!detail?.name || typeof detail.respond !== "function") return;
-    detail.respond(handler(detail.name, detail.parameters ?? {}));
+    void Promise.resolve(handler(detail.name, detail.parameters ?? {})).then(detail.respond);
   };
   window.addEventListener(EVENT_NAME, listener);
   return () => window.removeEventListener(EVENT_NAME, listener);
 }
+
+export const wellnessTools=Object.fromEntries((["select","start","pause","resume","stop","adapt"] as const).map(action=>{
+ const name=`${action}_wellness_routine` as WellnessVoiceToolName
+ return [name,async (p:Record<string,unknown>)=>JSON.stringify(await requestWellnessVoiceTool(name,p))]
+}))
