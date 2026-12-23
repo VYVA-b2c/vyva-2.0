@@ -230,7 +230,15 @@ app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 
 // Public capability only. The parser and dispatch independently enforce the switch.
 app.get("/api/public/checkin/memory-enabled", (_req, res) => {
-  res.set("Cache-Control", "no-store").json({enabled: process.env.CHECKIN_MEMORY_ENABLED === "true"});
+  res.set("Cache-Control", "no-store").json({enabled: process.env.CHECKIN_MEMORY_ENABLED === "true",mood:process.env.CHECKIN_MOOD_ENABLED==="true"});
+});
+app.post("/api/public/checkin/manage_checkin_calls",express.json({limit:"4kb"}),async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  try{
+    const {voiceChange}=await import("./routes/publicCheckin.js");
+    const result=await voiceChange(req.get("x-vyva-checkin-secret"),req.body);
+    res.status("error" in result && result.error==="Unavailable"?403:200).json(result);
+  }catch{res.status(503).json({error:"Unavailable"})}
 });
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
 app.post("/api/public/checkin/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), requestWeeklyCheckin);

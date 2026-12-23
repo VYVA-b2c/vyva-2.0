@@ -61,7 +61,7 @@ export function voiceReady(info,language){
 }
 export function callBody(c,language){
   return {agent_id:agent,agent_phone_number_id:c.route.line,to_number:c.phone,async:true,
-    conversation_initiation_client_data:{dynamic_variables:{preferred_language:language,appointment_id:c.id,...(process.env.CHECKIN_MEMORY_ENABLED==="true"?c.variables||{preferred_name:"none",topics:"none",other_topic:"none",style:"none",avoid_topics:"none",profile_summary:"none",last_call:"none",memories:"none"}:{})},
+    conversation_initiation_client_data:{dynamic_variables:{preferred_language:language,appointment_id:c.id,...(process.env.CHECKIN_MEMORY_ENABLED==="true"?{preferred_name:"none",topics:"none",other_topic:"none",style:"none",avoid_topics:"none",profile_summary:"none",last_call:"none",memories:"none",today_ideas:"none",call_approach:"usual",...c.variables}:{})},
       conversation_config_override:{agent:{language}}}};
 }
 export function invitation(c,{due,language}) {

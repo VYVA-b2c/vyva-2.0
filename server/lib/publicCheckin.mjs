@@ -1,5 +1,8 @@
+import {propose} from "../memory/memoryWriter.mjs";
+
+import {recent,approach,recordMood} from "./checkinMood.mjs";
 import {resolve,ownerProof} from "../memory/core/checkin.mjs";
-import {enabled,choices,extract,beforeCall} from "../memory/checkinFacts.mjs";
+import {enabled,choices,eligible,beforeCall} from "../memory/checkinFacts.mjs";
 import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
 import {hash,agent,callBody} from "./privateAppointment.mjs";
 
@@ -114,6 +117,7 @@ export function parseRequest(m){
   const tag=parts.pop(),[title,when,retry,line]=parts;
   const form=enabled()&&parts.length===4?choices(line):undefined;
   if(parts.length!==3&&!form)return;
+  if(form?.mood&&process.env.CHECKIN_MOOD_ENABLED!=="true")return;
   const fields=form?{form}:{};
   const wa=Object.keys(messages).find(l=>title==="VYVA · "+messages[l][0]);
   const language=wa||Object.keys(copy).find(l=>title==="VYVA · "+copy[l][0]);
@@ -138,11 +142,11 @@ function identity(key,phone){
   const recipient=createHmac("sha256",key).update(purpose+phone).digest("hex");
   return {recipient,id:recipient.slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,"$1-$2-$3-$4-$5")};
 }
-function protect(key,phone){
+export function protect(key,phone){
   const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);
   return Buffer.concat([iv,cipher.update(phone,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");
 }
-function reveal(key,value){
+export function reveal(key,value){
   const data=Buffer.from(value,"base64"),dec=createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),data.subarray(0,12));
   dec.setAuthTag(data.subarray(-16));
   return Buffer.concat([dec.update(data.subarray(12,-16)),dec.final()]).toString();
@@ -201,12 +205,12 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     return true;
   }
   if(pause){
-    await db.query(`update communications_log set metadata=metadata||jsonb_build_object('memoryPaused',true,'stamp',$4::bigint)
+    await db.query(`update communications_log set metadata=metadata||jsonb_build_object('memoryPaused',true,'moodFresh',false,'stamp',$4::bigint)
       where id=$1 and purpose=$2 and recipient=$3 and (metadata->>'stamp')::bigint<=$4`,[id,purpose,recipient,stamp]);
     return true;
   }
   if(withdraw){
-    await db.query(`update communications_log set metadata=metadata||jsonb_build_object('memory',false,'forget',true,'stamp',$4::bigint)
+    await db.query(`update communications_log set metadata=(metadata-'ideaCodes'-'moodData'-'moodDone'-'moodFresh'-'mood')||jsonb_build_object('memory',false,'forget',true,'stamp',$4::bigint)
       where id=$1 and purpose=$2 and recipient=$3 and (metadata->>'stamp')::bigint<=$4`,[id,purpose,recipient,stamp]);
     return true;
   }
@@ -246,7 +250,7 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...plan,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
+  const data={...plan,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
   await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
     values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
     on conflict(id) do update set metadata=excluded.metadata ||
@@ -293,6 +297,8 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           continue;
         }
         if(go)Object.assign(patch,{call:appointment,lastDate:date,count:count+1,attempted:p.attempt,claim:at,outcome:"claimed",conversation:null});
+        if(go&&process.env.CHECKIN_VOICE_CHANGES_ENABLED==="true")Object.assign(patch,{requests:[],toolStarted:now,pauseUntil:null});
+        if(go&&p.mood)patch.moodFresh=false;
         const claimed=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
           and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
         if(!claimed.rows.length)continue;
@@ -305,9 +311,11 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         if(enabled()&&p.choices){
           try{form={...JSON.parse(reveal(key,p.choices)),memory:p.memory===true&&!p.memoryPaused&&!p.forget}}catch{}
         }
+        if(form?.memory)form.previous=p.ideaCodes||[];
         const variables=await beforeCall(form,p.language,()=>memory({id,phone,purpose,receipt:p.receipt,call:appointment}));
         if(enabled()){
-          const current=await db.query("select id from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused)]);
+          if(process.env.CHECKIN_MOOD_ENABLED==="true"&&p.mood&&!p.memoryPaused)variables.call_approach=approach(recent(p,key,now),p.moodFresh,now);
+          const current=await db.query("update communications_log set metadata=metadata||jsonb_build_object('ideaCodes',$7::jsonb) where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6 returning id",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused),JSON.stringify(form?.memory&&variables.today_ideas!=='none'?JSON.parse(variables.today_ideas).map(x=>x.code):[])]);
           if(!current.rows.length||!fresh())continue;
         }
         const result=await send(callBody({route,phone,id:appointment,variables},p.language));
@@ -342,21 +350,38 @@ export async function finish(db,key,route,event,now=Date.now()){
   const patch={outcome:fail?"failed":d.status};
   const retry=now+p.delay*60000;
   const reason=String(d.failure_reason??d.metadata?.termination_reason??"").toLowerCase();
-  if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due)
+  if(p.changedCall!==p.call&&patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due)
     Object.assign(patch,{due:retry,attempt:p.attempted+1});
-  await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and (metadata-'ackSent'-'ackAt')=($2::jsonb-'ackSent'-'ackAt')",[id,JSON.stringify(p),JSON.stringify(patch)]);
+  await db.query(`update communications_log set metadata=metadata||
+    case when metadata->>'changedCall'=$2 then ($3::jsonb-'due'-'attempt') else $3::jsonb end
+    where id=$1 and metadata->>'call'=$2 and metadata->>'conversation'=$4 and metadata->>'outcome'='dispatched' and metadata->>'phase'='active'`,[id,p.call,JSON.stringify(patch),d.conversation_id]);
 }
 // Called only after signature validation. Reconciliation may have finished first.
-export async function remember(db,key,route,event,memory){
+export async function remember(db,key,route,event,memory,transport=undefined,readMood=undefined){
   if(!enabled()||event?.type!=="post_call_transcription")return;
   const d=event.data,call=d?.metadata?.phone_call,phone=call?.external_number;
   if(d?.agent_id!==agent||typeof phone!=="string"||call.direction!=="outbound"||call.agent_number!=="+"+route.digits||!d.conversation_id)return;
   const {id}=identity(key,phone);
   const {rows:[row]}=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'conversation'=$3",[id,purpose,d.conversation_id]);
   const p=row?.metadata;
-  if(!p?.memory||p.memoryPaused||p.forget||p.phase!=="active"||p.memoryDone===d.conversation_id||p.call!==d.conversation_initiation_client_data?.dynamic_variables?.appointment_id||p.sender!==route.phoneId||p.line!==route.line)return;
-  const facts=extract(d,p.language);
-  if(facts)await memory({id,phone,purpose,call:p.call,receipt:p.receipt,conversation:d.conversation_id,facts});
+  if(!p||p.memoryPaused||p.forget||p.phase!=="active"||p.memoryDone===d.conversation_id||p.call!==d.conversation_initiation_client_data?.dynamic_variables?.appointment_id||p.sender!==route.phoneId||p.line!==route.line)return;
+  const facts=eligible(d);
+  if(!facts||!p.consent||p.outcome!=="done")return;
+  const conversation=d.conversation_id;
+  if(p.mood&&readMood)await recordMood(db,key,id,conversation,readMood).catch(()=>{});
+  if(!p.memory)return;
+  const ctx={id,phone,purpose,call:p.call,receipt:p.receipt,conversation};
+  const claim=await db.query("update communications_log set metadata=metadata||jsonb_build_object('writerClaim',$3::text) where id=$1 and metadata->>'call'=$2 and metadata->>'conversation'=$3 and metadata->>'memory'='true' and metadata->>'phase'='active' and metadata->>'writerClaim' is distinct from $3 returning id",[id,p.call,conversation]);
+  if(!claim.rows.length)return;
+  const codes=p.ideaCodes||[];
+  let update={facts:[],writerFailed:true,discussed:codes.slice(0,1)};
+  if(process.env.CHECKIN_MEMORY_WRITER_ENABLED==="true"&&p.choices){
+    const form=JSON.parse(reveal(key,p.choices));
+    if(form.ai_memory===true&&form.memory===true&&(await memory({...ctx,facts:[],authorizeOnly:true}))?.authorized){
+      update=await propose({turns:d.transcript,codes,language:p.language,ownName:form.preferred_name,avoid:form.avoid_topics},transport)??update;
+    }
+  }
+  await memory({...ctx,...update});
 }
 
 // Public onboarding never trusts a destination or schedule supplied in a reply.
@@ -381,7 +406,7 @@ export function schedule(input){
   if(input.form!==undefined){
     if(channel!=="phone"||!enabled())return;
     const form=choices("VYVA2 "+JSON.stringify(input.form));
-    if(!form)return;
+    if(!form||(form.mood&&process.env.CHECKIN_MOOD_ENABLED!=="true"))return;
     return {channel,language,days:[...days].sort(),time,retries,delay,form};
   }
   return {channel,language,days:[...days].sort(),time,retries,delay};
@@ -393,8 +418,9 @@ export function readyInvite(t,lang){
 }
 function invitationId(key,phone){return identity(key,"invite/"+phone).id}
 export function inviteBody(phone,p,nonce){
-  const optIn={fr:" avec mémorisation de vos préférences",en:" with preference memory enabled",es:" con memoria de preferencias",de:" mit Speicherung Ihrer Vorlieben",pt:" com memória de preferências"};
-  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory?optIn[p.language]:"");
+  const optIn={fr:" avec notes IA sur la conversation",en:" with AI conversation notes",es:" con notas de conversación por IA",de:" mit KI-Gesprächsnotizen",pt:" com notas da conversa por IA"};
+  const tone={fr:" avec adaptation du ton sur 30 jours",en:" with tone adaptation for 30 days",es:" con adaptación del tono durante 30 días",de:" mit Tonanpassung für 30 Tage",pt:" com adaptação do tom por 30 dias"};
+  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory&&p.form?.ai_memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"");
   const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
   return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
     name:inviteName,language:{code:locale(p.language)},components:[
@@ -456,7 +482,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...p,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
+  const data={...p,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
 
   // Consume the invitation and update the schedule atomically. An intervening STOP wins.
   await db.query(`with decision as (

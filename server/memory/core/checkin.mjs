@@ -66,10 +66,11 @@ export function checkinAccess({
       if (remove) {
         if (!p.forget) return {};
         const targets = await q(
-          `select id,state from shared_memory.people where state->'items' @> $1::jsonb for update`,
-          [JSON.stringify([{ checkinScope: scope }])],
+          `select id,state from shared_memory.people where state->'items' @> $1::jsonb or state->'ideaHistory' ? $2 for update`,
+          [JSON.stringify([{ checkinScope: scope }]), scope],
         );
         for (const target of targets) {
+          if (target.state.ideaHistory) delete target.state.ideaHistory[scope];
           for (const i of target.state.items)
             if (i.checkinScope === scope && !i.deleted)
               i.expires = new Date(0).toISOString();
@@ -128,6 +129,7 @@ export function checkinAccess({
         agent: "phone_checkin",
         channel: "voice",
         checkinScope: scope,
+        briefLanguage: p.language,
         ranked,
         requireMatch: true,
       };
@@ -137,49 +139,55 @@ export function checkinAccess({
         channels: ["voice"],
         scheduledVoice: false,
       };
+      const history = state.ideaHistory?.[scope] || {};
       if (facts) {
         if (
           !p.memoryOwner ||
           (state.clearAt && Date.parse(state.clearAt) >= p.claim)
         )
           return {};
-        for (const i of state.items)
-          if (i.checkinScope === scope && i.note && !i.deleted)
-            i.expires = new Date(0).toISOString();
-        expire(state);
-        for (const f of facts.slice(0, 5)) {
-          apply(
-            state,
-            links,
-            ctx,
-            {
-              op: "save",
-              revision: state.revision,
-              category: f.category,
-              text: f.text,
-            },
-            options,
-          );
+        if (input.authorizeOnly) return { authorized: true };
+        if (input.discussed?.length) {
+          state.ideaHistory ??= {};
+          const date = new Intl.DateTimeFormat("sv-SE", {
+            timeZone: "Europe/Paris",
+          }).format(p.claim);
+          for (const code of input.discussed) history[code] = date;
+          state.ideaHistory[scope] = history;
         }
-        // A separate local pointer to an approved fact. No duplicate provider record.
-        const source = state.items.find(
-          (i) =>
-            ["daily_routines", "interests_and_hobbies"].includes(i.category) &&
-            i.checkinScope === scope &&
-            !i.deleted &&
-            !i.restricted &&
-            facts.some((f) => f.text === i.text && f.category === i.category),
-        );
-        if (source)
-          state.items.push({
-            id: randomUUID(),
-            checkinScope: scope,
-            note: source.id,
-            stage: "skipped",
-            ids: [],
-            restricted: true,
-            expires: new Date(Date.now() + 60 * 86400000).toISOString(),
-          });
+        if (!input.writerFailed) {
+          for (const i of state.items)
+            if (i.checkinScope === scope && i.note && !i.deleted)
+              i.expires = new Date(0).toISOString();
+          expire(state);
+          for (const f of facts.slice(0, 5)) {
+            apply(
+              state,
+              links,
+              ctx,
+              {
+                op: "save",
+                revision: state.revision,
+                category: f.category,
+                text: f.text,
+              },
+              options,
+            );
+          }
+          // Restricted local note, never queued for shared indexing.
+          if (input.note)
+            state.items.push({
+              id: randomUUID(),
+              checkinScope: scope,
+              note: true,
+              text: input.note,
+              briefLanguage: p.language,
+              stage: "skipped",
+              ids: [],
+              restricted: true,
+              expires: new Date(Date.now() + 60 * 86400000).toISOString(),
+            });
+        }
         await persist(q, link.person, state);
         await q(
           "update communications_log set metadata=metadata||jsonb_build_object('memoryDone',$2::text) where id=$1",
@@ -188,6 +196,14 @@ export function checkinAccess({
         await audit(q, link.person, ctx, "save", "allowed", state.revision);
         return {};
       }
+      const lastCall = state.items.find(
+        (i) =>
+          i.checkinScope === scope &&
+          i.note === true &&
+          !i.deleted &&
+          i.briefLanguage === p.language &&
+          Date.parse(i.expires) > Date.now(),
+      )?.text;
       if (preview) {
         const local = apply(
           state,
@@ -196,7 +212,11 @@ export function checkinAccess({
           { op: "recall" },
           options,
         );
-        return local.facts.length ? { alias: link.alias } : {};
+        return local.facts.length
+          ? { alias: link.alias }
+          : Object.keys(history).length || lastCall
+            ? { history, lastCall }
+            : {};
       }
       const result = apply(state, links, ctx, { op: "recall" }, options);
       const ref = state.items.find(
@@ -208,11 +228,11 @@ export function checkinAccess({
       );
       const note = result.facts.find((f) => f.checkinId === ref?.note && ref);
       await audit(q, link.person, ctx, "recall", "allowed", state.revision);
-      return { facts: result.facts, note };
+      return { facts: result.facts, note, history, lastCall };
     }
     if (remove || facts) return tx((q) => execute(q, false));
-    const { alias } = await tx((q) => execute(q, true));
-    if (!alias) return {};
+    const { alias, ...local } = await tx((q) => execute(q, true));
+    if (!alias) return local;
     const ranked = await provider.search(alias, "phone_checkin");
     return tx((q) => execute(q, false, ranked, alias));
   };

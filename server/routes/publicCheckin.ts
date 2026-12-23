@@ -1,3 +1,5 @@
+import {manage} from "../lib/manageCheckin.mjs";
+import {purgeMood} from "../lib/checkinMood.mjs";
 import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
@@ -68,15 +70,13 @@ export async function finishCheckin(payload:unknown){
   if(!c)return;
   await finish(pool,c.key,c.route,payload);
   if(process.env.CHECKIN_MEMORY_ENABLED==="true")
-    await remember(pool,c.key,c.route,payload,memory).catch(() => {
-      // Do not pass database/provider errors or webhook contents into request logs.
-      throw new Error("Check-in memory unavailable");
-    });
+    await remember(pool,c.key,c.route,payload,memory).catch(() => undefined);
 }
 
 export async function runCheckins(){
   const c=active(),apiKey=process.env.ELEVENLABS_API_KEY;
   if(!c||!apiKey||!process.env.CRON_SECRET)return;
+  await purgeMood(pool,c.key).catch(()=>undefined);
   const headers={"xi-api-key":apiKey,"content-type":"application/json"};
   const base="https://api.elevenlabs.io/v1/convai/";
   await dispatch(pool,c.key,c.route,eligibility(c),async(body:unknown)=>{
@@ -113,6 +113,11 @@ export async function runCheckins(){
   }));
 }
 
+export async function voiceChange(header:string|undefined,body:unknown){
+ const c=active();
+ if(!c)return {error:"Unavailable"};
+ return manage(pool,c.key,header,body);
+}
 export async function requestWeeklyCheckin(req:Request,res:Response){
   res.set("Cache-Control","no-store");
   if(req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site"||!req.is("application/json"))return res.sendStatus(403);

@@ -299,6 +299,7 @@ export function service(tx, flags, provider) {
         'update shared_memory.sessions set revoked_at=now() where tenant=$1 and person=$2',
         [tenant, link.person],
       )
+      if (tenant==='consumer') delete state.ideaHistory
       if (tenant==='scheduled_voice') state.scheduledVoice=null
       state.grants = state.grants.filter((g) => g.tenant !== tenant)
       state.revision++
