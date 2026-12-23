@@ -482,8 +482,11 @@ describe("extensibility and implementation isolation", () => {
   );
   it("rejects executable callbacks", () => {
     const catalogue = clone(VYVA_FLOW_CATALOGUE);
-    catalogue.flows[0].metadata = { callback: () => undefined };
-    expectCode(() => parseFlowCatalogue(catalogue), "FLOW_METADATA_INVALID");
+    const invalidCatalogue = {
+      ...catalogue,
+      flows: [{ ...catalogue.flows[0], metadata: { callback: () => undefined } }, ...catalogue.flows.slice(1)],
+    };
+    expectCode(() => parseFlowCatalogue(invalidCatalogue), "FLOW_METADATA_INVALID");
   });
   it("rejects non-enumerable metadata values", () => {
     const catalogue = clone(VYVA_FLOW_CATALOGUE);

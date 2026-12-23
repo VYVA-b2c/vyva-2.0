@@ -125,7 +125,6 @@ describe("Task 7 interaction event normalization", () => {
       questionId: "question-1",
       sceneId: "scene-1",
       flowVersion: "1.0.0",
-      flowVersion: "1.0.0",
       browserEvent: { target: "button" },
     }).ok).toBe(false);
 

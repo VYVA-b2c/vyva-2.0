@@ -14,7 +14,7 @@ const dbMock = vi.hoisted(() => {
     return tableName(table);
   }
 
-  function rowDefaults(value: Record<string, unknown>) {
+  function rowDefaults<T extends Record<string, unknown>>(value: T) {
     return {
       id: `00000000-0000-4000-8000-${String(idCounter++).padStart(12, "0")}`,
       created_at: new Date("2026-09-29T10:00:00.000Z"),

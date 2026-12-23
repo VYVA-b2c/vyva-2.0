@@ -1,27 +1,4 @@
 {
-  "total": 33,
-  "files": {
-    "server/__tests__/admin-marketing.test.ts": 1,
-    "server/__tests__/brainCoachCaregiverSummary.test.ts": 1,
-    "server/__tests__/cognitive-assessment-reminders.test.ts": 2,
-    "server/__tests__/voice-triage.test.ts": 2,
-    "server/__tests__/websiteLeadIntegration.test.ts": 1,
-    "server/brainCoach/brainCoachSpecialistAdapter.test.ts": 2,
-    "server/engagement/preventiveOutboundCallRuntime.test.ts": 1,
-    "server/engagement/preventiveWebPushProvider.test.ts": 2,
-    "server/engagement/proactiveRuntime.test.ts": 2,
-    "server/health/preventiveHealthFlow.test.ts": 1,
-    "server/lib/cognitiveAssessmentReadiness.test.ts": 1,
-    "server/lib/medicationUpdates.test.ts": 1,
-    "server/lib/mem0.test.ts": 2,
-    "server/lib/voiceConsultationContinuity.persistence.test.ts": 2,
-    "server/orchestrator/eventStateRuntime.test.ts": 1,
-    "server/orchestrator/interactionEventRuntime.test.ts": 1,
-    "server/services/conciergeInboundReplies.test.ts": 3,
-    "server/services/expertCareCases.test.ts": 1,
-    "server/services/homeFastHelpSync.test.ts": 1,
-    "shared/conciergeCanvasState.test.ts": 3,
-    "shared/orchestration/compatibilityBoundary.test.ts": 1,
-    "shared/orchestration/flowCatalogue.test.ts": 1
-  }
+  "total": 0,
+  "files": {}
 }

@@ -170,7 +170,7 @@ describe("Concierge inbound reply ingestion", () => {
   });
 
   it("stores the reply on the task and its completion-history receipt", async () => {
-    const query = vi.fn(async (sqlValue: unknown) => {
+    const query = vi.fn(async (sqlValue: unknown, _params?: unknown[]) => {
       const sql = String(sqlValue).replace(/\s+/g, " ").trim().toLowerCase();
       if (sql.includes("select match_status")) return { rows: [{ match_status: "processing" }], rowCount: 1 };
       if (sql.includes("select id::text") && sql.includes("from concierge_pending")) {

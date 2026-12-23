@@ -113,7 +113,7 @@ describe("homeFastHelpOutcomeAggregate", () => {
     };
     const impression = {
       id: journey.impressionId,
-      actionIds: ["book-ride", "safe-home", "stay-well"] as const,
+      actionIds: ["book-ride" as const, "safe-home" as const, "stay-well" as const],
       rankingVersion: "personalized-v1",
       shownAt: "2026-07-17T09:59:00.000Z",
     };

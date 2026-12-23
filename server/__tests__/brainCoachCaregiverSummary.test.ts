@@ -179,7 +179,7 @@ describe("Brain Coach caregiver summary", () => {
     expect(summary.lastActivityAt).toBe("2026-06-01T09:00:00.000Z");
     expect(summary.recentActivities).toHaveLength(1);
     expect(summary.recentDomains).toEqual([]);
-    expect(summary.performance.areas).toEqual([]);
+    expect(summary).toHaveProperty("performance.areas", []);
   });
 
   it("omits caregiver performance unless the feature flag is enabled", () => {
