@@ -101,11 +101,15 @@ function Reviews({ queue, tools }: { queue: boolean; tools: Tool[] }) {
     const controller = new AbortController();
     setResults([]);
     for (const source of sources)
-      loadSource(source, find(source.key), controller.signal).then((result) => {
+      loadSource(
+        source,
+        tools.find((t) => t.path === "/admin/" + source.key)!,
+        controller.signal,
+      ).then((result) => {
         if (!controller.signal.aborted) setResults((prev) => [...prev, result]);
       });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, pathname, tools]);
   const loading =
     !pathname.startsWith("/dev/") && results.length < sources.length;
   const failed = pathname.startsWith("/dev/") || results.some((r) => r.failed);
