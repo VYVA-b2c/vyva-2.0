@@ -685,10 +685,11 @@ function CareWorkspace({ scope, restricted }: { scope: string; restricted: boole
     return caregiverAlertServiceActionsFor(alert, status, profileContacts).map(action => {
       const label = <><action.Icon size={20}/>{action.label}</>;
       const testId = "button-caregiver-alert-service-" + alert.id + "-" + action.kind;
-      if (action.href !== undefined) return <a className="cg-link" key={action.kind} data-testid={testId} href={action.href}>{label}</a>;
+      const kind = action.kind;
+      if (kind === "call_gp" || kind === "email_gp") return <a className="cg-link" key={action.kind} data-testid={testId} href={action.href}>{label}</a>;
       if (restricted) return null;
       return <button className="cg-link" key={action.kind} data-testid={testId}
-        onClick={() => openCaregiverAlertServiceAction(alert, action.kind)}>{label}</button>;
+        onClick={() => openCaregiverAlertServiceAction(alert, kind)}>{label}</button>;
     });
   }
 

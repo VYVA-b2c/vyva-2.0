@@ -318,7 +318,7 @@ export default function ConditionsSection() {
   });
 
   useEffect(() => {
-    const p = data?.profile as { conditions?: SavedCondition[]; mobility_level?: string; living_situation?: string } | null;
+    const p = data?.profile;
     if (p) {
       if (p.conditions) setSelected(p.conditions.map((c) => c.name));
       if (p.mobility_level) setMobility(p.mobility_level);

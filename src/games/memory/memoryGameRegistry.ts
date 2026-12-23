@@ -253,7 +253,7 @@ function buildMemoryMatchLevels(sets: JourneyMemoryMatchSet[]): MemoryGameLevel[
 function buildListLevels(
   gameType: MemoryGameType,
   labels: readonly { level: number; count: number; reverse?: boolean; prompt: string }[],
-  templates: readonly string[][],
+  templates: readonly (readonly string[])[],
   titlePrefix: string,
 ): MemoryGameLevel[] {
   return labels.map((spec) => ({

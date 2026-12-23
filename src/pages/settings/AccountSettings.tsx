@@ -860,7 +860,10 @@ export default function AccountSettings() {
                 <div className="grid grid-cols-1 gap-3 min-[365px]:grid-cols-[106px_minmax(0,1fr)]">
                   <Select
                     value={form.phoneCountry}
-                    onValueChange={(value) => setForm((current) => ({ ...current, phoneCountry: value }))}
+                    onValueChange={(value) => {
+                      const country = PHONE_COUNTRY_OPTIONS.find((option) => option.value === value);
+                      if (country) setForm((current) => ({ ...current, phoneCountry: country.value }));
+                    }}
                   >
                     <SelectTrigger aria-label={t("settings.account.phone") + " · " + form.phoneCountry} className={accountSelectClassName}>
                       <SelectValue />
