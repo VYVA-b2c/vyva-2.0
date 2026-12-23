@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, Copy, History, Send, Upload, UserRound, UsersRound, XCircle } from "lucide-react";
 import { useEffect, useState, type ChangeEvent } from "react";
 import AdminPageHeader from "./AdminPageHeader";
@@ -502,7 +503,14 @@ async function readAdminResponse(res: Response, fallback: string) {
 }
 
 export default function LifecycleAdminPage() {
-  const [activeTab, setActiveTab] = useState<LifecycleTabId>(() => adminTabs.find(tab => tab.id === new URLSearchParams(window.location.search).get("tab"))?.id ?? "users");
+  const [params, setParams] = useSearchParams();
+  const activeTab = adminTabs.find(tab => tab.id === params.get("tab"))?.id ?? "users";
+  function setActiveTab(tab: LifecycleTabId) {
+    const next = new URLSearchParams(params);
+    if (tab === "users") next.delete("tab");
+    else next.set("tab", tab);
+    setParams(next);
+  }
   const [filters, setFilters] = useState({ entry_point: "", user_type: "", status: "", tier: "" });
   const [peopleSearchInput, setPeopleSearchInput] = useState("");
   const [peopleSearch, setPeopleSearch] = useState("");
