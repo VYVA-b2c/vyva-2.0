@@ -1,9 +1,11 @@
+import ScheduledBrain from './ScheduledBrain';
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate } from "react-router-dom";
 
 export default function ScheduledTouch(){
   const ticket=location.hash.slice(1);
+  if(/^bc0311ff22aa[a-f0-9]{52}$/.test(ticket))return <ScheduledBrain ticket={ticket}/>;
   return /^bc0200aa11ff[a-f0-9]{52}$/.test(ticket)
     ? <DirectActivity ticket={ticket}/> : <LinkedActivity/>;
 }
