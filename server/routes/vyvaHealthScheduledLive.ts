@@ -10,6 +10,8 @@ import { legacyHealthSender, marketSender, senderForReceipt, senderMetadata, typ
 const purpose = "scheduled_studio_brain_coach";
 const reportPurpose = "scheduled_brain_coach_progress_report";
 const reportTemplateName = "vyva_brain_coach_progress_v1";
+const summaryReportTemplateName = "vyva_brain_coach_progress_v2";
+const summaryReportButton = "https://console.vyva.life/member/brain-coach/report#{{1}}";
 const optOutPurpose = "scheduled_brain_coach_whatsapp_optout";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const ticket = z.string().regex(/^[a-f0-9]{64}$/);
@@ -27,10 +29,11 @@ const report = z.object({
   type: z.literal("report"), occurrence: ticket, phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
   language, market, transitionalMarket: market.optional(), senderRoute: routeKey,
   parameters: z.tuple([reportParameter, reportParameter, reportParameter, reportParameter]),
+  reportFormat: z.literal("summary").optional(), reportLinkToken: ticket.optional(),
 }).strict();
 const input = z.discriminatedUnion("type", [
   z.object({ type: z.literal("report_preflight"), language, market, transitionalMarket: market.optional(),
-    occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional() }).strict(),
+    occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional(), summary: z.literal(true).optional() }).strict(),
   report,
   z.object({ type: z.literal("route"), market }).strict(),
   z.object({ type: z.literal("preflight"), template, market: market.optional(), transitionalMarket: market.optional() }).strict(),
@@ -123,6 +126,8 @@ export async function postScheduledLive(req: Request, res: Response) {
   try {
     if (operation.type === "report_preflight" || operation.type === "report") {
       if (Boolean(operation.occurrence) !== Boolean(operation.phone)) return res.sendStatus(400);
+      if (operation.type === "report" && (Boolean(operation.reportFormat) !== Boolean(operation.reportLinkToken) ||
+          (operation.reportFormat === "summary" && !/^\d{1,8}$/.test(operation.parameters[0])))) return res.sendStatus(400);
       // A retry must be able to recover an accepted receipt during a provider
       // outage, even after the report template or sender has been retired.
       if (operation.occurrence && operation.phone) {
@@ -143,13 +148,19 @@ export async function postScheduledLive(req: Request, res: Response) {
       const sender = marketSender(operation.market, process.env, operation.transitionalMarket);
       if (!sender || !process.env[sender.tokenEnv] || !process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv])
         return res.sendStatus(503);
-      const query = new URLSearchParams({ name: reportTemplateName, fields: "name,status,language,category",
-        language: JSON.stringify([operation.language]), limit: "100" });
-      const templates = await graph(sender, sender.accountId + "/message_templates?" + query.toString());
-      const result = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
-      if (!templates.ok || !result.data?.some(row => row.name === reportTemplateName && row.language === operation.language &&
-        row.status === "APPROVED" && row.category === "UTILITY")) return res.sendStatus(503);
-      if (operation.type === "report_preflight") return res.json({ ready: true, senderRoute: sender.id });
+      const approved = async (name: string) => {
+        const query = new URLSearchParams({ name, fields: name === summaryReportTemplateName ? "name,status,language,category,components" : "name,status,language,category",
+          language: JSON.stringify([operation.language]), limit: "100" });
+        const templates = await graph(sender, sender.accountId + "/message_templates?" + query.toString());
+        const result = await templates.json() as { data?: { name: string; language: string; status: string; category: string; components?: { type: string; buttons?: { type: string; url?: string }[] }[] }[] };
+        return templates.ok && result.data?.some(row => row.name === name && row.language === operation.language && row.status === "APPROVED" && row.category === "UTILITY" &&
+          (name !== summaryReportTemplateName || row.components?.some(component => component.type === "BUTTONS" && component.buttons?.length === 1 && component.buttons[0].type === "URL" && component.buttons[0].url === summaryReportButton)));
+      };
+      const requestedSummary = operation.type === "report_preflight" ? operation.summary === true : operation.reportFormat === "summary";
+      const summaryReady = requestedSummary && await approved(summaryReportTemplateName).catch(() => false);
+      if (operation.type === "report" && requestedSummary && !summaryReady) return res.sendStatus(503);
+      if (!summaryReady && !await approved(reportTemplateName)) return res.sendStatus(503);
+      if (operation.type === "report_preflight") return res.json({ ready: true, senderRoute: sender.id, ...(summaryReady ? { reportFormat: "summary" } : {}) });
       if (sender.id !== operation.senderRoute || await scheduledContactOptedOut(key, operation.phone)) return res.sendStatus(403);
       const recipient = recipientHash(key, operation.phone);
       const claim = await db.transaction(async tx => {
@@ -163,7 +174,7 @@ export async function postScheduledLive(req: Request, res: Response) {
           ? { accepted: prior.provider } : null;
         const [row] = await tx.insert(communicationsLog).values({
           purpose: reportPurpose, recipient, channel: "whatsapp", status: "pending",
-          metadata: { occurrence: operation.occurrence, ...senderMetadata(sender), senderMarket: operation.market },
+          metadata: { occurrence: operation.occurrence, ...senderMetadata(sender), senderMarket: operation.market, ...(summaryReady ? { reportFormat: "summary" } : {}) },
         }).returning({ id: communicationsLog.id });
         return { claimed: row.id };
       });
@@ -171,8 +182,9 @@ export async function postScheduledLive(req: Request, res: Response) {
       if ("accepted" in claim) return res.json({ messages: [{ id: claim.accepted }] });
       const delivered = await graph(sender, sender.phoneId + "/messages", {
         messaging_product: "whatsapp", to: operation.phone.slice(1), type: "template",
-        template: { name: reportTemplateName, language: { code: operation.language }, components: [
-          { type: "body", parameters: operation.parameters.map(text => ({ type: "text", text })) },
+        template: { name: summaryReady ? summaryReportTemplateName : reportTemplateName, language: { code: operation.language }, components: [
+          { type: "body", parameters: (summaryReady ? operation.parameters.slice(0, 1) : operation.parameters).map(text => ({ type: "text", text })) },
+          ...(summaryReady ? [{ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: operation.reportLinkToken }] }] : []),
         ] },
       });
       const body = await delivered.json() as { messages?: { id?: string; message_status?: string }[] };
