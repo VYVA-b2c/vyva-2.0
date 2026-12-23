@@ -938,6 +938,7 @@ function renderPage(
     content?: unknown[];
     mediaAssets?: unknown[];
     analytics?: typeof analytics;
+    failSummary?: boolean;
   } = {},
   initialPath = "/admin/marketing",
 ) {
@@ -951,7 +952,7 @@ function renderPage(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       const method = init?.method ?? "GET";
-      if (path === "/api/admin/marketing/summary") return jsonResponse(summary);
+      if (path === "/api/admin/marketing/summary") return dataOverride.failSummary ? jsonResponse({ error: "Summary unavailable" }, { status: 503 }) : jsonResponse(summary);
       if (path === "/api/admin/marketing/communications" && method === "GET")
         return jsonResponse({ communications: [] });
       if (path === "/api/admin/marketing/conversation-state" && method === "GET")
@@ -1165,6 +1166,19 @@ afterEach(() => {
 });
 
 describe("MarketingAdminPage", () => {
+  it("loads drafts and templates even when the summary fails, without parallel marketing reads or sends", async () => {
+    renderPage({}, { failSummary: true, content: [{
+      ...content[0], id: "rosa", channel: "whatsapp", body: "Hola Rosa", status: "draft", language: "es",
+      metadata: { recipientName: "Rosa", recipientPhone: "+34650383500", draftKind: "website_first_welcome", reviewNotes: ["Review Rosa before contact"] },
+    }] }, "/admin/marketing/content");
+    fireEvent.click(await screen.findByRole("tab", { name: /Drafts/ }));
+    expect(await screen.findByText(/Rosa · Spanish · Personalised outgoing draft/)).toBeInTheDocument();
+    expect(screen.getByText(/Summary: Summary unavailable/)).toBeInTheDocument();
+    const reads = apiFetchMock.mock.calls.map(([url]) => String(url)).filter((url) => !/communications|conversation-state/.test(url));
+    expect(reads.slice(0, 3)).toEqual(["/api/admin/marketing/content", "/api/admin/marketing/contacts", "/api/admin/marketing/summary"]);
+    expect(apiFetchMock.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
+  });
+
   it.each([
     ["content", "marketing-communications-workspace"],
     ["content-tools", "marketing-content-tab"],
