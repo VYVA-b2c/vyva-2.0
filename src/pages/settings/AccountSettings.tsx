@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Camera, LogOut, ShieldCheck, X } from "lucide-react";
+import { Camera, ChevronDown, Globe2, LogOut, Phone, ShieldCheck, UserRound, X } from "lucide-react";
 import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import {
   CanonicalDetailFlowShell,
@@ -23,6 +23,7 @@ import { clearSignupInviteId, currentSignupInviteId, trackSignupInviteEvent } fr
 import {
   PHONE_COUNTRY_OPTIONS,
   buildProfileIdentityPayload,
+  buildPhoneNumber,
   compressAvatarFile,
   createEmptyIdentityForm,
   formatPhoneLocal,
@@ -62,10 +63,16 @@ const ACCOUNT_LANGUAGE_COPY: Record<LanguageCode, Record<string, string>> = {
     requiredFieldsMissing: "Completa los campos obligatorios.",
     genderInferred: "Sugerido por el nombre; puedes cambiarlo.",
     signInEmail: "Email de acceso",
-    profileEmail: "Email de contacto (opcional)",
     saved: "Datos de la cuenta guardados",
     saveError: "No se pudieron guardar los datos de la cuenta",
-    defaultName: "Maria",
+    title: "Cuenta y seguridad",
+    personal: "Datos personales",
+    contact: "Datos de contacto",
+    region: "Idioma y región",
+    security: "Acceso y seguridad",
+    resetHint: "Para restablecer tu contraseña, usa la opción de recuperación al iniciar sesión con contraseña.",
+    photo: "Foto de la comunidad",
+    profileEmail: "Correo de contacto",
   },
   en: {
     required: "Required",
@@ -80,10 +87,16 @@ const ACCOUNT_LANGUAGE_COPY: Record<LanguageCode, Record<string, string>> = {
     requiredFieldsMissing: "Please complete the required fields.",
     genderInferred: "Suggested from the name; you can change it.",
     signInEmail: "Sign-in email",
-    profileEmail: "Contact email (optional)",
     saved: "Account details saved",
     saveError: "Could not save account details",
-    defaultName: "Maria",
+    title: "Account & security",
+    personal: "Personal details",
+    contact: "Contact details",
+    region: "Language & region",
+    security: "Sign-in & security",
+    resetHint: "To reset your password, select “Forgot?” on the password sign-in screen.",
+    photo: "Community photo",
+    profileEmail: "Contact email",
   },
   fr: {
     required: "Obligatoire",
@@ -98,10 +111,16 @@ const ACCOUNT_LANGUAGE_COPY: Record<LanguageCode, Record<string, string>> = {
     requiredFieldsMissing: "Veuillez remplir les champs obligatoires.",
     genderInferred: "Suggere a partir du prenom; vous pouvez le modifier.",
     signInEmail: "Email de connexion",
-    profileEmail: "Email de contact (optionnel)",
     saved: "Informations du compte enregistrees",
     saveError: "Impossible d'enregistrer les informations du compte",
-    defaultName: "Maria",
+    title: "Compte et sécurité",
+    personal: "Informations personnelles",
+    contact: "Coordonnées",
+    region: "Langue et région",
+    security: "Connexion et sécurité",
+    resetHint: "Pour réinitialiser votre mot de passe, utilisez le lien de récupération sur l’écran de connexion.",
+    photo: "Photo de la communauté",
+    profileEmail: "E-mail de contact",
   },
   de: {
     required: "Pflichtfeld",
@@ -116,10 +135,16 @@ const ACCOUNT_LANGUAGE_COPY: Record<LanguageCode, Record<string, string>> = {
     requiredFieldsMissing: "Bitte fullen Sie die Pflichtfelder aus.",
     genderInferred: "Aus dem Namen vorgeschlagen; Sie konnen es andern.",
     signInEmail: "Anmelde-E-Mail",
-    profileEmail: "Kontakt-E-Mail (optional)",
     saved: "Kontodaten gespeichert",
     saveError: "Die Kontodaten konnten nicht gespeichert werden",
-    defaultName: "Maria",
+    title: "Konto und Sicherheit",
+    personal: "Persönliche Daten",
+    contact: "Kontaktdaten",
+    region: "Sprache und Region",
+    security: "Anmeldung und Sicherheit",
+    resetHint: "Zum Zurücksetzen des Passworts nutzen Sie den Link für vergessene Passwörter bei der Anmeldung.",
+    photo: "Community-Foto",
+    profileEmail: "Kontakt-E-Mail",
   },
   it: {
     required: "Obbligatorio",
@@ -134,10 +159,16 @@ const ACCOUNT_LANGUAGE_COPY: Record<LanguageCode, Record<string, string>> = {
     requiredFieldsMissing: "Completa i campi obbligatori.",
     genderInferred: "Suggerito dal nome; puoi modificarlo.",
     signInEmail: "Email di accesso",
-    profileEmail: "Email di contatto (opzionale)",
     saved: "Dati dell'account salvati",
     saveError: "Impossibile salvare i dati dell'account",
-    defaultName: "Maria",
+    title: "Account e sicurezza",
+    personal: "Dati personali",
+    contact: "Contatti",
+    region: "Lingua e area geografica",
+    security: "Accesso e sicurezza",
+    resetHint: "Per reimpostare la password, usa il link di recupero nella schermata di accesso con password.",
+    photo: "Foto della comunità",
+    profileEmail: "E-mail di contatto",
   },
   pt: {
     required: "Obrigatorio",
@@ -152,10 +183,16 @@ const ACCOUNT_LANGUAGE_COPY: Record<LanguageCode, Record<string, string>> = {
     requiredFieldsMissing: "Preencha os campos obrigatorios.",
     genderInferred: "Sugerido a partir do nome; pode alterar.",
     signInEmail: "Email de acesso",
-    profileEmail: "Email de contacto (opcional)",
     saved: "Dados da conta guardados",
     saveError: "Nao foi possivel guardar os dados da conta",
-    defaultName: "Maria",
+    title: "Conta e segurança",
+    personal: "Dados pessoais",
+    contact: "Contactos",
+    region: "Idioma e região",
+    security: "Acesso e segurança",
+    resetHint: "Para repor a palavra-passe, use a opção de recuperação no ecrã de início de sessão.",
+    photo: "Foto da comunidade",
+    profileEmail: "Email de contacto",
   },
 };
 
@@ -344,6 +381,57 @@ async function accountSaveErrorMessage(response: Response) {
   return "Failed to save profile";
 }
 
+type AccountSectionId = "personal" | "contact" | "region";
+
+function AccountSection({
+  id, icon: Icon, label, summary, open, onToggle, children,
+}: {
+  id: AccountSectionId;
+  icon: typeof Camera;
+  label: string;
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) button.current?.scrollIntoView?.({ block: "start" });
+  }, [open]);
+
+  return (
+    <section>
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={`account-fields-${id}`}
+        data-testid={`account-${id}`}
+        className="flex min-h-[72px] w-full scroll-mt-14 items-center gap-3 px-4 py-3 text-left hover:bg-purple-50"
+        onClick={onToggle}
+      >
+        <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${{
+          personal: "bg-[#F1E8FF] text-vyva-purple",
+          contact: "bg-[#DFF7F1] text-[#097465]",
+          region: "bg-[#FFF0DE] text-[#A7480E]",
+        }[id]}`}>
+          <Icon size={20} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-bold leading-tight text-vyva-text-1">{label}</span>
+          {summary && <span className="mt-1 block text-[15px] leading-tight text-vyva-text-2 [overflow-wrap:anywhere]">{summary}</span>}
+        </span>
+        <ChevronDown size={19} aria-hidden className={open ? "rotate-180 text-vyva-purple" : "text-vyva-purple"} />
+      </button>
+      <div id={`account-fields-${id}`} hidden={!open}>
+        <div className="home-master-profile-account-section flex flex-col gap-4 px-4 pb-5">
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function AccountSettings() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -355,6 +443,7 @@ export default function AccountSettings() {
   const browserLanguageRef = useRef<LanguageCode>(detectBrowserLanguage());
   const invitePrefillAppliedRef = useRef(false);
 
+  const [expanded, setExpanded] = useState<AccountSectionId | null>(null);
   const [saving, setSaving] = useState(false);
   const [timezoneTouched, setTimezoneTouched] = useState(false);
   const [genderTouched, setGenderTouched] = useState(false);
@@ -455,7 +544,13 @@ export default function AccountSettings() {
   const hasRequiredAccountBasics = Boolean(
     form.firstName.trim() && form.lastName.trim() && form.phoneLocal.trim()
   );
-  const showRequiredDetailsReminder = !hasRequiredAccountBasics;
+  const showRequiredDetailsReminder = !profileQuery.isLoading && !hasRequiredAccountBasics;
+  const sectionProps = (id: AccountSectionId) => ({
+    id,
+    label: accountCopy[id],
+    open: expanded === id,
+    onToggle: () => setExpanded(expanded === id ? null : id),
+  });
 
   const avatarMutation = useMutation({
     mutationFn: async (dataUrl: string | null) => {
@@ -482,8 +577,8 @@ export default function AccountSettings() {
     },
   });
 
-  const displayName = [form.firstName, form.lastName].filter(Boolean).join(" ").trim() || accountCopy.defaultName;
-  const initial = displayName.charAt(0).toUpperCase();
+  const displayName = [form.firstName, form.lastName].filter(Boolean).join(" ").trim();
+  const initial = displayName.charAt(0).toUpperCase() || <UserRound size={26} />;
   const requiredText = accountCopy.required;
   const optionalText = accountCopy.optional;
   const fieldMeta = { requiredLabel: requiredText, optionalLabel: optionalText };
@@ -515,6 +610,9 @@ export default function AccountSettings() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
+      setExpanded(nextErrors.firstName || nextErrors.lastName ? "personal" : "contact");
+      const field = nextErrors.firstName ? "first_name" : nextErrors.lastName ? "last_name" : "phone";
+      requestAnimationFrame(() => document.getElementById(field)?.focus());
       toast({
         title: accountCopy.requiredFieldsMissing,
         description: t("settings.account.requiredFieldsMissingDesc", "Please fill the highlighted profile details before saving."),
@@ -574,7 +672,9 @@ export default function AccountSettings() {
 
   return (
     <CanonicalDetailFlowShell
-      shellContract={ACCOUNT_SHELL_CONTRACT}
+      shellContract={isHomeMasterPreview ? ACCOUNT_SHELL_CONTRACT : { ...ACCOUNT_SHELL_CONTRACT, headerTitle: accountCopy.title }}
+      titleId="account-screen-title"
+      frameClassName="account-settings-frame"
       onBack={() => navigate(isHomeMasterPreview ? "/dev/home-master/profile" : "/settings")}
       headerAction={(
         <CanonicalVoiceButton
@@ -601,10 +701,10 @@ export default function AccountSettings() {
           </div>
         ) : null}
 
-        <section aria-label="Profile photo" className="home-master-profile-account-avatar-card flex flex-wrap items-center gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-3 shadow-[0_12px_30px_rgba(80,52,109,0.07)] dark:bg-white/[0.06]">
+        <section aria-label="Profile photo" className="home-master-profile-account-avatar-card flex flex-wrap items-center gap-3 rounded-[22px] border border-vyva-purple/15 bg-[#FAF6FF] p-3 shadow-[0_12px_30px_rgba(80,52,109,0.07)] dark:bg-white/[0.06]">
           <div className="relative">
             <div
-              className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full text-[28px] font-bold text-white"
+              className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full text-[28px] font-bold text-white"
               style={{ background: "#6B21A8" }}
             >
               {avatarUrl ? (
@@ -614,16 +714,6 @@ export default function AccountSettings() {
               )}
             </div>
 
-            <button
-              data-testid="button-avatar-upload"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={avatarMutation.isPending}
-              className="absolute -bottom-1 -right-1 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white shadow-md transition-transform active:scale-90"
-              style={{ background: "#6B21A8" }}
-              title={t("settings.account.changePhoto", "Change photo")}
-            >
-              <Camera size={18} className="text-white" />
-            </button>
           </div>
 
           {avatarUrl ? (
@@ -631,7 +721,7 @@ export default function AccountSettings() {
               data-testid="button-avatar-remove"
               onClick={() => avatarMutation.mutate(null)}
               disabled={avatarMutation.isPending}
-              className="flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-black"
+              className="order-last flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-black"
               style={{ color: "#B0355A", borderColor: "#B0355A33", background: "#FDF2F8" }}
             >
               <X size={14} />
@@ -648,269 +738,262 @@ export default function AccountSettings() {
             data-testid="input-avatar-file"
           />
 
-          <p className="min-w-[140px] flex-1 font-body text-[14px] leading-relaxed text-vyva-text-2">
-            {t("settings.account.photoHint", "This photo will appear on your community profile")}
-          </p>
-        </section>
-
-        <section aria-label="Personal details" className="home-master-profile-account-section flex flex-col gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-4 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
-
-        <ResponsiveGrid columns="two" gap="md">
-          <FormField
-            htmlFor="first_name"
-            label={accountCopy.firstName}
-            required
-            error={errors.firstName}
-            {...fieldMeta}
-          >
-            <Input
-              id="first_name"
-              value={form.firstName}
-              onChange={(e) => {
-                setForm((current) => ({ ...current, firstName: e.target.value }));
-                if (errors.firstName) setErrors((current) => ({ ...current, firstName: undefined }));
-              }}
-              className={`${accountInputClassName} ${errors.firstName ? "border-red-400 focus-visible:ring-red-300" : ""}`}
-              style={{
-                borderColor: errors.firstName ? "#F87171" : "#C4B5FD",
-                background: "#FCF7FF",
-              }}
-              aria-required="true"
-            />
-          </FormField>
-
-          <FormField
-            htmlFor="last_name"
-            label={accountCopy.lastName}
-            required
-            error={errors.lastName}
-            {...fieldMeta}
-          >
-            <Input
-              id="last_name"
-              value={form.lastName}
-              onChange={(e) => {
-                setForm((current) => ({ ...current, lastName: e.target.value }));
-                if (errors.lastName) setErrors((current) => ({ ...current, lastName: undefined }));
-              }}
-              className={`${accountInputClassName} ${errors.lastName ? "border-red-400 focus-visible:ring-red-300" : ""}`}
-              style={{
-                borderColor: errors.lastName ? "#F87171" : "#C4B5FD",
-                background: "#FCF7FF",
-              }}
-              aria-required="true"
-            />
-          </FormField>
-        </ResponsiveGrid>
-
-        <FormField htmlFor="preferred_name" label={t("settings.account.preferredName")} {...fieldMeta}>
-          <Input
-            id="preferred_name"
-            value={form.preferredName}
-            onChange={(e) => setForm((current) => ({ ...current, preferredName: e.target.value }))}
-            className={accountInputClassName}
-          />
-        </FormField>
-
-        <ResponsiveGrid columns="two" gap="md">
-          <FormField label={t("settings.account.dateOfBirth")} {...fieldMeta}>
-            <Input
-              type="date"
-              value={form.dateOfBirth}
-              onChange={(e) => setForm((current) => ({ ...current, dateOfBirth: e.target.value }))}
-              className={accountInputClassName}
-            />
-          </FormField>
-          <FormField
-            label={t("settings.account.gender")}
-            hint={genderWasInferred ? accountCopy.genderInferred : undefined}
-            {...fieldMeta}
-          >
-            <Select
-              value={form.gender}
-              onValueChange={(value) => {
-                setGenderTouched(true);
-                setGenderWasInferred(false);
-                setForm((current) => ({ ...current, gender: value }));
-              }}
-            >
-              <SelectTrigger className={accountSelectClassName}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="female">{t("settings.account.genderFemale")}</SelectItem>
-                <SelectItem value="male">{t("settings.account.genderMale")}</SelectItem>
-                <SelectItem value="non_binary">{t("settings.account.genderNonBinary")}</SelectItem>
-                <SelectItem value="prefer_not">{t("settings.account.genderPreferNot")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </FormField>
-        </ResponsiveGrid>
-
-        </section>
-
-        <section aria-label="Contact details" className="home-master-profile-account-section flex flex-col gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-4 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
-
-        <FormField
-          htmlFor="phone"
-          label={t("settings.account.phone")}
-          required
-          error={errors.phone}
-          {...fieldMeta}
-        >
-          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-[122px_minmax(0,1fr)]">
-            <Select
-              value={form.phoneCountry}
-              onValueChange={(value) => setForm((current) => ({ ...current, phoneCountry: value }))}
-            >
-              <SelectTrigger className={accountSelectClassName}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PHONE_COUNTRY_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.dialCode} {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              id="phone"
-              type="tel"
-              value={form.phoneLocal}
-              onChange={(e) => {
-                setForm((current) => ({ ...current, phoneLocal: formatPhoneLocal(e.target.value) }));
-                if (errors.phone) setErrors((current) => ({ ...current, phone: undefined }));
-              }}
-              placeholder={phoneLocalPlaceholderForCountry(form.phoneCountry)}
-              className={`${accountInputClassName} ${errors.phone ? "border-red-400 focus-visible:ring-red-300" : ""}`}
-              style={{
-                borderColor: errors.phone ? "#F87171" : "#C4B5FD",
-                background: "#FCF7FF",
-              }}
-              aria-required="true"
-            />
+          <div className="min-w-[105px] flex-1">
+            <p className="font-display text-[19px] font-semibold leading-tight [overflow-wrap:anywhere]">{displayName || accountCopy.personal}</p>
+            <p className="mt-1 text-[14px] text-vyva-text-2">{accountCopy.photo}</p>
           </div>
-        </FormField>
-
-        <FormField htmlFor="whatsapp" label={t("settings.account.whatsapp")} {...fieldMeta}>
-          <Input
-            id="whatsapp"
-            type="tel"
-            value={form.whatsapp}
-            onChange={(e) => setForm((current) => ({ ...current, whatsapp: e.target.value }))}
-            placeholder={t("settings.account.whatsappPlaceholder")}
-            className={accountInputClassName}
-          />
-        </FormField>
-
-        {accountEmail ? (
-          <div className="space-y-2">
-            <label htmlFor="account_email" className="font-body text-[15px] font-extrabold leading-tight text-vyva-text-2">
-              {accountCopy.signInEmail}
-            </label>
-            <Input
-              id="account_email"
-              type="email"
-              value={accountEmail}
-              readOnly
-              className={`${accountInputClassName} cursor-default bg-[#F7F4FA] text-[#62576A]`}
-            />
-          </div>
-        ) : null}
-
-        <FormField htmlFor="email" label={accountEmail ? accountCopy.profileEmail : t("settings.account.email")} {...fieldMeta}>
-          <Input
-            id="email"
-            type="email"
-            value={form.email}
-            onChange={(e) => setForm((current) => ({ ...current, email: e.target.value }))}
-            placeholder={t("settings.account.emailPlaceholder")}
-            className={accountInputClassName}
-          />
-        </FormField>
-
-        </section>
-
-        <section aria-label="Language and region" className="home-master-profile-account-section flex flex-col gap-4 rounded-[22px] border border-vyva-purple/15 bg-white/85 p-4 shadow-[0_12px_30px_rgba(80,52,109,0.07)] sm:p-6">
-
-        <ResponsiveGrid columns="two" gap="md">
-          <FormField label={t("settings.account.language")} {...fieldMeta}>
-            <Select
-              value={form.language}
-              onValueChange={(value) => {
-                setLanguage(value as LanguageCode);
-                setForm((current) => ({ ...current, language: value as LanguageCode }));
-              }}
-            >
-              <SelectTrigger className={accountSelectClassName}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {LANGUAGES.map((entry) => (
-                  <SelectItem key={entry.code} value={entry.code}>
-                    {entry.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-          <FormField label={t("settings.account.timezone")} {...fieldMeta}>
-            <Select
-              value={form.timezone}
-              onValueChange={(value) => {
-                setTimezoneTouched(true);
-                setForm((current) => ({ ...current, timezone: value }));
-              }}
-            >
-              <SelectTrigger
-                className={`${accountSelectClassName} min-w-0`}
-                title={TIMEZONE_OPTIONS.find((option) => option.value === form.timezone)?.label}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TIMEZONE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-        </ResponsiveGrid>
-
-        </section>
-
-        <div className="flex flex-col gap-2 pt-2">
-          <Button
-            onClick={handleSave}
-            disabled={saving}
-            className="h-14 w-full rounded-full bg-[#6B21A8] font-body text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5B1A8F]"
-            data-testid="button-account-save"
-          >
-            {saving ? t("settings.account.saving") : t("settings.account.saveChanges")}
-          </Button>
           <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            data-testid="button-account-change-password"
-            title="Password changes are managed securely outside this preview"
-            className="cursor-not-allowed rounded-full py-3 text-[14px] font-black text-vyva-text-3 opacity-60"
+            data-testid="button-avatar-upload"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={avatarMutation.isPending}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white shadow-md transition-transform active:scale-90"
+            style={{ background: "#6B21A8" }}
+            title={t("settings.account.changePhoto", "Change photo")}
           >
-            {t("settings.account.changePassword")}
+            <Camera size={20} className="text-white" />
           </button>
+        </section>
+
+        <div className="divide-y divide-[#EEE6F4] overflow-hidden rounded-[22px] border border-vyva-purple/15 bg-white shadow-sm">
+          <AccountSection {...sectionProps("personal")} icon={UserRound} summary={[t("settings.account.preferredName"), t("settings.account.dateOfBirth")].join(" · ")}>
+              <ResponsiveGrid columns="two" gap="md">
+                <FormField
+                  htmlFor="first_name"
+                  label={accountCopy.firstName}
+                  required
+                  error={errors.firstName}
+                  {...fieldMeta}
+                >
+                  <Input
+                    id="first_name"
+                    value={form.firstName}
+                    onChange={(e) => {
+                      setForm((current) => ({ ...current, firstName: e.target.value }));
+                      if (errors.firstName) setErrors((current) => ({ ...current, firstName: undefined }));
+                    }}
+                    className={`${accountInputClassName} ${errors.firstName ? "border-red-400 focus-visible:ring-red-300" : ""}`}
+                    style={{
+                      borderColor: errors.firstName ? "#F87171" : "#C4B5FD",
+                      background: "#FCF7FF",
+                    }}
+                    aria-required="true"
+                  />
+                </FormField>
+
+                <FormField
+                  htmlFor="last_name"
+                  label={accountCopy.lastName}
+                  required
+                  error={errors.lastName}
+                  {...fieldMeta}
+                >
+                  <Input
+                    id="last_name"
+                    value={form.lastName}
+                    onChange={(e) => {
+                      setForm((current) => ({ ...current, lastName: e.target.value }));
+                      if (errors.lastName) setErrors((current) => ({ ...current, lastName: undefined }));
+                    }}
+                    className={`${accountInputClassName} ${errors.lastName ? "border-red-400 focus-visible:ring-red-300" : ""}`}
+                    style={{
+                      borderColor: errors.lastName ? "#F87171" : "#C4B5FD",
+                      background: "#FCF7FF",
+                    }}
+                    aria-required="true"
+                  />
+                </FormField>
+              </ResponsiveGrid>
+
+              <FormField htmlFor="preferred_name" label={t("settings.account.preferredName")} {...fieldMeta}>
+                <Input
+                  id="preferred_name"
+                  value={form.preferredName}
+                  onChange={(e) => setForm((current) => ({ ...current, preferredName: e.target.value }))}
+                  className={accountInputClassName}
+                />
+              </FormField>
+
+              <ResponsiveGrid columns="two" gap="md">
+                <FormField htmlFor="birth-date" label={t("settings.account.dateOfBirth")} {...fieldMeta}>
+                  <Input
+                    id="birth-date" type="date"
+                    value={form.dateOfBirth}
+                    onChange={(e) => setForm((current) => ({ ...current, dateOfBirth: e.target.value }))}
+                    className={accountInputClassName}
+                  />
+                </FormField>
+                <FormField
+                  htmlFor="gender"
+                  label={t("settings.account.gender")}
+                  hint={genderWasInferred ? accountCopy.genderInferred : undefined}
+                  {...fieldMeta}
+                >
+                  <Select
+                    value={form.gender}
+                    onValueChange={(value) => {
+                      setGenderTouched(true);
+                      setGenderWasInferred(false);
+                      setForm((current) => ({ ...current, gender: value }));
+                    }}
+                  >
+                    <SelectTrigger id="gender" className={accountSelectClassName}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="female">{t("settings.account.genderFemale")}</SelectItem>
+                      <SelectItem value="male">{t("settings.account.genderMale")}</SelectItem>
+                      <SelectItem value="non_binary">{t("settings.account.genderNonBinary")}</SelectItem>
+                      <SelectItem value="prefer_not">{t("settings.account.genderPreferNot")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              </ResponsiveGrid>
+          </AccountSection>
+          <AccountSection {...sectionProps("contact")} icon={Phone} summary={buildPhoneNumber(form.phoneCountry, form.phoneLocal) || t("settings.account.phone")}>
+              <FormField
+                htmlFor="phone"
+                label={t("settings.account.phone")}
+                required
+                error={errors.phone}
+                {...fieldMeta}
+              >
+                <div className="grid grid-cols-1 gap-3 min-[365px]:grid-cols-[106px_minmax(0,1fr)]">
+                  <Select
+                    value={form.phoneCountry}
+                    onValueChange={(value) => setForm((current) => ({ ...current, phoneCountry: value }))}
+                  >
+                    <SelectTrigger aria-label={t("settings.account.phone") + " · " + form.phoneCountry} className={accountSelectClassName}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PHONE_COUNTRY_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.dialCode} {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    value={form.phoneLocal}
+                    onChange={(e) => {
+                      setForm((current) => ({ ...current, phoneLocal: formatPhoneLocal(e.target.value) }));
+                      if (errors.phone) setErrors((current) => ({ ...current, phone: undefined }));
+                    }}
+                    placeholder={phoneLocalPlaceholderForCountry(form.phoneCountry)}
+                    className={`${accountInputClassName} ${errors.phone ? "border-red-400 focus-visible:ring-red-300" : ""}`}
+                    style={{
+                      borderColor: errors.phone ? "#F87171" : "#C4B5FD",
+                      background: "#FCF7FF",
+                    }}
+                    aria-required="true"
+                  />
+                </div>
+              </FormField>
+
+              <FormField htmlFor="whatsapp" label={t("settings.account.whatsapp")} {...fieldMeta}>
+                <Input
+                  id="whatsapp"
+                  type="tel"
+                  value={form.whatsapp}
+                  onChange={(e) => setForm((current) => ({ ...current, whatsapp: e.target.value }))}
+                  placeholder={t("settings.account.whatsappPlaceholder")}
+                  className={accountInputClassName}
+                />
+              </FormField>
+
+              <FormField htmlFor="email" label={accountCopy.profileEmail} {...fieldMeta}>
+                <Input
+                  id="email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((current) => ({ ...current, email: e.target.value }))}
+                  placeholder={t("settings.account.emailPlaceholder")}
+                  className={accountInputClassName}
+                />
+              </FormField>
+          </AccountSection>
+          <AccountSection {...sectionProps("region")} icon={Globe2} summary={[LANGUAGES.find((item) => item.code === form.language)?.label, TIMEZONE_OPTIONS.find((item) => item.value === form.timezone)?.label.split(" (")[0]].filter(Boolean).join(" · ")}>
+              <ResponsiveGrid columns="two" gap="md">
+                <FormField htmlFor="account-language" label={t("settings.account.language")} {...fieldMeta}>
+                  <Select
+                    value={form.language}
+                    onValueChange={(value) => {
+                      setLanguage(value as LanguageCode);
+                      setForm((current) => ({ ...current, language: value as LanguageCode }));
+                    }}
+                  >
+                    <SelectTrigger id="account-language" className={accountSelectClassName}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGES.map((entry) => (
+                        <SelectItem key={entry.code} value={entry.code}>
+                          {entry.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField htmlFor="account-timezone" label={t("settings.account.timezone")} {...fieldMeta}>
+                  <Select
+                    value={form.timezone}
+                    onValueChange={(value) => {
+                      setTimezoneTouched(true);
+                      setForm((current) => ({ ...current, timezone: value }));
+                    }}
+                  >
+                    <SelectTrigger
+                      id="account-timezone" className={`${accountSelectClassName} min-w-0`}
+                      title={TIMEZONE_OPTIONS.find((option) => option.value === form.timezone)?.label}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIMEZONE_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              </ResponsiveGrid>
+          </AccountSection>
+        </div>
+
+        <Button
+          onClick={handleSave}
+          disabled={saving || profileQuery.isLoading}
+          className="h-14 w-full rounded-full bg-[#6B21A8] font-body text-[18px] font-black shadow-[0_14px_28px_rgba(107,33,168,0.22)] hover:bg-[#5B1A8F]"
+          data-testid="button-account-save"
+        >
+          {saving ? t("settings.account.saving") : t("settings.account.saveChanges")}
+        </Button>
+
+        <section className="overflow-hidden rounded-[22px] border border-vyva-purple/15 bg-white shadow-sm">
+          <h2 className="flex items-center gap-2 px-4 pt-4 text-[17px] font-bold">
+            <ShieldCheck size={20} className="shrink-0 text-vyva-purple" aria-hidden />
+            {accountCopy.security}
+          </h2>
+          {accountEmail && (
+            <div className="px-4 pt-3">
+              <label htmlFor="account_email" className="block text-[14px] font-semibold text-vyva-text-2">{accountCopy.signInEmail}</label>
+              <input id="account_email" type="email" value={accountEmail} readOnly className="w-full bg-transparent py-1 text-[16px] font-semibold text-vyva-text-1" />
+            </div>
+          )}
+          <p className="px-4 py-3 text-[15px] leading-snug text-vyva-text-2">{accountCopy.resetHint}</p>
           <button
             data-testid="button-account-sign-out"
             onClick={() => {
               logout();
               navigate("/login");
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-red-100 bg-red-50 py-3 text-[14px] font-black text-red-600"
+            className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-vyva-border py-3 text-[16px] font-bold text-[#A32649] hover:bg-red-50"
           >
             <LogOut size={16} />
             {t("settings.account.signOut")}
           </button>
-        </div>
+        </section>
       </div>
     </CanonicalDetailFlowShell>
   );
