@@ -5,6 +5,7 @@ import OpenAI from "openai";
 import { imageGenerationOptions } from "../lib/imageGenerationOptions.js";
 import { z } from "zod";
 import { db } from "../db.js";
+import { marketingWhatsappRouter } from "./marketingWhatsapp.js";
 import { dispatchCommunicationsByIds } from "../services/communicationDispatcher.js";
 import {
   communicationsLog,
@@ -67,6 +68,7 @@ import {
 } from "../lib/jwt.js";
 
 export const adminMarketingRouter = Router();
+adminMarketingRouter.use("/content", marketingWhatsappRouter);
 
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL ?? "karim.assad@mokadigital.net").toLowerCase();
 const DEFAULT_SOURCE_MARKETING_EXPORT_URL = "https://hecijzbvpxeagcapxwwn.supabase.co/functions/v1/marketing-export";

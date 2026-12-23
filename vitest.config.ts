@@ -63,6 +63,10 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           "server/routes/vyvaHealthScheduledLive.test.ts",
           "server/lib/brainCoachWhatsAppRoutes.test.ts",
           "server/routes/vyvaHealthPrivateCalling.test.ts",
+          // Mocked manual messaging tests run without any provider or database access.
+          "server/__tests__/marketingWhatsapp.test.ts",
+          "server/services/vyvaHealthInbound.test.ts",
+          "server/routes/vyvaHealthWebhook.test.ts",
         ],
       },
     }]

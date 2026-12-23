@@ -228,6 +228,10 @@ app.post(
 app.post("/api/billing/packages/webhook", express.raw({ type: "application/json" }), packageBillingWebhook);
 app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 
+// Public capability only. The parser and dispatch independently enforce the switch.
+app.get("/api/public/checkin/memory-enabled", (_req, res) => {
+  res.set("Cache-Control", "no-store").json({enabled: process.env.CHECKIN_MEMORY_ENABLED === "true"});
+});
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
 app.post("/api/public/checkin/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), requestWeeklyCheckin);
 app.post("/api/private/checkin/readiness", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), checkAppointment);
