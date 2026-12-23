@@ -26,7 +26,10 @@ function eligibility(c:Context){
       await scheduledContactOptedOut(relay,phone))return false;
     const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
     const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(at);
-    if(outboundDecision({policy,local_time,calls_today:count,purpose:retry?"checkin_retry":"checkin",requested_channel:"voice_outbound"}).decided_channel!=="voice_outbound")return false;
+    // Only the recipient's explicitly confirmed B2C schedule and selected
+    // retries run at any hour. Keep the shared policy and daily limits intact.
+    const scheduledPolicy={...policy,quietHoursStart:policy.quietHoursEnd};
+    if(outboundDecision({policy:scheduledPolicy,local_time,calls_today:count,purpose:retry?"checkin_retry":"checkin",requested_channel:"voice_outbound"}).decided_channel!=="voice_outbound")return false;
     if(!checks.has(language))checks.set(language,isolatedLine(c,apiKey,language));
     if(!await checks.get(language))throw Error("Check-in voice route unavailable");
     return true;

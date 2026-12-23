@@ -61,10 +61,12 @@ export function nextDue(p,now){
     const date=new Date(first+i*86400000);
     if(!p.days.includes(date.getUTCDay()||7))continue;
     const local=date.toISOString().slice(0,10)+" "+p.time;
-    for(const offset of ["01","02"]){
-      const at=Date.parse(local.replace(" ","T")+":00+"+offset+":00");
-      if(at>now&&clock.format(at)===local)return at;
-    }
+    // Paris repeats 02:xx in autumn. Use only its first occurrence.
+    // In spring the missing hour moves forward by the DST gap.
+    const iso=local.replace(" ","T")+":00";
+    const summer=Date.parse(iso+"+02:00");
+    const at=clock.format(summer)===local?summer:Date.parse(iso+"+01:00");
+    if(at>now)return at;
   }
   throw Error("Invalid schedule");
 }
@@ -74,7 +76,7 @@ export function parseRequest(m){
   const language=Object.keys(copy).find(l=>title==="VYVA · "+copy[l][0]);
   if(!language||extra.length||!tag||tag!=="#"+hash(m.from+"|"+[title,when,retry].join("\n")).slice(0,16))return;
   const [labels,time,tz,...rest]=when.split(" · ");
-  if(rest.length||tz!=="Paris"||!/^(0[89]|1\d|20):[0-5]\d$/.test(time))return;
+  if(rest.length||tz!=="Paris"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;
   const days=labels.split(", ").map(v=>copy[language][1].split(" ").indexOf(v)+1);
   if(days.includes(0)||new Set(days).size!==days.length)return;
   if(retry===copy[language][3])return {days,time,language,retries:0,delay:0};
@@ -213,7 +215,7 @@ export async function finish(db,key,route,event,now=Date.now()){
   const patch={outcome:fail?"failed":d.status};
   const retry=now+p.delay*60000;
   const reason=String(d.failure_reason??d.metadata?.termination_reason??"").toLowerCase();
-  if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due&&clock.format(retry).slice(0,10)===p.lastDate)
+  if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due)
     Object.assign(patch,{due:retry,attempt:p.attempted+1});
   await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and (metadata-'ackSent'-'ackAt')=($2::jsonb-'ackSent'-'ackAt')",[id,JSON.stringify(p),JSON.stringify(patch)]);
 }

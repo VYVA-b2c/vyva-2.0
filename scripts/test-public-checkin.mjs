@@ -4,9 +4,9 @@ import {receive,parseRequest,dispatch,finish,nextDue} from "../server/lib/public
 const now=Date.parse("2032-03-27T09:00:00Z");
 const key="a".repeat(64),route={digits:"34856634176",line:"test",phoneId:"mock"};
 const phone="+34600000000";
-const msg=(from=phone,language="es")=>{
- const body=language==="es"?"VYVA · Confirmo llamadas automáticas semanales en español\nsáb, dom · 10:01 · Paris\nReintentos sin respuesta: 2 x 10 min":
-  "VYVA · Je confirme les appels automatiques hebdomadaires en français\nsam, dim · 10:01 · Paris\nRappels sans réponse: 2 x 10 min";
+const msg=(from=phone,language="es",time="10:01")=>{
+ const body=(language==="es"?"VYVA · Confirmo llamadas automáticas semanales en español\nsáb, dom · 10:01 · Paris\nReintentos sin respuesta: 2 x 10 min":
+  "VYVA · Je confirme les appels automatiques hebdomadaires en français\nsam, dim · 10:01 · Paris\nRappels sans réponse: 2 x 10 min").replace("10:01",time);
  return {id:"wamid.example"+from,type:"text",text:body+"\n#"+hash(from+"|"+body).slice(0,16),from,receivedAt:new Date(now).toISOString()};
 };
 assert.equal(parseRequest(msg()).language,"es");
@@ -16,6 +16,16 @@ assert(!parseRequest({...msg(),type:"button"}));
 assert(!parseRequest({...msg(),text:msg().text.replace("10:01","21:09")}));
 assert.equal(nextDue(parseRequest(msg()),now),now+60000);
 assert.equal(nextDue(parseRequest(msg()),now+60000),now+60000+23*3600000);
+for(let minute=0;minute<1440;minute++){
+ const time=[Math.floor(minute/60),minute%60].map(n=>String(n).padStart(2,"0")).join(":");
+ assert.equal(parseRequest(msg(phone,"es",time)).time,time);
+}
+for(const bad of ["24:00","00:60","9:11","-1:00"])assert(!parseRequest(msg(phone,"es",bad)));
+const sunday={days:[7],time:"02:30"};
+assert.equal(nextDue(sunday,Date.parse("2032-03-27T23:00Z")),Date.parse("2032-03-28T01:30Z"));
+const fold=nextDue(sunday,Date.parse("2032-10-30T22:00Z"));
+assert.equal(fold,Date.parse("2032-10-31T00:30Z"));
+assert.equal(nextDue(sunday,fold),Date.parse("2032-11-07T01:30Z"));
 if(process.argv.includes("--db")){
  const db=new (await import("@electric-sql/pglite")).PGlite();
  await db.exec("create table communications_log(id uuid primary key,channel text,recipient text,purpose text,status text,metadata jsonb)");
@@ -42,6 +52,12 @@ if(process.argv.includes("--db")){
  const stop={...msg(),id:"wamid.cancel",text:"STOP VYVA",receivedAt:new Date(due+700000).toISOString()};
  await submit(stop,due+700000);await submit(msg(),due+700000);
  await tick(due+23*3600000);assert.equal(calls.length,4);assert.notEqual(calls.at(-1).to_number,phone);
+ await db.exec("truncate communications_log");
+ await submit(msg(phone,"es","23:59"));
+ const late=Date.parse("2032-03-27T22:59Z");
+ await tick(late);assert.equal(calls.length,5);
+ await finish(db,key,route,event,late);
+ await tick(late+600000);assert.equal(calls.length,6);
  await db.close();
 }
 console.log("Weekly check-in tests passed");
