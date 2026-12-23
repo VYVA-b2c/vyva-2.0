@@ -193,7 +193,7 @@ describe("manual Meta WhatsApp review", () => {
     const received = Math.floor(Date.now() / 1000) - 3600;
     state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", inboundProvider: "meta", webhookSignatureVerified: true, inboundMessageId: "wamid.inbound", senderPhoneNumberId: "1415540394986232", inboundReplyKey: "meta:1415540394986232:wamid.inbound", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" }; state.inbound={ metadata: { ...state.asset.metadata } };
     state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
-    fetchMock.mockImplementation(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
+    fetchMock.mockImplementation(async (_url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
     const preview = await request(app).get("/draft/whatsapp-review");
     expect(preview.body.review.sendReady).toBe(true); expect(preview.body.review.messageType).toBe("text"); expect(postCount()).toBe(0);
     const sent = await request(app).post("/draft/whatsapp-send").send({ reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Permission verified by admin" });
@@ -209,7 +209,7 @@ describe("manual Meta WhatsApp review", () => {
     try {
       state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", inboundProvider: "meta", webhookSignatureVerified: true, inboundMessageId: "wamid.inbound", senderPhoneNumberId: "1415540394986232", inboundReplyKey: "meta:1415540394986232:wamid.inbound", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" }; state.inbound={ metadata: { ...state.asset.metadata } };
       state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
-        fetchMock.mockImplementation(async (_url: string) => ({ ok: true, json: async () => { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
+        fetchMock.mockImplementation(async (_url: string) => ({ ok: true, json: async () => ({ display_phone_number: "+34856634176", verified_name: "VYVA health" }) }));
       const preview = await request(app).get("/draft/whatsapp-review");
       expect(preview.body.review.sendReady).toBe(true);
       currentTime = received * 1000 + 86400000;
