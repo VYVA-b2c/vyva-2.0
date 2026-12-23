@@ -19,6 +19,12 @@ import {
 import { service } from "../server/memory/core/store.mjs";
 import { resolve } from "../server/memory/core/checkin.mjs";
 import { agents, definitions } from "../server/memory/core/catalog.mjs";
+// Never inherit a production transport or credential in an offline run.
+delete process.env.CHECKIN_MEMORY_WRITER_ENABLED;
+delete process.env.CHECKIN_WRITER_OPENAI_EU_KEY;
+globalThis.fetch = async () => {
+  throw Error("Offline test");
+};
 const key = randomBytes(32).toString("hex"),
   phone = "+34" + "6".padEnd(9, "0"),
   route = { digits: "mock", phoneId: "local", line: "local" };
@@ -295,7 +301,11 @@ await svc.work();
 await svc.work();
 const got = await svc.checkin(scope);
 assert.equal(got.facts.length, 3);
-assert.deepEqual(Object.keys(got.history),[JSON.parse(body.conversation_initiation_client_data.dynamic_variables.today_ideas)[0].code]);
+assert.deepEqual(Object.keys(got.history), [
+  JSON.parse(
+    body.conversation_initiation_client_data.dynamic_variables.today_ideas,
+  )[0].code,
+]);
 assert(got.note);
 assert.equal(
   (await svc.run({ ...manager, agent: "companion" }, { op: "recall" })).facts
@@ -328,7 +338,12 @@ await svc.checkin({ id: scope.id, purpose, remove: true });
 await svc.work();
 await svc.work();
 assert.equal(ids.size, 1);
-assert(!Object.keys((await q("select state from shared_memory.people"))[0].state.ideaHistory||{}).length);
+assert(
+  !Object.keys(
+    (await q("select state from shared_memory.people"))[0].state.ideaHistory ||
+      {},
+  ).length,
+);
 assert(
   !(await q("select state from shared_memory.people"))[0].state.items.some(
     (i) => i.checkinScope && i.text,
@@ -403,10 +418,15 @@ data.conversation_id = "mock_isolated";
 data.conversation_initiation_client_data =
   isolated.conversation_initiation_client_data;
 await finish(db, key, route, payload, now + 70000);
-process.env.CHECKIN_MEMORY_WRITER_ENABLED="true";
-let writes=0;
-for(let i=0;i<2;i++)await remember(db,key,route,payload,svc.checkin,async input=>{writes++;assert(!input.includes("triste")&&!input.includes(phone));return {facts:[0,1],note:0,discussed:[]}});
-assert.equal(writes,1);
+process.env.CHECKIN_MEMORY_WRITER_ENABLED = "true";
+let writes = 0;
+for (let i = 0; i < 2; i++)
+  await remember(db, key, route, payload, svc.checkin, async (input) => {
+    writes++;
+    assert(!input.includes("triste") && !input.includes(phone));
+    return { facts: [0, 1], note: 0, discussed: [] };
+  });
+assert.equal(writes, 1);
 await svc.work();
 await svc.work();
 assert.equal((await svc.checkin(scope)).facts.length, 2);
@@ -414,6 +434,29 @@ const expiry = (
   await q("select state from shared_memory.people where state->>'status'='on'")
 )[0].state.items.find((i) => i.note).expires;
 assert(Math.abs(Date.parse(expiry) - Date.now() - 60 * 86400000) < 5000);
+// A failed writer must not overwrite the previous note or add any facts.
+const prior = await svc.checkin(scope);
+const second = "mock_failed_writer";
+await q(
+  "update communications_log set metadata=metadata||jsonb_build_object('conversation',$1::text) where id=$2",
+  [second, scope.id],
+);
+data.conversation_id = second;
+let attempts = 0;
+for (let i = 0; i < 2; i++)
+  await remember(db, key, route, payload, svc.checkin, async () => {
+    attempts++;
+    throw Error("offline");
+  });
+assert.equal(attempts, 2);
+const after = await svc.checkin(scope);
+assert.deepEqual(after.note, prior.note);
+assert.deepEqual(after.facts, prior.facts);
+assert.deepEqual(Object.keys(after.history), [
+  JSON.parse(
+    isolated.conversation_initiation_client_data.dynamic_variables.today_ideas,
+  )[0].code,
+]);
 await q("delete from profiles where id='two'");
 assert.deepEqual(await svc.checkin(scope), {});
 await db.close();

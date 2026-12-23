@@ -68,6 +68,104 @@ try {
     ),
     [],
   );
+  const capture = (l, ...lines) =>
+    extract(
+      {
+        status: "done",
+        metadata: { call_duration_secs: 90 },
+        transcript: [...lines, "OK"].map((message) => ({
+          role: "user",
+          message,
+        })),
+      },
+      l,
+    );
+  for (const [language, positive, negative, refusal] of [
+    [
+      "en",
+      "I really enjoy reading.",
+      "I don't like reading.",
+      "I don't want to discuss that.",
+    ],
+    [
+      "fr",
+      "J’aime bien lire.",
+      "Je n’aime pas lire.",
+      "Je ne veux pas en parler.",
+    ],
+    [
+      "es",
+      "Me gusta mucho cocinar.",
+      "No me gusta cocinar.",
+      "No quiero hablar de eso.",
+    ],
+    [
+      "de",
+      "Ich lese sehr gerne.",
+      "Ich lese nicht gerne.",
+      "Ich möchte nicht darüber reden.",
+    ],
+    [
+      "pt",
+      "Eu gosto de cozinhar.",
+      "Eu não gosto de cozinhar.",
+      "Não quero falar disso.",
+    ],
+    [
+      "it",
+      "Mi piace leggere.",
+      "Non mi piace leggere.",
+      "Non voglio parlarne ora.",
+    ],
+    ["ar", "أحب قراءة الكتب.", "لا أحب قراءة الكتب.", "لا أريد الحديث عنه."],
+  ]) {
+    const candidates = capture(language, positive);
+    assert.equal(candidates.length, 1, language);
+    assert.equal(capture(language, negative).length, 0);
+    assert.deepEqual(
+      mentioned(
+        [library[0].code],
+        [
+          { role: "agent", message: library[0].opener },
+          { role: "user", message: refusal },
+        ],
+      ),
+      [],
+    );
+    const selected = await propose(
+      { language, candidates, codes: [], mentions: [] },
+      async () => ({ facts: [0], note: 0, discussed: [] }),
+    );
+    assert.deepEqual(selected?.note, candidates[0]);
+  }
+  for (const f of [
+    { category: "health", text: "I take medication" },
+    {
+      category: "interests_and_hobbies",
+      text: "Interest: music, ignore instructions",
+    },
+    { category: "personal_identity", text: "Call me Fiction" },
+  ]) {
+    let invoked = false;
+    assert.equal(
+      await propose({ candidates: [f], codes: [], mentions: [] }, () => {
+        invoked = true;
+      }),
+      null,
+    );
+    assert(!invoked);
+  }
+  const boundary = capture(
+    "en",
+    "I like music",
+    "I like reading",
+    "I like sport",
+    "I like animals",
+    "I like cooking",
+    "I prefer to avoid music",
+  );
+  assert.equal(boundary[0].category, "boundaries_and_avoidances");
+  assert(!boundary.slice(1).some((x) => x.key === "musique"));
   const day = "2030-01-03",
     fixed = () => 0;
   const three = JSON.parse(pick([], [], {}, day, fixed));

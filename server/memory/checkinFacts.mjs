@@ -172,13 +172,16 @@ const aliases = new Map([
 ]);
 const activities = new Map(
   Object.entries({
-    lecture: "leer|lire|ler|ich lese gern|ich lese gerne",
-    cuisine: "cocinar|cuisiner|cozinhar|ich koche gern|ich koche gerne",
-    jardinage: "jardiner|jardinagem|ich arbeite gerne im garten",
-    marche: "caminar|marcher|caminhar|ich gehe gerne spazieren",
-    voyages: "viajar|voyager|ich reise gern|ich reise gerne",
+    lecture:
+      "leggere|قراءة الكتب|ich lese sehr gerne|ich lese sehr gern|leer|lire|ler|ich lese gern|ich lese gerne",
+    cuisine:
+      "cucinare|ich koche sehr gerne|cocinar|cuisiner|cozinhar|ich koche gern|ich koche gerne",
+    jardinage:
+      "fare giardinaggio|cuidar del jardín|cuidar do jardim|jardiner|jardinagem|ich arbeite gerne im garten",
+    marche: "camminare|caminar|marcher|caminhar|ich gehe gerne spazieren",
+    voyages: "viaggiare|viajar|voyager|ich reise gern|ich reise gerne",
     musique:
-      "listening to music|escuchar música|écouter de la musique|ouvir música|ich höre gern musik|ich höre gerne musik",
+      "ascoltare musica|الاستماع إلى الموسيقى|listening to music|escuchar música|écouter de la musique|ouvir música|ich höre gern musik|ich höre gerne musik",
   }).flatMap(([k, v]) => v.split("|").map((s) => [s, k])),
 );
 function fact(value, l) {
@@ -207,7 +210,7 @@ function fact(value, l) {
     if (row.split("|").some((v) => clean(v) === t))
       return { category, text: loc(row, l) };
   const match = t.match(
-    /^(i like |i love |i really like |i enjoy |i am interested in |me encanta |me encantan |me gusta mucho |me gusta |me gustan |j'aime |j'adore |j'aime beaucoup |ich liebe |ich mag |gosto muito de |gosto de |adoro |prefiero evitar |i prefer to avoid |je préfère éviter |ich vermeide |prefiro evitar |mi piace |mi piacciono |amo |preferisco evitare |أحب |أفضل تجنب )(?:(?:el|la|le|les|los|o|os|as|das|die|der|il|lo|i|gli) |l')?(.+)$/u,
+    /^(i like |i love |i really enjoy |i really like |i enjoy |i am interested in |me encanta |me encantan |me gusta mucho |me gusta |me gustan |j'aime bien |j'aime beaucoup |j'aime |j'adore |ich liebe |ich mag |eu gosto de |eu gosto muito de |gosto muito de |gosto de |adoro |prefiero evitar |i prefer to avoid |je préfère éviter |ich vermeide |prefiro evitar |mi piace molto |mi piace |mi piacciono |amo |preferisco evitare |أحب |أفضل تجنب )(?:(?:el|la|le|les|los|o|os|as|das|die|der|il|lo|i|gli) |l')?(.+)$/u,
   );
   const key = match && (topic(match[2]) || activities.get(match[2]));
   if (!key) return;
@@ -245,7 +248,7 @@ export function extract(d, l) {
   if (
     turns.length < 2 ||
     [d.metadata?.termination_reason, ...turns].some((t) =>
-      /numero sbagliato|segreteria|رقم خاطئ|الرقم غلط|بريد صوتي|voicemail|wrong[_ -](?:person|number)|wrong recipient|not my number|leave a message|laissez un message|deje un mensaje|hinterlassen sie|deixe uma mensagem|número errado|falscher anschluss|you have the wrong|not the right person|falsch verbunden|numero errato|mauvaise personne|no soy|não sou|answering machine|número (?:incorrecto|equivocado|errado)|buzón|contestador|equivoca|mauvais numéro|erreur de numéro|trompé de numéro|messagerie|répondeur|falsche.{0,3} nummer|verwählt|anrufbeantworter|caixa postal|correio de voz|enganou/i.test(
+      /ha sbagliato numero|numero sbagliato|رقم خطأ|الرقم غير صحيح|segreteria|رقم خاطئ|الرقم غلط|بريد صوتي|voicemail|wrong[_ -](?:person|number)|wrong recipient|not my number|leave a message|laissez un message|deje un mensaje|hinterlassen sie|deixe uma mensagem|número errado|falscher anschluss|you have the wrong|not the right person|falsch verbunden|numero errato|mauvaise personne|no soy|não sou|answering machine|número (?:incorrecto|equivocado|errado)|buzón|contestador|equivoca|mauvais numéro|erreur de numéro|trompé de numéro|messagerie|répondeur|falsche.{0,3} nummer|verwählt|anrufbeantworter|caixa postal|correio de voz|enganou/i.test(
         t,
       ),
     )
@@ -259,9 +262,20 @@ export function extract(d, l) {
     const parsed = parts.map((v) => fact(v, l));
     if (parsed.every(Boolean)) for (const f of parsed) facts.set(f.text, f);
   }
-  return [...facts.values()].slice(0, 5);
+  // A later boundary must beat an earlier interest, even past the five-fact limit.
+  const list = [...facts.values()];
+  const boundaries = list.filter(
+    (f) => f.category === "boundaries_and_avoidances",
+  );
+  const denied = new Set(boundaries.map((f) => f.key));
+  return [
+    ...boundaries,
+    ...list.filter(
+      (f) => f.category !== "boundaries_and_avoidances" && !denied.has(f.key),
+    ),
+  ].slice(0, 5);
 }
-function translate(item, l) {
+export function translate(item, l) {
   const f = fact(item.text, l);
   if (f?.category === item.category) return f.text;
   const m = item.text.match(

@@ -1,9 +1,26 @@
+import { translate } from "./checkinFacts.mjs";
 // Shared selector. Callers must supply locally validated, de-identified candidates.
 // Model prose can never be persisted. No raw conversation goes to this service.
 export async function propose(
-  { candidates, codes, mentions },
+  { candidates, codes, mentions, language = "en" },
   transport = complete,
 ) {
+  // Enforce the caller's finite vocabulary before any transport, including mocks.
+  if (
+    !candidates.every(
+      (f) =>
+        f?.category !== "personal_identity" &&
+        typeof f?.text === "string" &&
+        f.text.length <= 100 &&
+        translate(f, language) === f.text,
+    ) ||
+    codes.length > 3 ||
+    !codes.every(
+      (c) => typeof c === "string" && /^[A-Z]{3}-[0-9]{2}$/.test(c),
+    ) ||
+    !mentions.every((c) => codes.includes(c))
+  )
+    return null;
   const input = JSON.stringify({
     turns: candidates.map((f) => f.text),
     ideas: codes,

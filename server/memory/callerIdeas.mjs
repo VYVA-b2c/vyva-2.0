@@ -81,28 +81,48 @@ export function pick(
   }
   return result.length ? JSON.stringify(result) : "none";
 }
+// An offered prompt alone, a refusal, or an acknowledgement is not discussion.
+// Match complete words so e.g. "art" is not inferred from "part".
+function substantive(turn) {
+  if (
+    turn?.role !== "user" ||
+    turn.interrupted ||
+    typeof turn.message !== "string"
+  )
+    return false;
+  const s = turn.message.trim().toLowerCase().replaceAll("’", "'");
+  return (
+    s.split(/\s+/u).length >= 3 &&
+    !/(?:^|[^\p{L}])(?:no|nope|not|don't|skip|next|stop|avoid|pass|non|pas|jamais|suivant|cambiemos|otra cosa|siguiente|nein|nicht|überspringen|não|outro assunto|altro argomento|لا|تخطي|غير الموضوع)(?:$|[^\p{L}])/u.test(
+      s,
+    ) &&
+    !/^(?:yes please|yes of course|thank you|oui merci|sí gracias|ja danke|sim obrigado|sì grazie|نعم شكرا)/u.test(
+      s,
+    )
+  );
+}
 export function mentioned(codes, turns) {
+  const normalize = (s) =>
+    s
+      .toLowerCase()
+      .normalize("NFC")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
   return codes.filter((code) => {
     const item = library.find((x) => x.code === code);
     return (
       item &&
       turns.some((t, i) => {
         if (t?.interrupted || typeof t?.message !== "string") return false;
-        const matches = [
-          item.opener,
-          item.theme,
-          item.deeper,
-          item.together,
-        ].some((s) => s && t.message.toLowerCase().includes(s.toLowerCase()));
-        if (!matches) return false;
-        const next = turns[i + 1];
+        const text = " " + normalize(t.message) + " ";
+        if (
+          ![item.opener, item.theme, item.deeper, item.together].some(
+            (s) => s && text.includes(" " + normalize(s) + " "),
+          )
+        )
+          return false;
         return (
-          t.role === "user" ||
-          (t.role === "agent" &&
-            next?.role === "user" &&
-            !next.interrupted &&
-            typeof next.message === "string" &&
-            next.message.trim().length > 12)
+          substantive(t) || (t.role === "agent" && substantive(turns[i + 1]))
         );
       })
     );

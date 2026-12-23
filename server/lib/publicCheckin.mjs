@@ -378,7 +378,13 @@ export async function remember(db,key,route,event,memory,transport=undefined,rea
     if(!(await memory({...ctx,facts:[],authorizeOnly:true}))?.authorized)return;
     const candidates=facts.filter(f=>f.category!=="personal_identity");
     const mentions=mentioned(codes,d.transcript);
-    update=await propose({candidates,codes,mentions},transport)??{facts:[],writerFailed:true,discussed:codes.slice(0,1)};
+    update=await propose({candidates,codes,mentions,language:p.language},transport)??{facts:[],writerFailed:true,discussed:codes.slice(0,1)};
+  }
+  if(!update.writerFailed){
+    // Name requests stay local to the approved memory pipeline. Enforce
+    // explicit boundaries even if the model failed to select them.
+    const explicit=facts.filter(f=>["personal_identity","boundaries_and_avoidances"].includes(f.category));
+    update.facts=[...new Set([...explicit,...update.facts])].slice(0,5);
   }
   await memory({...ctx,...update});
 }
