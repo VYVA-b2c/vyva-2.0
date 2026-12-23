@@ -221,7 +221,7 @@ export function applyVoiceCanvasSpokenChoiceFeedback(
 
 export function useVoiceCanvasSpokenChoiceFeedback(delayMs = 650) {
   const [feedback, setFeedback] = useState<VoiceCanvasSpokenChoiceFeedback | undefined>();
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timeoutRef = useRef<number | null>(null);
   const tokenRef = useRef(0);
 
   const clear = useCallback(() => {

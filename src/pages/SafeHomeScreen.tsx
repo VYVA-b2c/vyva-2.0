@@ -674,7 +674,7 @@ const SafeHomeScreen = () => {
         <ScanFullScreenModal
           scan={fullScreenScan}
           onClose={() => setFullScreenScan(null)}
-          t={t}
+          t={(key, fallback) => t(key, { defaultValue: fallback ?? key })}
         />
       )}
 

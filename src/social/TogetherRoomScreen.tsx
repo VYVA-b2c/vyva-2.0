@@ -320,7 +320,7 @@ function proposalTitleFromDraft(title: string, details: string) {
 }
 
 function hasProtectedNumberSequence(value: string) {
-  const matches = value.match(/(?:\+?\d[\d\s().-]{5,}\d)/g) ?? [];
+  const matches: string[] = value.match(/(?:\+?\d[\d\s().-]{5,}\d)/g) ?? [];
   return matches.some((match) => {
     const trimmed = match.trim();
     const digits = trimmed.replace(/\D/g, "");
