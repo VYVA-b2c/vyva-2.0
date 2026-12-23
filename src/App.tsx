@@ -281,6 +281,7 @@ const HistoryScreen = lazy(() => import("./pages/HistoryScreen"));
 const SubscriptionSettings = lazy(() => import("./pages/settings/SubscriptionSettings"));
 const PackageCheckout = lazy(() => import("./pages/PackageCheckout"));
 const PackageBillingSetup = lazy(() => import("./pages/admin/PackageBillingSetup"));
+const HelpSupport = lazy(() => import("./pages/settings/HelpSupport"));
 const SettingsHome = lazy(() => import("./pages/settings/SettingsHome"));
 const AccountSettings = lazy(() => import("./pages/settings/AccountSettings"));
 const HealthDevicesSettings = lazy(() => import("./pages/settings/HealthDevicesSettings"));
@@ -1476,6 +1477,7 @@ const App = () => (
                   <Route path="/settings/privacy" element={<PrivacySettings />} />
                   <Route path="/settings/subscription" element={<AppShell><SubscriptionSettings /></AppShell>} />
                   <Route path="/settings" element={<SettingsHome />} />
+                  <Route path="/settings/help" element={<HelpSupport />} />
                   <Route path="/settings/account" element={<AppShell><AccountSettings /></AppShell>} />
                   <Route path="/settings/health-devices" element={<AppShell><HealthDevicesSettings /></AppShell>} />
                   <Route path="/settings/notifications" element={<AppShell><NotificationsSettings /></AppShell>} />

@@ -10,18 +10,14 @@ import {
   Bluetooth,
   CalendarClock,
   ChevronRight,
+  CircleHelp,
   CreditCard,
   Download,
-  FileText,
   Handshake,
-  Info,
   Lock,
   LogOut,
   type LucideIcon,
-  MessageCircle,
   Moon,
-  Shield,
-  Star,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -36,9 +32,8 @@ import { useLanguage } from "@/i18n";
 import { APP_VERSION } from "@/lib/appInfo";
 import { apiFetch } from "@/lib/queryClient";
 
-const TERMS_OF_SERVICE_URL = "https://vyva.life/terms-of-service";
-const PRIVACY_POLICY_URL = "https://vyva.life/privacypolicy";
-const SUPPORT_EMAIL = "support@vyva.life";
+import { SUPPORT_EMAIL, buildMailtoUrl } from "./supportLinks";
+
 const SETTINGS_SHELL_CONTRACT: CanonicalDetailFlowShellContract = {
   shellId: "home.production",
   headerId: "detail.voice-touch",
@@ -56,10 +51,6 @@ type BillingStatus = {
     name?: string | null;
   } | null;
 };
-
-function buildMailtoUrl(subject: string, body: string) {
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
 
 interface RowProps {
   icon: LucideIcon;
@@ -183,13 +174,6 @@ export default function SettingsHome() {
   const handleSignOut = () => {
     logout();
     navigate("/login");
-  };
-
-  const openExternalLink = (url: string) => {
-    const opened = window.open(url, "_blank", "noopener,noreferrer");
-    if (!opened) {
-      window.location.href = url;
-    }
   };
 
   const openSupportEmail = (subject: string, bodyIntro: string) => {
@@ -364,48 +348,16 @@ export default function SettingsHome() {
           />
         </Section>
 
-        <details className="settings-list group">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center gap-2.5 px-3 text-[17px] font-bold">
-            <span className="grid h-9 w-9 place-items-center rounded-[14px] bg-[#F1E8FF] text-[#6B21A8]"><Info size={20} /></span>
-            {t("settings.home.sections.about")}
-            <ChevronRight className="ml-auto shrink-0 opacity-60 transition-transform group-open:rotate-90" size={17} />
-          </summary>
-          <div>
-            <Row
-              icon={FileText}
-              iconBg="#F7F2FF"
-              iconColor="#7C3AED"
-              title={t("settings.home.rows.termsOfService")}
-              onClick={() => openExternalLink(TERMS_OF_SERVICE_URL)}
-              data-testid="button-settings-terms-of-service"
-            />
-            <Row
-              icon={Shield}
-              iconBg="#EEF8F2"
-              iconColor="#0F766E"
-              title={t("settings.home.rows.privacyPolicy")}
-              onClick={() => openExternalLink(PRIVACY_POLICY_URL)}
-              data-testid="button-settings-privacy-policy"
-            />
-            <Row
-              icon={MessageCircle}
-              iconBg="#EEF4FF"
-              iconColor="#2563EB"
-              title={t("settings.home.rows.contactSupport")}
-              onClick={() => openSupportEmail("VYVA support request", "Tell us what you need help with and we will get back to you.")}
-              data-testid="button-settings-contact-support"
-            />
-            <Row
-              icon={Star}
-              iconBg="#FFF7E8"
-              iconColor="#C9890A"
-              title={t("settings.home.rows.sendFeedback")}
-              onClick={() => openSupportEmail("VYVA app feedback", "Tell us what you liked, what felt confusing, or what you would improve.")}
-              data-testid="button-settings-send-feedback"
-            />
-            <Row icon={Info} iconBg="#F5F5F4" iconColor="#57534E" title={t("settings.home.rows.appVersion")} value={APP_VERSION} />
-          </div>
-        </details>
+        <div className="settings-list">
+          <Row
+            icon={CircleHelp}
+            iconBg="#F1E8FF"
+            iconColor="#6B21A8"
+            title={t("settings.home.help.title", "Help & support")}
+            onClick={() => navigate("/settings/help")}
+            data-testid="button-settings-help"
+          />
+        </div>
 
         <Section title={t("settings.home.sections.dangerZone")}>
           <Row

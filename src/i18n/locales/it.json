@@ -676,6 +676,21 @@
     "home": {
       "title": "Impostazioni",
       "subtitle": "Gestisci il tuo account, le notifiche, la privacy e l'abbonamento.",
+      "help": {
+        "title": "Aiuto e assistenza",
+        "email": "Scrivi all’assistenza",
+        "copy": "Copia indirizzo email",
+        "copied": "Indirizzo copiato",
+        "failed": "Seleziona l’indirizzo qui sopra per copiarlo.",
+        "voice": "Parla con VYVA",
+        "questions": "Domande frequenti",
+        "account": "Come aggiorno i miei dati?",
+        "accountAnswer": "Apri il tuo account, modifica i dati e salva le modifiche.",
+        "alerts": "Come cambio gli avvisi?",
+        "alertsAnswer": "In Notifiche puoi scegliere gli avvisi, le modalità di contatto e le ore di silenzio.",
+        "plan": "Dove trovo il mio piano?",
+        "planAnswer": "In Piano e fatturazione puoi vedere il tuo piano e confrontare le altre opzioni."
+      },
       "sections": {
         "account": "Account",
         "privacy": "Privacy",
