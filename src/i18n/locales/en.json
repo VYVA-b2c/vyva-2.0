@@ -676,6 +676,21 @@
     "home": {
       "title": "Settings",
       "subtitle": "Manage your account, notifications, privacy, and subscription.",
+      "help": {
+        "title": "Help & support",
+        "email": "Email support",
+        "copy": "Copy email address",
+        "copied": "Email address copied",
+        "failed": "Select the address above to copy it.",
+        "voice": "Talk to VYVA",
+        "questions": "Common questions",
+        "account": "How do I update my details?",
+        "accountAnswer": "Open My account, choose the details to edit, then tap Save changes.",
+        "alerts": "How do I change alerts?",
+        "alertsAnswer": "Open Notifications to choose your alerts, contact preferences and quiet hours.",
+        "plan": "Where can I see my plan?",
+        "planAnswer": "Open Plan & billing to see your current plan and compare other options."
+      },
       "sections": {
         "account": "Account",
         "privacy": "Privacy",

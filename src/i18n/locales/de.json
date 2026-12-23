@@ -517,6 +517,21 @@
     "home": {
       "title": "Einstellungen",
       "subtitle": "Verwalten Sie Ihr Konto, Benachrichtigungen, Datenschutz und Abonnement.",
+      "help": {
+        "title": "Hilfe & Support",
+        "email": "Support per E-Mail",
+        "copy": "E-Mail-Adresse kopieren",
+        "copied": "E-Mail-Adresse kopiert",
+        "failed": "Wähle die Adresse oben zum Kopieren aus.",
+        "voice": "Mit VYVA sprechen",
+        "questions": "Häufige Fragen",
+        "account": "Wie ändere ich meine Daten?",
+        "accountAnswer": "Öffne dein Konto, bearbeite die Angaben und speichere die Änderungen.",
+        "alerts": "Wie ändere ich meine Benachrichtigungen?",
+        "alertsAnswer": "Wähle unter Benachrichtigungen deine Hinweise, Kontaktwege und Ruhezeiten.",
+        "plan": "Wo finde ich meinen Tarif?",
+        "planAnswer": "Unter Tarif und Abrechnung siehst du deinen Tarif und kannst andere Angebote vergleichen."
+      },
       "sections": {
         "account": "Konto",
         "privacy": "Datenschutz",
