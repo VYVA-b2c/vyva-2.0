@@ -53,10 +53,12 @@ export function OnboardingStepLayout({
       </div>
       <div className={contentClassName}>{children}</div>
       {error?.message && <p role="alert" data-testid={error.testId} className="text-red-700">{error.message}</p>}
-      <button className="setup-primary mt-auto" data-testid={action.testId} onClick={action.onClick}
-        disabled={action.disabled || action.isSaving}>
-        {action.isSaving && action.savingLabel ? action.savingLabel : action.label}
-      </button>
+      <div className="setup-action mt-auto">
+        <button className="setup-primary" data-testid={action.testId} onClick={action.onClick}
+          disabled={action.disabled || action.isSaving}>
+          {action.isSaving && action.savingLabel ? action.savingLabel : action.label}
+        </button>
+      </div>
     </OnboardingChrome>
   );
 }

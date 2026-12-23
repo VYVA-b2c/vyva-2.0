@@ -66,3 +66,13 @@
 @media (min-width:1024px) {
   .light-auth [data-testid=auth-card] { padding:24px; border-radius:26px; border:1px solid #e4dced; }
 }
+
+@media (max-width:1023px) and (min-height:641px) {
+  .light-setup main:has(.setup-action) { padding-bottom:90px; }
+  .light-setup main :is(button,input,select) { scroll-margin-bottom:110px; }
+  .light-setup .setup-action {
+    position:fixed; z-index:30; bottom:0; inset-inline:clamp(14px,5vw,24px);
+    max-width:520px; margin-inline:auto; padding:10px 0 max(22px,env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,#faf7fd 12%);
+  }
+}
