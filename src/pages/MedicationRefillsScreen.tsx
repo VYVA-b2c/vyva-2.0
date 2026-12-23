@@ -44,7 +44,7 @@ type InventoryHistory = {
   actorRole: string;
 };
 
-type RefillMedicine = {
+export type RefillMedicine = {
   medicineId: string;
   medicineName: string;
   strength: string | null;

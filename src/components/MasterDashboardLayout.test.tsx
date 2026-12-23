@@ -271,7 +271,7 @@ describe("MasterDashboardLayout Home card presentation", () => {
     render(
       <MasterDashboardLayout
         launcherVariant="homeMaster"
-        intentLayer="concierge"
+        intentLayer
         showCards
         hero={{
           icon: Mic,
@@ -301,7 +301,7 @@ describe("MasterDashboardLayout Home card presentation", () => {
     render(
       <MasterDashboardLayout
         launcherVariant="homeMaster"
-        intentLayer="concierge"
+        intentLayer
         showCards
         hero={{
           icon: Mic,

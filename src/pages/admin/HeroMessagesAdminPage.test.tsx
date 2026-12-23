@@ -26,6 +26,10 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
 }
 
 function rowWithHeadline(headline: string) {
+  const copy: Record<string, { sourceText: string; headline: string; subtitle: string; ctaLabel: string; actionId?: string }> = {
+    es: { sourceText: "Salud", headline, subtitle: "Revision diaria", ctaLabel: "Hablar" },
+    en: { sourceText: "Health", headline: "Care now", subtitle: "Daily review", ctaLabel: "Talk" },
+  };
   return {
     message_id: "health-admin",
     surface: "health",
@@ -36,10 +40,7 @@ function rowWithHeadline(headline: string) {
     safety_levels: [],
     event_types: [],
     activity_types: [],
-    copy: {
-      es: { sourceText: "Salud", headline, subtitle: "Revision diaria", ctaLabel: "Hablar" },
-      en: { sourceText: "Health", headline: "Care now", subtitle: "Daily review", ctaLabel: "Talk" },
-    },
+    copy,
     is_enabled: true,
     admin_notes: "",
     updated_at: "2026-05-31T10:00:00.000Z",

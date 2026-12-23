@@ -1,5 +1,5 @@
 {
-  "total": 66,
+  "total": 33,
   "files": {
     "server/__tests__/admin-marketing.test.ts": 1,
     "server/__tests__/brainCoachCaregiverSummary.test.ts": 1,
@@ -22,28 +22,6 @@
     "server/services/homeFastHelpSync.test.ts": 1,
     "shared/conciergeCanvasState.test.ts": 3,
     "shared/orchestration/compatibilityBoundary.test.ts": 1,
-    "shared/orchestration/flowCatalogue.test.ts": 1,
-    "src/components/MasterDashboardLayout.test.tsx": 2,
-    "src/components/onboarding/useOnboardingElevenLabsSectionRuntime.test.tsx": 1,
-    "src/components/TriageChat.test.tsx": 2,
-    "src/components/voice-canvas/PrescriptionFollowUpVoiceCanvas.test.tsx": 1,
-    "src/crossAppWorkflowCompletionAudit.test.ts": 1,
-    "src/games/ListenCloselyData.test.ts": 2,
-    "src/games/memory/StoryRecallGame.test.tsx": 1,
-    "src/hooks/useShowVyvaSpokenCapture.test.tsx": 1,
-    "src/lib/crossPillarHandoffExecution.test.ts": 1,
-    "src/lib/homeAdminMessages.test.ts": 1,
-    "src/lib/homeResumeOrchestrator.test.ts": 1,
-    "src/lib/onboardingElevenLabsRuntimeAdapter.test.ts": 1,
-    "src/lib/vitalsBluetooth.test.ts": 3,
-    "src/pages/admin/HeroMessagesAdminPage.test.tsx": 2,
-    "src/pages/admin/LearningLibraryAdminPage.test.tsx": 1,
-    "src/pages/HealthScreen.actions.test.ts": 1,
-    "src/pages/MedicationRefillsScreen.test.tsx": 1,
-    "src/pages/SharedCheckinReport.actions.test.tsx": 2,
-    "src/pages/SymptomCheckScreen.report.test.tsx": 1,
-    "src/social/MovementLibraryScreen.test.tsx": 1,
-    "src/social/socialGameHelpers.test.ts": 3,
-    "src/social/TogetherRoomScreen.test.tsx": 3
+    "shared/orchestration/flowCatalogue.test.ts": 1
   }
 }
