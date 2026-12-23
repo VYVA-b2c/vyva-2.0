@@ -24,7 +24,7 @@ import {
   text, integer, boolean, real, timestamp, uuid, jsonb, date, time, numeric, customType, check
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { createInsertSchema } from "drizzle-zod";
+import { createInsertSchema } from "./insertSchema.js";
 import { z } from "zod";
 import type { TriageScanResult } from "./triageScans.js";
 import type { BenefitsEligibilityRule, BenefitsLocalizedText, BenefitsScreeningAnswers } from "./benefits.js";
