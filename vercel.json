@@ -24,6 +24,7 @@
     }
   ],
   "crons": [
+    { "path": "/api/cron/private-checkin", "schedule": "* * * * *" },
     { "path": "/api/cron/bouygues-med", "schedule": "* * * * *" },
     { "path": "/api/cron/brain-coach-bank", "schedule": "*/5 * * * *" },
     {
