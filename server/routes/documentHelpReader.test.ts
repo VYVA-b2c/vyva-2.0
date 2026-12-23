@@ -4,9 +4,9 @@ import type { Request, Response } from "express";
 const createCompletion = vi.fn();
 
 vi.mock("openai", () => ({
-  default: vi.fn().mockImplementation(() => ({
-    chat: { completions: { create: createCompletion } },
-  })),
+  default: class MockOpenAI {
+    chat = { completions: { create: createCompletion } };
+  },
 }));
 
 vi.mock("./offers.js", () => ({
@@ -34,15 +34,13 @@ function mockResponse() {
 const IMAGE = "data:image/jpeg;base64,AAAA";
 
 describe("readDocumentHelpHandler", () => {
-  const originalKey = process.env.OPENAI_API_KEY;
-
   beforeEach(() => {
     createCompletion.mockReset();
-    process.env.OPENAI_API_KEY = "test-key";
+    vi.stubEnv("OPENAI_API_KEY", "test-key");
   });
 
   afterEach(() => {
-    process.env.OPENAI_API_KEY = originalKey;
+    vi.unstubAllEnvs();
   });
 
   it("rejects requests without a document", async () => {

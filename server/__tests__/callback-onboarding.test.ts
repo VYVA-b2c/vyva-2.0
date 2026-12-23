@@ -125,8 +125,8 @@ describe("callback onboarding", () => {
     await trackIntake(res.body.intake_id);
     expect(res.body.next_action).toBe("link_queued");
     expect(res.body.communication).toMatchObject({
-      channel: "email",
-      recipient: email,
+      channel: "sms",
+      recipient: "+34612345679",
       purpose: "send_app_link",
     });
 

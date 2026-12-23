@@ -31,10 +31,11 @@ async function cleanupEmail(email: string) {
       .limit(1);
     if (user) {
       const memberships = await db
-        .select({ profile_id: profileMemberships.profile_id })
+        .select({ profile_id: profileMemberships.profile_id, relationship: profileMemberships.relationship })
         .from(profileMemberships)
         .where(eq(profileMemberships.user_id, user.id));
-      const profileIds = Array.from(new Set([user.id, ...memberships.map((membership) => membership.profile_id)]));
+      const ownedProfileIds = memberships.filter((membership) => membership.relationship === "setup_initiator").map((membership) => membership.profile_id);
+      const profileIds = Array.from(new Set([user.id, ...ownedProfileIds]));
       await db.delete(teamInvitations).where(or(
         eq(teamInvitations.senior_id, user.id),
         eq(teamInvitations.accepted_user_id, user.id),
@@ -366,10 +367,10 @@ describe("Care-team invite claim flow", () => {
   let inviteId: string;
   let inviteToken: string;
 
-  async function register(email: string) {
+  async function register(email: string, setupFor?: "self") {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ email, password })
+      .send({ email, password, ...(setupFor ? { setup_for: setupFor } : {}) })
       .expect(201);
     return { id: res.body.userId as string, token: res.body.token as string };
   }
@@ -379,7 +380,7 @@ describe("Care-team invite claim flow", () => {
     await cleanupEmail(caregiverEmail);
     await cleanupEmail(otherEmail);
 
-    const senior = await register(seniorEmail);
+    const senior = await register(seniorEmail, "self");
     const caregiver = await register(caregiverEmail);
     const other = await register(otherEmail);
 

@@ -8,11 +8,9 @@ import adminSocialRoomsRouter from "../routes/adminSocialRooms.js";
 const openAiResponsesCreateMock = vi.hoisted(() => vi.fn());
 
 vi.mock("openai", () => ({
-  default: vi.fn(() => ({
-    responses: {
-      create: openAiResponsesCreateMock,
-    },
-  })),
+  default: class MockOpenAI {
+    responses = { create: openAiResponsesCreateMock };
+  },
 }));
 
 function buildSocialApp() {

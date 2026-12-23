@@ -331,7 +331,7 @@ describe("Together Room safe haven API", () => {
     expect(unsafe.body.safetyFlags).toContain("money");
   });
 
-  it("excludes hidden Reading Room users from fallback matching", async () => {
+  it("excludes hidden Reading Room users from matching", async () => {
     await request(socialApp)
       .post("/api/social/rooms/reading-room/enter")
       .set("x-user-id", "reading-hidden-poetry-candidate")

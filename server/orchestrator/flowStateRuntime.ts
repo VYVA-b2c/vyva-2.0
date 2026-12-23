@@ -20,7 +20,7 @@ import {
 const TERMINAL_STATES: readonly FlowLifecycleState[] = ["completed", "escalated", "cancelled", "expired", "failed"];
 const ACTIVE_STATES: readonly FlowLifecycleState[] = ["initializing", "active", "waiting_for_user", "waiting_for_tool", "interrupted", "paused", "resuming"];
 const opaqueId = z.string().min(1).max(160).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/);
-const boundedMetadataSchema = z.record(z.string(), z.unknown()).default({});
+const boundedMetadataSchema = z.record(z.string(), z.unknown());
 const completionOutcomeSchema = z.object({
   outcome: z.enum(["completed", "cancelled", "expired", "escalated", "failed"]),
   reason: z.string().min(1).max(256).optional(),
