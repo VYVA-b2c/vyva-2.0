@@ -2,7 +2,7 @@ import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
 import {routeFor,agent} from "../lib/privateAppointment.mjs";
-import {dispatch,finish,receive,purpose} from "../lib/publicCheckin.mjs";
+import {dispatch,finish,receive,purpose,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
@@ -20,16 +20,23 @@ function active(){
 type Context=NonNullable<ReturnType<typeof active>>;
 function eligibility(c:Context){
   const checks=new Map<string,Promise<boolean>>();
-  return async (phone:string,at:number,retry:boolean,count:number,language:string)=>{
+  return async (phone:string,at:number,retry:boolean,count:number,language:string,channel="phone")=>{
     const relay=liveScheduledRelayKey(),apiKey=process.env.ELEVENLABS_API_KEY;
     if(!relay||!apiKey||!process.env.CRON_SECRET||!["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??"")||
       await scheduledContactOptedOut(relay,phone))return false;
+    if(channel==="whatsapp"){
+      const name="wa:"+language;
+      if(!checks.has(name))checks.set(name,graph(c,c.route.accountId+"/message_templates?name="+templateName+"&fields=name,status,language,category,components")
+        .then(r=>r.data?.filter(t=>isUtility(t,language)).length===1));
+      if(!await checks.get(name))return false;
+    }
     const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
     const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(at);
     // Only the recipient's explicitly confirmed B2C schedule and selected
     // retries run at any hour. Keep the shared policy and daily limits intact.
     const scheduledPolicy={...policy,quietHoursStart:policy.quietHoursEnd};
-    if(outboundDecision({policy:scheduledPolicy,local_time,calls_today:count,purpose:retry?"checkin_retry":"checkin",requested_channel:"voice_outbound"}).decided_channel!=="voice_outbound")return false;
+    const requested_channel=channel==="whatsapp"?"whatsapp_outbound":"voice_outbound";
+    if(outboundDecision({policy:scheduledPolicy,local_time,calls_today:count,purpose:retry?"checkin_retry":"checkin",requested_channel}).decided_channel!==requested_channel)return false;
     if(!checks.has(language))checks.set(language,isolatedLine(c,apiKey,language));
     if(!await checks.get(language))throw Error("Check-in voice route unavailable");
     return true;
@@ -63,6 +70,14 @@ export async function runCheckins(){
     const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),body:JSON.stringify(body)});
     if(!response.ok)throw Error("Check-in call not acknowledged");
     return response.json();
+  },Date.now(),async(phone:string,language:string)=>{
+    const response=await graph(c,c.route.phoneId+"/messages",{
+      messaging_product:"whatsapp",to:phone.slice(1),type:"template",
+      template:{name:templateName,language:{code:locale(language)},components:["well","call"].map((action,index)=>({
+        type:"button",sub_type:"quick_reply",index:String(index),parameters:[{type:"payload",payload:"vyva_checkin_"+action}]
+      }))}
+    });
+    return response.messages?.[0]?.id;
   });
   // Only reconcile conversations we actually dispatched. Never redial on transport failure.
   const pending=await pool.query(`select metadata->>'conversation' as cid from communications_log where purpose=$1
