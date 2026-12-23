@@ -435,7 +435,11 @@ let writes = 0;
 for (let i = 0; i < 2; i++)
   await remember(db, key, route, payload, svc.checkin, async (input) => {
     writes++;
-    assert(input.includes("triste") && !input.includes(phone));
+    assert(
+      !input.includes("triste") &&
+        input.includes("[redacted]") &&
+        !input.includes(phone),
+    );
     return mockNotes();
   });
 assert.equal(writes, 1);
