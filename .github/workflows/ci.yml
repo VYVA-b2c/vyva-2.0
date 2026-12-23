@@ -211,6 +211,35 @@ jobs:
       - name: Verify provider audit selection survives ranking changes
         run: node ./scripts/run-vitest.mjs server/routes/appointments.verification.test.ts
 
+      # These suites recreate tables or schemas, so give each its own database
+      # on the existing disposable PostgreSQL service.
+      - name: Create isolated check-in and package billing databases
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+
+          const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+          await client.connect();
+          try {
+            await client.query("create database vyva_task9_test");
+            await client.query("create database vyva_package_test");
+          } finally {
+            await client.end();
+          }
+          NODE
+
+      - name: Verify health check-in persistence and retries on PostgreSQL
+        env:
+          TASK9_POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/vyva_task9_test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vyva_task9_test
+        run: node ./scripts/run-vitest.mjs --testTimeout=180000 server/routes/checkins.task9.postgres.test.ts
+
+      - name: Verify package billing on PostgreSQL with simulated Stripe
+        env:
+          PACKAGE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vyva_package_test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vyva_package_test
+        run: node ./scripts/run-vitest.mjs --testTimeout=180000 server/services/packageBilling.integration.test.ts
+
   task11-postgres-freeze-proof:
     runs-on: ubuntu-latest
     services:

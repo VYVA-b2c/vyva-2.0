@@ -1480,7 +1480,12 @@ async function updateTrend(userId: string, answers: CheckinAnswers, result: AiCh
         consecutive_poor_sleep, consecutive_no_social, consecutive_low_mood,
         caregiver_flag_active, flag_reason, flag_triggered_at, updated_at
       ) values (
-        $1,1,1,$2,1,$3,$4,$5,$6,$7,$8,$9,$10,case when $9 then now() else null end,now()
+        $1,1,1,$2,1,$3,$4,
+        case when $5::boolean then 1 else 0 end,
+        case when $6::boolean then 1 else 0 end,
+        case when $7::boolean then 1 else 0 end,
+        case when $8::boolean then 1 else 0 end,
+        $9,$10,case when $9 then now() else null end,now()
       )
       on conflict (user_id) do update set
         streak_days = case
