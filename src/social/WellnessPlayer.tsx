@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { controls, upright } from "@/lib/wellnessControl";
 import { subscribeWellnessVoiceTools } from "@/lib/wellnessVoiceBridge";
 import {
@@ -83,11 +83,15 @@ export default function WellnessPlayer({
   update.current = notify;
   const lang = getMovementExerciseLanguage(language),
     copy = labels[lang as keyof typeof labels] || labels.en;
-  const cards = getMovementExerciseCards(lang);
-  const ids = (allowed ?? cards.map((c) => c.id)).filter(
-    (k) => position !== "seated" || !upright.has(k),
+  const cards = useMemo(() => getMovementExerciseCards(lang), [lang]);
+  const ids = useMemo(
+    () =>
+      (allowed ?? cards.map((c) => c.id)).filter(
+        (k) => position !== "seated" || !upright.has(k),
+      ),
+    [allowed, cards, position],
   );
-  const keys = ids.join(",");
+  const connected = Boolean(notify);
   const send = (s: string) => {
     try {
       update.current?.(s);
@@ -125,7 +129,7 @@ export default function WellnessPlayer({
       send,
     );
     ctl.current = c;
-    const off = notify ? subscribeWellnessVoiceTools(c.handle) : undefined;
+    const off = connected ? subscribeWellnessVoiceTools(c.handle) : undefined;
     if (initial)
       void c.handle("select_wellness_routine", { routine_id: initial });
     return () => {
@@ -133,7 +137,7 @@ export default function WellnessPlayer({
       c.close();
       ctl.current = null;
     };
-  }, [keys, lang, position, pace, initial, !!notify]);
+  }, [cards, ids, lang, position, pace, initial, connected]);
   const { id, state, text, step } = view,
     playing = state === "playing";
   useEffect(() => {
