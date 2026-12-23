@@ -299,7 +299,7 @@ export default function AdminActivityPage() {
               <h2 className="mt-1 font-serif text-3xl leading-tight">Activity log</h2>
               <p className="mt-1 text-sm text-[#7d6b65]" data-testid="admin-activity-visible-count">{filteredItems.length} visible of {items.length} loaded events.</p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-[minmax(220px,360px)_180px_180px_auto]">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,360px)_180px_180px_auto]">
               <label className="relative block">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9b8b85]" size={16} />
                 <input
