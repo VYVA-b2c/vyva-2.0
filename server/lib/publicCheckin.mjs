@@ -2,7 +2,58 @@ import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from 
 import {hash,agent,callBody} from "./privateAppointment.mjs";
 
 export const purpose="vyva_b2c_checkin_weekly_v1";
-const weekdays={es:"lun mar mié jue vie sáb dom",fr:"lun mar mer jeu ven sam dim"};
+const copy={
+  "es": [
+    "Confirmo llamadas automáticas semanales en español",
+    "lun mar mié jue vie sáb dom",
+    "Reintentos sin respuesta",
+    "Sin reintentos",
+    "Llamadas semanales activadas. Primera llamada",
+    "Para cancelar, envía STOP VYVA.",
+    "Llamadas VYVA canceladas.",
+    "Llamadas no activadas. Revisa tus preferencias."
+  ],
+  "fr": [
+    "Je confirme les appels automatiques hebdomadaires en français",
+    "lun mar mer jeu ven sam dim",
+    "Rappels sans réponse",
+    "Sans rappel",
+    "Appels hebdomadaires activés. Premier appel",
+    "Pour arrêter, envoyez STOP VYVA.",
+    "Appels VYVA arrêtés.",
+    "Appels non activés. Vérifiez vos préférences."
+  ],
+  "en": [
+    "I confirm weekly automated calls in English",
+    "Mon Tue Wed Thu Fri Sat Sun",
+    "Retries if unanswered",
+    "No retries",
+    "Weekly calls activated. First call",
+    "Send STOP VYVA to cancel.",
+    "VYVA calls cancelled.",
+    "Calls not activated. Check your preferences."
+  ],
+  "de": [
+    "Ich bestätige wöchentliche automatische Anrufe auf Deutsch",
+    "Mo Di Mi Do Fr Sa So",
+    "Wiederholungen bei Nichterreichen",
+    "Keine Wiederholungen",
+    "Wöchentliche Anrufe aktiviert. Erster Anruf",
+    "Zum Beenden STOP VYVA senden.",
+    "VYVA-Anrufe beendet.",
+    "Anrufe nicht aktiviert. Bitte Einstellungen prüfen."
+  ],
+  "pt": [
+    "Confirmo chamadas automáticas semanais em português",
+    "seg ter qua qui sex sáb dom",
+    "Novas tentativas se não atender",
+    "Sem novas tentativas",
+    "Chamadas semanais ativadas. Primeira chamada",
+    "Para cancelar, envie STOP VYVA.",
+    "Chamadas VYVA canceladas.",
+    "Chamadas não ativadas. Verifique as preferências."
+  ]
+};
 const clock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
 export function nextDue(p,now){
   const first=Date.parse(clock.format(now).slice(0,10)+"T12:00Z");
@@ -20,15 +71,17 @@ export function nextDue(p,now){
 export function parseRequest(m){
   if(m.type!=="text"||!/^\+34[6789]\d{8}$/.test(m.from))return;
   const [title,when,retry,tag,...extra]=m.text.trim().split(/\r?\n/);
-  const language=title==="VYVA · Confirmo llamadas automáticas semanales en español"?"es":
-    ["fr","en","de","pt"].find((_,i)=>title==="VYVA · Je confirme les appels automatiques hebdomadaires en "+["français","anglais","allemand","portugais"][i]);
+  const language=Object.keys(copy).find(l=>title==="VYVA · "+copy[l][0]);
   if(!language||extra.length||!tag||tag!=="#"+hash(m.from+"|"+[title,when,retry].join("\n")).slice(0,16))return;
   const [labels,time,tz,...rest]=when.split(" · ");
   if(rest.length||tz!=="Paris"||!/^(0[89]|1\d|20):[0-5]\d$/.test(time))return;
-  const days=labels.split(", ").map(v=>(weekdays[language]||weekdays.fr).split(" ").indexOf(v)+1);
+  const days=labels.split(", ").map(v=>copy[language][1].split(" ").indexOf(v)+1);
   if(days.includes(0)||new Set(days).size!==days.length)return;
-  const match=(language==="es"?/^Reintentos sin respuesta: ([0-4]) x (0|10|15|30) min$/:/^Rappels sans réponse : ([0-4]) x (0|10|15|30) min$/).exec(retry);
-  if(!match||(+match[1]===0)!==(+match[2]===0))return;
+  if(retry===copy[language][3])return {days,time,language,retries:0,delay:0};
+  const prefix=copy[language][2]+": ";
+  if(!retry.startsWith(prefix))return;
+  const match=/^([1-4]) x (10|15|30) min$/.exec(retry.slice(prefix.length));
+  if(!match)return;
   return {days,time,language,retries:+match[1],delay:+match[2]};
 }
 
@@ -57,11 +110,11 @@ async function acknowledge(db,id,m,reply){
     returning metadata`,[id,purpose,receipt]);
   const p=claim.rows[0]?.metadata;
   if(!p)return;
-  const es=p.language==="es";
-  let body=es?"Llamadas de VYVA canceladas.":"Appels VYVA arrêtés.";
+  const words=copy[p.language]||copy.es;
+  let body=words[6];
   if(p.phase==="active"){
-    const first=new Intl.DateTimeFormat(es?"es":"fr",{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(p.due);
-    body=es?"Llamadas semanales activadas. Primera llamada: "+first+" (París). Para cancelar, envía STOP VYVA.":"Appels hebdomadaires activés. Premier appel le "+first+" (Paris). Pour arrêter, envoyez STOP VYVA.";
+    const first=new Intl.DateTimeFormat(p.language,{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(p.due);
+    body=words[4]+" · "+first+" (Paris). "+words[5];
   }
   try{await reply(m.from,body)}
   catch(error){
@@ -100,9 +153,9 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     await reply(m.from,"VYVA · Vérifiez le numéro et renvoyez le message sans modification. / Comprueba el número y envía el mensaje sin cambios.");
     return true;
   }
-  const due=nextDue(p,now),es=p.language==="es";
+  const due=nextDue(p,now);
   if(!await allowed(m.from,due,false,0,p.language)){
-    await reply(m.from,es?"No se han activado las llamadas. Revisa tus preferencias.":"Appels non activés. Vérifiez vos préférences.");
+    await reply(m.from,copy[p.language][7]);
     return true;
   }
   const data={...p,stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};

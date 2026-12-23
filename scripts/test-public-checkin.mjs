@@ -6,7 +6,7 @@ const key="a".repeat(64),route={digits:"34856634176",line:"test",phoneId:"mock"}
 const phone="+34600000000";
 const msg=(from=phone,language="es")=>{
  const body=language==="es"?"VYVA · Confirmo llamadas automáticas semanales en español\nsáb, dom · 10:01 · Paris\nReintentos sin respuesta: 2 x 10 min":
-  "VYVA · Je confirme les appels automatiques hebdomadaires en français\nsam, dim · 10:01 · Paris\nRappels sans réponse : 2 x 10 min";
+  "VYVA · Je confirme les appels automatiques hebdomadaires en français\nsam, dim · 10:01 · Paris\nRappels sans réponse: 2 x 10 min";
  return {id:"wamid.example"+from,type:"text",text:body+"\n#"+hash(from+"|"+body).slice(0,16),from,receivedAt:new Date(now).toISOString()};
 };
 assert.equal(parseRequest(msg()).language,"es");
