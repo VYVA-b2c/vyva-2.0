@@ -54,6 +54,42 @@ const copy={
     "Chamadas não ativadas. Verifique as preferências."
   ]
 };
+const messages={
+  "fr": [
+    "Je confirme les messages WhatsApp hebdomadaires en français",
+    "Appel uniquement sur demande"
+  ],
+  "es": [
+    "Confirmo mensajes semanales de WhatsApp en español",
+    "Llamada solo a petición"
+  ],
+  "de": [
+    "Ich bestätige wöchentliche WhatsApp-Nachrichten auf Deutsch",
+    "Anruf nur auf Wunsch"
+  ],
+  "en": [
+    "I confirm weekly WhatsApp messages in English",
+    "Call only on request"
+  ],
+  "pt": [
+    "Confirmo mensagens semanais de WhatsApp em português",
+    "Chamada apenas a pedido"
+  ]
+};
+const labels={
+ fr:["Ça va bien","Appelez-moi","Premier message WhatsApp","Messages arrêtés.","Messages non activés."],
+ es:["Estoy bien","Llámame","Primer mensaje de WhatsApp","Mensajes cancelados.","Mensajes no activados."],
+ de:["Mir geht es gut","Rufen Sie mich an","Erste WhatsApp-Nachricht","Nachrichten abbestellt.","Nachrichten nicht aktiviert."],
+ pt:["Estou bem","Ligue-me","Primeira mensagem de WhatsApp","Mensagens canceladas.","Mensagens não ativadas."],
+ en:["I’m doing well","Call me","First WhatsApp message","Messages stopped.","Messages not activated."]
+};
+export const templateName="vyva_scheduled_checkin_utility_v2";
+export const locale=language=>language==="pt"?"pt_PT":language;
+export function isUtility(t,language){
+ const buttons=t?.components?.find(c=>c.type==="BUTTONS")?.buttons;
+ return t?.name===templateName&&t.status==="APPROVED"&&t.category==="UTILITY"&&t.language===locale(language)
+   &&buttons?.length===2&&buttons.every((b,i)=>b.type==="QUICK_REPLY"&&b.text===labels[language][i]);
+}
 const clock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
 export function nextDue(p,now){
   const first=Date.parse(clock.format(now).slice(0,10)+"T12:00Z");
@@ -73,12 +109,14 @@ export function nextDue(p,now){
 export function parseRequest(m){
   if(m.type!=="text"||!/^\+34[6789]\d{8}$/.test(m.from))return;
   const [title,when,retry,tag,...extra]=m.text.trim().split(/\r?\n/);
-  const language=Object.keys(copy).find(l=>title==="VYVA · "+copy[l][0]);
+  const wa=Object.keys(messages).find(l=>title==="VYVA · "+messages[l][0]);
+  const language=wa||Object.keys(copy).find(l=>title==="VYVA · "+copy[l][0]);
   if(!language||extra.length||!tag||tag!=="#"+hash(m.from+"|"+[title,when,retry].join("\n")).slice(0,16))return;
   const [labels,time,tz,...rest]=when.split(" · ");
   if(rest.length||tz!=="Paris"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;
   const days=labels.split(", ").map(v=>copy[language][1].split(" ").indexOf(v)+1);
   if(days.includes(0)||new Set(days).size!==days.length)return;
+  if(wa)return retry===messages[wa][1]?{days,time,language,retries:0,delay:0,channel:"whatsapp"}:undefined;
   if(retry===copy[language][3])return {days,time,language,retries:0,delay:0};
   const prefix=copy[language][2]+": ";
   if(!retry.startsWith(prefix))return;
@@ -113,10 +151,11 @@ async function acknowledge(db,id,m,reply){
   const p=claim.rows[0]?.metadata;
   if(!p)return;
   const words=copy[p.language]||copy.es;
-  let body=words[6];
+  const wa=p.channel==="whatsapp"?labels[p.language]:null;
+  let body=wa?wa[3]:words[6];
   if(p.phase==="active"){
     const first=new Intl.DateTimeFormat(p.language,{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(p.due);
-    body=words[4]+" · "+first+" (Paris). "+words[5];
+    body=(wa?wa[2]:words[4])+" · "+first+" (Paris). "+words[5];
   }
   try{await reply(m.from,body)}
   catch(error){
@@ -128,14 +167,29 @@ async function acknowledge(db,id,m,reply){
 export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   const stamp=Date.parse(m.receivedAt),stop=/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
   const request=m.type==="text"&&m.text.startsWith("VYVA · ");
-  if(!stop&&!request)return false;
+  const button=m.type==="button"&&m.replyTo&&Object.values(labels).some(l=>l.slice(0,2).includes(m.text));
+  if(!stop&&!request&&!button)return false;
   if(!/^\+34[6789]\d{8}$/.test(m.from))return false;
   const {id,recipient}=identity(key,m.from);
   if(!Number.isFinite(stamp)||stamp>now+60000)return request;
+  if(button){
+    const row=await db.query(`select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active'
+      and metadata->>'channel'='whatsapp' and metadata->>'messageId'=$3`,[id,purpose,m.replyTo]);
+    const p=row.rows[0]?.metadata;
+    if(!p||!p.consent||p.sender!==route.phoneId||p.line!==route.line)return false;
+    const [well,call]=labels[p.language];
+    if(stamp<p.messageDue||stamp>=p.due||now>=p.due||now-stamp>3600000)return true;
+    if(m.text!==well&&m.text!==call)return true;
+    const patch=m.text===call?{callbackAt:now,requested:true}:{well:true};
+    await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
+      and metadata->>'phase'='active' and metadata->>'messageId'=$3 and metadata->>'requested'='false'`,
+      [id,purpose,m.replyTo,JSON.stringify(patch)]);
+    return true;
+  }
   if(stop){
     await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
       values ($1,'whatsapp',$2,$3,'accepted',jsonb_build_object('phase','stopped','stamp',$4::bigint,'receipt',$5::text,'language','es'))
-      on conflict(id) do update set metadata=excluded.metadata||jsonb_build_object('language',communications_log.metadata->>'language')
+      on conflict(id) do update set metadata=excluded.metadata||jsonb_build_object('channel',communications_log.metadata->>'channel','language',communications_log.metadata->>'language')
       where communications_log.purpose=$3 and communications_log.recipient=$2 and
         ((communications_log.metadata->>'stamp')::bigint<$4 or
          ((communications_log.metadata->>'stamp')::bigint=$4 and communications_log.metadata->>'phase'='active'))`,
@@ -156,8 +210,8 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     return true;
   }
   const due=nextDue(p,now);
-  if(!await allowed(m.from,due,false,0,p.language)){
-    await reply(m.from,copy[p.language][7]);
+  if(!await allowed(m.from,due,false,0,p.language,p.channel)){
+    await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
     return true;
   }
   const data={...p,stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
@@ -171,9 +225,9 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   return true;
 }
 
-export async function dispatch(db,key,route,allowed,send,now=Date.now()){
+export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMessage=undefined){
   const rows=await db.query(`select id,metadata from communications_log where purpose=$1 and metadata->>'phase'='active'
-    and (metadata->>'due')::bigint <= $2 order by (metadata->>'due')::bigint desc`,[purpose,now]);
+    and ((metadata->>'due')::bigint <= $2 or (metadata->>'callbackAt')::bigint <= $2) order by (metadata->>'due')::bigint desc`,[purpose,now]);
   const queue=rows.rows.slice();
   let errors=0;
   async function worker(){
@@ -182,11 +236,28 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now()){
       try{
         const phone=reveal(key,p.number);
         if(identity(key,phone).id!==id||p.line!==route.line||p.sender!==route.phoneId||!p.consent||!["es","fr","en","de","pt"].includes(p.language))continue;
-        const date=clock.format(p.due).slice(0,10),count=p.lastDate===date?Number(p.count):0;
-        const fresh=()=>Math.max(Date.now(),now)-p.due<120000;
-        const go=fresh()&&await allowed(phone,p.due,p.attempt>0,count,p.language)&&fresh();
-        const appointment=randomUUID(),patch={due:nextDue(p,now),attempt:0};
-        if(go)Object.assign(patch,{call:appointment,lastDate:date,count:count+1,attempted:p.attempt,claim:p.due,outcome:"claimed",conversation:null});
+        if(p.channel&&p.channel!=="whatsapp")continue;
+        const wa=p.channel==="whatsapp";
+        const callback=wa&&p.callbackAt>0&&p.callbackAt<=now&&p.due>now;
+        const message=wa&&!callback;
+        const at=callback?p.callbackAt:p.due;
+        const date=clock.format(at).slice(0,10),count=p.lastDate===date?Number(p.count):0;
+        const fresh=()=>Math.max(Date.now(),now)-at<120000;
+        const go=fresh()&&await allowed(phone,at,p.attempt>0,count,p.language,message?"whatsapp":"phone")&&fresh();
+        const appointment=randomUUID(),patch=callback?{callbackAt:null}:{due:nextDue(p,now),attempt:0};
+        if(message){
+          Object.assign(patch,{callbackAt:null,messageId:null,messageDue:p.due,requested:false,well:false,outcome:go?"sending":"skipped"});
+          const result=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
+            and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
+          if(!go||!result.rows.length||!fresh())continue;
+          const messageId=await sendMessage(phone,p.language);
+          if(!messageId)throw Error("Missing message receipt");
+          await db.query(`update communications_log set metadata=metadata||jsonb_build_object('messageId',$4::text,'outcome','sent')
+            where id=$1 and purpose=$2 and metadata->>'receipt'=$3 and metadata->>'messageDue'=$5 and metadata->>'outcome'='sending'`,
+            [id,purpose,p.receipt,messageId,String(at)]);
+          continue;
+        }
+        if(go)Object.assign(patch,{call:appointment,lastDate:date,count:count+1,attempted:p.attempt,claim:at,outcome:"claimed",conversation:null});
         const claimed=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
           and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
         if(!go||!claimed.rows.length||!fresh())continue;
