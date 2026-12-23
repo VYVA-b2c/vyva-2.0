@@ -1,3 +1,4 @@
+import {appointmentCredential} from "./checkinCredential.mjs";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { keys } from "../memory/callerIdeas.mjs";
 import { purpose, nextDue, protect, reveal } from "./publicCheckin.mjs";
@@ -31,7 +32,7 @@ function schedule(p) {
       };
 }
 export async function manage(db, key, header, b, now = Date.now()) {
-  const secret = process.env.CHECKIN_VOICE_TOOL_SECRET;
+  const secret = appointmentCredential(b?.appointment_id);
   if (
     process.env.CHECKIN_VOICE_CHANGES_ENABLED !== "true" ||
     !secret ||

@@ -13,7 +13,10 @@ import {
 import { recordMood, purgeMood, recent } from "../server/lib/checkinMood.mjs";
 const db = new PGlite(),
   key = randomBytes(32).toString("hex"),
-  header = randomBytes(32).toString("hex");
+  root = randomBytes(32).toString("hex"),
+  header = createHmac("sha256", root)
+    .update("checkin-voice-v1:a")
+    .digest("hex");
 await db.exec(
   "create table communications_log(id text primary key,purpose text,metadata jsonb)",
 );
@@ -53,7 +56,7 @@ const tool = (action, args = {}, t = now) =>
   );
 delete process.env.CHECKIN_VOICE_CHANGES_ENABLED;
 assert((await tool("stop_all")).error);
-process.env.CHECKIN_VOICE_TOOL_SECRET = header;
+process.env.CHECKIN_VOICE_TOOL_SECRET = root;
 process.env.CHECKIN_VOICE_CHANGES_ENABLED = "true";
 assert((await tool("stop_all", { conversation_id: "other" })).error);
 assert((await tool("get_schedule", { appointment_id: "other" })).error);
@@ -154,4 +157,60 @@ await finish(
 assert.equal((await state()).outcome, "failed");
 assert.equal(new Date((await state()).due).toISOString(), next);
 assert((await tool("get_schedule")).error);
+import { collectTone } from "../server/lib/checkinMood.mjs";
+import { appointmentCredential } from "../server/lib/checkinCredential.mjs";
+assert(
+  appointmentCredential("a") === header &&
+    appointmentCredential("b") !== header,
+);
+process.env.CHECKIN_MEMORY_ENABLED = "true";
+let calls = 0;
+for (const mood of [false, true]) {
+  await db.query("update communications_log set metadata=$1", [
+    JSON.stringify({
+      ...p,
+      mood,
+      claim: now,
+      outcome: "done",
+      tonePending: "c",
+    }),
+  ]);
+  const mock = async (url) => {
+    calls++;
+    assert.equal(new URL(url).searchParams.get("summary_mode"), "exclude");
+    const hit = {
+      agent_id: "test",
+      conversation_id: "c",
+      direction: "outbound",
+      status: "done",
+      sentiment_analysis: {
+        overall_label: "negative",
+        num_scored_user_turns: 5,
+      },
+    };
+    return {
+      ok: true,
+      json: async () => ({
+        conversations: [
+          {
+            ...hit,
+            conversation_id: "another",
+            sentiment_analysis: {
+              overall_label: "positive",
+              num_scored_user_turns: 7,
+            },
+          },
+          hit,
+        ],
+      }),
+    };
+  };
+  await collectTone(db, key, "test", "mock", mock, now);
+  await collectTone(db, key, "test", "mock", mock, now);
+  assert.equal(calls, Number(mood));
+  assert.equal(
+    recent(await state(), key, now)[0]?.label,
+    mood ? "low" : undefined,
+  );
+}
 await db.close();

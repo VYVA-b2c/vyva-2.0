@@ -1,5 +1,5 @@
 import {manage} from "../lib/manageCheckin.mjs";
-import {purgeMood} from "../lib/checkinMood.mjs";
+import {purgeMood,collectTone} from "../lib/checkinMood.mjs";
 import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
@@ -92,6 +92,7 @@ export async function runCheckins(){
     });
     return response.messages?.[0]?.id;
   },memory);
+  await collectTone(pool,c.key,agent,apiKey).catch(()=>undefined);
   if(process.env.CHECKIN_MEMORY_ENABLED==="true"){
     const pendingRemoval=await pool.query("select id from communications_log where purpose=$1 and metadata->>'forget'='true' limit 20",[purpose]);
     for(const {id} of pendingRemoval.rows)await memory({id,purpose,remove:true}).catch(()=>undefined);
