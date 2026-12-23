@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { TFunction } from "i18next";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n";
@@ -13,8 +12,8 @@ import {
 } from "./HealthScreen";
 import { SHOW_VYVA_USE_CASE_IDS } from "../../shared/showVyvaFlow";
 
-const spanishT = ((key: string, fallback?: string) => translate("es", key, fallback)) as TFunction;
-const englishT = ((key: string, fallback?: string) => translate("en", key, fallback)) as TFunction;
+const spanishT = (key: string, fallback?: string) => translate("es", key, fallback);
+const englishT = (key: string, fallback?: string) => translate("en", key, fallback);
 
 describe("DailyCheckinCard", () => {
   it("uses localized Spanish copy instead of English API status copy", () => {

@@ -18,7 +18,7 @@ export type ConciergeAppointmentCanvasOption = {
   label: string;
   description?: string;
   availability?: string;
-  providerSource?: "saved" | "external" | "manual";
+  providerSource?: "saved" | "external" | "manual" | "partner";
 };
 
 export type ConciergeAppointmentCanvasCopy = {

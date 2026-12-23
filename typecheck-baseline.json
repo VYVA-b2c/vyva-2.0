@@ -1,5 +1,5 @@
 {
-  "total": 636,
+  "total": 491,
   "files": {
     "server/__tests__/admin-lifecycle-profile.test.ts": 1,
     "server/__tests__/admin-marketing.test.ts": 1,
@@ -129,7 +129,6 @@
     "src/hooks/useShowVyvaSpokenCapture.test.tsx": 1,
     "src/hooks/useVyvaVoice.ts": 4,
     "src/i18n/diacritics.test.ts": 1,
-    "src/i18n/index.ts": 12,
     "src/lib/conciergeLocalCanvasTasks.ts": 1,
     "src/lib/contactChannels.ts": 1,
     "src/lib/crossPillarHandoffExecution.test.ts": 1,
@@ -157,12 +156,9 @@
     "src/pages/CheckHowIFeelScreen.tsx": 1,
     "src/pages/ConciergePickerScreen.tsx": 2,
     "src/pages/ConciergeScreen.test.tsx": 5,
-    "src/pages/ConciergeScreen.tsx": 44,
     "src/pages/ConciergeShoppingScreen.tsx": 1,
     "src/pages/HealthScreen.actions.test.ts": 1,
-    "src/pages/HealthScreen.test.tsx": 10,
-    "src/pages/HealthScreen.tsx": 15,
-    "src/pages/HomeScreen.tsx": 9,
+    "src/pages/HealthScreen.test.tsx": 5,
     "src/pages/LoginPage.tsx": 5,
     "src/pages/LongevityScreen.tsx": 6,
     "src/pages/MedicationRefillsScreen.test.tsx": 1,
@@ -177,13 +173,11 @@
     "src/pages/SymptomCheckScreen.tsx": 1,
     "src/social/AdvisorHub.tsx": 1,
     "src/social/CuratedEventsExperience.tsx": 2,
-    "src/social/GamesRoomScreen.tsx": 33,
     "src/social/MovementExerciseGuideScreen.tsx": 1,
     "src/social/MovementLibraryScreen.test.tsx": 1,
     "src/social/MusicRoomScreen.tsx": 1,
-    "src/social/RoomScreen.tsx": 26,
     "src/social/socialGameHelpers.test.ts": 3,
     "src/social/TogetherRoomScreen.test.tsx": 3,
-    "src/social/TogetherRoomScreen.tsx": 9
+    "src/social/TogetherRoomScreen.tsx": 8
   }
 }

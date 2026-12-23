@@ -140,7 +140,9 @@ type KnowledgeItem = {
   comments: FeedComment[];
 };
 
-const ROOM_TOPIC_HINTS: Record<string, Record<SocialLanguage, string>> = {
+type RoomLocalized<T> = Record<"es" | "en" | "de", T> & Partial<Record<SocialLanguage, T>>;
+
+const ROOM_TOPIC_HINTS: Record<string, RoomLocalized<string>> = {
   "garden-chat": {
     es: "Hoy hablamos de plantas alegres para una ventana luminosa.",
     de: "Heute sprechen wir über Pflanzen für ein helles Fenster.",
@@ -168,7 +170,7 @@ const ROOM_TOPIC_HINTS: Record<string, Record<SocialLanguage, string>> = {
   },
 };
 
-const ROOM_QUICK_QUESTIONS: Record<string, Record<SocialLanguage, string[]>> = {
+const ROOM_QUICK_QUESTIONS: Record<string, RoomLocalized<string[]>> = {
   "garden-chat": {
     es: ["¿Qué planta me recomiendas?", "Tengo poca luz", "¿Cada cuánto la riego?"],
     de: ["Welche Pflanze empfiehlst du?", "Ich habe wenig Licht", "Wie oft gieße ich sie?"],
@@ -196,7 +198,7 @@ const ROOM_QUICK_QUESTIONS: Record<string, Record<SocialLanguage, string[]>> = {
   },
 };
 
-const ROOM_KNOWLEDGE_FEED: Record<string, Record<SocialLanguage, Array<Omit<KnowledgeItem, "id">>>> = {
+const ROOM_KNOWLEDGE_FEED: Record<string, RoomLocalized<Array<Omit<KnowledgeItem, "id">>>> = {
   "garden-chat": {
     es: [
       {
@@ -1274,7 +1276,7 @@ function getReadingBridgePrompt(language: SocialLanguage) {
 }
 
 function getReadingTopicLabel(tag: string, language: SocialLanguage) {
-  const labels: Record<string, Record<SocialLanguage, string>> = {
+  const labels: Record<string, RoomLocalized<string>> = {
     books: { es: "libros", de: "Buecher", en: "books" },
     literature: { es: "literatura", de: "Literatur", en: "literature" },
     poetry: { es: "poesia", de: "Poesie", en: "poetry" },

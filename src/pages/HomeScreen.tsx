@@ -752,6 +752,7 @@ type HomeScreenProps = {
 const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {}) => {
   const { guardPath, readiness, canUseService } = useServiceGate();
   const { t } = useTranslation();
+  const translateHome = useCallback<HomeTranslate>((key, fallback, values) => values === undefined ? t(key, fallback) : t(key, fallback, values), [t]);
   const { language } = useLanguage();
   const { data: heroHomeState } = useQuery<{
     audience: "elder";
@@ -1125,7 +1126,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
   }, [firstName, language, timeGreetingKey, t]);
 
   const handleNavigate = useCallback((path: string, options?: NavigateOptions) => {
-    guardPath(path, options);
+    return guardPath(path, options);
   }, [guardPath]);
 
   const handleHomeShellNavigate = useCallback((path: string, options?: NavigateOptions) => {
@@ -2518,19 +2519,19 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
   const activeConciergeTaskText = activeConciergeHomeTask
     ? activeConciergeShowVyvaTask
       ? showVyvaResumeActionLabel(activeConciergeHomeTask.action_payload, language)
-      : conciergeHomeTaskLabel(activeConciergeHomeTask, t)
+      : conciergeHomeTaskLabel(activeConciergeHomeTask, translateHome)
     : "";
-  const conciergeHomeStepText = activeConciergeHomeTask ? conciergeHomeStepLabel(activeConciergeHomeTask, t, language === "es") : "";
-  const conciergeHomeKickerText = activeConciergeHomeTask ? conciergeHomeKickerLabel(activeConciergeHomeTask, t, language === "es") : "";
-  const conciergeHomeTitlePrefixText = activeConciergeHomeTask ? conciergeHomeTitlePrefix(activeConciergeHomeTask, t) : "";
+  const conciergeHomeStepText = activeConciergeHomeTask ? conciergeHomeStepLabel(activeConciergeHomeTask, translateHome, language === "es") : "";
+  const conciergeHomeKickerText = activeConciergeHomeTask ? conciergeHomeKickerLabel(activeConciergeHomeTask, translateHome, language === "es") : "";
+  const conciergeHomeTitlePrefixText = activeConciergeHomeTask ? conciergeHomeTitlePrefix(activeConciergeHomeTask, translateHome) : "";
   const activeConciergeWaitingOnProvider = activeConciergeHomeTask ? conciergeHomeIsWaitingOnProvider(activeConciergeHomeTask) : false;
   const activeConciergeWaitingText = activeConciergeHomeTask && activeConciergeWaitingOnProvider
-    ? conciergeHomeWaitingLabel(activeConciergeHomeTask, conciergeClockMs, language, t)
+    ? conciergeHomeWaitingLabel(activeConciergeHomeTask, conciergeClockMs, language, translateHome)
     : conciergeHomeStepText;
   const activeConciergeCanvasState = activeConciergeHomeTask
     ? conciergeHomeCanvasState(activeConciergeHomeTask)
     : null;
-  const activeConciergeProviderText = activeConciergeHomeTask ? conciergeHomeProviderLabel(activeConciergeHomeTask, t) : "";
+  const activeConciergeProviderText = activeConciergeHomeTask ? conciergeHomeProviderLabel(activeConciergeHomeTask, translateHome) : "";
   const activeConciergeCanvasCopy = activeConciergeCanvasState
     ? conciergeCanvasExplainability(activeConciergeCanvasState, language === "es", {
         providerName: activeConciergeProviderText,
@@ -2731,7 +2732,7 @@ const HomeScreen = ({ menuPath = "/menu", onShellNavigate }: HomeScreenProps = {
           </span>
           <span className="mt-0.5 block truncate font-body text-[16px] font-black leading-tight text-vyva-text-1 min-[390px]:text-[18px]">
             {t("home.conciergeReuse.title", "Use last {{task}} again", {
-              task: conciergeCompletedHomeTaskLabel(reusableConciergeHomeTask, t),
+              task: conciergeCompletedHomeTaskLabel(reusableConciergeHomeTask, translateHome),
             })}
           </span>
           <span className="mt-0.5 block truncate font-body text-[13px] font-bold leading-tight text-vyva-text-2 min-[390px]:text-[14px]">
