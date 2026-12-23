@@ -23,6 +23,10 @@ if(process.argv.includes("--db")){
  const submit=(m,at=now)=>receive(db,key,route,m,async()=>true,async(...args)=>acks.push(args),at);
  const tick=at=>dispatch(db,key,route,async()=>true,async body=>{calls.push(body);return {success:true,conversation_id:"conv_"+body.to_number.slice(-2)}},at);
  await tick(now);assert.equal(calls.length,0);
+ const earlyStop={...msg("+34600000002"),id:"wamid.stop",text:"STOP VYVA",receivedAt:new Date(now+10000).toISOString()};
+ await submit(earlyStop,now+10000);await submit(msg("+34600000002"),now+11000);
+ assert.equal(acks.length,1);acks.length=0;
+ await assert.rejects(receive(db,key,route,msg(),async()=>true,async()=>{throw Error("transport")},now));
  await submit(msg());await submit(msg());assert.equal(acks.length,1);
  await submit(msg("+34600000001","fr"));assert.equal(acks.length,2);
  await tick(now);assert.equal(calls.length,0);
@@ -35,7 +39,7 @@ if(process.argv.includes("--db")){
  await finish(db,key,route,event,due);
  await finish(db,key,route,event,due);
  await tick(due+600000);assert.equal(calls.length,3);
- const stop={...msg(),text:"STOP VYVA",receivedAt:new Date(due+700000).toISOString()};
+ const stop={...msg(),id:"wamid.cancel",text:"STOP VYVA",receivedAt:new Date(due+700000).toISOString()};
  await submit(stop,due+700000);await submit(msg(),due+700000);
  await tick(due+23*3600000);assert.equal(calls.length,4);assert.notEqual(calls.at(-1).to_number,phone);
  await db.close();

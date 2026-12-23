@@ -47,6 +47,29 @@ function reveal(key,value){
   dec.setAuthTag(data.subarray(-16));
   return Buffer.concat([dec.update(data.subarray(12,-16)),dec.final()]).toString();
 }
+// Claim a reply independently of enrolment. A replay may recover a failed
+// acknowledgement, but must never recreate a schedule or undo STOP.
+async function acknowledge(db,id,m,reply){
+  const receipt=hash(m.id);
+  const claim=await db.query(`update communications_log set metadata=metadata||jsonb_build_object('ackAt',now())
+    where id=$1 and purpose=$2 and metadata->>'receipt'=$3 and not (metadata ? 'ackSent')
+      and (not (metadata ? 'ackAt') or (metadata->>'ackAt')::timestamptz < now()-interval '30 seconds')
+    returning metadata`,[id,purpose,receipt]);
+  const p=claim.rows[0]?.metadata;
+  if(!p)return;
+  const es=p.language==="es";
+  let body=es?"Llamadas de VYVA canceladas.":"Appels VYVA arrêtés.";
+  if(p.phase==="active"){
+    const first=new Intl.DateTimeFormat(es?"es":"fr",{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(p.due);
+    body=es?"Llamadas semanales activadas. Primera llamada: "+first+" (París). Para cancelar, envía STOP VYVA.":"Appels hebdomadaires activés. Premier appel le "+first+" (Paris). Pour arrêter, envoyez STOP VYVA.";
+  }
+  try{await reply(m.from,body)}
+  catch(error){
+    await db.query("update communications_log set metadata=metadata-'ackAt' where id=$1 and metadata->>'receipt'=$2",[id,receipt]);
+    throw error;
+  }
+  await db.query("update communications_log set metadata=metadata||jsonb_build_object('ackSent',true) where id=$1 and metadata->>'receipt'=$2",[id,receipt]);
+}
 export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   const stamp=Date.parse(m.receivedAt),stop=/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
   const request=m.type==="text"&&m.text.startsWith("VYVA · ");
@@ -55,12 +78,23 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   const {id,recipient}=identity(key,m.from);
   if(!Number.isFinite(stamp)||stamp>now+60000)return request;
   if(stop){
-    const row=await db.query(`update communications_log set metadata=jsonb_build_object('phase','stopped','stamp',$3::bigint,'language',metadata->>'language')
-      where id=$1 and purpose=$2 and (metadata->>'stamp')::bigint<=$3 and metadata->>'phase'='active' returning metadata`,[id,purpose,stamp]);
-    if(row.rows.length&&stamp>now-86400000)await reply(m.from,row.rows[0].metadata.language==="es"?"Llamadas de VYVA canceladas.":"Appels VYVA arrêtés.");
-    return / vyva[.!]?$/i.test(m.text);
+    await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
+      values ($1,'whatsapp',$2,$3,'accepted',jsonb_build_object('phase','stopped','stamp',$4::bigint,'receipt',$5::text,'language','es'))
+      on conflict(id) do update set metadata=excluded.metadata||jsonb_build_object('language',communications_log.metadata->>'language')
+      where communications_log.purpose=$3 and communications_log.recipient=$2 and
+        ((communications_log.metadata->>'stamp')::bigint<$4 or
+         ((communications_log.metadata->>'stamp')::bigint=$4 and communications_log.metadata->>'phase'='active'))`,
+      [id,recipient,purpose,stamp,hash(m.id)]);
+    const specific=/ vyva[.!]?$/i.test(m.text);
+    if(specific&&stamp>now-86400000)await acknowledge(db,id,m,reply);
+    return specific;
   }
   if(now-stamp>3600000)return true;
+  const prior=await db.query("select metadata->>'receipt' as receipt,(metadata->>'stamp')::bigint as stamp from communications_log where id=$1 and purpose=$2",[id,purpose]);
+  if(Number(prior.rows[0]?.stamp)>=stamp){
+    if(prior.rows[0]?.receipt===hash(m.id))await acknowledge(db,id,m,reply);
+    return true;
+  }
   const p=parseRequest(m);
   if(!p){
     await reply(m.from,"VYVA · Vérifiez le numéro et renvoyez le message sans modification. / Comprueba el número y envía el mensaje sin cambios.");
@@ -72,16 +106,13 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     return true;
   }
   const data={...p,stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
-  const result=await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
+  await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
     values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
     on conflict(id) do update set metadata=excluded.metadata ||
       jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
     where communications_log.purpose=$3 and communications_log.recipient=$2 and
       (communications_log.metadata->>'stamp')::bigint < $5 returning id`,[id,recipient,purpose,JSON.stringify(data),stamp]);
-  if(result.rows.length){
-    const first=new Intl.DateTimeFormat(es?"es":"fr",{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(due);
-    await reply(m.from,es?"Llamadas semanales activadas. Primera llamada: "+first+" (París). Para cancelar, envía STOP VYVA.":"Appels hebdomadaires activés. Premier appel le "+first+" (Paris). Pour arrêter, envoyez STOP VYVA.");
-  }
+  await acknowledge(db,id,m,reply);
   return true;
 }
 
@@ -102,7 +133,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now()){
         const appointment=randomUUID(),patch={due:nextDue(p,now),attempt:0};
         if(go)Object.assign(patch,{call:appointment,lastDate:date,count:count+1,attempted:p.attempt,claim:p.due,outcome:"claimed",conversation:null});
         const claimed=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
-          and metadata=$3::jsonb returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
+          and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
         if(!go||!claimed.rows.length||!fresh())continue;
         // Advance before sending. A timeout is ambiguous and must never redial.
         const result=await send(callBody({route,phone,id:appointment},p.language));
@@ -131,5 +162,5 @@ export async function finish(db,key,route,event,now=Date.now()){
   const reason=String(d.failure_reason??d.metadata?.termination_reason??"").toLowerCase();
   if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due&&clock.format(retry).slice(0,10)===p.lastDate)
     Object.assign(patch,{due:retry,attempt:p.attempted+1});
-  await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and metadata=$2::jsonb",[id,JSON.stringify(p),JSON.stringify(patch)]);
+  await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and (metadata-'ackSent'-'ackAt')=($2::jsonb-'ackSent'-'ackAt')",[id,JSON.stringify(p),JSON.stringify(patch)]);
 }
