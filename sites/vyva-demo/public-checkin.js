@@ -1,13 +1,16 @@
 const checkinInvite=(()=>{
- const active=()=>topicsChosen.has(0)||topicsChosen.has(1)
+ const wellnessLive=()=>typeof wellnessScheduling!=="undefined"&&wellnessScheduling
+ const active=()=>topicsChosen.has(0)||topicsChosen.has(1)||wellnessLive()&&topicsChosen.has(5)
  const names={es:'espagnol',fr:'français',de:'allemand',en:'anglais',pt:'portugais'}
  if(/^#checkin(-once)?=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)
  let sending=false
  function render(box){
   if(!active())return false
   const hasCheck=topicsChosen.has(0),hasBrain=topicsChosen.has(1)
+  const w=wellnessLive()&&topicsChosen.has(5)?wellness.settings():null
+  const total=Number(hasCheck)+Number(hasBrain)+Number(!!w)
   const b=hasBrain?brain.settings():null
-  const p=hasCheck?checkin.settings():b,phone=contacts.phone(),language=contacts.language()
+  const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
   const channel=({appel:'phone',whatsapp:'whatsapp'})[p.canal]
   const panel=document.createElement('section')
   panel.className='nextSteps publicSchedule'
@@ -19,17 +22,17 @@ const checkinInvite=(()=>{
    line('p',contacts.availability()||'Vérifiez votre numéro de téléphone.')
    return true
   }
-  if(!channel||(hasCheck&&!checkin.done)||(hasBrain&&!brain.done)||!p.jours||!p.heure||!names[language]||channel==='phone'&&!p.tentatives){
+  if(w&&!wellness.done||!channel||(hasCheck&&!checkin.done)||(hasBrain&&!brain.done)||!p.jours||!p.heure||!names[language]||channel==='phone'&&!p.tentatives){
    line('p','Vérifiez votre mode de contact et votre horaire.')
    return true
   }
   const payload=hasCheck?{phone,language,channel,days:p.jours.split(',').map(Number),time:p.heure,
    retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}:null
-  const practice=b&&{phone,language,consent:true,mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
+  const brainPayload=b&&{phone,language,consent:true,mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
    games:b.jeux,days:Array.from(b.jours,Number),time:b.heure,start:b.debut,end:b.fin==='sans_fin'?null:b.fin,
    voiceLevel:Number(b.niveau_voix)||null,touchLevel:Number(b.niveau_ecran)||null,
    channel:b.canal==='appel'?'phone':'whatsapp',retries:Number(b.tentatives||1)-1,delay:Number(b.delai)||0}
-  let requested=false
+  let requested=false,wellnessSent=false
   const message=channel==='whatsapp'
   const controls={}
   const profile=personal.forCheckin().profil||{}
@@ -67,7 +70,9 @@ const checkinInvite=(()=>{
   const action=line('button','Recevoir la confirmation')
   action.type='button';action.className='primary'
   const note=line('p','')
-  if(b)line('small',(hasCheck?'Deux confirmations séparées. ':'')+(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
+  if(total>1)line('small','Une confirmation par programme.')
+  if(w)line('small','Bien-être · '+(w.canal==='appel'?'Appel automatique. ':'')+(w.mode!=='voix'?'Lien vidéo sur WhatsApp. ':'')+'Pour arrêter, envoyez STOP WELLNESS.')
+  if(b)line('small',(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
   if(hasCheck)line('small','Pour tout arrêter, envoyez STOP VYVA.')
   note.setAttribute('role','status')
   if(hasCheck&&!message){
@@ -78,7 +83,7 @@ const checkinInvite=(()=>{
   }
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -100,9 +105,9 @@ const checkinInvite=(()=>{
    locked.forEach(b=>b.disabled=true)
    action.textContent='Envoi en cours…'
    try{
-    if(practice&&!requested){
+    if(brainPayload&&!requested){
      const result=await fetch('https://v2.vyva.life/api/public/brain/confirm',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(practice),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(brainPayload),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
      if(result.status!==202||(await result.json()).status!=='pending'){
@@ -111,12 +116,23 @@ const checkinInvite=(()=>{
      }
      requested=true
     }
+    if(w&&!wellnessSent){
+     const result=await fetch('https://v2.vyva.life/api/public/wellness/confirm',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,phone,language,consent:true}),
+      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+     })
+     if(result.status!==202||(await result.json()).status!=='pending'){
+      note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+(result.status===400?'Vérifiez votre programme bien-être.':'Confirmation bien-être indisponible. Vérifiez WhatsApp avant de réessayer.')
+      return
+     }
+     wellnessSent=true
+    }
     if(hasCheck){
     const res=await fetch('https://v2.vyva.life/api/public/checkin/confirm',{
      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
     })
-    if(res.status===429){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+'Vérifiez WhatsApp ou réessayez dans une minute.';return}
+    if(res.status===429){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Vérifiez WhatsApp ou réessayez dans une minute.';return}
     if(res.status!==202||(await res.json()).status!=='pending')throw Error()
     }
     if(!box.contains(panel))return
@@ -124,15 +140,16 @@ const checkinInvite=(()=>{
     title.textContent='Vérifiez WhatsApp'
     box.replaceChildren(title,panel)
     panel.replaceChildren();panel.className='nextSteps'
-    line('p','VYVA a envoyé '+(hasBrain&&hasCheck?'deux demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')
-    if(hasBrain)line('p',hasCheck?'Confirmez chaque programme séparément dans WhatsApp.':'Confirmez dans le message pour activer Brain Coach.')
+    line('p','VYVA a envoyé '+(total>1?total+' demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')
+    if(w||hasBrain)line('p',total>1?'Confirmez chaque programme séparément dans WhatsApp.':w?'Confirmez le message pour activer vos séances bien-être.':'Confirmez dans le message pour activer Brain Coach.')
     else line('p','Appuyez sur « '+({fr:'Confirmer',es:'Confirmar',en:'Confirm',de:'Bestätigen',pt:'Confirmar'})[language]+' » dans le message pour activer '+(channel==='phone'?'vos appels.':'vos messages WhatsApp.'))
+    if(topicsChosen.has(5)){if(!w)line('p','Les séances bien-être ne sont pas programmées automatiquement.');practice.links(panel)}
     line('small','La demande expire dans 24 h.')
     const back=line('button','Revoir mes choix')
     back.onclick=()=>journey.start(false)
     title.tabIndex=-1;title.focus()
    }catch{
-    note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+'Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.'
+    note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.'
    }finally{
     sending=false
     locked.forEach(b=>b.disabled=false)
