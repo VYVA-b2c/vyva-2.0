@@ -2,7 +2,7 @@ import { getTableName } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  assetReads: 0, sent: true, saved: {} as Record<string, unknown>,
+  assetReads: 0, sent: true, contactId: "rosa-original", saved: {} as Record<string, unknown>,
   tableName: (_table: unknown): string => "",
 }));
 vi.mock("../db.js", () => {
@@ -14,7 +14,7 @@ vi.mock("../db.js", () => {
         where: () => builder, orderBy: () => builder,
         limit: async () => {
           if (state.tableName(table) === "marketing_contacts") return contacts;
-          if (state.tableName(table) === "communications_log") return state.sent ? [{ metadata: { contactId: "rosa-original", draftId: "welcome-original", templateLanguage: "es", replyMenu: { version: 2, kind: "welcome", choices: { "2": "module_information" }, unmatched: "human_review" } } }] : [];
+          if (state.tableName(table) === "communications_log") return state.sent ? [{ metadata: { contactId: state.contactId, draftId: "welcome-original", templateLanguage: "es", replyMenu: { version: 2, kind: "welcome", choices: { "2": "module_information" }, unmatched: "human_review" } } }] : [];
           const index = state.assetReads++;
           if (index === 0) return [];
           if (index === 1) return [{ metadata: { contactId: "rosa-original" } }];
@@ -35,7 +35,7 @@ import { saveHealthInbound } from "./vyvaHealthInbound.js";
 
 describe("website reply identity with duplicate submissions", () => {
   beforeEach(() => {
-    state.assetReads = 0; state.sent = true; state.saved = {};
+    state.assetReads = 0; state.sent = true; state.contactId = "rosa-original"; state.saved = {};
     state.tableName = (table) => getTableName(table as Parameters<typeof getTableName>[0]);
     vi.stubGlobal("fetch", vi.fn(() => { throw new Error("An inbound reply must not send anything"); }));
   });
@@ -43,6 +43,12 @@ describe("website reply identity with duplicate submissions", () => {
   it("uses the manually sent draft's contact and Spanish menu to create the right unsent follow-up", async () => {
     await saveHealthInbound(incoming());
     expect(state.saved).toMatchObject({ status: "draft", language: "es", body: "Hola Rosa, estos son los módulos", metadata: { contactId: "rosa-original", sourceTemplateId: "module-base", deliveryEnabled: false, automationEnabled: false } });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("does not fall back to another contact when the outbound identity no longer matches", async () => {
+    state.contactId = "different-contact";
+    await saveHealthInbound(incoming());
+    expect(state.saved).toMatchObject({ status: "review", metadata: { contactId: null, deliveryEnabled: false } });
     expect(fetch).not.toHaveBeenCalled();
   });
   it("leaves duplicate matches for human review when no outbound context establishes the contact", async () => {

@@ -31,7 +31,7 @@ export async function saveHealthInbound(message: HealthInbound) {
     const sentContext = record(sent?.metadata);
     const [sentDraft] = typeof sentContext.draftId === "string" ? await tx.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, sentContext.draftId)).limit(1) : [];
     const contextContactId = typeof sentContext.contactId === "string" ? sentContext.contactId : record(sentDraft?.metadata).contactId;
-    const contact = contacts.find(item => item.id === contextContactId) || (contacts.length === 1 ? contacts[0] : null);
+    const contact = typeof contextContactId === "string" ? contacts.find(item => item.id === contextContactId) || null : contacts.length === 1 ? contacts[0] : null;
     const [welcome] = contact ? await tx.select().from(marketingContentAssets).where(and(sql`${marketingContentAssets.metadata}->>'contactId'=${contact.id}`, sql`${marketingContentAssets.metadata}->>'draftKind'='website_first_welcome'`)).orderBy(desc(marketingContentAssets.created_at)).limit(1) : [];
     const welcomeMeta = record(welcome?.metadata);
     const audience = welcomeMeta.audience === "b2c" || welcomeMeta.audience === "b2b" ? welcomeMeta.audience : null;
