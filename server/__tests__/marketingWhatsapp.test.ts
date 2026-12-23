@@ -193,8 +193,7 @@ describe("manual Meta WhatsApp review", () => {
     const received = Math.floor(Date.now() / 1000) - 3600;
     state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", inboundProvider: "meta", webhookSignatureVerified: true, inboundMessageId: "wamid.inbound", senderPhoneNumberId: "1415540394986232", inboundReplyKey: "meta:1415540394986232:wamid.inbound", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" }; state.inbound={ metadata: { ...state.asset.metadata } };
     state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
-    vi.stubEnv("ELEVENLABS_API_KEY", "mock-only-key");
-    fetchMock.mockImplementation(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1415540394986232", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
+    fetchMock.mockImplementation(async (url: string, init: any) => ({ ok: true, json: async () => init?.method === "POST" ? { messages: [{ id: "wamid.mock" }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
     const preview = await request(app).get("/draft/whatsapp-review");
     expect(preview.body.review.sendReady).toBe(true); expect(preview.body.review.messageType).toBe("text"); expect(postCount()).toBe(0);
     const sent = await request(app).post("/draft/whatsapp-send").send({ reviewHash: preview.body.review.reviewHash, confirmSend: true, consentEvidence: "Permission verified by admin" });
@@ -202,7 +201,7 @@ describe("manual Meta WhatsApp review", () => {
     const payload = JSON.parse((fetchMock.mock.calls.find((call: any[]) => call[1]?.method === "POST") as any)[1].body);
     expect(payload).toMatchObject({ to: "41767015851", type: "text", text: { body: "Bonjour Pierre", preview_url: false } });
     expect(payload.template).toBeUndefined();
-    expect(fetchMock.mock.calls.every(call=>!String(call[0]).includes("elevenlabs.io"))).toBe(true);
+    expect(fetchMock.mock.calls.every(call=>new URL(String(call[0])).hostname === "graph.facebook.com")).toBe(true);
   });
   it("rechecks the reply window at send time and blocks expiry without a send job", async () => {
     const received = Math.floor(Date.now() / 1000) - 3600;
@@ -210,8 +209,7 @@ describe("manual Meta WhatsApp review", () => {
     try {
       state.asset.metadata = { ...state.asset.metadata, draftKind: "whatsapp_reply_followup", inboundProvider: "meta", webhookSignatureVerified: true, inboundMessageId: "wamid.inbound", senderPhoneNumberId: "1415540394986232", inboundReplyKey: "meta:1415540394986232:wamid.inbound", receivedAt: new Date(received * 1000).toISOString(), originalInboundText: "Les constantes vitales" }; state.inbound={ metadata: { ...state.asset.metadata } };
       state.base.design_json = { templateGroup: "web_visit_module_followup_b2c" }; state.base.metadata = {};
-      vi.stubEnv("ELEVENLABS_API_KEY", "mock-only-key");
-      fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => url.includes("api.elevenlabs.io") ? { conversation_id: "conv_test", metadata: { start_time_unix_secs: received, text_only: true, conversation_initiation_source: "whatsapp", whatsapp: { direction: "inbound", whatsapp_phone_number_id: "1415540394986232", whatsapp_user_id: "41767015851" } }, transcript: [{ role: "user", message: "Les constantes vitales", time_in_call_secs: 0 }] } : { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
+        fetchMock.mockImplementation(async (_url: string) => ({ ok: true, json: async () => { display_phone_number: "+34856634176", verified_name: "VYVA health" } }));
       const preview = await request(app).get("/draft/whatsapp-review");
       expect(preview.body.review.sendReady).toBe(true);
       currentTime = received * 1000 + 86400000;
