@@ -16,7 +16,7 @@ import {
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { syncProfileEntitlement } from "../lib/entitlementSync.js";
 import { packagePlan, type PackagePlanId } from "../lib/packagePlans.js";
-import { createPackageCheckout, packageAllowance } from "../services/packageBilling.js";
+import { createPackageCheckout, packageAllowance, packagePortalStripe } from "../services/packageBilling.js";
 
 let _stripe: Stripe | null = null;
 function getStripe(): Stripe {
@@ -219,12 +219,16 @@ router.get("/portal", async (req, res) => {
     return res.status(400).json({ error: "No billing account found" });
   }
 
-  const session = await getStripe().billingPortal.sessions.create({
-    customer: profile.stripe_customer_id,
-    return_url: `${appUrl()}/settings/subscription`,
-  });
-
-  return res.json({ url: session.url });
+  try {
+    const stripe = await packagePortalStripe(userId, profile.id, profile.stripe_subscription_id) ?? getStripe();
+    const session = await stripe.billingPortal.sessions.create({
+      customer: profile.stripe_customer_id,
+      return_url: `${appUrl()}/settings/subscription`,
+    });
+    return res.json({ url: session.url });
+  } catch {
+    return res.status(503).json({ error: "Billing management is unavailable for this account." });
+  }
 });
 
 // POST /api/billing/webhook

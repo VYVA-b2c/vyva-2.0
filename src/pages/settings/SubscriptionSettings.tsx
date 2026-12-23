@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, CreditCard, Loader2, Sparkles } from "lucide-react";
+import { Check, ChevronDown, CreditCard, Loader2, Clock3, ExternalLink } from "lucide-react";
 import "./settings.css";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
 import { apiFetch } from "@/lib/queryClient";
 
 type PlanEntitlement = {
+  custom_features?: { monthly_minutes?: number };
   voice_assistant?: boolean;
   medication_tracking?: boolean;
   symptom_check?: boolean;
@@ -30,6 +31,7 @@ type BillingStatus = {
   tier: string;
   trial_days_remaining: number;
   trial_ends_at?: string | null;
+  billing_status?: string | null;
   has_billing_account?: boolean;
   plan?: SubscriptionPlan | null;
   minute_allowance?: { allowance_minutes: number; period_end: string } | null;
@@ -38,7 +40,7 @@ type BillingStatus = {
 function formatPrice(plan: SubscriptionPlan, currency: "eur" | "gbp") {
   const amount = currency === "gbp" ? plan.price_gbp : plan.price_eur;
   if (!Number.isFinite(amount)) return null;
-  return new Intl.NumberFormat(currency === "gbp" ? "en-GB" : "es-ES", {
+  return new Intl.NumberFormat("en-GB", {
     style: "currency",
     currency: currency.toUpperCase(),
   }).format(amount / 100);
@@ -55,12 +57,70 @@ function entitlementLabels(plan: SubscriptionPlan) {
   ].filter(Boolean) as string[];
 }
 
+const isPackage = (plan: SubscriptionPlan) => ["essential", "plus", "premium"].includes(plan.plan_id);
+
+const featureNames: Record<string, string> = {
+  companionship: "Companionship",
+  brain_training: "Brain Coach",
+  daily_checkin: "Daily check-ins",
+  medication_mgmt: "Medication tracking",
+  vital_scan: "Vital signs scan",
+  health_research: "Health research",
+  nutrition_coach: "Nutrition Coach",
+  safety_agent: "Safety assistant",
+  fall_detection: "Fall detection",
+  concierge: "Concierge",
+  caregiver_alerts: "Caregiver alerts",
+  device_triage: "Device support",
+  personalised_convos: "Personalised conversations",
+};
+
+function dateLabel(value?: string | null) {
+  if (!value || !Number.isFinite(Date.parse(value))) return null;
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function priceLabel(plan: SubscriptionPlan, currency: "eur" | "gbp") {
+  const price = formatPrice(plan, isPackage(plan) ? "eur" : currency);
+  if (!price) return null;
+  if (plan.price_eur === 0 && plan.price_gbp === 0) return "No charge";
+  return price + " / " + (plan.billing_interval || "month");
+}
+
+function PlanFeatures({ plan }: { plan: SubscriptionPlan }) {
+  const features = new Set([
+    ...(plan.features ?? []).map((key) => featureNames[key] ?? key.replaceAll("_", " ")),
+    ...entitlementLabels(plan),
+  ]);
+  return (
+    <div className="space-y-3 pb-3 text-[15px] leading-snug text-vyva-text-2">
+      {plan.description && !/^\d+ minutes of VYVA usage per month$/i.test(plan.description) && (
+        <p>{plan.description}</p>
+      )}
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {Array.from(features).map((feature) => (
+          <li key={feature} className="flex items-start gap-2">
+            <Check size={17} aria-hidden className="mt-0.5 shrink-0 text-[#087568]" />
+            {feature}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function minutes(plan?: SubscriptionPlan) {
+  return plan?.entitlement?.custom_features?.monthly_minutes ??
+    Number(plan?.description?.match(/^(\d+) minutes of VYVA usage per month$/i)?.[1]);
+}
+
 const SubscriptionSettings = () => {
   const navigate = useNavigate();
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [currency, setCurrency] = useState<"eur" | "gbp">("eur");
   const [message, setMessage] = useState("");
+  const [openingPortal, setOpeningPortal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
@@ -83,10 +143,33 @@ const SubscriptionSettings = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const visiblePlans = useMemo(() => plans, [plans]);
-  const currentPlanId = status?.tier ?? "";
-  const matchedPlanName = status?.plan?.name ?? visiblePlans.find((plan) => plan.plan_id === currentPlanId)?.name;
-  const currentPlanName = matchedPlanName || currentPlanId || "No plan";
+  const current = status?.plan ?? plans.find((plan) => plan.plan_id === status?.tier);
+  const alternatives = plans.filter((plan) => plan.plan_id !== status?.tier);
+  const showCurrencies = alternatives.some((plan) => !isPackage(plan) && plan.price_gbp > 0);
+  const hasSubscription = status?.has_billing_account && (
+    !!status.minute_allowance || (status.status === "active" && !!current && current.price_eur > 0) || ["active", "trialing", "past_due", "unpaid"].includes(status.billing_status ?? "")
+  );
+  const trial = status?.status === "trial";
+  const allowance = status?.minute_allowance;
+  const trialEnd = dateLabel(status?.trial_ends_at);
+  const periodEnd = dateLabel(allowance?.period_end);
+  const currentPrice = current && priceLabel(current, "eur");
+  const busy = openingPortal || loadingPlan !== null;
+
+  async function manageBilling() {
+    setOpeningPortal(true);
+    setMessage("");
+    try {
+      const response = await apiFetch("/api/billing/portal");
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error();
+      window.location.assign(data.url);
+    } catch {
+      setMessage("Couldn’t open billing. Please try again.");
+    } finally {
+      setOpeningPortal(false);
+    }
+  }
 
   async function choosePlan(plan: SubscriptionPlan) {
     setLoadingPlan(plan.plan_id);
@@ -94,7 +177,7 @@ const SubscriptionSettings = () => {
     try {
       const response = await apiFetch("/api/billing/create-checkout", {
         method: "POST",
-        body: JSON.stringify({ plan_id: plan.plan_id, currency }),
+        body: JSON.stringify({ plan_id: plan.plan_id, currency: isPackage(plan) ? "eur" : currency }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error ?? "Could not start checkout");
@@ -103,7 +186,7 @@ const SubscriptionSettings = () => {
         return;
       }
       await loadBilling();
-      setMessage(data.status === "plan_updated" ? "Free plan is active." : "Your trial is active.");
+      setMessage(data.status === "plan_updated" ? "Your plan is active." : "Your trial is active.");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Could not choose this plan");
     } finally {
@@ -113,130 +196,134 @@ const SubscriptionSettings = () => {
 
   return (
     <PhoneFrame layout="settings" className="settings-page" subtitle="Plan & billing" showBack onBack={() => navigate("/settings")}>
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-5">
-        <div
-          className="flex items-center gap-3 rounded-[22px] border border-vyva-border bg-[var(--hm-profile-surface-subtle)] px-4 py-4 shadow-[0_12px_28px_rgba(53,28,87,0.06)]"
-          data-testid="banner-subscription-current-plan"
-        >
-          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-white text-vyva-purple shadow-sm">
-            <CreditCard size={22} />
-          </div>
-          <div>
-            <p className="font-body text-[17px] font-black text-vyva-text-1" data-testid="text-subscription-current-plan">
-              <span className="block text-[14px] font-semibold text-vyva-text-2">Current plan</span>
-              <span className="font-display text-[22px] capitalize">{currentPlanName}</span>
-            </p>
-            {status?.minute_allowance && <p className="mt-2 text-sm">{status.minute_allowance.allowance_minutes} minutes included in this billing period, ending {new Date(status.minute_allowance.period_end).toLocaleDateString()}.</p>}
-            <p className="mt-1 font-body text-[14px] leading-relaxed text-vyva-text-2">
-              {status?.status === "trial" && status.trial_days_remaining > 0
-                ? `${status.trial_days_remaining} trial days remaining`
-                : status?.status === "active"
-                  ? "Subscription active"
-                  : "You can start with the free trial or choose a paid plan"}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex w-full rounded-full border border-vyva-border bg-white p-1">
-          {(["eur", "gbp"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={currency === value}
-              onClick={() => setCurrency(value)}
-              className={`min-h-11 flex-1 rounded-full px-4 py-2 font-body text-[16px] font-black ${currency === value ? "bg-vyva-purple text-white" : "text-vyva-text-2"}`}
-            >
-              {value.toUpperCase()}
-            </button>
-          ))}
-        </div>
-
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3 pb-14">
+        {loading && <p role="status" className="p-5 text-center">Loading your plan…</p>}
         {message && (
-          <p className="rounded-[20px] border border-vyva-border bg-white px-5 py-4 font-body text-[15px] font-semibold text-vyva-text-1">
+          <p role="status" className="rounded-2xl border border-vyva-border bg-white p-4 font-semibold">
             {message}
           </p>
         )}
-
-        <div className="space-y-4">
-          {loading && (
-            <p className="rounded-[20px] border border-vyva-border bg-white px-5 py-4 font-body text-[15px] font-semibold text-vyva-text-2">
-              Loading plans...
-            </p>
-          )}
-          {!loading && !visiblePlans.length && (
-            <p className="rounded-[20px] border border-vyva-border bg-white px-5 py-4 font-body text-[15px] font-semibold text-vyva-text-2">
-              No public subscription plans are configured yet.
-            </p>
-          )}
-          {visiblePlans.map((plan) => {
-            const active = currentPlanId === plan.plan_id;
-            const price = formatPrice(plan, ["essential","plus","premium"].includes(plan.plan_id) ? "eur" : currency);
-            const features = Array.from(new Set([...(plan.features ?? []), ...entitlementLabels(plan)]));
-            const isFree = plan.price_eur === 0 && plan.price_gbp === 0;
-
-            return (
-              <article
-                key={plan.plan_id}
-                className={`overflow-hidden rounded-[28px] border-2 bg-white ${active ? "border-vyva-purple" : "border-vyva-border"}`}
-                style={{ boxShadow: active ? "0 18px 42px rgba(107,33,168,0.14)" : "0 14px 34px rgba(53,28,87,0.07)" }}
-                data-testid={`card-plan-${plan.plan_id}`}
-              >
-                <div className="p-4">
-                  {plan.plan_id === "unlimited" && (
-                    <div className="mb-2 flex items-center gap-2">
-                      <Sparkles size={16} className="text-vyva-gold" />
-                      <span className="font-body text-[12px] font-black uppercase tracking-[0.08em] text-vyva-gold">
-                        Full support
-                      </span>
-                    </div>
+        {status && (
+          <>
+            <section
+              className="rounded-[24px] border border-[#E6D6F9] bg-gradient-to-br from-[#F5EDFF] to-white px-4 pt-3 pb-2 shadow-sm"
+              data-testid="banner-subscription-current-plan"
+            >
+              <div data-testid={current && `card-plan-${current.plan_id}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[15px] font-bold text-vyva-purple">
+                    <CreditCard size={19} aria-hidden /> Current plan
+                  </div>
+                  <span className="rounded-full bg-white px-3 py-1 text-[14px] font-bold capitalize text-vyva-purple">
+                    {trial ? "Trial" : status.status?.replaceAll("_", " ")}
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2">
+                  <h2 className="font-display text-[25px] font-semibold capitalize leading-tight" data-testid="text-subscription-current-plan">
+                    {current?.name || status.tier || "No plan"}
+                  </h2>
+                  {currentPrice && (currentPrice !== "No charge" || current?.name !== "Free") && (
+                    <p className="text-[15px] font-semibold text-vyva-text-2">
+                      {currentPrice !== "No charge" && "List price · "}{currentPrice}
+                    </p>
                   )}
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                </div>
+                {trial && (
+                  <p className="mt-1 font-bold text-vyva-purple">
+                    {trialEnd ? "Trial ends " + trialEnd : status.trial_days_remaining > 0
+                      ? `${status.trial_days_remaining} trial ${status.trial_days_remaining === 1 ? "day" : "days"} left`
+                      : "Check your trial status"}
+                  </p>
+                )}
+                {(allowance || !!minutes(current)) && (
+                  <div className="mt-2 flex items-start gap-2 text-[15px] leading-snug text-vyva-text-2">
+                    <Clock3 size={18} aria-hidden className="mt-0.5 shrink-0 text-vyva-purple" />
                     <div>
-                      <h2 className="font-display text-[21px] font-semibold leading-tight text-vyva-text-1">{plan.name}</h2>
-                      {plan.description && <p className="mt-2 font-body text-[15px] leading-relaxed text-vyva-text-2">{plan.description}</p>}
-                    </div>
-                    <div className="text-right">
-                      <span className="font-display text-[21px] font-semibold text-vyva-text-1">{price ?? "Price unavailable"}</span>
-                      {price && !isFree && <span className="font-body text-[15px] font-semibold text-vyva-text-3"> / {plan.billing_interval ?? "month"}</span>}
+                      <p>{allowance ? allowance.allowance_minutes + " minutes included" : minutes(current) + " minutes / month"}</p>
+                      {periodEnd && <p>Billing period ends {periodEnd}</p>}
                     </div>
                   </div>
-                  {active && <span className="mt-2 inline-flex items-center gap-1 text-[14px] font-bold text-vyva-purple"><Check size={16} /> Current plan</span>}
-                </div>
-                {features.length > 0 && (
-                  <details className="border-t border-vyva-border px-4">
-                    <summary className="py-3 text-[16px] font-bold text-vyva-purple">What’s included</summary>
-                    <ul className="space-y-2 pb-4">
-                      {features.map((feature) => (
-                        <li key={feature} className="flex items-start gap-2">
-                          <Check size={18} className="mt-0.5 shrink-0 text-vyva-green" />
-                          <span className="text-[15px] leading-snug text-vyva-text-2">{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
+                )}
+                {current && (
+                  <details className="group mt-2 border-t border-[#E8DCF3]">
+                    <summary className="flex min-h-12 list-none items-center justify-between font-bold text-vyva-purple">
+                      What’s included <ChevronDown size={19} className="group-open:rotate-180" aria-hidden />
+                    </summary>
+                    <PlanFeatures plan={current} />
                   </details>
                 )}
-                {!active && (
-                  <div className="px-4 pb-4">
-                    <button
-                      data-testid={`button-subscription-choose-${plan.plan_id}`}
-                      className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full py-4 font-body text-[18px] font-black text-white shadow-[0_14px_28px_rgba(107,33,168,0.22)]"
-                      style={{ background: "#6B21A8" }}
-                      disabled={loadingPlan !== null}
-                      onClick={() => choosePlan(plan)}
-                    >
-                      {loadingPlan === plan.plan_id && <Loader2 size={17} className="animate-spin" />}
-                      {isFree ? "Use Free" : `Choose ${plan.name}`}
-                    </button>
+              </div>
+              {status.has_billing_account && (
+                <button
+                  data-testid="button-billing-portal"
+                  className="flex mb-1 min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 text-[17px] font-bold text-white disabled:opacity-70"
+                  disabled={busy}
+                  onClick={manageBilling}
+                >
+                  Manage billing {openingPortal ? <Loader2 className="animate-spin" size={18} /> : <ExternalLink size={17} aria-hidden />}
+                </button>
+              )}
+            </section>
+            {alternatives.length > 0 && (
+              <section>
+                <h2 className="mb-2 px-1 text-[18px] font-bold">{current ? "Other plans" : "Choose a plan"}</h2>
+                {showCurrencies && (
+                  <div className="mb-3 flex rounded-full border border-vyva-border bg-white p-1">
+                    {(["eur", "gbp"] as const).map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={currency === value}
+                        disabled={busy}
+                        onClick={() => setCurrency(value)}
+                        className={`min-h-11 flex-1 rounded-full font-bold ${currency === value ? "bg-vyva-purple text-white" : "text-vyva-text-2"}`}
+                      >
+                        {value.toUpperCase()}
+                      </button>
+                    ))}
                   </div>
                 )}
-              </article>
-            );
-          })}
-        </div>
-
-        <p className="text-center font-body text-[13px] font-semibold leading-relaxed text-vyva-text-3">
-          Cancel anytime. Payments by Stripe. A trial is available before paid support.
-        </p>
+                <div className="settings-list divide-y divide-[#EEE6F4]">
+                  {alternatives.map((plan) => {
+                    const price = priceLabel(plan, currency);
+                    const free = plan.price_eur === 0 && plan.price_gbp === 0;
+                    return (
+                      <details key={plan.plan_id} className="group px-4" data-testid={`card-plan-${plan.plan_id}`}>
+                        <summary className="flex min-h-[56px] list-none items-center gap-2 py-2.5">
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                            <span className="settings-heading">{plan.name}</span>
+                            <span className="text-[15px] font-semibold text-vyva-purple">{price ?? "Price unavailable"}</span>
+                            {!!minutes(plan) && <span className="basis-full text-[15px] text-vyva-text-2">{minutes(plan)} minutes / month</span>}
+                          </span>
+                          <ChevronDown size={19} className="shrink-0 text-vyva-purple group-open:rotate-180" aria-hidden />
+                        </summary>
+                        <PlanFeatures plan={plan} />
+                        {hasSubscription ? (
+                          <p className="pb-4 text-[15px] font-semibold">Use Manage billing to review changes to your subscription.</p>
+                        ) : (
+                          <div className="pb-4">
+                            {!isPackage(plan) && !!plan.trial_days && <p className="mb-2">{plan.trial_days}-day trial</p>}
+                            <button
+                              data-testid={`button-subscription-choose-${plan.plan_id}`}
+                              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 text-[17px] font-bold text-white disabled:opacity-60"
+                              disabled={busy || !price}
+                              onClick={() => choosePlan(plan)}
+                            >
+                              {loadingPlan === plan.plan_id && <Loader2 size={17} className="animate-spin" />}
+                              {free ? "Use " + plan.name : "Choose " + plan.name}
+                            </button>
+                          </div>
+                        )}
+                      </details>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            {!current && !plans.length && <p>No plans are available right now.</p>}
+            {status.has_billing_account && <p className="settings-help text-center">Payments managed by Stripe</p>}
+          </>
+        )}
       </div>
     </PhoneFrame>
   );

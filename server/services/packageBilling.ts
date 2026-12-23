@@ -218,6 +218,25 @@ export async function reconcilePackageCheckout(accountId: string, sessionId: str
   return sub ? reconcilePackageSubscription(sub,stripe) : false;
 }
 
+// Match the checkout record even after cancellation or an expired allowance.
+// A tier name alone cannot distinguish legacy Premium from a package.
+export async function packagePortalStripe(
+  accountId: string,
+  profileId: string,
+  subscriptionId: string | null,
+) {
+  if (!subscriptionId) return null;
+  const { rows } = await pool.query(
+    "select account_id from vyva_package_checkouts where profile_id=$1 and subscription_id=$2 and status='paid' limit 1",
+    [profileId, subscriptionId],
+  );
+  if (!rows.length) return null;
+  if (rows[0].account_id !== accountId) throw new Error("Package belongs to another account");
+  const stripe = packageStripe();
+  await assertMerchant(stripe);
+  return stripe;
+}
+
 export async function packageAllowance(profileId: string) {
   const { rows } = await pool.query(`select p.plan_id,p.allowance_minutes,p.period_start,p.period_end from vyva_package_periods p
     join profiles u on u.id=p.profile_id and u.stripe_subscription_id=p.subscription_id
