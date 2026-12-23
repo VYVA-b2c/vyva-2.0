@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, RefreshCw, XCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/queryClient";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 
 type ReviewMode = "hooks" | "prompts" | "scent";
@@ -69,7 +68,10 @@ const CHECKLIST_LABELS: Record<string, string> = {
 
 export default function CuriousMindsReviewPage() {
   const { user } = useAuth();
-  const [mode, setMode] = useState<ReviewMode>("hooks");
+  const [mode, setMode] = useState<ReviewMode>(() => {
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    return mode === "scent" || mode === "prompts" ? mode : "hooks";
+  });
   const [items, setItems] = useState<DraftRow[]>([]);
   const [draftsById, setDraftsById] = useState<Record<string, Record<string, string>>>({});
   const [checksById, setChecksById] = useState<Record<string, Record<string, boolean>>>({});
@@ -231,7 +233,6 @@ export default function CuriousMindsReviewPage() {
           title="Content review"
           subtitle="Approve, edit, or reject draft content before it reaches members."
         />
-        <AdminMenu />
 
         <section className="mt-5 rounded-3xl border border-[#eadfd5] bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -344,7 +345,7 @@ export default function CuriousMindsReviewPage() {
               No drafts match this review queue.
             </div>
           ) : visibleItems.map((item) => (
-            <article key={item.id} className="rounded-3xl border border-[#eadfd5] bg-white p-5 shadow-sm" data-testid={`curious-review-card-${item.id}`}>
+            <article id={"review-" + item.id} key={item.id} className="rounded-3xl border border-[#eadfd5] bg-white p-5 shadow-sm" data-testid={`curious-review-card-${item.id}`}>
               <div className="flex flex-wrap gap-2">
                 <span className="rounded-full bg-[#F3E8FF] px-3 py-1 text-xs font-black text-purple-700">{item.language}</span>
                 <span className="rounded-full bg-[#FFF7ED] px-3 py-1 text-xs font-black text-[#92400E]">

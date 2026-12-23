@@ -2301,7 +2301,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
         </PurpleModal>
       )}
 
-      <div className={adminOnly ? "relative min-h-screen overflow-x-hidden bg-[#D9C8EF] text-vyva-text-1" : "light-auth"}>
+      <div className={adminOnly ? "relative min-h-screen overflow-x-hidden bg-[#faf9fd] text-vyva-text-1" : "light-auth"}>
         <header className="relative z-10 mx-auto flex w-full max-w-[1160px] items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5 lg:px-10 lg:py-6">
           <VyvaWordmark className="h-auto w-[102px] sm:w-[118px]" />
           <div className="flex items-center gap-2">
@@ -2342,32 +2342,9 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
         <main className="relative z-10 mx-auto flex min-h-[calc(100vh-92px)] w-full max-w-[1160px] items-start justify-center px-5 pb-8 pt-2 sm:px-8 md:min-h-[calc(100vh-100px)] md:items-center md:pt-0 lg:px-10 lg:pb-10">
           <section
             data-testid="auth-layout"
-            className="grid w-full max-w-[540px] gap-8 lg:max-w-[1040px] lg:grid-cols-[minmax(300px,0.82fr)_minmax(420px,480px)] lg:items-center lg:gap-16"
+            className={adminOnly ? "w-full max-w-[460px]" : "grid w-full max-w-[540px] gap-8 lg:max-w-[1040px] lg:grid-cols-[minmax(300px,0.82fr)_minmax(420px,480px)] lg:items-center lg:gap-16"}
           >
-            {adminOnly ? (
-              <div className="rounded-[28px] border border-[#E7DCD2] bg-[#FFFCF8] p-6 text-center shadow-[0_18px_50px_rgba(47,24,63,0.08)] md:text-left lg:p-8">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-[#F2E8FF] text-vyva-purple md:mx-0">
-                  <ShieldCheck size={30} />
-                </div>
-                <p className="mt-6 font-body text-[11px] font-extrabold uppercase tracking-[0.26em] text-vyva-purple/70">
-                  {heroEyebrow}
-                </p>
-                <h1 className="mt-3 font-display text-[38px] leading-[1.02] text-[#2E1642] sm:text-[48px]">
-                  {heroTitle}
-                </h1>
-                <p className="mx-auto mt-4 max-w-[410px] font-body text-[15px] font-semibold leading-[1.65] text-vyva-text-2 md:mx-0">
-                  {heroSubtitle}
-                </p>
-                <div className="mt-7 grid gap-3" aria-label="Admin security notes">
-                  {audienceCopy.trustItems.map((item) => (
-                    <div key={item} className="flex items-start gap-3 rounded-[18px] border border-[#E8DDF3] bg-white px-4 py-3 text-left">
-                      <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-vyva-purple" />
-                      <span className="font-body text-[13px] font-bold leading-5 text-[#6E6275]">{item}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
+            {!adminOnly && (
               <div
                 data-testid="auth-hero-panel"
                 className="relative hidden min-h-[360px] overflow-hidden rounded-[30px] border border-white/70 bg-[#FCF9FF]/82 p-9 shadow-[0_28px_70px_rgba(79,43,116,0.12)] backdrop-blur-xl lg:flex lg:flex-col lg:justify-between"
@@ -2413,7 +2390,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
 
             <div
               data-testid="auth-card"
-              className="relative w-full overflow-hidden rounded-[28px] border border-white/90 bg-[linear-gradient(180deg,rgba(253,249,255,0.98)_0%,rgba(255,255,255,0.97)_35%,rgba(255,255,255,0.97)_100%)] p-5 shadow-[0_30px_80px_rgba(64,30,94,0.18),0_2px_8px_rgba(79,43,116,0.06)] backdrop-blur-xl sm:p-7"
+              className={adminOnly ? "w-full rounded-3xl border border-purple-100 bg-white p-6 shadow-sm sm:p-8" : "relative w-full overflow-hidden rounded-[28px] border border-white/90 bg-[linear-gradient(180deg,rgba(253,249,255,0.98)_0%,rgba(255,255,255,0.97)_35%,rgba(255,255,255,0.97)_100%)] p-5 shadow-[0_30px_80px_rgba(64,30,94,0.18),0_2px_8px_rgba(79,43,116,0.06)] backdrop-blur-xl sm:p-7"}
             >
               {!adminOnly && view !== "forgot" && view !== "magic" && (
                 <div className="mb-6 grid grid-cols-2 rounded-[16px] border border-[#E9DFF0] bg-[#F0E8F5] p-1.5" role="tablist" aria-label="Authentication mode">

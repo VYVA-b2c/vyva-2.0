@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 import type {
@@ -338,7 +337,6 @@ export default function ConciergeSuppliesAdminPage() {
           {message && <span className="rounded-2xl bg-purple-50 px-4 py-3 text-purple-800">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <section className="mt-5 rounded-[2rem] border border-[#eadfd5] bg-white p-5 shadow-sm" data-testid="admin-shopping-catalog-queue">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

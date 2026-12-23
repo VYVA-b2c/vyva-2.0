@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock3, Loader2, RefreshCw, RotateCcw, ShieldCheck, Wrench, X } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
@@ -292,7 +291,6 @@ export default function ConciergeQueueAdminPage() {
           {message && <span className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <section className="mt-5 rounded-[24px] border border-[#eadfd5] bg-white p-5 shadow-sm" data-testid="admin-concierge-queue-summary">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -457,7 +455,7 @@ export default function ConciergeQueueAdminPage() {
                 No Concierge tasks match this status.
               </div>
             ) : visibleItems.map((item) => (
-              <article key={`${item.source}-${item.id}`} className="rounded-[18px] border border-[#eadfd5] bg-[#fffdfb] p-4 shadow-sm">
+              <article id={"review-" + item.source + "-" + item.id} key={`${item.source}-${item.id}`} className="rounded-[18px] border border-[#eadfd5] bg-[#fffdfb] p-4 shadow-sm">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

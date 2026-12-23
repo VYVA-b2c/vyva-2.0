@@ -1,266 +1,353 @@
-import BrainCoachTestPanel from "./BrainCoachTestPanel";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowRight,
-  BookOpen,
-  Bot,
-  Brain,
-  CalendarCheck,
-  ClipboardCheck,
-  ClipboardList,
-  GitBranch,
-  HeartHandshake,
-  Home,
-  LibraryBig,
-  Mail,
-  Megaphone,
-  MessageSquare,
-  Mic,
-  Package,
-  PhoneCall,
-  ScrollText,
-  ShieldCheck,
-  Sparkles,
-  UserRoundCog,
-  UsersRound,
-  Stethoscope,
-} from "lucide-react";
-import AdminPageHeader from "./AdminPageHeader";
-import { useAuth } from "@/contexts/AuthContext";
+import { ArrowLeft, ArrowRight, Search, ExternalLink } from "lucide-react";
+import { apiFetch } from "@/lib/queryClient";
+import BrainCoachTestPanel from "./BrainCoachTestPanel";
+import { Row, useAreas, type Tool } from "./AdminMenu";
+import art from "./admin-review.svg";
 
-const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "karim.assad@mokadigital.net").toLowerCase();
-
-type ModuleTool = {
-  label: string;
-  path: string;
-  icon: LucideIcon;
-  superAdminOnly?: boolean;
-  newTab?: boolean;
-};
-
-type AdminModule = {
-  title: string;
-  description: string;
-  path: string;
-  icon: LucideIcon;
-  tone: "purple" | "green" | "blue" | "amber" | "rose";
-  tools: ModuleTool[];
-  newTab?: boolean;
-};
-
-const modules: AdminModule[] = [
+const sources = [
   {
-    title: "B2C – People & access",
-    description: "Users, caregivers, onboarding and admin access.",
-    path: "/admin/lifecycle",
-    icon: UsersRound,
-    tone: "purple",
-    tools: [
-      { label: "Users", path: "/admin/lifecycle", icon: UsersRound },
-      { label: "Caregivers", path: "/admin/proxy-pending", icon: HeartHandshake },
-      { label: "Phone onboarding", path: "/admin/phone-onboarding", icon: PhoneCall },
-    ],
+    key: "concierge-queue",
+    detail: "Confirm request details",
+    url: "concierge/queue",
   },
+  { key: "proxy-pending", detail: "Check assignments", url: "proxy-pending" },
   {
-    title: "B2B – Business console",
-    description: "Manage accounts and onboarding across all verticals.",
-    path: "/admin?module=console",
-    icon: ClipboardCheck,
-    tone: "blue",
-    tools: [
-      {
-        label: "Open console",
-        path: "/admin?module=console",
-        icon: ClipboardCheck,
-      },
-      {
-        label: "API documentation",
-        path: "https://console.vyva.life/app/admin#api-documentation",
-        icon: BookOpen,
-        newTab: true,
-      },
-    ],
+    key: "concierge-email-replies",
+    detail: "Read incoming replies",
+    url: "concierge/inbound-replies",
   },
-  {
-    title: "Marketing & communications",
-    description: "Campaigns, audiences, messages and replies.",
-    path: "/admin/marketing",
-    icon: Megaphone,
-    tone: "green",
-    tools: [
-      { label: "Marketing", path: "/admin/marketing", icon: Megaphone },
-      { label: "Email replies", path: "/admin/concierge-email-replies", icon: Mail },
-      { label: "Hero messages", path: "/admin/hero-messages", icon: MessageSquare },
-    ],
-  },
-  {
-    title: "Content & experiences",
-    description: "Learning, activities and in-app content.",
-    path: "/admin/content-index",
-    icon: LibraryBig,
-    tone: "blue",
-    tools: [
-      { label: "Content index", path: "/admin/content-index", icon: LibraryBig },
-      { label: "Learning library", path: "/admin/learning-library", icon: BookOpen },
-      { label: "Content review", path: "/admin/content-review", icon: Sparkles },
-      { label: "What's On", path: "/admin/curated-activities", icon: CalendarCheck },
-      { label: "Brain Coach test", path: "/admin?module=brain-coach-test", icon: Brain },
-      { label: "Brain Coach voice", path: "/admin/brain-coach", icon: Brain },
-      { label: "Cognitive assessment", path: "/admin/cognitive-assessment", icon: Brain },
-      { label: "Home cards", path: "/admin/home-cards", icon: Home },
-      { label: "Room prompts", path: "/admin/room-prompts", icon: MessageSquare },
-    ],
-  },
-  {
-    title: "Concierge operations",
-    description: "Live work, providers and fulfilment.",
-    path: "/admin/concierge-queue",
-    icon: ClipboardList,
-    tone: "amber",
-    tools: [
-      { label: "Task queue", path: "/admin/concierge-queue", icon: ClipboardList },
-      { label: "Providers", path: "/admin/providers", icon: ScrollText },
-      { label: "Expert Care", path: "/admin/expert-care", icon: Stethoscope },
-      { label: "Supply packages", path: "/admin/concierge-supplies", icon: Package },
-      { label: "Concierge readiness", path: "/admin/concierge-readiness", icon: ClipboardCheck },
-    ],
-  },
-  {
-    title: "Platform readiness",
-    description: "Coverage, launch controls and voice setup.",
-    path: "/admin/workflows",
-    icon: ShieldCheck,
-    tone: "rose",
-    tools: [
-      { label: "Workflows", path: "/admin/workflows", icon: GitBranch },
-      {
-        label: "Agent Studio",
-        path: "https://www.vyva.life/admin/agent-studio",
-        icon: Bot,
-        newTab: true,
-      },
-      { label: "Voice readiness", path: "/admin/voice-readiness", icon: Mic },
-      { label: "Admin users", path: "/admin/users", icon: UserRoundCog, superAdminOnly: true },
-    ],
-  },
+  ...["hooks", "prompts", "scent"].map((mode) => ({
+    key: "content-review",
+    detail: "Check drafts",
+    url: "curious-minds/review?type=" + mode,
+  })),
 ];
-
-function consoleSignInPath(path: string) {
-  return `https://console.vyva.life/sign-in?return_to=${encodeURIComponent(path)}`;
+type Entry = {
+  id: string;
+  source?: string;
+  status?: string;
+  action_summary?: string;
+  user_label?: string;
+  proxy_name?: string;
+  caregiver?: { name?: string };
+  subject?: string;
+  reviewed_at?: string;
+  topic?: string;
+  fact_prompt?: string;
+  prompt_text?: string;
+  scent_name?: string;
+  language?: string;
+};
+type Result = { key: string; items: Tool[]; failed?: boolean };
+async function loadSource(
+  { key, url }: (typeof sources)[number],
+  tool: Tool,
+  signal: AbortSignal,
+): Promise<Result> {
+  try {
+    const response = await apiFetch("/api/admin/" + url, { signal });
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    const entries: Entry[] =
+      key === "proxy-pending" ? data.pending : data.items;
+    if (!Array.isArray(entries)) throw Error();
+    const items = entries
+      .filter((item) =>
+        key === "concierge-queue"
+          ? ["needs_info", "confirmed", "failed"].includes(item.status)
+          : !item.reviewed_at,
+      )
+      .map((item) => {
+        const draft = key === "content-review";
+        const label =
+          item.action_summary ||
+          item.caregiver?.name ||
+          item.proxy_name ||
+          item.subject ||
+          item.topic ||
+          item.fact_prompt ||
+          item.prompt_text ||
+          item.scent_name ||
+          tool.label;
+        const id =
+          (key === "concierge-queue" ? item.source + "-" : "") + item.id;
+        return {
+          ...tool,
+          label,
+          description: item.user_label || item.language || tool.description,
+          path:
+            tool.path +
+            (draft ? "?mode=" + url.split("=")[1] : "") +
+            "#review-" +
+            encodeURIComponent(id),
+        };
+      });
+    return { key, items };
+  } catch {
+    return { key, items: [], failed: true };
+  }
 }
-
-const verticals: { key: string; title: string; icon: LucideIcon; tone: AdminModule["tone"] }[] = [
-  { key: "home_care", title: "Home Care", icon: Home, tone: "purple" },
-  { key: "post_discharge", title: "Hospital Discharge", icon: ClipboardCheck, tone: "amber" },
-  { key: "senior_living", title: "Senior Living", icon: HeartHandshake, tone: "green" },
-  { key: "community", title: "Community Support", icon: UsersRound, tone: "blue" },
-  { key: "security_services", title: "Safety Support", icon: ShieldCheck, tone: "rose" },
-  { key: "emergency_response", title: "Emergency Response", icon: PhoneCall, tone: "amber" },
-];
-
-const consoleModules: AdminModule[] = verticals.map((vertical) => {
-  const setupPath = consoleSignInPath(`/platform/accounts/new?product=${vertical.key}`);
-  const applicationsPath = consoleSignInPath(`/platform/self-service?vertical=${vertical.key}`);
-
-  return {
-    ...vertical,
-    description: `Manage ${vertical.title} accounts and onboarding.`,
-    path: applicationsPath,
-    newTab: true,
-    tools: [
-      { label: "Applications", path: applicationsPath, icon: ClipboardCheck, newTab: true },
-      { label: "Set Up", path: setupPath, icon: UserRoundCog, newTab: true },
-    ],
-  };
-});
-
-const toneClasses: Record<AdminModule["tone"], { panel: string; icon: string; accent: string }> = {
-  purple: { panel: "hover:border-purple-300", icon: "bg-purple-50 text-purple-700", accent: "bg-purple-600" },
-  green: { panel: "hover:border-emerald-300", icon: "bg-emerald-50 text-emerald-700", accent: "bg-emerald-500" },
-  blue: { panel: "hover:border-sky-300", icon: "bg-sky-50 text-sky-700", accent: "bg-sky-500" },
-  amber: { panel: "hover:border-amber-300", icon: "bg-amber-50 text-amber-700", accent: "bg-amber-500" },
-  rose: { panel: "hover:border-rose-300", icon: "bg-rose-50 text-rose-700", accent: "bg-rose-500" },
-};
-
-export default function AdminModulesPage() {
-  const { user } = useAuth();
-  const location = useLocation();
-  if (new URLSearchParams(location.search).get("module") === "brain-coach-test") return <BrainCoachTestPanel />;
-  const isConsole = new URLSearchParams(location.search).get("module") === "console";
-  const isSuperAdmin = user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
-  const visibleModules = isConsole ? consoleModules : modules;
-
-  return (
-    <main className="min-h-screen bg-[#f7f2eb] px-6 py-8 text-[#2f2135]">
-      <section className="mx-auto max-w-7xl">
-        <AdminPageHeader
-          title={isConsole ? "Console" : "Admin modules"}
-          subtitle={isConsole ? "Choose a vertical." : "Choose the area you want to manage."}
-          showAdminHome={isConsole}
-        />
-
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleModules.map((module) => {
-            const ModuleIcon = module.icon;
-            const tone = toneClasses[module.tone];
-            const tools = module.tools.filter((tool) => isSuperAdmin || !tool.superAdminOnly);
-
-            return (
-              <article
-                key={module.title}
-                className={`group relative overflow-hidden rounded-[12px] border border-[#e5d9cf] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${tone.panel}`}
-              >
-                <div className={`absolute inset-x-0 top-0 h-1 ${tone.accent}`} aria-hidden="true" />
-                <div className="p-5">
-                  <Link
-                    to={module.path}
-                    target={module.newTab ? "_blank" : undefined}
-                    rel={module.newTab ? "noopener noreferrer" : undefined}
-                    className="block rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4"
-                    aria-label={`Open ${module.title}`}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] ${tone.icon}`}>
-                        <ModuleIcon size={22} aria-hidden="true" />
-                      </span>
-                      <ArrowRight
-                        size={20}
-                        className="mt-2 text-[#a4938c] transition group-hover:translate-x-1 group-hover:text-purple-700"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <h2 className="mt-5 font-serif text-xl font-bold text-[#2f2135]">{module.title}</h2>
-                    <p className="sr-only">{module.description}</p>
-                    {module.newTab ? <p className="mt-2 text-sm font-semibold text-[#7d6b65]">Opens in a new tab</p> : null}
-                  </Link>
-
-                  <div className="mt-5 border-t border-[#f0e7df] pt-4">
-                    <div className="flex flex-wrap gap-2">
-                      {tools.map((tool) => {
-                        const ToolIcon = tool.icon;
-                        return (
-                          <Link
-                            key={tool.path}
-                            to={tool.path}
-                            target={tool.newTab ? "_blank" : undefined}
-                            rel={tool.newTab ? "noopener noreferrer" : undefined}
-                            className="inline-flex min-h-9 items-center gap-2 rounded-[8px] border border-[#eadfd5] bg-[#fffaf4] px-3 text-xs font-bold text-[#5b4a46] transition hover:border-purple-200 hover:bg-purple-50 hover:text-purple-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-                          >
-                            <ToolIcon size={14} aria-hidden="true" />
-                            {tool.label}
-                            {tool.newTab ? <ArrowRight size={12} aria-hidden="true" /> : null}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+function Reviews({ queue, tools }: { queue: boolean; tools: Tool[] }) {
+  const { pathname } = useLocation();
+  const [results, setResults] = useState<Result[]>([]);
+  const [retry, setRetry] = useState(0);
+  const [query, setQuery] = useState(""),
+    [area, setArea] = useState("");
+  const find = (key: string) => tools.find((t) => t.path === "/admin/" + key)!;
+  useEffect(() => {
+    if (pathname.startsWith("/dev/")) return;
+    const controller = new AbortController();
+    setResults([]);
+    for (const source of sources)
+      loadSource(
+        source,
+        tools.find((t) => t.path === "/admin/" + source.key)!,
+        controller.signal,
+      ).then((result) => {
+        if (!controller.signal.aborted) setResults((prev) => [...prev, result]);
+      });
+    return () => controller.abort();
+  }, [retry, pathname, tools]);
+  const loading =
+    !pathname.startsWith("/dev/") && results.length < sources.length;
+  const failed = pathname.startsWith("/dev/") || results.some((r) => r.failed);
+  const categories = sources.slice(0, 4);
+  const items = categories.flatMap((s) =>
+    results
+      .filter((r) => r.key === s.key)
+      .flatMap((r) => r.items.map((item) => ({ item, key: r.key }))),
+  );
+  const visible = items.filter(
+    ({ key, item }) =>
+      (!area || key === area) &&
+      (item.label + " " + item.description)
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const warning = failed && !pathname.startsWith("/dev/") && (
+    <div className="hint flex-wrap" role="status">
+      Couldn’t load{" "}
+      {[
+        ...new Set(
+          results.filter((r) => r.failed).map((r) => find(r.key).label),
+        ),
+      ].join(", ")}
+      .{" "}
+      <button
+        className="text-purple-800"
+        onClick={() => setRetry((x) => x + 1)}
+      >
+        Try again
+      </button>
+    </div>
+  );
+  if (queue)
+    return (
+      <>
+        <div className="heading">
+          <h1>Review queue</h1>
         </div>
-      </section>
-    </main>
+        <div className="tools">
+          <label>
+            <Search size={20} />
+            <input
+              aria-label="Search queue"
+              placeholder="Search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <select
+            aria-label="Filter by area"
+            value={area}
+            onChange={(e) => setArea(e.target.value)}
+          >
+            <option value="">All areas</option>
+            {categories.map((s) => (
+              <option key={s.key} value={s.key}>
+                {find(s.key).label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {warning}
+        <div className="panel">
+          {visible.map(({ item, key }) => (
+            <Row
+              key={item.path}
+              tool={item}
+              detail={find(key).label + " · " + item.description}
+            />
+          ))}
+          {loading ? (
+            <p className="blank">Checking for updates…</p>
+          ) : (
+            !visible.length && (
+              <p className="blank">
+                {query || area
+                  ? "No matching items."
+                  : failed
+                    ? "No items from available sources."
+                    : "Nothing waiting for review."}
+              </p>
+            )
+          )}
+        </div>
+      </>
+    );
+  return (
+    <>
+      <div className="heading">
+        <h1>Dashboard</h1>
+      </div>
+      <div className="hero">
+        <div>
+          <h2 aria-live="polite">
+            {loading
+              ? "Checking for updates…"
+              : failed
+                ? "Review queue"
+                : items.length === 0
+                  ? "All caught up"
+                  : items.length +
+                    " " +
+                    (items.length === 1 ? "item" : "items") +
+                    " to review"}
+          </h2>
+          <p>Requests, assignments, replies and drafts.</p>
+          <Link className="mainbtn w-fit" to="/admin?area=review">
+            Open review queue <ArrowRight size={20} />
+          </Link>
+        </div>
+        <img className="art" alt="" src={art} />
+      </div>
+      {warning}
+      <div className="split">
+        <div>
+          <div className="head">
+            <h2>Needs attention</h2>
+          </div>
+          <div className="panel">
+            {categories.map((s, i) => {
+              const loaded = results.filter((r) => r.key === s.key);
+              const ready =
+                loaded.length ===
+                  sources.filter((x) => x.key === s.key).length &&
+                !loaded.some((r) => r.failed);
+              return (
+                <Row
+                  key={s.key}
+                  tool={find(s.key)}
+                  colour={[2, 1, 4, 3][i]}
+                  count={
+                    ready
+                      ? items.filter((x) => x.key === s.key).length
+                      : undefined
+                  }
+                  detail={s.detail}
+                />
+              );
+            })}
+          </div>
+        </div>
+        <div className="quick">
+          <div className="head">
+            <h2>Quick links</h2>
+          </div>
+          <div className="panel">
+            {["lifecycle", "brain-coach", "marketing", "activity"].map((k) => (
+              <Row key={k} tool={find(k)} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+const verticals = [
+  ["home_care", "Home Care"],
+  ["post_discharge", "Hospital Discharge"],
+  ["senior_living", "Senior Living"],
+  ["community", "Community Support"],
+  ["security_services", "Safety Support"],
+  ["emergency_response", "Emergency Response"],
+];
+function ConsoleLinks() {
+  return (
+    <>
+      <div className="heading">
+        <h1>Console</h1>
+      </div>
+      <div className="tiles">
+        {verticals.map(([key, title]) => (
+          <article key={key} className="panel py-5">
+            <h2>{title}</h2>
+            <div className="flex flex-wrap gap-4 mt-4">
+              {[
+                ["Applications", "/platform/self-service?vertical="],
+                ["Set Up", "/platform/accounts/new?product="],
+              ].map(([label, path]) => (
+                <a
+                  key={label}
+                  className="text-purple-800"
+                  href={
+                    "https://console.vyva.life/sign-in?return_to=" +
+                    encodeURIComponent(path + key)
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {label}
+                  <ExternalLink size={16} />
+                </a>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </>
+  );
+}
+export default function AdminModulesPage() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const { areas } = useAreas();
+  const tools = useMemo(() => areas.flatMap((a) => a.tools), [areas]);
+  const module = params.get("module");
+  const area = areas.find(
+    (g) => g.path === "/admin?area=" + params.get("area"),
+  );
+  const menu = params.get("area") === "menu",
+    queue = params.get("area") === "review";
+  if (module === "brain-coach-test") return <BrainCoachTestPanel />;
+  return (
+    <div className="admin-ui">
+      <main>
+        {(area || menu || queue || module) && (
+          <Link className="crumb" to={area ? "/admin?area=menu" : "/admin"}>
+            <ArrowLeft size={18} />
+            {area ? "All work areas" : "Dashboard"}
+          </Link>
+        )}
+        {module === "console" ? (
+          <ConsoleLinks />
+        ) : area || menu ? (
+          <>
+            <div className="heading">
+              <h1>{area?.label ?? "Work areas"}</h1>
+            </div>
+            <div className="tiles">
+              {(area?.tools ?? areas).map((tool, i) => (
+                <Row key={tool.path} tool={tool} colour={i % 5} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <Reviews queue={queue} tools={tools} />
+        )}
+      </main>
+    </div>
   );
 }
