@@ -29,7 +29,7 @@ async function allowed(phone:string,channel:"whatsapp_outbound"|"voice_outbound"
   // This isolated invitation has a single possible call and no resident profile.
   return outboundDecision({policy,local_time,calls_today:0,purpose,requested_channel:channel}).decided_channel===channel;
 }
-async function graph(c:Booking,path:string,body?:object){
+export async function graph(c:Pick<Booking,'route'>,path:string,body?:object){
   const res=await fetch("https://graph.facebook.com/v27.0/"+path,{...opts(),
     headers:{authorization:"Bearer "+process.env[c.route.tokenEnv],"content-type":"application/json"},
     ...(body?{method:"POST",body:JSON.stringify(body)}:{})});
@@ -98,7 +98,7 @@ export async function handlePrivateReplies(payload:unknown,secret:string) {
   return handled;
 }
 
-async function isolatedLine(c:Booking,key:string,language:string){
+export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string){
   const response=await fetch("https://api.elevenlabs.io/v1/convai/phone-numbers",{...opts(),headers:{"xi-api-key":key}});
   if(!response.ok)return false;
   if(!separateTrunk(await response.json(),c,process.env.PRIVATE_CHECKIN_TRUNK_HASH))return false;

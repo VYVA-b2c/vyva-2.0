@@ -1,0 +1,79 @@
+import {pool} from "../db.js";
+import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
+import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
+import {routeFor,agent} from "../lib/privateAppointment.mjs";
+import {dispatch,finish,receive,purpose} from "../lib/publicCheckin.mjs";
+import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
+import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
+import {outboundDecision} from "../lib/outboundDecision.js";
+import {graph,isolatedLine} from "./privateAppointment.js";
+
+function active(){
+  const env=process.env, key=env.B2C_CHECKIN_SCHEDULE_KEY;
+  if(env.VERCEL_ENV!=="production"||!key||!/^[a-f0-9]{64}$/.test(key))return;
+  const sender=marketSender("ES");
+  if(!sender||!env[sender.tokenEnv]||!env[sender.appSecretEnv])return;
+  const route=routeFor("+34", {PRIVATE_CHECKIN_MARKET:"ES"},registeredSenders().filter(s=>s.id===sender.id));
+  if(!route)return;
+  return {key,route};
+}
+type Context=NonNullable<ReturnType<typeof active>>;
+function eligibility(c:Context){
+  const checks=new Map<string,Promise<boolean>>();
+  return async (phone:string,at:number,retry:boolean,count:number,language:string)=>{
+    const relay=liveScheduledRelayKey(),apiKey=process.env.ELEVENLABS_API_KEY;
+    if(!relay||!apiKey||!process.env.CRON_SECRET||!["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??"")||
+      await scheduledContactOptedOut(relay,phone))return false;
+    const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
+    const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(at);
+    if(outboundDecision({policy,local_time,calls_today:count,purpose:retry?"checkin_retry":"checkin",requested_channel:"voice_outbound"}).decided_channel!=="voice_outbound")return false;
+    if(!checks.has(language))checks.set(language,isolatedLine(c,apiKey,language));
+    if(!await checks.get(language))throw Error("Check-in voice route unavailable");
+    return true;
+  };
+}
+
+// Both Meta endpoints verify the raw signature before invoking this function.
+export async function receiveCheckins(payload:unknown,secret:string,handled:Set<string>){
+  const c=active();
+  if(!c||secret!==process.env[c.route.appSecretEnv])return;
+  const allowed=eligibility(c);
+  const reply=async(phone:string,body:string)=>{
+    const response=await graph(c,c.route.phoneId+"/messages",{messaging_product:"whatsapp",to:phone.slice(1),type:"text",text:{body}});
+    if(!response.messages?.[0]?.id)throw Error("Missing check-in receipt");
+  };
+  for(const m of healthInboundMessages(payload,c.route.phoneId,c.route.accountId)){
+    if(await receive(pool,c.key,c.route,m,allowed,reply))handled.add(m.id);
+  }
+}
+export async function finishCheckin(payload:unknown){
+  const c=active();
+  if(c)await finish(pool,c.key,c.route,payload);
+}
+
+export async function runCheckins(){
+  const c=active(),apiKey=process.env.ELEVENLABS_API_KEY;
+  if(!c||!apiKey||!process.env.CRON_SECRET)return;
+  const headers={"xi-api-key":apiKey,"content-type":"application/json"};
+  const base="https://api.elevenlabs.io/v1/convai/";
+  await dispatch(pool,c.key,c.route,eligibility(c),async(body:unknown)=>{
+    const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),body:JSON.stringify(body)});
+    if(!response.ok)throw Error("Check-in call not acknowledged");
+    return response.json();
+  });
+  // Only reconcile conversations we actually dispatched. Never redial on transport failure.
+  const pending=await pool.query(`select metadata->>'conversation' as cid from communications_log where purpose=$1
+    and metadata->>'phase'='active' and metadata->>'outcome'='dispatched'
+    and (metadata->>'claim')::bigint between $2 and $3 order by metadata->>'claim' desc`,[purpose,Date.now()-1800000,Date.now()-30000]);
+  const queue=pending.rows.slice();
+  await Promise.all(Array.from({length:Math.min(6,queue.length)},async()=>{
+    while(queue.length){
+      const id=queue.shift()?.cid;
+      if(typeof id!=="string"||!/^conv_[a-zA-Z0-9_-]+$/.test(id))continue;
+      const response=await fetch(base+"conversations/"+id,{headers,redirect:"error",signal:AbortSignal.timeout(6000)});
+      if(!response.ok)continue;
+      const data=await response.json() as {conversation_id?:string;agent_id?:string};
+      if(data.conversation_id===id&&data.agent_id===agent)await finish(pool,c.key,c.route,{type:"post_call_transcription",data});
+    }
+  }));
+}
