@@ -1961,8 +1961,8 @@
         "other": "Other"
       },
       "stepLabel": "Step 2b of 5",
-      "heading": "Who is setting this up?",
-      "description": "We'll record that this profile was set up on someone's behalf. The person it belongs to can confirm it when they're ready.",
+      "heading": "Who’s helping?",
+      "description": "Tell us about yourself. We’ll ask the person you support to confirm their account.",
       "labelName": "Your name",
       "labelRelationship": "Your relationship to them",
       "placeholderRelationship": "Select relationship…",

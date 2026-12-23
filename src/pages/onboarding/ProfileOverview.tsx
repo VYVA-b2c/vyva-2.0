@@ -35,10 +35,10 @@ const ProfileOverview = ({ preview = false }: { preview?: boolean }) => {
         <header className="grid grid-cols-[44px_1fr_44px] items-center gap-3 px-1 py-1 sm:px-3">
           <button type="button" onClick={() => navigate("/")} aria-label="Back" className="grid h-11 w-11 place-items-center rounded-full border border-vyva-border bg-white text-vyva-purple shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-vyva-purple/20"><ArrowLeft size={20} aria-hidden="true" /></button>
           <h1 className={`truncate text-center font-display text-[26px] font-semibold ${resolvedIsDark ? "text-white" : "text-vyva-text-1"}`}>My profile</h1>
-          <button type="button" onClick={() => navigate("/")} aria-label="Open VYVA voice mode" className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-vyva-purple text-white shadow-[0_12px_28px_rgba(107,33,168,0.24)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-vyva-purple/20"><VyvaIcon icon={Mic} size={18} tone="inverse" /></button>
+          <button type="button" onClick={() => navigate("/")} aria-label="Open VYVA voice mode" className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-[#f5eaff] text-vyva-purple focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-vyva-purple/20"><VyvaIcon icon={Mic} size={21} /></button>
         </header>
 
-        <section className="mt-3 rounded-[24px] bg-gradient-to-br from-[#7625BB] to-[#531989] px-4 py-3 text-white shadow-sm">
+        <section className="mt-3 rounded-[24px] bg-white py-3 text-vyva-text-1">
           <div className="flex items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#F5EAFF] font-display text-[24px] font-semibold text-[#61219F]" aria-hidden="true">
               {displayName === "Your profile" ? <UserRound /> : displayName.charAt(0).toUpperCase()}
@@ -48,7 +48,7 @@ const ProfileOverview = ({ preview = false }: { preview?: boolean }) => {
               {location && <p className="text-[15px] font-medium">{location}</p>}
             </div>
           </div>
-          {proxyName ? <div className="mt-3 flex items-center gap-3 border-t border-white/30 pt-3 text-sm" data-testid="profile-proxy-status">{elderConfirmed ? <CheckCircle2 className="h-4 w-4 text-emerald-200" /> : <UserCheck className="h-4 w-4 text-amber-200" />}<span>{elderConfirmed ? "Profile setup confirmed" : "Profile setup awaiting confirmation"}</span>{!elderConfirmed ? <button type="button" onClick={() => navigate("/onboarding/elder-confirm")} className="ml-auto min-h-11 font-bold underline">Review</button> : null}</div> : null}
+          {proxyName ? <div className="mt-3 flex items-center gap-3 border-t border-vyva-border pt-3 text-sm" data-testid="profile-proxy-status">{elderConfirmed ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <UserCheck className="h-4 w-4 text-amber-700" />}<span>{elderConfirmed ? "Profile setup confirmed" : "Profile setup awaiting confirmation"}</span>{!elderConfirmed ? <button type="button" onClick={() => navigate("/onboarding/elder-confirm")} className="ml-auto min-h-11 font-bold underline">Review</button> : null}</div> : null}
         </section>
 
         <div className={"mt-3 " + profileListClass} aria-busy={isLoading} data-testid="list-profile-groups">

@@ -1,4 +1,5 @@
-﻿import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+﻿import "@/components/onboarding/lightSetup.css";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -341,7 +342,7 @@ const LOGIN_COPY: Record<LanguageCode, LoginCopy> = {
     language: "Language",
     createTab: "Sign up",
     signInTab: "Sign in",
-    titles: { register: "Sign up", login: "Login", forgot: "Reset access", magic: "Magic link" },
+    titles: { register: "Sign up", login: "Welcome back", forgot: "Reset access", magic: "Magic link" },
     subtitles: {
       register: "Just a few quick things to get started.",
       login: "Hello, welcome back.",
@@ -368,7 +369,7 @@ const LOGIN_COPY: Record<LanguageCode, LoginCopy> = {
     or: "or",
     sendResetLink: "Send reset link",
     sendMagicLink: "Send magic link",
-    signInWithMagicLink: "Sign in with magic link",
+    signInWithMagicLink: "Email me a sign-in link",
     continueWithGoogle: "Continue with Google",
     usePasswordInstead: "Use password instead",
     profilePrivate: "Your profile stays private.",
@@ -2300,14 +2301,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
         </PurpleModal>
       )}
 
-      <div className="relative min-h-screen overflow-x-hidden bg-[#D9C8EF] text-vyva-text-1">
-        {!adminOnly && (
-          <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden bg-[#D9C8EF]">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_8%,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0)_29%),radial-gradient(circle_at_88%_88%,rgba(176,224,215,0.58)_0%,rgba(176,224,215,0)_34%),linear-gradient(135deg,#DDCEF2_0%,#ECE4F7_48%,#D7E8ED_100%)]" />
-            <div className="absolute -right-28 top-16 h-96 w-96 rounded-full bg-[#A981DD]/30 blur-3xl motion-safe:animate-pulse [animation-duration:7s]" />
-            <div className="absolute -bottom-36 left-[12%] h-[28rem] w-[28rem] rounded-full bg-[#8FC9BE]/24 blur-3xl motion-safe:animate-pulse [animation-delay:1.5s] [animation-duration:8s]" />
-          </div>
-        )}
+      <div className={adminOnly ? "relative min-h-screen overflow-x-hidden bg-[#D9C8EF] text-vyva-text-1" : "light-auth"}>
         <header className="relative z-10 mx-auto flex w-full max-w-[1160px] items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5 lg:px-10 lg:py-6">
           <VyvaWordmark className="h-auto w-[102px] sm:w-[118px]" />
           <div className="flex items-center gap-2">
@@ -2421,9 +2415,6 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
               data-testid="auth-card"
               className="relative w-full overflow-hidden rounded-[28px] border border-white/90 bg-[linear-gradient(180deg,rgba(253,249,255,0.98)_0%,rgba(255,255,255,0.97)_35%,rgba(255,255,255,0.97)_100%)] p-5 shadow-[0_30px_80px_rgba(64,30,94,0.18),0_2px_8px_rgba(79,43,116,0.06)] backdrop-blur-xl sm:p-7"
             >
-              {!adminOnly && (
-                <div aria-hidden="true" className="absolute inset-x-8 top-0 h-1 rounded-b-full bg-[linear-gradient(90deg,#7130C7_0%,#A968D5_45%,#10B981_75%,#F2C94C_100%)] opacity-90" />
-              )}
               {!adminOnly && view !== "forgot" && view !== "magic" && (
                 <div className="mb-6 grid grid-cols-2 rounded-[16px] border border-[#E9DFF0] bg-[#F0E8F5] p-1.5" role="tablist" aria-label="Authentication mode">
                   {(["login", "register"] as const).map((tab) => {
@@ -2450,8 +2441,8 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
               )}
 
               <div className="mb-5">
-                <h2 className="font-body text-[34px] font-black leading-tight tracking-[-0.035em] text-[#2F183F]">{authTitle}</h2>
-                <p className="mt-1 font-body text-[14px] font-medium leading-6 text-vyva-text-2">{authSubtitle}</p>
+                <h2 className="font-body text-[34px] font-black leading-tight tracking-[-0.035em] text-[#2F183F]">{!adminOnly && activeView === "register" ? copy.createAccount : !adminOnly && activeView === "login" ? copy.titles.login : authTitle}</h2>
+                {(adminOnly || activeView === "magic" || activeView === "forgot") && <p className="mt-1 text-base">{authSubtitle}</p>}
               </div>
 
               {view === "forgot" ? (
@@ -2599,8 +2590,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
                       className="mt-2 h-[58px] rounded-[16px] border border-[#DED2E6] bg-white px-4 text-[16px] font-semibold text-[#2F183F] shadow-[0_6px_18px_rgba(62,35,78,0.07)] transition focus-visible:border-vyva-purple focus-visible:ring-4 focus-visible:ring-vyva-purple/10"
                       autoComplete={contactAutocomplete}
                     />
-                    <span className="mt-2 block font-body text-[12px] font-medium leading-5 text-vyva-text-3">
-                      {contactFormatHint}
+                    <span className={adminOnly || view === "magic" ? "mt-2 block text-sm" : "sr-only"}>{contactFormatHint}
                     </span>
                   </label>
 
@@ -2777,7 +2767,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
                     </>
                   )}
 
-                  <div className="flex flex-col items-center justify-center gap-1 border-t border-[#EEE4D8] px-2 pt-4 text-center sm:flex-row sm:gap-2">
+                  <div className="auth-privacy flex flex-col items-center justify-center gap-1 border-t border-[#EEE4D8] px-2 pt-4 text-center sm:flex-row sm:gap-2">
                     <span className="inline-flex items-center justify-center gap-2">
                       <ShieldCheck size={15} className="text-vyva-purple" />
                       <span className="font-body text-[12px] font-bold text-vyva-text-2">{copy.profilePrivate}</span>
