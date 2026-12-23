@@ -1,0 +1,7 @@
+import {runAppointment} from "../../server/routes/privateAppointment.js";
+export default async function handler(req:{method?:string;headers:Record<string,unknown>},res:{status:(n:number)=>{end:()=>void}}){
+  if(req.method!=="GET" || !process.env.CRON_SECRET || req.headers.authorization!=="Bearer "+process.env.CRON_SECRET)
+    return res.status(401).end();
+  try{await runAppointment();return res.status(204).end()}
+  catch{return res.status(503).end()}
+}
