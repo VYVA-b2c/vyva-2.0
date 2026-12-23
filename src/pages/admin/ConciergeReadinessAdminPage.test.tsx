@@ -144,7 +144,7 @@ describe("ConciergeReadinessAdminPage", () => {
 
     expect(screen.getByTestId("page-concierge-readiness")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /concierge flow readiness/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Concierge$/i }))
+    expect(screen.getByRole("link", { name: /^Concierge$/i, current: "page" }))
       .toHaveAttribute("aria-current", "page");
 
     expect(within(screen.getByTestId("metric-concierge-readiness-total")).getByText("10")).toBeInTheDocument();

@@ -388,15 +388,16 @@ const groups: (Tool & { tools: Tool[] })[] = [
 const superEmail = (
   import.meta.env.VITE_SUPER_ADMIN_EMAIL ?? "karim.assad@mokadigital.net"
 ).toLowerCase();
+const standardAreas = groups.map((g) => ({
+  ...g,
+  tools: g.tools.filter((t) => t.path !== "/admin/users"),
+}));
 export function useAreas() {
   const { user } = useAuth();
   const superAdmin = user?.email?.toLowerCase() === superEmail;
   return {
     superAdmin,
-    areas: groups.map((g) => ({
-      ...g,
-      tools: g.tools.filter((t) => superAdmin || t.path !== "/admin/users"),
-    })),
+    areas: superAdmin ? groups : standardAreas,
   };
 }
 export function Row({

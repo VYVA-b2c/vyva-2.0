@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Search, ExternalLink } from "lucide-react";
 import { apiFetch } from "@/lib/queryClient";
@@ -314,6 +314,7 @@ export default function AdminModulesPage() {
   const { search } = useLocation();
   const params = new URLSearchParams(search);
   const { areas } = useAreas();
+  const tools = useMemo(() => areas.flatMap((a) => a.tools), [areas]);
   const module = params.get("module");
   const area = areas.find(
     (g) => g.path === "/admin?area=" + params.get("area"),
@@ -344,7 +345,7 @@ export default function AdminModulesPage() {
             </div>
           </>
         ) : (
-          <Reviews queue={queue} tools={areas.flatMap((a) => a.tools)} />
+          <Reviews queue={queue} tools={tools} />
         )}
       </main>
     </div>

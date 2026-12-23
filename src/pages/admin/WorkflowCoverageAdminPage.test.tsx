@@ -116,7 +116,7 @@ describe("WorkflowCoverageAdminPage", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { name: "Workflow coverage" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Platform$/i })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: /^Platform$/i, current: "page" })).toHaveAttribute("aria-current", "page");
     const workflowMetricLabel = screen.getAllByText("Workflows").find((element) => element.tagName === "P");
     expect(within(workflowMetricLabel!.parentElement!).getByText(String(WORKFLOW_DEFINITIONS.length))).toBeInTheDocument();
     expect(screen.getByText("Incomplete workflows first")).toBeInTheDocument();
