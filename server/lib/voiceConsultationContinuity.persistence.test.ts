@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const returning = vi.fn();
-const onConflictDoUpdate = vi.fn(() => ({ returning }));
+const onConflictDoUpdate = vi.fn((_config: { target: unknown; set: Record<string, unknown> }) => ({ returning }));
 const values = vi.fn(() => ({ onConflictDoUpdate }));
 const insert = vi.fn(() => ({ values }));
 

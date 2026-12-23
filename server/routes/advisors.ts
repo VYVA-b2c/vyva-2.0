@@ -55,7 +55,7 @@ const memoryStates = new Map<string, StateSnapshot>();
 const memorySessions = new Map<string, MemorySession>();
 const memoryMessages = new Map<string, AdvisorMessage[]>();
 
-function requestLanguage(req: Request): string {
+function requestLanguage(req: Request) {
   const queryLanguage = typeof req.query.lang === "string" ? req.query.lang : null;
   return normalizeAdvisorLanguage(queryLanguage ?? (req as RequestWithLanguage).language ?? req.get("x-vyva-language") ?? "en");
 }

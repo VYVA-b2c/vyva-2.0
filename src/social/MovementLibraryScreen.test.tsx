@@ -62,7 +62,7 @@ it.each([false, true])("returns to the same category after selecting an exercise
 
 it("takes the actual page's back button to Community", () => {
   renderLibrary();
-  fireEvent.click(screen.getByRole("button", { name: "Back", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(screen.getByText("Community destination")).toBeInTheDocument();
 });
 

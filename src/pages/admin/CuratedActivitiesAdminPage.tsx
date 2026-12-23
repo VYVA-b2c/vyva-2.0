@@ -2152,7 +2152,7 @@ export default function CuratedActivitiesAdminPage() {
       const { candidates, skipped } = uniqueDiscoveryCandidates(discoveredCandidates);
       const rejected = Array.isArray(data.rejected) ? data.rejected.length : 0;
       const serverDuplicateCount = Array.isArray(data.rejected)
-        ? data.rejected.filter((candidate: { reason?: unknown }) => cleanText(candidate.reason).toLowerCase().includes("duplicate")).length
+        ? data.rejected.filter((candidate: { reason?: unknown }) => typeof candidate.reason === "string" && cleanText(candidate.reason).toLowerCase().includes("duplicate")).length
         : 0;
       const hiddenRepeats = skipped + serverDuplicateCount;
       setDiscoveryCandidates(candidates.map((candidate, index) => ({

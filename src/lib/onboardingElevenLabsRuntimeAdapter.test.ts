@@ -137,7 +137,7 @@ describe("onboarding ElevenLabs runtime adapter", () => {
     const result = adaptOnboardingElevenLabsOutput({ output: JSON.stringify(safeDraftOutput) });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error(result.reason);
+    if (result.ok === false) throw new Error(result.reason);
     expect(result.event).toMatchObject({
       type: "draft",
       sectionId: "health",

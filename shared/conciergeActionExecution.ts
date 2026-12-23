@@ -284,7 +284,7 @@ export function buildConciergeExecutionTask(input: ConciergeExecutionBuildInput)
     summary: input.summary,
   });
   const providerReady = requirements.providerReady || !requirements.needsProvider;
-  const missingRequirements = requirements.missingRequirements.map((requirement) => ({
+  const missingRequirements: ConciergeExecutionMissingRequirement[] = requirements.missingRequirements.map((requirement) => ({
     key: requirement.key,
     label_en: requirement.labelEn,
     label_es: requirement.labelEs,

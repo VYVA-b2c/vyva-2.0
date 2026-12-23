@@ -190,14 +190,14 @@ function normalizePhoneOnboardingPayload(data: z.infer<typeof phoneOnboardingCom
     elder.name,
     elder.full_name,
     fullNameFromParts(elder),
-    callerProfile.elder_name,
+    profile.elder_name,
   );
   const elderPhone = phoneWithCountry(data.country_code, firstText(
     elder.phone,
     elder.phone_number,
-    callerProfile.elder_phone,
+    profile.elder_phone,
   ));
-  const elderEmail = firstText(elder.email, callerProfile.elder_email);
+  const elderEmail = firstText(elder.email, profile.elder_email);
   const familyName = firstText(
     family.name,
     family.full_name,

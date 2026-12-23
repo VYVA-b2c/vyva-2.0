@@ -15,7 +15,7 @@ vi.mock("@/lib/imageCompression", () => ({
 
 const apiFetchMock = vi.mocked(apiFetch);
 
-const quickReplies = [
+const quickReplies: NonNullable<TriageChatDraft["apiQuickReplies"]> = [
   { id: "no_red_flag", label: "No warning signs", value: "No warning signs.", icon: "help", tone: "green", kind: "red_flag" },
 ];
 

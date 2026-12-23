@@ -39,7 +39,7 @@ const minimizedObservation: EventStateShellObservationInput = {
     invocationCount: 1 as const,
     completed: true,
     statusCode: 200,
-    responseKind: "json" as const,
+    responseKind: "object" as const,
     responseDigest: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     latencyBucket: "lt_10ms" as const,
   },

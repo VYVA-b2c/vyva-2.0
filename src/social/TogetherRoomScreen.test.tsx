@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TogetherRoomScreen from "./TogetherRoomScreen";
-import type { SocialRoomPlan, SocialRoomPulse, SocialRoomResponse } from "./types";
+import type { SocialRoomComfortNeed, SocialRoomPlan, SocialRoomPulse, SocialRoomResponse } from "./types";
 
 const apiFetchMock = vi.fn();
 const readingComfortPreferenceKey = "vyva:together-room:reading-comfort:v1";
@@ -1132,7 +1132,6 @@ describe("TogetherRoomScreen", () => {
   it("lets a member pause quietly without telling the room", async () => {
     apiFetchMock.mockResolvedValueOnce(jsonResponse({
       ok: true,
-      quietPausedAt: "2026-06-04T10:20:00.000Z",
       pulse: {
         ...roomResponse.pulse!,
         safety: {
@@ -1356,7 +1355,7 @@ describe("TogetherRoomScreen", () => {
       }
 
       if (url.includes("/comfort-check")) {
-        const comfortNeeds = body.comfortNeeds as string[];
+        const comfortNeeds = body.comfortNeeds as SocialRoomComfortNeed[];
         serverPulse = {
           ...serverPulse,
           comfortCheck: {
@@ -3460,7 +3459,6 @@ describe("TogetherRoomScreen", () => {
   it("lets a member privately remove an activity helper without leaving quiet pause", async () => {
     const responseWithHelperAndQuietPause: SocialRoomResponse = {
       ...roomResponse,
-      quietPausedAt: "2026-06-04T10:20:00.000Z",
       pulse: {
         ...roomResponse.pulse!,
         safety: {
@@ -4667,7 +4665,6 @@ describe("TogetherRoomScreen", () => {
   it("lets a member hide their own shared view without leaving quiet pause", async () => {
     const responseWithOwnSharedView: SocialRoomResponse = {
       ...roomResponse,
-      quietPausedAt: "2026-06-04T10:20:00.000Z",
       pulse: {
         ...roomResponse.pulse!,
         safety: {

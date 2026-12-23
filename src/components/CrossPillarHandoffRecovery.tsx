@@ -34,7 +34,7 @@ export default function CrossPillarHandoffRecovery() {
     "ask_vyva",
   ]);
   const recover = (action: Parameters<typeof recoverCrossPillarHandoff>[1]) => {
-    recoverCrossPillarHandoff(handoff.id, action, navigate);
+    recoverCrossPillarHandoff(handoff.id, action, (path, options) => { void navigate(path, options); });
   };
 
   return (

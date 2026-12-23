@@ -26,7 +26,7 @@ import type {
   SocialLanguage,
 } from "../../src/social/types.js";
 
-type LocalizedText = Record<SocialLanguage, string>;
+type LocalizedText = Record<"es" | "en" | "de", string>;
 type EventRow = typeof participationEvents.$inferSelect;
 type EventInsert = typeof participationEvents.$inferInsert;
 type EventUpdate = Partial<typeof participationEvents.$inferInsert>;
@@ -1015,7 +1015,8 @@ export async function respondToParticipationEvent(input: {
 }): Promise<ParticipationEventResponse> {
   const event = await findDbEvent(input.eventId);
   if (!event) throw new Error("Participation event not found");
-  if (input.response === "clear") {
+  const { response } = input;
+  if (response === "clear") {
     await safeDb(
       "clear participation response",
       async () => {
@@ -1042,21 +1043,21 @@ export async function respondToParticipationEvent(input: {
         .values({
           event_id: event.id,
           user_id: input.userId,
-          response: input.response,
+          response,
           updated_at: now,
         })
         .onConflictDoUpdate({
           target: [participationEventResponses.event_id, participationEventResponses.user_id],
           set: {
-            response: input.response,
+            response,
             updated_at: now,
           },
         });
-      return input.response;
+      return response;
     },
     () => {
-      memoryResponses.set(memoryResponseKey(input.userId, event.event_key), input.response);
-      return input.response;
+      memoryResponses.set(memoryResponseKey(input.userId, event.event_key), response);
+      return response;
     },
   );
 
@@ -1457,7 +1458,11 @@ export async function updateAdminParticipationEvent(eventRef: string, patchInput
 }
 
 export async function listAdminParticipationActivity() {
-  return safeDb(
+  return safeDb<{
+    responses: EventResponseRow[] | { userId: string; eventKey: string; response: ParticipationEventResponseValue }[];
+    checks: EventCheckRow[] | MemoryCheck[];
+    notifications: EventNotificationRow[] | ParticipationNotification[];
+  }>(
     "list participation admin activity",
     async () => {
       const [responses, checks, notifications] = await Promise.all([

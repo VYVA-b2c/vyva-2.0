@@ -199,7 +199,7 @@ async function renderPdfFirstPage(file: File): Promise<string> {
   const scale = canvas.width / viewport.width;
   const scaledViewport = page.getViewport({ scale: 1.5 * scale });
   const ctx = canvas.getContext("2d")!;
-  await page.render({ canvasContext: ctx, viewport: scaledViewport }).promise;
+  await page.render({ canvas, canvasContext: ctx, viewport: scaledViewport }).promise;
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
@@ -710,7 +710,7 @@ const ScamGuardScreen = () => {
         <FullScreenModal
           check={fullScreenCheck}
           onClose={() => setFullScreenCheck(null)}
-          t={t}
+          t={(key, fallback) => t(key, { defaultValue: fallback ?? key })}
         />
       )}
 

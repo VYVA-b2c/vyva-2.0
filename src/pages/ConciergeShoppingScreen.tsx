@@ -816,7 +816,7 @@ const ConciergeShoppingScreen = () => {
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [shoppingCanvasOpen, setShoppingCanvasOpen] = useState(false);
   const [shoppingCanvasConfig, setShoppingCanvasConfig] = useState({ enabled: false, rolloutPercent: 0 });
-  const [shoppingProfile, setShoppingProfile] = useState<{ id?: string | number; address?: string; addressLine1?: string; city?: string; savedProviders?: Array<{ id?: string | number; name?: string; providerName?: string; category?: string }> } | null>(null);
+  const [shoppingProfile, setShoppingProfile] = useState<{ id?: string | number; address?: string; addressLine1?: string; city?: string; savedProviders?: Array<{ id?: string | number; name?: string; providerName?: string; category?: string; isTrusted?: boolean }> } | null>(null);
   const [routePackageId, setRoutePackageId] = useState<ShoppingSupportPackageId | null>(null);
   const [sourceRecommendation, setSourceRecommendation] = useState("");
   const [supportPackages, setSupportPackages] = useState<ShoppingSupportPackageDefinition[]>(FALLBACK_SUPPORT_PACKAGE_OPTIONS);

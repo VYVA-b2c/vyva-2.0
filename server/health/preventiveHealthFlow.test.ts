@@ -149,7 +149,7 @@ class CapturingStore implements EventStateCompatibilityStore {
   }
 }
 
-function successfulDependencies(store = new CapturingStore()) {
+function successfulDependencies<T extends EventStateCompatibilityStore>(store: T) {
   const claims = new Map<string, {
     state: "pending" | "completed" | "failed";
     claimToken?: string;
@@ -573,7 +573,7 @@ describe("preventive Health Specialist adapter", () => {
 
 describe("preventive Health orchestrator seam", () => {
   it("keeps unflagged users on the legacy path without side effects", async () => {
-    const { dependencies, store } = successfulDependencies();
+    const { dependencies, store } = successfulDependencies(new CapturingStore());
     const result = await attemptPreventiveHealthCheckin({
       accountUserId: USER_ID,
       userId: USER_ID,
@@ -597,7 +597,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("completes an eligible preventive check through one structured save", async () => {
-    const { dependencies, store, insertCount } = successfulDependencies();
+    const { dependencies, store, insertCount } = successfulDependencies(new CapturingStore());
     const result = await attemptPreventiveHealthCheckin({
       accountUserId: USER_ID,
       userId: USER_ID,
@@ -634,7 +634,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("keeps completion persistence idempotent for duplicate completion attempts", async () => {
-    const { dependencies, insertCount } = successfulDependencies();
+    const { dependencies, insertCount } = successfulDependencies(new CapturingStore());
     const env = {
       VYVA_HEALTH_PREVENTIVE_FLOW_MODE: "authoritative",
       VYVA_HEALTH_PREVENTIVE_FLOW_ALLOW_USERS: USER_ID,
@@ -680,7 +680,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("returns a bounded pending outcome for concurrent duplicate requests without duplicate generation", async () => {
-    const { dependencies, insertCount } = successfulDependencies();
+    const { dependencies, insertCount } = successfulDependencies(new CapturingStore());
     let releaseGeneration!: (result: PreventiveHealthResult) => void;
     dependencies.generateResult.mockImplementationOnce(() =>
       new Promise<PreventiveHealthResult>((resolve) => {
@@ -734,7 +734,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("keeps ten concurrent duplicate requests to one generator and one completion write", async () => {
-    const { dependencies, insertCount } = successfulDependencies();
+    const { dependencies, insertCount } = successfulDependencies(new CapturingStore());
     const env = {
       VYVA_HEALTH_PREVENTIVE_FLOW_MODE: "authoritative",
       VYVA_HEALTH_PREVENTIVE_FLOW_ALLOW_USERS: USER_ID,
@@ -821,7 +821,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("marks pre-generation failure retryable and lets a later attempt complete", async () => {
-    const { dependencies } = successfulDependencies();
+    const { dependencies } = successfulDependencies(new CapturingStore());
     dependencies.generateResult
       .mockRejectedValueOnce(new Error("temporary generator failure"))
       .mockResolvedValueOnce(baseResult);
@@ -929,7 +929,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("uses explicit safety behavior without generation or an ordinary completion claim", async () => {
-    const { dependencies } = successfulDependencies();
+    const { dependencies } = successfulDependencies(new CapturingStore());
     const result = await attemptPreventiveHealthCheckin({
       accountUserId: USER_ID,
       userId: USER_ID,
@@ -965,7 +965,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("does not falsely complete when persistence fails", async () => {
-    const { dependencies } = successfulDependencies();
+    const { dependencies } = successfulDependencies(new CapturingStore());
     dependencies.completeClaim.mockResolvedValueOnce(undefined);
     const result = await attemptPreventiveHealthCheckin({
       accountUserId: USER_ID,
@@ -1003,7 +1003,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("falls back to legacy on runtime validation failure", async () => {
-    const { dependencies } = successfulDependencies();
+    const { dependencies } = successfulDependencies(new CapturingStore());
     const result = await attemptPreventiveHealthCheckin({
       accountUserId: USER_ID,
       userId: USER_ID,
@@ -1029,7 +1029,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("observes rejected Specialist validation without generation or persistence", async () => {
-    const { dependencies, store } = successfulDependencies();
+    const { dependencies, store } = successfulDependencies(new CapturingStore());
     const dependenciesWithRejectedSpecialist = {
       ...dependencies,
       proposeSpecialistCompletion: vi.fn((input) => {
@@ -1083,7 +1083,7 @@ describe("preventive Health orchestrator seam", () => {
   });
 
   it("emits minimized Flow-transition and Specialist-validation observability without raw health answers", async () => {
-    const { dependencies, store } = successfulDependencies();
+    const { dependencies, store } = successfulDependencies(new CapturingStore());
     await attemptPreventiveHealthCheckin({
       accountUserId: USER_ID,
       userId: USER_ID,

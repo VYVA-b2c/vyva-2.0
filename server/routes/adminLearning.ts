@@ -904,7 +904,7 @@ async function importContentPackHandler(req: Request, res: Response) {
       imageAlt: parsed.data.imageAlt ?? null,
       imagePrompt: parsed.data.imagePrompt ?? null,
     };
-  }).filter((lesson): lesson is z.infer<typeof lessonBodySchema> & { externalId: string } => Boolean(lesson));
+  }).filter((lesson) => lesson !== null);
 
   const duplicateCategorySlugs = categories
     .map((category) => category.slug)

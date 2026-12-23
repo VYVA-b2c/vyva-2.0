@@ -1251,7 +1251,7 @@ export default function ConciergeReadinessAdminPage({
 
   function handleImportJson() {
     const result = parseConciergeManualQaImport(scripts, importText);
-    if (!result.ok) {
+    if (result.ok === false) {
       setImportError(result.error);
       setImportMessage(null);
       return;

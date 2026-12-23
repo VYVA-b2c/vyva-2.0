@@ -822,7 +822,7 @@ export default function MovementExerciseGuideScreen() {
           <button
             type="button"
             onClick={runState === "paused" || isNarratedStartPending ? resumeGuide : pauseGuide}
-            disabled={logStatus === "saving" || runState === "saving" || isAudioStarting}
+            disabled={logStatus === "saving" || isAudioStarting}
             className="vyva-tap inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 font-body text-[14px] font-black text-white shadow-[0_10px_20px_rgba(18,48,71,0.12)] disabled:opacity-65"
             style={{ background: visual.accent }}
             data-testid="button-movement-guide-pause"

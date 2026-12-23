@@ -8,6 +8,7 @@ export type VoiceTimelineEventKind =
   | "mic_muted"
   | "mic_unmuted"
   | "transfer_requested"
+  | "transfer_blocked"
   | "action_opened"
   | "action_accepted"
   | "action_completed"
@@ -66,6 +67,7 @@ const KIND_SEVERITY: Record<VoiceTimelineEventKind, VoiceTimelineEvent["severity
   mic_muted: "info",
   mic_unmuted: "info",
   transfer_requested: "warning",
+  transfer_blocked: "warning",
   action_opened: "info",
   action_accepted: "success",
   action_completed: "success",

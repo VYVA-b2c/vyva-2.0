@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { InMemoryProactiveEngagementAuditStore } from "./proactiveAuditPersistence.js";
+import { InMemoryProactiveEngagementAuditStore, type ProactiveEngagementAuditWriteResult } from "./proactiveAuditPersistence.js";
 import {
   PROACTIVE_ENGAGEMENT_AUDIT_SHADOW_ENV,
   resolveProactiveEngagementAuditShadowMode,
@@ -128,7 +128,7 @@ describe("Task 8 proactive engagement shadow runtime", () => {
     await expect(observer(baseProactiveEvaluationInput())).resolves.toMatchObject({ outcome: "duplicate" });
 
     const failing = createProactiveEngagementShadowObserver({
-      store: { writeAudit: vi.fn(async () => ({ outcome: "rejected", reason: "persistence_unavailable" as const })) },
+      store: { writeAudit: vi.fn(async () => ({ outcome: "rejected" as const, reason: "persistence_unavailable" as const })) },
       telemetryEmitter: () => {},
       currentTime,
       env: validEnv(),
@@ -139,7 +139,7 @@ describe("Task 8 proactive engagement shadow runtime", () => {
   it("uses one bounded persistence attempt and reports timeout", async () => {
     const observer = createProactiveEngagementShadowObserver({
       store: {
-        writeAudit: vi.fn(() => new Promise((resolve) => {
+        writeAudit: vi.fn(() => new Promise<ProactiveEngagementAuditWriteResult>((resolve) => {
           setTimeout(() => resolve({ outcome: "stored" as const }), 50);
         })),
       },

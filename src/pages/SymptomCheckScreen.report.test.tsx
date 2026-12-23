@@ -117,7 +117,7 @@ describe("SymptomCheck report service actions", () => {
   });
 
   it("uses green for home-monitoring recommendations", () => {
-    renderReport({}, { summaryOverride: { urgency: "self_care", nextStepLevel: "monitor" } });
+    renderReport({}, { summaryOverride: { urgency: "monitor", nextStepLevel: "monitor" } });
 
     expect(screen.getByTestId("card-report-answer")).toHaveAttribute("data-recommendation-tone", "monitor");
   });

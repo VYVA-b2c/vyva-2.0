@@ -50,7 +50,7 @@ export function normalizeContactChannel(
   value: unknown,
   fallback: ContactChannelId = DEFAULT_CONTACT_CHANNEL,
 ): ContactChannelId {
-  return isContactChannelId(typeof value === "string" ? value : undefined) ? value : fallback;
+  return typeof value === "string" && isContactChannelId(value) ? value : fallback;
 }
 
 export function contactChannelNeedsPhone(channel: ContactChannelId): boolean {

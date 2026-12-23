@@ -40,6 +40,9 @@ export type ConversationContextSummary = {
       urgency?: string;
       symptoms?: string[];
       summary?: string | null;
+      nextStep?: string | null;
+      triageReasons?: string[];
+      watchSigns?: string[];
     };
     latestVitals?: {
       recordedAt?: string;

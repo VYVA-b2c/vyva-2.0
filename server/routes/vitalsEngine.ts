@@ -220,7 +220,7 @@ function validateSignalReading(signalType: string, value: number): { signalType:
     return { signalType: "resting_hr_bpm", error: "Unsupported vital sign." };
   }
   const validation = validateVitalsSignalValue(signalType, value);
-  if (!validation.ok) return { signalType, error: validation.reason };
+  if (validation.ok === false) return { signalType, error: validation.reason };
   return { signalType };
 }
 

@@ -72,10 +72,7 @@ function renderStoryRecall() {
           ],
         },
       }}
-      gameTitle="Short stories"
       gamePrompt="Read or listen to a short story."
-      accentColor="#92400E"
-      iconBg="#FEF3C7"
       cognitiveDomain="language"
       userId="user-1"
       language="en"

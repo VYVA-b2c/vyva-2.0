@@ -303,8 +303,8 @@ async function readCharacteristicValue(characteristic: BluetoothCharacteristicLi
       const handler = (event: Event) => {
         globalThis.clearTimeout(timer);
         characteristic.removeEventListener?.("characteristicvaluechanged", handler);
-        const target = event.target as BluetoothCharacteristicLike | null;
-        if (target?.value?.byteLength) resolve(target.value);
+        const target = event.target;
+        if (target && "value" in target && target.value instanceof DataView && target.value.byteLength) resolve(target.value);
         else reject(new BluetoothReadError("empty_measurement", "The Bluetooth device returned an empty measurement."));
       };
       characteristic.addEventListener("characteristicvaluechanged", handler);

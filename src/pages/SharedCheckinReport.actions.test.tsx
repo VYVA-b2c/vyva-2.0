@@ -10,7 +10,7 @@ const sharedPayload = {
     language: "en",
     result: {
       feeling_label: "Careful day",
-      overall_state: "moderate",
+      overall_state: "moderate" as const,
       vyva_reading: "VYVA noticed chest discomfort and low energy.",
       highlight: "Chest discomfort should be checked carefully.",
       flag_caregiver: true,
@@ -88,7 +88,7 @@ describe("SharedCheckinReport service actions", () => {
   it("maps shared practical-support reports to delivery and home-help actions", () => {
     const actions = sharedCheckinServiceActionsFor({
       feeling_label: "Support day",
-      overall_state: "moderate",
+      overall_state: "moderate" as const,
       vyva_reading: "Hydration and home support would help.",
       flag_caregiver: false,
       right_now: ["Order water and electrolytes for delivery."],

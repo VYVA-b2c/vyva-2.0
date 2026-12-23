@@ -98,7 +98,7 @@ export async function getRefillSummaries(profileId: string, now = new Date()) {
         name: latestEvent.actor_name ?? "VYVA user",
         role: latestEvent.actor_role,
       } : null,
-      history: medicineEvents.toReversed().slice(0, 8).map((event) => ({
+      history: medicineEvents.slice().reverse().slice(0, 8).map((event) => ({
         id: event.id,
         type: event.event_type,
         quantity: Number(event.quantity),

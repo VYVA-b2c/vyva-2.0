@@ -48,7 +48,7 @@ describe("Brain Coach Specialist adapter", () => {
         riskLevel: "low",
         requiresConfirmation: false,
       });
-      if (fixture.activityType) {
+      if ("activityType" in fixture && fixture.activityType) {
         expect(response.proposedToolCalls[0].arguments.activity_type)
           .toBe(fixture.activityType);
       }
