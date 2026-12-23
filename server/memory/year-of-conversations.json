@@ -1,0 +1,6397 @@
+[
+ {
+  "code": "FAM-01",
+  "topic": "Family (Famille)",
+  "theme": "Sunday lunch",
+  "opener": "What was on the table on Sundays?",
+  "deeper": "Who carved, who talked, who washed up?",
+  "together": "Set the table together from memory, seat by seat.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-02",
+  "topic": "Family (Famille)",
+  "theme": "Nicknames",
+  "opener": "Did anyone in the family have a nickname?",
+  "deeper": "How did it start, and did they like it?",
+  "together": "Invent a kind nickname for a neighbour.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-03",
+  "topic": "Family (Famille)",
+  "theme": "Grandmother's kitchen",
+  "opener": "What did your grandmother's kitchen smell of?",
+  "deeper": "What was kept in the highest cupboard?",
+  "together": "Open three imaginary drawers and say what is inside.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-04",
+  "topic": "Family (Famille)",
+  "theme": "Grandfather's sayings",
+  "opener": "What did your grandfather always say?",
+  "deeper": "Was he right?",
+  "together": "Make a family saying to pass on.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-05",
+  "topic": "Family (Famille)",
+  "theme": "Brothers, sisters or cousins",
+  "opener": "Who was your partner in mischief?",
+  "deeper": "What was your best trick?",
+  "together": "Give your childhood gang a name.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-06",
+  "topic": "Family (Famille)",
+  "theme": "The strict one",
+  "opener": "Who made everyone behave?",
+  "deeper": "How did you get round the rules?",
+  "together": "Name three house rules, sensible or silly.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-07",
+  "topic": "Family (Famille)",
+  "theme": "The family storyteller",
+  "opener": "Who told stories at the table?",
+  "deeper": "Which one grew every year?",
+  "together": "Tell it as they would have told it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-08",
+  "topic": "Family (Famille)",
+  "theme": "First names",
+  "opener": "Do you like your first name?",
+  "deeper": "Who chose it, and why?",
+  "together": "Think of three names that were everywhere then.",
+  "search": "most popular first names this year",
+  "months": []
+ },
+ {
+  "code": "FAM-09",
+  "topic": "Family (Famille)",
+  "theme": "Who you take after",
+  "opener": "Who did people say you took after?",
+  "deeper": "The eyes, the laugh or the temper?",
+  "together": "Describe a family trait in one word.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-10",
+  "topic": "Family (Famille)",
+  "theme": "Bedtime",
+  "opener": "What happened at bedtime when you were small?",
+  "deeper": "Was there a story, a prayer or a cold bed?",
+  "together": "Invent a two-sentence bedtime story.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-11",
+  "topic": "Family (Famille)",
+  "theme": "The family table",
+  "opener": "What did your table look like?",
+  "deeper": "Which stories does that table know?",
+  "together": "Let the table speak: what would it say?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-12",
+  "topic": "Family (Famille)",
+  "theme": "Birthdays",
+  "opener": "How were birthdays celebrated?",
+  "deeper": "Which one stands out?",
+  "together": "Design the perfect birthday, from breakfast on.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-13",
+  "topic": "Family (Famille)",
+  "theme": "Weddings",
+  "opener": "Tell me about a wedding you enjoyed.",
+  "deeper": "What went wrong and made everyone laugh?",
+  "together": "Choose the music for the first dance.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-14",
+  "topic": "Family (Famille)",
+  "theme": "Christenings and babies",
+  "opener": "What did people give to a new baby?",
+  "deeper": "Who gave the best advice, and the worst?",
+  "together": "Three wishes for a newborn.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-15",
+  "topic": "Family (Famille)",
+  "theme": "The eccentric relative",
+  "opener": "Was there a character in the family?",
+  "deeper": "What did they do that nobody else dared?",
+  "together": "Give them a film title.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-16",
+  "topic": "Family (Famille)",
+  "theme": "Moving house",
+  "opener": "Do you remember moving house?",
+  "deeper": "What was left behind?",
+  "together": "Pack one box: five things only.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-17",
+  "topic": "Family (Famille)",
+  "theme": "The family pet",
+  "opener": "Was there an animal in the household?",
+  "deeper": "Whose side was it on?",
+  "together": "Let the animal describe the family.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-18",
+  "topic": "Family (Famille)",
+  "theme": "Clothes handed down",
+  "opener": "Did you wear someone else's old clothes?",
+  "deeper": "Which piece did you hate or love?",
+  "together": "Dress a cousin for a family photo.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-19",
+  "topic": "Family (Famille)",
+  "theme": "The best coat",
+  "opener": "Who dressed up most in the family?",
+  "deeper": "What was kept for best?",
+  "together": "Describe one outfit from hat to shoes.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-20",
+  "topic": "Family (Famille)",
+  "theme": "Family photos",
+  "opener": "Is there a photo you love?",
+  "deeper": "What happened just after it was taken?",
+  "together": "Give the photo a caption.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-21",
+  "topic": "Family (Famille)",
+  "theme": "Letters home",
+  "opener": "Who wrote letters in the family?",
+  "deeper": "What did they always end with?",
+  "together": "Dictate a postcard to someone from the past, for fun.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-22",
+  "topic": "Family (Famille)",
+  "theme": "Family recipes",
+  "opener": "Which recipe belongs to your family only?",
+  "deeper": "Who changed it, and was it allowed?",
+  "together": "Name the dish after its inventor.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-23",
+  "topic": "Family (Famille)",
+  "theme": "Pocket money",
+  "opener": "Did you have pocket money?",
+  "deeper": "What did you save up for?",
+  "together": "Spend one coin in an old sweet shop.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-24",
+  "topic": "Family (Famille)",
+  "theme": "Chores",
+  "opener": "Which chore was yours?",
+  "deeper": "Which one did you swap or avoid?",
+  "together": "Rank the three worst chores.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-25",
+  "topic": "Family (Famille)",
+  "theme": "Family games",
+  "opener": "What did you play indoors on rainy days?",
+  "deeper": "Who cheated?",
+  "together": "Play \"three things in a grandmother's house\".",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-26",
+  "topic": "Family (Famille)",
+  "theme": "Holidays with cousins",
+  "opener": "Did the cousins come together in summer?",
+  "deeper": "Where did everyone sleep?",
+  "together": "Plan one perfect cousins' day.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-27",
+  "topic": "Family (Famille)",
+  "theme": "Family songs",
+  "opener": "Did anyone sing at home?",
+  "deeper": "On what occasions?",
+  "together": "Choose a song title for each relative.",
+  "search": "song titles from a year they mention",
+  "months": []
+ },
+ {
+  "code": "FAM-28",
+  "topic": "Family (Famille)",
+  "theme": "A proud day",
+  "opener": "When did someone make you proud?",
+  "deeper": "What did you say to them?",
+  "together": "Give them a medal: what does it say?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-29",
+  "topic": "Family (Famille)",
+  "theme": "The kindest person",
+  "opener": "Who was the kindest person in your family?",
+  "deeper": "What small thing did they do?",
+  "together": "Describe their hands or their voice.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-30",
+  "topic": "Family (Famille)",
+  "theme": "Family sayings nobody else gets",
+  "opener": "Is there a word only your family used?",
+  "deeper": "Where did it come from?",
+  "together": "Write its dictionary definition.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-31",
+  "topic": "Family (Famille)",
+  "theme": "Family trades",
+  "opener": "What did people in your family do for a living?",
+  "deeper": "Did you want to do the same?",
+  "together": "Choose a coat of arms with a tool on it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-32",
+  "topic": "Family (Famille)",
+  "theme": "The big table",
+  "opener": "What was the largest family gathering?",
+  "deeper": "Who arrived last?",
+  "together": "Make a seating plan that avoids trouble.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-33",
+  "topic": "Family (Famille)",
+  "theme": "Family superstitions",
+  "opener": "Was anyone superstitious at home?",
+  "deeper": "Did you believe it?",
+  "together": "Collect three superstitions and rate them.",
+  "search": "superstitions around Europe",
+  "months": []
+ },
+ {
+  "code": "FAM-34",
+  "topic": "Family (Famille)",
+  "theme": "The telephone",
+  "opener": "Who talked longest on the telephone?",
+  "deeper": "Where was it in the house?",
+  "together": "Act out a very short family call.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-35",
+  "topic": "Family (Famille)",
+  "theme": "Family cars",
+  "opener": "What was the first car in the family?",
+  "deeper": "Who was allowed to drive it?",
+  "together": "Load it for a journey: who sits where?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-36",
+  "topic": "Family (Famille)",
+  "theme": "Neighbours like family",
+  "opener": "Was there a neighbour who was almost family?",
+  "deeper": "What did you share?",
+  "together": "Invent a street party menu.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-37",
+  "topic": "Family (Famille)",
+  "theme": "Godparents",
+  "opener": "Did you have a godparent or someone like that?",
+  "deeper": "What did they teach you?",
+  "together": "Three gifts a good godparent gives that cost nothing.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-38",
+  "topic": "Family (Famille)",
+  "theme": "Learning to cook together",
+  "opener": "Who let you help in the kitchen?",
+  "deeper": "What did you drop?",
+  "together": "Cook an imaginary dish as a team.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-39",
+  "topic": "Family (Famille)",
+  "theme": "Family secrets, the funny kind",
+  "opener": "Was there a harmless family secret?",
+  "deeper": "How did it come out?",
+  "together": "Two truths and a tall tale.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-40",
+  "topic": "Family (Famille)",
+  "theme": "Sayings about love",
+  "opener": "What did your elders say about love?",
+  "deeper": "Were they right?",
+  "together": "Finish: \"A good marriage needs…\"",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-41",
+  "topic": "Family (Famille)",
+  "theme": "Sunday walk",
+  "opener": "Did the family go for walks?",
+  "deeper": "Same route, or adventures?",
+  "together": "Walk it again: what do you see first?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-42",
+  "topic": "Family (Famille)",
+  "theme": "Fairs and outings",
+  "opener": "What was the best family day out?",
+  "deeper": "What did you eat there?",
+  "together": "Choose one ride each.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-43",
+  "topic": "Family (Famille)",
+  "theme": "Schooldays at home",
+  "opener": "Who helped with homework?",
+  "deeper": "What did they know that surprised you?",
+  "together": "Recite a times table, just for fun.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-44",
+  "topic": "Family (Famille)",
+  "theme": "Family hands",
+  "opener": "What did people make by hand at home?",
+  "deeper": "Is anything still in use?",
+  "together": "Name the maker of three objects.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-45",
+  "topic": "Family (Famille)",
+  "theme": "Christmas at home",
+  "opener": "What was Christmas like at home?",
+  "deeper": "What was the same every year?",
+  "together": "Hang three memories on a tree.",
+  "search": "Christmas traditions in their region",
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "FAM-46",
+  "topic": "Family (Famille)",
+  "theme": "New Year",
+  "opener": "How did you see in the New Year?",
+  "deeper": "Who fell asleep first?",
+  "together": "One wish for the family, one for the world.",
+  "search": "New Year traditions around the world",
+  "months": [
+   1
+  ]
+ },
+ {
+  "code": "FAM-47",
+  "topic": "Family (Famille)",
+  "theme": "Easter",
+  "opener": "What did you do at Easter?",
+  "deeper": "Who hid the eggs or cooked the lamb?",
+  "together": "Hide an imaginary egg in the old house.",
+  "search": "Easter dates and customs this year",
+  "months": [
+   3,
+   4
+  ]
+ },
+ {
+  "code": "FAM-48",
+  "topic": "Family (Famille)",
+  "theme": "Summer evenings",
+  "opener": "Where did everyone sit on summer evenings?",
+  "deeper": "What did you talk about?",
+  "together": "Listen together: what can you hear?",
+  "search": null,
+  "months": [
+   7,
+   8
+  ]
+ },
+ {
+  "code": "FAM-49",
+  "topic": "Family (Famille)",
+  "theme": "Back to school",
+  "opener": "Who took you to school the first day?",
+  "deeper": "What was in your bag?",
+  "together": "Pack the satchel again.",
+  "search": null,
+  "months": [
+   9
+  ]
+ },
+ {
+  "code": "FAM-50",
+  "topic": "Family (Famille)",
+  "theme": "All that they taught you",
+  "opener": "What did your parents teach you without words?",
+  "deeper": "When did you notice?",
+  "together": "Finish: \"At home we never…\"",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-51",
+  "topic": "Family (Famille)",
+  "theme": "What you would keep",
+  "opener": "Which family habit deserves to survive?",
+  "deeper": "Who does it best?",
+  "together": "Write it as one rule.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FAM-52",
+  "topic": "Family (Famille)",
+  "theme": "A family dinner through time",
+  "opener": "If three relatives from any time came to dinner, who?",
+  "deeper": "What would you ask them?",
+  "together": "Choose the menu and the first toast.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-01",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The first plant",
+  "opener": "What was the first thing you ever grew?",
+  "deeper": "Who gave you the seeds?",
+  "together": "Plant an imaginary seed: what comes up?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-02",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Windowsills",
+  "opener": "What would look good on your windowsill?",
+  "deeper": "Morning sun or afternoon shade?",
+  "together": "Design a windowsill with three pots.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-03",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Roses",
+  "opener": "Are you a rose person?",
+  "deeper": "Which colour, and scented or not?",
+  "together": "Name a new rose after someone.",
+  "search": "rose gardens in bloom now",
+  "months": []
+ },
+ {
+  "code": "GAR-04",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Tomatoes",
+  "opener": "Did you ever grow tomatoes?",
+  "deeper": "Eaten warm from the plant, with salt?",
+  "together": "Sort them: salad, sauce or straight away.",
+  "search": null,
+  "months": [
+   6,
+   7,
+   8
+  ]
+ },
+ {
+  "code": "GAR-05",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Lavender",
+  "opener": "What does the smell of lavender remind you of?",
+  "deeper": "Drawers, soap or summer?",
+  "together": "Fill three sachets: for whom?",
+  "search": "lavender harvest this year",
+  "months": []
+ },
+ {
+  "code": "GAR-06",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The vegetable patch",
+  "opener": "What did a good vegetable patch need?",
+  "deeper": "Who did the digging?",
+  "together": "Draw the rows together, one by one.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-07",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Herbs",
+  "opener": "Which herb could you not cook without?",
+  "deeper": "Fresh or dried?",
+  "together": "Guess: small leaves, pizza, Mediterranean hills. (Oregano)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-08",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Geraniums",
+  "opener": "Did you have geraniums on the balcony?",
+  "deeper": "Red, pink or white?",
+  "together": "Decorate a whole street in one colour.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-09",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Garden pests",
+  "opener": "Who ate your lettuces?",
+  "deeper": "What was your secret weapon?",
+  "together": "Hold a trial for the slug.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-10",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Garden birds",
+  "opener": "Which birds came to the garden?",
+  "deeper": "Did you feed them?",
+  "together": "Guess: red breast, sings in winter. (Robin)",
+  "search": "birds to spot this month",
+  "months": []
+ },
+ {
+  "code": "GAR-11",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Fruit trees",
+  "opener": "Was there a fruit tree in your life?",
+  "deeper": "Who climbed it?",
+  "together": "Choose: cherries, figs, plums or apples?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-12",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Cherry season",
+  "opener": "Did you ever steal cherries?",
+  "deeper": "Were you caught?",
+  "together": "Cherries as earrings: who wore them?",
+  "search": "cherry season news",
+  "months": [
+   5,
+   6
+  ]
+ },
+ {
+  "code": "GAR-13",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Figs",
+  "opener": "Do you like figs?",
+  "deeper": "Fresh, dried or in jam?",
+  "together": "Describe a fig to someone from another planet.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-14",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Olive trees",
+  "opener": "Have you known an olive grove?",
+  "deeper": "What was the harvest like?",
+  "together": "Some olive trees live for many centuries. What would one remember?",
+  "search": "oldest olive trees in Europe",
+  "months": []
+ },
+ {
+  "code": "GAR-15",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Vines and grapes",
+  "opener": "Did you ever help with a grape harvest?",
+  "deeper": "What hurt most the next day?",
+  "together": "Name your own wine and describe the label.",
+  "search": "grape harvest news this year",
+  "months": [
+   9
+  ]
+ },
+ {
+  "code": "GAR-16",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Garden tools",
+  "opener": "What was your favourite tool?",
+  "deeper": "Who borrowed it and never returned it?",
+  "together": "Give a spade a personality.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-17",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Watering",
+  "opener": "Morning or evening watering?",
+  "deeper": "Can or hose?",
+  "together": "Listen: rain on leaves, what does it recall?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-18",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Compost",
+  "opener": "Were you a compost person?",
+  "deeper": "What was the golden rule?",
+  "together": "Three things a worm would thank you for.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-19",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Seeds",
+  "opener": "Did you save your own seeds?",
+  "deeper": "In what: envelopes, jars, matchboxes?",
+  "together": "Label three envelopes with dreams instead of seeds.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-20",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Wild flowers",
+  "opener": "Which wild flowers did you pick as a child?",
+  "deeper": "For whom?",
+  "together": "He loves me, he loves me not: which flower? (Daisy)",
+  "search": "wild flowers in bloom this month",
+  "months": []
+ },
+ {
+  "code": "GAR-21",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Poppies",
+  "opener": "What do poppies make you think of?",
+  "deeper": "Fields, summer, or your grandmother's hat?",
+  "together": "Paint a field with three colours.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-22",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Lilac",
+  "opener": "Is there a scent of lilac in your memories?",
+  "deeper": "Whose garden?",
+  "together": "Rank three spring scents.",
+  "search": null,
+  "months": [
+   4,
+   5
+  ]
+ },
+ {
+  "code": "GAR-23",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Mimosa",
+  "opener": "Do you know the scent of mimosa?",
+  "deeper": "Where did you first see it?",
+  "together": "Yellow in winter: what else is yellow and cheerful?",
+  "search": "mimosa season on the Riviera",
+  "months": [
+   2
+  ]
+ },
+ {
+  "code": "GAR-24",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Tulips",
+  "opener": "Tulips: elegant or too stiff?",
+  "deeper": "Which colour would you plant?",
+  "together": "The Dutch once paid fortunes for bulbs. What would you overpay for?",
+  "search": "tulip fields this year",
+  "months": []
+ },
+ {
+  "code": "GAR-25",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Snowdrops",
+  "opener": "Have you spotted a snowdrop yet?",
+  "deeper": "What is the first sign of spring for you?",
+  "together": "Write a one-line thank you to winter.",
+  "search": null,
+  "months": [
+   1,
+   2
+  ]
+ },
+ {
+  "code": "GAR-26",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Spring cleaning the garden",
+  "opener": "What is the first job of spring outdoors?",
+  "deeper": "Did you enjoy it?",
+  "together": "Make a list of three jobs for someone else to do.",
+  "search": "gardening jobs this month",
+  "months": [
+   3
+  ]
+ },
+ {
+  "code": "GAR-27",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The Ice Saints",
+  "opener": "Did you know the Ice Saints?",
+  "deeper": "Did you trust them?",
+  "together": "Invent a saint for lost gloves.",
+  "search": null,
+  "months": [
+   5
+  ]
+ },
+ {
+  "code": "GAR-28",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Heat and shade",
+  "opener": "How did you protect plants in the heat?",
+  "deeper": "And yourself?",
+  "together": "Build the perfect shady corner.",
+  "search": null,
+  "months": [
+   7,
+   8
+  ]
+ },
+ {
+  "code": "GAR-29",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Autumn leaves",
+  "opener": "Do you like the sound of dry leaves?",
+  "deeper": "Rake them or run through them?",
+  "together": "Match a tree to a colour.",
+  "search": "best places for autumn colours",
+  "months": [
+   10
+  ]
+ },
+ {
+  "code": "GAR-30",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Chestnuts",
+  "opener": "Did you gather chestnuts?",
+  "deeper": "Roasted, boiled or in purée?",
+  "together": "Hear them crackle: who is there with you?",
+  "search": "chestnut festivals",
+  "months": [
+   10,
+   11
+  ]
+ },
+ {
+  "code": "GAR-31",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Mushroom walks",
+  "opener": "Did anyone take you mushroom picking?",
+  "deeper": "Did they keep the spot secret?",
+  "together": "Invent a false clue to protect the secret spot.",
+  "search": null,
+  "months": [
+   9,
+   10
+  ]
+ },
+ {
+  "code": "GAR-32",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Winter garden",
+  "opener": "What do you like in a winter garden?",
+  "deeper": "Frost, silence or berries?",
+  "together": "Guess: spiky leaves and red berries. (Holly)",
+  "search": null,
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "GAR-33",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Christmas plants",
+  "opener": "Do you like poinsettias?",
+  "deeper": "Do yours survive January?",
+  "together": "Vote: tree, holly or mistletoe?",
+  "search": null,
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "GAR-34",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Orchids",
+  "opener": "Have you kept an orchid?",
+  "deeper": "Did it ever flower again?",
+  "together": "Vanilla comes from an orchid. What do you like with vanilla?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-35",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Cactus",
+  "opener": "Cactus: easy friend or dangerous neighbour?",
+  "deeper": "Has one ever attacked you?",
+  "together": "Some flower for only one night. What would you wait up for?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-36",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The neighbour's garden",
+  "opener": "Whose garden did you envy?",
+  "deeper": "What was their secret?",
+  "together": "Write a polite thank-you note over the hedge.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-37",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The scarecrow",
+  "opener": "Did you ever make a scarecrow?",
+  "deeper": "What was he wearing?",
+  "together": "Dress one now from an old wardrobe.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-38",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Trees you have known",
+  "opener": "Is there a tree you remember?",
+  "deeper": "What did you do under it?",
+  "together": "If it had a memory, what would it hold?",
+  "search": "remarkable trees in their region",
+  "months": []
+ },
+ {
+  "code": "GAR-39",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The village square tree",
+  "opener": "Was there a big tree where people met?",
+  "deeper": "Plane, lime or oak?",
+  "together": "Who is sitting on the bench today?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-40",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Lime blossom",
+  "opener": "Do you know the smell of lime trees in June?",
+  "deeper": "Did you drink the tea?",
+  "together": "Collect three smells of early summer.",
+  "search": null,
+  "months": [
+   6
+  ]
+ },
+ {
+  "code": "GAR-41",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Garden sounds",
+  "opener": "What is the best sound in a garden?",
+  "deeper": "Bees, water or silence?",
+  "together": "Compose a garden soundtrack with four sounds.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-42",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Bees",
+  "opener": "Did anyone keep bees?",
+  "deeper": "Were you afraid?",
+  "together": "A bee visits hundreds of flowers for a little honey. What deserves that much patience?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-43",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Butterflies",
+  "opener": "Do you see many butterflies?",
+  "deeper": "What did they look like?",
+  "together": "Guess the change: egg, caterpillar, chrysalis… (Butterfly)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-44",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Famous gardens",
+  "opener": "Have you visited a famous garden?",
+  "deeper": "Versailles, the Alhambra or a tiny one?",
+  "together": "Design a royal garden for one person: you.",
+  "search": "gardens open to visitors now",
+  "months": []
+ },
+ {
+  "code": "GAR-45",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Painters and gardens",
+  "opener": "If you painted a garden, morning or evening?",
+  "deeper": "Which corner?",
+  "together": "Monet painted his water lilies again and again. What would you paint twice?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-46",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Growing with children",
+  "opener": "Did you ever teach a child to plant?",
+  "deeper": "What did they do wrong and right?",
+  "together": "Choose the easiest seed: radish, bean or sunflower?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-47",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Pumpkins and giants",
+  "opener": "Did anyone grow giant vegetables?",
+  "deeper": "Was there a competition?",
+  "together": "Invent a prize for the ugliest carrot.",
+  "search": "giant pumpkin record this year",
+  "months": [
+   10
+  ]
+ },
+ {
+  "code": "GAR-48",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Flowers for occasions",
+  "opener": "Which flowers did you like receiving?",
+  "deeper": "From whom?",
+  "together": "Make a bouquet for someone who needs cheering up.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-49",
+  "topic": "Gardening (Jardinage)",
+  "theme": "The language of flowers",
+  "opener": "Did flowers have meanings for you?",
+  "deeper": "Were chrysanthemums only for graves?",
+  "together": "Give a new meaning to the daisy.",
+  "search": "meaning of flowers",
+  "months": []
+ },
+ {
+  "code": "GAR-50",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Kitchen gardens in hard times",
+  "opener": "Did people live from their gardens where you grew up?",
+  "deeper": "What was plentiful?",
+  "together": "Make a soup from what is left.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-51",
+  "topic": "Gardening (Jardinage)",
+  "theme": "Garden mistakes",
+  "opener": "What was your best gardening disaster?",
+  "deeper": "Did anyone find out?",
+  "together": "Award it a medal.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "GAR-52",
+  "topic": "Gardening (Jardinage)",
+  "theme": "My dream garden",
+  "opener": "If money and knees were no problem, what garden?",
+  "deeper": "Who would you invite in?",
+  "together": "Walk through the gate and describe three things.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-01",
+  "topic": "Travel (Voyages)",
+  "theme": "First sight of the sea",
+  "opener": "Do you remember seeing the sea for the first time?",
+  "deeper": "What surprised you?",
+  "together": "Describe the sea to someone who has never seen it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-02",
+  "topic": "Travel (Voyages)",
+  "theme": "The mountains",
+  "opener": "Do you like mountains?",
+  "deeper": "To climb or to look at?",
+  "together": "Sit on a terrace at the top: what is in your cup?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-03",
+  "topic": "Travel (Voyages)",
+  "theme": "Train journeys",
+  "opener": "Do you like trains?",
+  "deeper": "Window seat, facing forward?",
+  "together": "Share a compartment: who comes in?",
+  "search": "scenic train journeys",
+  "months": []
+ },
+ {
+  "code": "TRA-04",
+  "topic": "Travel (Voyages)",
+  "theme": "Night trains",
+  "opener": "Have you slept on a night train?",
+  "deeper": "Did you really sleep?",
+  "together": "Wake up in a new city: which one?",
+  "search": "new night trains in Europe",
+  "months": []
+ },
+ {
+  "code": "TRA-05",
+  "topic": "Travel (Voyages)",
+  "theme": "Paris",
+  "opener": "What do you like about Paris, or not?",
+  "deeper": "First visit: when and with whom?",
+  "together": "Guess: iron, 1889, sparkles at night. (Eiffel Tower)",
+  "search": "exhibitions in Paris now",
+  "months": []
+ },
+ {
+  "code": "TRA-06",
+  "topic": "Travel (Voyages)",
+  "theme": "Madrid",
+  "opener": "Have you walked through Madrid?",
+  "deeper": "Churros or the Prado first?",
+  "together": "Choose three paintings to say hello to.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-07",
+  "topic": "Travel (Voyages)",
+  "theme": "Barcelona",
+  "opener": "What does Barcelona bring to mind?",
+  "deeper": "Gaudí, the market or the sea?",
+  "together": "Design a crazy Gaudí bench.",
+  "search": "Sagrada Familia latest news",
+  "months": []
+ },
+ {
+  "code": "TRA-08",
+  "topic": "Travel (Voyages)",
+  "theme": "Lisbon",
+  "opener": "Do you know Lisbon?",
+  "deeper": "Trams, tiles or custard tarts?",
+  "together": "Climb a steep street and tell me what you hear.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-09",
+  "topic": "Travel (Voyages)",
+  "theme": "Berlin",
+  "opener": "What do you associate with Berlin?",
+  "deeper": "Then or now?",
+  "together": "Spend one day there: morning, noon, night.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-10",
+  "topic": "Travel (Voyages)",
+  "theme": "Rome",
+  "opener": "Have you been to Rome?",
+  "deeper": "Did you throw a coin in the Trevi Fountain?",
+  "together": "Throw one now: what is the wish?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-11",
+  "topic": "Travel (Voyages)",
+  "theme": "Venice",
+  "opener": "Is Venice romantic or damp?",
+  "deeper": "Gondola or on foot?",
+  "together": "Get lost together: left or right?",
+  "search": "Venice carnival or lagoon news",
+  "months": []
+ },
+ {
+  "code": "TRA-12",
+  "topic": "Travel (Voyages)",
+  "theme": "London",
+  "opener": "What do you think of London?",
+  "deeper": "Tea, rain or red buses?",
+  "together": "Order a proper afternoon tea.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-13",
+  "topic": "Travel (Voyages)",
+  "theme": "Vienna",
+  "opener": "Coffee and cake in Vienna?",
+  "deeper": "Waltz or museum?",
+  "together": "Choose a cake from the trolley.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-14",
+  "topic": "Travel (Voyages)",
+  "theme": "Amsterdam",
+  "opener": "Canals and bicycles: tempted?",
+  "deeper": "Would you live on a boat?",
+  "together": "Name your houseboat.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-15",
+  "topic": "Travel (Voyages)",
+  "theme": "Switzerland",
+  "opener": "Mountains, clocks or chocolate?",
+  "deeper": "Which first?",
+  "together": "Yodel, or let the cow bells speak.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-16",
+  "topic": "Travel (Voyages)",
+  "theme": "Greece",
+  "opener": "What colour is Greece for you?",
+  "deeper": "Island or ruins?",
+  "together": "Order lunch by the harbour.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-17",
+  "topic": "Travel (Voyages)",
+  "theme": "Morocco",
+  "opener": "Have you been to a market in Morocco?",
+  "deeper": "Did you bargain?",
+  "together": "Bargain with me for a carpet.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-18",
+  "topic": "Travel (Voyages)",
+  "theme": "Egypt",
+  "opener": "Would you ride a camel to the pyramids?",
+  "deeper": "Would you go inside?",
+  "together": "Guess: a lion's body, a human head. (The Sphinx)",
+  "search": "recent archaeological discoveries in Egypt",
+  "months": []
+ },
+ {
+  "code": "TRA-19",
+  "topic": "Travel (Voyages)",
+  "theme": "America",
+  "opener": "New York or the great open spaces?",
+  "deeper": "What did films teach you about it?",
+  "together": "Drive across it: first stop?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-20",
+  "topic": "Travel (Voyages)",
+  "theme": "Japan",
+  "opener": "Would Japan tempt you?",
+  "deeper": "Cherry blossom or fast trains?",
+  "together": "Take off your shoes and sit down to tea.",
+  "search": "cherry blossom forecast Japan",
+  "months": []
+ },
+ {
+  "code": "TRA-21",
+  "topic": "Travel (Voyages)",
+  "theme": "Argentina and tango",
+  "opener": "Buenos Aires: have you dreamed of it?",
+  "deeper": "Would you dance?",
+  "together": "Walk into a tango hall: who is there?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-22",
+  "topic": "Travel (Voyages)",
+  "theme": "The far north",
+  "opener": "Would you like to see the northern lights?",
+  "deeper": "Cold does not scare you?",
+  "together": "Pack for minus twenty.",
+  "search": "northern lights forecast",
+  "months": []
+ },
+ {
+  "code": "TRA-23",
+  "topic": "Travel (Voyages)",
+  "theme": "The desert",
+  "opener": "Does the desert attract you?",
+  "deeper": "Silence or stars?",
+  "together": "Count the stars, then share the tea.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-24",
+  "topic": "Travel (Voyages)",
+  "theme": "Islands",
+  "opener": "Which island would you choose?",
+  "deeper": "Alone or with someone?",
+  "together": "Three things to bring, one thing to leave.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-25",
+  "topic": "Travel (Voyages)",
+  "theme": "Canals and river boats",
+  "opener": "Have you travelled by boat on a canal?",
+  "deeper": "Who opened the locks?",
+  "together": "Drift slowly: what passes on the bank?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-26",
+  "topic": "Travel (Voyages)",
+  "theme": "Pilgrim roads",
+  "opener": "Have you walked part of the Camino, or known someone who did?",
+  "deeper": "What would you carry?",
+  "together": "Each stage has one meeting: who is it today?",
+  "search": "Camino de Santiago news",
+  "months": []
+ },
+ {
+  "code": "TRA-27",
+  "topic": "Travel (Voyages)",
+  "theme": "Bicycles",
+  "opener": "Did you travel by bicycle?",
+  "deeper": "What was the hardest hill?",
+  "together": "Free-wheel downhill: what do you shout?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-28",
+  "topic": "Travel (Voyages)",
+  "theme": "Camping",
+  "opener": "Camping: joy or punishment?",
+  "deeper": "What did you forget?",
+  "together": "Put up the tent together. It rains.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-29",
+  "topic": "Travel (Voyages)",
+  "theme": "The holiday car",
+  "opener": "What was the holiday car like?",
+  "deeper": "Who was sick on the bends?",
+  "together": "Fill the boot in the right order.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-30",
+  "topic": "Travel (Voyages)",
+  "theme": "Picnics",
+  "opener": "What was in your best picnic?",
+  "deeper": "Who sat on the ants' nest?",
+  "together": "Pack the basket: five things.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-31",
+  "topic": "Travel (Voyages)",
+  "theme": "Hotels",
+  "opener": "What was your best or worst hotel?",
+  "deeper": "Did anything go bump in the night?",
+  "together": "Write a one-line review.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-32",
+  "topic": "Travel (Voyages)",
+  "theme": "Campsites, cabins and barns",
+  "opener": "What was the oddest place you slept?",
+  "deeper": "Would you do it again?",
+  "together": "Choose: treehouse, lighthouse or castle?",
+  "search": "unusual places to stay",
+  "months": []
+ },
+ {
+  "code": "TRA-33",
+  "topic": "Travel (Voyages)",
+  "theme": "Suitcases",
+  "opener": "Did you pack too much or too little?",
+  "deeper": "What always came with you?",
+  "together": "Suitcase game: each adds one thing.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-34",
+  "topic": "Travel (Voyages)",
+  "theme": "Souvenirs",
+  "opener": "What did you bring back from trips?",
+  "deeper": "Do you still have it?",
+  "together": "Choose the most useless souvenir in the world.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-35",
+  "topic": "Travel (Voyages)",
+  "theme": "Postcards",
+  "opener": "Who did you send postcards to?",
+  "deeper": "What did you always write?",
+  "together": "Dictate one from an imaginary beach.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-36",
+  "topic": "Travel (Voyages)",
+  "theme": "Lost in translation",
+  "opener": "Did you ever have a funny language mix-up?",
+  "deeper": "How did you get out of it?",
+  "together": "Say hello in five languages together.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-37",
+  "topic": "Travel (Voyages)",
+  "theme": "Maps",
+  "opener": "Could you read a map?",
+  "deeper": "Who held it upside down?",
+  "together": "Draw a treasure map of your old village.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-38",
+  "topic": "Travel (Voyages)",
+  "theme": "Weddings and honeymoons abroad",
+  "opener": "Where did people go for honeymoons then?",
+  "deeper": "Who carried the bags?",
+  "together": "Invent the perfect honeymoon for two film stars.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-39",
+  "topic": "Travel (Voyages)",
+  "theme": "Working trips",
+  "opener": "Did work take you anywhere?",
+  "deeper": "What did you do when nobody was looking?",
+  "together": "Pass three made-up jobs through customs.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-40",
+  "topic": "Travel (Voyages)",
+  "theme": "Aeroplanes",
+  "opener": "Do you remember your first flight?",
+  "deeper": "Were you frightened?",
+  "together": "Be the captain and make the announcement.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-41",
+  "topic": "Travel (Voyages)",
+  "theme": "Ships and harbours",
+  "opener": "Have you been on a big ship?",
+  "deeper": "Calm sea or not?",
+  "together": "Leave port: who is waving?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-42",
+  "topic": "Travel (Voyages)",
+  "theme": "Fishing villages",
+  "opener": "Do you like small harbours?",
+  "deeper": "What do they smell of?",
+  "together": "Buy the morning's catch.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-43",
+  "topic": "Travel (Voyages)",
+  "theme": "Spa towns",
+  "opener": "Have you ever taken the waters?",
+  "deeper": "Who was there?",
+  "together": "Create a scandal in an elegant spa hotel, for fun.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-44",
+  "topic": "Travel (Voyages)",
+  "theme": "The countryside",
+  "opener": "City holidays or the farm?",
+  "deeper": "What was the first morning like?",
+  "together": "Name the sounds from the window.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-45",
+  "topic": "Travel (Voyages)",
+  "theme": "Country roads",
+  "opener": "What was your favourite road?",
+  "deeper": "What was at the end?",
+  "together": "Stop at a village café: who is behind the counter?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-46",
+  "topic": "Travel (Voyages)",
+  "theme": "Castles",
+  "opener": "Have you visited a castle?",
+  "deeper": "Would you like to live in one?",
+  "together": "Choose a tower and one ghost.",
+  "search": "castles open to visitors nearby",
+  "months": []
+ },
+ {
+  "code": "TRA-47",
+  "topic": "Travel (Voyages)",
+  "theme": "Lighthouses",
+  "opener": "Do lighthouses make you dream?",
+  "deeper": "Could you live in one?",
+  "together": "Write three lines in the keeper's logbook.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-48",
+  "topic": "Travel (Voyages)",
+  "theme": "Seasons elsewhere",
+  "opener": "Would you spend Christmas in the sun?",
+  "deeper": "What would be missing?",
+  "together": "Decorate a palm tree.",
+  "search": null,
+  "months": [
+   12,
+   1
+  ]
+ },
+ {
+  "code": "TRA-49",
+  "topic": "Travel (Voyages)",
+  "theme": "Summer roads",
+  "opener": "What did the start of the holidays feel like?",
+  "deeper": "What time did you leave?",
+  "together": "Name every stop on the way.",
+  "search": "holiday traffic and summer festivals",
+  "months": [
+   7
+  ]
+ },
+ {
+  "code": "TRA-50",
+  "topic": "Travel (Voyages)",
+  "theme": "Trips that never happened",
+  "opener": "Was there a journey you planned and never made?",
+  "deeper": "What drew you there?",
+  "together": "Make the first day of it now.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-51",
+  "topic": "Travel (Voyages)",
+  "theme": "People met on the way",
+  "opener": "Who was the best person you met travelling?",
+  "deeper": "What did they teach you?",
+  "together": "Give them a line in your story.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "TRA-52",
+  "topic": "Travel (Voyages)",
+  "theme": "Coming home",
+  "opener": "Is the best part of a journey coming home?",
+  "deeper": "What was the first thing you did?",
+  "together": "Open the door: what does home smell of?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-01",
+  "topic": "Music (Musique)",
+  "theme": "A song that makes you smile",
+  "opener": "Which song cheers you up at once?",
+  "deeper": "Where do you hear it?",
+  "together": "Give the feeling a colour.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-02",
+  "topic": "Music (Musique)",
+  "theme": "The first record",
+  "opener": "What was the first record you bought?",
+  "deeper": "Did you wear it out?",
+  "together": "Choose the A side and the B side of your life.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-03",
+  "topic": "Music (Musique)",
+  "theme": "The radio at home",
+  "opener": "Who controlled the radio?",
+  "deeper": "Which programme stopped everything?",
+  "together": "Announce the next song as a radio host.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-04",
+  "topic": "Music (Musique)",
+  "theme": "Dance halls",
+  "opener": "Where did people go dancing?",
+  "deeper": "What did you wear?",
+  "together": "Walk in: what is the band playing?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-05",
+  "topic": "Music (Musique)",
+  "theme": "The first dance",
+  "opener": "Do you remember a special dance?",
+  "deeper": "Who asked whom?",
+  "together": "Which slow song title would you choose?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-06",
+  "topic": "Music (Musique)",
+  "theme": "Édith Piaf",
+  "opener": "Did you like Édith Piaf?",
+  "deeper": "Which song goes straight to the heart?",
+  "together": "She was called La Môme, the kid. What stage name would you take?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-07",
+  "topic": "Music (Musique)",
+  "theme": "Charles Trenet",
+  "opener": "Does Charles Trenet put you in a good mood?",
+  "deeper": "Which title?",
+  "together": "Make a list of three things that sing in the morning.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-08",
+  "topic": "Music (Musique)",
+  "theme": "Jacques Brel",
+  "opener": "Do you listen to Brel?",
+  "deeper": "Tender or furious?",
+  "together": "Describe a singer who gives everything on stage.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-09",
+  "topic": "Music (Musique)",
+  "theme": "Georges Brassens",
+  "opener": "Brassens: poet or rascal?",
+  "deeper": "Which friends does he bring to mind?",
+  "together": "Who sits on the bench with you?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-10",
+  "topic": "Music (Musique)",
+  "theme": "Charles Aznavour",
+  "opener": "Which Aznavour song do you love?",
+  "deeper": "What does it bring back?",
+  "together": "His first audiences were not always kind. Who believed in you early?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-11",
+  "topic": "Music (Musique)",
+  "theme": "Dalida",
+  "opener": "Did you like Dalida?",
+  "deeper": "The sad songs or the dancing ones?",
+  "together": "Dress her for the stage.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-12",
+  "topic": "Music (Musique)",
+  "theme": "Johnny Hallyday",
+  "opener": "Johnny: yes or no?",
+  "deeper": "Did your parents approve?",
+  "together": "Arrive on a motorbike: what do people say?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-13",
+  "topic": "Music (Musique)",
+  "theme": "The yé-yé years",
+  "opener": "Did you listen to the yé-yé singers?",
+  "deeper": "Did you have the haircut?",
+  "together": "Create a group: name, outfit, first hit.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-14",
+  "topic": "Music (Musique)",
+  "theme": "Julio Iglesias",
+  "opener": "Do you have a Julio Iglesias memory?",
+  "deeper": "Who swooned?",
+  "together": "Write a letter from a fan, very politely.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-15",
+  "topic": "Music (Musique)",
+  "theme": "Rocío Jurado and copla",
+  "opener": "Did copla play at home?",
+  "deeper": "Who sang along in the kitchen?",
+  "together": "Which emotion does it do best: love, pride or sorrow?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-16",
+  "topic": "Music (Musique)",
+  "theme": "Joan Manuel Serrat",
+  "opener": "Does Serrat speak to you?",
+  "deeper": "Which place does he bring back?",
+  "together": "Choose a sea and give it a mood.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-17",
+  "topic": "Music (Musique)",
+  "theme": "Raphael and Nino Bravo",
+  "opener": "Raphael or Nino Bravo?",
+  "deeper": "Voice or theatre?",
+  "together": "Make the grand gesture that goes with it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-18",
+  "topic": "Music (Musique)",
+  "theme": "Flamenco",
+  "opener": "Have you seen flamenco live?",
+  "deeper": "Guitar, voice or dance?",
+  "together": "Clap a simple rhythm together, softly.",
+  "search": "flamenco festivals",
+  "months": []
+ },
+ {
+  "code": "MUS-19",
+  "topic": "Music (Musique)",
+  "theme": "Fado",
+  "opener": "Do you know fado?",
+  "deeper": "What does \"saudade\", that Portuguese longing, mean to you?",
+  "together": "Name something you miss with a smile.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-20",
+  "topic": "Music (Musique)",
+  "theme": "Schlager and German songs",
+  "opener": "Which German songs do you know?",
+  "deeper": "Did people sway along?",
+  "together": "Choose three words every cheerful chorus needs.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-21",
+  "topic": "Music (Musique)",
+  "theme": "The Beatles",
+  "opener": "Were you for the Beatles?",
+  "deeper": "Or the Rolling Stones?",
+  "together": "Name all four together: John, Paul, George and Ringo.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-22",
+  "topic": "Music (Musique)",
+  "theme": "Elvis",
+  "opener": "What did people say about Elvis?",
+  "deeper": "Did you try the moves?",
+  "together": "Rate his hair out of ten.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-23",
+  "topic": "Music (Musique)",
+  "theme": "Frank Sinatra",
+  "opener": "Sinatra at midnight: does it suit you?",
+  "deeper": "With whom?",
+  "together": "\"My Way\" was once a French song. What have you done your way?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-24",
+  "topic": "Music (Musique)",
+  "theme": "ABBA",
+  "opener": "Does ABBA make you move?",
+  "deeper": "Which song?",
+  "together": "Tap along for ten seconds, sitting down.",
+  "search": "ABBA news",
+  "months": []
+ },
+ {
+  "code": "MUS-25",
+  "topic": "Music (Musique)",
+  "theme": "Jazz",
+  "opener": "Do you like jazz?",
+  "deeper": "Smoky cellar or big band?",
+  "together": "Guess: trumpet, gravel voice, big smile. (Louis Armstrong)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-26",
+  "topic": "Music (Musique)",
+  "theme": "Opera",
+  "opener": "Opera: thrilling or too loud?",
+  "deeper": "Have you been?",
+  "together": "Turn a small domestic drama into an opera in three acts.",
+  "search": "opera on television this week",
+  "months": []
+ },
+ {
+  "code": "MUS-27",
+  "topic": "Music (Musique)",
+  "theme": "Mozart",
+  "opener": "Does Mozart suit the morning?",
+  "deeper": "What would you do with that much talent?",
+  "together": "He was performing for royalty as a small child. What could you do at six?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-28",
+  "topic": "Music (Musique)",
+  "theme": "Vivaldi",
+  "opener": "Which of the Four Seasons is yours?",
+  "deeper": "Why?",
+  "together": "Give each season an instrument.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-29",
+  "topic": "Music (Musique)",
+  "theme": "Chopin and the piano",
+  "opener": "Did you know anyone who played the piano?",
+  "deeper": "Did they practise or suffer?",
+  "together": "Pick a piece for rain on a window.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-30",
+  "topic": "Music (Musique)",
+  "theme": "Bach and organs",
+  "opener": "Have you listened to a church organ?",
+  "deeper": "What did you feel?",
+  "together": "Fill a cathedral with one sound.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-31",
+  "topic": "Music (Musique)",
+  "theme": "Waltzes",
+  "opener": "Can you waltz?",
+  "deeper": "Who led?",
+  "together": "Count one, two, three and see who comes to mind.",
+  "search": "Vienna New Year's concert",
+  "months": []
+ },
+ {
+  "code": "MUS-32",
+  "topic": "Music (Musique)",
+  "theme": "Tango",
+  "opener": "Tango: serious or comic?",
+  "deeper": "Would you dare?",
+  "together": "Play a glance across the room.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-33",
+  "topic": "Music (Musique)",
+  "theme": "Paso doble",
+  "opener": "Did you dance the paso doble?",
+  "deeper": "With a cape or without?",
+  "together": "Make a proud entrance.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-34",
+  "topic": "Music (Musique)",
+  "theme": "The twist",
+  "opener": "Did you do the twist?",
+  "deeper": "How were the knees?",
+  "together": "Teach me the steps in three words.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-35",
+  "topic": "Music (Musique)",
+  "theme": "The accordion",
+  "opener": "Does the accordion make you happy?",
+  "deeper": "Where did you hear it?",
+  "together": "Three things that go with an accordion.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-36",
+  "topic": "Music (Musique)",
+  "theme": "Brass bands",
+  "opener": "Was there a brass band in your town?",
+  "deeper": "Who played?",
+  "together": "Follow the parade: where does it go?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-37",
+  "topic": "Music (Musique)",
+  "theme": "Choirs",
+  "opener": "Did you sing in a choir?",
+  "deeper": "High, low or at the back?",
+  "together": "Who is singing out of tune? Protect their secret.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-38",
+  "topic": "Music (Musique)",
+  "theme": "Church and feast-day music",
+  "opener": "Which music means a feast day?",
+  "deeper": "Who sang loudest?",
+  "together": "Name three sounds of a village feast.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-39",
+  "topic": "Music (Musique)",
+  "theme": "Lullabies",
+  "opener": "Did anyone sing you to sleep?",
+  "deeper": "Do you remember the feeling?",
+  "together": "Describe the room at that moment.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-40",
+  "topic": "Music (Musique)",
+  "theme": "Music at work",
+  "opener": "Did you sing or whistle at work?",
+  "deeper": "Did it help?",
+  "together": "Invent a title for a washing-up song.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-41",
+  "topic": "Music (Musique)",
+  "theme": "Learning an instrument",
+  "opener": "Did you learn an instrument?",
+  "deeper": "Did the neighbours suffer?",
+  "together": "Guess: four strings, under the chin. (Violin)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-42",
+  "topic": "Music (Musique)",
+  "theme": "Concerts",
+  "opener": "What was the best concert you went to?",
+  "deeper": "Where did you sit?",
+  "together": "Relive the moment the lights go down.",
+  "search": "concerts on TV this week",
+  "months": []
+ },
+ {
+  "code": "MUS-43",
+  "topic": "Music (Musique)",
+  "theme": "Film music",
+  "opener": "Which film tune stays in your head?",
+  "deeper": "What scene goes with it?",
+  "together": "Match: shark, cowboy, romance. What sort of music?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-44",
+  "topic": "Music (Musique)",
+  "theme": "Eurovision",
+  "opener": "Did you watch Eurovision?",
+  "deeper": "Who gave you shivers?",
+  "together": "Award points to three countries.",
+  "search": "Eurovision results and date",
+  "months": [
+   5
+  ]
+ },
+ {
+  "code": "MUS-45",
+  "topic": "Music (Musique)",
+  "theme": "Summer hits",
+  "opener": "Which summer song followed you everywhere?",
+  "deeper": "Did you love it or hate it?",
+  "together": "Write the recipe for a summer hit.",
+  "search": "this summer's popular songs",
+  "months": [
+   7,
+   8
+  ]
+ },
+ {
+  "code": "MUS-46",
+  "topic": "Music (Musique)",
+  "theme": "Christmas music",
+  "opener": "Which Christmas music do you like?",
+  "deeper": "When does it become too much?",
+  "together": "Three titles for the tree.",
+  "search": "Christmas concerts on TV",
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "MUS-47",
+  "topic": "Music (Musique)",
+  "theme": "Music and rain",
+  "opener": "Which music suits rain?",
+  "deeper": "And sunshine?",
+  "together": "Make a weather playlist by title.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-48",
+  "topic": "Music (Musique)",
+  "theme": "Songs with names",
+  "opener": "How many songs have a first name in the title?",
+  "deeper": "Did one have yours?",
+  "together": "Take turns, one title each.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-49",
+  "topic": "Music (Musique)",
+  "theme": "Songs with cities",
+  "opener": "Which songs name a city?",
+  "deeper": "Have you been there?",
+  "together": "Travel from song to song.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-50",
+  "topic": "Music (Musique)",
+  "theme": "The voice",
+  "opener": "Whose voice could you recognise anywhere?",
+  "deeper": "What does it do to you?",
+  "together": "Describe it as a fabric: silk, wool, velvet?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-51",
+  "topic": "Music (Musique)",
+  "theme": "Desert island",
+  "opener": "Only three records on a desert island: which?",
+  "deeper": "Who would you miss hearing?",
+  "together": "Explain one choice to the seagulls.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MUS-52",
+  "topic": "Music (Musique)",
+  "theme": "The song of your life",
+  "opener": "If your life had a theme tune, which?",
+  "deeper": "Cheerful or tender?",
+  "together": "Choose the moment when it plays.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-01",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "The first book",
+  "opener": "Do you remember your first book?",
+  "deeper": "Who gave it to you?",
+  "together": "Describe the cover.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-02",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Fairy tales",
+  "opener": "Which fairy tale did you like or fear?",
+  "deeper": "Whose side were you on?",
+  "together": "Tell Little Red Riding Hood from the wolf's side.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-03",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "The school library",
+  "opener": "Was there a library at school?",
+  "deeper": "What did you borrow?",
+  "together": "Recommend one book to a child.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-04",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Victor Hugo",
+  "opener": "Did you read Victor Hugo?",
+  "deeper": "Jean Valjean or Esmeralda?",
+  "together": "Guess: a bell-ringer in a cathedral. (Quasimodo)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-05",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Don Quixote",
+  "opener": "Don Quixote: mad or wise?",
+  "deeper": "Are you more Quixote or Sancho?",
+  "together": "Find a modern windmill to fight.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-06",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "The Little Prince",
+  "opener": "What does the Little Prince mean to you?",
+  "deeper": "The rose or the fox?",
+  "together": "Draw me a sheep: describe it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-07",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Agatha Christie",
+  "opener": "Do you like Agatha Christie?",
+  "deeper": "Poirot or Miss Marple?",
+  "together": "Solve it: a missing cake, three suspects.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-08",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Sherlock Holmes",
+  "opener": "Would you hire Sherlock Holmes?",
+  "deeper": "For which mystery?",
+  "together": "Deduce something from an umbrella.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-09",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Maigret",
+  "opener": "Do you know Maigret?",
+  "deeper": "What do you like about him?",
+  "together": "Order his lunch at the brasserie.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-10",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Jules Verne",
+  "opener": "Under the sea, or to the Moon?",
+  "deeper": "Would you go?",
+  "together": "Name the submarine. (Nautilus)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-11",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Tintin",
+  "opener": "Did you read Tintin?",
+  "deeper": "Captain Haddock or Snowy?",
+  "together": "Invent a harmless Haddock-style insult.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-12",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Astérix",
+  "opener": "Did Astérix make you laugh?",
+  "deeper": "Which village character are you?",
+  "together": "What is in your magic potion?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-13",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Comics",
+  "opener": "Did you read comics?",
+  "deeper": "Hidden from whom?",
+  "together": "Give yourself a superpower for one day.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-14",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Poems by heart",
+  "opener": "Is there a poem you learned by heart?",
+  "deeper": "Did it frighten you to recite?",
+  "together": "Make one line together about today's sky.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-15",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Teachers who mattered",
+  "opener": "Which teacher opened a door for you?",
+  "deeper": "How?",
+  "together": "Say one sentence to them.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-16",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Love stories",
+  "opener": "Which couple in a book did you believe in?",
+  "deeper": "Happy ending or not?",
+  "together": "Give Romeo and Juliet better advice.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-17",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Adventure stories",
+  "opener": "Pirates, explorers or musketeers?",
+  "deeper": "Which would you be?",
+  "together": "Choose a ship, a map and a parrot's name.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-18",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Historical novels",
+  "opener": "Which period would you visit?",
+  "deeper": "For how long?",
+  "together": "Order dinner at that time.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-19",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Family sagas",
+  "opener": "Do you like long family stories?",
+  "deeper": "Which generation is best?",
+  "together": "Name three characters for yours.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-20",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Funny books",
+  "opener": "Which book made you laugh aloud?",
+  "deeper": "Where were you?",
+  "together": "Write a silly title.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-21",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Books that made you cry",
+  "opener": "Did a book ever make you cry?",
+  "deeper": "Was it a good cry?",
+  "together": "Give the character a kinder ending.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-22",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Books nobody finishes",
+  "opener": "Which famous book did you abandon?",
+  "deeper": "On which page?",
+  "together": "Confess together, no judgement.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-23",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Newspapers",
+  "opener": "Did you read the paper from front to back?",
+  "deeper": "Which page first?",
+  "together": "Write today's headline about you.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-24",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Diaries",
+  "opener": "Did you ever keep a diary?",
+  "deeper": "Was there a lock?",
+  "together": "One line for today.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-25",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Letters",
+  "opener": "What was the best letter you received?",
+  "deeper": "Did you keep it?",
+  "together": "Begin one: \"My dear…\"",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-26",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Handwriting",
+  "opener": "Was your handwriting admired?",
+  "deeper": "Pen, ink or pencil?",
+  "together": "Describe your signature.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-27",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Museums",
+  "opener": "Is there a museum you love?",
+  "deeper": "Alone or with someone?",
+  "together": "Choose one picture to take home.",
+  "search": "current exhibitions",
+  "months": []
+ },
+ {
+  "code": "REA-28",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "The Mona Lisa",
+  "opener": "What is she smiling about?",
+  "deeper": "Does she impress you?",
+  "together": "Whisper her secret.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-29",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Picasso",
+  "opener": "Picasso: genius or puzzle?",
+  "deeper": "Which picture do you know?",
+  "together": "Describe a face the Picasso way.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-30",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Goya and Velázquez",
+  "opener": "Have you visited the Prado?",
+  "deeper": "What stopped you?",
+  "together": "Step into Las Meninas: who are you?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-31",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Van Gogh",
+  "opener": "Sunflowers or starry night?",
+  "deeper": "What do you feel?",
+  "together": "Paint your kitchen in his colours.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-32",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Impressionists",
+  "opener": "Would you like an Impressionist picnic?",
+  "deeper": "Who is in the boat?",
+  "together": "Choose the light: dawn, noon or evening.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-33",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Sculpture",
+  "opener": "Do statues move you?",
+  "deeper": "Have you ever wanted to touch one?",
+  "together": "Pose as a statue: what is your title?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-34",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Cathedrals",
+  "opener": "Which cathedral took your breath away?",
+  "deeper": "Glass, stone or silence?",
+  "together": "Notre-Dame took nearly two centuries to build. What is worth that patience?",
+  "search": "Notre-Dame news",
+  "months": []
+ },
+ {
+  "code": "REA-35",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Castles and kings",
+  "opener": "Would you have liked life at court?",
+  "deeper": "What would have annoyed you?",
+  "together": "Invent a ridiculous royal rule.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-36",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Theatre",
+  "opener": "Did you go to the theatre?",
+  "deeper": "Comedy or drama?",
+  "together": "Take a bow: for which role?",
+  "search": "theatre on television",
+  "months": []
+ },
+ {
+  "code": "REA-37",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Molière",
+  "opener": "Do you remember Molière from school?",
+  "deeper": "Which character do you know in real life?",
+  "together": "Name the modern miser.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-38",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Lorca and Machado",
+  "opener": "Do you like Spanish poetry?",
+  "deeper": "What stayed with you?",
+  "together": "Choose one colour and one moon.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-39",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Circus",
+  "opener": "Did the circus come to town?",
+  "deeper": "Clowns or acrobats?",
+  "together": "Join it: what is your act?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-40",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Magic",
+  "opener": "Do you like magicians?",
+  "deeper": "Do you want to know the trick?",
+  "together": "Make one small worry disappear.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-41",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Proverbs",
+  "opener": "Which proverb do you live by?",
+  "deeper": "Which is nonsense?",
+  "together": "Complete three proverbs together.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-42",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Old words",
+  "opener": "Which word do young people no longer use?",
+  "deeper": "Who used to say it?",
+  "together": "Bring it back into fashion.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-43",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Regional languages",
+  "opener": "Was a local language or dialect spoken at home?",
+  "deeper": "What could only be said in it?",
+  "together": "Teach me one word.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-44",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Expressions",
+  "opener": "Which expression makes you laugh?",
+  "deeper": "What would a foreigner imagine?",
+  "together": "Take one literally and describe the scene.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-45",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Inventions",
+  "opener": "Which invention changed your life?",
+  "deeper": "Which could go?",
+  "together": "Invent something useful for Mondays.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-46",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Great explorers",
+  "opener": "Who impressed you: explorers or scientists?",
+  "deeper": "Why?",
+  "together": "Name a discovery after yourself.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-47",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Myths",
+  "opener": "Do you like Greek myths?",
+  "deeper": "Which god had the worst temper?",
+  "together": "Guess: snakes for hair. (Medusa)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-48",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Legends nearby",
+  "opener": "Is there a legend where you come from?",
+  "deeper": "Do you half believe it?",
+  "together": "Tell it by the fire.",
+  "search": "legends from their region",
+  "months": []
+ },
+ {
+  "code": "REA-49",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Reading aloud",
+  "opener": "Did anyone have a beautiful reading voice?",
+  "deeper": "What did they read?",
+  "together": "Take turns with an invented story.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "REA-50",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Literary prizes",
+  "opener": "Do you follow the book prizes?",
+  "deeper": "Do you trust them?",
+  "together": "Award your own prize.",
+  "search": "latest literary prize winners",
+  "months": [
+   10,
+   11
+  ]
+ },
+ {
+  "code": "REA-51",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "Heritage days",
+  "opener": "Do you like visiting old buildings?",
+  "deeper": "Which door would you open?",
+  "together": "Give a tour of your childhood home.",
+  "search": "European Heritage Days near them",
+  "months": [
+   9
+  ]
+ },
+ {
+  "code": "REA-52",
+  "topic": "Reading and culture (Lecture et culture)",
+  "theme": "The book of your life",
+  "opener": "What would the title be?",
+  "deeper": "Which chapter would readers love?",
+  "together": "Write the last line of today's page.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-01",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Soup",
+  "opener": "What makes a good soup?",
+  "deeper": "Smooth or with pieces?",
+  "together": "Build one from whatever is left.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-02",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Bread",
+  "opener": "What was the bread like when you were young?",
+  "deeper": "Crust or crumb?",
+  "together": "Smell a bakery at six in the morning.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-03",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Breakfast",
+  "opener": "What was breakfast in your childhood?",
+  "deeper": "And your perfect one now?",
+  "together": "Lay the breakfast tray for a queen.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-04",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Omelettes",
+  "opener": "What goes in your omelette?",
+  "deeper": "Runny or well done?",
+  "together": "Hold the great onion trial.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-05",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Potatoes",
+  "opener": "How do you like potatoes best?",
+  "deeper": "Who made the best chips?",
+  "together": "Name ten ways to cook them, taking turns.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-06",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Rice dishes",
+  "opener": "Paella, risotto or rice pudding?",
+  "deeper": "Who was allowed to stir?",
+  "together": "Settle an argument about paella.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-07",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Pasta",
+  "opener": "What is your pasta habit?",
+  "deeper": "Snap the spaghetti or never?",
+  "together": "Invent a sauce with three things.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-08",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Eggs",
+  "opener": "How do you take your eggs?",
+  "deeper": "Who taught you?",
+  "together": "Guess: whipped whites floating on custard. (Île flottante)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-09",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Cheese",
+  "opener": "Which cheese could you not live without?",
+  "deeper": "Before dessert or instead?",
+  "together": "Compose a board with three characters.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-10",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Salads",
+  "opener": "What is the secret of a good dressing?",
+  "deeper": "Mustard, lemon or garlic?",
+  "together": "Name a salad after a friend.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-11",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Stews",
+  "opener": "Which stew tastes better the next day?",
+  "deeper": "Who made it?",
+  "together": "Let it simmer: what do you talk about meanwhile?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-12",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Roast chicken",
+  "opener": "Who got the leg?",
+  "deeper": "And the crispy skin?",
+  "together": "Listen: it is coming out of the oven.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-13",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Fish",
+  "opener": "Do you like fish?",
+  "deeper": "Fried, grilled or in sauce?",
+  "together": "Buy it at the harbour: what do you ask?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-14",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Cod",
+  "opener": "Is there a cod dish in your family?",
+  "deeper": "How was it soaked?",
+  "together": "The Portuguese say they have a recipe for every day of the year. Invent one more.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-15",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Sardines",
+  "opener": "Grilled sardines: heaven or smell?",
+  "deeper": "Eaten with fingers?",
+  "together": "Set a table in the street.",
+  "search": null,
+  "months": [
+   6,
+   7
+  ]
+ },
+ {
+  "code": "COO-16",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Seafood",
+  "opener": "Do you like oysters or mussels?",
+  "deeper": "Who opened them?",
+  "together": "Rate the bravery of the first oyster eater.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-17",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Beans and lentils",
+  "opener": "Were there lentils on a certain day?",
+  "deeper": "Loved or dreaded?",
+  "together": "Write a one-line defence of the humble lentil.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-18",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Cabbage and winter dishes",
+  "opener": "Do you like cabbage?",
+  "deeper": "Whose kitchen smelled of it?",
+  "together": "Find three foods that improved with age.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-19",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Sauces",
+  "opener": "Which sauce did you master?",
+  "deeper": "Did it ever curdle?",
+  "together": "Rescue a sauce: what is your trick?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-20",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Spices",
+  "opener": "Which spice is always nearby?",
+  "deeper": "Pepper, paprika or cinnamon?",
+  "together": "Guess: brown stick, apple tart. (Cinnamon)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-21",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Garlic and onion",
+  "opener": "Too much garlic: does that exist?",
+  "deeper": "Who complained?",
+  "together": "Write their apology letter.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-22",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Butter or olive oil",
+  "opener": "Which camp are you in?",
+  "deeper": "Since childhood?",
+  "together": "Hold a two-minute debate.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-23",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Jam",
+  "opener": "Did you make jam?",
+  "deeper": "Which fruit?",
+  "together": "Label three jars: fruit, year and mood.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-24",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Honey",
+  "opener": "Honey or jam?",
+  "deeper": "Which flower?",
+  "together": "Describe a taste as a landscape.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-25",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Chocolate",
+  "opener": "Dark, milk or hidden in a drawer?",
+  "deeper": "Who found it?",
+  "together": "Choose from an imaginary box.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-26",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Biscuits",
+  "opener": "Which biscuits lived in the tin?",
+  "deeper": "Was the tin ever full of buttons instead?",
+  "together": "Hear the lid: who comes running?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-27",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Cakes",
+  "opener": "What was your birthday cake?",
+  "deeper": "Who decorated it?",
+  "together": "Design a cake for someone you admire.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-28",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Apple tart",
+  "opener": "Who made the best apple tart?",
+  "deeper": "Thin, thick or upside down?",
+  "together": "Cut the slices fairly.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-29",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Crêpes",
+  "opener": "Are you good at flipping crêpes?",
+  "deeper": "Did one land on the floor?",
+  "together": "Flip one now, with a wish.",
+  "search": null,
+  "months": [
+   2
+  ]
+ },
+ {
+  "code": "COO-30",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Ice cream",
+  "opener": "Which flavour did you choose as a child?",
+  "deeper": "One scoop or two?",
+  "together": "Invent a flavour for grown-ups.",
+  "search": null,
+  "months": [
+   7,
+   8
+  ]
+ },
+ {
+  "code": "COO-31",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Fruit",
+  "opener": "Which fruit announces summer?",
+  "deeper": "Eaten over the sink?",
+  "together": "Describe a peach without naming it.",
+  "search": "fruit in season now",
+  "months": []
+ },
+ {
+  "code": "COO-32",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Preserves",
+  "opener": "Did you bottle or preserve?",
+  "deeper": "The whole family?",
+  "together": "Fill the cellar shelves.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-33",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Coffee",
+  "opener": "How do you take your coffee?",
+  "deeper": "Who ground the beans?",
+  "together": "Describe the first cup of the day.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-34",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Tea and infusions",
+  "opener": "Tea, lime blossom or mint?",
+  "deeper": "In what cup?",
+  "together": "Invite one guest from history.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-35",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Wine and toasts",
+  "opener": "Did your family have a special toast?",
+  "deeper": "Who gave speeches?",
+  "together": "Raise an imaginary glass to someone.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-36",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Market day",
+  "opener": "Did you go to market?",
+  "deeper": "Which stall first?",
+  "together": "Choose three things with your eyes closed.",
+  "search": "markets and seasonal produce",
+  "months": []
+ },
+ {
+  "code": "COO-37",
+  "topic": "Cooking (Cuisine)",
+  "theme": "The grocer's shop",
+  "opener": "What was your local shop like?",
+  "deeper": "What did it smell of?",
+  "together": "Buy something by weight.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-38",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Butcher, baker, fishmonger",
+  "opener": "Which shopkeeper did you like?",
+  "deeper": "What did they say to you?",
+  "together": "Act out a visit.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-39",
+  "topic": "Cooking (Cuisine)",
+  "theme": "School meals",
+  "opener": "What did you eat at school?",
+  "deeper": "What did you hide?",
+  "together": "Write an honest menu.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-40",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Picnic food",
+  "opener": "What travels well in a basket?",
+  "deeper": "What never does?",
+  "together": "Pack for four, with one surprise.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-41",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Sunday best",
+  "opener": "What was the Sunday dish?",
+  "deeper": "Did it take all morning?",
+  "together": "Put the pot on: who arrives first?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-42",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Feast-day dishes",
+  "opener": "What made it a feast?",
+  "deeper": "How many days of cooking?",
+  "together": "Write the menu in fine handwriting.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-43",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Christmas food",
+  "opener": "What dish means Christmas?",
+  "deeper": "Who is it impossible without?",
+  "together": "Choose one sweet from the tray.",
+  "search": "Christmas food traditions",
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "COO-44",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Easter food",
+  "opener": "What do you eat at Easter?",
+  "deeper": "Lamb, torrijas or chocolate?",
+  "together": "Trade one tradition with another country.",
+  "search": null,
+  "months": [
+   3,
+   4
+  ]
+ },
+ {
+  "code": "COO-45",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Food from childhood",
+  "opener": "Which taste no longer exists?",
+  "deeper": "What came closest?",
+  "together": "Describe it to a cook.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-46",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Food disasters",
+  "opener": "What was your worst dinner?",
+  "deeper": "Did the guests eat it?",
+  "together": "Write the review.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-47",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Cooking for a crowd",
+  "opener": "Did you cook for many people?",
+  "deeper": "What was your method?",
+  "together": "Guess how many potatoes for thirty.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-48",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Kitchen gadgets",
+  "opener": "Which gadget changed your kitchen?",
+  "deeper": "Which one gathered dust?",
+  "together": "Defend the wooden spoon.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-49",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Old cookbooks",
+  "opener": "Did you have a stained cookbook?",
+  "deeper": "Which page?",
+  "together": "Read its notes in the margin.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-50",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Food in films",
+  "opener": "Which meal in a film made you hungry?",
+  "deeper": "Who was at the table?",
+  "together": "Serve it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "COO-51",
+  "topic": "Cooking (Cuisine)",
+  "theme": "Regional pride",
+  "opener": "What is your region's dish?",
+  "deeper": "Who makes it wrongly?",
+  "together": "Protect it with one law.",
+  "search": "food festivals in their region",
+  "months": []
+ },
+ {
+  "code": "COO-52",
+  "topic": "Cooking (Cuisine)",
+  "theme": "The last supper of the year",
+  "opener": "What do you eat on New Year's Eve?",
+  "deeper": "Grapes, lentils or oysters?",
+  "together": "Twelve grapes: twelve small wishes.",
+  "search": null,
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "SPO-01",
+  "topic": "Sport (Sport)",
+  "theme": "First match",
+  "opener": "What was the first match you saw?",
+  "deeper": "Who took you?",
+  "together": "Walk up the steps: what do you see?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-02",
+  "topic": "Sport (Sport)",
+  "theme": "Radio commentary",
+  "opener": "Did you listen to sport on the radio?",
+  "deeper": "Who was the voice?",
+  "together": "Commentate the kettle boiling.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-03",
+  "topic": "Sport (Sport)",
+  "theme": "The local club",
+  "opener": "Was there a team in your town?",
+  "deeper": "Did you know the players?",
+  "together": "Design its scarf.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-04",
+  "topic": "Sport (Sport)",
+  "theme": "Lucky rituals",
+  "opener": "Did you have a lucky seat or scarf?",
+  "deeper": "Did it work?",
+  "together": "Invent a ritual for good luck today.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-05",
+  "topic": "Sport (Sport)",
+  "theme": "Tour de France",
+  "opener": "Did you watch the Tour go by?",
+  "deeper": "What did you catch from the caravan?",
+  "together": "Climb the last hill together.",
+  "search": "Tour de France stage today",
+  "months": [
+   7
+  ]
+ },
+ {
+  "code": "SPO-06",
+  "topic": "Sport (Sport)",
+  "theme": "Vuelta",
+  "opener": "Do you follow the Vuelta?",
+  "deeper": "Mountains or sprints?",
+  "together": "Choose the hardest climb.",
+  "search": "Vuelta a España news",
+  "months": [
+   8,
+   9
+  ]
+ },
+ {
+  "code": "SPO-07",
+  "topic": "Sport (Sport)",
+  "theme": "Anquetil and Poulidor",
+  "opener": "Anquetil or Poulidor?",
+  "deeper": "And at home?",
+  "together": "Invent a prize for the eternal second.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-08",
+  "topic": "Sport (Sport)",
+  "theme": "Eddy Merckx",
+  "opener": "Do you remember Merckx?",
+  "deeper": "Admired or feared?",
+  "together": "They called him the Cannibal. Choose a gentler nickname.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-09",
+  "topic": "Sport (Sport)",
+  "theme": "Miguel Indurain",
+  "opener": "What did you like about Indurain?",
+  "deeper": "His calm?",
+  "together": "Name someone calm in a storm.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-10",
+  "topic": "Sport (Sport)",
+  "theme": "Bicycles of our own",
+  "opener": "Who taught you to ride?",
+  "deeper": "First fall?",
+  "together": "Ring the bell: who jumps?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-11",
+  "topic": "Sport (Sport)",
+  "theme": "Football in the street",
+  "opener": "Did children play football in the street?",
+  "deeper": "What was the ball made of?",
+  "together": "Pick two teams of friends.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-12",
+  "topic": "Sport (Sport)",
+  "theme": "Pelé",
+  "opener": "Did you see Pelé play on television?",
+  "deeper": "What was special?",
+  "together": "Describe a perfect goal.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-13",
+  "topic": "Sport (Sport)",
+  "theme": "Great goalkeepers",
+  "opener": "Is the goalkeeper the bravest?",
+  "deeper": "Would you do it?",
+  "together": "Face a penalty: left or right?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-14",
+  "topic": "Sport (Sport)",
+  "theme": "World Cup nights",
+  "opener": "Which World Cup do you remember?",
+  "deeper": "Where was the television?",
+  "together": "Hear the street at the final whistle.",
+  "search": "next World Cup or qualifiers",
+  "months": []
+ },
+ {
+  "code": "SPO-15",
+  "topic": "Sport (Sport)",
+  "theme": "Real Madrid and Barcelona",
+  "opener": "Which side, if any?",
+  "deeper": "Who disagreed with you?",
+  "together": "Seat two rivals at one table.",
+  "search": "La Liga results",
+  "months": []
+ },
+ {
+  "code": "SPO-16",
+  "topic": "Sport (Sport)",
+  "theme": "French football",
+  "opener": "Did you follow Reims, Saint-Étienne or Marseille?",
+  "deeper": "Which colours?",
+  "together": "Sing without words: how loud was the crowd?",
+  "search": "Ligue 1 results",
+  "months": []
+ },
+ {
+  "code": "SPO-17",
+  "topic": "Sport (Sport)",
+  "theme": "German football",
+  "opener": "Did you follow the German team?",
+  "deeper": "Which year?",
+  "together": "Write one respectful sentence about a rival.",
+  "search": "Bundesliga results",
+  "months": []
+ },
+ {
+  "code": "SPO-18",
+  "topic": "Sport (Sport)",
+  "theme": "Portuguese football",
+  "opener": "Does the name Eusébio speak to you?",
+  "deeper": "Benfica, Porto or Sporting?",
+  "together": "Send a postcard from the stadium.",
+  "search": "Portuguese league results",
+  "months": []
+ },
+ {
+  "code": "SPO-19",
+  "topic": "Sport (Sport)",
+  "theme": "Rugby",
+  "opener": "Do you like rugby?",
+  "deeper": "Do you understand the rules?",
+  "together": "Explain a scrum to a grandmother.",
+  "search": "Six Nations results",
+  "months": [
+   2,
+   3
+  ]
+ },
+ {
+  "code": "SPO-20",
+  "topic": "Sport (Sport)",
+  "theme": "Tennis",
+  "opener": "Do you like tennis?",
+  "deeper": "Clay or grass?",
+  "together": "Call the score to the end of a game.",
+  "search": "tennis tournament this week",
+  "months": []
+ },
+ {
+  "code": "SPO-21",
+  "topic": "Sport (Sport)",
+  "theme": "Rafael Nadal",
+  "opener": "What do you admire in Nadal?",
+  "deeper": "The rituals?",
+  "together": "Arrange two water bottles his way.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-22",
+  "topic": "Sport (Sport)",
+  "theme": "Roland-Garros",
+  "opener": "Do you watch Roland-Garros?",
+  "deeper": "Afternoon nap allowed?",
+  "together": "Hear the clay under the shoes.",
+  "search": "Roland-Garros today",
+  "months": [
+   5,
+   6
+  ]
+ },
+ {
+  "code": "SPO-23",
+  "topic": "Sport (Sport)",
+  "theme": "Wimbledon",
+  "opener": "Strawberries at Wimbledon?",
+  "deeper": "All in white?",
+  "together": "Write a polite complaint about the rain.",
+  "search": "Wimbledon today",
+  "months": [
+   6,
+   7
+  ]
+ },
+ {
+  "code": "SPO-24",
+  "topic": "Sport (Sport)",
+  "theme": "Women champions",
+  "opener": "Which sportswoman impressed you?",
+  "deeper": "Was sport encouraged for girls then?",
+  "together": "Name a stadium after one.",
+  "search": "women's sport news",
+  "months": []
+ },
+ {
+  "code": "SPO-25",
+  "topic": "Sport (Sport)",
+  "theme": "Athletics",
+  "opener": "Sprint or long distance?",
+  "deeper": "Which are you in life?",
+  "together": "Pass the baton: to whom?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-26",
+  "topic": "Sport (Sport)",
+  "theme": "Zátopek",
+  "opener": "Do you like people who never give up?",
+  "deeper": "Do you know one?",
+  "together": "He won three golds in one Games, in 1952. What are three small victories of yours?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-27",
+  "topic": "Sport (Sport)",
+  "theme": "The marathon",
+  "opener": "Would you run a marathon, or cheer?",
+  "deeper": "What would your sign say?",
+  "together": "Hand out water at the corner.",
+  "search": "marathon this weekend",
+  "months": []
+ },
+ {
+  "code": "SPO-28",
+  "topic": "Sport (Sport)",
+  "theme": "Olympic Games",
+  "opener": "Which Games do you remember?",
+  "deeper": "Ceremony or sport?",
+  "together": "Carry the torch for one street.",
+  "search": "Olympic news",
+  "months": []
+ },
+ {
+  "code": "SPO-29",
+  "topic": "Sport (Sport)",
+  "theme": "Winter Olympics",
+  "opener": "Skating or skiing?",
+  "deeper": "Did you hold your breath?",
+  "together": "Score an imaginary skater, generously.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-30",
+  "topic": "Sport (Sport)",
+  "theme": "Skiing",
+  "opener": "Have you skied?",
+  "deeper": "Upright or not?",
+  "together": "Order hot chocolate at the bottom.",
+  "search": "ski results",
+  "months": [
+   1,
+   2
+  ]
+ },
+ {
+  "code": "SPO-31",
+  "topic": "Sport (Sport)",
+  "theme": "Figure skating",
+  "opener": "Did you like figure skating?",
+  "deeper": "The costumes?",
+  "together": "Choose music for a routine.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-32",
+  "topic": "Sport (Sport)",
+  "theme": "Swimming",
+  "opener": "Where did you learn to swim?",
+  "deeper": "River, sea or pool?",
+  "together": "Dive in: is it cold?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-33",
+  "topic": "Sport (Sport)",
+  "theme": "Gymnastics",
+  "opener": "Could you do a cartwheel?",
+  "deeper": "Who saw it?",
+  "together": "Nadia's scoreboard showed 1.00, because it could not show 10. What deserves a perfect ten?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-34",
+  "topic": "Sport (Sport)",
+  "theme": "Boxing",
+  "opener": "Did people talk about boxing at home?",
+  "deeper": "Fascinating or brutal?",
+  "together": "Marcel Cerdan and Édith Piaf: did you know their story?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-35",
+  "topic": "Sport (Sport)",
+  "theme": "Basketball",
+  "opener": "Do you like basketball?",
+  "deeper": "Tall family or not?",
+  "together": "Shoot from the sofa: does it go in?",
+  "search": "basketball results",
+  "months": []
+ },
+ {
+  "code": "SPO-36",
+  "topic": "Sport (Sport)",
+  "theme": "Handball and volleyball",
+  "opener": "Did you play at school?",
+  "deeper": "Always picked first or last?",
+  "together": "Choose the kindest team captain.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-37",
+  "topic": "Sport (Sport)",
+  "theme": "Pétanque",
+  "opener": "Do you play pétanque?",
+  "deeper": "Pointer or shooter?",
+  "together": "Measure the distance. Who is closer?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-38",
+  "topic": "Sport (Sport)",
+  "theme": "Skittles and bowling",
+  "opener": "Was there a skittle alley?",
+  "deeper": "What did the winner get?",
+  "together": "Hear the last one fall.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-39",
+  "topic": "Sport (Sport)",
+  "theme": "Basque pelota",
+  "opener": "Have you seen Basque pelota?",
+  "deeper": "How do their hands survive?",
+  "together": "Clap once for each bounce.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-40",
+  "topic": "Sport (Sport)",
+  "theme": "Cards and dominoes as sport",
+  "opener": "Who takes cards seriously?",
+  "deeper": "Who sulked?",
+  "together": "Create a championship with silly prizes.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-41",
+  "topic": "Sport (Sport)",
+  "theme": "Chess",
+  "opener": "Do you play chess?",
+  "deeper": "Attack or patience?",
+  "together": "Which piece are you?",
+  "search": "chess championship news",
+  "months": []
+ },
+ {
+  "code": "SPO-42",
+  "topic": "Sport (Sport)",
+  "theme": "Horses",
+  "opener": "Do you like horse racing or show jumping?",
+  "deeper": "For the horses or the hats?",
+  "together": "Name a horse.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-43",
+  "topic": "Sport (Sport)",
+  "theme": "Sailing",
+  "opener": "Do sailors impress you?",
+  "deeper": "Alone around the world?",
+  "together": "Name your boat and choose a course.",
+  "search": "Vendée Globe or sailing news",
+  "months": []
+ },
+ {
+  "code": "SPO-44",
+  "topic": "Sport (Sport)",
+  "theme": "Motor racing",
+  "opener": "Do you like motor racing?",
+  "deeper": "The noise?",
+  "together": "Fangio was champion five times. What do you do faster than anyone?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-45",
+  "topic": "Sport (Sport)",
+  "theme": "Mountaineering",
+  "opener": "Would you climb Mont Blanc?",
+  "deeper": "Why do they do it?",
+  "together": "Plant a flag: what is on it?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-46",
+  "topic": "Sport (Sport)",
+  "theme": "Fishing as a sport",
+  "opener": "Is fishing a sport?",
+  "deeper": "Is patience?",
+  "together": "Measure the one that got away.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-47",
+  "topic": "Sport (Sport)",
+  "theme": "School sport",
+  "opener": "Did you like sport at school?",
+  "deeper": "What was the kit like?",
+  "together": "Write yourself a note to be excused.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-48",
+  "topic": "Sport (Sport)",
+  "theme": "Village games",
+  "opener": "What contests were there at the village fair?",
+  "deeper": "Tug-of-war, sack race or greasy pole?",
+  "together": "Enter one: what happens?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-49",
+  "topic": "Sport (Sport)",
+  "theme": "Sporting mistakes",
+  "opener": "Which famous failure made you laugh?",
+  "deeper": "Or your own?",
+  "together": "Award a medal for effort.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-50",
+  "topic": "Sport (Sport)",
+  "theme": "Fair play",
+  "opener": "Did you ever see beautiful fair play?",
+  "deeper": "What happened?",
+  "together": "Name the fairest person you know.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-51",
+  "topic": "Sport (Sport)",
+  "theme": "Sporting couples and friends",
+  "opener": "Who did you watch sport with?",
+  "deeper": "What did they shout?",
+  "together": "Save them a seat.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "SPO-52",
+  "topic": "Sport (Sport)",
+  "theme": "Your own gold medal",
+  "opener": "If there were a medal for something you do well?",
+  "deeper": "Who hands it over?",
+  "together": "Stand on the podium: which music?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-01",
+  "topic": "Animals (Animaux)",
+  "theme": "Childhood animals",
+  "opener": "Which animals were around you as a child?",
+  "deeper": "Were any of them yours?",
+  "together": "Call them all in for supper.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-02",
+  "topic": "Animals (Animaux)",
+  "theme": "Dogs",
+  "opener": "What kind of dog do you like?",
+  "deeper": "Brave, lazy or clever?",
+  "together": "Write a dog's diary for one day.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-03",
+  "topic": "Animals (Animaux)",
+  "theme": "Cats",
+  "opener": "Do cats choose their people?",
+  "deeper": "Were you chosen?",
+  "together": "Translate what a cat is thinking.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-04",
+  "topic": "Animals (Animaux)",
+  "theme": "Naming animals",
+  "opener": "Who gave animals the best names?",
+  "deeper": "Which one made you laugh?",
+  "together": "Name a dignified tortoise.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-05",
+  "topic": "Animals (Animaux)",
+  "theme": "Mischief",
+  "opener": "What was the worst animal mischief you saw?",
+  "deeper": "What was eaten?",
+  "together": "Write the culprit's defence.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-06",
+  "topic": "Animals (Animaux)",
+  "theme": "Hens",
+  "opener": "Did you ever collect eggs?",
+  "deeper": "Was one hen in charge?",
+  "together": "Name three hens.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-07",
+  "topic": "Animals (Animaux)",
+  "theme": "The cockerel",
+  "opener": "Did a cockerel wake you?",
+  "deeper": "Friend or enemy?",
+  "together": "Make him sing in three languages.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-08",
+  "topic": "Animals (Animaux)",
+  "theme": "Cows",
+  "opener": "Did you ever milk a cow?",
+  "deeper": "Did she cooperate?",
+  "together": "Choose a name for the best one.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-09",
+  "topic": "Animals (Animaux)",
+  "theme": "Horses and carts",
+  "opener": "Do you remember working horses?",
+  "deeper": "What was their character?",
+  "together": "Hear the hooves: where are you?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-10",
+  "topic": "Animals (Animaux)",
+  "theme": "Donkeys",
+  "opener": "Are donkeys stubborn or wise?",
+  "deeper": "Who else is?",
+  "together": "Give a donkey the last word.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-11",
+  "topic": "Animals (Animaux)",
+  "theme": "Goats",
+  "opener": "Have you met a cheeky goat?",
+  "deeper": "What did it eat?",
+  "together": "Put it in charge of a garden.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-12",
+  "topic": "Animals (Animaux)",
+  "theme": "Sheep and shepherds",
+  "opener": "Did you see flocks pass?",
+  "deeper": "What did it sound like?",
+  "together": "Count sheep, but each has a hat.",
+  "search": "transhumance festivals",
+  "months": []
+ },
+ {
+  "code": "ANI-13",
+  "topic": "Animals (Animaux)",
+  "theme": "Pigs",
+  "opener": "Are pigs cleverer than we think?",
+  "deeper": "Did you know one?",
+  "together": "Give one a university degree.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-14",
+  "topic": "Animals (Animaux)",
+  "theme": "Rabbits",
+  "opener": "Did you keep rabbits?",
+  "deeper": "Pets or not?",
+  "together": "Hide one carrot: where?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-15",
+  "topic": "Animals (Animaux)",
+  "theme": "Ducks and geese",
+  "opener": "Who guarded the farmyard?",
+  "deeper": "Did a goose ever chase you?",
+  "together": "In Roman legend, geese saved the Capitol with their cries. Who is your alarm?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-16",
+  "topic": "Animals (Animaux)",
+  "theme": "Sparrows",
+  "opener": "Do you still see sparrows?",
+  "deeper": "Where do they gather?",
+  "together": "Overhear their meeting.",
+  "search": "garden bird count results",
+  "months": []
+ },
+ {
+  "code": "ANI-17",
+  "topic": "Animals (Animaux)",
+  "theme": "Swallows",
+  "opener": "Have the swallows come back?",
+  "deeper": "Where did they nest?",
+  "together": "Guess where they spent winter. (Africa)",
+  "search": "swallow migration this spring",
+  "months": [
+   3,
+   4
+  ]
+ },
+ {
+  "code": "ANI-18",
+  "topic": "Animals (Animaux)",
+  "theme": "Storks",
+  "opener": "Have you seen storks?",
+  "deeper": "On a chimney or church tower?",
+  "together": "Write the baby delivery note.",
+  "search": "storks returning this year",
+  "months": []
+ },
+ {
+  "code": "ANI-19",
+  "topic": "Animals (Animaux)",
+  "theme": "Owls",
+  "opener": "Do you hear owls?",
+  "deeper": "Frightening or comforting?",
+  "together": "Ask one for some wise advice.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-20",
+  "topic": "Animals (Animaux)",
+  "theme": "Robins",
+  "opener": "Does a robin visit you?",
+  "deeper": "Is it always the same one?",
+  "together": "Guess what he is saying. (Mostly: my garden!)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-21",
+  "topic": "Animals (Animaux)",
+  "theme": "Nightingales",
+  "opener": "Have you heard a nightingale?",
+  "deeper": "Where?",
+  "together": "Listen for ten seconds in memory.",
+  "search": null,
+  "months": [
+   5
+  ]
+ },
+ {
+  "code": "ANI-22",
+  "topic": "Animals (Animaux)",
+  "theme": "Pigeons",
+  "opener": "Pigeons: charming or a nuisance?",
+  "deeper": "Did anyone race them?",
+  "together": "Give one a letter to carry.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-23",
+  "topic": "Animals (Animaux)",
+  "theme": "Parrots and canaries",
+  "opener": "Did you know a talking bird?",
+  "deeper": "What should it not have said?",
+  "together": "Teach a parrot one sentence.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-24",
+  "topic": "Animals (Animaux)",
+  "theme": "Seagulls",
+  "opener": "Has a seagull ever stolen your food?",
+  "deeper": "What was it?",
+  "together": "Hold a police interview.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-25",
+  "topic": "Animals (Animaux)",
+  "theme": "Bees",
+  "opener": "Do you like honey bees?",
+  "deeper": "Ever been stung?",
+  "together": "Dance directions to the best flowers.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-26",
+  "topic": "Animals (Animaux)",
+  "theme": "Butterflies",
+  "opener": "Which butterfly do you remember?",
+  "deeper": "Did you chase them?",
+  "together": "Choose wings: colours and pattern.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-27",
+  "topic": "Animals (Animaux)",
+  "theme": "Ladybirds",
+  "opener": "Did you make a wish on a ladybird?",
+  "deeper": "What did you say to it?",
+  "together": "Send it off with a wish.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-28",
+  "topic": "Animals (Animaux)",
+  "theme": "Ants",
+  "opener": "Did you watch ants as a child?",
+  "deeper": "What were they carrying?",
+  "together": "Be the ant and be the grasshopper: who is right?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-29",
+  "topic": "Animals (Animaux)",
+  "theme": "Crickets and cicadas",
+  "opener": "Crickets or cicadas?",
+  "deeper": "Holiday or insomnia?",
+  "together": "Describe the heat they sing about.",
+  "search": null,
+  "months": [
+   7,
+   8
+  ]
+ },
+ {
+  "code": "ANI-30",
+  "topic": "Animals (Animaux)",
+  "theme": "Spiders",
+  "opener": "Do you save spiders or scream?",
+  "deeper": "Who removes them?",
+  "together": "Admire one web, from a distance.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-31",
+  "topic": "Animals (Animaux)",
+  "theme": "Frogs",
+  "opener": "Were there frogs near you?",
+  "deeper": "Did you catch tadpoles?",
+  "together": "Kiss one or not?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-32",
+  "topic": "Animals (Animaux)",
+  "theme": "Snails",
+  "opener": "Did you ever race snails?",
+  "deeper": "Which one won, eventually?",
+  "together": "Commentate the race.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-33",
+  "topic": "Animals (Animaux)",
+  "theme": "Hedgehogs",
+  "opener": "Have you met a hedgehog?",
+  "deeper": "What did it do?",
+  "together": "It is getting ready for winter: make its bed.",
+  "search": null,
+  "months": [
+   10
+  ]
+ },
+ {
+  "code": "ANI-34",
+  "topic": "Animals (Animaux)",
+  "theme": "Squirrels",
+  "opener": "Do you watch squirrels?",
+  "deeper": "Red ones?",
+  "together": "Remember where the nuts are, better than they do.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-35",
+  "topic": "Animals (Animaux)",
+  "theme": "Foxes",
+  "opener": "Are foxes beautiful or villains?",
+  "deeper": "Did one visit the hens?",
+  "together": "Give him his side of the fable.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-36",
+  "topic": "Animals (Animaux)",
+  "theme": "Wolves",
+  "opener": "Were there wolf stories where you lived?",
+  "deeper": "Did you believe them?",
+  "together": "Tell a story where the wolf is shy.",
+  "search": "wolves returning in Europe",
+  "months": []
+ },
+ {
+  "code": "ANI-37",
+  "topic": "Animals (Animaux)",
+  "theme": "Bears",
+  "opener": "Would you like to see a bear, far away?",
+  "deeper": "What is the plan if it is near?",
+  "together": "Choose its favourite honey.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-38",
+  "topic": "Animals (Animaux)",
+  "theme": "Deer",
+  "opener": "Have you seen a deer up close?",
+  "deeper": "Who froze first?",
+  "together": "Describe the forest at that moment.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-39",
+  "topic": "Animals (Animaux)",
+  "theme": "Elephants",
+  "opener": "Do you like elephants?",
+  "deeper": "What would you like never to forget?",
+  "together": "Whisper something for an elephant to remember.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-40",
+  "topic": "Animals (Animaux)",
+  "theme": "Lions and tigers",
+  "opener": "Did you see lions at the circus or zoo?",
+  "deeper": "How did you feel?",
+  "together": "Decide who is really king.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-41",
+  "topic": "Animals (Animaux)",
+  "theme": "Monkeys",
+  "opener": "Do monkeys make you laugh?",
+  "deeper": "Who do they remind you of?",
+  "together": "Swap roles for a morning.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-42",
+  "topic": "Animals (Animaux)",
+  "theme": "Penguins",
+  "opener": "What do you like about penguins?",
+  "deeper": "The walk or the suit?",
+  "together": "Dress for dinner as a penguin.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-43",
+  "topic": "Animals (Animaux)",
+  "theme": "Whales",
+  "opener": "Would you like to see a whale?",
+  "deeper": "From a boat or the shore?",
+  "together": "The blue whale is the largest animal known to have lived. What makes you feel small in a good way?",
+  "search": "whale sightings",
+  "months": []
+ },
+ {
+  "code": "ANI-44",
+  "topic": "Animals (Animaux)",
+  "theme": "Dolphins",
+  "opener": "Have you seen dolphins?",
+  "deeper": "Who shouted first?",
+  "together": "Invent a message in clicks.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-45",
+  "topic": "Animals (Animaux)",
+  "theme": "Octopuses",
+  "opener": "Did you know an octopus can open jars?",
+  "deeper": "What would you do with eight arms?",
+  "together": "Give each arm a job.",
+  "search": "octopus discoveries",
+  "months": []
+ },
+ {
+  "code": "ANI-46",
+  "topic": "Animals (Animaux)",
+  "theme": "Fish and aquariums",
+  "opener": "Did you have a goldfish?",
+  "deeper": "How long did it reign?",
+  "together": "Furnish the bowl.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-47",
+  "topic": "Animals (Animaux)",
+  "theme": "Turtles",
+  "opener": "Would you like to live as long as a tortoise?",
+  "deeper": "What would you do slowly?",
+  "together": "Give one hundred years of advice in one line.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-48",
+  "topic": "Animals (Animaux)",
+  "theme": "Dinosaurs",
+  "opener": "Do dinosaurs fascinate you?",
+  "deeper": "Which would you invite?",
+  "together": "Guess: three horns and a frill. (Triceratops)",
+  "search": "dinosaur discoveries",
+  "months": []
+ },
+ {
+  "code": "ANI-49",
+  "topic": "Animals (Animaux)",
+  "theme": "Animals in stories",
+  "opener": "Which animal in a story did you love?",
+  "deeper": "What did it teach?",
+  "together": "Finish the fable of the crow and the fox. (He loses the cheese.)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "ANI-50",
+  "topic": "Animals (Animaux)",
+  "theme": "Heroic animals",
+  "opener": "Do you know a story of a brave animal?",
+  "deeper": "Would you have done it?",
+  "together": "Pin on a medal.",
+  "search": "good news about animals",
+  "months": []
+ },
+ {
+  "code": "ANI-51",
+  "topic": "Animals (Animaux)",
+  "theme": "Zoos and reserves",
+  "opener": "What do you think about zoos?",
+  "deeper": "Which animal looked back at you?",
+  "together": "Design a place where animals are happy.",
+  "search": "baby animals born in zoos",
+  "months": []
+ },
+ {
+  "code": "ANI-52",
+  "topic": "Animals (Animaux)",
+  "theme": "Which animal are you",
+  "opener": "Which animal would you be?",
+  "deeper": "And what would your friends say?",
+  "together": "Spend one day as that animal.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-01",
+  "topic": "News (Actualités)",
+  "theme": "Today's good news",
+  "opener": "Shall we look for one good story today?",
+  "deeper": "What makes it good for you?",
+  "together": "Read it like a newsreader, then add yours.",
+  "search": "positive news today",
+  "months": []
+ },
+ {
+  "code": "NEW-02",
+  "topic": "News (Actualités)",
+  "theme": "On this day",
+  "opener": "Shall I see what happened on this day?",
+  "deeper": "Does that date mean anything to you?",
+  "together": "Choose the event you would have liked to attend.",
+  "search": "what happened on this day in history",
+  "months": []
+ },
+ {
+  "code": "NEW-03",
+  "topic": "News (Actualités)",
+  "theme": "Local life",
+  "opener": "What is happening in your town?",
+  "deeper": "Do you know the place?",
+  "together": "Suggest one thing the mayor should do.",
+  "search": "local news and events in their town",
+  "months": []
+ },
+ {
+  "code": "NEW-04",
+  "topic": "News (Actualités)",
+  "theme": "A new discovery",
+  "opener": "Would you like a science story?",
+  "deeper": "Does it change anything for us?",
+  "together": "Explain it to a child in one sentence.",
+  "search": "recent scientific discovery explained simply",
+  "months": []
+ },
+ {
+  "code": "NEW-05",
+  "topic": "News (Actualités)",
+  "theme": "Space",
+  "opener": "Are you interested in space?",
+  "deeper": "Would you go?",
+  "together": "Send one object to the Moon: which?",
+  "search": "space news this week",
+  "months": []
+ },
+ {
+  "code": "NEW-06",
+  "topic": "News (Actualités)",
+  "theme": "The night sky",
+  "opener": "What can we see in the sky tonight?",
+  "deeper": "Did anyone teach you the stars?",
+  "together": "Name a constellation after a friend.",
+  "search": "night sky this week",
+  "months": []
+ },
+ {
+  "code": "NEW-07",
+  "topic": "News (Actualités)",
+  "theme": "The Moon landing",
+  "opener": "Were you watching when they walked on the Moon?",
+  "deeper": "Who was in the room?",
+  "together": "Choose your first words on the Moon.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-08",
+  "topic": "News (Actualités)",
+  "theme": "The sea",
+  "opener": "Shall we look for news from the sea?",
+  "deeper": "Does the deep frighten you?",
+  "together": "Name a new sea creature.",
+  "search": "ocean discovery news",
+  "months": []
+ },
+ {
+  "code": "NEW-09",
+  "topic": "News (Actualités)",
+  "theme": "Animals in the news",
+  "opener": "Would you like an animal story?",
+  "deeper": "Whose side are you on?",
+  "together": "Give the animal a quote.",
+  "search": "animal good news",
+  "months": []
+ },
+ {
+  "code": "NEW-10",
+  "topic": "News (Actualités)",
+  "theme": "Archaeology",
+  "opener": "Do buried treasures make you dream?",
+  "deeper": "What would they find in your garden?",
+  "together": "Label one object from your home for the year 3000.",
+  "search": "archaeological discovery this month",
+  "months": []
+ },
+ {
+  "code": "NEW-11",
+  "topic": "News (Actualités)",
+  "theme": "Restored monuments",
+  "opener": "Do you like seeing old buildings saved?",
+  "deeper": "Which would you restore?",
+  "together": "Reopen a place from your childhood.",
+  "search": "heritage restoration news",
+  "months": []
+ },
+ {
+  "code": "NEW-12",
+  "topic": "News (Actualités)",
+  "theme": "Village initiatives",
+  "opener": "Did your village do things together?",
+  "deeper": "Who organised everything?",
+  "together": "Launch an idea for your street.",
+  "search": "village initiative good news",
+  "months": []
+ },
+ {
+  "code": "NEW-13",
+  "topic": "News (Actualités)",
+  "theme": "Kindness",
+  "opener": "Have you seen kindness lately?",
+  "deeper": "From a stranger?",
+  "together": "Hand out an award for small kindnesses.",
+  "search": "act of kindness news",
+  "months": []
+ },
+ {
+  "code": "NEW-14",
+  "topic": "News (Actualités)",
+  "theme": "Records",
+  "opener": "Do odd records amuse you?",
+  "deeper": "Which could you break?",
+  "together": "Create a record for sitting comfortably.",
+  "search": "unusual world record",
+  "months": []
+ },
+ {
+  "code": "NEW-15",
+  "topic": "News (Actualités)",
+  "theme": "Inventions today",
+  "opener": "Which modern thing impresses you?",
+  "deeper": "Which irritates you?",
+  "together": "Improve one object in your home.",
+  "search": "new invention everyday life",
+  "months": []
+ },
+ {
+  "code": "NEW-16",
+  "topic": "News (Actualités)",
+  "theme": "The telephone, then and now",
+  "opener": "How did you make a call in the old days?",
+  "deeper": "Who was listening?",
+  "together": "Ask the operator for a number.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-17",
+  "topic": "News (Actualités)",
+  "theme": "Letters, then and now",
+  "opener": "What did waiting for the post feel like?",
+  "deeper": "Who brought it?",
+  "together": "Sort the letters: one is for you.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-18",
+  "topic": "News (Actualités)",
+  "theme": "Shops, then and now",
+  "opener": "Which shop do you miss?",
+  "deeper": "What did it sell?",
+  "together": "Reopen it for one morning.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-19",
+  "topic": "News (Actualités)",
+  "theme": "Money, then and now",
+  "opener": "What did a coffee cost?",
+  "deeper": "Do you still convert to the old money?",
+  "together": "Spend an old banknote.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-20",
+  "topic": "News (Actualités)",
+  "theme": "The arrival of the euro",
+  "opener": "Do you remember the first euros?",
+  "deeper": "Did you keep an old coin?",
+  "together": "Design a new coin.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-21",
+  "topic": "News (Actualités)",
+  "theme": "Television, then and now",
+  "opener": "Who had the first television in your street?",
+  "deeper": "Who came to watch?",
+  "together": "Adjust the aerial: is that better?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-22",
+  "topic": "News (Actualités)",
+  "theme": "Trains, then and now",
+  "opener": "How long did journeys take?",
+  "deeper": "Was it better slowly?",
+  "together": "Announce the departure.",
+  "search": "train news and new lines",
+  "months": []
+ },
+ {
+  "code": "NEW-23",
+  "topic": "News (Actualités)",
+  "theme": "Cars, then and now",
+  "opener": "What were cars like?",
+  "deeper": "Did it start in winter?",
+  "together": "Drive one round the square.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-24",
+  "topic": "News (Actualités)",
+  "theme": "Washing day, then and now",
+  "opener": "What did wash day involve?",
+  "deeper": "Who helped?",
+  "together": "Thank the washing machine in a speech.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-25",
+  "topic": "News (Actualités)",
+  "theme": "School, then and now",
+  "opener": "What has changed most in schools?",
+  "deeper": "Better or worse?",
+  "together": "Teach one lesson of your own.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-26",
+  "topic": "News (Actualités)",
+  "theme": "Fashion, then and now",
+  "opener": "What was in fashion when you were twenty?",
+  "deeper": "Did you dare?",
+  "together": "Bring one item back.",
+  "search": "fashion trends returning",
+  "months": []
+ },
+ {
+  "code": "NEW-27",
+  "topic": "News (Actualités)",
+  "theme": "Hairstyles",
+  "opener": "What was your boldest hairstyle?",
+  "deeper": "Who gasped?",
+  "together": "Book the hairdresser of 1960.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-28",
+  "topic": "News (Actualités)",
+  "theme": "Hats",
+  "opener": "Did you wear hats?",
+  "deeper": "Which one suited you?",
+  "together": "Choose one for today's mood.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-29",
+  "topic": "News (Actualités)",
+  "theme": "Manners, then and now",
+  "opener": "Which old courtesy do you miss?",
+  "deeper": "Which can go?",
+  "together": "Write one new rule of politeness.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-30",
+  "topic": "News (Actualités)",
+  "theme": "Homes, then and now",
+  "opener": "What was the first comfort in your home?",
+  "deeper": "Hot water, a bathroom or heating?",
+  "together": "Switch it on again for the first time.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-31",
+  "topic": "News (Actualités)",
+  "theme": "Work, then and now",
+  "opener": "What do young people not know about work then?",
+  "deeper": "Would you have liked theirs?",
+  "together": "Swap jobs for a day.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-32",
+  "topic": "News (Actualités)",
+  "theme": "Slang",
+  "opener": "Which new words puzzle you?",
+  "deeper": "Which old ones did you use?",
+  "together": "Trade one word with a teenager.",
+  "search": "new words added to the dictionary this year",
+  "months": []
+ },
+ {
+  "code": "NEW-33",
+  "topic": "News (Actualités)",
+  "theme": "Food in the news",
+  "opener": "Shall we look for a food story?",
+  "deeper": "Would you taste it?",
+  "together": "Review a new dish.",
+  "search": "food news and forgotten recipes",
+  "months": []
+ },
+ {
+  "code": "NEW-34",
+  "topic": "News (Actualités)",
+  "theme": "Gardens in the news",
+  "opener": "What is in season now?",
+  "deeper": "Would you visit?",
+  "together": "Pick one bouquet.",
+  "search": "gardens and nature this month",
+  "months": []
+ },
+ {
+  "code": "NEW-35",
+  "topic": "News (Actualités)",
+  "theme": "Museums and exhibitions",
+  "opener": "Is there an exhibition worth talking about?",
+  "deeper": "Would you go?",
+  "together": "Give a guided tour of one room.",
+  "search": "new exhibition this month",
+  "months": []
+ },
+ {
+  "code": "NEW-36",
+  "topic": "News (Actualités)",
+  "theme": "Music in the news",
+  "opener": "Shall we see who is on tour?",
+  "deeper": "Too young or too old?",
+  "together": "Choose their next duet.",
+  "search": "concert and music news",
+  "months": []
+ },
+ {
+  "code": "NEW-37",
+  "topic": "News (Actualités)",
+  "theme": "Cinema news",
+  "opener": "Shall we see what is new at the cinema?",
+  "deeper": "Would it tempt you?",
+  "together": "Guess the plot from the title.",
+  "search": "new films this week",
+  "months": []
+ },
+ {
+  "code": "NEW-38",
+  "topic": "News (Actualités)",
+  "theme": "Television this week",
+  "opener": "What is worth watching this week?",
+  "deeper": "With whom?",
+  "together": "Write the evening's programme.",
+  "search": "TV highlights tonight",
+  "months": []
+ },
+ {
+  "code": "NEW-39",
+  "topic": "News (Actualités)",
+  "theme": "Sport headlines",
+  "opener": "Would you like the sport headlines?",
+  "deeper": "Who are you for?",
+  "together": "Predict one result, no bets.",
+  "search": "sport headlines today",
+  "months": []
+ },
+ {
+  "code": "NEW-40",
+  "topic": "News (Actualités)",
+  "theme": "Weather talk",
+  "opener": "How is the sky?",
+  "deeper": "Did the old folk predict it?",
+  "together": "Present the forecast in three moods.",
+  "search": "weather in their city",
+  "months": []
+ },
+ {
+  "code": "NEW-41",
+  "topic": "News (Actualités)",
+  "theme": "The first snow",
+  "opener": "Do you like snow?",
+  "deeper": "From the window or outside?",
+  "together": "Make a very small snowman.",
+  "search": "snowfall news",
+  "months": [
+   12,
+   1
+  ]
+ },
+ {
+  "code": "NEW-42",
+  "topic": "News (Actualités)",
+  "theme": "Spring arrives",
+  "opener": "What tells you it's spring?",
+  "deeper": "Earlier or later than before?",
+  "together": "Declare spring open.",
+  "search": "first day of spring and nature signs",
+  "months": [
+   3
+  ]
+ },
+ {
+  "code": "NEW-43",
+  "topic": "News (Actualités)",
+  "theme": "Summer festivals",
+  "opener": "Which festival did you love?",
+  "deeper": "Did you stay until the end?",
+  "together": "Hang the lanterns.",
+  "search": "summer festivals this week",
+  "months": [
+   6,
+   7,
+   8
+  ]
+ },
+ {
+  "code": "NEW-44",
+  "topic": "News (Actualités)",
+  "theme": "Grape harvest",
+  "opener": "Did your region have a harvest feast?",
+  "deeper": "What was on the table?",
+  "together": "Judge this year's grapes.",
+  "search": "grape harvest this year",
+  "months": [
+   9
+  ]
+ },
+ {
+  "code": "NEW-45",
+  "topic": "News (Actualités)",
+  "theme": "Clock changes",
+  "opener": "Do the clock changes annoy you?",
+  "deeper": "Did you ever forget?",
+  "together": "Spend the extra hour, or mourn the lost one.",
+  "search": "clock change date this year",
+  "months": [
+   3,
+   10
+  ]
+ },
+ {
+  "code": "NEW-46",
+  "topic": "News (Actualités)",
+  "theme": "Carnival news",
+  "opener": "Which carnival is best?",
+  "deeper": "Did you dress up?",
+  "together": "Choose a mask.",
+  "search": "carnival this year",
+  "months": [
+   2
+  ]
+ },
+ {
+  "code": "NEW-47",
+  "topic": "News (Actualités)",
+  "theme": "The Christmas lottery",
+  "opener": "Do you know the Spanish Christmas lottery?",
+  "deeper": "What would you do with a small win?",
+  "together": "Sing one lucky number.",
+  "search": "Spanish Christmas lottery result",
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "NEW-48",
+  "topic": "News (Actualités)",
+  "theme": "Royal families",
+  "opener": "Do royal stories interest you?",
+  "deeper": "Would you want the job?",
+  "together": "Ban one royal duty.",
+  "search": "royal family news light",
+  "months": []
+ },
+ {
+  "code": "NEW-49",
+  "topic": "News (Actualités)",
+  "theme": "Famous birthdays",
+  "opener": "Shall we see who has a birthday today?",
+  "deeper": "Do you like them?",
+  "together": "Write the card.",
+  "search": "famous birthdays today",
+  "months": []
+ },
+ {
+  "code": "NEW-50",
+  "topic": "News (Actualités)",
+  "theme": "People over ninety doing wonders",
+  "opener": "Do you like stories of remarkable older people?",
+  "deeper": "What do you admire?",
+  "together": "Interview yourself.",
+  "search": "remarkable older person news",
+  "months": []
+ },
+ {
+  "code": "NEW-51",
+  "topic": "News (Actualités)",
+  "theme": "Questions to the future",
+  "opener": "What would you ask someone from the year 2100?",
+  "deeper": "And what would they ask you?",
+  "together": "Bury a time capsule with three things.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "NEW-52",
+  "topic": "News (Actualités)",
+  "theme": "My own headline",
+  "opener": "If you were in the paper today, for what?",
+  "deeper": "Which photo?",
+  "together": "Write the headline and the last line.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-01",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "First time at the cinema",
+  "opener": "Do you remember your first film?",
+  "deeper": "Who took you?",
+  "together": "The lights go down: what do you smell?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-02",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "The local cinema",
+  "opener": "What was your cinema called?",
+  "deeper": "What is there now?",
+  "together": "Put its name back in lights.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-03",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Interval treats",
+  "opener": "What did you eat in the interval?",
+  "deeper": "Did you share?",
+  "together": "Call out like the ice-cream seller.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-04",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Louis de Funès",
+  "opener": "Does de Funès make you laugh?",
+  "deeper": "Which face?",
+  "together": "Order coffee as he would.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-05",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Bourvil",
+  "opener": "Did you like Bourvil?",
+  "deeper": "Tender or funny?",
+  "together": "Name someone with the same kindness.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-06",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Fernandel",
+  "opener": "Do you remember Fernandel?",
+  "deeper": "Don Camillo?",
+  "together": "Argue politely with the mayor.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-07",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Jean Gabin",
+  "opener": "Gabin: a face, a voice or a temper?",
+  "deeper": "Which role?",
+  "together": "Say something ordinary with great authority.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-08",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Brigitte Bardot",
+  "opener": "What did people say about Bardot?",
+  "deeper": "Did you copy the hair?",
+  "together": "Choose sunglasses and enter a café.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-09",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Belmondo and Delon",
+  "opener": "Belmondo or Delon?",
+  "deeper": "Honestly?",
+  "together": "Cast them as neighbours.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-10",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Romy Schneider",
+  "opener": "Do you remember Sissi?",
+  "deeper": "Did you dream of the dresses?",
+  "together": "Waltz into the ballroom.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-11",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Catherine Deneuve",
+  "opener": "Which Deneuve film do you like?",
+  "deeper": "The colours of Rochefort?",
+  "together": "Paint a whole town pink and blue.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-12",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Jacques Tati",
+  "opener": "Do you like Monsieur Hulot?",
+  "deeper": "Which gadget would defeat him?",
+  "together": "Describe a scene with no words.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-13",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Charlie Chaplin",
+  "opener": "Did Chaplin make you laugh or cry?",
+  "deeper": "Which scene?",
+  "together": "Walk like him with one sentence.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-14",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Laurel and Hardy",
+  "opener": "Which one are you?",
+  "deeper": "Who is the other?",
+  "together": "Move a piano upstairs together.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-15",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Audrey Hepburn",
+  "opener": "What made her special?",
+  "deeper": "Which film?",
+  "together": "Have breakfast at a jeweller's window.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-16",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Cary Grant",
+  "opener": "Who was the most charming man in films?",
+  "deeper": "What was his secret?",
+  "together": "Write his telephone greeting.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-17",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Marilyn Monroe",
+  "opener": "What do you think of Marilyn?",
+  "deeper": "Funny or sad?",
+  "together": "Give her a quiet day off.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-18",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "John Wayne and westerns",
+  "opener": "Did you like westerns?",
+  "deeper": "Cowboys or horses?",
+  "together": "Enter the saloon: what do you order?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-19",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Alfred Hitchcock",
+  "opener": "Do you like being frightened?",
+  "deeper": "Birds or showers?",
+  "together": "He liked to appear briefly in his own films. Where would you hide?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-20",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "James Bond",
+  "opener": "Which Bond was best?",
+  "deeper": "Which gadget would you like?",
+  "together": "Introduce yourself his way.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-21",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Musicals",
+  "opener": "Do musicals cheer you up?",
+  "deeper": "Which one?",
+  "together": "Turn washing-up into a number.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-22",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Love stories",
+  "opener": "Which film couple did you believe in?",
+  "deeper": "Did they stay together?",
+  "together": "Give them a scene ten years on.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-23",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Historical films",
+  "opener": "Swords, crowns or togas?",
+  "deeper": "Did they wear watches by mistake?",
+  "together": "Choose your costume.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-24",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "War and resistance films",
+  "opener": "Do you like films about that time, or prefer others?",
+  "deeper": "What did they get right?",
+  "together": "If they prefer not, choose a comedy instead.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-25",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Spanish comedies",
+  "opener": "Which Spanish comedy still makes you laugh?",
+  "deeper": "Who was in it?",
+  "together": "Bring the villager to the big city.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-26",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Marisol and Joselito",
+  "opener": "Do you remember the child stars?",
+  "deeper": "Did you envy them?",
+  "together": "Choose their holiday from work.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-27",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Sara Montiel",
+  "opener": "Did you like Sara Montiel?",
+  "deeper": "The voice or the look?",
+  "together": "Describe her entrance.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-28",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Italian cinema",
+  "opener": "Do you like Italian films?",
+  "deeper": "Sophia Loren or Mastroianni?",
+  "together": "Have a loud lunch with twelve cousins.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-29",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "German television",
+  "opener": "Did you watch Derrick or Tatort?",
+  "deeper": "Did you guess the culprit?",
+  "together": "Question the gardener.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-30",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Portuguese classics",
+  "opener": "Do you know the old Lisbon comedies?",
+  "deeper": "Who made you laugh?",
+  "together": "Set one in your street.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-31",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Columbo",
+  "opener": "Do you like Columbo?",
+  "deeper": "His coat or his trick?",
+  "together": "Just one more thing: what is it?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-32",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Detectives",
+  "opener": "Which detective would you trust?",
+  "deeper": "Which would annoy you?",
+  "together": "Solve the missing slipper.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-33",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Zorro",
+  "opener": "Did you play Zorro?",
+  "deeper": "Who was Sergeant Garcia?",
+  "together": "Leave your initial somewhere harmless.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-34",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Lassie and animal stars",
+  "opener": "Which animal star did you love?",
+  "deeper": "Did you want one?",
+  "together": "Interview the dog.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-35",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Cartoons",
+  "opener": "Which cartoon did you love?",
+  "deeper": "Did you cry at Bambi?",
+  "together": "Give a cartoon mouse a real job.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-36",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Walt Disney",
+  "opener": "Snow White or Cinderella?",
+  "deeper": "Which villain is best?",
+  "together": "Name the seven dwarfs together. (Doc, Grumpy, Happy, Sleepy, Bashful, Sneezy, Dopey)",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-37",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Game shows",
+  "opener": "Which game show did you play along with?",
+  "deeper": "Would you have won?",
+  "together": "Ask me a question and press the buzzer.",
+  "search": "quiz shows on TV tonight",
+  "months": []
+ },
+ {
+  "code": "FIL-38",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Variety shows",
+  "opener": "Which Saturday show did everyone watch?",
+  "deeper": "What did you wear to sit on the sofa?",
+  "together": "Announce three acts.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-39",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Serials",
+  "opener": "Which serial could you not miss?",
+  "deeper": "Who was the villain?",
+  "together": "Guess tomorrow's episode.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-40",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Television news presenters",
+  "opener": "Which presenter did you trust?",
+  "deeper": "Why?",
+  "together": "Read one line in that voice.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-41",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Advertisements",
+  "opener": "Which advert do you still remember?",
+  "deeper": "Did you buy it?",
+  "together": "Sell me a spoon.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-42",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Theme tunes",
+  "opener": "Which theme tune brought you running?",
+  "deeper": "From which room?",
+  "together": "Guess the programme from three words.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-43",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Film kisses",
+  "opener": "Did people look away in the cinema?",
+  "deeper": "Who blushed?",
+  "together": "Give a tactful commentary.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-44",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Films that scared you",
+  "opener": "Which film frightened you most?",
+  "deeper": "Did you sleep?",
+  "together": "Make the monster ridiculous.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-45",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Films that made you cry",
+  "opener": "Which film always makes you cry?",
+  "deeper": "Do you hide it?",
+  "together": "Pass an imaginary handkerchief.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-46",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Bad films",
+  "opener": "What is the worst film you have seen?",
+  "deeper": "Did you stay to the end?",
+  "together": "Rewrite the ending in ten seconds.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "FIL-47",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Remakes",
+  "opener": "Are remakes ever better?",
+  "deeper": "Which should be left alone?",
+  "together": "Recast a classic with today's actors.",
+  "search": "new remakes and releases",
+  "months": []
+ },
+ {
+  "code": "FIL-48",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Cannes",
+  "opener": "Do you follow the Cannes festival?",
+  "deeper": "Red carpet or films?",
+  "together": "Climb the steps: what are you wearing?",
+  "search": "Cannes festival news",
+  "months": [
+   5
+  ]
+ },
+ {
+  "code": "FIL-49",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "The Oscars and Goyas",
+  "opener": "Who deserved a prize and never got one?",
+  "deeper": "Who would you thank?",
+  "together": "Make a ten-second speech.",
+  "search": "Oscar and Goya winners",
+  "months": [
+   2,
+   3
+  ]
+ },
+ {
+  "code": "FIL-50",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Christmas films",
+  "opener": "Which film belongs to Christmas?",
+  "deeper": "With what snack?",
+  "together": "Dinner for One, Sissi or a comedy: vote.",
+  "search": "Christmas TV films this week",
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "FIL-51",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "Tonight on television",
+  "opener": "Shall we see what is on tonight?",
+  "deeper": "Alone or with company?",
+  "together": "Pick one and predict the ending.",
+  "search": "TV programme tonight",
+  "months": []
+ },
+ {
+  "code": "FIL-52",
+  "topic": "Film and TV (Cinéma et télé)",
+  "theme": "The film of your life",
+  "opener": "Who would play you?",
+  "deeper": "What is the opening scene?",
+  "together": "Choose the title and the music.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-01",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The childhood street",
+  "opener": "What was your street called?",
+  "deeper": "Who lived opposite?",
+  "together": "Walk down it slowly, door by door.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-02",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The front door",
+  "opener": "What colour was the door?",
+  "deeper": "What was behind it?",
+  "together": "Knock: who opens?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-03",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The kitchen of long ago",
+  "opener": "What was in the middle of the kitchen?",
+  "deeper": "Where was it warm?",
+  "together": "Sit down: who puts a plate in front of you?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-04",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The bedroom",
+  "opener": "Did you share a room?",
+  "deeper": "What could you see from the bed?",
+  "together": "Describe the last sound at night.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-05",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The attic and cellar",
+  "opener": "Was there an attic or cellar?",
+  "deeper": "Were you afraid?",
+  "together": "Open one trunk.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-06",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The yard",
+  "opener": "What happened in the yard?",
+  "deeper": "Who was in charge?",
+  "together": "Hang three things on the line.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-07",
+  "topic": "Memories (Souvenirs)",
+  "theme": "First day at school",
+  "opener": "What do you remember of your first day?",
+  "deeper": "Did you cry, or did your mother?",
+  "together": "Choose your desk.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-08",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The satchel",
+  "opener": "What was in your school bag?",
+  "deeper": "What should not have been?",
+  "together": "Empty it on the table.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-09",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Playground games",
+  "opener": "What did you play at break?",
+  "deeper": "Marbles, skipping or tag?",
+  "together": "Teach me the rules.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-10",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The teacher",
+  "opener": "What was your teacher like?",
+  "deeper": "What did the chalk do?",
+  "together": "Raise your hand and answer.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-11",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Punishments and mischief",
+  "opener": "What were you punished for?",
+  "deeper": "Was it worth it?",
+  "together": "Plead your case, sixty years late.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-12",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Best friend",
+  "opener": "Who was your best friend?",
+  "deeper": "What did you do together?",
+  "together": "Send them one sentence.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-13",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Marbles and treasures",
+  "opener": "What did you keep in your pockets?",
+  "deeper": "What was worth most?",
+  "together": "Make a trade.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-14",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Toys",
+  "opener": "What was your favourite toy?",
+  "deeper": "Who made or gave it?",
+  "together": "Find it in a box: what condition is it in?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-15",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Dolls, bears and soldiers",
+  "opener": "Did your bear or doll have a name?",
+  "deeper": "What did it know?",
+  "together": "Let it tell one secret.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-16",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Winter mornings",
+  "opener": "How cold was the bedroom?",
+  "deeper": "Who lit the fire?",
+  "together": "Put on the woollen stockings again.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-17",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Wash day memories",
+  "opener": "What day was wash day?",
+  "deeper": "What did it smell of?",
+  "together": "Fold a big sheet together, corner to corner.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-18",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Baths",
+  "opener": "Where was bath night?",
+  "deeper": "Who went first?",
+  "together": "Test the water.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-19",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Sunday clothes",
+  "opener": "What did you wear on Sundays?",
+  "deeper": "Could you play in it?",
+  "together": "Hide the grass stain.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-20",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Shoes",
+  "opener": "Do you remember a special pair of shoes?",
+  "deeper": "Did they hurt?",
+  "together": "Walk somewhere in them.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-21",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The first watch",
+  "opener": "When did you get your first watch?",
+  "deeper": "From whom?",
+  "together": "What time is it in that memory?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-22",
+  "topic": "Memories (Souvenirs)",
+  "theme": "First bicycle",
+  "opener": "What was your first bicycle like?",
+  "deeper": "Whose had it been?",
+  "together": "Ride to the end of the lane.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-23",
+  "topic": "Memories (Souvenirs)",
+  "theme": "First job",
+  "opener": "What was your first job?",
+  "deeper": "Who was the boss?",
+  "together": "Clock in: what is the first task?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-24",
+  "topic": "Memories (Souvenirs)",
+  "theme": "First wages",
+  "opener": "What did you do with your first pay?",
+  "deeper": "Did you give some at home?",
+  "together": "Buy one thing just for you.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-25",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Colleagues",
+  "opener": "Who made you laugh at work?",
+  "deeper": "What were they called?",
+  "together": "Share the coffee break.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-26",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Working hands",
+  "opener": "What did your hands know how to do?",
+  "deeper": "Do they still?",
+  "together": "Describe the movement step by step.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-27",
+  "topic": "Memories (Souvenirs)",
+  "theme": "A day at work",
+  "opener": "How did your working day begin?",
+  "deeper": "And how did it end?",
+  "together": "Hand over your tools to an apprentice: what is the advice?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-28",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Saturday night",
+  "opener": "What did Saturday night mean?",
+  "deeper": "What did you put in your hair?",
+  "together": "Meet at the usual place.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-29",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The village fair",
+  "opener": "What was at the fair?",
+  "deeper": "What did you win?",
+  "together": "Go round twice on the carousel.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-30",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Falling in love",
+  "opener": "How did people fall in love then?",
+  "deeper": "Who made the first move?",
+  "together": "If they are happy to say more, ask about one look or one walk.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-31",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Wedding days",
+  "opener": "What was a wedding like in your day?",
+  "deeper": "Who danced longest?",
+  "together": "Throw the bouquet.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-32",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Military service or time away",
+  "opener": "Did you spend time away from home when young?",
+  "deeper": "What did you miss?",
+  "together": "Write home: two lines, no worries.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-33",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Leaving home",
+  "opener": "When did you leave home?",
+  "deeper": "What was in the suitcase?",
+  "together": "Look back once from the corner.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-34",
+  "topic": "Memories (Souvenirs)",
+  "theme": "First home of your own",
+  "opener": "What was your first own place like?",
+  "deeper": "What was missing?",
+  "together": "Put the first picture on the wall.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-35",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The old shop counter",
+  "opener": "Which shop did you love going into?",
+  "deeper": "What was in the jars?",
+  "together": "Choose one sweet.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-36",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The doctor and old remedies",
+  "opener": "What did people do for a cold then?",
+  "deeper": "Did it work?",
+  "together": "Laugh at the worst syrup.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-37",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Weather to remember",
+  "opener": "Do you remember a great storm, snow or heat?",
+  "deeper": "Where were you?",
+  "together": "Look out of that window again.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-38",
+  "topic": "Memories (Souvenirs)",
+  "theme": "River and sea days",
+  "opener": "Where did you swim?",
+  "deeper": "Who dived first?",
+  "together": "Dry off in the sun.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-39",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Harvest time",
+  "opener": "Did you help with a harvest?",
+  "deeper": "What did you eat at noon?",
+  "together": "Sit in the shade with everyone.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-40",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Evenings before television",
+  "opener": "What did you do in the evenings?",
+  "deeper": "Who told stories?",
+  "together": "Light the lamp and begin one.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-41",
+  "topic": "Memories (Souvenirs)",
+  "theme": "The radio in the corner",
+  "opener": "What did you listen to?",
+  "deeper": "Did you have to be quiet?",
+  "together": "Turn the button to find the station.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-42",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Journeys to relatives",
+  "opener": "Which visit did you look forward to?",
+  "deeper": "What did they always serve?",
+  "together": "Ring the bell.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-43",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Animals of long ago",
+  "opener": "Which animal belongs to your memories?",
+  "deeper": "What did it do?",
+  "together": "Whistle: does it come?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-44",
+  "topic": "Memories (Souvenirs)",
+  "theme": "A funny day",
+  "opener": "What is the funniest thing that happened to you?",
+  "deeper": "Who was there?",
+  "together": "Tell it as if it were yesterday.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-45",
+  "topic": "Memories (Souvenirs)",
+  "theme": "A lucky day",
+  "opener": "When were you lucky?",
+  "deeper": "Did you know it then?",
+  "together": "Thank luck in one line.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-46",
+  "topic": "Memories (Souvenirs)",
+  "theme": "A brave day",
+  "opener": "When were you braver than you expected?",
+  "deeper": "What helped?",
+  "together": "Pass on the secret.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-47",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Something you made happen",
+  "opener": "What are you glad you did?",
+  "deeper": "Who noticed?",
+  "together": "Take a small bow.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-48",
+  "topic": "Memories (Souvenirs)",
+  "theme": "A good piece of advice",
+  "opener": "What advice served you well?",
+  "deeper": "Who gave it?",
+  "together": "Give one to someone of twenty.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-49",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Christmas past",
+  "opener": "Which Christmas would you revisit?",
+  "deeper": "What was under the tree or in the shoe?",
+  "together": "Unwrap it slowly.",
+  "search": null,
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "MEM-50",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Summer past",
+  "opener": "Which summer was the best?",
+  "deeper": "What did it smell of?",
+  "together": "Stay one more hour.",
+  "search": null,
+  "months": [
+   7,
+   8
+  ]
+ },
+ {
+  "code": "MEM-51",
+  "topic": "Memories (Souvenirs)",
+  "theme": "Smells that open doors",
+  "opener": "Which smell brings everything back?",
+  "deeper": "Where does it take you?",
+  "together": "Open three jars: coffee, soap, wood smoke.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "MEM-52",
+  "topic": "Memories (Souvenirs)",
+  "theme": "One day to live again",
+  "opener": "If you could have one ordinary day again, which?",
+  "deeper": "What would you do in the morning?",
+  "together": "Walk through it to the evening, then rest.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-01",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "What your hands enjoy",
+  "opener": "What do your hands like doing?",
+  "deeper": "Fine work or big gestures?",
+  "together": "Give each hand a talent.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-02",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Knitting",
+  "opener": "Do you knit, or did someone knit for you?",
+  "deeper": "Loose or tight?",
+  "together": "Cast on for someone: what colour?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-03",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Crochet",
+  "opener": "Do you know someone who crocheted everything?",
+  "deeper": "Even the lampshades?",
+  "together": "Cover one object that needs cheering up.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-04",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Sewing",
+  "opener": "Did you have a sewing machine?",
+  "deeper": "Which sound did it make?",
+  "together": "Cut out a dress or shirt for a special evening.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-05",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Buttons",
+  "opener": "Did you have a button tin?",
+  "deeper": "Which was the most beautiful?",
+  "together": "Sort them by story.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-06",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Embroidery",
+  "opener": "Did you embroider initials?",
+  "deeper": "On what?",
+  "together": "Choose three letters and a flower.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-07",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Lace",
+  "opener": "Have you watched a lacemaker?",
+  "deeper": "How did she not lose count?",
+  "together": "Design a pattern from a snowflake.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-08",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Patchwork",
+  "opener": "If you made a quilt, which clothes would go in it?",
+  "deeper": "Whose shirt is in the middle?",
+  "together": "Lay out nine squares.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-09",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Mending",
+  "opener": "Were you good at mending?",
+  "deeper": "What did you save?",
+  "together": "Repair something with a golden thread.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-10",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Dressmaking memories",
+  "opener": "Did you make clothes to go dancing?",
+  "deeper": "From a magazine?",
+  "together": "Do the final fitting. No pins!",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-11",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Costumes",
+  "opener": "Did you ever make a costume?",
+  "deeper": "For whom?",
+  "together": "Make a disguise from what is in the cupboard.",
+  "search": null,
+  "months": [
+   2
+  ]
+ },
+ {
+  "code": "CRE-12",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Hats and accessories",
+  "opener": "Did you make or decorate hats?",
+  "deeper": "How far did you go?",
+  "together": "Add one absurd feather.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-13",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Wool and colours",
+  "opener": "Which colours suit you?",
+  "deeper": "Which do you refuse?",
+  "together": "Mix three that should not work.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-14",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Wood",
+  "opener": "Do you like the smell of wood?",
+  "deeper": "Oak, pine or olive?",
+  "together": "Make a small box: what goes in it?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-15",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Toys by hand",
+  "opener": "Did anyone make you a toy?",
+  "deeper": "Do you remember it moving?",
+  "together": "Carve an animal in the air.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-16",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Model making",
+  "opener": "Did you build models?",
+  "deeper": "Boats, planes or cathedrals from matches?",
+  "together": "Launch it on the pond.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-17",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Repairing",
+  "opener": "Are you a repairer?",
+  "deeper": "What was your masterpiece?",
+  "together": "Diagnose a stubborn drawer.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-18",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Clocks",
+  "opener": "Do you like the tick of a clock?",
+  "deeper": "Who wound it?",
+  "together": "Set all the clocks in the house differently.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-19",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Painting",
+  "opener": "Have you ever painted?",
+  "deeper": "Water, oil or walls?",
+  "together": "Paint the view from the window in five words.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-20",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Drawing",
+  "opener": "Could you draw as a child?",
+  "deeper": "What did you always draw?",
+  "together": "Describe a house and I will imagine it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-21",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Watercolour",
+  "opener": "Do you like watercolours?",
+  "deeper": "Sky or sea?",
+  "together": "Let two colours run into each other.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-22",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Portraits",
+  "opener": "Would you have your portrait painted?",
+  "deeper": "Smiling?",
+  "together": "Dictate the pose and background.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-23",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Learning late",
+  "opener": "Is there something you would try just for fun?",
+  "deeper": "What stops you?",
+  "together": "Take a first lesson in imagination.",
+  "search": "artists who started late in life",
+  "months": []
+ },
+ {
+  "code": "CRE-24",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Pottery",
+  "opener": "Have you touched wet clay?",
+  "deeper": "Bowl or disaster?",
+  "together": "Make a cup for someone's morning coffee.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-25",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Tiles and mosaics",
+  "opener": "Do you like painted tiles?",
+  "deeper": "Blue and white or all colours?",
+  "together": "Design a tile with your symbol.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-26",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Glass",
+  "opener": "Have you seen a glass-blower?",
+  "deeper": "Was it hot?",
+  "together": "Blow a bubble and choose its colour.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-27",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Paper folding",
+  "opener": "Did you fold paper boats or hats?",
+  "deeper": "From newspaper?",
+  "together": "In Japan, a thousand paper cranes carry a wish. What wish?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-28",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Greeting cards",
+  "opener": "Did you make cards?",
+  "deeper": "For what occasions?",
+  "together": "Compose one line for a friend.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-29",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Collage",
+  "opener": "Did you cut up magazines?",
+  "deeper": "Who complained?",
+  "together": "Put together a picture: one place, one animal, one hat.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-30",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Photo albums",
+  "opener": "Who took the photos?",
+  "deeper": "Who is never in them?",
+  "together": "Choose three for page one.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-31",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Photography",
+  "opener": "Did you have a camera?",
+  "deeper": "How many heads were cut off?",
+  "together": "Take one picture without a camera.",
+  "search": "photography exhibition",
+  "months": []
+ },
+ {
+  "code": "CRE-32",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Handwriting and calligraphy",
+  "opener": "Did you love writing beautifully?",
+  "deeper": "Which letter is hardest?",
+  "together": "Write your name in the air.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-33",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Writing poems",
+  "opener": "Have you written a poem?",
+  "deeper": "For whom?",
+  "together": "Write three lines: see, hear, hope.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-34",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Writing stories",
+  "opener": "Would you write a story?",
+  "deeper": "Funny or sad?",
+  "together": "Give me a hero, a place and a problem.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-35",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Scrapbooks",
+  "opener": "Did you keep tickets and programmes?",
+  "deeper": "What is the oldest?",
+  "together": "Stick in one from an imaginary evening.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-36",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Flower arranging",
+  "opener": "Do you arrange flowers?",
+  "deeper": "In vases or jam jars?",
+  "together": "Three stems only: which?",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-37",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Dried flowers",
+  "opener": "Did you press flowers?",
+  "deeper": "In which book?",
+  "together": "Open the book at that page.",
+  "search": null,
+  "months": [
+   8,
+   9
+  ]
+ },
+ {
+  "code": "CRE-38",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Baskets",
+  "opener": "Have you seen baskets woven?",
+  "deeper": "Willow, straw or esparto?",
+  "together": "Fill yours at the market.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-39",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Candles and soap",
+  "opener": "Did anyone make soap or candles?",
+  "deeper": "What did it smell of?",
+  "together": "Choose the scent and name it.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-40",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Jewellery",
+  "opener": "Did you make necklaces as a child?",
+  "deeper": "From daisies or pasta?",
+  "together": "Design a brooch with a meaning.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-41",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Stamps and collections",
+  "opener": "Did you collect anything?",
+  "deeper": "What was your treasure?",
+  "together": "Found a museum of small things.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-42",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Miniatures and nativity scenes",
+  "opener": "Did you build a nativity scene or a small village?",
+  "deeper": "Who misplaced the donkey?",
+  "together": "Add one modern character.",
+  "search": null,
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "CRE-43",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Christmas decorations",
+  "opener": "Did you make decorations?",
+  "deeper": "From what?",
+  "together": "Make one from paper and one from memory.",
+  "search": "handmade Christmas decoration ideas",
+  "months": [
+   12
+  ]
+ },
+ {
+  "code": "CRE-44",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Easter eggs",
+  "opener": "Did you decorate eggs?",
+  "deeper": "Onion skins or paint?",
+  "together": "Design one in three colours.",
+  "search": null,
+  "months": [
+   3,
+   4
+  ]
+ },
+ {
+  "code": "CRE-45",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Autumn crafts",
+  "opener": "What did you make from chestnuts?",
+  "deeper": "Did the animals stand up?",
+  "together": "Build a tiny zoo.",
+  "search": null,
+  "months": [
+   10
+  ]
+ },
+ {
+  "code": "CRE-46",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Gifts by hand",
+  "opener": "What was the best handmade gift you received?",
+  "deeper": "Who made it?",
+  "together": "Choose one to make for someone kind.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-47",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Kitchen creativity",
+  "opener": "Is decorating a cake an art?",
+  "deeper": "Were you an artist?",
+  "together": "Write a name in icing.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-48",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Garden art",
+  "opener": "Did you make anything for the garden?",
+  "deeper": "A birdhouse or a bench?",
+  "together": "Paint the birdhouse.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-49",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Local crafts",
+  "opener": "What was your region known for making?",
+  "deeper": "Does anyone still do it?",
+  "together": "Open a workshop and hang the sign.",
+  "search": "traditional crafts in their region",
+  "months": []
+ },
+ {
+  "code": "CRE-50",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Craft fairs",
+  "opener": "Do you like craft fairs?",
+  "deeper": "Buy or just look?",
+  "together": "Choose one thing for under ten euros.",
+  "search": "craft fairs near them",
+  "months": []
+ },
+ {
+  "code": "CRE-51",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "Music while you work",
+  "opener": "What do you listen to while making things?",
+  "deeper": "Do you sing?",
+  "together": "Match a craft to a kind of music.",
+  "search": null,
+  "months": []
+ },
+ {
+  "code": "CRE-52",
+  "topic": "Creative hobbies (Loisirs créatifs)",
+  "theme": "The unfinished project",
+  "opener": "Is there something you never finished?",
+  "deeper": "Where is it now?",
+  "together": "Forgive it, or add one last stitch.",
+  "search": null,
+  "months": []
+ }
+]
