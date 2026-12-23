@@ -1,3 +1,5 @@
+import {resolve,ownerProof} from "../memory/core/checkin.mjs";
+import {enabled,choices,extract,beforeCall} from "../memory/checkinFacts.mjs";
 import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
 import {hash,agent,callBody} from "./privateAppointment.mjs";
 
@@ -108,21 +110,26 @@ export function nextDue(p,now){
 }
 export function parseRequest(m){
   if(m.type!=="text"||!/^\+34[6789]\d{8}$/.test(m.from))return;
-  const [title,when,retry,tag,...extra]=m.text.trim().split(/\r?\n/);
+  const parts=m.text.trim().split(/\r?\n/);
+  const tag=parts.pop(),[title,when,retry,line]=parts;
+  const form=enabled()&&parts.length===4?choices(line):undefined;
+  if(parts.length!==3&&!form)return;
+  const fields=form?{form}:{};
   const wa=Object.keys(messages).find(l=>title==="VYVA · "+messages[l][0]);
   const language=wa||Object.keys(copy).find(l=>title==="VYVA · "+copy[l][0]);
-  if(!language||extra.length||!tag||tag!=="#"+hash(m.from+"|"+[title,when,retry].join("\n")).slice(0,16))return;
+  if(wa&&form)return;
+  if(!language||!tag||tag!=="#"+hash(m.from+"|"+parts.join("\n")).slice(0,16))return;
   const [labels,time,tz,...rest]=when.split(" · ");
   if(rest.length||tz!=="Paris"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;
   const days=labels.split(", ").map(v=>copy[language][1].split(" ").indexOf(v)+1);
   if(days.includes(0)||new Set(days).size!==days.length)return;
   if(wa)return retry===messages[wa][1]?{days,time,language,retries:0,delay:0,channel:"whatsapp"}:undefined;
-  if(retry===copy[language][3])return {days,time,language,retries:0,delay:0};
+  if(retry===copy[language][3])return {...fields,days,time,language,retries:0,delay:0};
   const prefix=copy[language][2]+": ";
   if(!retry.startsWith(prefix))return;
   const match=/^([1-4]) x (10|15|30) min$/.exec(retry.slice(prefix.length));
   if(!match)return;
-  return {days,time,language,retries:+match[1],delay:+match[2]};
+  return {...fields,days,time,language,retries:+match[1],delay:+match[2]};
 }
 
 // A signed Meta message from the number itself is the consent record.
@@ -168,7 +175,10 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   const stamp=Date.parse(m.receivedAt),stop=/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
   const request=m.type==="text"&&m.text.startsWith("VYVA · ");
   const button=m.type==="button"&&m.replyTo&&Object.values(labels).some(l=>l.slice(0,2).includes(m.text));
-  if(!stop&&!request&&!button)return false;
+  const pause=enabled()&&m.type==="text"&&/^PAUSE MEMORY VYVA$/i.test(m.text.trim());
+  const withdraw=enabled()&&m.type==="text"&&/^FORGET VYVA$/i.test(m.text.trim());
+  if(!stop&&!button&&!request&&!withdraw&&!pause)return false;
+
   if(!/^\+34[6789]\d{8}$/.test(m.from))return false;
   const {id,recipient}=identity(key,m.from);
   if(!Number.isFinite(stamp)||stamp>now+60000)return request;
@@ -186,10 +196,20 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
       [id,purpose,m.replyTo,JSON.stringify(patch)]);
     return true;
   }
+  if(pause){
+    await db.query(`update communications_log set metadata=metadata||jsonb_build_object('memoryPaused',true,'stamp',$4::bigint)
+      where id=$1 and purpose=$2 and recipient=$3 and (metadata->>'stamp')::bigint<=$4`,[id,purpose,recipient,stamp]);
+    return true;
+  }
+  if(withdraw){
+    await db.query(`update communications_log set metadata=metadata||jsonb_build_object('memory',false,'forget',true,'stamp',$4::bigint)
+      where id=$1 and purpose=$2 and recipient=$3 and (metadata->>'stamp')::bigint<=$4`,[id,purpose,recipient,stamp]);
+    return true;
+  }
   if(stop){
     await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
       values ($1,'whatsapp',$2,$3,'accepted',jsonb_build_object('phase','stopped','stamp',$4::bigint,'receipt',$5::text,'language','es'))
-      on conflict(id) do update set metadata=excluded.metadata||jsonb_build_object('channel',communications_log.metadata->>'channel','language',communications_log.metadata->>'language')
+      on conflict(id) do update set metadata=excluded.metadata||jsonb_build_object('channel',communications_log.metadata->>'channel','language',communications_log.metadata->>'language') || case when communications_log.metadata->>'memory'='true' or communications_log.metadata->>'forget'='true' then '{"forget":true}'::jsonb else '{}'::jsonb end
       where communications_log.purpose=$3 and communications_log.recipient=$2 and
         ((communications_log.metadata->>'stamp')::bigint<$4 or
          ((communications_log.metadata->>'stamp')::bigint=$4 and communications_log.metadata->>'phase'='active'))`,
@@ -214,10 +234,21 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
     return true;
   }
-  const data={...p,stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
+  const {form,...plan}=p;
+  let proof;
+  if(form?.memory){
+    try{
+      const owner=await resolve(async(sql,args)=>(await db.query(sql,args)).rows,m.from,recipient);
+      proof=ownerProof(owner,recipient);
+    }catch{ /* no identity proof means form-only calls */ }
+  }
+  const data={...plan,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
   await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
     values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
     on conflict(id) do update set metadata=excluded.metadata ||
+      case when communications_log.metadata->>'forget'='true' or
+        (communications_log.metadata->>'memory'='true' and excluded.metadata->>'memory' is distinct from 'true')
+        then '{"forget":true}'::jsonb else '{}'::jsonb end ||
       jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
     where communications_log.purpose=$3 and communications_log.recipient=$2 and
       (communications_log.metadata->>'stamp')::bigint < $5 returning id`,[id,recipient,purpose,JSON.stringify(data),stamp]);
@@ -225,7 +256,7 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   return true;
 }
 
-export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMessage=undefined){
+export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMessage=undefined,memory=async(_input)=>({})){
   const rows=await db.query(`select id,metadata from communications_log where purpose=$1 and metadata->>'phase'='active'
     and ((metadata->>'due')::bigint <= $2 or (metadata->>'callbackAt')::bigint <= $2) order by (metadata->>'due')::bigint desc`,[purpose,now]);
   const queue=rows.rows.slice();
@@ -266,7 +297,16 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         try{
           if(!go||!fresh())continue;
           // Advance before sending. A timeout is ambiguous and must never redial.
-          const result=await send(callBody({route,phone,id:appointment},p.language));
+        let form;
+        if(enabled()&&p.choices){
+          try{form={...JSON.parse(reveal(key,p.choices)),memory:p.memory===true&&!p.memoryPaused&&!p.forget}}catch{}
+        }
+        const variables=await beforeCall(form,p.language,()=>memory({id,phone,purpose,receipt:p.receipt,call:appointment}));
+        if(enabled()){
+          const current=await db.query("select id from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused)]);
+          if(!current.rows.length||!fresh())continue;
+        }
+        const result=await send(callBody({route,phone,id:appointment,variables},p.language));
           if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
             where id=$1 and metadata->>'call'=$2 and metadata->>'outcome'='claimed'`,[id,appointment,result.conversation_id]);
@@ -301,4 +341,16 @@ export async function finish(db,key,route,event,now=Date.now()){
   if(patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due)
     Object.assign(patch,{due:retry,attempt:p.attempted+1});
   await db.query("update communications_log set metadata=metadata||$3::jsonb where id=$1 and (metadata-'ackSent'-'ackAt')=($2::jsonb-'ackSent'-'ackAt')",[id,JSON.stringify(p),JSON.stringify(patch)]);
+}
+// Called only after signature validation. Reconciliation may have finished first.
+export async function remember(db,key,route,event,memory){
+  if(!enabled()||event?.type!=="post_call_transcription")return;
+  const d=event.data,call=d?.metadata?.phone_call,phone=call?.external_number;
+  if(d?.agent_id!==agent||typeof phone!=="string"||call.direction!=="outbound"||call.agent_number!=="+"+route.digits||!d.conversation_id)return;
+  const {id}=identity(key,phone);
+  const {rows:[row]}=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'conversation'=$3",[id,purpose,d.conversation_id]);
+  const p=row?.metadata;
+  if(!p?.memory||p.memoryPaused||p.forget||p.phase!=="active"||p.memoryDone===d.conversation_id||p.call!==d.conversation_initiation_client_data?.dynamic_variables?.appointment_id||p.sender!==route.phoneId||p.line!==route.line)return;
+  const facts=extract(d,p.language);
+  if(facts)await memory({id,phone,purpose,call:p.call,receipt:p.receipt,conversation:d.conversation_id,facts});
 }

@@ -89,6 +89,8 @@ export function apply(state, links, ctx, cmd, flags) {
   const manager =
     self && !group && !care && agent === 'dashboard' && channel === 'app'
   const policy = (care ? careAgents : agents)[agent]
+  if (agent === 'phone_checkin' && !care)
+    requireThat(flags.checkin && ctx.checkinScope && channel === 'voice' && self && !group && ['recall','save'].includes(op))
   const engaged = state.status === 'on'
   const known = (care ? professional : consumer).includes(agent)
   requireThat(
@@ -177,6 +179,8 @@ export function apply(state, links, ctx, cmd, flags) {
       (tenant !== item.tenant && !(source.export_ok && link.import_ok))
     )
       return false
+    if (item.note) return false
+    if (ctx.checkinScope && (item.alias !== link.alias || !['companion','wellness','brain_coach','concierge','dashboard','phone_checkin'].includes(item.source) || (item.source === 'phone_checkin' && item.checkinScope !== ctx.checkinScope) || !policy.read.includes(item.category))) return false
     if (item.category === 'guidance') return true
     if (group) return false
     if (isCatalog(item.category)) return policy?.read.includes(item.category)
@@ -230,6 +234,7 @@ export function apply(state, links, ctx, cmd, flags) {
       tenant,
       alias: link.alias,
       source: agent,
+      ...(ctx.checkinScope ? { checkinScope: ctx.checkinScope } : {}),
       ...(category === 'guidance' ? { cue } : {}),
       created: now,
       ...(isCatalog(category)
@@ -261,7 +266,7 @@ export function apply(state, links, ctx, cmd, flags) {
       items: state.items
         .filter(
           (i) =>
-            !i.deleted &&
+            !i.deleted && !i.note &&
             (!i.expires || Date.parse(i.expires) > Date.now()) &&
             liveSource(links, i) &&
             (i.tenant === tenant ||
@@ -319,11 +324,12 @@ export function apply(state, links, ctx, cmd, flags) {
     const selected = items
       .filter((i) => !ctx.requireMatch || Number.isFinite(score(i)))
       .sort((a, b) => ctx.scheduledSubject ? Date.parse(b.created) - Date.parse(a.created) : score(a) - score(b))
-      .slice(0, 4)
+      .slice(0, ctx.checkinScope ? 10 : 4)
     return {
       revision: state.revision,
       facts: selected.map((i) => ({
         ...(isCatalog(i.category) ? { category: i.category } : {}),
+        ...(ctx.checkinScope ? {checkinId:i.id} : {}),
         text: i.text,
         source: i.source,
         created: i.created,

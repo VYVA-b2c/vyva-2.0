@@ -2,7 +2,7 @@ import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
 import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
 import {routeFor,agent} from "../lib/privateAppointment.mjs";
-import {dispatch,finish,receive,purpose,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
+import {dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
@@ -56,9 +56,21 @@ export async function receiveCheckins(payload:unknown,secret:string,handled:Set<
     if(await receive(pool,c.key,c.route,m,allowed,reply))handled.add(m.id);
   }
 }
+async function memory(input: Record<string, unknown>) {
+  const { production } = await import("../memory/production.js");
+  const store = await production();
+  return store.checkin(input);
+}
+
 export async function finishCheckin(payload:unknown){
   const c=active();
-  if(c)await finish(pool,c.key,c.route,payload);
+  if(!c)return;
+  await finish(pool,c.key,c.route,payload);
+  if(process.env.CHECKIN_MEMORY_ENABLED==="true")
+    await remember(pool,c.key,c.route,payload,memory).catch(() => {
+      // Do not pass database/provider errors or webhook contents into request logs.
+      throw new Error("Check-in memory unavailable");
+    });
 }
 
 export async function runCheckins(){
@@ -78,7 +90,11 @@ export async function runCheckins(){
       }))}
     });
     return response.messages?.[0]?.id;
-  });
+  },memory);
+  if(process.env.CHECKIN_MEMORY_ENABLED==="true"){
+    const pendingRemoval=await pool.query("select id from communications_log where purpose=$1 and metadata->>'forget'='true' limit 20",[purpose]);
+    for(const {id} of pendingRemoval.rows)await memory({id,purpose,remove:true}).catch(()=>undefined);
+  }
   // Only reconcile conversations we actually dispatched. Never redial on transport failure.
   const pending=await pool.query(`select metadata->>'conversation' as cid from communications_log where purpose=$1
     and metadata->>'phase'='active' and metadata->>'outcome'='dispatched'
