@@ -1,6 +1,6 @@
 ;(()=>{
 const panel=$('#dialogue'),talk=$('#talk'),mute=$('#mute'),state=$('#micState'),guide=$('#guide'),question=$('#question'),summary=$('#understood'),manual=$('#manual')
-const codes=['discussion','memoire','medicaments','sante','concierge','bien_etre','indecis']
+const codes=['discussion','memoire','medicaments','sante','concierge','bien_etre','conseil','indecis']
 let session=null,seq=0,running=false,muted=false,confirmed=false,timeout,mode='listen'
 function dayOf(input){
  const v=String(input).trim().toLowerCase().replaceAll('è','e').replaceAll(' ','-')
@@ -16,6 +16,7 @@ let pendingPhone=false
 function confirmChoices({activites,jour,horaire}={}){
  const chosen=new Set(String(activites).toLowerCase().split(',').map(a=>codes.indexOf(a.trim())))
  if(chosen.has(5)||wellness.visible)return wellness.visible?wellness.info():journey.voiceUpdate(5,{activites})
+ if(chosen.has(6)||advisor.visible)return advisor.visible?advisor.info():journey.voiceUpdate(6,{activites})
  if(chosen.has(4)||concierge.visible)return 'Utilisez concierge_bouygues pour la conciergerie.'
  if(chosen.has(3)||health.visible)return 'Utilisez assistant_sante_bouygues pour la santé.'
  if(chosen.has(1)||brain.visible)return 'Utilisez brain_coach_bouygues pour ces jeux.'
@@ -78,7 +79,7 @@ function indicator(){
 }
 async function start(){
  clearWait()
- if(typeof concierge==='undefined'||typeof health==='undefined'||typeof brain==='undefined'||typeof med==='undefined'||typeof checkin==='undefined'){mismatch();return}
+ if(typeof concierge==='undefined'||typeof advisor==='undefined'||typeof health==='undefined'||typeof brain==='undefined'||typeof med==='undefined'||typeof checkin==='undefined'){mismatch();return}
  const id=++seq
  panel.dataset.mode='connecting';running=true;muted=false;mode='listen'
  manual.hidden=true;panel.classList.add('inCall');talk.title='Terminer et reprendre le formulaire'
@@ -103,7 +104,7 @@ async function start(){
    },coordonnees_bouygues:p=>{
     if(id!==seq)return 'Session terminée'
     waiting(id)
-    if(pendingPhone&&![concierge,wellness,brain,health,checkin,med].some(m=>m.visible)){
+    if(pendingPhone&&![concierge,advisor,wellness,brain,health,checkin,med].some(m=>m.visible)){
      const n=contacts.normalize(String(p.telephone||''))
      if(!n)return 'Veuillez préciser le numéro, indicatif compris.'
      phone=n
@@ -135,6 +136,11 @@ async function start(){
     waiting(id);summary.textContent='';confirmed=false
 
     return journey.voiceUpdate(4,p)
+   },conseils_bouygues:p=>{
+    if(id!==seq)return 'Session terminée'
+    waiting(id);summary.textContent='';confirmed=false
+
+    return journey.voiceUpdate(6,p)
    },afficher_choix_bouygues:data=>id===seq?confirmChoices(data):'Session terminée'},
    onUnhandledClientToolCall:()=>{if(id===seq)mismatch()},
    onModeChange:({mode:m})=>{if(id===seq){if(m==='speaking')clearWait();mode=m==='speaking'?'speak':'listen';indicator()}},
@@ -147,7 +153,7 @@ async function start(){
   if(guide.textContent.startsWith('Autorisez'))guide.textContent=''
   const inform=message=>{if(id===seq&&session)session.sendContextualUpdate(message)}
   journey.connect(inform)
-  for(const m of [med,checkin,brain,wellness,concierge,health])m.connect(message=>{if(!m.done)inform(message)})
+  for(const m of [med,checkin,brain,wellness,concierge,health,advisor])m.connect(message=>{if(!m.done)inform(message)})
   const prior=[...topicsChosen].map(i=>codes[i]).filter(Boolean).join(',')
   c.sendContextualUpdate('Présentez-vous uniquement comme VYVA. Proposez aussi Bien-être pour le tai-chi, le yoga et la respiration. Pour Bien-être uniquement, l’écran lit directement les réponses : invitez à dire le libellé ou à toucher un choix et à dire continuer après une sélection multiple. Suivez chaque nouvelle question affichée, sans autre outil ni promesse de réservation. Les consignes pour les appels amicaux concernent exclusivement cette activité. Ne promettez aucun envoi ni appel. Pour les appels amicaux, ne mentionnez aucune condition de pays avant la saisie du téléphone. Attendez la réponse de coordonnees_bouygues pour indiquer la disponibilité. Le récapitulatif affiche le canal choisi. Invitez à appuyer sur « Recevoir la confirmation ». VYVA enverra une demande WhatsApp dans la langue choisie. Seule la confirmation dans WhatsApp active le rendez-vous selon le canal choisi. Les autres activités ne sont pas activées. Heure de Paris. Demain est le '+nice(tomorrow())+' ('+tomorrow()+'). Choix indicatifs à confirmer sur cette page : '+JSON.stringify({activites:prior,jour:date,horaire:slot})+'. Demandez d’abord si la personne préfère un appel téléphonique ou un message WhatsApp. Attendez son choix. Pour WhatsApp, le bouton Appelez-moi demande un appel ponctuel. Après les jours et l’heure, passez à la confirmation sans tentatives ni proche. Pour le téléphone uniquement, après l’heure passez aux tentatives de rappel sans proposer de message en cas d’absence. Après les tentatives et leur délai éventuel, suivez la question de personne de confiance avec profil_partage_bouygues, section proche, avant de confirmer les appels. Demandez ensemble quand et comment prévenir le proche. Ne redemandez que le choix manquant. Proposez téléphone, WhatsApp ou les deux (canal les_deux). Pour les deux, précisez que l’appel ne suivrait qu’après cinq minutes sans confirmation sur WhatsApp. Le profil se limite à une question facultative sur les centres d’intérêt. Acceptez aussi un autre sujet, puis passez directement à la suite. Demandez le prénom ou surnom facultatif une seule fois avec le téléphone à la fin (coordonnees_bouygues, nom et telephone). Le téléphone seul suffit. Le nom du proche est distinct. Demandez les coordonnées uniquement à l’étape prévue. Saisie au clavier possible.')
   if([...topicsChosen].some(i=>i<topics.length))inform(journey.start(true))
@@ -171,7 +177,7 @@ function returnToForm(){
  stop('Micro coupé.');panel.hidden=true;guide.textContent='';summary.textContent=''
  $('#speak').setAttribute('aria-expanded','false');$('progress').hidden=page===0
  $('main').classList.remove('speaking')
- if(journey.visible||[checkin,med,brain,wellness,health,concierge].some(m=>m.visible)){journey.start(false);return}
+ if(journey.visible||[checkin,med,brain,wellness,health,concierge,advisor].some(m=>m.visible)){journey.start(false);return}
  show()
 }
 function interrupt(){if(running)stop('Conversation interrompue. Micro coupé.')}
