@@ -19,7 +19,7 @@ it("registers the diagnostic only behind both admin checks", () => {
     .split("\n")
     .filter((x) => x.includes("/voice/checkin-diagnostic"));
   expect(routes).toEqual([
-    'app.post("/api/admin/voice/checkin-diagnostic", authMiddleware, requireAdminUser, checkinDiagnostic);',
+    'app.post("/api/admin/voice/checkin-diagnostic", rateLimit({ windowMs: 60000, limit: 6 }), authMiddleware, requireAdminUser, checkinDiagnostic);',
   ]);
 });
 it.each([
