@@ -1,6 +1,7 @@
 // Spoken exercises for scheduled Brain Coach phone calls only. The wording is
 // formal and the lengths suit listening. The WhatsApp screen and the stored
 // exercise bank keep using generate() in replenish.mjs.
+import { createHash } from "node:crypto";
 import {
   locales, voiceKeys, lex, names, days, places, subjects, opposites, digits,
   random, shuffled,
@@ -57,6 +58,81 @@ export const relatedOpposites = [
   [3, 24], // wet, sweet
 ];
 
+// More pairs for calls only, so generate() and the stored bank do not change.
+// Each kind of word is offered only with words of the same kind.
+const pairs = (...lines) => lines.map((s) => s.split("|").flatMap((p) => p.split("/")));
+const moreAdjectives = pairs(
+  "safe/dangerous|polite/rude|cheap/expensive|healthy/ill|beautiful/ugly|brave/cowardly|generous/stingy|hard-working/lazy|straight/curved|awake/asleep|guilty/innocent|true/false|interesting/boring|calm/nervous|tidy/untidy|famous/unknown|public/private|first/last|absent/present|single/married",
+  "seguro/peligroso|educado/maleducado|barato/caro|sano/enfermo|bonito/feo|valiente/cobarde|generoso/tacaño|trabajador/perezoso|recto/curvo|despierto/dormido|culpable/inocente|verdadero/falso|interesante/aburrido|tranquilo/nervioso|ordenado/desordenado|famoso/desconocido|público/privado|primero/último|ausente/presente|soltero/casado",
+  "sicher/gefährlich|höflich/unhöflich|billig/teuer|gesund/krank|schön/hässlich|mutig/feige|großzügig/geizig|fleißig/faul|gerade/krumm|wach/schlafend|schuldig/unschuldig|wahr/falsch|interessant/langweilig|ruhig/nervös|ordentlich/unordentlich|berühmt/unbekannt|öffentlich/privat|erster/letzter|abwesend/anwesend|ledig/verheiratet",
+  "sûr/dangereux|poli/impoli|bon marché/cher|en bonne santé/malade|beau/laid|courageux/lâche|généreux/avare|travailleur/paresseux|droit/courbe|éveillé/endormi|coupable/innocent|vrai/faux|intéressant/ennuyeux|calme/nerveux|rangé/en désordre|célèbre/inconnu|public/privé|premier/dernier|absent/présent|célibataire/marié",
+  "seguro/perigoso|educado/mal-educado|barato/caro|saudável/doente|bonito/feio|corajoso/cobarde|generoso/avarento|trabalhador/preguiçoso|reto/curvo|acordado/adormecido|culpado/inocente|verdadeiro/falso|interessante/aborrecido|calmo/nervoso|arrumado/desarrumado|famoso/desconhecido|público/privado|primeiro/último|ausente/presente|solteiro/casado",
+);
+const verbs = pairs(
+  "buy/sell|start/finish|laugh/cry|give/take|win/lose|remember/forget|ask/answer|push/pull|arrive/leave|rise/fall|go in/go out|build/destroy|love/hate|fall asleep/wake up|sit down/stand up|accept/refuse|save/spend|allow/forbid|whisper/shout|turn on/turn off|fill/empty out|add/subtract|show/hide|break/repair|increase/decrease|praise/criticise",
+  "comprar/vender|empezar/terminar|reír/llorar|dar/recibir|ganar/perder|recordar/olvidar|preguntar/responder|empujar/tirar|llegar/partir|subir/bajar|entrar/salir|construir/destruir|amar/odiar|dormirse/despertarse|sentarse/levantarse|aceptar/rechazar|ahorrar/gastar|permitir/prohibir|susurrar/gritar|encender/apagar|llenar/vaciar|sumar/restar|mostrar/esconder|romper/reparar|aumentar/disminuir|elogiar/criticar",
+  "kaufen/verkaufen|anfangen/aufhören|lachen/weinen|geben/nehmen|gewinnen/verlieren|sich erinnern/vergessen|fragen/antworten|drücken/ziehen|ankommen/abfahren|steigen/fallen|hineingehen/hinausgehen|bauen/zerstören|lieben/hassen|einschlafen/aufwachen|sich hinsetzen/aufstehen|annehmen/ablehnen|sparen/ausgeben|erlauben/verbieten|flüstern/schreien|einschalten/ausschalten|füllen/leeren|addieren/subtrahieren|zeigen/verstecken|zerbrechen/reparieren|vergrößern/verkleinern|loben/kritisieren",
+  "acheter/vendre|commencer/finir|rire/pleurer|donner/recevoir|gagner/perdre|se souvenir/oublier|demander/répondre|pousser/tirer|arriver/partir|monter/descendre|entrer/sortir|construire/détruire|aimer/détester|s’endormir/se réveiller|s’asseoir/se lever|accepter/refuser|économiser/dépenser|permettre/interdire|chuchoter/crier|allumer/éteindre|remplir/vider|additionner/soustraire|montrer/cacher|casser/réparer|augmenter/diminuer|féliciter/critiquer",
+  "comprar/vender|começar/acabar|rir/chorar|dar/receber|ganhar/perder|lembrar/esquecer|perguntar/responder|empurrar/puxar|chegar/partir|subir/descer|entrar/sair|construir/destruir|amar/odiar|adormecer/acordar|sentar-se/levantar-se|aceitar/recusar|poupar/gastar|permitir/proibir|sussurrar/gritar|acender/apagar|encher/esvaziar|somar/subtrair|mostrar/esconder|estragar/reparar|aumentar/diminuir|elogiar/criticar",
+);
+const nouns = pairs(
+  "day/night|summer/winter|north/south|east/west|beginning/end|friend/enemy|victory/defeat|success/failure|truth/lie|joy/sadness|advantage/disadvantage|entrance/exit|sunrise/sunset|city/countryside|minimum/maximum",
+  "día/noche|verano/invierno|norte/sur|este/oeste|principio/final|amigo/enemigo|victoria/derrota|éxito/fracaso|verdad/mentira|alegría/tristeza|ventaja/desventaja|entrada/salida|amanecer/atardecer|ciudad/campo|mínimo/máximo",
+  "Tag/Nacht|Sommer/Winter|Norden/Süden|Osten/Westen|Anfang/Ende|Freund/Feind|Sieg/Niederlage|Erfolg/Misserfolg|Wahrheit/Lüge|Freude/Traurigkeit|Vorteil/Nachteil|Eingang/Ausgang|Sonnenaufgang/Sonnenuntergang|Stadt/Land|Minimum/Maximum",
+  "jour/nuit|été/hiver|nord/sud|est/ouest|début/fin|ami/ennemi|victoire/défaite|succès/échec|vérité/mensonge|joie/tristesse|avantage/inconvénient|entrée/sortie|lever du soleil/coucher du soleil|ville/campagne|minimum/maximum",
+  "dia/noite|verão/inverno|norte/sul|este/oeste|princípio/fim|amigo/inimigo|vitória/derrota|sucesso/fracasso|verdade/mentira|alegria/tristeza|vantagem/desvantagem|entrada/saída|nascer do sol/pôr do sol|cidade/campo|mínimo/máximo",
+);
+const adverbs = pairs(
+  "left/right|up/down|inside/outside|before/after|always/never|everything/nothing|more/less|with/without|yesterday/tomorrow|in front/behind",
+  "izquierda/derecha|arriba/abajo|dentro/fuera|antes/después|siempre/nunca|todo/nada|más/menos|con/sin|ayer/mañana|delante/detrás",
+  "links/rechts|oben/unten|drinnen/draußen|vorher/nachher|immer/nie|alles/nichts|mehr/weniger|mit/ohne|gestern/morgen|vorne/hinten",
+  "gauche/droite|en haut/en bas|dedans/dehors|avant/après|toujours/jamais|tout/rien|plus/moins|avec/sans|hier/demain|devant/derrière",
+  "esquerda/direita|em cima/em baixo|dentro/fora|antes/depois|sempre/nunca|tudo/nada|mais/menos|com/sem|ontem/amanhã|à frente/atrás",
+);
+export const callOpposites = locales.map((_, j) => [
+  [...opposites[j], ...moreAdjectives[j]], verbs[j], nouns[j], adverbs[j],
+]);
+// As relatedOpposites, for the longer lists: pairs whose words could also
+// answer each other. Positions count within each kind of word.
+export const relatedPairs = [
+  [
+    ...relatedOpposites,
+    [17, 27, 31], // rich, cheap, generous
+    [22, 28, 30, 32], // strong, healthy, brave, hard-working
+    [14, 21, 32], // hard, easy, hard-working
+    [13, 25, 38], // loud, safe, calm
+    [10, 29, 39], // clean, beautiful, tidy
+    [18, 29, 37, 38], // happy, beautiful, interesting, calm
+    [35, 36], // guilty, true
+    [26, 31], // polite, generous
+    [8, 42], // early, first
+    [9, 42], // old, first
+  ],
+  [
+    [0, 3, 4, 16], // buy, give, win, save
+    [1, 8, 19], // start, arrive, turn on
+    [2, 18, 25], // laugh, whisper, praise
+    [8, 9, 10], // arrive, rise, go in
+    [9, 21, 24], // rise, add, increase
+    [11, 23], // build, break
+    [12, 15, 17, 25], // love, accept, allow, praise
+    [13, 14, 9], // fall asleep, sit down, rise
+    [3, 15], // give, accept
+    [20, 24], // fill, increase
+  ],
+  [
+    [0, 12], // day, sunrise
+    [2, 3], // north, east
+    [6, 7, 10], // victory, success, advantage
+    [4, 11, 12], // beginning, entrance, sunrise
+  ],
+  [
+    [3, 8, 9], // before, yesterday, in front
+    [4, 5], // always, everything
+    [5, 6, 7], // everything, more, with
+  ],
+];
+
 const ordinals = [
   "first second third fourth fifth sixth seventh",
   "primera segunda tercera cuarta quinta sexta séptima",
@@ -64,6 +140,80 @@ const ordinals = [
   "premier deuxième troisième quatrième cinquième sixième septième",
   "primeira segunda terceira quarta quinta sexta sétima",
 ].map((s) => s.split(" "));
+
+// Open questions for Curious Minds: {a} topic, {b} place, {n} how many ideas.
+const ideas = [
+  [
+    "Imagine an exhibition about {a} {b}. Suggest {n} things visitors could do.",
+    "Imagine una exposición sobre {a} {b}. Proponga {n} actividades para los visitantes.",
+    "Stellen Sie sich {b} eine Ausstellung zum Thema „{a}“ vor. Nennen Sie {n} Aktivitäten für die Besucher.",
+    "Imaginez une exposition sur les {a} {b}. Proposez {n} activités pour les visiteurs.",
+    "Imagine uma exposição sobre {a} {b}. Sugira {n} atividades para os visitantes.",
+  ],
+  [
+    "Imagine a children’s book about {a}. Suggest {n} titles.",
+    "Imagine un libro infantil sobre {a}. Proponga {n} títulos.",
+    "Stellen Sie sich ein Kinderbuch zum Thema „{a}“ vor. Nennen Sie {n} mögliche Titel.",
+    "Imaginez un livre pour enfants sur les {a}. Proposez {n} titres.",
+    "Imagine um livro infantil sobre {a}. Sugira {n} títulos.",
+  ],
+  [
+    "Imagine a party with {a} as its theme. Suggest {n} decorations.",
+    "Imagine una fiesta temática sobre {a}. Proponga {n} adornos.",
+    "Stellen Sie sich ein Fest zum Thema „{a}“ vor. Nennen Sie {n} passende Dekorationen.",
+    "Imaginez une fête sur le thème des {a}. Proposez {n} décorations.",
+    "Imagine uma festa temática sobre {a}. Sugira {n} decorações.",
+  ],
+  [
+    "Imagine a set of postcards about {a}. Describe {n} pictures.",
+    "Imagine una colección de postales sobre {a}. Describa {n} imágenes.",
+    "Stellen Sie sich eine Postkartenserie zum Thema „{a}“ vor. Beschreiben Sie {n} Bilder.",
+    "Imaginez une série de cartes postales sur les {a}. Décrivez {n} images.",
+    "Imagine uma coleção de postais sobre {a}. Descreva {n} imagens.",
+  ],
+  [
+    "Think about {a}. Say {n} words that come to mind.",
+    "Piense en {a}. Diga {n} palabras que le vengan a la mente.",
+    "Denken Sie an das Thema „{a}“. Nennen Sie {n} Wörter, die Ihnen dazu einfallen.",
+    "Pensez aux {a}. Dites {n} mots qui vous viennent à l’esprit.",
+    "Pense em {a}. Diga {n} palavras que lhe venham à mente.",
+  ],
+  [
+    "Imagine a painting of {a}. Name {n} colours you would use.",
+    "Imagine un cuadro con {a}. Diga {n} colores que usaría.",
+    "Stellen Sie sich ein Gemälde zum Thema „{a}“ vor. Nennen Sie {n} Farben, die Sie verwenden würden.",
+    "Imaginez un tableau avec des {a}. Citez {n} couleurs que vous utiliseriez.",
+    "Imagine um quadro com {a}. Diga {n} cores que usaria.",
+  ],
+  [
+    "Imagine a shop where everything is decorated with {a}. Name {n} things it sells.",
+    "Imagine una tienda donde todo está decorado con {a}. Diga {n} cosas que vende.",
+    "Stellen Sie sich einen Laden vor, in dem sich alles um das Thema „{a}“ dreht. Nennen Sie {n} Dinge, die es dort gibt.",
+    "Imaginez une boutique où tout est décoré avec des {a}. Citez {n} objets en vente.",
+    "Imagine uma loja onde tudo está decorado com {a}. Diga {n} coisas que vende.",
+  ],
+  [
+    "Imagine a world without {a}. Name {n} things that would be different.",
+    "Imagine un mundo sin {a}. Diga {n} cosas que serían diferentes.",
+    "Stellen Sie sich eine Welt ohne {a} vor. Nennen Sie {n} Dinge, die anders wären.",
+    "Imaginez un monde sans {a}. Citez {n} choses qui seraient différentes.",
+    "Imagine um mundo sem {a}. Diga {n} coisas que seriam diferentes.",
+  ],
+  [
+    "Imagine a photo competition about {a}. Suggest {n} ideas for photos.",
+    "Imagine un concurso de fotos sobre {a}. Proponga {n} ideas para las fotos.",
+    "Stellen Sie sich einen Fotowettbewerb zum Thema „{a}“ vor. Nennen Sie {n} Ideen für Fotos.",
+    "Imaginez un concours de photos sur les {a}. Proposez {n} idées de photos.",
+    "Imagine um concurso de fotografia sobre {a}. Sugira {n} ideias para as fotos.",
+  ],
+  [
+    "Imagine a radio programme about {a}. Suggest {n} questions for the guest.",
+    "Imagine un programa de radio sobre {a}. Proponga {n} preguntas para el invitado.",
+    "Stellen Sie sich eine Radiosendung zum Thema „{a}“ vor. Nennen Sie {n} Fragen an den Gast.",
+    "Imaginez une émission de radio sur les {a}. Proposez {n} questions pour l’invité.",
+    "Imagine um programa de rádio sobre {a}. Sugira {n} perguntas para o convidado.",
+  ],
+];
 
 export function spokenItem(k, l, lang, seed) {
   const j = locales.indexOf(lang),
@@ -225,14 +375,18 @@ export function spokenItem(k, l, lang, seed) {
   }
 
   if (k === "opposites") {
-    const pool = opposites[j];
     // Sweet and sour are a clear pair in English and German only. In the other
     // languages "sweet" is first the opposite of bitter, salty or rough.
-    let i;
-    do i = r(pool.length); while ([1, 3, 4].includes(j) && i >> 1 === 24);
-    const answer = pool[i ^ 1], target = pool[i], pair = i >> 1;
+    const unclear = (type, pair) => [1, 3, 4].includes(j) && type === 0 && pair === 24;
+    const lists = callOpposites[j];
+    let i, type;
+    do {
+      i = r(lists.flat().length);
+      for (type = 0; i >= lists[type].length; type++) i -= lists[type].length;
+    } while (unclear(type, i >> 1));
+    const pool = lists[type], answer = pool[i ^ 1], target = pool[i], pair = i >> 1;
     const allowed = Array.from({ length: pool.length / 2 }, (_, n) => n).filter(
-      (n) => n !== pair && !relatedOpposites.some((g) => g.includes(n) && g.includes(pair)),
+      (n) => n !== pair && !relatedPairs[type].some((g) => g.includes(n) && g.includes(pair)),
     );
     const other = shuffled(allowed, r).slice(0, l).map((n) => pool[n * 2 + r(2)]);
     const options = shuffled([...other, answer], r), last = options.at(-1);
@@ -253,12 +407,12 @@ export function spokenItem(k, l, lang, seed) {
   if (k === "number_sequence") {
     // At most six numbers are read out and no answer goes above 100.
     let start, step, change = 0, shown = 5;
-    if (l === 1) { shown = 4; start = between(1, 20); step = pick([2, 3, 4, 5, 10]); }
-    else if (l === 2) { start = between(1, 20); step = between(3, 9); }
+    if (l === 1) { shown = 4; start = between(1, 40); step = pick([2, 3, 4, 5, 10]); }
+    else if (l === 2) { start = between(1, 40); step = between(3, 9); }
     else if (l === 3 && r(2)) { start = between(75, 99); step = -between(4, 12); }
     else if (l === 3) { start = between(5, 30); step = between(6, 12); }
-    else if (l === 4) { start = between(1, 20); step = between(1, 5); change = between(1, 2); }
-    else { shown = 6; start = between(1, 15); step = between(1, 6); change = between(1, 3); }
+    else if (l === 4) { start = between(1, 30); step = between(1, 5); change = between(1, 2); }
+    else { shown = 6; start = between(1, 19); step = between(1, 6); change = between(1, 3); }
     const seq = Array.from({ length: shown + 1 }, (_, i) => start + i * step + (change * i * (i - 1)) / 2);
     const number = seq.pop();
     return say(
@@ -269,7 +423,7 @@ export function spokenItem(k, l, lang, seed) {
 
   if (k === "remaining_items") {
     // Totals and amounts both grow with the level.
-    const [low, high, least, twice] = [[10, 20, 2], [21, 40, 6], [25, 40, 4, 1], [41, 70, 9, 1], [71, 100, 15, 1]][l - 1];
+    const [low, high, least, twice] = [[10, 24, 2], [21, 40, 6], [25, 40, 4, 1], [41, 70, 9, 1], [71, 100, 15, 1]][l - 1];
     const start = between(low, high),
       most = twice ? Math.floor((start - 2) / 2) : start - 2,
       sub = between(least, most),
@@ -306,15 +460,11 @@ export function spokenItem(k, l, lang, seed) {
 
   if (k === "curious_minds") {
     const a = pick(subjects[j]), b = pick(places[j]), n = l + 1;
+    // The place only decorates the first idea, so it is not part of the identity.
+    const idea = r(ideas.length);
     return say(
-      t(
-        "Imagine an exhibition about " + a + " " + b + ". Suggest " + n + " things visitors could do.",
-        "Imagine una exposición sobre " + a + " " + b + ". Proponga " + n + " actividades para los visitantes.",
-        "Stellen Sie sich " + b + " eine Ausstellung zum Thema „" + a + "“ vor. Nennen Sie " + n + " Aktivitäten für die Besucher.",
-        "Imaginez une exposition sur les " + a + " " + b + ". Proposez " + n + " activités pour les visiteurs.",
-        "Imagine uma exposição sobre " + a + " " + b + ". Sugira " + n + " atividades para os visitantes.",
-      ),
-      { participation: true }, a,
+      ideas[idea][j].replace("{a}", a).replace("{b}", b).replace("{n}", String(n)),
+      { participation: true }, idea + "/" + a,
     );
   }
   throw Error("unsupported call item");
@@ -332,35 +482,79 @@ export function spokenSeconds({ prompt, key: a }) {
     (a.participation ? secondsPerIdea : secondsPerQuestion * Math.max(1, questions.length));
 }
 
-// Enough different items to fill the game's minutes, always at least one. The
-// session ID seeds them, so a retry repeats the same exercises.
-export function spokenItems(k, level, locale, session) {
-  const items = [], seen = new Set();
+// A short, one-way mark for an exercise, so no wording or answer is stored.
+const markLength = 6;
+const mark = (k, locale, identity) =>
+  createHash("sha256").update(k + "/" + locale + "/" + identity).digest("base64url").slice(0, markLength);
+const marks = (text = "") => text.match(new RegExp(".{" + markLength + "}", "g")) ?? [];
+
+// Enough different items to fill the game's minutes, leaving out anything the
+// person has already heard. There can be fewer, or none, once a game runs out.
+// The session ID seeds them, so a retry repeats the same exercises.
+export function spokenItems(k, level, locale, session, heard = "") {
+  const items = [], seen = new Set(marks(heard));
   let used = 0;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 5000; i++) {
     const item = spokenItem(k, level, locale, session + "/" + i);
-    if (seen.has(item.identity)) continue;
+    const id = mark(k, locale, item.identity);
+    if (seen.has(id)) continue;
     const seconds = spokenSeconds(item);
     // Stop at whichever count lands nearest to the promised minutes.
-    if (items.length && used + seconds / 2 > voiceMinutes[k] * 60) break;
-    seen.add(item.identity);
+    if (items.length && used + seconds / 2 > voiceMinutes[k] * 60) return items;
+    seen.add(id);
     items.push(item);
     used += seconds;
   }
   return items;
 }
 
-// The value of the agent's voice_exercises variable.
-export function spokenExercises(p, session) {
+// True when at least three quarters of a game has been heard, from a sample.
+const nearlyDone = (k, level, locale, session, heard = "") => {
+  const seen = new Set(marks(heard));
+  let old = 0;
+  for (let i = 0; seen.size && i < 100; i++)
+    old += Number(seen.has(mark(k, locale, spokenItem(k, level, locale, session + "/sample/" + i).identity)));
+  return old >= 75;
+};
+
+// Marks kept per game: about seven months of daily calls. The oldest go first.
+const keep = 1500;
+// Chooses the exercises for a call and updates the person's record of what they
+// have heard. The record is { session, picked, games }: picked holds this
+// session's marks and joins games when the next session starts. A retry has the
+// same session, so it gets the same exercises. If nobody answered the last
+// session, those exercises were never heard and can be used again.
+export function spokenSession(p, session, heard, unanswered = false) {
   const locale = locales.find((l) => l.startsWith(p.language + "-"));
-  const items = p.games
-    .filter((g) => voiceKeys.includes(g))
-    .flatMap((g) => spokenItems(g, p.voiceLevel, locale, session))
-    .map(({ prompt, key: a }) => ({
+  const chosen = p.games.filter((g) => voiceKeys.includes(g));
+  let games = heard?.games ?? {};
+  if (heard && heard.session !== session && !unanswered) {
+    games = { ...games };
+    for (const [g, ids] of Object.entries(heard.picked))
+      games[g] = ((games[g] ?? "") + ids).slice(-keep * markLength);
+  }
+  const picked = {}, ready = [], short = [], low = [], exercises = [];
+  for (const g of chosen) {
+    const items = spokenItems(g, p.voiceLevel, locale, session, games[g]);
+    const seconds = items.reduce((sum, item) => sum + spokenSeconds(item), 0);
+    if (seconds < voiceMinutes[g] * 60 - 45) short.push(g);
+    else if (nearlyDone(g, p.voiceLevel, locale, session, games[g])) low.push(g);
+    if (!items.length) continue;
+    ready.push(g);
+    picked[g] = items.map((item) => mark(g, locale, item.identity)).join("");
+    exercises.push(...items.map(({ prompt, key: a }) => ({
       say: prompt,
       ...(a.details
         ? { ask: a.details.map((d) => ({ question: d.question, answer: d.variants[0] })) }
         : { answer: a.participation ? "participation" : (a.primary ?? a.number ?? a.count ?? a.sequence.join(" ")) }),
-    }));
-  return items.length ? JSON.stringify(items) : "none";
+    })));
+  }
+  return {
+    // The value of the agent's voice_exercises variable.
+    exercises: exercises.length ? JSON.stringify(exercises) : "none",
+    ready, // games that still have exercises
+    short, // games without enough new exercises to fill their minutes
+    low, // games that will run out soon
+    heard: { session, picked, games },
+  };
 }
