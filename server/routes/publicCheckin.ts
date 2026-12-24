@@ -1,3 +1,7 @@
+import {inboundWellness} from "./publicWellness.mjs";
+import {inboundBrain,finishBrain} from './publicBrain.mjs';
+import {manage} from "../lib/manageCheckin.mjs";
+import {purgeMood,collectTone} from "../lib/checkinMood.mjs";
 import {alertBody,approved,alertTemplate,deliverAlerts} from "../lib/trustedCheckin.mjs";
 import {effectiveDailyCallLimit} from "../../shared/contactPolicy.js";
 import {reveal,reserveAlertCall} from "../lib/publicCheckin.mjs";
@@ -65,6 +69,8 @@ function eligibility(c:Context){
 
 // Both Meta endpoints verify the raw signature before invoking this function.
 export async function receiveCheckins(payload:unknown,secret:string,handled:Set<string>){
+  await inboundWellness(payload,secret,handled);
+  await inboundBrain(payload,secret,handled);
   const c=active();
   if(!c||secret!==process.env[c.route.appSecretEnv])return;
   const allowed=eligibility(c);
@@ -83,19 +89,18 @@ async function memory(input: Record<string, unknown>) {
 }
 
 export async function finishCheckin(payload:unknown){
+  await finishBrain(payload);
   const c=active();
   if(!c)return;
   await finish(pool,c.key,c.route,payload);
   if(process.env.CHECKIN_MEMORY_ENABLED==="true")
-    await remember(pool,c.key,c.route,payload,memory).catch(() => {
-      // Do not pass database/provider errors or webhook contents into request logs.
-      throw new Error("Check-in memory unavailable");
-    });
+    await remember(pool,c.key,c.route,payload,memory).catch(() => undefined);
 }
 
 export async function runCheckins(){
   const c=active(),apiKey=process.env.ELEVENLABS_API_KEY;
   if(!c||!apiKey||!process.env.CRON_SECRET)return;
+  await purgeMood(pool,c.key).catch(()=>undefined);
   const headers={"xi-api-key":apiKey,"content-type":"application/json"};
   const base="https://api.elevenlabs.io/v1/convai/";
   await dispatch(pool,c.key,c.route,eligibility(c),async(body:unknown)=>{
@@ -111,6 +116,7 @@ export async function runCheckins(){
     });
     return response.messages?.[0]?.id;
   },memory);
+  await collectTone(pool,c.key,agent,apiKey).catch(()=>undefined);
   if(process.env.CHECKIN_MEMORY_ENABLED==="true"){
     const pendingRemoval=await pool.query("select id from communications_log where purpose=$1 and metadata->>'forget'='true' limit 20",[purpose]);
     for(const {id} of pendingRemoval.rows)await memory({id,purpose,remove:true}).catch(()=>undefined);
@@ -127,7 +133,7 @@ export async function runCheckins(){
       const response=await fetch(base+"conversations/"+id,{headers,redirect:"error",signal:AbortSignal.timeout(6000)});
       if(!response.ok)continue;
       const data=await response.json() as {conversation_id?:string;agent_id?:string};
-      if(data.conversation_id===id&&data.agent_id===agent)await finish(pool,c.key,c.route,{type:"post_call_transcription",data});
+      if(data.conversation_id===id&&data.agent_id===agent)await finish(pool,c.key,c.route,{type:"post_call_transcription",data},Date.now(),true);
     }
   }));
   await deliverAlerts(pool,purpose,c.key,c.route,reveal,
@@ -152,6 +158,11 @@ export async function runCheckins(){
     });
 }
 
+export async function voiceChange(header:string|undefined,body:unknown){
+ const c=active();
+ if(!c)return {error:"Unavailable"};
+ return manage(pool,c.key,header,body);
+}
 export async function requestWeeklyCheckin(req:Request,res:Response){
   res.set("Cache-Control","no-store");
   if(req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site"||!req.is("application/json"))return res.sendStatus(403);

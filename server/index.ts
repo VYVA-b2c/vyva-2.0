@@ -1,3 +1,4 @@
+import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
@@ -85,6 +86,8 @@ import { accountAuditRouter } from "./routes/accountAudit.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
+import {confirmBrain,playBrain} from "./routes/publicBrain.mjs";
+import { checkinDiagnostic } from "./routes/checkinDiagnostic.js";
 import { requestWeeklyCheckin } from "./routes/publicCheckin.js";
 import { checkAppointment, requestAppointment } from "./routes/privateAppointment.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
@@ -230,9 +233,21 @@ app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 
 // Public capability only. The parser and dispatch independently enforce the switch.
 app.get("/api/public/checkin/memory-enabled", (_req, res) => {
-  res.set("Cache-Control", "no-store").json({enabled: process.env.CHECKIN_MEMORY_ENABLED === "true"});
+  res.set("Cache-Control", "no-store").json({enabled: process.env.CHECKIN_MEMORY_ENABLED === "true",mood:process.env.CHECKIN_MOOD_ENABLED==="true"});
+});
+app.post("/api/public/checkin/manage_checkin_calls",express.json({limit:"4kb"}),async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  try{
+    const {voiceChange}=await import("./routes/publicCheckin.js");
+    const result=await voiceChange(req.get("x-vyva-checkin-secret"),req.body);
+    res.status("error" in result && result.error==="Unavailable"?403:200).json(result);
+  }catch{res.status(503).json({error:"Unavailable"})}
 });
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
+app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
+app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
+app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
+app.post("/api/public/wellness/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playWellness);
 app.post("/api/public/checkin/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), requestWeeklyCheckin);
 app.post("/api/private/checkin/readiness", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), checkAppointment);
 app.post("/api/private/checkin/once", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), requestAppointment);
@@ -395,6 +410,7 @@ app.use("/api/admin/marketing", authMiddleware, requireAdminUser, adminMarketing
 app.get("/api/admin/whatsapp/vyva-health/calling-check", authMiddleware, requireAdminUser, getVyvaHealthCallingDiagnostic);
 app.use("/api/admin/home/fast-help-outcomes", authMiddleware, requireAdminUser, adminHomeFastHelpOutcomesRouter);
 app.get("/api/admin/voice/timeline-events", authMiddleware, requireAdminUser, listAdminVoiceTimelineEventsHandler);
+app.post("/api/admin/voice/checkin-diagnostic", rateLimit({ windowMs: 60000, limit: 6 }), authMiddleware, requireAdminUser, checkinDiagnostic);
 app.get("/api/admin/voice/qa-reviews", authMiddleware, requireAdminUser, listVoiceQaSessionReviewsHandler);
 app.post("/api/admin/voice/qa-reviews", authMiddleware, requireAdminUser, saveVoiceQaSessionReviewHandler);
 app.get("/api/admin/voice/conversations", authMiddleware, requireAdminUser, listElevenLabsConversationsHandler);

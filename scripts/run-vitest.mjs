@@ -95,6 +95,7 @@ const databaseFreeBrainCoachTests = collectTests(
 
 const tests = [...new Set([
   ...clientTests, ...sharedTests, ...migrationTests, ...serverTests, ...databaseFreeBrainCoachTests,
+  "scripts/publicBrain.test.ts",
   "server/lib/brainCoach/replenish.test.ts",
   "server/memory/concierge.test.ts",
   "server/routes/sharedCoach.test.ts",

@@ -132,7 +132,7 @@ const personal=(()=>{
    field('autre','Autre sujet','Autre sujet…')
   }
   if(k==='ajouter'){
-   para('Aucun proche ne sera contacté. VYVA ne remplace pas les services d’urgence.')
+   para('Vous pouvez choisir qui prévenir et quand. VYVA ne remplace pas les services d’urgence.')
    btn(el,'Ajouter un proche',()=>{d.ajouter='oui';return move(1)},'medok')
   }
   if(k==='nom'){

@@ -65,11 +65,13 @@ for(const scenario of ["ack","fallback","stop","answered"]){
    appointment=b.conversation_initiation_client_data.dynamic_variables.appointment_id;
    return {success:true,conversation_id:"conv_"+appointment};
  },at);
- const end=value=>finish(db,key,route,{type:"post_call_transcription",data:{
-   ...data(value),agent_id:agent,conversation_id:"conv_"+appointment,metadata:{phone_call:{direction:"outbound",agent_number:"+"+route.digits,external_number:phone}},
+ const end=(value,poll=false)=>finish(db,key,route,{type:"post_call_transcription",data:{
+   ...(poll?{status:"done"}:data(value)),agent_id:agent,conversation_id:"conv_"+appointment,metadata:{phone_call:{direction:"outbound",agent_number:"+"+route.digits,external_number:phone}},
    conversation_initiation_client_data:{dynamic_variables:{appointment_id:appointment}}
- }},at);
+ }},at,poll);
  await tick();
+ await end(undefined,true);
+ assert.equal((await read()).outcome,"dispatched");
  await Promise.all([end("voicemail"),end("voicemail")]);
  const missed=await read();
  assert.equal(missed.misses,1);

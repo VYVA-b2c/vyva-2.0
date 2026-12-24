@@ -27,7 +27,14 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
   const secret="whsec_local_fixture_only";
   beforeAll(async()=>{
     const url=new URL(process.env.PACKAGE_TEST_DATABASE_URL!);
-    if(url.hostname!=="127.0.0.1" || url.port!=="55439" || url.pathname!=="/vyva_package_test") throw new Error("Requires dedicated local package test database");
+    if (
+      url.hostname !== "127.0.0.1" ||
+      url.pathname !== "/vyva_package_test" ||
+      url.search ||
+      !["postgres:", "postgresql:"].includes(url.protocol)
+    ) {
+      throw new Error("Requires dedicated local package test database");
+    }
     await pool.query(`drop schema public cascade; create schema public;
       do $$ begin if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if; if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if; end $$;
       create table profiles(id text primary key,full_name text,stripe_customer_id text,stripe_subscription_id text,subscription_tier text default 'free',subscription_status text default 'active',trial_ends_at timestamptz,updated_at timestamptz);

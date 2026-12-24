@@ -234,7 +234,7 @@ export function apply(state, links, ctx, cmd, flags) {
       tenant,
       alias: link.alias,
       source: agent,
-      ...(ctx.checkinScope ? { checkinScope: ctx.checkinScope } : {}),
+      ...(ctx.checkinScope ? { checkinScope: ctx.checkinScope,briefLanguage:ctx.briefLanguage } : {}),
       ...(category === 'guidance' ? { cue } : {}),
       created: now,
       ...(isCatalog(category)
@@ -329,7 +329,7 @@ export function apply(state, links, ctx, cmd, flags) {
       revision: state.revision,
       facts: selected.map((i) => ({
         ...(isCatalog(i.category) ? { category: i.category } : {}),
-        ...(ctx.checkinScope ? {checkinId:i.id} : {}),
+        ...(ctx.checkinScope ? {checkinId:i.id,briefLanguage:i.briefLanguage} : {}),
         text: i.text,
         source: i.source,
         created: i.created,
@@ -401,6 +401,7 @@ export function apply(state, links, ctx, cmd, flags) {
     state.items.forEach(retire)
     state.grants = []
     state.scheduledVoice = null
+    delete state.ideaHistory
     state.clearAt = now
   } else if (['remove', 'restrict', 'correct'].includes(op)) {
     const item = state.items.find((i) => i.id === cmd.id && !i.deleted)

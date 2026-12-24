@@ -46,7 +46,7 @@ for (const wa of [false, true])
           payload=JSON.parse(options.body);
           return {status:429};
         }
-        return {ok:true,json:async()=>({enabled})};
+        return {ok:true,json:async()=>({enabled,mood:true})};
       },
       checkin: {
         message: () => wa,
@@ -67,6 +67,7 @@ for (const wa of [false, true])
       },
       personal: {
         forCheckin: () => ({
+          proche: { nom: "Ana", numero: "+34600000001", quand: "un", canal: "appel", autorisation: "oui", accord: "oui" },
           profil: { sujets: ["musique"], autre: "football" },
         }),
       },
@@ -80,6 +81,8 @@ for (const wa of [false, true])
     assert(!nodes.some(n=>n.tag==="a"));
     await action.onclick();
     const result=schedule(payload);
+    assert.equal(result.proche?.participant_first_name,wa?undefined:"Fiction");
+    assert.equal(result.proche?.numero,wa?undefined:"+34600000001");
     assert.equal(result.channel,wa?"whatsapp":"phone");
     assert.equal(result.language,"fr");
     assert.equal(result.time,wa?"23:59":"00:00");
@@ -87,9 +90,16 @@ for (const wa of [false, true])
     if(wa||!enabled){assert(!checkbox);assert(!result.form);continue}
     assert.equal(checkbox.checked,false);
     assert.equal(result.form.memory,false);
+    const mood=nodes.filter(n=>n.type==="checkbox")[1];
+    assert.equal(mood.checked,false);
+    assert.equal(result.form.mood,false);
+    process.env.CHECKIN_MOOD_ENABLED="true";
+    mood.checked=true;
     assert.deepEqual(result.form.topics,["musique"]);
     checkbox.checked=true;
     await action.onclick();
     assert.equal(schedule(payload).form.memory,true);
+    assert.equal(schedule(payload).form.ai_memory,true);
+    assert.equal(schedule(payload).form.mood,true);
   }
 console.log("PASS wizard request formatting");
