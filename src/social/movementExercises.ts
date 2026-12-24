@@ -32,10 +32,10 @@ type NarratedMovementStepVideos = Partial<Record<MovementExerciseCardId, Partial
 const NARRATED_MOVEMENT_STEP_VIDEOS: NarratedMovementStepVideos = {
   // Add narrated assets here only after their Google Vids master has passed preview QA and the approved MP4 has been exported.
   "chair-yoga": {
-    "seated-tall": "/assets/movement/narrated/chair-yoga-step-01-seated-tall.mp4",
+    "seated-tall": "/assets/movement/narrated/chair-yoga-step-01-seated-tall-v2.mp4",
     "shoulder-roll": "/assets/movement/narrated/chair-yoga-step-02-shoulder-roll.mp4",
     "overhead-reach": "/assets/movement/narrated/chair-yoga-step-03-overhead-reach.mp4",
-    "side-change": "/assets/movement/narrated/chair-yoga-step-04-side-change.mp4",
+    "side-change": "/assets/movement/narrated/chair-yoga-step-04-side-change-v2.mp4",
   },
   "tai-chi": {
     "standing-support": "/assets/movement/narrated/tai-chi-step-01-standing-support.mp4",

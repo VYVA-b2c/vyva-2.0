@@ -933,7 +933,7 @@ describe("RoomScreen movement room", () => {
 
   it("looks up approved narrated assets without replacing silent fallbacks", () => {
     expect(getNarratedMovementStepVideo("chair-yoga", 0, "seated-tall", "en")).toBe(
-      "/assets/movement/narrated/chair-yoga-step-01-seated-tall.mp4",
+      "/assets/movement/narrated/chair-yoga-step-01-seated-tall-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("chair-yoga", 0, "shoulder-roll", "en")).toBeUndefined();
     expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "en")).toBe(
@@ -943,7 +943,7 @@ describe("RoomScreen movement room", () => {
       "/assets/movement/narrated/chair-yoga-step-03-overhead-reach.mp4",
     );
     expect(getNarratedMovementStepVideo("chair-yoga", 3, "side-change", "en")).toBe(
-      "/assets/movement/narrated/chair-yoga-step-04-side-change.mp4",
+      "/assets/movement/narrated/chair-yoga-step-04-side-change-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("tai-chi", 0, "standing-support", "en")).toBe(
       "/assets/movement/narrated/tai-chi-step-01-standing-support.mp4",
