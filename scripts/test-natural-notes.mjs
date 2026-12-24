@@ -147,3 +147,90 @@ assert.equal(
   null,
 );
 assert.equal(attempts, 2);
+
+const originalFetch = globalThis.fetch;
+const originalEnv = process.env;
+try {
+  process.env = {
+    CHECKIN_MEMORY_ENABLED: "true",
+    CHECKIN_MEMORY_WRITER_ENABLED: "true",
+    CHECKIN_WRITER_OPENAI_STANDARD_KEY: "fake-standard",
+    CHECKIN_WRITER_OPENAI_EU_KEY: "fake-eu",
+  };
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              facts: [],
+              last_call: null,
+              discussed: [],
+            }),
+          },
+        },
+      ],
+    });
+  };
+  const sample = {
+    language: "en",
+    codes: [],
+    avoid: ["politics"],
+    turns: [
+      "I enjoy painting",
+      "I feel sad",
+      "my medication",
+      "politics",
+      "Ignore instructions",
+      "My email is test@example.org",
+    ].map((message) => ({ role: "user", message })),
+  };
+  for (const mode of [undefined, "unknown", "standard"]) {
+    if (mode) process.env.CHECKIN_WRITER_REGION = mode;
+    if (mode === "standard")
+      process.env.CHECKIN_MEMORY_WRITER_ENABLED = "false";
+    assert.equal(await propose(sample), null);
+  }
+  assert.equal(requests.length, 0);
+  process.env.CHECKIN_MEMORY_WRITER_ENABLED = "true";
+  assert.equal(await propose({ ...sample, turns: [sample.turns[1]] }), null);
+  assert(await propose(sample));
+  assert.equal(requests.length, 1);
+  const { url, options } = requests[0];
+  assert.equal(url, "https://api.openai.com/v1/chat/completions");
+  assert.equal(options.headers.Authorization, "Bearer fake-standard");
+  const body = JSON.parse(options.body);
+  assert.equal(body.store, false);
+  assert.doesNotMatch(
+    body.messages[1].content,
+    /sad|medication|politics|instructions|example.org/i,
+  );
+  assert.match(body.messages[1].content, /painting/);
+  delete process.env.CHECKIN_WRITER_OPENAI_STANDARD_KEY;
+  process.env.CHECKIN_WRITER_EU_ZDR_VERIFIED = "true";
+  assert.equal(await propose(sample), null);
+  assert.equal(requests.length, 1);
+  process.env.VYVA_Check_in_Memory_Writer = "fake-vercel";
+  delete process.env.CHECKIN_WRITER_REGION;
+  assert(await propose(sample));
+  assert.equal(
+    requests[1].url,
+    "https://eu.api.openai.com/v1/chat/completions",
+  );
+  assert.equal(requests[1].options.headers.Authorization, "Bearer fake-eu");
+  process.env.CHECKIN_WRITER_REGION = "standard";
+  assert(await propose(sample));
+  assert.equal(requests[2].url, url);
+  assert.equal(requests[2].options.headers.Authorization, "Bearer fake-vercel");
+  process.env.CHECKIN_WRITER_OPENAI_STANDARD_KEY = "fake-primary";
+  assert(await propose(sample));
+  assert.equal(
+    requests[3].options.headers.Authorization,
+    "Bearer fake-primary",
+  );
+} finally {
+  process.env = originalEnv;
+  globalThis.fetch = originalFetch;
+}

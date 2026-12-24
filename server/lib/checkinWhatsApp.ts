@@ -47,6 +47,12 @@ export function checkinMessage(request: z.infer<typeof checkinSend>) {
     ] } };
 }
 
+const programmeStop = /^(stop|baja|arrêt|arreter|cancelar|annuler|parar|stopp|abbrechen) (wellness|bien[- ][eê]tre|bienestar|bem[- ]estar|wohlbefinden|wohlfühlen|brain|brain coach)[.!]?$/i;
+
+/** "STOP WELLNESS" or "STOP BRAIN": ends that programme only. The same words are accepted by
+ * wellnessSchedule.mjs and brainSchedule.mjs, which act on them. */
+export const stopsOneProgramme = (text: string) => programmeStop.test(text.normalize("NFC").replace(/\s+/g, " ").trim());
+
 export type CheckinEvent =
   | { type: "press"; reference: string; id: string; from: string }
   | { type: "reply"; reference: string; id: string; from: string; text: string }

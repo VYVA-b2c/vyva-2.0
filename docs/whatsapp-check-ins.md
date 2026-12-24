@@ -9,7 +9,7 @@ Sending is off until `VYVA_CHECKIN_WHATSAPP_ENABLED=1`. Switching it off stops c
 - **Number:** the requested country in `BC_WHATSAPP_MARKETS`, then the approved exception (`transitionalMarket`). With neither, nothing is sent. Replies use the number stored with the original check-in, even if its country has since moved.
 - **Template:** must be approved, in the Utility category, take one name, and have the button only when it was asked for.
 - **Once only:** each check-in is claimed in `communications_log` before Meta is contacted. If Meta's answer is lost, it stays `pending` and is not sent again. A refusal is recorded as `failed` and is not repeated either.
-- **STOP:** saved before the console is told, so no automatic reply follows.
+- **STOP:** saved before the console is told, so no automatic reply follows. `STOP WELLNESS` and `STOP BRAIN` end only that programme, also when sent as an answer to a check-in.
 - **Stored:** a keyed hash of the phone number, never the name or the message text.
 
 ## Answers

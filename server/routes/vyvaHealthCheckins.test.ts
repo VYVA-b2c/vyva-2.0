@@ -18,7 +18,8 @@ vi.mock("../db.js", () => {
   };
   return { db };
 });
-import { checkinTemplateReady, signCheckinEvent } from "../lib/checkinWhatsApp.js";
+import { checkinTemplateReady, signCheckinEvent, stopsOneProgramme } from "../lib/checkinWhatsApp.js";
+import { healthInboundMessages } from "../lib/vyvaHealthInbound.js";
 import { forwardCheckinEvents } from "./vyvaHealthCheckinInbound.js";
 import { postMarketCallingEvent } from "./vyvaHealthPrivateCalling.js";
 import { postScheduledLive } from "./vyvaHealthScheduledLive.js";
@@ -224,6 +225,34 @@ it("saves STOP before telling the console and leaves it for the existing opt-out
   await forwardCheckinEvents(incoming({ type: "text", text: { body: "STOP" }, ...quoted }), "fr-app", handled, send);
   expect(send).toHaveBeenCalledTimes(1);
   expect(handled.size).toBe(0);
+});
+
+it("ends only the named programme when STOP WELLNESS answers a check-in", async () => {
+  const answer = (body: string) => incoming({ type: "text", text: { body }, ...quoted });
+  // Wellness already acted on it.
+  const send = consoleApp();
+  state.rows = [[sentRow]];
+  await forwardCheckinEvents(answer("STOP WELLNESS"), "fr-app", new Set(["wamid.in"]), send);
+  expect(send).not.toHaveBeenCalled();
+  // Wellness is switched off here, so a person must see the request.
+  const handled = new Set<string>();
+  state.rows = [[sentRow]];
+  await forwardCheckinEvents(answer("Stop  bien-être."), "fr-app", handled, send);
+  expect(events(send)).toEqual([expect.objectContaining({ type: "reply", text: "Stop  bien-être." })]);
+  expect([...handled]).toEqual(["wamid.in"]);
+  expect(state.inserted).toEqual([]);
+  // STOP VYVA is handled elsewhere too, but still ends check-ins.
+  state.rows = [[sentRow]];
+  await forwardCheckinEvents(answer("STOP VYVA"), "fr-app", new Set(["wamid.in"]), send);
+  expect(state.inserted).toHaveLength(1);
+  for (const text of ["STOP BRAIN", "stop brain coach", "Stopp Wohlbefinden", "parar bem-estar"]) expect(stopsOneProgramme(text)).toBe(true);
+  for (const text of ["STOP", "STOP VYVA", "Stop wellness, I fell", "stop everything"]) expect(stopsOneProgramme(text)).toBe(false);
+});
+
+it("keeps Wellness and Call me button payloads readable", () => {
+  for (const payload of ["wellness:call:1", "brain:1", "weekly:1", "vyva_call_me"])
+    expect(healthInboundMessages(incoming({ type: "button", button: { payload } }), "654321", "123456")[0].payload).toBe(payload);
+  expect(healthInboundMessages(incoming({ type: "button", button: { payload: "vyva_call_me2" } }), "654321", "123456")[0].payload).toBeUndefined();
 });
 
 it("reports delivery, and asks Meta to repeat what the console has not confirmed", async () => {

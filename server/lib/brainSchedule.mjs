@@ -16,7 +16,8 @@ export function next(p, now) {
   );
   return p.end && date.format(at) > p.end ? null : at;
 }
-export function plan(b, now = Date.now()) {
+export function plan(b, now = Date.now(), catalog = { voiceKeys, touchKeys }) {
+  const { voiceKeys, touchKeys } = catalog;
   if (
     !b ||
     b.consent !== true ||
@@ -65,7 +66,8 @@ export function plan(b, now = Date.now()) {
   ]) {
     if (
       games.some((g) => keys.includes(g)) !== enabled ||
-      (enabled ? ![1, 2, 3, 4, 5].includes(level) : level !== null)
+      (!catalog.noLevels &&
+        (enabled ? ![1, 2, 3, 4, 5].includes(level) : level !== null))
     )
       return;
   }
@@ -94,37 +96,14 @@ export function plan(b, now = Date.now()) {
   if (next(p, now)) return p;
 }
 export const purpose = "vyva_b2c_brain_weekly_v1";
-export function owner(key, phone) {
-  const recipient = createHmac("sha256", key)
-    .update(purpose + phone)
-    .digest("hex");
-  return {
-    recipient,
-    id: recipient
-      .slice(0, 32)
-      .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5"),
-  };
-}
-export function invitation(phone, p, nonce) {
-  const body = inviteBody(phone, p, nonce);
-  const [fields, ...buttons] = body.template.components;
-  fields.parameters[0].text += " · Brain Coach";
-  fields.parameters[2].text += " (" + p.start + " – " + (p.end || "∞") + ")";
-  for (const button of buttons)
-    button.parameters[0].payload = button.parameters[0].payload.replace(
-      "weekly:",
-      "brain:",
-    );
-  return body;
-}
 export const linkNeeded = (p) => p.channel === "whatsapp" || p.mode !== "voice";
-export function claim(p, now) {
+export function claim(p, now, issue = linkNeeded) {
   const retry = p.attempt > 0;
   const due = next(p, now);
   const day = date.format(now);
   const count = p.day === day ? p.count : 0;
   const token =
-    !retry && linkNeeded(p)
+    !retry && issue(p)
       ? "bc0311ff22aa" + randomBytes(26).toString("hex")
       : null;
   const state = {
@@ -178,15 +157,7 @@ export function outcome(p, event, route, agent, phone, now) {
   const reason = String(
     d.failure_reason ?? d.metadata?.termination_reason ?? "",
   ).toLowerCase();
-  const missed = [
-    "busy",
-    "no-answer",
-    "no_answer",
-    "no answer",
-    "user busy",
-    "call not answered",
-    "callee did not answer",
-  ].includes(reason);
+  const missed = isMissed(reason);
   const due = now + p.delay * 60000;
   const retry =
     (fail || d.status === "failed") &&
@@ -200,68 +171,18 @@ export function outcome(p, event, route, agent, phone, now) {
     ...(retry ? { due, attempt: p.attempted + 1 } : {}),
   };
 }
+export function isMissed(reason) {
+  return [
+    "busy",
+    "no-answer",
+    "no_answer",
+    "no answer",
+    "user busy",
+    "call not answered",
+    "callee did not answer",
+  ].includes(reason);
+}
 
-// A pending replacement cannot suspend a previously confirmed schedule.
-// Compare the full snapshot so STOP, a new confirmation or a concurrent worker wins once.
-export async function change(db, id, old, value) {
-  const r = await db.query(
-    "update communications_log set metadata=$4::jsonb where id=$1 and purpose=$2 and metadata=$3::jsonb returning id",
-    [id, purpose, JSON.stringify(old), JSON.stringify(value)],
-  );
-  return r.rows.length === 1;
-}
-export async function read(db, id) {
-  return (
-    await db.query(
-      "select metadata from communications_log where id=$1 and purpose=$2",
-      [id, purpose],
-    )
-  ).rows[0]?.metadata;
-}
-export async function request(
-  db,
-  key,
-  route,
-  phone,
-  p,
-  send,
-  now = Date.now(),
-) {
-  const { id, recipient } = owner(key, phone);
-  const nonce = randomUUID(),
-    pending = {
-      nonce,
-      created: now,
-      expires: now + 86400000,
-      sender: route.phoneId,
-      sealed: protect(key, JSON.stringify(p)),
-    };
-  const r = await db.query(
-    `insert into communications_log(id,channel,recipient,purpose,status,metadata)
- values($1,'whatsapp',$2,$3,'accepted',$4::jsonb) on conflict(id) do update
- set metadata=communications_log.metadata || excluded.metadata where communications_log.purpose=$3
- and coalesce((communications_log.metadata->>'requested')::bigint,0)<=$5 returning id`,
-    [
-      id,
-      recipient,
-      purpose,
-      JSON.stringify({ pending, requested: now }),
-      now - 60000,
-    ],
-  );
-  if (!r.rows.length) return false;
-  const parent = await send(invitation(phone, p, nonce));
-  if (!parent?.startsWith("wamid.")) throw Error("Missing receipt");
-  return (
-    (
-      await db.query(
-        `update communications_log set metadata=jsonb_set(metadata,'{pending,parent}',to_jsonb($3::text))
- where id=$1 and purpose=$2 and metadata->'pending'->>'nonce'=$4 returning id`,
-        [id, purpose, parent, nonce],
-      )
-    ).rows.length === 1
-  );
-}
 const copy = {
   fr: [
     "Brain Coach est programmé. Pour arrêter, envoyez STOP BRAIN.",
@@ -294,68 +215,167 @@ const copy = {
     "O horário já passou. Escolha outro.",
   ],
 };
-export async function receiveBrain(db, key, route, m, reply, now = Date.now()) {
-  const stop =
-    m.type === "text" &&
-    /^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva| brain| brain coach)?[.!]?$/i.test(
-      m.text.trim(),
-    );
-  const specific = stop && /brain/i.test(m.text);
-  if (!stop && !m.payload?.startsWith("brain:")) return false;
-  const { id } = owner(key, m.from),
-    stamp = Date.parse(m.receivedAt);
-  if (!Number.isFinite(stamp) || stamp > now + 60000) return !stop || specific;
-  for (let i = 0; i < 5; i++) {
-    const old = await read(db, id),
-      v = old?.pending;
-    if (stop) {
-      if (!old || (!old.active && !v)) return specific;
-      const active =
-        old.active?.sender === route.phoneId &&
-        stamp + 999 >= old.active.confirmed;
-      const pending = v?.sender === route.phoneId && stamp + 999 >= v.created;
-      if (!active && !pending) return specific;
-      const result = {
-        ...old,
-        ...(active ? { active: null } : {}),
-        ...(pending ? { pending: null } : {}),
-      };
-      if (!(await change(db, id, old, result))) continue;
-      if (specific && active && now - stamp < 86400000)
-        await reply(copy[old.active.language][2]);
-      return specific;
-    }
-    if (
-      !v ||
-      v.sender !== route.phoneId ||
-      !v.parent ||
-      v.parent !== m.replyTo ||
-      stamp + 999 < v.created ||
-      now >= v.expires
-    )
-      return true;
-    const p = JSON.parse(reveal(key, v.sealed));
-    const button = invitation(m.from, p, v.nonce)
-      .template.components.slice(1)
-      .findIndex((b) => b.parameters[0].payload === m.payload);
-    if (button < 0) return true;
-    const due = next(p, now);
-    const value = { ...old, pending: null };
-    if (!button && due)
-      value.active = {
-        ...p,
-        due,
-        attempt: 0,
-        confirmed: now,
-        number: protect(key, m.from),
-        sender: route.phoneId,
-        line: route.line,
-        day: old.active?.day ?? null,
-        count: old.active?.count || 0,
-      };
-    if (!(await change(db, id, old, value))) continue;
-    await reply(copy[p.language][button ? 1 : due ? 0 : 3]);
-    return true;
+
+export function scheduleStore({
+  purpose,
+  label,
+  prefix,
+  copy,
+  stopPattern,
+  specificPattern,
+}) {
+  function owner(key, phone) {
+    const recipient = createHmac("sha256", key)
+      .update(purpose + phone)
+      .digest("hex");
+    return {
+      recipient,
+      id: recipient
+        .slice(0, 32)
+        .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5"),
+    };
   }
-  throw Error("Concurrent Brain Coach change");
+  function invitation(phone, p, nonce) {
+    const body = inviteBody(phone, p, nonce);
+    const [fields, ...buttons] = body.template.components;
+    fields.parameters[0].text += " · " + label;
+    fields.parameters[2].text += " (" + p.start + " – " + (p.end || "∞") + ")";
+    for (const button of buttons)
+      button.parameters[0].payload = button.parameters[0].payload.replace(
+        "weekly:",
+        prefix,
+      );
+    return body;
+  }
+  async function change(db, id, old, value) {
+    const r = await db.query(
+      "update communications_log set metadata=$4::jsonb where id=$1 and purpose=$2 and metadata=$3::jsonb returning id",
+      [id, purpose, JSON.stringify(old), JSON.stringify(value)],
+    );
+    return r.rows.length === 1;
+  }
+  async function read(db, id) {
+    return (
+      await db.query(
+        "select metadata from communications_log where id=$1 and purpose=$2",
+        [id, purpose],
+      )
+    ).rows[0]?.metadata;
+  }
+  async function request(db, key, route, phone, p, send, now = Date.now()) {
+    const { id, recipient } = owner(key, phone);
+    const nonce = randomUUID(),
+      pending = {
+        nonce,
+        created: now,
+        expires: now + 86400000,
+        sender: route.phoneId,
+        sealed: protect(key, JSON.stringify(p)),
+      };
+    const r = await db.query(
+      `insert into communications_log(id,channel,recipient,purpose,status,metadata)
+ values($1,'whatsapp',$2,$3,'accepted',$4::jsonb) on conflict(id) do update
+ set metadata=communications_log.metadata || excluded.metadata where communications_log.purpose=$3
+ and coalesce((communications_log.metadata->>'requested')::bigint,0)<=$5 returning id`,
+      [
+        id,
+        recipient,
+        purpose,
+        JSON.stringify({ pending, requested: now }),
+        now - 60000,
+      ],
+    );
+    if (!r.rows.length) return false;
+    const parent = await send(invitation(phone, p, nonce));
+    if (!parent?.startsWith("wamid.")) throw Error("Missing receipt");
+    return (
+      (
+        await db.query(
+          `update communications_log set metadata=jsonb_set(metadata,'{pending,parent}',to_jsonb($3::text))
+ where id=$1 and purpose=$2 and metadata->'pending'->>'nonce'=$4 returning id`,
+          [id, purpose, parent, nonce],
+        )
+      ).rows.length === 1
+    );
+  }
+  async function receive(db, key, route, m, reply, now = Date.now()) {
+    const stop = m.type === "text" && stopPattern.test(m.text.trim());
+    const specific = stop && specificPattern.test(m.text);
+    if (!stop && !m.payload?.startsWith(prefix)) return false;
+    const { id } = owner(key, m.from),
+      stamp = Date.parse(m.receivedAt);
+    if (!Number.isFinite(stamp) || stamp > now + 60000)
+      return !stop || specific;
+    for (let i = 0; i < 5; i++) {
+      const old = await read(db, id),
+        v = old?.pending;
+      if (stop) {
+        if (!old || (!old.active && !v)) return specific;
+        const active =
+          old.active?.sender === route.phoneId &&
+          stamp + 999 >= old.active.confirmed;
+        const pending = v?.sender === route.phoneId && stamp + 999 >= v.created;
+        if (!active && !pending) return specific;
+        const result = {
+          ...old,
+          ...(active ? { active: null } : {}),
+          ...(pending ? { pending: null } : {}),
+        };
+        if (!(await change(db, id, old, result))) continue;
+        if (specific && active && now - stamp < 86400000)
+          await reply(copy[old.active.language][2]);
+        return specific;
+      }
+      if (
+        !v ||
+        v.sender !== route.phoneId ||
+        !v.parent ||
+        v.parent !== m.replyTo ||
+        stamp + 999 < v.created ||
+        now >= v.expires
+      )
+        return true;
+      const p = JSON.parse(reveal(key, v.sealed));
+      const button = invitation(m.from, p, v.nonce)
+        .template.components.slice(1)
+        .findIndex((b) => b.parameters[0].payload === m.payload);
+      if (button < 0) return true;
+      const due = next(p, now);
+      const value = { ...old, pending: null };
+      if (!button && due)
+        value.active = {
+          ...p,
+          due,
+          attempt: 0,
+          confirmed: now,
+          number: protect(key, m.from),
+          sender: route.phoneId,
+          line: route.line,
+          day: old.active?.day ?? null,
+          count: old.active?.count || 0,
+        };
+      if (!(await change(db, id, old, value))) continue;
+      await reply(copy[p.language][button ? 1 : due ? 0 : 3]);
+      return true;
+    }
+    throw Error("Concurrent schedule change");
+  }
+
+  return { owner, invitation, change, read, request, receive };
 }
+export const {
+  owner,
+  invitation,
+  change,
+  read,
+  request,
+  receive: receiveBrain,
+} = scheduleStore({
+  purpose,
+  label: "Brain Coach",
+  prefix: "brain:",
+  copy,
+  stopPattern:
+    /^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva| brain| brain coach)?[.!]?$/i,
+  specificPattern: /brain/i,
+});

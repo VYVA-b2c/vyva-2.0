@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { registeredSenders, senderForReceipt, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
-import { callMePayload, checkinPurpose, checkinReplyPurpose, signCheckinEvent, type CheckinEvent } from "../lib/checkinWhatsApp.js";
+import { callMePayload, checkinPurpose, checkinReplyPurpose, signCheckinEvent, stopsOneProgramme, type CheckinEvent } from "../lib/checkinWhatsApp.js";
 import { chooseHealthFollowup, healthDeliveryStatuses, healthInboundMessages, type HealthInbound } from "../lib/vyvaHealthInbound.js";
 import { recipientHash, saveScheduledMarketOptOut, scheduledOptOutPurpose } from "./vyvaHealthScheduledLive.js";
 
@@ -74,6 +74,10 @@ export async function forwardCheckinEvents(payload: unknown, secret: string, han
     if (process.env[sender.appSecretEnv] !== secret) continue;
     for (const message of healthInboundMessages(payload, sender.phoneId, sender.accountId)) {
       if (["system", "unsupported", "unknown"].includes(message.type) || (!message.replyTo && handled.has(message.id))) continue;
+      // Ending Wellness or Brain Coach, even as an answer to a check-in, leaves check-ins on.
+      // Once that programme has dealt with it, there is nothing for the care team to read.
+      const oneProgramme = message.type === "text" && stopsOneProgramme(message.text);
+      if (oneProgramme && handled.has(message.id)) continue;
       const reference = await answeredCheckin(key, message, sender);
       if (!reference) continue;
       const base = { reference, id: message.id, from: message.from };
@@ -83,7 +87,7 @@ export async function forwardCheckinEvents(payload: unknown, secret: string, han
       }
       // Saved first, so the console's answer to a STOP is refused. The message also
       // continues to the existing opt-out records.
-      const stop = chooseHealthFollowup(message.text).optOut;
+      const stop = !oneProgramme && chooseHealthFollowup(message.text).optOut;
       if (stop) await saveScheduledMarketOptOut(key, message.from, message.id, sender);
       await forward(key, { type: "reply", ...base, text: message.text || `[${message.type}]` }, send);
       if (!stop) handled.add(message.id);

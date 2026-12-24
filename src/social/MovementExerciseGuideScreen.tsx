@@ -5,13 +5,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useLanguage } from "@/i18n";
 import { apiFetch } from "@/lib/queryClient";
 import { useVyvaVoice } from "@/hooks/useVyvaVoice";
-import { recordAgentContextUpdate } from "@/lib/agentAppContext";
-import {
-  routineIdFromWellnessToolParameters,
-  subscribeWellnessVoiceTools,
-  type WellnessVoiceToolName,
-  type WellnessVoiceToolResult,
-} from "@/lib/wellnessVoiceBridge";
+
+import WellnessPlayer from "./WellnessPlayer";
 import MovementStepAnimation from "./MovementStepAnimation";
 import {
   MOVEMENT_EXERCISE_SESSIONS,
@@ -383,6 +378,18 @@ async function playNarratedMovementVideo() {
 }
 
 export default function MovementExerciseGuideScreen() {
+  const voice=useVyvaVoice()
+  const {exerciseId}=useParams()
+  const {language}=useLanguage()
+  const navigate=useNavigate()
+  // Keep the existing conversation owner. Never mount the stand-alone voice
+  // guide (including its stopVoice cleanup) over a connected session.
+  const [connected]=useState(()=>voice.status==="connected"||voice.isConnecting)
+  if(connected)return <><button className="p-4" onClick={()=>navigate(-1)}>←</button>
+    <WellnessPlayer initial={exerciseId} language={language} notify={voice.sendContextUpdate}/></>
+  return <StandaloneGuide/>
+}
+function StandaloneGuide(){
   const { exerciseId } = useParams<{ exerciseId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -587,7 +594,7 @@ export default function MovementExerciseGuideScreen() {
       setRunState("blocked");
       return;
     }
-    if (!hasAutoStartIntent && !browserHasUserActivation) {
+    if (!hasAutoStartIntent || !browserHasUserActivation) {
       setRunState("blocked");
       return;
     }
@@ -603,89 +610,7 @@ export default function MovementExerciseGuideScreen() {
     void startVyvaGuide(stepIndex);
   }, [startVyvaGuide, stepIndex]);
 
-  const handleWellnessVoiceTool = useCallback((name: WellnessVoiceToolName, parameters: Record<string, unknown>): WellnessVoiceToolResult => {
-    if (!exercise) return { ok: false, code: "wellness_routine_unavailable", activity: "wellness_routine" };
 
-    if (name === "pause_wellness_routine") {
-      stopVoice();
-      setRunState("paused");
-      recordAgentContextUpdate({
-        summary: `Wellness routine paused by voice: ${exercise.title} (${exercise.id}).`,
-        path: `/social-rooms/morning-movement/exercises/${exercise.id}`,
-      });
-      return {
-        ok: true,
-        code: "routine_paused",
-        activity: "wellness_routine",
-        routine_id: exercise.id,
-        routine_title: exercise.title,
-        session_state: "paused",
-      };
-    }
-
-    if (name === "resume_wellness_routine") {
-      void startVyvaGuide(stepIndex);
-      return {
-        ok: true,
-        code: "routine_resuming",
-        activity: "wellness_routine",
-        routine_id: exercise.id,
-        routine_title: exercise.title,
-        session_state: "running",
-      };
-    }
-
-    if (name === "stop_wellness_routine") {
-      stopVoice();
-      navigate(guideReturnPath);
-      return {
-        ok: true,
-        code: "routine_stopped",
-        activity: "wellness_routine",
-        routine_id: exercise.id,
-        routine_title: exercise.title,
-        session_state: "stopped",
-      };
-    }
-
-    let routineId = routineIdFromWellnessToolParameters(parameters, language);
-    const adaptation = typeof parameters.adaptation === "string" ? parameters.adaptation.trim().toLowerCase() : "";
-    if (!routineId && name === "adapt_wellness_routine") {
-      if (adaptation.includes("calm") || adaptation.includes("breath")) routineId = "calm-breathing";
-      else if (adaptation.includes("seated") || adaptation.includes("easy") || adaptation.includes("easier")) routineId = "chair-yoga";
-    }
-
-    if (!routineId) {
-      return {
-        ok: false,
-        code: "routine_not_recognized",
-        activity: "wellness_routine",
-        routine_id: exercise.id,
-        routine_title: exercise.title,
-        session_state: "running",
-      };
-    }
-
-    const target = getMovementExerciseCards(movementLanguage).find((card) => card.id === routineId);
-    stopVoice();
-    setRunState("starting");
-    recordAgentContextUpdate({
-      summary: `Wellness routine changed by voice: ${target?.title ?? routineId} (${routineId}).`,
-      path: `/social-rooms/morning-movement/exercises/${routineId}`,
-    });
-    navigate(`/social-rooms/morning-movement/exercises/${routineId}`, { state: { autoStartVoiceGuide: true, returnTo: guideReturnPath } });
-    return {
-      ok: true,
-      code: name === "adapt_wellness_routine" ? "routine_adapted" : "routine_started",
-      activity: "wellness_routine",
-      routine_id: routineId,
-      routine_title: target?.title ?? routineId,
-      session_state: "routine_opening",
-      ...(adaptation ? { adaptation } : {}),
-    };
-  }, [exercise, guideReturnPath, language, movementLanguage, navigate, startVyvaGuide, stepIndex, stopVoice]);
-
-  useEffect(() => subscribeWellnessVoiceTools(handleWellnessVoiceTool), [handleWellnessVoiceTool]);
 
   const finishAndLog = useCallback(async () => {
     if (!exercise || !session || logStatus === "saving" || finishing.current) return;
