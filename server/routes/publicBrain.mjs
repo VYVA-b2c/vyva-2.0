@@ -1,4 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+  whatsappVoice, whatsappTemplate, whatsappTemplateReady, whatsappVoiceButton,
+  pinnedVoicePractice, publicVoicePractice, mediaConfig, supportsWhatsAppWorkflow,
+  openWhatsAppMedia, verifyMediaEvent, voiceFeedback, voiceTicketPattern, callIdPattern,
+} from "../lib/brainWhatsAppSchedule.mjs";
 import { pool } from "../db.js";
 import {
   marketSender,
@@ -140,6 +145,18 @@ export async function canDeliver(c, phone, p, initial, wellness) {
       ).length !== 1
     )
       return false;
+  } else if (whatsappVoice(p)) {
+    if (!mediaConfig(env) || !env.ELEVENLABS_API_KEY ||
+        !/^agent_[a-z0-9]+$/.test(agent() ?? "") || agent() === checkinAgent) return false;
+    const [available, info, settings] = await Promise.all([
+      templates(c, whatsappTemplate(p.mode)),
+      voice("agents/" + agent()),
+      graph(c, c.route.phoneId + "/settings"),
+    ]);
+    return whatsappTemplateReady(available, p.mode, language(p.language)) &&
+      info.agent_id === agent() && supportsWhatsAppWorkflow(info) &&
+      settings.calling?.status === "ENABLED" &&
+      settings.calling?.call_icon_visibility === "DISABLE_ALL";
   } else if (linkNeeded(p) && !p.attempt) {
     const list = await templates(c, template);
     if (
@@ -271,9 +288,10 @@ async function modify(id, call, fn) {
 export async function updateCall(id, call, fn, { read, change }) {
   for (let i = 0; i < 4; i++) {
     const old = await read(pool, id);
-    if (!old?.active || old.active.call !== call) return;
+    if (!old?.active || old.active.call !== call) return false;
     const active = fn(old.active);
-    if (!active || (await change(pool, id, old, { ...old, active }))) return;
+    if (!active) return false;
+    if (await change(pool, id, old, { ...old, active })) return true;
   }
   throw Error("Concurrent schedule update");
 }
@@ -316,26 +334,29 @@ async function deliver({ id, metadata: old }) {
   if (!(await eligible(c, phone, p, false)))
     throw Error("Delivery unavailable");
   if (Date.now() - p.due >= 120000) return;
-  const { state, token } = claim(p, now);
+  const waVoice = whatsappVoice(p);
+  const { state, token } = claim(p, now, waVoice ? (plan) => plan.mode === "dual" : linkNeeded);
+  const voiceTicket = waVoice ? "bc2_" + randomBytes(32).toString("hex") : null;
+  if (voiceTicket) {
+    state.whatsAppVoice = { ticket: hash(voiceTicket), status: "sending",
+      practice: pinnedVoicePractice(p, state.session) };
+  }
   if (!(await change(pool, id, old, { ...old, active: state }))) return;
   const current = async () =>
     Date.now() - p.due < 120000 &&
     (await read(pool, id))?.active?.call === state.call;
-  if (token && (await current())) {
+  if ((token || voiceTicket) && (await current())) {
     const receipt = await send(c, {
       messaging_product: "whatsapp",
       to: phone.slice(1),
       type: "template",
       template: {
-        name: template,
+        name: waVoice ? whatsappTemplate(p.mode) : template,
         language: { code: language(p.language) },
         components: [
-          {
-            type: "button",
-            sub_type: "url",
-            index: "0",
-            parameters: [{ type: "text", text: token }],
-          },
+          ...(token ? [{ type: "button", sub_type: "url", index: "0",
+            parameters: [{ type: "text", text: token }] }] : []),
+          ...(voiceTicket ? [whatsappVoiceButton(voiceTicket, p.mode)] : []),
         ],
       },
     });
@@ -343,6 +364,7 @@ async function deliver({ id, metadata: old }) {
       ...v,
       message: hash(receipt),
       outcome: p.channel === "whatsapp" ? "sent" : "claimed",
+      ...(waVoice ? { whatsAppVoice: { ...v.whatsAppVoice, status: "invited" } } : {}),
     }));
   }
   if (p.channel !== "phone" || !(await current())) return;
@@ -411,6 +433,124 @@ export async function runSchedule(purpose, deliver) {
   if (errors) throw Error("Schedule dispatch incomplete");
 }
 
+// Called only after Meta webhook and sender validation.
+export async function connectBrainWhatsApp(call, sender) {
+  const match = voiceTicketPattern.test(call.cta_payload ?? "");
+  if (!match) return false;
+  const phone = "+" + call.from.replace(/^\+/, "");
+  const c = forPhone(phone);
+  const config = mediaConfig(env);
+  if (!config || !liveScheduledRelayKey() || !c ||
+      sender.phoneId !== c.route.phoneId || sender.accountId !== c.route.accountId ||
+      !callIdPattern.test(call.id)) return true;
+  const id = owner(c.key, phone).id;
+  const old = await read(pool, id);
+  const p = old?.active;
+  const occurrence = hash(call.cta_payload);
+  if (!p || !whatsappVoice(p) || p.sender !== sender.phoneId ||
+      p.whatsAppVoice?.ticket !== occurrence || p.whatsAppVoice.status !== "invited" ||
+      p.expires <= Date.now() || reveal(c.key, p.number) !== phone ||
+      await scheduledContactOptedOut(liveScheduledRelayKey(), phone)) return true;
+  const voiceCall = { ...p.whatsAppVoice, status: "connecting", callId: call.id };
+  if (!(await change(pool, id, old, { ...old, active: { ...p, whatsAppVoice: voiceCall } }))) return true;
+  const act = (action, answer) => graph(c, c.route.phoneId + "/calls", {
+    messaging_product: "whatsapp", call_id: call.id, action,
+    ...(answer ? { session: { sdp_type: "answer", sdp: answer } } : {}),
+  }).then((result) => {
+    if (result.success !== true) throw Error("WhatsApp voice action failed");
+  });
+  const current = async () => {
+    const active = (await read(pool, id))?.active;
+    return active?.call === p.call && active.whatsAppVoice?.callId === call.id &&
+      ["connecting", "connected"].includes(active.whatsAppVoice.status);
+  };
+  try {
+    const agentId = agent();
+    if (!/^agent_[a-z0-9]+$/.test(agentId ?? "") || agentId === checkinAgent) throw Error("Missing scheduled agent");
+    const info = await voice("agents/" + agentId);
+    if (info.agent_id !== agentId || !supportsWhatsAppWorkflow(info)) throw Error("WhatsApp agent workflow unavailable");
+    const versionId = info.version_id;
+    const query = new URLSearchParams({ agent_id: agentId, version_id: versionId });
+    const { signed_url: signedUrl } = await voice("conversation/get-signed-url?" + query);
+    if (!(await current())) throw Error("Booking cancelled");
+    const reply = await openWhatsAppMedia(config, {
+      offer: call.session.sdp, occurrence, b2cSessionMode: p.mode,
+      practice: publicVoicePractice(voiceCall.practice),
+      voiceProvider: { name: "elevenlabs", agentId, versionId, signedUrl },
+    });
+    const connected = await modify(id, p.call, (active) => {
+      if (active.whatsAppVoice?.callId !== call.id || active.whatsAppVoice.status !== "connecting") return;
+      return { ...active, whatsAppVoice: { ...active.whatsAppVoice, status: "connected", sessionId: reply.sessionId } };
+    });
+    if (!connected || !(await current())) throw Error("Booking cancelled");
+    await act("pre_accept", reply.answer);
+    if (!(await current())) throw Error("Booking cancelled");
+    await act("accept", reply.answer);
+  } catch {
+    await act("terminate").catch(() => undefined);
+    await modify(id, p.call, (active) => ({ ...active, whatsAppVoice: {
+      ...active.whatsAppVoice, status: "failed", practice: null,
+    } }));
+  }
+  return true;
+}
+
+async function whatsAppOccurrence(data) {
+  const { rows } = await pool.query(
+    `select id,metadata from communications_log where purpose=$1 and
+      metadata->'active'->'whatsAppVoice'->>'ticket'=$2 and
+      metadata->'active'->'whatsAppVoice'->>'sessionId'=$3 limit 2`,
+    [purpose, data.occurrence, data.sessionId],
+  );
+  return rows.length === 1 ? rows[0] : undefined;
+}
+
+export async function brainWhatsAppFeedback(req, res) {
+  res.set("Cache-Control", "no-store");
+  const config = mediaConfig(env);
+  const data = key() && verifyMediaEvent(config?.key, "feedback", req.body, req.get("x-vyva-feedback"));
+  if (!data) return res.sendStatus(401);
+  try {
+    const record = await whatsAppOccurrence(data);
+    const active = record?.metadata.active;
+    if (active?.whatsAppVoice.status !== "connected") return res.sendStatus(410);
+    const phone = reveal(key(), active.number);
+    const relayKey = liveScheduledRelayKey();
+    if (!relayKey || await scheduledContactOptedOut(relayKey, phone)) return res.sendStatus(410);
+    const feedback = await voiceFeedback(active.whatsAppVoice.practice, data, async (number, answer, lang) =>
+      (await pool.query("select bc_editorial.score_numeric_match_key($1::jsonb,$2,$3) as score",
+        [JSON.stringify({number}), locales.find((l) => l.startsWith(lang + "-")), answer])).rows[0]?.score);
+    return res.json(feedback);
+  } catch { return res.sendStatus(503); }
+}
+
+export async function brainWhatsAppResults(req, res) {
+  res.set("Cache-Control", "no-store");
+  const config = mediaConfig(env);
+  const data = key() && verifyMediaEvent(config?.key, "result", req.body, req.get("x-vyva-result"));
+  if (!data) return res.sendStatus(401);
+  try {
+    const record = await whatsAppOccurrence(data);
+    if (!record) return res.sendStatus(204);
+    const { id, metadata } = record;
+    const p = metadata.active;
+    const call = p.whatsAppVoice;
+    if (call.status !== "connected") return res.sendStatus(204);
+    const c = forPhone(reveal(key(), p.number));
+    if (!c || p.sender !== c.route.phoneId) return res.sendStatus(503);
+    const result = await graph(c, c.route.phoneId + "/calls", {
+      messaging_product: "whatsapp", call_id: call.callId, action: "terminate",
+    }).catch(() => undefined);
+    // Meta can report the call already closed after the caller hung up.
+    if (!result?.success && data.metrics?.technicalStop !== true) return res.sendStatus(503);
+    await modify(id, p.call, (active) => {
+      if (active.whatsAppVoice.sessionId !== data.sessionId || active.whatsAppVoice.status !== "connected") return active;
+      return { ...active, whatsAppVoice: { ...active.whatsAppVoice, status: "finished", practice: null } };
+    });
+    return res.sendStatus(204);
+  } catch { return res.sendStatus(503); }
+}
+
 // Only return exercises, never a phone number, profile or schedule.
 // Claim on a deliberate tap, not a WhatsApp link preview.
 export async function playBrain(req, res) {
@@ -449,7 +589,7 @@ export async function playBrain(req, res) {
       ]),
     );
     const steps = p.games
-      .filter((k) => p.channel === "whatsapp" || touchKeys.includes(k))
+      .filter((k) => (p.channel === "whatsapp" && !whatsappVoice(p)) || touchKeys.includes(k))
       .map((k, i) => {
         const spoken = voiceKeys.includes(k),
           level = spoken ? p.voiceLevel : p.touchLevel;

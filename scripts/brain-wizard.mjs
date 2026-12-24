@@ -74,6 +74,7 @@ for (const canal of ["appel", "whatsapp"])
     assert.deepEqual(p.days, [1, 3]);
     assert.equal(p.retries, canal === "appel" ? 2 : 0);
     assert.equal(p.delay, canal === "appel" ? 10 : 0);
+    assert.equal(p.whatsappVoiceCall, canal === "whatsapp" ? true : undefined);
     if (mixed)
       assert.equal(
         requests[1][0],

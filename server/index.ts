@@ -86,7 +86,7 @@ import { accountAuditRouter } from "./routes/accountAudit.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
-import {confirmBrain,playBrain} from "./routes/publicBrain.mjs";
+import {confirmBrain,playBrain,brainWhatsAppFeedback,brainWhatsAppResults} from "./routes/publicBrain.mjs";
 import { checkinDiagnostic } from "./routes/checkinDiagnostic.js";
 import { requestWeeklyCheckin } from "./routes/publicCheckin.js";
 import { checkAppointment, requestAppointment } from "./routes/privateAppointment.js";
@@ -244,6 +244,8 @@ app.post("/api/public/checkin/manage_checkin_calls",express.json({limit:"4kb"}),
   }catch{res.status(503).json({error:"Unavailable"})}
 });
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
+app.post("/api/internal/brain/whatsapp/feedback", express.raw({type:"application/json",limit:"2kb"}), brainWhatsAppFeedback);
+app.post("/api/internal/brain/whatsapp/results", express.raw({type:"application/json",limit:"32kb"}), brainWhatsAppResults);
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);

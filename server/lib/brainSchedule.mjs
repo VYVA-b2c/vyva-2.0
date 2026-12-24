@@ -79,7 +79,10 @@ export function plan(b, now = Date.now(), catalog = { voiceKeys, touchKeys }) {
     (retries ? ![10, 15, 30].includes(delay) : delay !== 0)
   )
     return;
+  if (b.whatsappVoiceCall !== undefined &&
+      (b.whatsappVoiceCall !== true || channel !== "whatsapp" || mode === "touch")) return;
   const p = {
+    ...(b.whatsappVoiceCall ? { whatsappVoiceCall: true } : {}),
     language,
     channel,
     days,

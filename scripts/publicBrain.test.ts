@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { forwardScheduledCallingOffers } from "../server/routes/vyvaHealthPrivateCalling.js";
 import { generate, locales, touchKeys, voiceKeys } from "../server/lib/brainCoach/replenish.mjs";
 import { claim, owner, plan, purpose } from "../server/lib/brainSchedule.mjs";
 import { hash, routeFor } from "../server/lib/privateAppointment.mjs";
 import { protect } from "../server/lib/publicCheckin.mjs";
 import { marketSender } from "../server/lib/brainCoachWhatsAppRoutes.js";
-import { finishBrain, runBrain, spokenExercises } from "../server/routes/publicBrain.mjs";
+import { brainWhatsAppFeedback, brainWhatsAppResults, confirmBrain, finishBrain, inboundBrain, runBrain, spokenExercises } from "../server/routes/publicBrain.mjs";
 
 const { query, graph, fetchMock } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -217,4 +222,202 @@ describe("scheduled agent", () => {
     expect(graph).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+});
+
+// The same demo form posts the plan to confirmBrain. Providers and storage below are synthetic.
+it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the engine", async (mode) => {
+  const agentId = "agent_fixturewa", version = "agtvrsn_fixturewa", branch = "agtbrch_fixturewa";
+  const mediaKey = "k".repeat(48);
+  let studioSession = "c1320fd8-4219-45b1-a6d1-20e5a80ac07f";
+  vi.stubEnv("ELEVENLABS_BRAIN_SCHEDULE_AGENT_ID", agentId);
+  vi.stubEnv("B2C_BRAIN_WHATSAPP_MEDIA_URL", "https://fixture.example/api/brain-coach-scheduled-media");
+  vi.stubEnv("BC_STUDIO_SECRET", mediaKey);
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  const sender = marketSender("ES")!;
+  const route = routeFor(phone, { ...process.env, PRIVATE_CHECKIN_MARKET: "ES" }, [sender])!;
+  const id = owner(key, phone).id;
+  type Meta = {
+    pending?: Record<string, unknown> & { nonce?: string };
+    active?: Record<string, unknown> & { whatsAppVoice?: { ticket: string; status: string;
+      practice: { items: { id: string; key: { primary: string } }[] } | null } };
+  };
+  let metadata: Meta = {};
+  query.mockImplementation(async (sql: string, args: unknown[]) => {
+    if (sql.startsWith("insert into communications_log")) {
+      metadata = JSON.parse(args[3] as string);
+      return { rows: [{ id }] };
+    }
+    if (sql.startsWith("update communications_log set metadata=jsonb_set")) {
+      expect(args[3]).toBe(metadata.pending?.nonce);
+      metadata.pending!.parent = args[2];
+      return { rows: [{ id }] };
+    }
+    if (sql.startsWith("update communications_log set metadata=metadata-")) return { rows: [] };
+    if (sql.startsWith("select id,metadata from communications_log")) {
+      if (sql.includes("whatsAppVoice") && args[1] !== metadata.active?.whatsAppVoice?.ticket)
+        return { rows: [] };
+      return { rows: [{ id, metadata }] };
+    }
+    if (sql.startsWith("select metadata from communications_log")) return { rows: [{ metadata }] };
+    if (sql.startsWith("update communications_log set metadata=$4::jsonb")) {
+      expect(args.slice(0, 3)).toEqual([id, purpose, JSON.stringify(metadata)]);
+      metadata = JSON.parse(args[3] as string);
+      return { rows: [{ id }] };
+    }
+    throw new Error("Unexpected query");
+  });
+  type Message = { template?: { name: string; components: { sub_type: string; parameters: { payload?: string }[] }[] }; action?: string };
+  const actions: string[] = [];
+  const invites: Message[] = [];
+  graph.mockImplementation(async (_context, path: string, body?: Message) => {
+    if (path.endsWith("/settings")) return { calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } };
+    if (path.includes("message_templates")) {
+      const name = new URL("https://fixture.example/" + path).searchParams.get("name");
+      const buttons = name === "vyva_weekly_confirm_v1"
+        ? [{ type: "QUICK_REPLY", text: "Confirm" }, { type: "QUICK_REPLY", text: "Cancel" }]
+        : [...(mode === "dual" ? [{ type: "URL", url: "https://v2.vyva.life/brain-coach/scheduled#{{1}}" }] : []), { type: "VOICE_CALL" }];
+      return { data: [{ name, status: "APPROVED", category: "UTILITY", language: name === "vyva_weekly_confirm_v1" ? "en" : "en_GB",
+        components: [{ type: "BUTTONS", buttons }] }] };
+    }
+    if (path.endsWith("/messages") && body) {
+      if (body.template) invites.push(body);
+      return { messages: [{ id: "wamid.fixture" + invites.length }] };
+    }
+    if (path.endsWith("/calls") && body?.action) {
+      actions.push(body.action);
+      return { success: true };
+    }
+    throw new Error("Unexpected Graph operation");
+  });
+  const gatewayPath = process.env.B2C_WHATSAPP_GATEWAY_TEST_MODULE;
+  const gateway = gatewayPath
+    ? await createRequire(import.meta.url)("./brain-whatsapp-relay-fixture.mjs").mockedScheduledGateway(gatewayPath)
+    : null;
+  if (gateway) {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BC_UDP_READY", "true");
+    vi.stubEnv("BC_MEDIA_IP", "203.0.113.7");
+    vi.stubEnv("BC_MEDIA_PORT_MIN", "41000");
+    vi.stubEnv("BC_MEDIA_PORT_MAX", "41031");
+  }
+  type Practice = { items: { prompt: string; questions: string[] }[]; language: string };
+  let handoff!: { b2cPublicBooking: boolean; b2cSessionMode: string; occurrence: string; practice: Practice; practiceHash: string };
+  fetchMock.mockImplementation(async (url: string | URL, init?: RequestInit) => {
+    const endpoint = String(url);
+    if (endpoint.endsWith("agents/" + agentId)) return Response.json({
+      agent_id: agentId, version_id: version, branch_id: branch, main_branch_id: branch,
+      conversation_config: { agent: { dynamic_variables: { dynamic_variable_placeholders: {
+        scheduled_whatsapp: "false", session_mode: "none", voice_exercises: "none",
+      } } } },
+      workflow: { nodes: { start_node: { edge_order: ["to_b2c_whatsapp"] },
+        b2c_whatsapp_node: { label: "B2C scheduled WhatsApp (exercise engine)" } },
+        edges: { to_b2c_whatsapp: { target: "b2c_whatsapp_node" } } },
+    });
+    if (endpoint.includes("get-signed-url?")) return Response.json({
+      signed_url: "wss://api.elevenlabs.io/v1/convai/conversation?fixture=true",
+    });
+    if (endpoint === "https://fixture.example/api/brain-coach-scheduled-media") {
+      const raw = init?.body as string;
+      expect((init?.headers as Record<string, string>)["x-vyva-call-signature"])
+        .toBe("sha256=" + createHmac("sha256", mediaKey).update(raw).digest("hex"));
+      handoff = JSON.parse(raw);
+      expect(handoff.practiceHash).toBe(hash(JSON.stringify(handoff.practice)));
+      if (gateway) {
+        try {
+          const result = await gateway.negotiate(raw, (init?.headers as Record<string, string>)["x-vyva-call-signature"]);
+          const data = await result.clone().json();
+          studioSession = data.sessionId;
+          return result;
+        } finally { gateway.stop(); }
+      }
+      return Response.json({ contract:"scheduled-brain-coach-v1", b2cSessionMode:mode,
+        b2cPublicBooking:true, sessionId:studioSession, practiceHash:handoff.practiceHash, answer:"v=0 synthetic",
+        voiceProvider:{agentId,versionId:version} });
+    }
+    throw new Error("Unexpected provider operation");
+  });
+  const reply = () => {
+    const res = { set: vi.fn(), status: vi.fn(), sendStatus: vi.fn(), json: vi.fn() };
+    res.status.mockReturnValue(res);
+    return res;
+  };
+  const request = reply();
+  const elements: { tag: string; onclick?: () => Promise<void> }[] = [];
+  const createElement = (tag: string) => {
+    const node = { tag, append() {}, setAttribute() {}, querySelectorAll: () => [],
+      replaceChildren() {}, contains: () => true, focus() {} };
+    elements.push(node);
+    return node;
+  };
+  const page = readFileSync(new URL("../sites/vyva-demo/public-checkin.js", import.meta.url), "utf8");
+  vm.runInNewContext(page + ';checkinInvite.render(document.createElement("section"))', {
+    topicsChosen:new Set([1]), location:{hash:""}, AbortSignal, document:{createElement},
+    personal:{forCheckin:()=>({})}, contacts:{phone:()=>phone,language:()=>"en",availability:()=>""},
+    brain:{done:true,settings:()=>({mode:mode==="dual"?"duo":"voix",canal:"whatsapp",jours:"3",
+      heure:"12:01",debut:"2027-03-24",fin:"sans_fin",niveau_voix:3,niveau_ecran:mode==="dual"?2:null,
+      jeux:["opposites","immediate_story_recall",...(mode==="dual"?["number_trails"]:[])]})},
+    fetch:async (url:string, init:RequestInit) => {
+      expect(url).toBe("https://v2.vyva.life/api/public/brain/confirm");
+      await confirmBrain({ get: () => "https://vyva-demo.mokadigital.chatgpt.site", is: () => true,
+        body: JSON.parse(init.body as string) },request);
+      return Response.json({status:"pending"},{status:202});
+    },
+  });
+  await elements.find(node=>node.tag==="button")!.onclick!();
+  expect(request.sendStatus.mock.calls).toEqual([]);
+  expect(request.status).toHaveBeenCalledWith(202);
+  const event = (field: string, value: Record<string, unknown>) => ({
+    object:"whatsapp_business_account",entry:[{id:route.accountId,changes:[{field,
+      value:{metadata:{phone_number_id:route.phoneId},...value}}]}],
+  });
+  const payload = invites[0].template!.components[1].parameters[0].payload;
+  await inboundBrain(event("messages", { messages: [{ type:"button", id:"wamid.in",
+    from:phone.slice(1), timestamp:String(now/1000), context:{id:"wamid.fixture1"}, button:{payload} }] }),
+    "fixture-secret", new Set());
+  expect(metadata.active?.whatsappVoiceCall).toBe(true);
+  vi.spyOn(Date, "now").mockReturnValue(now + 60000);
+  await runBrain();
+  const buttons = invites[1].template!.components;
+  expect(buttons.map(b => b.sub_type)).toEqual(mode==="dual"?["url","voice_call"]:["voice_call"]);
+  const ticket = buttons.at(-1)!.parameters[1].payload!;
+  expect(ticket).toMatch(/^bc2_[a-f0-9]{64}$/);
+  expect(metadata.active?.whatsAppVoice?.ticket).toBe(hash(ticket));
+  expect(JSON.stringify(metadata)).not.toContain(ticket);
+  const call = { id:"wacid.fixture", from:phone.slice(1), event:"connect", direction:"USER_INITIATED",
+    timestamp:String((now+60000)/1000), cta_payload:ticket, session:{sdp_type:"offer",sdp:"v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\n"} };
+  await forwardScheduledCallingOffers(event("calls",{calls:[{...call,from:"34600000001"}]}), "fixture-secret");
+  expect(actions).toEqual([]);
+  await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
+  await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
+  expect(actions).toEqual(["pre_accept","accept"]);
+  expect(handoff).toMatchObject({ b2cPublicBooking:true, b2cSessionMode:mode, occurrence:hash(ticket) });
+  expect(handoff.practice.items.map(item => Object.keys(item).sort())).toEqual(
+    [0,1].map(() => ["activity","id","options","prompt","questions"]));
+  expect(handoff.practice.items[1].questions.length).toBeGreaterThan(0);
+
+  if (gateway) {
+    const [opening] = gateway.messages();
+    const variables = opening.dynamic_variables;
+    expect(variables.scheduled_whatsapp).toBe("true");
+    expect(variables.session_mode).toBe(mode);
+    expect(JSON.parse(variables.voice_exercises)).toEqual(handoff.practice.items.map(item =>
+      ({say:item.prompt,...(item.questions.length?{ask:item.questions.map(question=>({question}))}:{})})));
+  }
+
+  const signedEvent = (kind: string, data: Record<string, unknown>) => {
+    const body = Buffer.from(JSON.stringify({ occurrence:hash(ticket), sessionId:studioSession,
+      issued:Date.now(), ...data }));
+    return { body, get: () => createHmac("sha256",mediaKey).update(kind+"-v1:").update(body).digest("hex") };
+  };
+  const response = reply();
+  const item = metadata.active!.whatsAppVoice!.practice!.items[0];
+  const answer = signedEvent("feedback",{itemId:item.id,questionIndex:0,answer:item.key.primary});
+  await brainWhatsAppFeedback({...answer,get:()=> "0".repeat(64)}, response);
+  expect(response.sendStatus).toHaveBeenCalledWith(401);
+  await brainWhatsAppFeedback(answer, response);
+  expect(response.json).toHaveBeenCalledWith({feedback:"correct"});
+  await brainWhatsAppResults(signedEvent("result",{}),response);
+  await brainWhatsAppResults(signedEvent("result",{}),response);
+  expect(actions).toEqual(["pre_accept","accept","terminate"]);
+  expect(metadata.active?.whatsAppVoice).toMatchObject({status:"finished",practice:null});
 });

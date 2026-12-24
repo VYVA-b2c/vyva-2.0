@@ -1,0 +1,125 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { hash } from "./privateAppointment.mjs";
+import { generate, locales, voiceKeys } from "./brainCoach/replenish.mjs";
+
+export const whatsappVoice = (plan) =>
+  plan.channel === "whatsapp" && plan.whatsappVoiceCall === true && ["voice", "dual"].includes(plan.mode);
+export const digestPattern = /^[a-f0-9]{64}$/;
+export const voiceTicketPattern = /^bc2_[a-f0-9]{64}$/;
+export const callIdPattern = /^wacid\.[\w+=/-]{1,250}$/;
+export const sessionIdPattern = /^[a-f0-9-]{36}$/;
+const mac = (key, value) => createHmac("sha256", key).update(value).digest("hex");
+
+export function whatsappTemplate(mode) {
+  return "vyva_b2c_brain_coach_" + mode + "_v1";
+}
+
+export function whatsappTemplateReady(list, mode, language) {
+  const matches = list.filter((t) => t.name === whatsappTemplate(mode) &&
+    t.language === language && t.category === "UTILITY" && t.status === "APPROVED");
+  const buttons = matches[0]?.components?.find((x) => x.type === "BUTTONS")?.buttons;
+  if (matches.length !== 1 || !Array.isArray(buttons)) return false;
+  if (mode === "voice") return buttons.length === 1 && buttons[0].type === "VOICE_CALL";
+  return mode === "dual" && buttons.length === 2 && buttons[0].type === "URL" &&
+    buttons[0].url === "https://v2.vyva.life/brain-coach/scheduled#{{1}}" &&
+    buttons[1].type === "VOICE_CALL";
+}
+
+export function whatsappVoiceButton(ticket, mode) {
+  return { type: "button", sub_type: "voice_call", index: mode === "dual" ? "1" : "0",
+    parameters: [{ type: "ttl_minutes", ttl_minutes: 60 }, { type: "payload", payload: ticket }] };
+}
+
+export function pinnedVoicePractice(plan, session) {
+  const locale = locales.find((value) => value.startsWith(plan.language + "-"));
+  const items = plan.games.filter((game) => voiceKeys.includes(game)).map((game) => {
+    const { prompt, key } = generate(game, plan.voiceLevel, locale, session);
+    return { id: game, activity: game, prompt, questions: key.details?.map((q) => q.question) ?? [], key };
+  });
+  return { language: plan.language, difficulty: plan.voiceLevel, items };
+}
+
+export function publicVoicePractice({ language, difficulty, items }) {
+  return { language, difficulty, items: items.map(({ id, activity, prompt, questions }) =>
+    ({ id, activity, prompt, questions, options: [] })) };
+}
+
+const words = (value) => String(value).normalize("NFKC").toLowerCase()
+  .trim().replace(/[.,!?;:]+$/u, "").replace(/\s+/gu, " ");
+
+export async function voiceFeedback(practice, { itemId, questionIndex, answer }, numericScore) {
+  const item = practice.items.find(({ id }) => id === itemId);
+  if (!item || !Number.isSafeInteger(questionIndex) || questionIndex < 0 ||
+      questionIndex >= Math.max(1, item.questions.length) || typeof answer !== "string" ||
+      !answer.trim() || answer.length > 80) return { feedback: "unclear" };
+  const key = item.key;
+  if (key.participation) return { feedback: "participation" };
+  const candidate = words(answer);
+  if (!candidate) return { feedback: "unclear" };
+  if (key.sequence) {
+    const seq = candidate.split(/[\s,.-]+/u).map((token) => key.spoken_tokens?.[token] ?? token).join("");
+    if (!/^\d+$/.test(seq)) return { feedback: "unclear" };
+    return seq === key.sequence.join("") ? { feedback: "correct" }
+      : { feedback: "incorrect", reviewAnswer: key.sequence.join(" ") };
+  }
+  const number = key.number ?? key.count;
+  if (number !== undefined) {
+    const score = await numericScore(number, answer, practice.language);
+    return score === 1 ? { feedback: "correct" } : score === 0
+      ? { feedback: "incorrect", reviewAnswer: String(number) } : { feedback: "unclear" };
+  }
+  const variants = key.details?.[questionIndex]?.variants ?? key.accept ?? [];
+  if (variants.map(words).includes(candidate)) return { feedback: "correct" };
+  if (key.reject?.map(words).includes(candidate)) return { feedback: "incorrect", reviewAnswer: key.primary };
+  return { feedback: "unclear" };
+}
+
+export function mediaConfig(env) {
+  try {
+    const url = new URL(env.B2C_BRAIN_WHATSAPP_MEDIA_URL);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port &&
+        !url.search && !url.hash && url.pathname === "/api/brain-coach-scheduled-media" &&
+        env.BC_STUDIO_SECRET?.length >= 32) return { url, key: env.BC_STUDIO_SECRET };
+  } catch { /* Missing or malformed configuration. */ }
+}
+
+export function supportsWhatsAppWorkflow(info) {
+  const edge = info?.workflow?.edges?.to_b2c_whatsapp;
+  const variables = info?.conversation_config?.agent?.dynamic_variables?.dynamic_variable_placeholders;
+  return info?.branch_id && info.branch_id === info.main_branch_id &&
+    /^agtvrsn_[a-z0-9]+$/.test(info.version_id) &&
+    info.workflow?.nodes?.[edge?.target]?.label === "B2C scheduled WhatsApp (exercise engine)" &&
+    info.workflow?.nodes?.start_node?.edge_order?.[0] === "to_b2c_whatsapp" &&
+    variables?.scheduled_whatsapp === "false" && Object.hasOwn(variables, "session_mode") &&
+    Object.hasOwn(variables, "voice_exercises");
+}
+
+export async function openWhatsAppMedia(config, input, request = fetch, now = Date.now()) {
+  const practiceHash = input.practice ? hash(JSON.stringify(input.practice)) : undefined;
+  const raw = JSON.stringify({ ...input, contract: "scheduled-brain-coach-v1", issued: now,
+    b2cPublicBooking: true, practiceHash });
+  const result = await request(config.url, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(14000),
+    headers: { "content-type": "application/json", "x-vyva-call-signature": "sha256=" + mac(config.key, raw) }, body: raw,
+  });
+  if (!result.ok) throw Error("WhatsApp voice worker unavailable");
+  const reply = await result.json();
+  if (reply.contract !== "scheduled-brain-coach-v1" || reply.b2cPublicBooking !== true ||
+      reply.b2cSessionMode !== input.b2cSessionMode || reply.practiceHash !== practiceHash ||
+      reply.voiceProvider?.agentId !== input.voiceProvider.agentId ||
+      reply.voiceProvider?.versionId !== input.voiceProvider.versionId ||
+      !sessionIdPattern.test(reply.sessionId) || typeof reply.answer !== "string" ||
+      !reply.answer.startsWith("v=0") || reply.answer.length > 65536) throw Error("Invalid WhatsApp voice receipt");
+  return reply;
+}
+
+export function verifyMediaEvent(key, kind, raw, signature, now = Date.now()) {
+  if (!key || !Buffer.isBuffer(raw) || !digestPattern.test(signature ?? "") ||
+      !timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(mac(key, kind + "-v1:" + raw.toString("utf8")), "hex")))
+    return;
+  try {
+    const data = JSON.parse(raw.toString("utf8"));
+    if (Number.isSafeInteger(data.issued) && Math.abs(now - data.issued) < 60000 &&
+        digestPattern.test(data.occurrence) && sessionIdPattern.test(data.sessionId)) return data;
+  } catch { /* Invalid signed event. */ }
+}
