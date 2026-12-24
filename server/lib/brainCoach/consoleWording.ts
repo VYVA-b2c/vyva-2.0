@@ -35,6 +35,9 @@ const rules: Record<string, Rule[]> = {
     ["odd_one_out", /^¿Qué palabra no encaja\? /u, "¿Qué palabra no encaja con las demás? "],
     ["reverse_digits", /^Repite estas cifras al revés\. /u, "Repita estas cifras al revés. "],
     ["opposites", /^Piensa en el peso\. /u, "Piense en el peso. "],
+    ["remaining_items", / y después otras 1\./u, " y después 1 más."],
+    ["immediate_story_recall", /^(\p{Lu}\p{Ll}+) hace bocetos de /u, "$1 dibuja "],
+    ["immediate_story_recall", /^¿De qué hace bocetos (\p{Lu}\p{Ll}+)\?$/u, "¿Qué dibuja $1?"],
     ["remaining_items", /^(Hay \d+ [^.?!]+)\. Vendes (\d+)/u, (_all, start, n) => `${start}. ${n === "1" ? "Se vende" : "Se venden"} ${n}`],
     ["curious_minds", /^Imagina (una exposición [^.?!]+)\. Propón /u, "Imagine $1. Proponga "],
   ],
@@ -46,24 +49,34 @@ const rules: Record<string, Rule[]> = {
     ["reverse_digits", /^Nenne diese Ziffern rückwärts\. /u, "Bitte nennen Sie diese Ziffern rückwärts. "],
     ["remaining_items", /^(Es gibt \d+ [^.?!]+)\. Du verkaufst (\d+)/u, "$1. Sie verkaufen $2"],
     ["curious_minds", /^Stell dir ([^.?!]+ vor)\. Nenne /u, "Stellen Sie sich $1. Nennen Sie "],
+    ["spoken_riddles", /^In einer Reihe gilt: /u, "Mehrere Personen stehen in einer Schlange. "],
     // "Clara zeichnet im Park Vögel am Montag." reads better with the day first.
     ["immediate_story_recall", /^(\p{Lu}\p{Ll}+) (\p{Ll}+) ([^.?!]+) am ((?:Mon|Diens|Donners|Frei|Sams|Sonn)tag|Mittwoch)\./u, "Am $4 $2 $1 $3."],
   ],
   fr: [
     position("fr", "Voici les mots. ", "Quel mot se trouve à la position", o => `Quel était le ${o} mot ?`),
-    ["instruction_follow", /^([^.?!]+)\. Dites seulement le mot (avant|après) ([^.?!]+)\.$/u, "Voici les mots. $1. Dites seulement le mot juste $2 $3."],
+    ["instruction_follow", /^([^.?!]+)\. Dites seulement le mot (avant|après) ([^.?!]+)\.$/u, "Voici les mots. $1. Dites seulement le mot qui vient juste $2 $3."],
     ["target_count", /^Combien de fois entendez-vous le mot ([^.?!]+)\. /u, "Comptez combien de fois vous entendez le mot $1. Voici la liste. "],
     ["odd_one_out", /^Quel mot est intrus \? /u, "Quel est l’intrus ? "],
     // "du mot" avoids "de ouvert" and "de étroit".
     ["opposites", /Quel est le contraire de ([^.?!]+?) ?\? /u, "Quel est le contraire du mot $1 ? "],
+    // "doux" also means soft, gentle and quiet. The stored answer is about taste.
+    ["opposites", /^Quel est le contraire du mot doux \? /u, "Pensez au goût. Quel est le contraire du mot doux ? "],
+    // "croque" is heard as "bites".
+    ["immediate_story_recall", /^(\p{Lu}\p{Ll}+) croque des /u, "$1 dessine des "],
+    ["immediate_story_recall", /^Que croque (\p{Lu}\p{Ll}+) ?\?$/u, "Que dessine $1 ?"],
+    ["immediate_story_recall", / choisit une image sur les (\p{Ll}+) pour /u,
+      (_all, subject) => ` choisit une image ${/^[aeiouéè]/u.test(subject!) ? "d’" : "de "}${subject} pour `],
     // "le lundi" means every Monday.
     ["immediate_story_recall", /^([^.?!]+) le (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\./u, (_all, scene, day) => `${capital(day!)}, ${scene}.`],
   ],
   pt: [
     position("pt", "Aqui estão as palavras. ", "Que palavra está na posição", o => `Qual era a ${o} palavra?`),
     ["instruction_follow", /^([^.?!]+)\. Diga apenas a palavra (antes de|após) ([^.?!]+)\.$/u,
-      (_all, words, side, word) => `Aqui estão as palavras. ${words}. Diga apenas a palavra logo ${side === "após" ? "a seguir a" : side} ${word}.`],
+      (_all, words, side, word) => `Aqui estão as palavras. ${words}. Diga apenas a palavra que vem logo ${side === "após" ? "a seguir a" : side} ${word}.`],
     ["target_count", /^(Conte quantas vezes ouve a palavra [^.?!]+)\. (?!Aqui está )/u, "$1. Aqui está a lista. "],
+    ["immediate_story_recall", /^(\p{Lu}\p{Ll}+) faz esboços de /u, "$1 desenha "],
+    ["immediate_story_recall", /^De que faz esboços (\p{Lu}\p{Ll}+)\?$/u, "O que desenha $1?"],
     ["remaining_items", /^(Há \d+ [^.?!]+)\. Vende (\d+)/u, (_all, start, n) => `${start}. ${n === "1" ? "É vendido" : "São vendidos"} ${n}`],
     ["remaining_items", /Quantos ficam\?$/u, "Quantos sobram?"],
   ],

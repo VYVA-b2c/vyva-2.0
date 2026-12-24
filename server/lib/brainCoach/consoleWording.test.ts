@@ -76,7 +76,13 @@ describe("console wording", () => {
           expect(options).toEqual(filtered.length >= 2 ? filtered : originalOptions);
           expect(options).toContain(key.primary);
         } else if (activity === "immediate_story_recall") {
-          for (const detail of key.details) expect(normal(updated)).toContain(normal(detail.variants[0]));
+          const forbidden = /\b(?:croque|hace bocetos|faz esboços)\b/u;
+          expect(updated).not.toMatch(forbidden);
+          if (locale === "fr-FR") expect(updated).not.toContain("image sur les");
+          for (const detail of key.details) {
+            expect(normal(updated)).toContain(normal(detail.variants[0]));
+            expect(consoleWording(activity, detail.question, locale)).not.toMatch(forbidden);
+          }
         } else if (activity === "odd_one_out") {
           const words = list(updated);
           expect(words).toEqual(list(original));
@@ -88,7 +94,10 @@ describe("console wording", () => {
           expect(numbers(updated)).toEqual(numbers(original));
           expect(sequence.at(-1)! + steps.at(-1)! + stepChange).toBe(key.number);
         } else if (activity === "spoken_riddles") {
-          const [first, ...rest] = sentences(updated);
+          const parts = sentences(updated);
+          if (locale === "de-DE") expect(parts.shift()).toBe("Mehrere Personen stehen in einer Schlange");
+          else expect(updated).toBe(original);
+          const [first, ...rest] = parts;
           const clues = [first.split(/, |: /u).at(-1)!, ...rest.slice(0, -1)];
           const following = new Map(clues.map((clue) => {
             const words = clue.split(" ");
@@ -98,7 +107,6 @@ describe("console wording", () => {
           const answer = following.get(left);
           expect(answer).toBe(key.primary);
           expect(following.get(answer!)).toBe(right);
-          expect(updated).toBe(original);
         } else if (activity === "curious_minds") {
           expect(numbers(updated)).toEqual(numbers(original));
           expect(key.participation).toBe(true);
@@ -107,6 +115,23 @@ describe("console wording", () => {
         if (locale === "de-DE") expect(updated).not.toMatch(/\b(du|dir|nenne|hörst|verkaufst|stell)\b/iu);
       }
     }
+  });
+
+  it("clarifies the French taste question without changing the answer", () => {
+    expect(consoleWording("opposites", "Quel est le contraire de doux ? acide, rugueux, calme?", "fr-FR"))
+      .toBe("Pensez au goût. Quel est le contraire du mot doux ? acide, calme?");
+  });
+
+  it("uses singular wording for one more item in Spanish", () => {
+    const prompt = "Hay 10 entradas. Vendes 2 y después otras 1. ¿Cuántas quedan?";
+    expect(consoleWording("remaining_items", prompt, "es-ES"))
+      .toBe("Hay 10 entradas. Se venden 2 y después 1 más. ¿Cuántas quedan?");
+  });
+
+  it("elides de before the vowel in a French story subject", () => {
+    const prompt = "Leo croque des livres. Mia choisit une image sur les arbres pour une carte postale.";
+    expect(consoleWording("immediate_story_recall", prompt, "fr-FR"))
+      .toBe("Leo dessine des livres. Mia choisit une image d’arbres pour une carte postale.");
   });
 
   it("only drops alternative choices and preserves at least two", () => {

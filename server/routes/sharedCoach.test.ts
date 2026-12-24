@@ -4,8 +4,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { publicStep } from "../lib/brainCoach/voiceSessions.js";
 import { exposurePayload, reviewedAnswer, sharedCoach } from "./sharedCoach.js";
 
+const story = vi.hoisted(() => ({
+  id: "story", content_version: "1", activity_key: "immediate_story_recall", level: 1,
+  scorer_key: "role_responses", locale: "fr-FR", max_points: 1,
+  prompt: "Leo croque des livres.", editorial_id: "story-editorial",
+  questions: [{ id: "detail_1", question: "Que croque Leo?" }],
+}));
+
 vi.mock("../db.js",()=>({pool:{
-  query:async(_:string,args:string[])=>({rows:[args[1]==="word_order"
+  query:async(_:string,args:string[])=>({rows:[args[1]==="immediate_story_recall" ? story : args[1]==="word_order"
     ? {id:"word",content_version:"1",activity_key:"word_order",level:1,scorer_key:"accepted_phrase",
       max_points:1,prompt:"cat, boat, jacket. Which word is in position 2?",editorial_id:"word-order",questions:[]}
     : args[1]==="curious_minds"
@@ -16,7 +23,9 @@ vi.mock("../db.js",()=>({pool:{
     : {id:"v",content_version:"1",activity_key:"opposites",level:1,
       scorer_key:"accepted_phrase",prompt:"Opposite of hot?",editorial_id:"sample",questions:[]}]}),
   connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.startsWith("select answer_key from")
-    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : {points:["cold","boat"].includes(args[1])?1:args[1]==="past"?null:0}]})})
+    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : args[0] === story.editorial_id
+      ? { points: JSON.parse(args[1]).detail_1 === "livres" ? 1 : 0 }
+      : {points:["cold","boat"].includes(args[1])?1:args[1]==="past"?null:0}]})})
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
@@ -30,7 +39,7 @@ const secret="synthetic-only-secret-for-local-test";
 async function request(body:object,valid=true){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
-  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles,memory_match,word_order");
+  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles,memory_match,word_order,immediate_story_recall");
   const stamp=String(Date.now());
   const signature=createHmac("sha256",secret).update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(body)).digest("hex");
   let status=200;
@@ -167,4 +176,23 @@ it("rephrases console prepare and pin while preserving catalogue prompts, app pr
     .toMatchObject({ correct: 1, possible: 1 });
   expect(publicStep({ ...pinned, activity_key: "word_order", content_version: "1",
     scorer_key: "accepted_phrase", prompt }, 0, "en-GB").content.payload.prompt).toBe(prompt);
+});
+
+it("rephrases console story questions while preserving stored questions, role IDs and scores", async () => {
+  const slot = { activity: story.activity_key, level: story.level };
+  const pinned = { ...slot, id: story.id, version: story.content_version };
+  const body = { mode: "voice", language: "fr", slots: [slot] };
+  const expected = { prompt: "Leo dessine des livres.", questions: [{ id: "detail_1", question: "Que dessine Leo ?" }] };
+  expect((await request({ ...body, action: "prepare" })).slots[0])
+    .toMatchObject({ content: { payload: expected } });
+  expect((await request({ ...body, action: "pin", slots: [pinned] })).slots[0])
+    .toMatchObject({ content: { payload: expected } });
+  expect(publicStep(story, 0, "fr-FR").content.payload.questions)
+    .toEqual([{ id: "detail_1", question: "Que croque Leo?" }]);
+
+  for (const [answer, correct] of [["livres", 1], ["fleurs", 0]] as const) {
+    const raw = { answers: { detail_1: answer } };
+    expect((await request({ ...body, action: "score", slots: [{ ...pinned, raw }] })).slots[0])
+      .toMatchObject({ correct, possible: 1 });
+  }
 });
