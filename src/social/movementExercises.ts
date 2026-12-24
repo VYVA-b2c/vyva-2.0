@@ -57,12 +57,12 @@ const NARRATED_MOVEMENT_STEP_VIDEOS: NarratedMovementStepVideos = {
   },
   "sit-to-stand": {
     "sit-ready": "/assets/movement/narrated/sit-to-stand-step-01-sit-ready.mp4",
-    "feet-under": "/assets/movement/narrated/sit-to-stand-step-02-feet-under.mp4",
-    "stand-up": "/assets/movement/narrated/sit-to-stand-step-03-stand-up.mp4",
+    "feet-under": "/assets/movement/narrated/sit-to-stand-step-02-feet-under-v2.mp4",
+    "stand-up": "/assets/movement/narrated/sit-to-stand-step-03-stand-up-v2.mp4",
     "sit-down": "/assets/movement/narrated/sit-to-stand-step-04-sit-down.mp4",
   },
   "heel-raises": {
-    "chair-behind": "/assets/movement/narrated/heel-raises-step-01-chair-behind.mp4",
+    "chair-behind": "/assets/movement/narrated/heel-raises-step-01-chair-behind-v2.mp4",
     "chair-hold": "/assets/movement/narrated/heel-raises-step-02-chair-hold.mp4",
     "toe-rise": "/assets/movement/narrated/heel-raises-step-03-toe-rise.mp4",
     "heel-lower": "/assets/movement/narrated/heel-raises-step-04-heel-lower.mp4",
@@ -166,13 +166,17 @@ const NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE: Partial<Record<MovementExerciseLangu
   fr: NARRATED_MOVEMENT_GUIDES_FR,
 };
 
-// Translated step videos keep the English file names, in a folder named after the language.
+// Videos are cached for a year, so a changed file needs a new name ("-v2").
+// Translated step videos keep the English names, without that version, in a folder named after the language.
 function translatedStepVideos(language: MovementExerciseLanguage): NarratedMovementStepVideos {
   return Object.fromEntries(
     Object.entries(NARRATED_MOVEMENT_STEP_VIDEOS).map(([exerciseId, videos]) => [
       exerciseId,
       Object.fromEntries(
-        Object.entries(videos).map(([motion, video]) => [motion, video.replace("/narrated/", `/narrated/${language}/`)]),
+        Object.entries(videos).map(([motion, video]) => [
+          motion,
+          video.replace("/narrated/", `/narrated/${language}/`).replace(/-v\d+\.mp4$/, ".mp4"),
+        ]),
       ),
     ]),
   );

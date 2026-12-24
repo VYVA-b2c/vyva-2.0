@@ -961,16 +961,16 @@ describe("RoomScreen movement room", () => {
       "/assets/movement/narrated/seated-strength-step-01-chair-front.mp4",
     );
     expect(getNarratedMovementStepVideo("sit-to-stand", 1, "feet-under", "en")).toBe(
-      "/assets/movement/narrated/sit-to-stand-step-02-feet-under.mp4",
+      "/assets/movement/narrated/sit-to-stand-step-02-feet-under-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("sit-to-stand", 2, "stand-up", "en")).toBe(
-      "/assets/movement/narrated/sit-to-stand-step-03-stand-up.mp4",
+      "/assets/movement/narrated/sit-to-stand-step-03-stand-up-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("sit-to-stand", 3, "sit-down", "en")).toBe(
       "/assets/movement/narrated/sit-to-stand-step-04-sit-down.mp4",
     );
     expect(getNarratedMovementStepVideo("heel-raises", 0, "chair-behind", "en")).toBe(
-      "/assets/movement/narrated/heel-raises-step-01-chair-behind.mp4",
+      "/assets/movement/narrated/heel-raises-step-01-chair-behind-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("heel-raises", 1, "chair-hold", "en")).toBe(
       "/assets/movement/narrated/heel-raises-step-02-chair-hold.mp4",
@@ -1012,7 +1012,7 @@ describe("RoomScreen movement room", () => {
     expect(getMovementStepVideo("chair-yoga", 1, "shoulder-roll")).toBe("/assets/movement/chair-yoga-step-02-shoulder-roll.mp4");
   });
 
-  it.each(movementExerciseIds)("ships a French narrated video wherever %s has an English one", (exerciseId) => {
+  it.each(movementExerciseIds)("ships every narrated video for %s in English and French", (exerciseId) => {
     const { visuals } = MOVEMENT_EXERCISE_SESSIONS[exerciseId];
     const videosFor = (language: "en" | "fr") => {
       const guide = getNarratedMovementGuide(exerciseId, language)?.video;
@@ -1020,8 +1020,8 @@ describe("RoomScreen movement room", () => {
     };
     const frenchVideos = videosFor("fr");
     expect(frenchVideos).toHaveLength(videosFor("en").length);
-    for (const video of frenchVideos) {
-      expect(video).toContain("/narrated/fr/");
+    for (const video of frenchVideos) expect(video).toContain("/narrated/fr/");
+    for (const video of [...videosFor("en"), ...frenchVideos]) {
       expect(existsSync(resolve(process.cwd(), `public${video}`))).toBe(true);
     }
   });
