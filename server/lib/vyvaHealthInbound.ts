@@ -24,7 +24,7 @@ export function healthInboundMessages(payload: unknown, phoneId = HEALTH_PHONE_I
         if (typeof m.id !== "string" || !/^wamid\.[A-Za-z0-9_+=/.-]{1,400}$/.test(m.id) || typeof m.from !== "string" || !/^\d{8,15}$/.test(m.from) || !Number.isFinite(time)) continue;
         const type = typeof m.type === "string" ? m.type : "unknown";
         const text = type === "text" ? record(m.text).body : type === "interactive" ? record(record(m.interactive).button_reply).title || record(record(m.interactive).list_reply).title : type === "button" ? record(m.button).text : "";
-        result.push({ ...(type==="button"&&typeof record(m.button).payload==="string"&&/^(weekly|brain):/.test(String(record(m.button).payload))?{payload:String(record(m.button).payload)}:{}), id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof record(m.context).id === "string" ? String(record(m.context).id) : null });
+        result.push({ ...(type==="button"&&typeof record(m.button).payload==="string"&&/^(weekly|brain|wellness):/.test(String(record(m.button).payload))?{payload:String(record(m.button).payload)}:{}), id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof record(m.context).id === "string" ? String(record(m.context).id) : null });
       }
     }
   }

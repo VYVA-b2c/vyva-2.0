@@ -1,0 +1,728 @@
+@font-face{font-family:Inter;src:url(inter.ttf)}
+@font-face{font-family:Display;src:url(display.ttf)}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f3fa;color:#291438;font:1.18rem/1.45 Inter,sans-serif;padding:clamp(12px,3vw,48px)}
+.shell{margin:auto;max-width:1230px;display:grid;grid-template-columns:35% minmax(0,1fr);background:white;min-height:min(810px,86vh);border-radius:26px;overflow:hidden;box-shadow:0 12px 45px #3513420c}
+aside{background:#25132f;color:#fffbf6;padding:clamp(26px,3.2vw,52px);position:relative;overflow:hidden;isolation:isolate}
+.brand,.tools,header,nav,.row,label,.item,.voice{display:flex;align-items:center;gap:14px}
+.brand{font-size:1.02rem;flex-wrap:wrap;font-weight:600;gap:11px}
+.brand img{width:107px}.brand span{color:#caa7ed;font-size:1.3rem}
+.welcome,h1{font:400 clamp(2.35rem,4vw,3.9rem)/1.07 Display,Georgia,serif;letter-spacing:-.025em}
+.welcome{margin-top:clamp(70px,12vh,135px)}
+em{color:#c8a4ed;font-style:normal}
+main{padding:clamp(24px,3.3vw,54px);min-width:0}
+header,nav,.row{justify-content:space-between;flex-wrap:wrap}
+#step{font-size:1.09rem;color:#663290;font-weight:600}
+button,input{font:inherit;color:inherit;background:white;padding:13px 18px;min-height:54px;border:1.5px solid #9887a4;border-radius:14px;cursor:pointer;max-width:100%;min-width:0}
+button{font-weight:600}
+button:hover{background:#f6f1fc}
+:focus-visible{outline:3px solid #146a9d;outline-offset:3px}
+h1:focus{outline:none}
+.tools{gap:6px;flex-wrap:wrap}
+.tools button,.row button{font-size:1.04rem;min-height:46px;color:#552289;padding:9px 12px;border:0}
+progress{width:100%;display:block;appearance:none;border:0;background:#ece5f5;height:6px;border-radius:6px;overflow:hidden;margin:12px 0 28px}
+progress::-webkit-progress-bar{background:#ece5f5}
+progress::-webkit-progress-value{background:#732bbe;border-radius:6px}
+progress::-moz-progress-bar{background:#732bbe}
+h1{font-size:clamp(2rem,3.25vw,3.05rem);margin:0 0 12px}
+p{margin:0 0 20px;color:#564a60}
+.item{border:0;border-bottom:1px solid #ded5e5;border-radius:0;width:100%;text-align:left;padding:17px 10px;gap:20px;min-height:76px;font-size:1.23rem;line-height:1.32}
+.item span{min-width:0;overflow-wrap:anywhere}
+.symbol img{display:block;width:34px;height:34px}
+.symbol{flex:none}
+small{display:block;font-size:1.08rem;font-weight:400;color:#514659;margin-top:4px;line-height:1.4}
+.item:after{content:'';margin-left:auto;border:2px solid #927fa2;width:26px;height:26px;border-radius:50%;flex:none;line-height:26px;text-align:center}
+.topics .item:not(:last-child):after{border-radius:7px}
+.item[aria-pressed=true]{background:#f4ecff;color:#501884}
+.item[aria-pressed=true]:after{background:#6826ae;color:white;content:'✓';border-color:#6826ae}
+nav{margin-top:26px;gap:10px}
+nav button{border-radius:40px;padding-inline:24px}
+.go{background:#6926b4;color:white;border:0;padding:16px 34px;min-height:60px;font-size:1.25rem}
+.go:hover{background:#502084}
+footer{font-size:1rem;text-align:center;color:#594c63;margin:20px auto 0}
+label{font-weight:600;cursor:pointer;margin:24px 0 10px}
+input:not([type=checkbox]){width:100%;min-height:64px;cursor:text;font-size:1.3rem}
+input[type=checkbox]{width:30px;height:30px;flex:none;min-height:30px;accent-color:#6323a3}
+.row{padding:14px 0;border-bottom:1px solid #ded5e5}
+.row span{flex:1;min-width:10ch;overflow-wrap:anywhere}
+.row b{display:block;font-size:1rem;color:#653995}
+#error:not(:empty){border-left:4px solid #a03729;color:#80221d;padding:12px;margin-top:14px;background:#fff2ee}
+.dates .item span{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+@media(max-width:980px){
+body{padding:14px}
+.shell{grid-template-columns:100%;min-height:0;border-radius:20px}
+aside{padding:22px 30px}
+.welcome{margin:14px 0 0;font-size:2rem}
+.welcome br{display:none}.welcome em:before{content:' '}
+.voice{width:170px;left:auto;right:4%;bottom:50%;transform:translateY(50%) scale(.75)}
+main{padding:22px 32px 32px}
+}
+@media(max-width:620px){
+body{padding:0;background:white}
+.shell{border-radius:0}
+aside{padding:22px 18px}
+.brand{font-size:1rem;gap:8px}.brand img{width:82px}
+.welcome{display:none}.voice{right:-39px;transform:translateY(50%) scale(.39)}
+main{padding:12px 18px 24px}
+header{gap:0}#step,.tools button{font-size:1rem}
+.tools{gap:0}.tools button{padding-inline:6px}
+progress{margin:6px 0 22px}
+.item{padding:16px 2px;gap:12px;font-size:1.15rem}
+.symbol img{width:27px;height:27px}
+small{font-size:1.03rem}
+nav{flex-direction:column-reverse}nav span:empty{display:none}nav button{width:100%}
+footer{padding:0 18px 18px;margin:0}
+}
+@media(max-width:350px){.voice{display:none}}
+@media(forced-colors:active){.item[aria-pressed=true]{border:3px solid Highlight}}
+
+body{background:#fff7ef}
+aside{background:#fff0d6;color:#391634;display:flex;flex-direction:column;padding:0}
+.brand{padding:30px 8% 0;gap:10px;font-size:1rem}
+.brand img{filter:brightness(0) saturate(100%) invert(18%) sepia(86%) saturate(2845%) hue-rotate(262deg);width:94px}
+.brand span{color:#855685}
+.welcome{display:block;margin:50px 8% 12px;font-size:clamp(3rem,4.6vw,4.6rem)}
+.intro{margin:0 8%;font-size:1.32rem;line-height:1.45}
+.portrait{flex:1;background:url(bonjour.webp) 86% 50%/cover no-repeat;min-height:360px;mask-image:linear-gradient(transparent,black 24%)}
+.item{border:1.5px solid #e8dfde;border-radius:20px;margin-top:10px;padding:12px 16px;gap:16px}
+.item[aria-pressed=true]{border-color:#743cad}
+.symbol{background:#ffe5d9;border-radius:50%;padding:12px}
+.symbol img{width:29px;height:29px}
+.item:nth-of-type(2) .symbol{background:#eee3fc}
+.item:nth-of-type(3) .symbol{background:#ffefc6}
+.item:nth-of-type(4) .symbol{background:#fce0e7}
+.item:nth-of-type(5) .symbol{background:#e2f2ed}
+@media(max-width:980px){
+aside{padding:24px 4%;background:linear-gradient(90deg,#fff0d6 42%,transparent 75%),url(bonjour.webp) right 25%/56% auto no-repeat,#fff0d6}
+.brand{padding:0}.welcome{margin:16px 0 6px;font-size:2.4rem}.intro{margin:0;width:54%;font-size:1.1rem}.portrait{display:none}
+}
+@media(max-width:620px){
+aside{padding:18px 16px;background-size:100% 100%,auto 100%,auto;background-position:center,calc(100% + 24px) center,center;background-image:linear-gradient(90deg,#fff0d6 47%,transparent 73%),url(bonjour.webp),none}
+.brand{gap:5px;font-size:.86rem}.brand img{width:65px}
+.welcome{font-size:1.95rem;margin-bottom:0}.welcome br{display:block}.intro{display:none}
+.item{padding:13px 10px;gap:10px}.symbol{padding:8px}.symbol img{width:24px;height:24px}
+.item:after{width:22px;height:22px;line-height:22px}
+}
+blockquote{margin:18px 0;padding:20px;border-radius:20px;background:#fff2de;font-size:1.26rem;overflow-wrap:anywhere} .intro{overflow-wrap:anywhere}
+.module{position:relative;margin:10px 0;border:1.5px solid #e8dfde;border-radius:20px;display:grid;grid-template-columns:minmax(0,1fr) 54px;align-items:center;background:white}
+.module .item{border:0;margin:0;padding-right:4px;background:transparent}
+.module:has([aria-pressed=true]){background:#f4ecff;border-color:#743cad}
+.module:has([aria-expanded=true]),.module:hover{border-color:#9159bc;background:#fcf7ff}
+.module:nth-of-type(2) .symbol{background:#eee3fc}
+.module:nth-of-type(3) .symbol{background:#ffefc6}
+.module:nth-of-type(4) .symbol{background:#fce0e7}
+.topics>.item .symbol{background:#e2f2ed}
+.more{height:48px;width:48px;min-height:48px;padding:0;display:grid;place-items:center;border:0;background:transparent}
+.more span{color:#74558d;border:1.5px solid currentColor;width:19px;height:19px;border-radius:50%;font:600 13px/1 Inter,sans-serif;display:grid;place-items:center}
+.more[aria-expanded=true] span,.more:hover span{color:white;background:#6826ae;border-color:#6826ae}
+.detail{grid-column:1/-1;background:#fff9ef;color:#391634;padding:18px 22px;border-radius:18px;font-size:1.1rem;line-height:1.46}
+.detail strong{display:block;font:1.48rem/1.2 Display,Georgia,serif;margin-bottom:8px}
+.benefit{margin-top:9px;color:#56207b;font-weight:600}
+@media(hover:hover) and (min-width:981px){
+.detail{position:absolute;top:0;right:100%;width:clamp(310px,32vw,410px);z-index:5;box-shadow:0 10px 26px #39163426;border:1px solid #efd6b1}
+.above .detail{top:auto;bottom:0}
+}
+@media(max-width:620px){
+.module{grid-template-columns:minmax(0,1fr) 45px}
+.module .item{padding-right:0;gap:8px}
+.module .more{width:44px}
+.detail{padding:14px}
+}
+
+.module:nth-of-type(5) .symbol{background:#dceffc}
+[hidden],main.speaking :is(form,h1,#speak){display:none!important}
+
+
+
+#dialogue{text-align:center}
+#question{font:400 clamp(2rem,3vw,2.7rem)/1.12 Display,serif;margin:14px auto;outline:none}
+#guide{max-width:48ch;margin:0 auto 15px}
+#micState{font-weight:600;color:#622795;margin:18px 0 12px}
+#understood:not(:empty){white-space:pre-line;text-align:left;padding:14px 20px;background:#fff2df;border-radius:16px;line-height:1.65;overflow-wrap:anywhere}
+#talk{background:#6624a8;color:white;border:0;border-radius:36px;padding:16px 26px;font-size:1.22rem}
+#vtools{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px auto}
+#manual{color:#5a228d;border:none;text-decoration:underline;text-underline-offset:4px}
+#wave{display:flex;align-items:center;justify-content:center;background:#f5e9ff;border-radius:50%;width:92px;height:92px;margin:auto;gap:4px}
+#wave i{background:#7332ad;border-radius:5px;width:5px;height:12px}
+#wave i:nth-child(even){height:26px;animation-delay:-.4s!important}
+#wave i:nth-child(3),#wave i:nth-child(5){height:36px;animation-delay:-.2s!important}
+#wave i:nth-child(4){height:50px}
+[data-mode=listen] #wave{background:#dcf4ea}
+[data-mode=listen] #wave i{background:#176548}
+@media(prefers-reduced-motion:no-preference){
+[data-mode=listen] i,[data-mode=speak] i{animation:pulse .72s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scaleY(.38)}}
+}
+@media(max-width:620px){#vtools button{width:100%}#wave{width:70px;height:70px}}
+.medonly :is(form,h1),.medvoice :is(#wave,#question,#step),.medonly
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey){text-align:left;margin-top:18px}
+.medtop,.mh,.medactions{display:flex;align-items:center;gap:12px}
+.medtop{color:#6826ae;font-weight:600}
+.medtop img{width:36px;background:#ffedc9;border-radius:50%;padding:5px}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) h2{font:2rem/1.2 Display,serif;margin:10px 0}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) p{font-size:1.04rem;margin-bottom:12px}
+.medsummary{background:#fff1d9;padding:16px;border-radius:18px;font-weight:600}
+.medrow{border:2px solid #ece3ee;border-radius:18px;padding:14px;margin:12px 0}
+.medrow.current{border-color:#8844bc;background:#fcf6ff}
+.medrow b{display:block;margin-bottom:8px}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button,:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) select{font:inherit;font-weight:500;min-height:48px;padding:9px 13px;margin:3px;max-width:100%;border-radius:14px}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) select{width:97%;background:white;color:inherit}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) [aria-pressed=true],:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medok{background:#6725a7;color:white}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) [aria-pressed=true]:before{content:'✓ '}
+:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medok:disabled{opacity:.5}
+.medactions,.mh{flex-wrap:wrap;margin:12px 0}
+.mh input{flex:1;min-width:145px}
+.medvoice #dialogue{position:sticky;top:0;background:white;z-index:3;padding:10px 0;border-bottom:1px solid #e8dfde}
+.medvoice #guide{max-height:5.7em;overflow:auto;margin:0 auto 4px;font-size:1.08rem}
+.medvoice :is(#talk,#mute,#manual){font-size:1rem;padding:8px;min-height:44px;width:auto}
+.medvoice #micState,.medvoice #vtools{margin:4px auto;gap:4px}
+.medvoice #vtools{display:inline-flex}
+.shell:has(.medvoice){overflow:clip}
+@media(max-height:650px){.medvoice #dialogue{position:static}}
+@media(min-width:981px){.shell:has(:is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey):not([hidden])) aside{max-height:92vh;position:sticky;top:0}.shell:has(.medonly){overflow:clip}}
+
+#check .medtop img{background:#ffe5d9}
+#check .medsummary{background:#fff0e7}
+.savedPlan{display:block;width:100%;margin-top:14px;padding:15px;text-align:left;background:#fcf7ff;color:#52277b;font-size:1.04rem}
+
+.shell:has(.speaking) .intro,#dialogue :is(#guide,#question,#micState):empty{display:none}
+#dialogue:is([data-mode=ended],[data-mode=paused]) #wave{display:none}
+#dialogue[data-mode=ended] #question{margin:24px auto 28px}
+#dialogue[data-mode=ended] #vtools{margin:8px auto}
+#dialogue:is([data-mode=ended],[data-mode=paused]) #understood:not(:empty){margin-bottom:20px}
+.speaking header{justify-content:flex-end}
+.speaking #step{display:none}
+@media(min-width:981px){.shell:has(#dialogue[data-mode=ended]:not([hidden])):not(:has(.medvoice)){min-height:0}}
+
+:is(#brain,#wellness) .medtop img{background:#eee3fc}
+:is(#brain,#wellness) .medrow button{min-width:50px}
+:is(#brain,#wellness) .medrow b{margin:10px 0}
+:is(#brain,#wellness) .medrow small{margin:8px 0}
+:is(#brain,#wellness) hr{border:0;border-top:1px solid #e6d9ec}
+:is(:is(#brain,#wellness),#health,#concierge,#journey) .bcReview button{display:block;width:100%;margin:0 0 7px;font-size:1.04rem;text-align:left;border:0;background:#f8f4fa;overflow-wrap:anywhere}
+:is(:is(#brain,#wellness),#health,#concierge,#journey) .bcReview span{float:right;color:#652593;text-decoration:underline}
+.bcReview{margin:12px 0}
+:is(:is(#brainError,#wellnessError),#haError):not(:empty){color:#872823;margin:12px 0}
+:is(:is(#brain,#wellness),#health,#concierge,#journey) .medok{padding-inline:26px}
+:is(#brain,#wellness){scroll-margin-top:230px}
+
+#health .medtop img{background:#fce0e7}
+#health hr{border:0;border-top:1px solid #e6d9ec}
+#health .current small{margin:0 0 10px}
+#health button{overflow-wrap:anywhere}
+
+#concierge input{font:inherit;padding:.65rem;max-width:100%;border:2px solid #86709c;border-radius:12px} #concierge .current small{display:block} #coError{color:#972335}
+
+.contactPanel fieldset{border:0;padding:0;min-width:0;margin:1rem 0}.contactPanel legend{font-weight:650;margin-bottom:.3rem}.contactPanel button{white-space:normal;max-width:100%}.contactPanel{margin:1rem 0}
+
+.contactPanel label{display:block;margin:1rem 0;font-weight:600;text-align:left}
+.contactPanel label input[data-contact]{display:block;width:100%;max-width:100%;box-sizing:border-box;font:inherit;font-weight:400;border:2px solid #86709c;border-radius:14px;padding:.8rem;margin:.35rem 0;background:white;color:#201943}
+.contactPanel label span{color:#972335;font-weight:500;display:block;font-size:.95em}
+.contactPanel p{overflow-wrap:anywhere}
+
+.medtop{flex-wrap:wrap}.journeyProgress{font-size:.92em;margin-left:auto;border-radius:20px;padding:6px 13px;background:#f4ebff;color:#58228d}
+#journey article{padding:1em;margin:1em 0;border-radius:20px;background:#fff9f3;border:1px solid #efdcca;text-align:left;overflow-wrap:anywhere}
+#journey article:nth-of-type(even){background:#faf6ff;border-color:#e4d7f0}
+#journey h3{display:flex;align-items:center;gap:12px;margin:0 0 .7em;font-size:1.13em}
+#journey h3 img{width:36px;background:white;padding:6px;border-radius:50%}
+#journey article p{margin:.45em 0;line-height:1.45;text-align:left}
+#journey article button,#journey .contactPanel button{color:#62269f;text-decoration:underline;background:transparent}
+#journey .medok{margin:1em auto;display:block;padding:14px 24px}
+.setFlag{color:#4d247d;font-size:.88em}
+
+.intro:empty{display:none}
+main:has(.topics):not(.speaking,.medonly,.medvoice){padding-top:clamp(12px,2vw,24px)}
+
+
+main:has(.topics) h1{margin-bottom:16px}
+@media(max-width:550px){main:has(.topics) header{row-gap:0}main:has(.topics) .tools{margin-left:auto}}
+
+#dialogue.inCall #vtools{display:inline-flex;vertical-align:middle;margin:6px;gap:0}
+#dialogue.inCall #talk,#dialogue.inCall #mute{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-height:48px;width:auto;padding:9px 16px;font-size:1.04rem;gap:7px}
+#mute svg{width:22px;height:22px}
+#mute[aria-pressed=false] .slash{display:none}
+#mute[aria-pressed=true]{color:#89203b;background:#ffedf1;border-color:#89203b}
+@media(max-width:390px){#dialogue.inCall #talk,#dialogue.inCall #mute{padding:8px 10px}}
+
+#step:empty{display:none}
+header:has(#step:empty){justify-content:flex-end}
+.shell:has(.topics){overflow:clip}
+form:has(.topics [data-pick][aria-pressed=true]) nav{position:sticky;bottom:0;z-index:4;background:white;padding:10px 0 max(10px,env(safe-area-inset-bottom));border-top:1px solid #e8dfde;box-shadow:0 -10px 16px #fff}
+.topics :is(.item,.more){scroll-margin-bottom:110px}
+@media(max-height:420px){form:has(.topics [data-pick][aria-pressed=true]) nav{position:static}}
+
+header .tools{margin-left:auto;justify-content:flex-end}
+#speak{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;margin:0 0 0 6px;border:0;border-radius:50%;background:#6826ae;color:white}
+#speak svg{width:26px;height:26px}
+#speak:hover{background:#501989}
+main:has(.topics) header{margin-bottom:14px}
+@media(max-width:370px){.tools button{padding-inline:4px}#speak{margin-left:2px}}
+
+.waPreview{margin:1rem 0;padding:0 1rem;background:#f7f2ff;border-radius:18px}
+.waPreview summary{cursor:pointer;font-weight:700;color:#5925a5;padding:1rem 0}
+.waPreview p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.5}
+.waPreview button{margin:0 .6rem 1rem 0}
+
+.medPermission{background:#fff5e3;border-radius:20px;margin:1em 0;padding:1.1em}
+.medPermission h3,.medPermission p{margin:0 0 .7em;line-height:1.45}
+.medPermission label{display:block;font-weight:600;line-height:1.5;margin:1em 0;cursor:pointer}
+.medPermission input[type=checkbox]{height:1.35em;width:1.35em;vertical-align:middle;accent-color:#6526ae}
+.medPermission button{max-width:100%;white-space:normal}
+.medPermission [role=status]{margin-top:.7em}
+
+.waChoice,.waResult:not(:empty){padding:1em;background:#f2ecff;border-radius:18px;margin:1em 0;line-height:1.45}
+.waChoice label{display:flex;align-items:center;gap:.7em;font-weight:650;cursor:pointer}
+.waChoice input[type=checkbox]{flex:0 0 1.4em;width:1.4em;height:1.4em;accent-color:#6526ae}
+.waResult a{display:inline-block;background:#126345;color:white;padding:.7em 1em;border-radius:24px;font-weight:650}
+.waResult:empty{display:none}
+.waChoice p{margin:.75em 0}
+
+#journey .prefs,#journey .prefCard{text-align:left;overflow-wrap:anywhere;line-height:1.45}
+#journey .prefs small{color:#68269f;font-weight:600;display:block}
+#journey .prefs h3,#journey .prefs label{display:block;font-weight:600;font-size:1.09em;margin:1.05em 0 .45em}
+#journey .prefs input:not([type=checkbox]),#journey .prefs textarea{display:block;width:100%;margin-top:.4em;font:inherit;font-weight:400;padding:.65em;border-radius:14px;border:2px solid #aa91bf;background:white;color:inherit}
+#journey .prefs textarea{min-height:6em;resize:vertical}
+#journey .prefs .permission{display:flex;align-items:flex-start;gap:.6em;cursor:pointer;font-weight:500}
+#journey .permission input{width:1.4em;height:1.4em;flex:none;accent-color:#6526ae}
+#journey .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:.45em}
+#journey .picks button{margin:0;text-align:left;border:1px solid #c5b2da}
+#journey .picks button[aria-pressed=false]{background:#fffaf4}
+#journey .prefActions{text-align:center}
+#journey .prefActions button,#journey .prefCard button{color:#6422a2;text-decoration:underline;border:none;background:transparent}
+#journey .prefCard{padding:1em;border-radius:20px;margin:1em 0;background:#f7f1ff}
+#journey .prefCard p{margin:.25em 0;text-align:left}
+#journey .prefs [data-pref]{scroll-margin-top:14em}
+
+main .medtop button.sharedPrefs{font-size:.92em;color:#612398;text-decoration:underline;border:none;background:transparent;padding:5px 8px;min-height:44px}
+#journey .prefs small:empty{display:none}
+#journey .prefs .picks{scroll-margin-top:14em}
+
+/* One clear task per screen */
+main:is(.medonly,.medvoice){padding:clamp(16px,3vw,34px)}
+main.medonly :is(form,h1),main.medvoice :is(form,h1),main:is(.medonly,.medvoice)>progress{display:none!important}
+main:is(.medonly,.medvoice) .medtop{gap:6px;line-height:1.24;font-size:1rem}
+main:is(.medonly,.medvoice) .journeyProgress{font-size:.92rem}
+main:is(.medonly,.medvoice) :is(#check,#med)>p,main :is(#check,#med) .medrow>b{display:none}
+main :is(#check,#med) .medsummary{font-size:0}
+main :is(#check,#med) .medsummary small{font-size:1.14rem;display:block;margin:0}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) h2{font-size:clamp(1.6rem,3vw,2.1rem);line-height:1.14;margin:12px 0 18px}
+main :is(#med,#check) .medactions{justify-content:space-between;margin:16px 0 6px;gap:6px}
+main :is(#med,#check) button.primary{background:#6525ae;color:white;border:0;padding:12px 20px;margin-left:auto;order:3}
+main :is(#med,#check) .medrow{border:1px solid #e8ddf1;background:#fcf9ff}
+main .medrow small{display:block}
+main :is(:is(#brain,#wellness),#health,#concierge) .prior{margin:12px 0}
+main :is(.prior,.fold)>summary{color:#5d229b;font-weight:600;padding:11px 6px;cursor:pointer}
+main #journey .fold{border-bottom:1px solid #ece1ee}
+main #journey .fold summary{display:flex;gap:10px;align-items:center}
+main #journey .fold summary:after{content:'+';margin-left:auto}
+main #journey .fold[open] summary:after{content:'−'}
+main #journey .fold :is(h3,.contactPanel b){display:none}
+main #journey .fold article,main #journey .fold .prefCard{margin:.25em 0;padding:.6em}
+main #journey .prefs .walk,main .moreChoices,main .contactNav{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:12px 0;flex-wrap:wrap}
+main #journey .walk .medok{margin:0 0 0 auto}
+main #journey .prefs .picks{grid-template-columns:repeat(2,minmax(0,1fr))}
+main #journey .prefs .picks button{overflow-wrap:anywhere}
+main .moreChoices{font-size:1rem;justify-content:center;gap:12px}
+main #journey .moreChoices button{border:0;color:#6723a3}
+main #journey .prefs .prefActions button{font-size:1rem}
+main #journey .prefs label{margin:.65em 0}
+main #journey .contactPanel label{margin:0}
+main #journey .contactPanel input{min-height:54px}
+main #journey .contactPanel button{margin:0}
+main #journey .contactPanel .primary{background:#6525ae;color:white;text-decoration:none}
+main .medrow button{vertical-align:middle}
+@media(max-width:980px){
+ body:has(main:is(.medonly,.medvoice)){padding:6px}
+ .shell:has(main:is(.medonly,.medvoice)) aside{padding:14px 18px;background-size:100% 100%,auto 220%,auto;background-position:center,95% 17%,center}
+ .shell:has(main:is(.medonly,.medvoice)) aside :is(.intro,.welcome){display:none}
+ main:is(.medonly,.medvoice) header{min-height:40px}
+ main:is(.medonly,.medvoice) #step{display:none}
+ main:is(.medonly,.medvoice) header .tools{margin-left:auto}
+ main:is(.medonly,.medvoice) :is(#check,#med,#journey,:is(#brain,#wellness),#health,#concierge){margin-top:5px}
+ main.medvoice #guide{max-height:3em;font-size:1rem}
+ main.medvoice #dialogue{padding:4px 0}
+ main.medvoice #micState{font-size:.92rem}
+}
+@media(max-width:550px){
+ main:is(.medonly,.medvoice){padding:12px;font-size:1.05rem}
+ main:is(.medonly,.medvoice) .medrow{padding:9px}
+ main:is(.medonly,.medvoice) .medtop img{width:30px}
+ main:is(.medonly,.medvoice) .medtop .journeyProgress{display:none}
+ main:is(.medonly,.medvoice) .medtop .sharedPrefs{margin-left:auto}
+ main:is(.medonly,.medvoice) .medrow button{font-size:1rem;min-height:44px;padding:8px 10px}
+ main #journey .prefs .picks button{font-size:1rem;padding:8px;min-height:54px}
+ main #journey .prefs .picks{gap:6px}
+ main:is(.medonly,.medvoice) :is(#ci-jours,#med-jours){display:grid;grid-template-columns:repeat(2,1fr)}
+ #ci-jours :is([data-key=jours],small){grid-column:span 2}
+ main #journey .waChoice{margin:.6em 0;padding:.65em}
+ main #journey .waChoice label{margin:.3em 0}
+}
+
+main :is(#check,:is(#brain,#wellness),#health) .chooseDays{grid-column:span 2;color:#632294;text-decoration:underline;background:transparent;border:none}
+main #journey .fold summary{min-height:44px}
+main #journey .fold summary::marker{content:''}
+main #journey .fold:has(article) summary{color:#281b3d}
+main #journey .fold:has(article) summary img{width:24px}
+@media(max-width:550px){
+ main:is(.medonly,.medvoice) .medtop{flex-wrap:nowrap}
+ main:is(.medonly,.medvoice) .medtop button.sharedPrefs{padding-inline:3px;white-space:nowrap;margin-left:auto}
+ main:is(.medonly,.medvoice) .prefs .moreChoices{margin:4px 0}
+ main:is(.medonly,.medvoice) .prefs .walk{margin:8px 0}
+ main:is(.medonly,.medvoice) .prefs .prefActions button{min-height:44px;padding:4px}
+ main:is(.medonly,.medvoice) .prefs input:not([type=checkbox]){min-height:52px;font-size:1.05rem}
+ main.medvoice #guide{max-height:2.9em}
+ main.medvoice #vtools button{width:auto}
+}
+@media(max-width:980px) and (max-height:740px){
+ .shell:has(main:is(.medonly,.medvoice)) aside{padding-block:8px}
+ .shell:has(main.medvoice) aside{display:none}
+}
+
+main :is(#health,:is(#brain,#wellness),#concierge) .prior:not([open]){margin:4px 0}
+main :is(#brain,#wellness):has(.gameGroup) > p{display:none}
+main :is(#brain,#wellness) .gameGroup button{margin:3px}
+main :is(#brain,#wellness) .moreChoices{margin:4px 0}
+main :is(#brain,#wellness) .gameGroup b{display:block}
+main :is(#brain,#wellness) .medrow:has(.gameGroup){margin-bottom:6px}
+main :is(#check,#med) .medactions [data-return]{order:-1}
+@media(max-width:550px){
+ main:is(.medonly,.medvoice) :is(#check,#med) .medactions [data-return]{font-size:.95rem;padding:6px}
+ main:is(.medonly,.medvoice) :is(#check,#med) .medactions{gap:0}
+ main:is(.medonly,.medvoice) :is(#check,#med) button.primary{padding:9px 13px}
+}
+
+main.medvoice #wave,main.medvoice #question,main.medvoice #guide:empty{display:none!important}
+main.medvoice #dialogue.inCall{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+main.medvoice #dialogue.inCall #guide{flex-basis:100%;margin:0 auto}
+main.medvoice #dialogue.inCall #micState{flex-basis:100%;margin:0}
+main.medvoice #dialogue.inCall #vtools{margin:0}
+main.medvoice #dialogue.inCall #talk{margin:0}
+@media(max-width:980px){
+ .shell:has(main.medvoice) aside{display:none}
+ main.medvoice header{min-height:0}
+ main.medvoice header .tools{position:absolute;right:20px;top:15px;z-index:4}
+ main.medvoice #dialogue.inCall{padding-top:0;justify-content:flex-start;gap:5px}
+ main.medvoice #dialogue.inCall #micState{order:4;flex-basis:100%}
+ main.medvoice #dialogue.inCall #guide{order:5;font-size:1rem}
+ main.medvoice #dialogue.inCall #talk,main.medvoice #dialogue.inCall #mute{padding:7px;min-height:44px}
+ main.medvoice #dialogue.inCall #manual{display:none}
+ main.medvoice:has(#dialogue:not(.inCall)) header .tools{position:static}
+ main.medvoice:has(.prefs) #guide:not(:empty){max-height:2.6em}
+ main.medvoice #journey .prefs input:not([type=checkbox]){min-height:46px;padding:8px}
+ main.medvoice #journey .prefs .moreChoices button{min-height:44px}
+ main.medvoice #journey .prefs .moreChoices{margin:0}
+ main.medvoice #journey .prefs label{margin:.45em 0}
+}
+@media(max-width:360px){main.medvoice header .tools{position:static}}
+
+main #journey .prefs select[data-pref=lien]{display:block;width:100%;margin:.45em 0 0;padding:.65em;font:inherit;font-weight:400;border:2px solid #aa91bf;min-height:54px}
+#journey .prefs #trusted-format{font-weight:400;color:#574665}
+#journey .prefs #trusted-error{color:#972335}
+
+main #journey select.countryCode{display:block;width:100%;margin:.45em 0;padding:.65em;font:inherit;font-weight:400;border:2px solid #aa91bf;background:#faf6ff;min-height:52px}
+
+#journey :is(.prefs,.contactPanel) :is(input,textarea)::placeholder{color:#625771;opacity:1}
+
+/* Activity chooser */
+main:has(.topics) header{margin-bottom:8px}
+main:has(.topics) h1{margin-bottom:12px}
+.topics .module{margin:8px 0;border-radius:17px;border-color:#e9e2e8}
+.topics .module:has(.more[aria-expanded=true]){border-color:#b69cca}
+.topics .item:after{width:20px;height:20px;line-height:20px;border-width:1.5px}
+.topics .item:not(:last-child):after{border-radius:6px}
+.topics .module:has(.item[aria-pressed=true]) .more:not(:hover,[aria-expanded=true]) span{color:#663595}
+.topics .item{min-height:60px;padding-block:8px;line-height:1.24;border-radius:16px}
+.topics small{margin-top:2px;line-height:1.3}
+.topics .symbol{padding:10px}
+.topics .module:has([aria-pressed=true]){background:#f6eeff;border-color:#782bb9;box-shadow:inset 0 0 0 .5px #782bb9}
+main:has(.topics) nav{margin-top:14px}
+@media(min-width:981px){
+ body:has(.topics){padding-block:clamp(12px,2vh,28px)}
+ main:has(.topics):not(.speaking,.medonly,.medvoice){padding-block:16px}
+ .shell:has(.topics) .welcome{margin-top:32px}
+ .shell:has(.topics) .portrait{background-position:76% 50%}
+ body:has(.topics) footer{margin-top:12px}
+}
+@media(max-width:980px){
+ .shell:has(.topics) aside{padding-block:12px}
+ .shell:has(.topics) .welcome{margin:8px 0 0}
+ main:has(.topics):not(.speaking,.medonly,.medvoice){padding-block:8px 16px}
+ .topics .symbol{padding:8px}
+ .topics .item{padding-block:7px}
+}
+@media(max-width:620px){
+ .shell:has(.topics) .welcome{font-size:1.7rem}
+ main:has(.topics){padding-inline:14px}
+ main:has(.topics) h1{font-size:clamp(1.65rem,7.3vw,2rem)}
+ .topics small{font-size:1rem}
+ .topics .module{margin:7px 0}
+ .topics .item{padding-left:8px}
+ .topics .item:after{width:20px;height:20px;line-height:20px}
+ main:has(.topics) nav .go{min-height:52px;padding:12px}
+}
+@media(max-width:370px){
+ main:has(.topics){padding-inline:10px}
+ .topics .item{gap:6px;padding-left:6px}
+ .topics .symbol{padding:6px}
+ .topics .symbol img{width:21px;height:21px}
+}
+@media(max-width:620px){.shell:has(.topics) aside{background-image:linear-gradient(90deg,#fff0d6 58%,transparent 80%),url(bonjour.webp),none}}
+/* Shared activity, profile and voice steps */
+main:is(.medonly,.medvoice) .medtop{gap:8px}
+main:is(.medonly,.medvoice) .medtop img{width:32px}
+main:is(.medonly,.medvoice) .medtop button.sharedPrefs{margin-left:auto;text-underline-offset:3px}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) h2{margin:12px 0 16px;text-wrap:pretty;overflow-wrap:anywhere}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow,main #journey .contactPanel.medrow{border:1px solid #e9e2e8;border-radius:17px;background:#fffcfa;padding:12px}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow.current{border-color:#e4daed;background:#fcfaff}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow:has(>button[aria-pressed]):not(:has(input,select,.gameGroup)){background:transparent;border:0;padding:0}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow>small+br{display:none}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow>small{margin:0 0 8px}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button{overflow-wrap:anywhere}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button[aria-pressed],main #journey .prefs .picks button[aria-pressed]{border:1px solid #d8cde0;background:white;color:#311941;border-radius:14px;min-height:48px;line-height:1.32}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button[aria-pressed=true],main #journey .prefs .picks button[aria-pressed=true]{border-color:#782bb9;box-shadow:inset 0 0 0 .5px #782bb9;background:#f6eeff;color:#521888;font-weight:600}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button[aria-pressed=true]:before{color:#6826ae}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow:has(>button[data-v]:first-child:nth-last-child(-n+5))>button[data-v]{width:100%;display:block;text-align:left;padding-inline:16px}
+main :is(:is(#brain,#wellness),#health,#concierge) .medrow:has(>small:first-child+br+button[data-v])>button[data-v]{display:block;width:100%;text-align:left;padding-inline:16px}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) :is(.medok,.primary){border:0;border-radius:15px;min-height:50px}
+main :is(:is(#brain,#wellness),#health,#concierge)>.medok[data-next]{display:block;margin:14px 0 0 auto}
+main :is(:is(#brain,#wellness),#health,#concierge)>.bcReview:empty{margin:0}
+main :is(:is(#brain,#wellness),#health,#concierge)>button[data-exit]{color:#612398;border:none;background:transparent;text-decoration:underline;text-underline-offset:3px;min-height:44px;margin:4px 0;padding-inline:5px}
+main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .bcReview button{border:1px solid #e9e2e8;background:#fcfaff;border-radius:14px}
+main #journey article,main .medPermission,main .waChoice{padding:14px;border-radius:17px;margin:12px 0}
+main #journey article button{text-underline-offset:3px}
+main #journey :is(.prefs,.contactPanel) :is(input:not([type=checkbox]),textarea,select),main #journey .contactPanel label input[data-contact],main #journey .prefs select[data-pref=lien]{border:1px solid #a48ab8;background:#fff;border-radius:14px;padding:12px;min-height:52px;color:#291438}
+main :is(#check,#med) .medrow>button[data-key]:not([data-key=day]):not(.chooseDays){display:block;width:100%;margin:3px 0;text-align:left;padding-inline:16px;grid-column:1/-1}
+main :is(#med,#check) .medrow>button[data-key]+button[data-key]:not([data-key=day]){margin-top:6px}
+main :is(#check,#med) .medrow :is(input:not([type=checkbox]),select){width:100%;margin:0;min-height:52px;border:1px solid #a48ab8;border-radius:14px;padding:10px}
+main #journey .prefs textarea{min-height:6em}
+main label:has(input[type=checkbox]){min-height:44px;cursor:pointer}
+main label input[type=checkbox]{width:22px;height:22px;min-height:22px;flex:0 0 22px;margin:2px 6px 2px 0;vertical-align:middle}
+main form :is(.dates,.slots) .item{border-radius:16px;padding:10px 14px;min-height:56px;margin-top:8px}
+main form section:not(.topics) .item:after{width:20px;height:20px;line-height:20px;border-width:1.5px}
+main form section:not(.topics) .item[aria-pressed=true]{background:#f6eeff;border-color:#782bb9}
+main #dialogue #wave{width:66px;height:66px}
+main #dialogue #mute svg{width:19px;height:19px}
+main #dialogue.inCall :is(#talk,#mute){min-height:46px;padding:9px 14px;border-radius:24px}
+main #dialogue.inCall #mute[aria-pressed=false]{border:1px solid #d6c7e1;color:#562380}
+main #dialogue #guide{line-height:1.45;text-wrap:pretty}
+main #dialogue #micState{font-size:1rem}
+main.medvoice #dialogue.inCall{border-color:#e9e2e8}
+@media(hover:hover){
+ main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button[aria-pressed=false]:hover,main #journey .prefs .picks button[aria-pressed=false]:hover{background:#fcf7ff;border-color:#9159bc}
+}
+@media(max-width:620px){
+ main:is(.medonly,.medvoice) :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey){margin-top:8px}
+ main:is(.medonly,.medvoice) :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) h2{font-size:1.6rem;margin:10px 0 14px}
+ main:is(.medonly,.medvoice) :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) .medrow{margin:8px 0}
+ main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge)>.medok[data-next]{width:100%}
+ main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge)>button[data-exit]{display:block;margin:4px auto}
+ main #journey .prefs .picks:has(button:nth-child(odd):last-child) button:last-child{grid-column:1/-1}
+ main #dialogue #question{font-size:1.7rem;margin:12px auto}
+ main #dialogue #guide{font-size:1rem}
+ main #dialogue #wave{width:58px;height:58px}
+ main #dialogue #micState{margin:8px 0}
+ main #dialogue:not(.inCall) #vtools{margin:8px auto}
+}
+@media(max-width:370px){
+ main #journey .prefs .picks{grid-template-columns:1fr}
+ main:is(.medonly,.medvoice) .medtop{flex-wrap:wrap}
+}
+@media(forced-colors:active){main :is(#med,#check,:is(#brain,#wellness),#health,#concierge,#journey) button[aria-pressed=true]{border:2px solid Highlight}}
+main :is(#brain,#wellness) .medrow:has(.gameGroup){padding:0;background:transparent;border:0;display:grid;gap:16px}
+main :is(#brain,#wellness) .gameGroup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:7px;align-content:start}
+main :is(#brain,#wellness) .gameGroup b{grid-column:1/-1;color:#602395;font-size:1.04rem;margin:0 0 2px}
+main :is(#brain,#wellness) .gameGroup button,main :is(#brain,#wellness) .gameGroup .unavailable{margin:0;text-align:left;min-width:0;padding:9px 12px;font-size:1rem;text-wrap:pretty;overflow-wrap:anywhere}
+main :is(#brain,#wellness) .gameGroup .unavailable{color:#655b6c;border:1px dashed #c9becf;border-radius:14px;background:#faf9fa}
+main :is(#brain,#wellness) .gameGroup .unavailable small{margin:2px 0 0;font-size:.95rem}
+main :is(#brain,#wellness):has(.gameGroup) .medok[data-next]{display:inline-block;width:auto;margin:8px 0 0;float:right}
+main :is(#brain,#wellness):has(.gameGroup) .prior{clear:both;padding-top:8px}
+main :is(#brain,#wellness):has(.gameGroup) .wizback{margin:8px 0}
+main :is(#brain,#wellness):has(.gameGroup) :is(#brainError,#wellnessError):not(:empty){margin:12px 0}
+@media(min-width:650px){main :is(#brain,#wellness) .medrow:has(.gameGroup+.gameGroup){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:365px) and (max-width:649px){main :is(#brain,#wellness) .gameGroup{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:365px){main :is(#brain,#wellness):has(.gameGroup) .medok[data-next]{display:block;width:100%;float:none}}
+main.medonly:has(>div:not([hidden]) .medtop) #step{display:none}
+main.medonly:has(.medtop) .tools{margin-left:auto}
+main :is(#brain,#wellness):has(.gameGroup){display:flow-root}
+main :is(#brain,#wellness) .gameGroup{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+main :is(#brain,#wellness) .gameRow{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:stretch;border:1px solid #d8cde0;background:white;border-radius:14px;min-width:0}
+main :is(#brain,#wellness) .gameRow:has([aria-pressed=true]){background:#f6eeff;border-color:#782bb9;box-shadow:inset 0 0 0 .5px #782bb9}
+main :is(#brain,#wellness) .gameRow button,main :is(#brain,#wellness) .gameRow .unavailable{border:0;background:transparent;box-shadow:none;margin:0;min-width:0;padding:10px 0 10px 12px}
+main :is(#brain,#wellness) .gameRow:has(.unavailable){border-style:dashed;background:#faf9fa}
+main :is(#brain,#wellness) .gameRow button.gameInfo{display:grid;place-items:center;min-height:44px;width:44px;padding:0;cursor:help}
+main :is(#brain,#wellness) .gameInfo span{display:grid;place-items:center;width:19px;height:19px;color:#74558d;border:1.5px solid currentColor;border-radius:50%;font:600 13px/1 Inter,sans-serif}
+main :is(#brain,#wellness) .gameInfo:is(:hover,:focus-visible,[aria-expanded=true]) span{color:white;background:#6826ae;border-color:#6826ae}
+main :is(#brain,#wellness) .gameTip{position:fixed;z-index:20;width:min(22rem,calc(100vw - 20px));overflow:auto;background:#fff9ef;color:#391634;border:1px solid #efd6b1;box-shadow:0 6px 24px #39163424;padding:14px 16px;border-radius:16px;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+main :is(#brain,#wellness) .gameTip strong{display:block;color:#54208b;margin-bottom:5px}
+main :is(#brain,#wellness) .gameTip span{display:block;margin-top:8px;color:#594360}
+@media(hover:hover){main :is(#brain,#wellness) .gameRow:hover{border-color:#9159bc}}
+
+/* Common controls for typed and spoken answers */
+main :is(:is(#brain,#wellness),#health,#concierge,#journey,#med,#check) :is(.stepActions,.walk,.contactNav,.medactions){
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 6px
+}
+main :is(:is(#brain,#wellness),#health,#concierge,#journey,#med,#check) :is(.stepActions,.walk,.contactNav,.medactions) button{
+ margin:0;min-height:48px;padding:10px 14px;border-radius:14px;line-height:1.3;font-size:1rem;text-align:center;float:none;width:auto;max-width:100%
+}
+main :is(:is(#brain,#wellness),#health,#concierge,#journey,#med,#check) :is(.stepActions,.walk,.contactNav,.medactions) :is(.primary,.medok){
+ margin-left:auto;padding-inline:18px;background:#6926b4;color:white;font-weight:600
+}
+main :is(:is(#brain,#wellness),#health,#concierge,#journey,#med,#check) :is(.stepActions,.walk,.contactNav,.medactions) :is(.primary,.medok):disabled{background:#e8e2ef;color:#645574;opacity:1;cursor:default}
+main #journey .contactPanel:has(input[data-contact]){background:transparent;padding:0;border:0}
+main #journey .contactPanel input[data-contact]{margin-top:8px}
+main #journey>.medok{margin:18px auto 4px;max-width:100%}
+main #journey>button:last-child:not(.medok){display:block;margin:4px auto;padding:8px 12px;border:0;color:#612398;background:transparent;text-underline-offset:3px;text-decoration:underline;font-size:1rem}
+main #journey .fold{background:#fff;border:1px solid #e6deea;border-radius:16px;margin-block:8px}
+main #journey .fold[open]{border-color:#b9a2d4}
+main #journey .fold summary{min-height:54px;padding:12px 14px;font-size:1.05rem}
+main #journey .fold summary:after{font-size:1.25rem;color:#6624a8}
+main #journey .fold :is(article,.prefCard,.contactPanel){margin:0 6px 6px;padding:10px 12px;border:none;background:#fcf9ff;border-radius:12px}
+main #journey .fold :is(p,button){font-size:1rem;line-height:1.5}
+main #journey .fold button{margin:0;padding:6px;min-height:44px}
+main :is(:is(#brain,#wellness),#health,#concierge) .bcReview button{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:1rem;line-height:1.4;padding:12px}
+main :is(:is(#brain,#wellness),#health,#concierge) .bcReview span{flex:none;text-underline-offset:3px}
+main #journey .prefs .permission{gap:6px;line-height:1.45}
+main #journey .prefs .permission input{margin-top:4px}
+main #journey .prefs small:not(:first-child){color:#635271;font-weight:400;font-size:1rem}
+main form .times .item{border-radius:16px;padding:10px 14px;min-height:56px;margin-top:8px}
+main form .times .symbol img{height:24px;width:24px}
+@media(max-width:620px){
+ main:is(.medonly,.medvoice) .medtop{min-height:36px;margin-block:4px}
+ main #journey>.medok{width:100%}
+ main #journey .prefs .picks button{line-height:1.38}
+ main :is(:is(#brain,#wellness),#health,#concierge) .bcReview button{padding:10px}
+ main #journey .contactNav .medok{padding-inline:12px}
+ main #journey .prefs .walk .medok{padding-inline:12px}
+ main:not(.medonly,.medvoice) form nav{margin-top:14px}
+ main:not(.medonly,.medvoice) form nav .go{min-height:52px;padding:12px}
+}
+main form .contact input{display:block;min-height:54px;padding:12px 14px;font-size:1.05rem;border:1px solid #a48ab8;margin:12px 0}
+main form .contact input::placeholder{color:#625771;opacity:1}
+main form .review .row{padding-block:10px;overflow-wrap:anywhere;gap:6px}
+@media(max-width:620px){
+ .shell:has(main:not(.medonly,.medvoice,.speaking) form :is(.dates,.times,.contact,.review,.finished)) aside{padding-block:10px}
+ .shell:has(main:not(.medonly,.medvoice,.speaking) form :is(.dates,.times,.contact,.review,.finished)) .welcome{margin-top:7px;font-size:1.6rem}
+ main:not(.medonly,.medvoice,.speaking):has(form :is(.dates,.times,.contact,.review,.finished)) h1{font-size:1.7rem;text-wrap:pretty}
+ main:not(.medonly,.medvoice,.speaking) progress{margin-bottom:16px}
+}
+
+/* Each segment represents one step in the current activity. */
+.wizprogress{display:flex;align-items:center;gap:clamp(4px,1vw,8px);height:10px;margin:12px 0 18px}
+.wizprogress span{flex:1;height:6px;border-radius:20px;background:#e9e1f3}
+.wizprogress .past{background:#9662ca}
+.wizprogress .here{height:9px;background:#6725ad}
+main>progress{mask:linear-gradient(to right,#000 calc(100% - 5px),transparent 0) 0 0/20% 100%}
+@media(max-width:620px){.wizprogress{margin:8px 0 14px}}
+@media(forced-colors:active){
+ .wizprogress span{forced-color-adjust:none;background:Canvas;border:1px solid CanvasText}
+ .wizprogress :is(.past,.here){background:Highlight}
+}
+
+/* A single toolbar for the current activity and accessibility controls. */
+#activityTitle,main>div>.medtop{display:none}
+main:has(>div:not([hidden])>.medtop) header{gap:6px;flex-wrap:nowrap;align-items:center;margin:0}
+main:has(>div:not([hidden])>.medtop) #activityTitle{display:block;min-width:0;flex:1}
+main #activityTitle .medtop{display:flex;flex-wrap:nowrap;gap:8px;line-height:1.2;margin:0;font-size:1.04rem;overflow-wrap:anywhere}
+main #activityTitle img{flex:none;width:32px}
+#activityTitle [data-activity=check] img{background:#ffe5d9}
+#activityTitle [data-activity=brain] img{background:#eee3fc}
+#activityTitle [data-activity=health] img{background:#fce0e7}
+#activityTitle [data-activity=concierge] img{background:#dceffc}
+main #activityTitle .journeyProgress{font-size:.92rem;margin-left:6px;padding:5px 10px;overflow-wrap:anywhere}
+main:is(.medonly,.medvoice)>div:not([hidden]):has(>.medtop){margin-top:0}
+main:is(.medonly,.medvoice) header .tools{position:static;flex-wrap:nowrap;flex:none;gap:3px}
+main.medvoice header{position:sticky;top:0;background:white;z-index:5;min-height:54px}
+main.medvoice #dialogue.inCall{top:54px}
+main .tools #mute{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border:1px solid #d6c7e1;border-radius:24px;padding:8px 12px}
+main .tools #mute[aria-pressed=true]{border-color:#89203b;color:#89203b;background:#ffedf1}
+main .tools #mute svg{width:22px;height:22px}
+main #dialogue.inCall #vtools:has(>#manual[hidden]:only-child){display:none}
+@media(max-width:1150px){main #activityTitle .journeyProgress{display:none}}
+@media(max-width:620px){
+ main #activityTitle .medtop{font-size:1rem;gap:6px}
+ main:is(.medonly,.medvoice) .tools #mute{font-size:0;gap:0;width:46px;height:46px;padding:0}
+ main:is(.medonly,.medvoice) .tools #speak{margin-left:0;width:46px;height:46px}
+ main:is(.medonly,.medvoice) .tools #size{padding-inline:4px}
+}
+main.medvoice #dialogue.inCall #micState{flex:1 1 0;min-width:0;text-align:left;order:1;overflow-wrap:anywhere}
+main.medvoice #dialogue.inCall #talk{order:2}
+main.medvoice #dialogue.inCall #guide{order:5}
+
+/* Compact toolbar and shared visual system */
+main header .tools #size{width:46px;min-width:46px;height:46px;padding:0;border-radius:50%;font-size:1.08rem;line-height:1;font-weight:650;color:#60229c;background:#f5effb}
+main header .tools #size:hover{background:#ebdafa}
+main header .tools #size[aria-pressed=true]{background:#e8dafa;color:#4f1285}
+main header .tools{gap:8px}
+main:has(#journey:not([hidden]) .prefs) header{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+main:has(#journey:not([hidden]) .prefs) header #step{display:flex;align-items:center;gap:9px;min-width:0;color:#522084;font-size:1.05rem}
+main:has(#journey:not([hidden])) #journey{margin-top:0}
+main #step .optional{font-size:.87rem;font-weight:500;color:#675375;background:#f8f4fb;padding:4px 10px;border-radius:20px}
+.topicIcon{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#eee5fd;color:#672ba9}
+.topicIcon svg{display:block;width:19px;height:19px}
+#step .topicIcon{color:#8f3266;background:#fce5ee}
+main #journey .prefs .picks[data-group=sujets]{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button[aria-pressed]{position:relative;display:flex;align-items:center;gap:9px;padding:10px 24px 10px 10px;font-size:1rem;font-weight:500;line-height:1.23;text-align:left;border-color:#e4dbe8;min-height:56px}
+main #journey .prefs .picks button:nth-child(4n+1) .topicIcon{color:#943873;background:#fce6ef}
+main #journey .prefs .picks button:nth-child(4n+2) .topicIcon{color:#177153;background:#e1f4e9}
+main #journey .prefs .picks button:nth-child(4n+3) .topicIcon{color:#854a13;background:#ffedd2}
+main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button[aria-pressed=true]{background:#f6eeff;border-color:#783ab7;color:#4f188b}
+main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button[aria-pressed=true]:before{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-weight:700}
+main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button:hover{border-color:#9b70c3}
+main #journey .prefs .picks~label{margin:12px 0}
+main #journey .prefs .picks~label input{margin:0}
+main #journey .prefs .prefActions button{margin:0;padding:7px 10px;min-height:44px;text-underline-offset:3px;color:#674d7c}
+main #journey .prefs .walk{border-top:1px solid #eee6ef;padding-top:14px;margin:16px 0 0}
+main #journey .prefs .walk button:first-child:not(.medok){border:0;background:#f7f3fa;color:#592277}
+main #journey .prefs .walk .medok{padding-inline:24px}
+@media(min-width:981px){
+ body:has(main:is(.medonly,.medvoice)){padding:clamp(12px,2vw,28px)}
+ .shell:has(main:is(.medonly,.medvoice)){grid-template-columns:32% minmax(0,1fr);min-height:clamp(560px,79vh,760px)}
+ .shell:has(main:is(.medonly,.medvoice)) .welcome{margin-top:32px;font-size:clamp(2.6rem,4vw,3.8rem)}
+ .shell:has(main:is(.medonly,.medvoice)) .portrait{min-height:300px;background-position:76% 50%}
+ main:is(.medonly,.medvoice){padding:clamp(18px,2.7vh,32px) clamp(24px,3vw,42px)}
+ body:has(main:is(.medonly,.medvoice)) footer{margin-top:12px}
+}
+@media(max-width:980px){
+ .shell:has(main.medonly) aside{background:#fff0d6;padding:12px 18px}
+ main #journey .prefs .picks[data-group=sujets]{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:580px){
+ main #step .optional{display:none}
+ main #journey .prefs .picks[data-group=sujets]{gap:7px}
+ main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button[aria-pressed]{padding:7px 16px 7px 7px;gap:6px;min-height:50px}
+ main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button[aria-pressed=true]:before{right:4px;font-size:.85rem}
+ .topicIcon{width:27px;height:27px}
+ .topicIcon svg{width:17px;height:17px}
+ main #journey .prefs .walk .medok{padding-inline:14px}
+ main #journey .prefs .walk{padding-top:10px;margin-top:12px}
+}
+@media(max-width:360px){
+ main #journey .prefs .picks[data-group=sujets]{grid-template-columns:1fr}
+}
+main:has(#journey:not([hidden]) input[data-contact]) #step:not(:empty){display:flex;align-items:center;gap:8px;line-height:1.2;font-size:1rem}
+main:has(#journey:not([hidden]) input[data-contact]) #step:before{content:'';flex:none;width:30px;height:30px;border-radius:50%;background:#e9f4f1 url(phone-call.svg) center/18px no-repeat}
+main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge,#journey) :is(.stepActions,.walk,.contactNav,.medactions){padding-top:14px;border-top:1px solid #eee6ef;margin:16px 0 0;gap:8px}
+main:is(.medonly,.medvoice) :is(.stepActions,.walk,.contactNav,.medactions) button:not(.medok,.primary){background:#f7f3fa;border-color:transparent;color:#592277}
+main:is(.medonly,.medvoice) :is(.stepActions,.walk,.contactNav,.medactions) button:not(:disabled):hover{filter:brightness(.96)}
+main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge)>button[data-exit]{display:block;margin:4px auto;padding:7px 10px;font-size:1rem}
+main:is(.medonly,.medvoice) :is(#check,#med) .medactions [data-return]{background:transparent;text-decoration:underline;text-underline-offset:3px;color:#674d7c}
+main #journey .contactPanel:has(input[data-contact]) input{margin-top:0}
+main #journey .contactPanel select.countryCode{margin:0 0 10px}
+main #journey .prefs input:not([type=checkbox]),main #journey .prefs textarea,main #journey .contactPanel label input[data-contact]{border-color:#bbaacb}
+main #journey :is(input,textarea,select):focus-visible{outline:2px solid #65359c;outline-offset:1px}
+@media(max-width:480px){
+ main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge,#journey) :is(.stepActions,.walk,.contactNav,.medactions){padding-top:10px;margin-top:12px}
+ main:has(#journey:not([hidden]) input[data-contact]) header{flex-wrap:nowrap}
+ main:has(#journey:not([hidden]) .prefs) header #step{font-size:1rem;gap:6px;overflow-wrap:anywhere}
+ main #journey .prefs .picks[data-group=sujets] button[aria-pressed]{overflow-wrap:normal;hyphens:auto}
+}
+@media(max-width:460px){
+ main:has(#size[aria-pressed=true]) #journey .prefs .picks[data-group=sujets]{grid-template-columns:1fr}
+}
+
+#journey .addressSuggestions{margin:6px 0 0;text-align:left;color:#50445c;font-size:1rem}
+#journey .addressSuggestions [role=listbox]:not(:empty){border:1px solid #d5c7e4;border-radius:14px;overflow:hidden;background:white}
+#journey .addressSuggestions [role=option]{display:flex;align-items:center;padding:11px 14px;min-height:48px;line-height:1.35;overflow-wrap:anywhere;cursor:pointer}
+#journey .addressSuggestions [role=option]+[role=option]{border-top:1px solid #ebe4f0}
+#journey .addressSuggestions [role=option]:is(:hover,[aria-selected=true]){background:#f4edff;color:#54208b;box-shadow:inset 4px 0 #6926b4}
+#journey .addressSuggestions small{color:#45414a;text-align:right;font:500 14px/20px Arial,sans-serif;margin:6px 6px 0}

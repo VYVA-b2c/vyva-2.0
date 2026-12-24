@@ -616,7 +616,7 @@ describe("RoomScreen movement room", () => {
   it("steps through a Movement exercise guide page with step-specific photos in a language without narrated assets", async () => {
     vi.useFakeTimers();
     languageMock.language = "es";
-    renderRoom("/social-rooms/morning-movement/exercises/ankle-mobility");
+    renderRoom({ pathname: "/social-rooms/morning-movement/exercises/ankle-mobility", state: { autoStartVoiceGuide: true } });
 
     const ankleMobilitySession = MOVEMENT_EXERCISE_SESSIONS["ankle-mobility"];
     expect(screen.getByTestId("movement-exercise-guide")).toHaveTextContent("Movilidad de tobillos");
@@ -833,7 +833,7 @@ describe("RoomScreen movement room", () => {
   it("keeps guided step visuals video-backed and free of circle cues", async () => {
     vi.useFakeTimers();
     languageMock.language = "es";
-    renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
+    renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await flushAsyncEffects();
     expect(screen.getByTestId("movement-guide-step-intro")).toBeInTheDocument();
@@ -1048,7 +1048,7 @@ describe("RoomScreen movement room", () => {
 
   it("auto-starts VYVA guide with exercise-specific storyboard context", async () => {
     languageMock.language = "es";
-    renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
+    renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await flushAsyncEffects();
     expect(voiceMock.startVoice).toHaveBeenCalled();
@@ -1124,11 +1124,31 @@ describe("RoomScreen movement room", () => {
     expect(screen.getByTestId("current-route")).toHaveTextContent("/dev/home-master/community");
   });
 
+  it("keeps a direct visit idle until the user starts the guide", async () => {
+    languageMock.language = "es";
+    renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
+    await flushAsyncEffects();
+    expect(voiceMock.startVoice).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("button-movement-guide-begin-fallback"));
+    await flushAsyncEffects();
+    expect(voiceMock.startVoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the existing conversation when opening a routine while connected", async () => {
+    languageMock.language = "es";
+    voiceMock.status = "connected";
+    renderRoom({ pathname: "/social-rooms/morning-movement/exercises/ankle-mobility", state: { autoStartVoiceGuide: true } });
+    await flushAsyncEffects();
+    expect(screen.getByText(MOVEMENT_EXERCISE_SESSIONS["ankle-mobility"].steps.es[0])).toBeInTheDocument();
+    expect(voiceMock.startVoice).not.toHaveBeenCalled();
+    expect(voiceMock.stopVoice).not.toHaveBeenCalled();
+  });
+
   it("sends updated voice context when advancing a connected guide", async () => {
     vi.useFakeTimers();
     languageMock.language = "es";
-    voiceMock.status = "connected";
-    renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
+    voiceMock.startVoice.mockImplementationOnce(async () => { voiceMock.status = "connected"; });
+    renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await flushAsyncEffects();
     expect(voiceMock.startVoice).toHaveBeenCalled();
@@ -1172,7 +1192,7 @@ describe("RoomScreen movement room", () => {
   it("shows a single Begin fallback if automatic audio start is blocked", async () => {
     languageMock.language = "es";
     voiceMock.startVoice.mockRejectedValueOnce(new Error("audio blocked"));
-    renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
+    renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await waitFor(() => expect(screen.getByTestId("movement-guide-audio-fallback")).toBeInTheDocument());
     expect(screen.getByTestId("movement-guide-audio-fallback")).toHaveTextContent("El audio no esta disponible ahora.");

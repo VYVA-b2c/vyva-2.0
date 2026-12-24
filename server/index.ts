@@ -1,3 +1,4 @@
+import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
@@ -243,7 +244,9 @@ app.post("/api/public/checkin/manage_checkin_calls",express.json({limit:"4kb"}),
 });
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
+app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
+app.post("/api/public/wellness/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playWellness);
 app.post("/api/public/checkin/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), requestWeeklyCheckin);
 app.post("/api/private/checkin/readiness", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), checkAppointment);
 app.post("/api/private/checkin/once", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), requestAppointment);

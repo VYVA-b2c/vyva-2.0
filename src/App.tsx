@@ -1,3 +1,4 @@
+import ScheduledWellness from "./pages/ScheduledWellness";
 import MemberLink from "./pages/MemberLink";
 import ScheduledTouch from "./pages/ScheduledTouch";
 import React, { lazy, Suspense } from "react";
@@ -1332,6 +1333,7 @@ const App = () => (
                       <Routes>
                 <Route path="/" element={<RootRoute />} />
                 <Route path="/brain-coach/link" element={<MemberLink />} />
+                <Route path="/wellness/scheduled" element={<ScheduledWellness />} />
                 <Route path="/brain-coach/scheduled" element={<ScheduledTouch />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/caregiver/login" element={<LoginPage />} />

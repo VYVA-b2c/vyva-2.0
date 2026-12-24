@@ -194,7 +194,8 @@ async function complete(input, language) {
   const mode = process.env.CHECKIN_WRITER_REGION ?? "eu";
   const standard = mode === "standard";
   const key = standard
-    ? process.env.CHECKIN_WRITER_OPENAI_STANDARD_KEY
+    ? (process.env.CHECKIN_WRITER_OPENAI_STANDARD_KEY ??
+      process.env.VYVA_Check_in_Memory_Writer)
     : process.env.CHECKIN_WRITER_OPENAI_EU_KEY;
   if (
     !key ||

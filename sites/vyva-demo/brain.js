@@ -1,8 +1,10 @@
-const brain=(()=>{
- const games=[["face_name_match","Visages et prénoms","ecran",4],["remember_later","À retenir pour plus tard","ecran",4],["memory_match","Paires à retrouver","ecran",3],["word_recall","Mots à retenir","ecran",3],["sequence_memory","Rythmes à reproduire","ecran",3],["dual_task_walk","Double tâche","ecran",3],["listen_closely","Écoute attentive","ecran",2],["number_trails","Parcours de chiffres","ecran",3],["category_sort","Tri par catégorie","ecran",4],["reverse_digits","Chiffres à l’envers","voix",3],["immediate_story_recall","Souvenirs d’une histoire","voix",4],["word_order","Position des mots","voix",2],["target_count","Compter les cibles","voix",2],["opposites","Les contraires","voix",2],["instruction_follow","Suivre les consignes","voix",3],["odd_one_out","Trouver l’intrus","voix",2],["number_sequence","Suites de nombres","voix",3],["remaining_items","Calcul mental","voix",3],["spoken_riddles","Devinettes","voix",3],["curious_minds","Esprits curieux","voix",3]]
+function practiceWizard(w){
+ const idx=w?5:1,title=w?'Bien-être':'Brain Coach',prefix=w?'wellness':'brain'
+ const available=(g,x=d)=>!w||g[2]==='voix'||!g[4]||x.position==='mixte'||x.position===g[4]
+ const games=w?.exercises||[["face_name_match","Visages et prénoms","ecran",4],["remember_later","À retenir pour plus tard","ecran",4],["memory_match","Paires à retrouver","ecran",3],["word_recall","Mots à retenir","ecran",3],["sequence_memory","Rythmes à reproduire","ecran",3],["dual_task_walk","Double tâche","ecran",3],["listen_closely","Écoute attentive","ecran",2],["number_trails","Parcours de chiffres","ecran",3],["category_sort","Tri par catégorie","ecran",4],["reverse_digits","Chiffres à l’envers","voix",3],["immediate_story_recall","Souvenirs d’une histoire","voix",4],["word_order","Position des mots","voix",2],["target_count","Compter les cibles","voix",2],["opposites","Les contraires","voix",2],["instruction_follow","Suivre les consignes","voix",3],["odd_one_out","Trouver l’intrus","voix",2],["number_sequence","Suites de nombres","voix",3],["remaining_items","Calcul mental","voix",3],["spoken_riddles","Devinettes","voix",3],["curious_minds","Esprits curieux","voix",3]]
  const box=document.createElement('div')
- box.id='brain';box.hidden=true;$('main').append(box)
- const modes={voix:'À voix haute',ecran:'Sur écran',duo:'Les deux'}
+ box.id=prefix;box.hidden=true;$('main').append(box)
+ const modes=w?.modes||{voix:'À voix haute',ecran:'Sur écran',duo:'Les deux'}
  const channels={appel:'Appel téléphonique',whatsapp:'WhatsApp'}
  const week=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche']
  const days={quotidien:'1234567',semaine:'12345',weekend:'67'}
@@ -12,6 +14,12 @@ const brain=(()=>{
  const durations={7:'1 semaine',14:'2 semaines',28:'4 semaines'}
  const labels={mode:'Mode',jeux:'Jeux',niveau_voix:'Niveau oral',niveau_ecran:'Niveau tactile',jours:'Jours',heure:'Heure de Paris',debut:'Début',fin:'Fin',canal:'Rappel',tentatives:'Si je ne réponds pas',delai:'Délai entre deux essais'}
  const questions={mode:'Comment aimeriez-vous jouer ?',jeux:'Quels jeux vous tentent ?',niveau_voix:'Quel niveau pour les jeux à voix haute ?',niveau_ecran:'Quel niveau pour les jeux sur écran ?',jours:'Quels jours aimeriez-vous jouer ?',heure:'À quelle heure ?',debut:'Quand souhaitez-vous commencer ?',fin:'Pendant combien de temps ?',canal:'Comment vous rappeler la séance ?',tentatives:'Si je ne réponds pas',delai:waitAsk,ok:'Tout vous convient ?'}
+ if(w){
+  const {jours,heure,debut,fin,canal,tentatives,delai}=labels
+  for(const k of Object.keys(labels))delete labels[k]
+  Object.assign(labels,w.labels,{jours,heure,debut,fin,canal,tentatives,delai})
+  Object.assign(questions,w.questions)
+ }
  let d={},done=false,edit='',voice=false,notify=()=>{}
  const enabled=(m,x=d)=>x.mode===m||x.mode==='duo'
  const selected=(x=d)=>games.filter(g=>x.jeux?.includes(g[0]))
@@ -39,7 +47,8 @@ const brain=(()=>{
   return 'ok'
  }
  function value(k){
-  if(k==='jeux')return selected().map(g=>g[1]).join(', ')
+  if(w?.choices[k])return w.choices[k][d[k]]||''
+  if(k==='jeux')return selected().map(g=>g[1]+(w&&d.mode==='duo'?' ('+modes[g[2]].toLowerCase()+')':'')).join(', ')
   if(!d[k])return ''
   if(k==='jours')return groups[Object.keys(days).find(v=>days[v]===d.jours)]||[...d.jours].map(n=>week[n-1]).join(', ')
   if(k==='fin'&&d.fin===ongoing)return ongoingLabel
@@ -48,14 +57,19 @@ const brain=(()=>{
   if(k==='delai')return retryWait[d[k]]
   return k==='mode'?modes[d.mode]:k==='canal'?channels[d.canal]:d[k]
  }
- const minutes=()=>selected().reduce((n,g)=>n+g[3],0)
+ const minutes=()=>w?0:selected().reduce((n,g)=>n+g[3],0)
  const recap=()=>active(d).filter(value).map(k=>labels[k]+' · '+value(k)).join(' — ')+(minutes()?' · ≈ '+minutes()+' min':'')
  function rawInfo(){
   const k=next()
-  return (done?'Brain Coach prêt. Confirmez sur WhatsApp après le récapitulatif.':k==='tentatives'?retryAsk:questions[k])+(k==='debut'?' Première date possible : '+nice(earliestStart(d))+'.':'')+(k==='fin'?' Pour une durée sans date de fin, utilisez fin = sans_fin.':'')+' '+recap()+' '+JSON.stringify(d)+(k==='jeux'?' Choisir au moins un jeu par mode. Jeux disponibles : '+games.filter(g=>enabled(g[2])).map(g=>g[2]+' '+g[0]+' '+g[1]).join(', '):'')
+  return (done?'Brain Coach prêt. Confirmez sur WhatsApp après le récapitulatif.':k==='tentatives'?retryAsk:questions[k])+(k==='debut'?' Première date possible : '+nice(earliestStart(d))+'.':'')+(k==='fin'?' Pour une durée sans date de fin, utilisez fin = sans_fin.':'')+' '+recap()+' '+JSON.stringify(d)+(k==='jeux'?' Choisir au moins un exercice par mode. Jeux disponibles : '+games.filter(g=>enabled(g[2])).map(g=>g[2]+' '+g[0]+' '+g[1]).join(', '):'')
  }
  function apply(p){
   const x={...d}
+  if(w)for(const k of Object.keys(w.choices))if(p[k]!=null){
+   if(!Object.hasOwn(w.choices[k],p[k]))return questions[k]
+   x[k]=String(p[k])
+   if(k==='position')x.jeux=selected(x).filter(g=>available(g,x)).map(g=>g[0])
+  }
   if(p.mode){
    if(!Object.hasOwn(modes,p.mode))return 'Précisez le mode.'
    x.mode=p.mode
@@ -64,7 +78,7 @@ const brain=(()=>{
   }
   if(p.jeux!==undefined&&p.jeux!==''){
    const ids=Array.isArray(p.jeux)?p.jeux:p.jeux.split(',').map(i=>i.trim())
-   if(ids.some(id=>!games.some(g=>g[0]===id&&enabled(g[2],x))))return 'Choisissez des jeux du mode sélectionné.'
+   if(ids.some(id=>!games.some(g=>g[0]===id&&enabled(g[2],x)&&available(g,x))))return 'Choisissez des jeux du mode sélectionné.'
    x.jeux=[...new Set(ids)]
   }
   for(const k of ['niveau_voix','niveau_ecran'])if(p[k]){
@@ -103,7 +117,7 @@ const brain=(()=>{
   if(p.action==='confirmer'&&!changed&&next()==='ok')done=true
   return ''
  }
- function info(){return rawInfo()}
+ function info(){return w?(done?'Préférences bien-être prêtes.':questions[edit||next()]+' '+[...box.querySelectorAll('[data-v]:not([hidden])')].map(b=>b.textContent).join(', ')):rawInfo()}
  const tips={
   face_name_match:['Observez les visages, puis retrouvez le prénom de chacun.','Vous entraînez votre mémoire des noms et des visages.'],
   remember_later:['Gardez une information en tête pour la retrouver un peu plus tard.','Vous exercez votre mémoire après une pause.'],
@@ -128,7 +142,7 @@ const brain=(()=>{
   breath_garden:['Suivez le rythme du jardin pour inspirer et expirer tranquillement.','Une pause pour porter votre attention sur votre respiration.']
  }
  function gameRow(key,name,choice){
-  const [how,benefit]=tips[key],id='game-tip-'+key
+  const [how,benefit]=w?[games.find(g=>g[0]===key)[3],'']:tips[key],id=prefix+'-tip-'+key
   return '<div class="gameRow">'+choice+
    '<button type="button" class="gameInfo" aria-label="En savoir plus sur « '+name+' »" aria-expanded="false" aria-controls="'+id+'"><span aria-hidden="true">i</span></button>'+
    '<div class="gameTip" id="'+id+'" hidden><strong>'+name+'</strong>'+how+'<span>'+benefit+'</span></div></div>'
@@ -179,7 +193,7 @@ const brain=(()=>{
  function gamePicker(chip){
   if(!enabled(gameMode))gameMode=d.mode
   const duo=d.mode==='duo'
-  const group=games.filter(g=>g[2]===gameMode)
+  const group=games.filter(g=>g[2]===gameMode&&available(g))
   const more=expanded.has(gameMode)
   const visible=more?group:group.filter((g,i)=>i<6||d.jeux?.includes(g[0]))
   const remaining=group.length-visible.length
@@ -189,11 +203,11 @@ const brain=(()=>{
     (n?'<span aria-label="'+n+(n===1?' jeu sélectionné':' jeux sélectionnés')+'">'+n+'</span>':'')+'</button>'
   }).join('')
   const n=selected().length
-  const status=n?(n===1?'1 jeu choisi':n+' jeux choisis')+' · '+minutes()+' min environ':''
+  const status=w?(n?n+(n===1?' exercice choisi':' exercices choisis'):''):n?(n===1?'1 jeu choisi':n+' jeux choisis')+' · '+minutes()+' min environ':''
   return (duo?'<div class="gameModes" role="group" aria-label="Mode de jeu">'+tabs+'</div>':'')+
-   '<div class="gameGroup" role="group" aria-label="'+modes[gameMode]+'" id="gameList">'+
+   '<div class="gameGroup" role="group" aria-label="'+modes[gameMode]+'" id="'+prefix+'List">'+
     visible.map(g=>gameRow(g[0],g[1],chip(g[0],g[1],d.jeux?.includes(g[0])))).join('')+
-   '</div><div class="gameTools"><button type="button" '+(!more&&!remaining?'hidden ':'')+'data-more aria-expanded="'+more+'" aria-controls="gameList">'+
+   '</div><div class="gameTools"><button type="button" '+(!more&&!remaining?'hidden ':'')+'data-more aria-expanded="'+more+'" aria-controls="'+prefix+'List">'+
     (more?'Voir moins de jeux ↑':remaining===1?'Voir le dernier jeu ↓':'Voir les '+remaining+' autres jeux ↓')+'</button>'+
     '<output aria-live="polite">'+status+'</output></div>'
  }
@@ -203,6 +217,7 @@ const brain=(()=>{
   const chip=(v,t,on=d[k]===v)=>'<button data-v="'+v+'" aria-pressed="'+!!on+'">'+t+'</button>'
   const list=o=>Object.entries(o).map(([v,t])=>chip(v,t)).join('')
   let h=''
+  if(w?.choices[k])h=list(w.choices[k])
   if(k==='mode')h=list(modes)
   if(k==='jeux')h=gamePicker(chip)
   if(k.startsWith('niveau_')){
@@ -223,7 +238,7 @@ const brain=(()=>{
   if(k==='heure'||k==='debut'||k==='fin'){
    if(k==='fin'){
     const options=Object.entries(durations).map(([n,label])=>chip(n,label,d.fin===plus(d.debut,+n-1))).join('')
-    h='<div class="durationOptions">'+chip(ongoing,ongoingLabel)+options+'</div><label for="brainEnd">Ou choisir une date de fin</label>'
+    h='<div class="durationOptions">'+chip(ongoing,ongoingLabel)+options+'</div><label for="'+prefix+'End">Ou choisir une date de fin</label>'
    }
    if(k==='debut'){
     const dateLabel=new Intl.DateTimeFormat('fr-FR',{weekday:'short',day:'numeric',month:'long',timeZone:'Europe/Paris'})
@@ -234,16 +249,16 @@ const brain=(()=>{
      const session=days===0&&firstSession(iso,d.jours)
      const detail=session&&session!==iso?'Première séance le '+dateLabel.format(new Date(session+'T12:00:00Z')):dateLabel.format(new Date(iso+'T12:00:00Z'))
      return chip(iso,'<span>'+title+'</span><span>'+detail+'</span>')
-    }).join('')+'</div><label for="brainStart">Choisir une autre date</label>'
+    }).join('')+'</div><label for="'+prefix+'Start">Choisir une autre date</label>'
    }
-   h+='<input '+(k==='debut'?'id="brainStart" ':k==='fin'?'id="brainEnd" ':'')+'aria-label="'+labels[k]+'" '+(k==='heure'?'type="time"':'type="date" min="'+(k==='fin'?d.debut:earliestStart(d))+'"')+' value="'+(k==='fin'&&d.fin===ongoing?'':d[k]||'')+'">'
+   h+='<input '+(k==='debut'?'id="'+prefix+'Start" ':k==='fin'?'id="'+prefix+'End" ':'')+'aria-label="'+labels[k]+'" '+(k==='heure'?'type="time"':'type="date" min="'+(k==='fin'?d.debut:earliestStart(d))+'"')+' value="'+(k==='fin'&&d.fin===ongoing?'':d[k]||'')+'">'
   }
   const ok=k==='ok'
-  box.innerHTML='<div class="medtop"><img src="brain.svg" alt="">Brain Coach</div><h2>'+(done?'Mes séances':questions[k])+'</h2>'+
+  box.innerHTML='<div class="medtop"><img src="'+prefix+'.svg" alt="">'+title+'</div><h2>'+(done?'Mes séances':questions[k])+'</h2>'+
    (ok?'':'<div class="medrow current">'+h+'</div>')+
-   '<div role="alert" id="bcError"></div>'+
+   '<div role="alert" id="'+prefix+'Error"></div>'+
    (minutes()&&(k==='jeux'||ok)?'<p>Environ '+minutes()+' min par séance</p>':'')+
-   (done?'<p>Confirmez ensuite sur WhatsApp.</p>':'<button class="medok" data-next>'+ (ok?'Confirmer mes choix':'Continuer →')+'</button>')+
+   (done?(w?'':'<p>Confirmez ensuite sur WhatsApp.</p>'):'<button class="medok" data-next>'+ (ok?'Confirmer mes choix':'Continuer →')+'</button>')+
    '<div class="bcReview">'+active(d).filter(value).map(a=>'<button data-edit="'+a+'">'+labels[a]+' · '+value(a)+' <span>Modifier</span></button>').join('')+'</div>'+
    (voice?'':'<button data-exit>Retour aux activités</button>')
   if(k==='jeux'){
@@ -253,6 +268,19 @@ const brain=(()=>{
     if(!countGames(other))box.querySelector('[data-next]').textContent=(other==='voix'?'Jeux à voix haute':'Jeux sur écran')+' →'
    }
   }else if(k==='mode'){gameMode='voix';expanded.clear()}
+  if(w){
+   for(const node of box.querySelectorAll('[data-more],[data-mode],.gameModes,[data-next]')){
+    const adapt=t=>t.replace('Mode de jeu','Format').replaceAll('jeux','exercices').replaceAll('Jeux','Exercices').replaceAll('jeu','exercice')
+    if(node.hasAttribute('data-more')||node.hasAttribute('data-next'))node.textContent=adapt(node.textContent)
+    if(node.ariaLabel)node.ariaLabel=adapt(node.ariaLabel)
+    for(const span of node.querySelectorAll('span[aria-label]'))span.ariaLabel=adapt(span.ariaLabel)
+   }
+   if(!wellnessScheduling&&(k==='mode'||ok)){
+    const note=document.createElement('p');note.className='wellnessNote'
+    note.textContent='Ces préférences ne déclenchent pas encore de séance automatique.'
+    box.querySelector('h2').after(note)
+   }
+  }
   journey.decorate(box,ok)
   wizard.single(box,k||'ok',active(d))
   if(k==='debut')box.dataset.day=tomorrow(0)
@@ -262,16 +290,16 @@ const brain=(()=>{
   if(box.dataset.screen!=='debut'){
    if(!edit&&d.debut<earliestStart(d)&&next()==='debut'){
     delete d.debut;draw(true)
-    $('#bcError').textContent='Ce créneau est passé. Choisissez une autre date.'
+    box.querySelector('[role=alert]').textContent='Ce créneau est passé. Choisissez une autre date.'
    }
    return
   }
-  const field=box.querySelector('#brainStart')
+  const field=box.querySelector('#'+prefix+'Start')
   if(!field||field.min===earliestStart(d)&&box.dataset.day===tomorrow(0))return
   const expired=field.value&&field.value<earliestStart(d)
   if(d.debut<earliestStart(d))delete d.debut
   draw()
-  if(expired)$('#bcError').textContent='Ce créneau est passé. Choisissez une autre date.'
+  if(expired)box.querySelector('[role=alert]').textContent='Ce créneau est passé. Choisissez une autre date.'
  }
  window.setInterval(refreshStart,10000)
  document.addEventListener('visibilitychange',refreshStart)
@@ -282,22 +310,24 @@ const brain=(()=>{
   if(health.visible)health.hide()
   if(checkin.visible)checkin.hide()
   if(med.visible)med.hide()
-  topicsChosen.delete(5);topicsChosen.add(1)
+  if(w&&brain.visible)brain.hide()
+  if(!w&&wellness.visible)wellness.hide()
+  topicsChosen.delete(topics.length);topicsChosen.add(idx)
   voice=spoken;if(box.hidden)edit='';box.hidden=false
   $('main').classList.toggle('medonly',!voice);$('main').classList.toggle('medvoice',voice)
-  if(!voice){$('#step').textContent='Brain Coach';$('progress').hidden=true}
+  if(!voice){$('#step').textContent=title;$('progress').hidden=true}
   draw(true)
  }
  function update(p){
-  if(p.action==='fermer'){topicsChosen.delete(1);reset();return 'Brain Coach fermé.'}
+  if(p.action==='fermer'){topicsChosen.delete(idx);reset();return title+' fermé.'}
   if(box.hidden)open(true)
-  if(p.activites)for(const v of p.activites.split(',')){let i=['discussion','memoire','medicaments','sante','concierge'].indexOf(v.trim());if(i>=0)topicsChosen.add(i)}
+  if(p.activites)for(const v of p.activites.split(',')){let i=['discussion','memoire','medicaments','sante','concierge','bien_etre'].indexOf(v.trim());if(i>=0)topicsChosen.add(i)}
   const err=apply(p)
-  if(err){$('#bcError').textContent=err;return err+' '+info()}
+  if(err){box.querySelector('[role=alert]').textContent=err;return err+' '+info()}
   if(next()==='jeux'&&d.mode==='duo')gameMode=countGames('voix')?'ecran':'voix'
   edit='';draw(true);return info()
  }
- function sync(){if(voice)notify('Brain Coach. Modification manuelle. '+info())}
+ function sync(){if(voice)notify(title+'. Modification manuelle. '+info())}
  box.onchange=e=>{
   const k=edit||next()
   if(k==='debut'&&box.dataset.screen!=='debut'){refreshStart();return}
@@ -313,7 +343,7 @@ const brain=(()=>{
   }
   if(!e.target.value)return
   const err=apply({[k]:e.target.value})
-  $('#bcError').textContent=err
+  box.querySelector('[role=alert]').textContent=err
   if(!err){edit=k;sync()}
  }
  box.onclick=e=>{
@@ -327,7 +357,7 @@ const brain=(()=>{
    const reveal=!b.dataset.mode&&expanded.has(gameMode)
    draw()
    const target=b.dataset.mode?box.querySelector('[data-mode="'+gameMode+'"]'):reveal?box.querySelectorAll('.gameRow [data-v]')[6]:box.querySelector('[data-more]')
-   if(target.hidden){box.querySelector('[data-next]').focus();return}
+   if(!target||target.hidden){box.querySelector('[data-next]').focus();return}
    target.focus({preventScroll:true})
    target.scrollIntoView({block:'nearest'})
    return
@@ -343,13 +373,13 @@ const brain=(()=>{
      if(missing!==gameMode&&countGames(gameMode)){
       gameMode=missing;draw();box.querySelector('[data-mode="'+gameMode+'"]').focus();return
      }
-     const msg=$('#bcError')
-     msg.textContent=missing==='voix'?'Choisissez un jeu à voix haute.':'Choisissez un jeu sur écran.'
+     const msg=box.querySelector('[role=alert]')
+     msg.textContent=missing==='voix'?'Choisissez un exercice à voix haute.':'Choisissez un exercice sur écran.'
      msg.scrollIntoView({block:'nearest'})
      return
     }
    }
-   if(err||next()===k&&k!=='ok'){$('#bcError').textContent=err||(k==='jeux'?'Choisissez au moins un jeu par mode.':questions[k]);return}
+   if(err||next()===k&&k!=='ok'){box.querySelector('[role=alert]').textContent=err||(k==='jeux'?'Choisissez au moins un exercice par mode.':questions[k]);return}
    if(k==='ok')done=true
    edit='';draw(true);sync();return
   }
@@ -360,9 +390,11 @@ const brain=(()=>{
    v=k==='jours'?[...set].join(''):[...set]
   }
   const err=apply({[k]:v})
-  if(err){$('#bcError').textContent=err;return}
+  if(err){box.querySelector('[role=alert]').textContent=err;return}
   edit=k;draw();sync()
   box.querySelector('[data-v="'+b.dataset.v+'"]')?.focus({preventScroll:true})
  }
- return {settings:()=>({...d,jeux:[...(d.jeux||[])]}),recapItem:()=>[1,d.jours,[d.heure]],revise(){done=false},open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return done}}
-})()
+ return {settings:()=>({...d,jeux:[...(d.jeux||[])]}),recapItem:()=>[idx,d.jours,[d.heure]],revise(){done=false},open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return done}}
+}
+const brain=practiceWizard()
+

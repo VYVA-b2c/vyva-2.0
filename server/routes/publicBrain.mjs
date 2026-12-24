@@ -59,8 +59,9 @@ function context(country) {
 }
 const forPhone = (phone) => context(phone.startsWith("+34") ? "ES" : "FR");
 // Scheduled calls may use a different agent from in-app voice sessions.
-const agent = () =>
+const brainAgent = () =>
   env.ELEVENLABS_BRAIN_SCHEDULE_AGENT_ID || env.ELEVENLABS_BRAIN_COACH_AGENT_ID;
+const agent = brainAgent;
 // Same validated items as the WhatsApp screen. The session ID seeds them, so a
 // retry repeats the same exercises.
 export function spokenExercises(p, session) {
@@ -112,6 +113,10 @@ const templates = async (c, name) =>
     )
   ).data || [];
 async function eligible(c, phone, p, initial) {
+  return canDeliver(c, phone, p, initial);
+}
+export async function canDeliver(c, phone, p, initial, wellness) {
+  const agent = wellness?.agent ?? brainAgent;
   const relay = liveScheduledRelayKey();
   if (
     !relay ||
@@ -126,7 +131,16 @@ async function eligible(c, phone, p, initial) {
       .length !== 1
   )
     return false;
-  if (linkNeeded(p) && !p.attempt) {
+  if (wellness) {
+    if (
+      linkNeeded(p) &&
+      !p.attempt &&
+      (await templates(c, wellness.templateName(p))).filter((t) =>
+        wellness.approved(t, p),
+      ).length !== 1
+    )
+      return false;
+  } else if (linkNeeded(p) && !p.attempt) {
     const list = await templates(c, template);
     if (
       list.filter(
@@ -147,14 +161,17 @@ async function eligible(c, phone, p, initial) {
     )
       return false;
   }
-  if (p.channel === "whatsapp") return true;
+  if (p.channel === "whatsapp" && (!wellness || p.mode === "touch"))
+    return true;
   if (
     !env.ELEVENLABS_API_KEY ||
     !/^agent_[\w-]+$/.test(agent() || "") ||
     agent() === checkinAgent
   )
     return false;
-  const policy = await getContactPolicyForDeployment("vyva_b2c_brain_coach");
+  const policy = await getContactPolicyForDeployment(
+    wellness ? "vyva_b2c_wellness" : "vyva_b2c_brain_coach",
+  );
   const day = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Paris",
   }).format(Date.now());
@@ -163,7 +180,11 @@ async function eligible(c, phone, p, initial) {
       policy: { ...policy, quietHoursStart: policy.quietHoursEnd },
       local_time: p.time,
       calls_today: day === p.day ? p.count : 0,
-      purpose: p.attempt ? "checkin_retry" : "brain_coach",
+      purpose: wellness
+        ? "wellness"
+        : p.attempt
+          ? "checkin_retry"
+          : "brain_coach",
       requested_channel: "voice_outbound",
     }).decided_channel !== "voice_outbound"
   )
@@ -176,12 +197,16 @@ async function eligible(c, phone, p, initial) {
   const info = await voice("agents/" + agent());
   return (
     info.agent_id === agent() &&
+    (!wellness ||
+      info.platform_settings?.overrides?.conversation_config_override?.agent
+        ?.first_message === true) &&
     info.platform_settings?.overrides?.conversation_config_override?.agent
       ?.language === true &&
     (info.conversation_config?.agent?.language === p.language ||
       !!info.conversation_config?.language_presets?.[p.language])
   );
 }
+export { templates };
 async function send(c, body) {
   const response = await graph(c, c.route.phoneId + "/messages", body);
   const id = response.messages?.[0]?.id;
@@ -189,6 +214,9 @@ async function send(c, body) {
   return id;
 }
 export async function confirmBrain(req, res) {
+  return confirmSchedule(req, res, plan, eligible, request);
+}
+export async function confirmSchedule(req, res, plan, eligible, request) {
   res.set("Cache-Control", "no-store");
   if (
     req.get("origin") !== "https://vyva-demo.mokadigital.chatgpt.site" ||
@@ -211,6 +239,9 @@ export async function confirmBrain(req, res) {
   }
 }
 export async function inboundBrain(payload, secret, handled) {
+  return inboundSchedule(payload, secret, handled, receiveBrain);
+}
+export async function inboundSchedule(payload, secret, handled, receiveBrain) {
   for (const country of ["ES", "FR"]) {
     const c = context(country);
     if (!c || env[c.route.appSecretEnv] !== secret) continue;
@@ -235,6 +266,9 @@ export async function inboundBrain(payload, secret, handled) {
   }
 }
 async function modify(id, call, fn) {
+  return updateCall(id, call, fn, { read, change });
+}
+export async function updateCall(id, call, fn, { read, change }) {
   for (let i = 0; i < 4; i++) {
     const old = await read(pool, id);
     if (!old?.active || old.active.call !== call) return;
@@ -344,6 +378,9 @@ async function deliver({ id, metadata: old }) {
   }));
 }
 export async function runBrain() {
+  return runSchedule(purpose, deliver);
+}
+export async function runSchedule(purpose, deliver) {
   if (!key()) return;
   await pool.query(
     `update communications_log set metadata=metadata-'pending' where purpose=$1 and (metadata->'pending'->>'expires')::bigint<=$2`,
@@ -371,7 +408,7 @@ export async function runBrain() {
       }
     }),
   );
-  if (errors) throw Error("Brain Coach dispatch incomplete");
+  if (errors) throw Error("Schedule dispatch incomplete");
 }
 
 // Only return exercises, never a phone number, profile or schedule.
@@ -462,3 +499,5 @@ export async function playBrain(req, res) {
     return res.sendStatus(503);
   }
 }
+
+export { key, forPhone, voice, send };
