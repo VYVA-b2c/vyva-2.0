@@ -25,7 +25,7 @@ import {
   voiceKeys,
   touchKeys,
 } from "../lib/brainCoach/replenish.mjs";
-import { spokenExercises } from "../lib/brainCoach/spokenCalls.mjs";
+import { spokenSession } from "../lib/brainCoach/spokenCalls.mjs";
 import { redactPayload } from "../lib/brainCoach/publicPayload.js";
 import {
   plan,
@@ -39,6 +39,7 @@ import {
   claim,
   linkNeeded,
   outcome,
+  isMissed,
 } from "../lib/brainSchedule.mjs";
 
 const env = process.env;
@@ -240,15 +241,15 @@ export async function inboundSchedule(payload, secret, handled, receiveBrain) {
     }
   }
 }
-async function modify(id, call, fn) {
-  return updateCall(id, call, fn, { read, change });
+async function modify(id, call, fn, metadataFor) {
+  return updateCall(id, call, fn, { read, change, metadataFor });
 }
-export async function updateCall(id, call, fn, { read, change }) {
+export async function updateCall(id, call, fn, { read, change, metadataFor = (old, active) => ({ ...old, active }) }) {
   for (let i = 0; i < 4; i++) {
     const old = await read(pool, id);
     if (!old?.active || old.active.call !== call) return;
     const active = fn(old.active);
-    if (!active || (await change(pool, id, old, { ...old, active }))) return;
+    if (!active || (await change(pool, id, old, metadataFor(old, active)))) return;
   }
   throw Error("Concurrent schedule update");
 }
@@ -264,9 +265,22 @@ export async function finishBrain(event) {
   const { id } = owner(c.key, phone);
   const p = (await read(pool, id))?.active;
   if (p && p.line === c.route.line)
-    await modify(id, p.call, (current) =>
-      outcome(current, event, c.route, agent(), phone, Date.now()),
-    );
+    await modify(id, p.call, (current) => {
+      const result = outcome(current, event, c.route, agent(), phone, Date.now());
+      const reason = String(d.failure_reason ?? d.metadata?.termination_reason ?? "").toLowerCase();
+      // Nobody heard the exercises, so the next session may use them.
+      return result && {
+        ...result,
+        unanswered: event.type === "call_initiation_failure" || (d.status === "failed" && isMissed(reason)),
+      };
+    }, (old, active) => ({
+      ...old,
+      active,
+      // Rebooking replaces active, so discard missed picks in the same write.
+      ...(active.unanswered && old.heard?.session === active.session
+        ? { heard: { ...old.heard, picked: {} } }
+        : {}),
+    }));
 }
 
 async function deliver({ id, metadata: old }) {
@@ -292,7 +306,22 @@ async function deliver({ id, metadata: old }) {
     throw Error("Delivery unavailable");
   if (Date.now() - p.due >= 120000) return;
   const { state, token } = claim(p, now);
-  if (!(await change(pool, id, old, { ...old, active: state }))) return;
+  state.unanswered = false;
+  const spoken = p.channel === "phone"
+    ? spokenSession(p, state.session, old.heard, p.unanswered === true && old.heard?.session === p.session)
+    : null;
+  // Never repeat an exercise to fill a call. With nothing new and no touch
+  // games, there is nothing to call about.
+  const empty = spoken && !spoken.ready.length && p.mode === "voice";
+  if (empty) state.outcome = "no_exercises";
+  if (!(await change(pool, id, old, {
+    ...old, ...(spoken ? { heard: spoken.heard } : {}), active: state,
+  }))) return;
+  if (spoken?.short.length)
+    console.warn("brain_exercises_short", p.language, p.voiceLevel, spoken.short.join(","));
+  if (spoken?.low.length)
+    console.warn("brain_exercises_low", p.language, p.voiceLevel, spoken.low.join(","));
+  if (empty) return;
   const current = async () =>
     Date.now() - p.due < 120000 &&
     (await read(pool, id))?.active?.call === state.call;
@@ -334,10 +363,10 @@ async function deliver({ id, metadata: old }) {
         session_id: state.session,
         session_mode: p.mode,
         voice_games:
-          p.games.filter((g) => voiceKeys.includes(g)).join(",") || "none",
+          spoken.ready.join(",") || "none",
         touch_games:
           p.games.filter((g) => touchKeys.includes(g)).join(",") || "none",
-        voice_exercises: spokenExercises(p, state.session),
+        voice_exercises: spoken.exercises,
         voice_level: p.voiceLevel || 0,
         touch_level: p.touchLevel || 0,
         attempt: p.attempt + 1,

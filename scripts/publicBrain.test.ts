@@ -4,7 +4,7 @@ import { claim, owner, plan, purpose } from "../server/lib/brainSchedule.mjs";
 import { hash, routeFor } from "../server/lib/privateAppointment.mjs";
 import { protect } from "../server/lib/publicCheckin.mjs";
 import { marketSender } from "../server/lib/brainCoachWhatsAppRoutes.js";
-import { spokenExercises } from "../server/lib/brainCoach/spokenCalls.mjs";
+import { spokenSession } from "../server/lib/brainCoach/spokenCalls.mjs";
 import { finishBrain, runBrain } from "../server/routes/publicBrain.mjs";
 
 const { query, graph, fetchMock } = vi.hoisted(() => ({
@@ -59,6 +59,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const spokenExercises = (p: { games: string[]; language: string; voiceLevel: number | null }, id: string) =>
+  spokenSession(p, id, undefined).exercises;
+
 describe("spokenExercises", () => {
   it("returns none for touch-only sessions and preserves the order of voice games in a mixed session", () => {
     expect(spokenExercises({ games: touchKeys, language: "en", voiceLevel: null }, session)).toBe("none");
@@ -92,7 +95,7 @@ function scheduleFixture() {
   const id = owner(key, phone).id;
   const initial = { ...voicePlan(), due: now, attempt: 0, number: protect(key, phone), sender: route.phoneId, line: route.line };
   let metadata: Record<string, Record<string, unknown>> = { active: { ...claim(initial, now).state, outcome: "dispatched", conversation: "fixture-conversation" } };
-  function setActive(active: Record<string, unknown>) { metadata = { active }; }
+  function setActive(active: Record<string, unknown>, heard?: Record<string, unknown>) { metadata = { active, ...(heard ? { heard } : {}) }; }
   query.mockImplementation(async (sql: string, args: unknown[]) => {
     if (sql.startsWith("update communications_log set metadata=metadata-")) return { rows: [] };
     if (sql.startsWith("select id,metadata from communications_log")) return { rows: [{ id, metadata }] };
@@ -107,7 +110,7 @@ function scheduleFixture() {
     }
     throw new Error("Unexpected query");
   });
-  return { route, initial, setActive, active: () => metadata.active };
+  return { route, initial, setActive, active: () => metadata.active, heard: () => metadata.heard as { session: string; picked: Record<string, string>; games: Record<string, string> } };
 }
 
 function completedEvent(fixture: ReturnType<typeof scheduleFixture>, agentId: string) {
@@ -167,5 +170,97 @@ describe("scheduled agent", () => {
     expect(f.active().conversation).toBe("fixture-dispatched");
     expect(graph).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  // Every provider reply is synthetic; no call is placed.
+  function provider(f: ReturnType<typeof scheduleFixture>) {
+    const base = "https://api.elevenlabs.io/v1/convai/", calls: Record<string, string>[] = [];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === base + "phone-numbers") return Response.json([
+        { phone_number_id: f.route.line, phone_number: "+" + f.route.digits, supports_outbound: true, provider: "sip_trunk",
+          outbound_trunk: { username: "fixture-trunk", address: "sip.example.test", has_auth_credentials: true } },
+        { phone_number: "+34000004672", outbound_trunk: { username: "fixture-protected" } },
+      ]);
+      if (url === base + "agents/" + scheduleAgent) return Response.json({ agent_id: scheduleAgent,
+        platform_settings: { overrides: { conversation_config_override: { agent: { language: true } } } },
+        conversation_config: { agent: { language: "en" } } });
+      if (url === base + "sip-trunk/outbound-call") {
+        calls.push(JSON.parse(init?.body as string).conversation_initiation_client_data.dynamic_variables);
+        return Response.json({ success: true, conversation_id: "fixture-" + calls.length });
+      }
+      throw new Error("Unexpected synthetic provider request");
+    });
+    return calls;
+  }
+  const said = (call: Record<string, string>) => (JSON.parse(call.voice_exercises) as { say: string }[]).map((item) => item.say);
+  const missed = (f: ReturnType<typeof scheduleFixture>) => {
+    const event = completedEvent(f, scheduleAgent);
+    return { ...event, data: { ...event.data, status: "failed", failure_reason: "no-answer" } };
+  };
+
+  it("repeats the exercises on a retry, and never in a later session", async () => {
+    const f = scheduleFixture(), calls = provider(f);
+    f.setActive({ ...f.initial, retries: 1 });
+    await runBrain();
+    await finishBrain(missed(f));
+    expect(f.active()).toMatchObject({ attempt: 1, unanswered: true });
+    const later = f.active().due as number;
+    vi.mocked(Date.now).mockReturnValue(later);
+    await runBrain();
+    expect(calls).toHaveLength(2);
+    expect(calls[1].session_id).toBe(calls[0].session_id);
+    expect(calls[1].voice_exercises).toBe(calls[0].voice_exercises);
+    await finishBrain(completedEvent(f, scheduleAgent));
+    expect(f.active()).toMatchObject({ outcome: "done", unanswered: false });
+    vi.mocked(Date.now).mockReturnValue(f.active().due as number);
+    await runBrain();
+    expect(calls[2].session_id).not.toBe(calls[0].session_id);
+    expect(said(calls[2]).filter((text) => said(calls[0]).includes(text))).toEqual([]);
+    expect(Object.keys(f.heard().games)).toHaveLength(voiceKeys.length);
+  });
+
+  it("does not use up exercises when every attempt was missed", async () => {
+    const f = scheduleFixture(), calls = provider(f);
+    f.setActive({ ...f.initial, retries: 0 });
+    await runBrain();
+    await finishBrain(missed(f));
+    vi.mocked(Date.now).mockReturnValue(f.active().due as number);
+    await runBrain();
+    expect(calls).toHaveLength(2);
+    expect(f.heard().games).toEqual({});
+  });
+
+  it("keeps earlier history and discards missed picks across rebooking", async () => {
+    const f = scheduleFixture(), calls = provider(f);
+    f.setActive({ ...f.initial, retries: 0 });
+    await runBrain();
+    await finishBrain(completedEvent(f, scheduleAgent));
+    const later = f.active().due as number;
+    vi.mocked(Date.now).mockReturnValue(later);
+    await runBrain();
+    const previousHistory = f.heard().games;
+    expect(Object.keys(previousHistory)).toHaveLength(voiceKeys.length);
+    await finishBrain(missed(f));
+    expect(f.heard().picked).toEqual({});
+    // Confirmation replaces active and preserves the top-level schedule fields.
+    f.setActive({ ...f.initial, due: later, retries: 0 }, f.heard());
+    await runBrain();
+    expect(calls).toHaveLength(3);
+    expect(f.heard().games).toEqual(previousHistory);
+  });
+
+  it("places no call when a voice booking has nothing new, and records why", async () => {
+    const f = scheduleFixture(), calls = provider(f);
+    const p = { games: ["curious_minds"], language: "en", voiceLevel: 3 };
+    let heard: ReturnType<typeof spokenSession>["heard"] | undefined;
+    for (let i = 0; i < 80; i++) heard = spokenSession(p, "used-" + i, heard).heard;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    f.setActive({ ...f.initial, games: p.games }, heard);
+    await runBrain();
+    expect(calls).toEqual([]);
+    expect(f.active()).toMatchObject({ outcome: "no_exercises", conversation: null });
+    expect(f.active().due).toBeGreaterThan(now);
+    expect(warn).toHaveBeenCalledWith("brain_exercises_short", "en", 3, "curious_minds");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("600000000");
   });
 });
