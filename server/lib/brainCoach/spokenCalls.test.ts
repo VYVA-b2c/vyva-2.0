@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { days, digits, generate, lex, locales, names, opposites, places, subjects, voiceKeys } from "./replenish.mjs";
-import { relatedOpposites, soundAlike, spokenExercises, spokenItems, spokenSeconds, voiceMinutes } from "./spokenCalls.mjs";
+import { days, digits, generate, lex, locales, names, places, subjects, voiceKeys } from "./replenish.mjs";
+import { callOpposites, relatedPairs, soundAlike, spokenItems, spokenSession, spokenSeconds, voiceMinutes } from "./spokenCalls.mjs";
 
 type Item = ReturnType<typeof spokenItems>[number];
 
@@ -72,8 +72,9 @@ function checkAnswer(game: string, level: number, language: number, { prompt, ke
       break;
     }
     case "opposites": {
-      const pool = opposites[language];
-      const asked = quotedWord(prompt);
+      const asked = quotedWord(prompt)!;
+      const type = callOpposites[language].findIndex((words: string[]) => words.includes(asked));
+      const pool = callOpposites[language][type];
       const excluded = [
         [], ["dulce", "ácido"], [], ["doux", "acide"], ["doce", "ácido"],
       ][language];
@@ -89,7 +90,7 @@ function checkAnswer(game: string, level: number, language: number, { prompt, ke
         expect(index).toBeGreaterThanOrEqual(0);
         const distractor = Math.floor(index / 2);
         expect(distractor).not.toBe(pair);
-        expect(relatedOpposites.some((group) => group.includes(pair) && group.includes(distractor))).toBe(false);
+        expect(relatedPairs[type].some((group) => group.includes(pair) && group.includes(distractor))).toBe(false);
       }
       break;
     }
@@ -172,13 +173,50 @@ describe("scheduled phone exercises", () => {
   it("preserves the voice_exercises payload and selected game order", () => {
     const session = "call-payload";
     const games = ["reverse_digits", "immediate_story_recall", "curious_minds"];
-    const items = JSON.parse(spokenExercises({ games, language: "en", voiceLevel: 3 }, session));
+    const items = JSON.parse(spokenSession({ games, language: "en", voiceLevel: 3 }, session, undefined).exercises);
     const [digits, stories, openEnded] = games.map((game) => spokenItems(game, 3, "en-GB", session));
     expect(items).toEqual([
       ...digits.map(({ prompt, key }) => ({ say: prompt, answer: key.sequence!.join(" ") })),
       ...stories.map(({ prompt, key }) => ({ say: prompt, ask: key.details!.map(({ question, variants }) => ({ question, answer: variants[0] })) })),
       ...openEnded.map(({ prompt }) => ({ say: prompt, answer: "participation" })),
     ]);
+  });
+
+  it("has the same pairs in every language and no word twice", () => {
+    for (const lists of callOpposites) {
+      expect(lists.map((words: string[]) => words.length)).toEqual(callOpposites[0].map((words: string[]) => words.length));
+      expect(new Set(lists.flat()).size).toBe(lists.flat().length);
+    }
+  });
+
+  it.each(locales.flatMap((locale) => ["opposites", "curious_minds", "number_sequence"].map((game) => [locale, game] as const)))("never repeats an exercise in %s %s, and stops when it runs out", (locale, game) => {
+    const p = { games: [game], language: locale.slice(0, 2), voiceLevel: 1 };
+    const said = new Set<string>();
+    let heard: ReturnType<typeof spokenSession>["heard"] | undefined, warned = false, ranOut = false;
+    for (let call = 0; call < 80 && !ranOut; call++) {
+      const now = spokenSession(p, "daily-" + call, heard);
+      // A retry has the same session and the saved record.
+      if (call % 10 === 0) expect(spokenSession(p, "daily-" + call, now.heard)).toEqual(now);
+      for (const item of now.exercises === "none" ? [] : JSON.parse(now.exercises)) {
+        const identity = game === "opposites" ? quotedWord(item.say) : item.say;
+        expect(identity).toBeTruthy();
+        expect(said.has(identity)).toBe(false);
+        said.add(identity);
+      }
+      warned ||= now.low.length > 0;
+      ranOut = now.ready.length === 0;
+      if (ranOut) expect([now.exercises, now.short]).toEqual(["none", p.games]);
+      heard = now.heard;
+    }
+    expect(warned && ranOut).toBe(true);
+  });
+
+  it("counts a session as heard only if somebody answered", () => {
+    const p = { games: ["opposites"], language: "fr", voiceLevel: 2 };
+    const first = spokenSession(p, "one", undefined);
+    expect(spokenSession(p, "two", first.heard, true).heard.games).toEqual({});
+    expect(spokenSession(p, "two", first.heard).heard.games).toEqual(first.heard.picked);
+    expect(JSON.stringify(first.heard)).not.toMatch(/contraire/);
   });
 
   it("keeps the existing exercise generator output for fixed seeds", () => {
