@@ -33,7 +33,7 @@ export async function graph(c:Pick<Booking,'route'>,path:string,body?:object){
   const res=await fetch("https://graph.facebook.com/v27.0/"+path,{...opts(),
     headers:{authorization:"Bearer "+process.env[c.route.tokenEnv],"content-type":"application/json"},
     ...(body?{method:"POST",body:JSON.stringify(body)}:{})});
-  if(!res.ok)throw Error("Meta unavailable");
+  if(!res.ok)throw Object.assign(Error("Meta unavailable"),{metaStatus:res.status});
   return await res.json() as {status?:string;display_phone_number?:string;data?:unknown[];messages?:{id?:string}[]};
 }
 async function senderReady(c:Booking,language:string){
@@ -98,12 +98,14 @@ export async function handlePrivateReplies(payload:unknown,secret:string) {
   return handled;
 }
 
-export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string){
+export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string,check?:(info:unknown)=>boolean){
   const response=await fetch("https://api.elevenlabs.io/v1/convai/phone-numbers",{...opts(),headers:{"xi-api-key":key}});
   if(!response.ok)return false;
   if(!separateTrunk(await response.json(),c,process.env.PRIVATE_CHECKIN_TRUNK_HASH))return false;
   const info=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+agent,{...opts(),headers:{"xi-api-key":key}});
-  return info.ok&&voiceReady(await info.json(),language);
+  if(!info.ok)return false;
+  const config=await info.json();
+  return voiceReady(config,language)&&(!check||check(config));
 }
 // Reconcile only the recorded dispatch. No retry or transcript storage.
 async function reconcile(c:Booking,key:string){
