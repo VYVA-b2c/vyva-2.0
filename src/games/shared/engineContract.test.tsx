@@ -379,8 +379,7 @@ const FIXTURES: Record<string, Fixture> = {
     phases: [
       {
         name: "ready",
-        shows: ["Repeat only the served sequence."],
-        exactly: { prefix: "engine-sequence-tile-", ids: ["copper", "indigo"] },
+        shows: ["Remember the order.", "Show sequence"],
       },
       {
         name: "recall",
@@ -389,6 +388,7 @@ const FIXTURES: Record<string, Fixture> = {
           await act(async () => { await vi.advanceTimersByTimeAsync(650); });
         },
         shows: ["Your turn"],
+        exactly: { prefix: "engine-sequence-tile-", ids: ["copper", "indigo"] },
       },
       {
         name: "submitted",
