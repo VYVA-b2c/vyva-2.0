@@ -92,7 +92,7 @@ for(const scenario of ["ack","fallback","stop","answered"]){
    await inbound(ack);
    if(scenario==="ack")await inbound({...ack,from:proche.numero});
    if(scenario==="stop")await inbound({type:"text",text:"STOP VYVA"});
-   at+=299999;await flush();assert.equal(legs.length,1);
+   at+=599999;await flush();assert.equal(legs.length,1);
    at++;await flush();await flush();
    assert.deepEqual(legs,scenario==="fallback"?["whatsapp","phone"]:["whatsapp"]);
  }

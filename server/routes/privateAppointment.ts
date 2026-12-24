@@ -33,7 +33,7 @@ export async function graph(c:Pick<Booking,'route'>,path:string,body?:object){
   const res=await fetch("https://graph.facebook.com/v27.0/"+path,{...opts(),
     headers:{authorization:"Bearer "+process.env[c.route.tokenEnv],"content-type":"application/json"},
     ...(body?{method:"POST",body:JSON.stringify(body)}:{})});
-  if(!res.ok)throw Error("Meta unavailable");
+  if(!res.ok)throw Object.assign(Error("Meta unavailable"),{metaStatus:res.status});
   return await res.json() as {status?:string;display_phone_number?:string;data?:unknown[];messages?:{id?:string}[]};
 }
 async function senderReady(c:Booking,language:string){

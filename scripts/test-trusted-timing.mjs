@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import {PGlite} from "@electric-sql/pglite";
 import {randomUUID} from "node:crypto";
-import {deliverAlerts} from "../server/lib/trustedCheckin.mjs";
+import {healthDeliveryStatuses} from "../server/lib/vyvaHealthInbound.ts";
+import {deliverAlerts,recordAlertDelivery} from "../server/lib/trustedCheckin.mjs";
 import {receive,protect,reveal,purpose} from "../server/lib/publicCheckin.mjs";
 
 const db=new PGlite();
@@ -10,6 +11,17 @@ await db.exec("create table communications_log(id uuid primary key,purpose text,
 const key="a".repeat(64),route={phoneId:"test",line:"mock"};
 const start=Date.UTC(2032,2,27,9),wait=300000,ttl=120000;
 const contact={nom:"Ana",numero:"+34600000001",quand:"un",canal:"les_deux",accord:"oui",autorisation:"oui"};
+
+const deliveryEnvelope={object:"whatsapp_business_account",entry:[{id:"account",changes:[{
+  field:"messages",value:{metadata:{phone_number_id:route.phoneId},statuses:[
+    {id:"wamid.match",timestamp:String(start/1000),recipient_id:contact.numero.slice(1),status:"delivered"}
+  ]}
+}]}]};
+assert.deepEqual(healthDeliveryStatuses(deliveryEnvelope,route.phoneId,"other"),[]);
+assert.deepEqual(healthDeliveryStatuses(deliveryEnvelope,"other","account"),[]);
+assert.deepEqual(healthDeliveryStatuses(deliveryEnvelope,route.phoneId,"account"),[{
+  id:"wamid.match",recipient:contact.numero,at:new Date(start).toISOString(),status:"delivered",errors:[]
+}]);
 
 async function review(name){
   const token=randomUUID(),id=randomUUID(),legs=[];
@@ -39,6 +51,8 @@ async function review(name){
     if(name==="policy-withdrawn"&&leg==="phone")return false;
     return true;
   };
+  const receipt=(status,at=now,edits={},sender=route)=>recordAlertDelivery(db,purpose,key,sender,reveal,
+    {status,id:"wamid.match",recipient:contact.numero,at:new Date(at).toISOString(),...edits},now);
   const send=async(to,language,leg,t)=>{
     assert.equal(t,token);assert.equal(to,contact.numero);
     legs.push([leg,now-start]);
@@ -51,7 +65,13 @@ async function review(name){
       await ack({replyTo:"wamid.other"});await ack({from:"+34600000002"});
       await ack({}, {...route,line:"wrong"});
     }
-    if(name==="rejected")throw Error("mock rejection");
+    if(name==="rejected")return {rejected:true};
+    if(name==="timeout")throw Error("mock timeout");
+    if(name==="early-delivery"){
+      await receipt("failed",now,{id:"wamid.other"});
+      now+=30000;
+      await receipt("delivered");
+    }
     if(name==="no-id")return;
     if(name==="slow-accept")now+=15000;
     return "wamid.match";
@@ -60,37 +80,58 @@ async function review(name){
   if(name==="stale-whatsapp")now+=ttl+1;
   await Promise.all([tick(),tick()]);
   const accepted=now;
-  // There is no delivery-status input to deliverAlerts. Model provider-side
-  // delivery separately from acceptance, without synthesizing an acknowledgement.
-  const deliveredAt=name==="late"?accepted+wait+30000:name==="failed-after-id"?Infinity:accepted;
+  let due=start+wait;
+  if(name==="late"||name==="unknown"||name==="wrong-status"||name==="sent-only"||name==="ack-at-cap"){
+    due=start+2*wait;
+    if(name==="late"){now+=wait+30000;await receipt("delivered")}
+    if(name==="sent-only")await receipt("sent");
+    if(name==="wrong-status"){
+      await receipt("failed",now,{id:"wamid.other"});
+      await receipt("failed",now,{recipient:"+34600000002"});
+      await receipt("failed",now,{}, {...route,phoneId:"other"});
+      await receipt("failed",now,{}, {...route,line:"other"});
+      await receipt("failed",now-10000);
+    }
+  }else if(name==="delayed"||name==="read-first"){
+    now+=240000;due=now+wait;
+    if(name==="read-first"){now+=30000;await receipt("read")}
+    await Promise.all([receipt("delivered",start+240000),receipt("delivered",start+240000)]);
+    await receipt("failed");await receipt("sent");
+  }else if(name==="early-delivery")due+=30000;
+  else if(name==="failed-after-id"||name==="late-failure"){
+    now+=name==="late-failure"?480000:60000;
+    await receipt("failed");await receipt("failed");
+    if(name==="late-failure")due=now;
+  }else if(name!=="rejected"){
+    await receipt("delivered");due=accepted+wait;
+  }
   if(name==="mismatch"){
     await ack({from:"+34600000002"});await ack({replyTo:"wamid.other"});
     await ack({payload:"weekly:trusted:"+randomUUID()});await ack({text:"Received"});
     await ack({}, {...route,phoneId:"other"});await ack({}, {...route,line:"other"});
     assert.equal((await read()).stage,"phone");
   }
-  now=accepted+wait-1;
-  await tick();
+  if(now<due){now=due-1;await tick()}
   assert(!legs.some(([leg])=>leg==="phone"));
-  now=accepted+wait;
+  now=due;
   if(name==="stale-phone")now+=ttl+1;
   if(name==="last-valid-tick")now+=ttl;
-  if(name==="ack-at-deadline")await ack();
+  if(name==="ack-at-deadline"||name==="ack-at-cap")await ack();
   await Promise.all([tick(),tick()]);
   await tick();
   if(name==="policy-withdrawn"){now+=ttl+1;await tick()}
   const calls=legs.filter(([leg])=>leg==="phone");
   assert(calls.length<=1);assert(legs.filter(([leg])=>leg==="whatsapp").length<=1);
   const final=await read();
-  if(["late","failed-after-id","slow-accept","mismatch","early-wrong","last-valid-tick"].includes(name)){
+  if(["late","early-delivery","unknown","wrong-status","delayed","sent-only","read-first","rejected","late-failure","failed-after-id","slow-accept","mismatch","early-wrong","last-valid-tick"].includes(name)){
     assert.equal(calls.length,1,name);
     assert.equal(final.stage,"accepted");
-    assert.equal(final.whatsappAcceptedAt,accepted);
-    assert.equal(start+calls[0][1],accepted+wait+(name==="last-valid-tick"?ttl:0));
-    if(name==="late"||name==="failed-after-id")assert(start+calls[0][1]<deliveredAt);
+    if(name!=="rejected")assert.equal(final.whatsappAcceptedAt,accepted);
+    assert.equal(start+calls[0][1],due+(name==="last-valid-tick"?ttl:0));
+    assert.equal(final.whatsappSentAt,start);
   }else{
     assert.equal(calls.length,0,name);
-    if(["rejected","no-id"].includes(name))assert.equal(final.stage,"unconfirmed");
+    if(["timeout","no-id"].includes(name))assert.equal(final.stage,"unconfirmed");
     else if(name.startsWith("stale-")||["clock-crosses-expiry","slow-gate","policy-withdrawn"].includes(name)){
       assert.equal(final.stage,"expired");assert(final.endedAt>final.at+ttl);
       assert.equal(final.leg,name==="stale-whatsapp"?"whatsapp":"phone");
@@ -99,6 +140,6 @@ async function review(name){
   console.log("PASS",name);
 }
 try{
-  for(const name of ["policy-withdrawn","early-wrong","cancel-after-claim","replace-after-claim","slow-gate","slow-accept","late","failed-after-id","rejected","no-id","mismatch","early-ack","ack-at-deadline",
+  for(const name of ["early-delivery","delayed","unknown","wrong-status","sent-only","read-first","ack-at-cap","late-failure","timeout","policy-withdrawn","early-wrong","cancel-after-claim","replace-after-claim","slow-gate","slow-accept","late","failed-after-id","rejected","no-id","mismatch","early-ack","ack-at-deadline",
     "ack-before-claim","ack-after-claim","last-valid-tick","stale-whatsapp","stale-phone","clock-crosses-expiry"])await review(name);
 }finally{await db.close()}

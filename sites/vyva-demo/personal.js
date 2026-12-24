@@ -25,8 +25,8 @@ const personal=(()=>{
   return node
  }
  const channels={appel:'Par téléphone',whatsapp:'Par WhatsApp',les_deux:'Les deux'}
- const fallback={first:'whatsapp',then:'appel',afterMinutes:5,unless:'acknowledged'}
- const bothText='Sans confirmation de votre proche, VYVA tente de l’appeler '+fallback.afterMinutes+' minutes après l’acceptation du message par WhatsApp, même si le message n’est pas encore livré.'
+ const fallback={first:'whatsapp',then:'appel',afterMinutes:5,from:'delivery',maxMinutesFromSend:10,failureMinutesFromSend:5,unless:'acknowledged'}
+ const bothText='Sans confirmation de votre proche, VYVA tente de l’appeler 5 minutes après la livraison du message WhatsApp, au plus tard 10 minutes après l’envoi. En cas d’échec, l’appel est prévu 5 minutes après l’envoi.'
  const channelText=k=>k==='les_deux'?bothText:channels[k]
  const triggers={un:'Après 1 appel sans réponse',deux:'Après 2 appels sans réponse',trois:'Après 3 appels sans réponse',demande:'Uniquement à ma demande'}
  const triggerNote=k=>k==='demande'?'Aucune alerte automatique en cas d’appel manqué.':k==='deux'||k==='trois'?'Les appels manqués sont consécutifs, même sur plusieurs jours.':''

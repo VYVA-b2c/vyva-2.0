@@ -104,12 +104,77 @@ export async function acknowledgeAlert(db,purpose,key,route,m,reveal){
   }
 }
 
+// Receipt updates and the send result can arrive in either order. Retry only
+// the database comparison, never a provider request. A new enrolment, STOP,
+// acknowledgement or a different alert token invalidates this operation.
+async function reviseAlert(db,params,change){
+  for(let retry=0;retry<8;retry++){
+    const {rows}=await db.query(`select metadata->'alert' as alert from communications_log where ${binding}`,params);
+    const current=rows[0]?.alert;
+    if(!current)return;
+    const next=change(current);
+    if(next===undefined)return;
+    const result=await db.query(`update communications_log set metadata=case
+      when $10::jsonb is null then metadata-'alert' else jsonb_set(metadata,'{alert}',$10::jsonb) end
+      where ${binding} and metadata->'alert'=$9::jsonb returning id`,
+      [...params,JSON.stringify(current),next===null?null:JSON.stringify(next)]);
+    if(result.rows.length)return;
+  }
+  throw Error("Concurrent trusted alert updates");
+}
+
+function deadline(a,event,now){
+  const sent=a.whatsappSentAt,cap=sent+2*fallbackDelay;
+  if(!event)return {...a,at:cap,delivery:"pending"};
+  // A read receipt proves delivery by this time. Prefer the earliest proof.
+  // Never let duplicate failures or stale 'sent' events restart the timer.
+  const failed=event.status==="failed";
+  const due=failed?sent+fallbackDelay:Math.max(sent,event.time)+fallbackDelay;
+  return {...a,delivery:failed?"failed":"delivered",event,
+    at:Math.min(cap,Math.max(due,now))};
+}
+function prefer(old,event){
+  if(!old)return true;
+  if(event.status==="failed")return false;
+  return old.status==="failed"||event.time<old.time;
+}
+
+// Called only after Meta signature, business account and sender validation.
+export async function recordAlertDelivery(db,purpose,key,route,reveal,status,now=Date.now()){
+  const time=Date.parse(status.at);
+  if(!["delivered","read","failed"].includes(status.status)||!Number.isFinite(time)||time>now+1000||
+    typeof status.id!=="string"||!status.id.startsWith("wamid."))return;
+  const {rows}=await db.query(`select id,metadata from communications_log where purpose=$1
+    and metadata->>'phase'='active' and metadata->>'sender'=$2 and metadata->>'line'=$3
+    and ((metadata#>>'{alert,message}'=$4 and metadata#>>'{alert,stage}'='phone')
+      or (metadata#>>'{alert,stage}'='requesting' and metadata#>>'{alert,leg}'='whatsapp'))`,
+    [purpose,route.phoneId,route.line,status.id]);
+  for(const {id,metadata:p} of rows){
+    if(!p.trusted)continue;
+    const contact=JSON.parse(reveal(key,p.trusted));
+    if(contact.numero!==status.recipient||contact.canal!=="les_deux")continue;
+    const event={status:status.status,time};
+    await reviseAlert(db,args(id,purpose,p),a=>{
+      if(!Number.isFinite(a.whatsappSentAt)||time<Math.floor(a.whatsappSentAt/1000)*1000)return;
+      if(a.stage==="requesting"&&a.leg==="whatsapp"){
+        const digest=proof(key,a.token,status.id);
+        const pending=a.statuses||{};
+        if(!prefer(pending[digest],event)||(!pending[digest]&&Object.keys(pending).length>=8))return;
+        return {...a,statuses:{...pending,[digest]:event}};
+      }
+      if(a.stage!=="phone"||a.message!==status.id||!prefer(a.event,event)||
+        now>a.at+freshness||now>=a.whatsappSentAt+2*fallbackDelay)return;
+      return deadline(a,event,now);
+    });
+  }
+}
+
 export async function deliverAlerts(db,purpose,key,route,reveal,ready,send,clock=Date.now){
   const now=clock();
   // A missed tick must leave an observable outcome. Never retry a request
   // whose result is unknown, even when its worker died before recording it.
   await db.query(`update communications_log set metadata=jsonb_set(metadata,'{alert}',
-    ((metadata->'alert')-'early')||jsonb_build_object('stage',
+    ((metadata->'alert')-'early'-'statuses')||jsonb_build_object('stage',
       case when metadata#>>'{alert,stage}'='requesting' then 'unconfirmed' else 'expired' end,
       'leg',coalesce(metadata#>>'{alert,leg}',metadata#>>'{alert,stage}'),'endedAt',$4::bigint))
     where purpose=$1 and metadata->>'phase'='active' and metadata->>'sender'=$2 and metadata->>'line'=$3
@@ -127,7 +192,7 @@ export async function deliverAlerts(db,purpose,key,route,reveal,ready,send,clock
     if(!c)continue;
     const a=p.alert,params=args(id,purpose,p);
     const claim={...a,stage:"claimed",leg:a.stage,claimId:randomUUID()};
-    const request={...claim,stage:"requesting"};
+
     const set=async(old,value)=>db.query(`update communications_log set metadata=jsonb_set(metadata,'{alert}',$4::jsonb)
       where id=$1 and purpose=$2 and metadata->'alert'=$3::jsonb
       and metadata->>'receipt'=$5 and metadata->>'phase'='active' returning id`,
@@ -142,6 +207,7 @@ export async function deliverAlerts(db,purpose,key,route,reveal,ready,send,clock
     if(!eligible){await set(claim,a);continue}
     // Last cancellable boundary. No asynchronous policy or quota lookup
     // between this conditional transition and the provider request.
+    const request={...claim,stage:"requesting",...(a.stage==="whatsapp"?{whatsappSentAt:clock()}:{})};
     const gate=await db.query(`update communications_log set metadata=jsonb_set(metadata,'{alert}',$10::jsonb)
       where ${binding} and metadata->'alert'=$9::jsonb and metadata->>'number'=$11
       and (metadata#>>'{alert,at}')::bigint between $12 and $13 returning id`,
@@ -153,14 +219,19 @@ export async function deliverAlerts(db,purpose,key,route,reveal,ready,send,clock
     const acceptedAt=clock();
     const accepted=typeof message==="string"&&message.trim().length>0;
     const fallback=c.canal==="les_deux"&&a.stage==="whatsapp";
-    // The timer starts on provider acceptance. Delivery is not established.
-    const next=accepted?{...request,stage:fallback?"phone":"accepted",leg:fallback?"phone":a.stage,message,acceptedAt,
-      ...(a.stage==="whatsapp"?{whatsappAcceptedAt:acceptedAt}:{}),
-      at:fallback?acceptedAt+fallbackDelay:a.at}:{...request,stage:"unconfirmed",endedAt:acceptedAt};
-    await db.query(`update communications_log set metadata=case
-      when $11::text is not null and (metadata#>'{alert,early}') ? $11 then metadata-'alert'
-      else jsonb_set(metadata,'{alert}',$10::jsonb) end
-      where ${binding} and ((metadata->'alert')-'early')=$9::jsonb`,
-      [...params,JSON.stringify(request),JSON.stringify(next),accepted&&a.stage==="whatsapp"?proof(key,a.token,message):null]);
+    await reviseAlert(db,params,current=>{
+      if(current.stage!=="requesting"||current.claimId!==claim.claimId)return;
+      if(!accepted){
+        if(fallback&&message?.rejected===true)
+          return deadline({...request,stage:"phone",leg:"phone"},{status:"failed",time:acceptedAt},acceptedAt);
+        // No ID and no definitive rejection means an ambiguous submission.
+        return {...request,stage:"unconfirmed",endedAt:acceptedAt};
+      }
+      const digest=proof(key,a.token,message);
+      if(a.stage==="whatsapp"&&current.early?.[digest])return null;
+      const next={...request,stage:fallback?"phone":"accepted",leg:fallback?"phone":a.stage,message,acceptedAt,
+        ...(a.stage==="whatsapp"?{whatsappAcceptedAt:acceptedAt}:{})};
+      return fallback?deadline(next,current.statuses?.[digest],acceptedAt):next;
+    });
   }
 }

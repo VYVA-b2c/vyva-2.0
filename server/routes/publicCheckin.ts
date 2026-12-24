@@ -2,12 +2,12 @@ import {inboundWellness} from "./publicWellness.mjs";
 import {inboundBrain,finishBrain} from './publicBrain.mjs';
 import {manage} from "../lib/manageCheckin.mjs";
 import {purgeMood,collectTone} from "../lib/checkinMood.mjs";
-import {alertBody,approved,alertTemplate,deliverAlerts} from "../lib/trustedCheckin.mjs";
+import {alertBody,approved,alertTemplate,deliverAlerts,recordAlertDelivery} from "../lib/trustedCheckin.mjs";
 import {effectiveDailyCallLimit} from "../../shared/contactPolicy.js";
 import {reveal,reserveAlertCall} from "../lib/publicCheckin.mjs";
 import {pool} from "../db.js";
 import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.js";
-import {healthInboundMessages} from "../lib/vyvaHealthInbound.js";
+import {healthDeliveryStatuses,healthInboundMessages} from "../lib/vyvaHealthInbound.js";
 import {routeFor,agent} from "../lib/privateAppointment.mjs";
 import type {Request,Response} from "express";
 import {inviteName,readyInvite,schedule,invite,nextDue,dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
@@ -81,6 +81,9 @@ export async function receiveCheckins(payload:unknown,secret:string,handled:Set<
   for(const m of healthInboundMessages(payload,c.route.phoneId,c.route.accountId)){
     if(await receive(pool,c.key,c.route,m,allowed,reply))handled.add(m.id);
   }
+  for(const status of healthDeliveryStatuses(payload,c.route.phoneId,c.route.accountId)){
+    await recordAlertDelivery(pool,purpose,c.key,c.route,reveal,status);
+  }
 }
 async function memory(input: Record<string, unknown>) {
   const { production } = await import("../memory/production.js");
@@ -150,8 +153,12 @@ export async function runCheckins(){
           template:{name:alertTemplate,language:{code:locale(language)},components:[
             {type:"button",sub_type:"quick_reply",index:"0",parameters:[{type:"payload",payload:"weekly:trusted:"+token}]}
           ]}
+        }).then(response=>response?.messages?.[0]?.id).catch((error:unknown)=>{
+          if(error instanceof Error&&"metaStatus" in error&&typeof error.metaStatus==="number"&&
+            error.metaStatus>=400&&error.metaStatus<500&&error.metaStatus!==408)return {rejected:true};
+          throw error;
         });
-        return result.messages?.[0]?.id;
+        return result;
       }
       const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),
         body:JSON.stringify(alertBody(c.route,phone,language,token,contact))});
