@@ -161,6 +161,29 @@ const NARRATED_MOVEMENT_GUIDES_FR = translatedGuides("fr", {
   },
 });
 
+const NARRATED_MOVEMENT_GUIDES_ES = translatedGuides("es", {
+  "ankle-mobility": {
+    instruction: "Siga la guía corta: siéntese con la espalda recta, flexione, apunte y cambie de pie.",
+    sceneLabel: "Flexión y punta del pie en silla, y cambio de pie",
+  },
+  "chest-opener": {
+    instruction: "Siga la guía corta: siéntese con la espalda recta, abra los brazos con suavidad, respire y descanse.",
+    sceneLabel: "Apertura suave de los brazos en silla, respiración y descanso",
+  },
+  "side-steps": {
+    instruction: "Siga la guía corta: mantenga el apoyo, dé un paso a un lado, junte los pies y vuelva.",
+    sceneLabel: "Pasos laterales con apoyo en una encimera de cocina",
+  },
+  "hand-breathing": {
+    instruction: "Siga la guía corta: apoye la mano, suba por el dedo al inspirar, baje al soltar el aire y descanse.",
+    sceneLabel: "Mano apoyada, recorrido suave de los dedos y respiración",
+  },
+  "shoulder-release": {
+    instruction: "Siga la guía corta: póngase en una postura cómoda, suba los hombros con suavidad, llévelos hacia atrás y suéltelos.",
+    sceneLabel: "Hombros que suben en silla, giran con suavidad hacia atrás y descansan",
+  },
+});
+
 const NARRATED_MOVEMENT_GUIDES_DE = translatedGuides("de", {
   "ankle-mobility": {
     instruction: "Folgen Sie der kurzen Anleitung: aufrecht sitzen, Fuß anziehen, strecken, dann den Fuß wechseln.",
@@ -211,6 +234,7 @@ const NARRATED_MOVEMENT_GUIDES_PT = translatedGuides("pt", {
 const NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, Partial<Record<MovementExerciseCardId, NarratedMovementGuide>>>> = {
   en: NARRATED_MOVEMENT_GUIDES,
   fr: NARRATED_MOVEMENT_GUIDES_FR,
+  es: NARRATED_MOVEMENT_GUIDES_ES,
   de: NARRATED_MOVEMENT_GUIDES_DE,
   pt: NARRATED_MOVEMENT_GUIDES_PT,
 };
@@ -235,6 +259,7 @@ function translatedStepVideos(language: MovementExerciseLanguage): NarratedMovem
 const NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, NarratedMovementStepVideos>> = {
   en: NARRATED_MOVEMENT_STEP_VIDEOS,
   fr: translatedStepVideos("fr"),
+  es: translatedStepVideos("es"),
   de: translatedStepVideos("de"),
   pt: translatedStepVideos("pt"),
 };
