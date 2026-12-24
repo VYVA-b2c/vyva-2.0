@@ -27,13 +27,15 @@ export function getMovementStepVideo(exerciseId: MovementExerciseCardId, stepInd
   return `/assets/movement/${exerciseId}-step-${stepNumber}-${motion}.mp4`;
 }
 
-const NARRATED_MOVEMENT_STEP_VIDEOS: Partial<Record<MovementExerciseCardId, Partial<Record<MovementStepMotion, string>>>> = {
+type NarratedMovementStepVideos = Partial<Record<MovementExerciseCardId, Partial<Record<MovementStepMotion, string>>>>;
+
+const NARRATED_MOVEMENT_STEP_VIDEOS: NarratedMovementStepVideos = {
   // Add narrated assets here only after their Google Vids master has passed preview QA and the approved MP4 has been exported.
   "chair-yoga": {
-    "seated-tall": "/assets/movement/narrated/chair-yoga-step-01-seated-tall.mp4",
+    "seated-tall": "/assets/movement/narrated/chair-yoga-step-01-seated-tall-v2.mp4",
     "shoulder-roll": "/assets/movement/narrated/chair-yoga-step-02-shoulder-roll.mp4",
     "overhead-reach": "/assets/movement/narrated/chair-yoga-step-03-overhead-reach.mp4",
-    "side-change": "/assets/movement/narrated/chair-yoga-step-04-side-change.mp4",
+    "side-change": "/assets/movement/narrated/chair-yoga-step-04-side-change-v2.mp4",
   },
   "tai-chi": {
     "standing-support": "/assets/movement/narrated/tai-chi-step-01-standing-support.mp4",
@@ -55,12 +57,12 @@ const NARRATED_MOVEMENT_STEP_VIDEOS: Partial<Record<MovementExerciseCardId, Part
   },
   "sit-to-stand": {
     "sit-ready": "/assets/movement/narrated/sit-to-stand-step-01-sit-ready.mp4",
-    "feet-under": "/assets/movement/narrated/sit-to-stand-step-02-feet-under.mp4",
-    "stand-up": "/assets/movement/narrated/sit-to-stand-step-03-stand-up.mp4",
+    "feet-under": "/assets/movement/narrated/sit-to-stand-step-02-feet-under-v2.mp4",
+    "stand-up": "/assets/movement/narrated/sit-to-stand-step-03-stand-up-v2.mp4",
     "sit-down": "/assets/movement/narrated/sit-to-stand-step-04-sit-down.mp4",
   },
   "heel-raises": {
-    "chair-behind": "/assets/movement/narrated/heel-raises-step-01-chair-behind.mp4",
+    "chair-behind": "/assets/movement/narrated/heel-raises-step-01-chair-behind-v2.mp4",
     "chair-hold": "/assets/movement/narrated/heel-raises-step-02-chair-hold.mp4",
     "toe-rise": "/assets/movement/narrated/heel-raises-step-03-toe-rise.mp4",
     "heel-lower": "/assets/movement/narrated/heel-raises-step-04-heel-lower.mp4",
@@ -74,13 +76,15 @@ const NARRATED_MOVEMENT_STEP_VIDEOS: Partial<Record<MovementExerciseCardId, Part
 };
 
 // Approved complete guides include narration and play once.
-const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, {
+type NarratedMovementGuide = {
   video: string;
   durationMs: number;
   durationLabel: string;
   instruction: string;
   sceneLabel: string;
-}>> = {
+};
+
+const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, NarratedMovementGuide>> = {
   "ankle-mobility": {
     video: "/assets/movement/narrated/ankle-mobility-short-guide-en-v2.mp4",
     durationMs: 72_000,
@@ -118,8 +122,125 @@ const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, {
   },
 };
 
+type NarratedGuideText = Pick<NarratedMovementGuide, "instruction" | "sceneLabel">;
+
+// Translated guides keep the English length and name, in a folder named after the language.
+function translatedGuides(language: MovementExerciseLanguage, texts: Partial<Record<MovementExerciseCardId, NarratedGuideText>>) {
+  return Object.fromEntries(
+    Object.entries(texts).map(([exerciseId, text]) => [
+      exerciseId,
+      {
+        ...NARRATED_MOVEMENT_GUIDES[exerciseId as MovementExerciseCardId],
+        ...text,
+        video: `/assets/movement/narrated/${language}/${exerciseId}-short-guide-${language}-v1.mp4`,
+      },
+    ]),
+  ) as Partial<Record<MovementExerciseCardId, NarratedMovementGuide>>;
+}
+
+const NARRATED_MOVEMENT_GUIDES_FR = translatedGuides("fr", {
+  "ankle-mobility": {
+    instruction: "Suivez le petit guide : asseyez-vous bien droit, fléchissez, pointez, puis changez de pied.",
+    sceneLabel: "Flexion et pointe du pied sur chaise, puis changement de pied",
+  },
+  "chest-opener": {
+    instruction: "Suivez le petit guide : asseyez-vous bien droit, ouvrez doucement les bras, respirez, puis reposez-vous.",
+    sceneLabel: "Ouverture douce des bras sur chaise, respiration et repos",
+  },
+  "side-steps": {
+    instruction: "Suivez le petit guide : gardez votre appui, faites un pas de côté, ramenez l'autre pied, puis revenez.",
+    sceneLabel: "Pas de côté avec appui sur un plan de cuisine",
+  },
+  "hand-breathing": {
+    instruction: "Suivez le petit guide : posez votre main, montez le long du doigt en inspirant, descendez en soufflant, puis reposez-vous.",
+    sceneLabel: "Main en appui, tracé doux des doigts et respiration",
+  },
+  "shoulder-release": {
+    instruction: "Suivez le petit guide : installez-vous confortablement, levez doucement les épaules, roulez-les vers l'arrière, puis relâchez.",
+    sceneLabel: "Épaules levées sur chaise, roulées doucement vers l'arrière, puis au repos",
+  },
+});
+
+const NARRATED_MOVEMENT_GUIDES_DE = translatedGuides("de", {
+  "ankle-mobility": {
+    instruction: "Folgen Sie der kurzen Anleitung: aufrecht sitzen, Fuß anziehen, strecken, dann den Fuß wechseln.",
+    sceneLabel: "Fuß im Sitzen anziehen und strecken, dann Fußwechsel",
+  },
+  "chest-opener": {
+    instruction: "Folgen Sie der kurzen Anleitung: aufrecht sitzen, die Arme sanft öffnen, atmen, dann ausruhen.",
+    sceneLabel: "Sanftes Öffnen der Arme im Sitzen, Atmung und Ruhe",
+  },
+  "side-steps": {
+    instruction: "Folgen Sie der kurzen Anleitung: gut festhalten, einen Schritt zur Seite, den anderen Fuß nachstellen, dann zurück.",
+    sceneLabel: "Seitliche Schritte mit Halt an einer Küchenarbeitsplatte",
+  },
+  "hand-breathing": {
+    instruction: "Folgen Sie der kurzen Anleitung: Hand auflegen, beim Einatmen am Finger hinauf, beim Ausatmen hinunter, dann ausruhen.",
+    sceneLabel: "Aufgelegte Hand, sanftes Nachfahren der Finger und Atmung",
+  },
+  "shoulder-release": {
+    instruction: "Folgen Sie der kurzen Anleitung: bequem sitzen, die Schultern sanft heben, nach hinten rollen, dann loslassen.",
+    sceneLabel: "Schultern im Sitzen heben, sanft nach hinten rollen, dann ausruhen",
+  },
+});
+
+const NARRATED_MOVEMENT_GUIDES_PT = translatedGuides("pt", {
+  "ankle-mobility": {
+    instruction: "Siga o guia curto: sente-se com as costas direitas, puxe os dedos do pé, aponte e mude de pé.",
+    sceneLabel: "Flexão e ponta do pé na cadeira, e mudança de pé",
+  },
+  "chest-opener": {
+    instruction: "Siga o guia curto: sente-se com as costas direitas, abra os braços com suavidade, respire e descanse.",
+    sceneLabel: "Abertura suave dos braços na cadeira, respiração e descanso",
+  },
+  "side-steps": {
+    instruction: "Siga o guia curto: mantenha o apoio, dê um passo para o lado, junte os pés e volte.",
+    sceneLabel: "Passos laterais com apoio numa bancada de cozinha",
+  },
+  "hand-breathing": {
+    instruction: "Siga o guia curto: apoie a mão, suba pelo dedo ao inspirar, desça ao deitar o ar fora e descanse.",
+    sceneLabel: "Mão apoiada, percurso suave dos dedos e respiração",
+  },
+  "shoulder-release": {
+    instruction: "Siga o guia curto: procure uma posição confortável, suba os ombros com suavidade, rode-os para trás e relaxe.",
+    sceneLabel: "Ombros que sobem na cadeira, rodam suavemente para trás e descansam",
+  },
+});
+
+// Languages missing here have no complete guide and use the silent step videos.
+const NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, Partial<Record<MovementExerciseCardId, NarratedMovementGuide>>>> = {
+  en: NARRATED_MOVEMENT_GUIDES,
+  fr: NARRATED_MOVEMENT_GUIDES_FR,
+  de: NARRATED_MOVEMENT_GUIDES_DE,
+  pt: NARRATED_MOVEMENT_GUIDES_PT,
+};
+
+// Videos are cached for a year, so a changed file needs a new name ("-v2").
+// Translated step videos keep the English names, without that version, in a folder named after the language.
+function translatedStepVideos(language: MovementExerciseLanguage): NarratedMovementStepVideos {
+  return Object.fromEntries(
+    Object.entries(NARRATED_MOVEMENT_STEP_VIDEOS).map(([exerciseId, videos]) => [
+      exerciseId,
+      Object.fromEntries(
+        Object.entries(videos).map(([motion, video]) => [
+          motion,
+          video.replace("/narrated/", `/narrated/${language}/`).replace(/-v\d+\.mp4$/, ".mp4"),
+        ]),
+      ),
+    ]),
+  );
+}
+
+// Languages missing here fall back to the silent step videos.
+const NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, NarratedMovementStepVideos>> = {
+  en: NARRATED_MOVEMENT_STEP_VIDEOS,
+  fr: translatedStepVideos("fr"),
+  de: translatedStepVideos("de"),
+  pt: translatedStepVideos("pt"),
+};
+
 export function getNarratedMovementGuide(exerciseId: MovementExerciseCardId, language: MovementExerciseLanguage) {
-  return language === "en" ? NARRATED_MOVEMENT_GUIDES[exerciseId] : undefined;
+  return NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE[language]?.[exerciseId];
 }
 
 export function getNarratedMovementStepVideo(
@@ -128,11 +249,7 @@ export function getNarratedMovementStepVideo(
   motion: MovementStepMotion,
   language: MovementExerciseLanguage,
 ) {
-  if (language !== "en") {
-    return undefined;
-  }
-
-  const stepVideo = NARRATED_MOVEMENT_STEP_VIDEOS[exerciseId]?.[motion];
+  const stepVideo = NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE[language]?.[exerciseId]?.[motion];
   const expectedStepNumber = stepVideo?.match(/-step-(\d+)-/)?.[1];
 
   if (expectedStepNumber !== `${stepIndex + 1}`.padStart(2, "0")) {
