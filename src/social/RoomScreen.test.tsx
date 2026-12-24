@@ -994,6 +994,11 @@ describe("RoomScreen movement room", () => {
     expect(getNarratedMovementGuide("ankle-mobility", "es")).toBeUndefined();
     expect(getNarratedMovementStepVideo("ankle-mobility", 0, "ankle-seat", "en")).toBeUndefined();
     expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "es")).toBeUndefined();
+    expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "fr")).toBe(
+      "/assets/movement/narrated/fr/chair-yoga-step-02-shoulder-roll.mp4",
+    );
+    expect(getNarratedMovementStepVideo("chair-yoga", 0, "shoulder-roll", "fr")).toBeUndefined();
+    expect(getNarratedMovementStepVideo("tai-chi", 1, "soft-knees", "fr")).toBeUndefined();
     expect(getMovementStepVideo("chair-yoga", 1, "shoulder-roll")).toBe("/assets/movement/chair-yoga-step-02-shoulder-roll.mp4");
   });
 

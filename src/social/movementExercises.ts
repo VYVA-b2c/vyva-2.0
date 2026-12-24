@@ -27,7 +27,9 @@ export function getMovementStepVideo(exerciseId: MovementExerciseCardId, stepInd
   return `/assets/movement/${exerciseId}-step-${stepNumber}-${motion}.mp4`;
 }
 
-const NARRATED_MOVEMENT_STEP_VIDEOS: Partial<Record<MovementExerciseCardId, Partial<Record<MovementStepMotion, string>>>> = {
+type NarratedMovementStepVideos = Partial<Record<MovementExerciseCardId, Partial<Record<MovementStepMotion, string>>>>;
+
+const NARRATED_MOVEMENT_STEP_VIDEOS: NarratedMovementStepVideos = {
   // Add narrated assets here only after their Google Vids master has passed preview QA and the approved MP4 has been exported.
   "chair-yoga": {
     "seated-tall": "/assets/movement/narrated/chair-yoga-step-01-seated-tall.mp4",
@@ -118,6 +120,19 @@ const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, {
   },
 };
 
+// Languages or exercises missing here fall back to the silent step videos.
+const NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, NarratedMovementStepVideos>> = {
+  en: NARRATED_MOVEMENT_STEP_VIDEOS,
+  fr: {
+    "chair-yoga": {
+      "seated-tall": "/assets/movement/narrated/fr/chair-yoga-step-01-seated-tall.mp4",
+      "shoulder-roll": "/assets/movement/narrated/fr/chair-yoga-step-02-shoulder-roll.mp4",
+      "overhead-reach": "/assets/movement/narrated/fr/chair-yoga-step-03-overhead-reach.mp4",
+      "side-change": "/assets/movement/narrated/fr/chair-yoga-step-04-side-change.mp4",
+    },
+  },
+};
+
 export function getNarratedMovementGuide(exerciseId: MovementExerciseCardId, language: MovementExerciseLanguage) {
   return language === "en" ? NARRATED_MOVEMENT_GUIDES[exerciseId] : undefined;
 }
@@ -128,11 +143,7 @@ export function getNarratedMovementStepVideo(
   motion: MovementStepMotion,
   language: MovementExerciseLanguage,
 ) {
-  if (language !== "en") {
-    return undefined;
-  }
-
-  const stepVideo = NARRATED_MOVEMENT_STEP_VIDEOS[exerciseId]?.[motion];
+  const stepVideo = NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE[language]?.[exerciseId]?.[motion];
   const expectedStepNumber = stepVideo?.match(/-step-(\d+)-/)?.[1];
 
   if (expectedStepNumber !== `${stepIndex + 1}`.padStart(2, "0")) {
