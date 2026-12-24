@@ -120,7 +120,7 @@ const older: Record<string, Rule[]> = {
     ...formal("instruction_follow", [
       [start + "Du hörst", "Sie hören"], [start + "Höre", "Hören Sie"], [start + "Gib", "Geben Sie"],
       [start + "Nenne", "Nennen Sie"], [start + "Sage", "Sagen Sie"], [start + "Wiederhole", "Wiederholen Sie"],
-      ["(?<=, |: zuerst |, dann )sage", "sagen Sie"], ["(?<=, |: zuerst |, dann )nenne", "nennen Sie"],
+      ["(?<=: )zuerst sage", "sagen Sie zuerst"], ["(?<=, |: zuerst |, dann )sage", "sagen Sie"], ["(?<=, |: zuerst |, dann )nenne", "nennen Sie"],
       [start + "Führe", "Führen Sie"], [start + "Andernfalls sage", "Andernfalls sagen Sie"],
       ["(?<=(?:Erstens|Zweitens|Drittens): )sage", "sagen Sie"], ["(?<=(?:Erstens|Zweitens|Drittens): )nenne", "nennen Sie"],
       ["(?<=(?:Erstens|Zweitens|Drittens): )wiederhole", "wiederholen Sie"], ["(?<=(?:Erstens|Zweitens|Drittens): )zähle", "zählen Sie"],
@@ -133,6 +133,7 @@ const older: Record<string, Rule[]> = {
     ]),
   ],
   fr: [
+    ...formal("spoken_riddles", [[start + "Tourne-moi", "Tournez-moi"], [start + "Pose-moi", "Posez-moi"]]),
     ...formal("number_sequence", [["^Continue(?= cette suite de nombres)", "Continuez"]]),
     ...formal("opposites", [["^Donne(?= le contraire du mot )", "Donnez"]]),
     ...formal("odd_one_out", [["^Choisis(?= l’élément qui ne va pas avec les autres)", "Choisissez"]]),
@@ -150,6 +151,12 @@ const older: Record<string, Rule[]> = {
     ]),
   ],
   pt: [
+    ...formal("spoken_riddles", [
+      ["^Abre-me(?= e )", "Abra-me"], ["(?<=; )fecha-me(?= e )", "feche-me"], [start + "Pendura-me(?= para )", "Pendure-me"],
+      [start + "Puxa-me(?= pelo )", "Puxe-me"], ["(?<=Quando fico chei[oa], )leva-me", "leve-me"],
+      [start + "Passa(?= .+ por mim e )", "Passe"], ["(?<=, )abre-me ou parte-me", "abra-me ou parta-me"],
+      ["^Olha(?= por mim )", "Olhe"], ["(?<=^Olhe por mim .+ e )vê", "veja"],
+    ]),
     ...formal("number_sequence", [["^Continua(?= esta sequência de números:)", "Continue"]]),
     ...formal("opposites", [["^Diz(?= o contrário da palavra )", "Diga"]]),
     ...formal("odd_one_out", [["^Escolhe(?= o elemento que não pertence ao grupo:)", "Escolha"]]),
