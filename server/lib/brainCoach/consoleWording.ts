@@ -82,6 +82,46 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
+// Older handwritten items address the person informally. Each verb is changed
+// only where it gives an instruction, never inside quotation marks or a list.
+const start = "(?<=^|[.!?:] )";
+const formal = (activities: string, pairs: [pattern: string, replacement: string][]): Rule[] =>
+  activities.split(" ").flatMap(activity => pairs.map(([pattern, replacement]): Rule =>
+    [activity, new RegExp(pattern + "(?!\\p{L})", "gu"), replacement]));
+
+const older: Record<string, Rule[]> = {
+  es: [
+    ...formal("reverse_digits", [["^Dime(?= est[ao]s (?:cifras|números) en orden inverso\\.)", "Dígame"]]),
+    ...formal("word_order", [["^Recuerda(?= esta lista de palabras:)", "Recuerde"]]),
+    ...formal("odd_one_out", [["^Elige(?= el elemento que no pertenece al grupo:)", "Elija"]]),
+    ...formal("target_count", [["^Escucha y cuenta(?= cuántas veces aparece la palabra )", "Escuche y cuente"]]),
+    ...formal("instruction_follow", [
+      [start + "Vas a oír", "Va a oír"], [start + "Escucha", "Escuche"], [start + "Repite", "Repita"],
+      [start + "Da(?= dos respuestas)", "Dé"], [start + "Di", "Diga"],
+      ["(?<=, |: primero | y después )di", "diga"], ["(?<=en que los )has(?= oído)", "ha"],
+    ]),
+    ...formal("curious_minds", [
+      [start + "Cambia", "Cambie"], [start + "Combina", "Combine"], [start + "Imagina", "Imagine"],
+      [start + "Piensa", "Piense"], [start + "Propón", "Proponga"], [start + "Rediseña", "Rediseñe"],
+      [start + "Relaciona", "Relacione"], ["(?<= y )menciona", "mencione"], ["(?<= y )explica", "explique"],
+    ]),
+  ],
+  de: [
+    ...formal("word_order", [["^Merke dir(?= diese Wortliste:)", "Merken Sie sich"]]),
+    ...formal("odd_one_out", [["^Wähle(?= den Begriff, der nicht zu den anderen passt:)", "Wählen Sie"]]),
+    ...formal("instruction_follow", [
+      [start + "Du hörst", "Sie hören"], [start + "Höre", "Hören Sie"], [start + "Gib", "Geben Sie"],
+      [start + "Nenne", "Nennen Sie"], [start + "Sage", "Sagen Sie"], [start + "Wiederhole", "Wiederholen Sie"],
+      ["(?<=, |: zuerst |, dann )sage", "sagen Sie"], ["(?<=, |: zuerst |, dann )nenne", "nennen Sie"],
+    ]),
+    ...formal("curious_minds", [
+      [start + "Denke dir", "Denken Sie sich"], [start + "Denke", "Denken Sie"], [start + "Stell dir", "Stellen Sie sich"],
+      [start + "Ändere", "Ändern Sie"], [start + "Gestalte", "Gestalten Sie"], [start + "Schlage", "Schlagen Sie"],
+      [start + "Verbinde", "Verbinden Sie"], ["(?<= und )nenne", "nennen Sie"], ["(?<= und )erkläre", "erklären Sie"],
+    ]),
+  ],
+};
+
 // Wrong choices that could also be right, by the word asked about. They are
 // not read out. The scorer still knows them, so no result changes.
 const alsoRight: Record<string, Record<string, string[]>> = {
@@ -109,7 +149,17 @@ function withoutSecondAnswer(prompt: string, language: string) {
 export function consoleWording(activity: string, prompt: string, locale: string) {
   const language = locale.split("-")[0]!;
   let text = prompt;
-  for (const [key, pattern, replacement] of rules[language] ?? [])
-    if (key === activity) text = text.replace(pattern, replacement as string);
+  for (const [key, pattern, replacement] of [...(rules[language] ?? []), ...(older[language] ?? [])]) {
+    if (key !== activity) continue;
+    if (pattern.global && typeof replacement === "string") {
+      // The older rules can also match after a colon or a conjunction.
+      const quotes = [...text.matchAll(/«[^»]*»|„[^“]*“|“[^”]*”|"[^"]*"/gu)];
+      text = text.replace(pattern, (match: string, offset: number) =>
+        quotes.some(quote => offset >= quote.index && offset < quote.index + quote[0].length)
+          ? match : replacement);
+    } else {
+      text = text.replace(pattern, replacement as string);
+    }
+  }
   return activity === "opposites" ? withoutSecondAnswer(text, language) : text;
 }

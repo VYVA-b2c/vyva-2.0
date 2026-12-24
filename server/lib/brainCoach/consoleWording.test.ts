@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { consoleWording } from "./consoleWording.js";
 import { build, locales, voiceKeys } from "./replenish.mjs";
@@ -142,5 +143,45 @@ describe("console wording", () => {
       .toBe(question + "bright, light?");
     for (const locale of locales) for (const game of voiceKeys)
       expect(consoleWording(game, "A custom classroom exercise.", locale)).toBe("A custom classroom exercise.");
+  });
+});
+
+describe("older handwritten console wording", () => {
+  it.each([
+  ["es-ES", "reverse_digits", "Dime estas cifras en orden inverso. 4, 7.", "Dígame estas cifras en orden inverso. 4, 7."],
+  ["es-ES", "word_order", "Recuerda esta lista de palabras: tren, pera.", "Recuerde esta lista de palabras: tren, pera."],
+  ["es-ES", "odd_one_out", "Elige el elemento que no pertenece al grupo: tren, pera, uva.", "Elija el elemento que no pertenece al grupo: tren, pera, uva."],
+  ["es-ES", "target_count", "Escucha y cuenta cuántas veces aparece la palabra «tren» en esta lista: tren, pera.", "Escuche y cuente cuántas veces aparece la palabra «tren» en esta lista: tren, pera."],
+  ["es-ES", "instruction_follow", "Si seis es mayor que uno, di tren.", "Si seis es mayor que uno, diga tren."],
+  ["es-ES", "curious_minds", "Combina «tren» y «pera» para ayudar a alguien y menciona una desventaja.", "Combine «tren» y «pera» para ayudar a alguien y mencione una desventaja."],
+  ["de-DE", "word_order", "Merke dir diese Wortliste: Zug, Birne.", "Merken Sie sich diese Wortliste: Zug, Birne."],
+  ["de-DE", "odd_one_out", "Wähle den Begriff, der nicht zu den anderen passt: Zug, Birne, Traube.", "Wählen Sie den Begriff, der nicht zu den anderen passt: Zug, Birne, Traube."],
+  ["de-DE", "instruction_follow", "Wenn sechs größer als eins ist, sage Zug.", "Wenn sechs größer als eins ist, sagen Sie Zug."],
+  ["de-DE", "curious_minds", "Verbinde „Zug“ und „Birne“, um jemandem zu helfen, und nenne einen Nachteil.", "Verbinden Sie „Zug“ und „Birne“, um jemandem zu helfen, und nennen Sie einen Nachteil."],
+  ])("formalizes %s %s and preserves its exercise text", (locale, activity, before, after) => {
+    const updated = consoleWording(activity, before, locale);
+    expect(updated).toBe(after);
+    expect(consoleWording(activity, updated, locale)).toBe(updated);
+  });
+
+  it("skips command-like words inside quoted exercise material", () => {
+    const Spanish = "Combina «tren y menciona» y menciona una desventaja.";
+    const German = "Verbinde „Zug und nenne“ und nenne einen Nachteil.";
+    expect(consoleWording("curious_minds", Spanish, "es-ES"))
+      .toBe("Combine «tren y menciona» y mencione una desventaja.");
+    expect(consoleWording("curious_minds", German, "de-DE"))
+      .toBe("Verbinden Sie „Zug und nenne“ und nennen Sie einen Nachteil.");
+  });
+
+  it("preserves wording for the full automatically generated bank matrix", () => {
+    const results = locales.flatMap(locale => voiceKeys.map(activity =>
+      build(activity, locale, {}, 110, 0, testedLevels).map(({ p, b }) => [
+        consoleWording(activity, p, locale),
+        ...(b.details ?? []).map((detail: { question: string }) =>
+          consoleWording(activity, detail.question, locale)),
+      ]),
+    ));
+    const digest = createHash("sha256").update(JSON.stringify(results)).digest("hex");
+    expect(digest).toBe("ef3594cd4fc5d61c3aa11a1476f46da10fecb7189e51f9cb1004b22eb680c094");
   });
 });
