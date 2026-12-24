@@ -58,8 +58,36 @@ function context(country) {
   if (route) return { route, key: key() };
 }
 const forPhone = (phone) => context(phone.startsWith("+34") ? "ES" : "FR");
-const brainAgent = () => env.ELEVENLABS_BRAIN_COACH_AGENT_ID;
+// Scheduled calls may use a different agent from in-app voice sessions.
+const brainAgent = () =>
+  env.ELEVENLABS_BRAIN_SCHEDULE_AGENT_ID || env.ELEVENLABS_BRAIN_COACH_AGENT_ID;
 const agent = brainAgent;
+// Same validated items as the WhatsApp screen. The session ID seeds them, so a
+// retry repeats the same exercises.
+export function spokenExercises(p, session) {
+  const locale = locales.find((l) => l.startsWith(p.language + "-"));
+  const items = p.games
+    .filter((g) => voiceKeys.includes(g))
+    .map((g) => {
+      const { prompt, key: a } = generate(g, p.voiceLevel, locale, session);
+      return {
+        say: prompt,
+        ...(a.details
+          ? {
+              ask: a.details.map((d) => ({
+                question: d.question,
+                answer: d.variants[0],
+              })),
+            }
+          : {
+              answer: a.participation
+                ? "participation"
+                : (a.primary ?? a.number ?? a.count ?? a.sequence.join(" ")),
+            }),
+      };
+    });
+  return items.length ? JSON.stringify(items) : "none";
+}
 async function voice(path, body) {
   const r = await fetch("https://api.elevenlabs.io/v1/convai/" + path, {
     headers: {
@@ -334,6 +362,7 @@ async function deliver({ id, metadata: old }) {
           p.games.filter((g) => voiceKeys.includes(g)).join(",") || "none",
         touch_games:
           p.games.filter((g) => touchKeys.includes(g)).join(",") || "none",
+        voice_exercises: spokenExercises(p, state.session),
         voice_level: p.voiceLevel || 0,
         touch_level: p.touchLevel || 0,
         attempt: p.attempt + 1,
