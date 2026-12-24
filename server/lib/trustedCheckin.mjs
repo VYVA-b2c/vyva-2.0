@@ -1,5 +1,5 @@
 import {agent} from "./privateAppointment.mjs";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHmac} from "node:crypto";
 
 export function firstName(value){
   if(typeof value!=="string")return "none";
@@ -68,44 +68,99 @@ export function approved(t,language,locale){
     buttons[0].text===ackLabels[language];
 }
 
+const freshness=120000;
+const fallbackDelay=300000;
+const proof=(key,token,message)=>createHmac("sha256",key)
+  .update(JSON.stringify(["trusted-ack",token,message])).digest("hex");
+
+// Match the active enrolment and route as well as the alert token. PostgreSQL
+// rechecks the predicate after waiting for a competing write to this row.
+const binding=`id=$1 and purpose=$2 and metadata->>'phase'='active'
+  and metadata->'consent'='true'::jsonb and metadata->>'channel'='phone'
+  and metadata->>'receipt'=$3 and metadata->>'sender'=$4 and metadata->>'line'=$5
+  and metadata->>'trusted'=$6 and metadata->>'language'=$7
+  and metadata->'alert'->>'token'=$8`;
+const args=(id,purpose,p)=>[id,purpose,p.receipt,p.sender,p.line,p.trusted,p.language,p.alert.token];
+
 export async function acknowledgeAlert(db,purpose,key,route,m,reveal){
   const token=m.payload.slice("weekly:trusted:".length);
-  if(!m.replyTo || !/^[a-f0-9-]{36}$/.test(token))return;
+  if(typeof m.replyTo!=="string"||!m.replyTo||m.replyTo.length>512||!/^[a-f0-9-]{36}$/.test(token))return;
   const {rows}=await db.query(`select id,metadata from communications_log where purpose=$1
-    and metadata->>'phase'='active' and metadata->'alert'->>'token'=$2
-    and metadata->'alert'->>'message'=$3`,[purpose,token,m.replyTo]);
+    and metadata->>'phase'='active' and metadata->'alert'->>'token'=$2`,[purpose,token]);
   for(const {id,metadata:p} of rows){
-    if(p.sender!==route.phoneId || p.line!==route.line || m.text!==ackLabels[p.language] ||
+    if(!p.trusted||p.sender!==route.phoneId||p.line!==route.line||m.text!==ackLabels[p.language]||
        JSON.parse(reveal(key,p.trusted)).numero!==m.from)continue;
-    await db.query(`update communications_log set metadata=metadata-'alert'
-      where id=$1 and purpose=$2 and metadata->'alert'=$3::jsonb`,[id,purpose,JSON.stringify(p.alert)]);
+    // Only buffer during the actual WhatsApp request. Store bounded keyed
+    // digests, never unverified reply IDs. A late commit sees the bound ID.
+    await db.query(`update communications_log set metadata=case
+      when metadata->'alert'->>'message'=$9 then metadata-'alert'
+      else jsonb_set(metadata,'{alert,early}',coalesce(metadata#>'{alert,early}','{}'::jsonb)
+        || jsonb_build_object($10::text,true)) end
+      where ${binding} and (
+        (metadata->'alert'->>'message'=$9 and (metadata#>>'{alert,stage}' in ('phone','claimed') or (metadata#>>'{alert,stage}'='accepted' and metadata#>>'{alert,leg}'='whatsapp')))
+        or (metadata#>>'{alert,stage}'='requesting' and metadata#>>'{alert,leg}'='whatsapp'
+          and length(coalesce(metadata#>>'{alert,early}',''))<1024))`,
+      [...args(id,purpose,p),m.replyTo,proof(key,token,m.replyTo)]);
   }
 }
 
-// One durable claim per leg. Ambiguous provider timeouts never trigger redial.
 export async function deliverAlerts(db,purpose,key,route,reveal,ready,send,clock=Date.now){
+  const now=clock();
+  // A missed tick must leave an observable outcome. Never retry a request
+  // whose result is unknown, even when its worker died before recording it.
+  await db.query(`update communications_log set metadata=jsonb_set(metadata,'{alert}',
+    ((metadata->'alert')-'early')||jsonb_build_object('stage',
+      case when metadata#>>'{alert,stage}'='requesting' then 'unconfirmed' else 'expired' end,
+      'leg',coalesce(metadata#>>'{alert,leg}',metadata#>>'{alert,stage}'),'endedAt',$4::bigint))
+    where purpose=$1 and metadata->>'phase'='active' and metadata->>'sender'=$2 and metadata->>'line'=$3
+    and metadata#>>'{alert,stage}' in ('whatsapp','phone','claimed','requesting')
+    and (metadata#>>'{alert,at}')::bigint < $4::bigint-$5::bigint
+      - case when metadata#>>'{alert,stage}'='requesting' then 30000 else 0 end`,
+    [purpose,route.phoneId,route.line,now,freshness]);
   const {rows}=await db.query(`select id,metadata from communications_log where purpose=$1
     and metadata->>'phase'='active' and metadata->'alert'->>'stage' in ('phone','whatsapp')
     and (metadata->'alert'->>'at')::bigint between $2 and $3
-    order by metadata->'alert'->>'at' limit 100`,[purpose,clock()-120000,clock()]);
+    order by metadata->'alert'->>'at' limit 100`,[purpose,now-freshness,now]);
   for(const {id,metadata:p} of rows){
-    if(!p.trusted || !p.consent || p.channel!=="phone" || p.line!==route.line || p.sender!==route.phoneId)continue;
+    if(!p.trusted||!p.consent||p.channel!=="phone"||p.line!==route.line||p.sender!==route.phoneId)continue;
     const c=trustedContact({channel:p.channel,phone:reveal(key,p.number),proche:JSON.parse(reveal(key,p.trusted))});
-    const a=p.alert;
     if(!c)continue;
-    try{
-      if(!(await ready(c.numero,p.language,a.stage)) || clock()-a.at>120000)continue;
-    }catch{continue}
-    const claim={...a,stage:"claimed",leg:a.stage};
+    const a=p.alert,params=args(id,purpose,p);
+    const claim={...a,stage:"claimed",leg:a.stage,claimId:randomUUID()};
+    const request={...claim,stage:"requesting"};
     const set=async(old,value)=>db.query(`update communications_log set metadata=jsonb_set(metadata,'{alert}',$4::jsonb)
-      where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->'alert'=$3::jsonb
-      and metadata->>'receipt'=$5 returning id`,[id,purpose,JSON.stringify(old),JSON.stringify(value),p.receipt]);
+      where id=$1 and purpose=$2 and metadata->'alert'=$3::jsonb
+      and metadata->>'receipt'=$5 and metadata->>'phase'='active' returning id`,
+      [id,purpose,JSON.stringify(old),JSON.stringify(value),p.receipt]);
     if(!(await set(a,claim)).rows.length)continue;
-    try{
-      const message=await send(c.numero,p.language,a.stage,a.token,c);
-      if(!message)throw Error("No receipt");
-      const fallback=c.canal==="les_deux" && a.stage==="whatsapp";
-      await set(claim,{...claim,stage:fallback?"phone":"sent",message,at:clock()+300000});
-    }catch{await set(claim,{...claim,stage:"unconfirmed"})}
+    const stale=()=>clock()>a.at+freshness;
+    const expire=old=>set(old,{...claim,stage:"expired",endedAt:clock()});
+    if(stale()){await expire(claim);continue}
+    let eligible=false;
+    try{eligible=await ready(c.numero,p.language,a.stage)}catch{ /* retry only before dispatch */ }
+    if(stale()){await expire(claim);continue}
+    if(!eligible){await set(claim,a);continue}
+    // Last cancellable boundary. No asynchronous policy or quota lookup
+    // between this conditional transition and the provider request.
+    const gate=await db.query(`update communications_log set metadata=jsonb_set(metadata,'{alert}',$10::jsonb)
+      where ${binding} and metadata->'alert'=$9::jsonb and metadata->>'number'=$11
+      and (metadata#>>'{alert,at}')::bigint between $12 and $13 returning id`,
+      [...params,JSON.stringify(claim),JSON.stringify(request),p.number,clock()-freshness,clock()]);
+    if(!gate.rows.length)continue;
+    if(stale()){await expire(request);continue}
+    let message;
+    try{message=await send(c.numero,p.language,a.stage,a.token,c)}catch{ /* ambiguous, never redial */ }
+    const acceptedAt=clock();
+    const accepted=typeof message==="string"&&message.trim().length>0;
+    const fallback=c.canal==="les_deux"&&a.stage==="whatsapp";
+    // The timer starts on provider acceptance. Delivery is not established.
+    const next=accepted?{...request,stage:fallback?"phone":"accepted",leg:fallback?"phone":a.stage,message,acceptedAt,
+      ...(a.stage==="whatsapp"?{whatsappAcceptedAt:acceptedAt}:{}),
+      at:fallback?acceptedAt+fallbackDelay:a.at}:{...request,stage:"unconfirmed",endedAt:acceptedAt};
+    await db.query(`update communications_log set metadata=case
+      when $11::text is not null and (metadata#>'{alert,early}') ? $11 then metadata-'alert'
+      else jsonb_set(metadata,'{alert}',$10::jsonb) end
+      where ${binding} and ((metadata->'alert')-'early')=$9::jsonb`,
+      [...params,JSON.stringify(request),JSON.stringify(next),accepted&&a.stage==="whatsapp"?proof(key,a.token,message):null]);
   }
 }

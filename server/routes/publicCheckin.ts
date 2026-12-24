@@ -137,7 +137,12 @@ export async function runCheckins(){
     }
   }));
   await deliverAlerts(pool,purpose,c.key,c.route,reveal,
-    (phone:string,language:string,leg:string)=>alertReady(c,phone,language,leg,true),
+    async(phone:string,language:string,leg:string)=>{
+      if(!await alertReady(c,phone,language,leg,true))return false;
+      if(leg==="whatsapp")return true;
+      const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
+      return reserveAlertCall(pool,c.key,phone,Date.now(),effectiveDailyCallLimit(policy));
+    },
     async(phone:string,language:string,leg:string,token:string,contact:Parameters<typeof alertBody>[4])=>{
       if(leg==="whatsapp"){
         const result=await graph(c,c.route.phoneId+"/messages",{
@@ -148,8 +153,6 @@ export async function runCheckins(){
         });
         return result.messages?.[0]?.id;
       }
-      const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
-      if(!await reserveAlertCall(pool,c.key,phone,Date.now(),effectiveDailyCallLimit(policy)))return;
       const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),
         body:JSON.stringify(alertBody(c.route,phone,language,token,contact))});
       if(!response.ok)return;
