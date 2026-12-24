@@ -1,6 +1,23 @@
 import {agent} from "./privateAppointment.mjs";
 import {randomUUID,createHmac} from "node:crypto";
 
+// A working participant agent alone cannot handle third-party alerts.
+// Check the actual start edge before enrolment and again before dispatch.
+export function alertWorkflowReady(info){
+  const flow=info?.workflow;
+  const starts=Object.entries(flow?.nodes??{}).filter(([,node])=>node?.type==="start");
+  if(info?.agent_id!==agent||starts.length!==1)return false;
+  const [id,start]=starts[0];
+  const edge=flow.edges?.[start.edge_order?.[0]];
+  const condition=edge?.forward_condition,expr=condition?.expression;
+  if(edge?.source!==id||condition?.type!=="expression"||expr?.type!=="eq_operator"||
+    expr.left?.type!=="dynamic_variable"||expr.left.name!=="call_purpose"||
+    expr.right?.type!=="string_literal"||expr.right.value!=="trusted_contact_alert")return false;
+  const target=flow.nodes[edge.target],prompt=target?.conversation_config?.agent?.prompt;
+  return target?.type==="override_agent"&&Array.isArray(prompt?.tool_ids)&&prompt.tool_ids.length===0&&
+    !target.additional_tool_ids?.length&&typeof prompt.prompt==="string"&&prompt.prompt.includes("{{alert_reason}}");
+}
+
 export function firstName(value){
   if(typeof value!=="string")return "none";
   const first=value.normalize("NFC").trim().split(/\s+/)[0];

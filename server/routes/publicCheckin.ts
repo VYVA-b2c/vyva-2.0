@@ -2,7 +2,7 @@ import {inboundWellness} from "./publicWellness.mjs";
 import {inboundBrain,finishBrain} from './publicBrain.mjs';
 import {manage} from "../lib/manageCheckin.mjs";
 import {purgeMood,collectTone} from "../lib/checkinMood.mjs";
-import {alertBody,approved,alertTemplate,deliverAlerts,recordAlertDelivery} from "../lib/trustedCheckin.mjs";
+import {alertWorkflowReady,alertBody,approved,alertTemplate,deliverAlerts,recordAlertDelivery} from "../lib/trustedCheckin.mjs";
 import {effectiveDailyCallLimit} from "../../shared/contactPolicy.js";
 import {reveal,reserveAlertCall} from "../lib/publicCheckin.mjs";
 import {pool} from "../db.js";
@@ -40,7 +40,7 @@ async function alertReady(c:Context,phone:string,language:string,leg:string,disp
     const templates=await graph(c,c.route.accountId+"/message_templates?name="+alertTemplate+"&fields=name,status,language,category,components");
     return templates.data?.filter(t=>approved(t,language,locale(language))).length===1;
   }
-  return isolatedLine(c,apiKey,language);
+  return isolatedLine(c,apiKey,language,alertWorkflowReady);
 }
 function eligibility(c:Context){
   const checks=new Map<string,Promise<boolean>>();

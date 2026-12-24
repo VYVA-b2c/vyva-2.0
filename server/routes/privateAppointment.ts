@@ -98,12 +98,14 @@ export async function handlePrivateReplies(payload:unknown,secret:string) {
   return handled;
 }
 
-export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string){
+export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string,check?:(info:unknown)=>boolean){
   const response=await fetch("https://api.elevenlabs.io/v1/convai/phone-numbers",{...opts(),headers:{"xi-api-key":key}});
   if(!response.ok)return false;
   if(!separateTrunk(await response.json(),c,process.env.PRIVATE_CHECKIN_TRUNK_HASH))return false;
   const info=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+agent,{...opts(),headers:{"xi-api-key":key}});
-  return info.ok&&voiceReady(await info.json(),language);
+  if(!info.ok)return false;
+  const config=await info.json();
+  return voiceReady(config,language)&&(!check||check(config));
 }
 // Reconcile only the recorded dispatch. No retry or transcript storage.
 async function reconcile(c:Booking,key:string){

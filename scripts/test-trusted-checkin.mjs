@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import {PGlite} from "@electric-sql/pglite";
 import {reserveAlertCall,schedule,invite,receive,dispatch,finish,purpose,reveal} from "../server/lib/publicCheckin.mjs";
 import {agent} from "../server/lib/privateAppointment.mjs";
-import {alertBody,afterCall,deliverAlerts,approved,alertTemplate} from "../server/lib/trustedCheckin.mjs";
+import {alertWorkflowReady,alertBody,afterCall,deliverAlerts,approved,alertTemplate} from "../server/lib/trustedCheckin.mjs";
+const flow={nodes:{start:{type:"start",edge_order:["guard"]}},edges:{}};
+assert.equal(alertWorkflowReady({agent_id:agent,workflow:flow}),false);
+flow.edges.guard={source:"start",target:"alert",forward_condition:{type:"expression",expression:{
+  type:"eq_operator",left:{type:"dynamic_variable",name:"call_purpose"},
+  right:{type:"string_literal",value:"trusted_contact_alert"}
+}}};
+flow.nodes.alert={type:"override_agent",conversation_config:{agent:{prompt:{tool_ids:[],prompt:"{{alert_reason}}"}}}};
+assert.equal(alertWorkflowReady({agent_id:agent,workflow:flow}),true);
+flow.nodes.alert.additional_tool_ids=["manage_checkin_calls"];
+assert.equal(alertWorkflowReady({agent_id:agent,workflow:flow}),false);
 const key="a".repeat(64),route={digits:"34856634176",line:"mock",phoneId:"test"};
 const phone="+34600000000",proche={numero:"+34600000001",nom:"Ana Test",participant_first_name:"Sam Example",autorisation:"oui",accord:"oui",quand:"un",canal:"les_deux"};
 const input={phone,language:"fr",consent:true,days:[1,2,3,4,5,6,7],time:"10:01",retries:2,delay:10,channel:"phone",proche};
