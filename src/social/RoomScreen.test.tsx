@@ -995,6 +995,7 @@ describe("RoomScreen movement room", () => {
     );
     expect(getNarratedMovementGuide("ankle-mobility", "en")?.video).toBe("/assets/movement/narrated/ankle-mobility-short-guide-en-v2.mp4");
     expect(getNarratedMovementGuide("ankle-mobility", "it")).toBeUndefined();
+    expect(getNarratedMovementGuide("ankle-mobility", "es")).toBeUndefined();
     expect(getNarratedMovementStepVideo("ankle-mobility", 0, "ankle-seat", "en")).toBeUndefined();
     expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "it")).toBeUndefined();
     expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "fr")).toBe(
@@ -1012,15 +1013,15 @@ describe("RoomScreen movement room", () => {
     expect(getMovementStepVideo("chair-yoga", 1, "shoulder-roll")).toBe("/assets/movement/chair-yoga-step-02-shoulder-roll.mp4");
   });
 
-  it.each(movementExerciseIds)("ships every narrated video for %s in all five narrated languages", (exerciseId) => {
+  it.each(movementExerciseIds)("ships every narrated video for %s in all four narrated languages", (exerciseId) => {
     const { visuals } = MOVEMENT_EXERCISE_SESSIONS[exerciseId];
-    const videosFor = (language: "en" | "fr" | "es" | "de" | "pt") => {
+    const videosFor = (language: "en" | "fr" | "de" | "pt") => {
       const guide = getNarratedMovementGuide(exerciseId, language)?.video;
       return guide ? [guide] : visuals.map((motion, index) => getNarratedMovementStepVideo(exerciseId, index, motion, language));
     };
     const englishVideos = videosFor("en");
     for (const video of englishVideos) expect(existsSync(resolve(process.cwd(), `public${video}`))).toBe(true);
-    for (const language of ["fr", "es", "de", "pt"] as const) {
+    for (const language of ["fr", "de", "pt"] as const) {
       const guide = getNarratedMovementGuide(exerciseId, language);
       expect(guide?.durationMs).toBe(getNarratedMovementGuide(exerciseId, "en")?.durationMs);
       const videos = videosFor(language);
@@ -1389,8 +1390,8 @@ describe("RoomScreen movement room", () => {
     expect(screen.getByTestId("movement-exercise-guide")).toHaveTextContent(wall);
     expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(step);
 
-    if (language !== "it") {
-      // Narrated videos wait for the member to press Start. Italian still has silent clips.
+    if (language !== "it" && language !== "es") {
+      // Narrated videos wait for the member to press Start. Italian and Spanish still have silent clips.
       fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
       await flushAsyncEffects();
       expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute(
