@@ -247,6 +247,8 @@ const WhoForStep = lazy(() => import("./pages/onboarding/WhoForStep"));
 const BasicsStep = lazy(() => import("./pages/onboarding/BasicsStep"));
 const ChannelStep = lazy(() => import("./pages/onboarding/ChannelStep"));
 const DataConsentStep = lazy(() => import("./pages/onboarding/DataConsentStep"));
+const ModulesPage = lazy(() => import("./pages/ModulesPage"));
+const LifeBookPage = lazy(() => import("./pages/LifeBookPage"));
 const ActivationStep = lazy(() => import("./pages/onboarding/ActivationStep"));
 const ProfileOverview = lazy(() => import("./pages/onboarding/ProfileOverview"));
 const ProfileGroupPage = lazy(() => import("./pages/onboarding/ProfileGroupPage"));
@@ -1465,6 +1467,9 @@ const App = () => (
                     <Route path="/onboarding/elder-confirm" element={<ElderConfirmStep />} />
                     <Route path="/onboarding/consent" element={<DataConsentStep />} />
                   </Route>
+                  <Route path="/onboarding/modules" element={<ModulesPage onboarding />} />
+                  <Route path="/settings/modules" element={<ModulesPage />} />
+                  <Route path="/life-book" element={<LifeBookPage />} />
                   <Route path="/onboarding/activation" element={<ActivationStep />} />
                   <Route path="/onboarding/profile" element={<ProfileOverview />} />
                   <Route path="/onboarding/profile/group/:groupId" element={<ProfileGroupPage />} />

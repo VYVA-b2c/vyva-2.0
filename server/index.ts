@@ -48,6 +48,7 @@ import {
 } from "./routes/voiceTriage.js";
 import { drAiVoiceFeatureHandler } from "./routes/drAiVoiceFeature.js";
 import { onboardingRouter } from "./routes/onboarding.js";
+import { modulesRouter } from "./routes/modules.js";
 import callbackOnboardingRouter from "./routes/callbackOnboarding.js";
 import billingRouter from "./routes/billing.js";
 import { packageBillingRouter, packageBillingWebhook,packageBillingAdminRouter } from "./routes/packageBilling.js";
@@ -416,6 +417,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
+app.use("/api/modules", authMiddleware, modulesRouter);
 app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
 app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);

@@ -1,0 +1,114 @@
+import { Router, type Request, type Response } from "express";
+import { z } from "zod";
+import { pool } from "../db.js";
+import { getActiveProfileContext } from "../lib/profileAccess.js";
+import { lifeBookAddress, lifeBookConfig, switchLifeBook } from "../lib/lifeBook.js";
+import { requireUser } from "../middleware/auth.js";
+import { LIFE_BOOK, MODULES, type ModuleKey } from "../../shared/modules.js";
+
+export const modulesRouter = Router();
+modulesRouter.use(requireUser);
+
+const enabled = () => process.env.MODULE_CHOICE_ENABLED === "true";
+const keys = MODULES.map((module) => module.key) as [ModuleKey, ...ModuleKey[]];
+const choiceSchema = z.object({ on: z.array(z.enum(keys)).max(keys.length) }).strict();
+
+type Saved = { module_key: string; selected: boolean; opened_at: Date | null };
+const saved = async (profileId: string) =>
+  (await pool.query<Saved>("select module_key, selected, opened_at from profile_modules where profile_id = $1", [profileId])).rows;
+
+/** Only the person and their main carer choose modules. */
+async function chooser(req: Request, res: Response) {
+  res.set("Cache-Control", "private, no-store");
+  if (!req.user?.authProvider) return void res.sendStatus(401);
+  const context = await getActiveProfileContext(req.user.id);
+  if (!context.profileId) return void res.status(409).json({ error: "No care profile selected" });
+  if (context.role && !["elder", "caregiver"].includes(context.role)) return void res.sendStatus(403);
+  return { profileId: context.profileId, role: context.role };
+}
+
+function present(rows: Saved[]) {
+  return MODULES.map(({ key, path }) => ({
+    key,
+    on: rows.some((row) => row.module_key === key && row.selected),
+    path: key === LIFE_BOOK && !lifeBookConfig() ? null : path,
+  }));
+}
+
+modulesRouter.get("/", async (req, res) => {
+  if (!enabled()) return void res.json({ enabled: false, modules: [] });
+  try {
+    const person = await chooser(req, res);
+    if (person) res.json({ enabled: true, modules: present(await saved(person.profileId)) });
+  } catch (error) {
+    console.error("[modules] read failed", error);
+    res.sendStatus(503);
+  }
+});
+
+modulesRouter.put("/", async (req, res) => {
+  if (!enabled()) return void res.sendStatus(404);
+  const choice = choiceSchema.safeParse(req.body);
+  if (!choice.success) return void res.sendStatus(400);
+  try {
+    const person = await chooser(req, res);
+    if (!person) return;
+    const on = new Set<string>(choice.data.on);
+    // Turning the Life Book off must take effect there first. If it cannot, nothing is saved.
+    const book = (await saved(person.profileId)).find((row) => row.module_key === LIFE_BOOK);
+    if (book?.selected && book.opened_at && !on.has(LIFE_BOOK)) {
+      const config = lifeBookConfig();
+      if (!config) throw new Error("Life Book is not configured");
+      await switchLifeBook(config, false, { subject: person.profileId });
+    }
+    await pool.query(
+      `insert into profile_modules (profile_id, module_key, selected)
+       select $1, key, key = any($3::text[]) from unnest($2::text[]) as key
+       on conflict (profile_id, module_key) do update set selected = excluded.selected, updated_at = now()`,
+      [person.profileId, keys, [...on]],
+    );
+    res.json({ enabled: true, modules: present(await saved(person.profileId)) });
+  } catch (error) {
+    console.error("[modules] save failed", error);
+    res.sendStatus(503);
+  }
+});
+
+modulesRouter.post("/life-book/open", async (req, res) => {
+  const config = enabled() ? lifeBookConfig() : null;
+  if (!config) return void res.sendStatus(404);
+  try {
+    const person = await chooser(req, res);
+    if (!person) return;
+    const { rows: [profile] } = await pool.query<{
+      name: string | null; timezone: string | null; confirmed: boolean; selected: boolean | null;
+    }>(
+      `select coalesce(nullif(trim(p.preferred_name), ''), nullif(trim(p.full_name), '')) as name, p.timezone,
+              (p.proxy_initiator_id is null or p.elder_confirmed_at is not null) as confirmed, m.selected
+       from profiles p left join profile_modules m on m.profile_id = p.id and m.module_key = $2
+       where p.id = $1`,
+      [person.profileId, LIFE_BOOK],
+    );
+    if (!profile?.selected) return void res.status(409).json({ code: "NOT_CHOSEN" });
+    // The stories belong to the storyteller. A carer may choose the module but never opens it.
+    const own = person.role === "elder" || (!person.role && person.profileId === req.user!.id);
+    if (!own || !profile.confirmed) return void res.status(403).json({ code: "STORYTELLER_ONLY" });
+    if (!profile.name) return void res.status(409).json({ code: "NAME_NEEDED" });
+    await switchLifeBook(config, true, {
+      subject: person.profileId, name: profile.name, language: req.language, timezone: profile.timezone,
+    });
+    // If the choice changed meanwhile, close the book again rather than open it.
+    const { rowCount } = await pool.query(
+      "update profile_modules set opened_at = coalesce(opened_at, now()) where profile_id = $1 and module_key = $2 and selected",
+      [person.profileId, LIFE_BOOK],
+    );
+    if (!rowCount) {
+      await switchLifeBook(config, false, { subject: person.profileId });
+      return void res.status(409).json({ code: "NOT_CHOSEN" });
+    }
+    res.json({ url: lifeBookAddress(config, person.profileId) });
+  } catch (error) {
+    console.error("[modules] Life Book unavailable", error);
+    res.sendStatus(503);
+  }
+});

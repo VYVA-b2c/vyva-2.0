@@ -15,6 +15,7 @@ import {
   Download,
   Handshake,
   Lock,
+  LayoutGrid,
   LogOut,
   type LucideIcon,
   Moon,
@@ -31,6 +32,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/i18n";
 import { APP_VERSION } from "@/lib/appInfo";
 import { apiFetch } from "@/lib/queryClient";
+import { useModules } from "@/lib/modules";
+import { modulesCopy } from "@/lib/modulesCopy";
 
 import { SUPPORT_EMAIL, buildMailtoUrl } from "./supportLinks";
 
@@ -141,7 +144,8 @@ export default function SettingsHome() {
   const location = useLocation();
   const { isDark, toggleTheme } = useHomeMasterTheme();
   const { logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const modules = useModules();
   const { toast } = useToast();
   const [isDownloadingData, setIsDownloadingData] = useState(false);
   const isHomeMasterPreview = location.pathname.startsWith("/dev/home-master/");
@@ -298,6 +302,14 @@ export default function SettingsHome() {
         </Section>
 
         <Section title={t("settings.home.sections.account")}>
+          {modules && <Row
+            icon={LayoutGrid}
+            iconBg="#F1E8FF"
+            iconColor="#6B21A8"
+            title={(modulesCopy[language] ?? modulesCopy.en).settingsTitle}
+            onClick={() => navigate("/settings/modules")}
+            data-testid="button-settings-modules"
+          />}
           <Row
             icon={UserRound}
             iconBg="#F1E8FF"

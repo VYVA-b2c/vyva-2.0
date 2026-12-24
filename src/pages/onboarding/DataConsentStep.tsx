@@ -4,6 +4,7 @@ import { Shield, Lock, Eye } from "lucide-react";
 import { OnboardingStepLayout } from "@/components/onboarding/OnboardingStepLayout";
 import { apiFetch, queryClient } from "@/lib/queryClient";
 import { useLanguage } from "@/i18n";
+import { loadModules } from "@/lib/modules";
 
 const CONSENTS = [
   {
@@ -80,7 +81,7 @@ const DataConsentStep = () => {
       if (!res.ok) throw new Error(`Server error ${res.status}`);
 
       queryClient.invalidateQueries({ queryKey: ["/api/onboarding/state"] });
-      navigate("/onboarding/activation");
+      navigate((await loadModules()) ? "/onboarding/modules" : "/onboarding/activation");
     } catch {
       setError(t("onboarding.consent.error", "Something went wrong - please try again."));
     } finally {
