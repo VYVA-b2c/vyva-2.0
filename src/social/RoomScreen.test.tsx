@@ -843,6 +843,7 @@ describe("RoomScreen movement room", () => {
     expect(screen.getByTestId("movement-exercise-step-visual")).toHaveAttribute("data-motion", "chair-behind");
     expect(screen.getByTestId("movement-exercise-step-media-frame")).toHaveClass("aspect-video");
     expect(screen.getByTestId("movement-exercise-step-media-frame")).toHaveClass("sm:aspect-auto");
+    expect(screen.getByTestId("movement-exercise-step-media-frame").className).toContain("(orientation:landscape)_and_(max-height:500px)]:!h-");
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("src", getMovementStepVideo("heel-raises", 0, "chair-behind"));
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("data-playback-mode", "silent-loop");
     expect((screen.getByTestId("movement-exercise-step-video") as HTMLVideoElement).loop).toBe(true);
