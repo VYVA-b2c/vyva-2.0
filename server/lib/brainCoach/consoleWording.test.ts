@@ -185,6 +185,16 @@ describe("older handwritten console wording", () => {
   ["pt-PT","instruction_follow","Desta lista, diz apenas os elementos que sejam frutas, pela ordem em que os ouviste: comboio, pera.","Desta lista, diga apenas os elementos que sejam frutas, pela ordem em que os ouviu: comboio, pera."],
   ["pt-PT","curious_minds","Pensa no objeto «comboio». O que poderias criar com este objeto? Na tua resposta, pensa numa situação num parque.","Pense no objeto «comboio». O que poderia criar com este objeto? Na sua resposta, pense numa situação num parque."],
   ["pt-PT","curious_minds","Combina «comboio» e «pera» para ajudar alguém e indica uma desvantagem.","Combine «comboio» e «pera» para ajudar alguém e indique uma desvantagem."],
+  ["de-DE","instruction_follow","Gib zwei Antworten in dieser Reihenfolge: zuerst sage Zug, dann nenne Birne.","Geben Sie zwei Antworten in dieser Reihenfolge: sagen Sie zuerst Zug, dann nennen Sie Birne."],
+  ["fr-FR","spoken_riddles","J’ai deux aiguilles. Tourne-moi vers la gauche. Qui suis-je ?","J’ai deux aiguilles. Tournez-moi vers la gauche. Qui suis-je ?"],
+  ["fr-FR","spoken_riddles","J’ai quatre pieds. Pose-moi près du mur. Qui suis-je ?","J’ai quatre pieds. Posez-moi près du mur. Qui suis-je ?"],
+  ["pt-PT","spoken_riddles","Abre-me e a luz entra; fecha-me e a luz desaparece. O que sou?","Abra-me e a luz entra; feche-me e a luz desaparece. O que sou?"],
+  ["pt-PT","spoken_riddles","Tenho uma pega. Pendura-me para arrumar a sala. O que sou?","Tenho uma pega. Pendure-me para arrumar a sala. O que sou?"],
+  ["pt-PT","spoken_riddles","Tenho rodas. Puxa-me pelo fio. O que sou?","Tenho rodas. Puxe-me pelo fio. O que sou?"],
+  ["pt-PT","spoken_riddles","Guardo livros. Quando fico cheia, leva-me para casa. O que sou?","Guardo livros. Quando fico cheia, leve-me para casa. O que sou?"],
+  ["pt-PT","spoken_riddles","Sou redondo. Passa a linha por mim e puxe. O que sou?","Sou redondo. Passe a linha por mim e puxe. O que sou?"],
+  ["pt-PT","spoken_riddles","Sou uma casca. Para comer, abre-me ou parte-me. O que sou?","Sou uma casca. Para comer, abra-me ou parta-me. O que sou?"],
+  ["pt-PT","spoken_riddles","Olha por mim durante a noite e vê a lua. O que sou?","Olhe por mim durante a noite e veja a lua. O que sou?"],
   ])("formalizes %s %s and preserves its exercise text", (locale, activity, before, after) => {
     const updated = consoleWording(activity, before, locale);
     expect(updated).toBe(after);
