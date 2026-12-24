@@ -308,3 +308,6 @@ export function freshBatch(k,locale,assets,l,existing,amount,seed){
  }
  return rows;
 }
+
+// Shared word lists and seeded helpers for spokenCalls.mjs.
+export {lex,names,days,places,subjects,opposites,digits,random,shuffled};
