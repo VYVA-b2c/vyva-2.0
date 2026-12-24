@@ -4,7 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { db } from "../db.js";
 import { scamChecks } from "../../shared/schema.js";
 import { nonRetainedShowVyvaEvidence } from "../services/showVyvaEvidencePrivacy.js";
-import { normalizeScamRiskLevel } from "../../shared/scamRisk.js";
+import { normalizeScamRiskLevel } from "../../shared/checkLevels.js";
 import { languageName, normalizeAppLanguage } from "../../shared/language.js";
 
 const DEMO_USER_ID = "demo-user";

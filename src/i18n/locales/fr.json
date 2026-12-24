@@ -1142,7 +1142,8 @@
       "severityLabel": {
         "minor": "Légère",
         "moderate": "Modérée",
-        "serious": "Grave"
+        "serious": "Grave",
+        "unknown": "Non vérifié"
       },
       "advice": "VYVA peut décrire ce qui est visible et signaler ce qui peut mériter une revue. Un professionnel de santé qualifie doit vérifier tout element inquiétant.",
       "disclaimer": "Description assistée uniquement, pas un avis médical ni un diagnostic. Un professionnel qualifie doit vérifier tout element inquiétant.",
@@ -2075,7 +2076,8 @@
     "riskLabel": {
       "safe": "Sûr",
       "lowRisk": "Risque Faible",
-      "highRisk": "Risque Élevé"
+      "highRisk": "Risque Élevé",
+      "unknown": "Non vérifié"
     },
     "hazardsFound": "Dangers Détectés",
     "advice": "Conseils de Sécurité",

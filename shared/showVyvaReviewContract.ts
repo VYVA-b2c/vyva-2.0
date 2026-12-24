@@ -320,12 +320,14 @@ export function showVyvaReviewContractFromSafeHomeResult(
   input: ShowVyvaReviewInputDescriptor,
   result: ShowVyvaSafeHomeLikeResult,
 ): ShowVyvaReviewContract {
+  const riskLevel = riskFromLabel(result.riskLevel);
+  const checked = riskLevel !== "unknown";
   return buildShowVyvaReviewContract({
     ...input,
     concernSummary: result.resultTitle,
-    riskLevel: riskFromLabel(result.riskLevel),
-    confidenceLevel: result.riskLevel ? "medium" : "low",
-    verifiedObservations: cleanList([result.advice]),
+    riskLevel,
+    confidenceLevel: checked ? "medium" : "low",
+    verifiedObservations: checked ? cleanList([result.advice]) : [],
     warningSigns: cleanList(result.hazards),
     unknowns: ["Areas outside the photo and hazards hidden from view were not reviewed."],
     noticed: cleanList(result.hazards).length ? cleanList(result.hazards) : [result.advice ?? ""],
@@ -337,11 +339,12 @@ export function showVyvaReviewContractFromHealthResult(
   input: ShowVyvaReviewInputDescriptor,
   result: ShowVyvaHealthLikeResult,
 ): ShowVyvaReviewContract {
+  const riskLevel = riskFromLabel(result.severity);
   return buildShowVyvaReviewContract({
     ...input,
     concernSummary: result.resultTitle,
-    riskLevel: riskFromLabel(result.severity),
-    confidenceLevel: result.severity ? "medium" : "low",
+    riskLevel,
+    confidenceLevel: riskLevel === "unknown" ? "low" : "medium",
     verifiedObservations: cleanList(result.visibleObservations),
     warningSigns: cleanList(result.potentialConcerns),
     unknowns: cleanList(result.uncertainty),

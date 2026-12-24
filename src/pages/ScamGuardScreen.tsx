@@ -52,7 +52,7 @@ import {
   type ShowVyvaPastePayload,
   type ShowVyvaUseCaseId,
 } from "../../shared/showVyvaFlow";
-import { normalizeScamRiskLevel } from "../../shared/scamRisk";
+import { normalizeScamRiskLevel } from "../../shared/checkLevels";
 import { showVyvaReviewContractFromScamResult, type ShowVyvaReviewContract } from "../../shared/showVyvaReviewContract";
 import type { ShowVyvaFollowUpAction } from "../../shared/showVyvaFollowUp";
 import { buildShowVyvaActionExecutionPlan } from "../../shared/showVyvaActionExecutor";

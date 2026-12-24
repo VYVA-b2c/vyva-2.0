@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { db } from "../db.js";
 import { homeScans } from "../../shared/schema.js";
 import { nonRetainedShowVyvaEvidence } from "../services/showVyvaEvidencePrivacy.js";
+import { normalizeHomeRiskLevel } from "../../shared/checkLevels.js";
 import { languageName, normalizeAppLanguage } from "../../shared/language.js";
 
 const DEMO_USER_ID = "demo-user";
@@ -11,23 +12,23 @@ const DEMO_USER_ID = "demo-user";
 function buildSystemPrompt(locale: string): string {
   const language = languageName(normalizeAppLanguage(locale, "en"));
   const translationInstruction =
-    `\n- Translate ONLY the "resultTitle", "hazards" array items, and "advice" fields into ${language}. The "riskLevel" field must always remain in English as exactly one of: Safe, Low Risk, High Risk.`;
+    `\n- Translate ONLY the "resultTitle", "hazards" array items, and "advice" fields into ${language}. The "riskLevel" field must always remain in English as exactly one of: Safe, Low Risk, High Risk, Unknown.`;
   return `You are a compassionate home safety expert helping older adults identify potential hazards in their living environment.
 Analyse the room image provided and identify safety risks relevant to an older adult living independently.
 
 Respond in JSON with this exact structure:
 {
-  "riskLevel": "<one of: Safe | Low Risk | High Risk>",
+  "riskLevel": "<one of: Safe | Low Risk | High Risk | Unknown>",
   "resultTitle": "<short title, e.g. 'Well-Maintained Living Area' or 'Several Trip Hazards Spotted'>",
   "hazards": ["<hazard 1>", "<hazard 2>"],
   "advice": "<2-3 sentences of practical, actionable safety advice, warm and clear>"
 }
 
 Guidelines:
-- riskLevel must be exactly one of: Safe, Low Risk, High Risk (case-sensitive, no other values).
+- riskLevel must be exactly one of: Safe, Low Risk, High Risk, Unknown (case-sensitive, no other values).
 - Look for: loose rugs or mats, trailing cables or cords, clutter on floors, poor or dim lighting, slippery surfaces, lack of handrails, low furniture difficult to rise from, unsecured items that could fall, blocked pathways.
 - If no clear hazards are visible, set riskLevel to "Safe", use an empty hazards array, and give encouraging positive advice.
-- If the image is unclear or not a room, return riskLevel "Safe" and ask the user to retake the photo.
+- If the image is unclear or not a room, return riskLevel "Unknown" and ask the user to retake the photo. Never use Safe for something you could not see.
 - Be constructive and encouraging — frame hazards as easy-to-fix improvements.
 - Keep hazard descriptions short (max 8 words each).
 - Always respond ONLY with valid JSON, no extra text.${translationInstruction}`;
@@ -35,7 +36,7 @@ Guidelines:
 
 function fallbackResult() {
   return {
-    riskLevel: "Safe",
+    riskLevel: "Unknown",
     resultTitle: "Analysis Unavailable",
     hazards: [] as string[],
     advice:
@@ -108,9 +109,13 @@ export async function homeScanHandler(req: Request, res: Response) {
       return res.json(fallbackResult());
     }
 
-    const VALID_RISK_LEVELS = new Set(["Safe", "Low Risk", "High Risk"]);
-    const rawRisk = typeof parsed.riskLevel === "string" ? parsed.riskLevel : "";
-    const riskLevel = VALID_RISK_LEVELS.has(rawRisk) ? rawRisk : "Safe";
+    const riskLevel = normalizeHomeRiskLevel(parsed?.riskLevel);
+    const hasAdvice = typeof parsed?.advice === "string" && parsed.advice.trim().length > 0;
+    // Without advice there is no assessment behind "Safe" or "Unknown". A warning is still passed on.
+    if (!hasAdvice && (riskLevel === "Safe" || riskLevel === "Unknown")) {
+      console.error("[home-scan] Incomplete assessment, returning fallback");
+      return res.json(fallbackResult());
+    }
     const resultTitle =
       typeof parsed.resultTitle === "string" && parsed.resultTitle.trim()
         ? parsed.resultTitle.trim()

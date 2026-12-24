@@ -67,6 +67,8 @@ describe("wound scan visual health route", () => {
     async (imageType) => {
       vi.stubEnv("OPENAI_API_KEY", "test-key");
       mockScanResponse(imageType);
+      // An image that cannot be made out is not rated "Minor".
+      const expectedSeverity = { xray: "Moderate", unclear: "Unknown" }[imageType] ?? "Minor";
 
       const res = await request(app())
         .post("/api/wound-scan")
@@ -74,7 +76,7 @@ describe("wound scan visual health route", () => {
         .expect(200);
 
       expect(res.body).toMatchObject({
-        severity: imageType === "xray" ? "Moderate" : "Minor",
+        severity: expectedSeverity,
         resultTitle: `${imageType} review`,
         advice: "This is a cautious assistive review. A clinician should review anything concerning.",
         imageType,
@@ -86,7 +88,7 @@ describe("wound scan visual health route", () => {
 
       expect(insertValuesMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          severity: imageType === "xray" ? "Moderate" : "Minor",
+          severity: expectedSeverity,
           result_title: `${imageType} review`,
           advice: "This is a cautious assistive review. A clinician should review anything concerning.",
           image_data: null,

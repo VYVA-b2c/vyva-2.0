@@ -22,6 +22,7 @@ import chestOpenerImage from "@/assets/senior-activities/chest-opener.jpg";
 import sideStepsImage from "@/assets/senior-activities/side-steps.jpg";
 import handBreathingImage from "@/assets/senior-activities/hand-breathing.jpg";
 import shoulderReleaseImage from "@/assets/senior-activities/shoulder-release.jpg";
+import { normalizeHomeRiskLevel } from "../../shared/checkLevels";
 
 type ActivityTypeMeta = {
   key: string;
@@ -560,17 +561,18 @@ const HOME_RISK_COLORS: Record<string, { bg: string; text: string; icon: typeof 
   "safe":      { bg: "#DCFCE7", text: "#15803D", icon: CheckCircle2 },
   "low risk":  { bg: "#FEF9C3", text: "#A16207", icon: AlertTriangle },
   "high risk": { bg: "#FEE2E2", text: "#B91C1C", icon: ShieldAlert },
+  "unknown":   { bg: "#F1F5F9", text: "#475569", icon: AlertTriangle },
 };
 
 function homeRiskColors(level: string) {
-  return HOME_RISK_COLORS[level.toLowerCase()] ?? HOME_RISK_COLORS["safe"];
+  return HOME_RISK_COLORS[normalizeHomeRiskLevel(level).toLowerCase()];
 }
 
 function homeRiskLabelKey(level: string): string {
-  const n = level.toLowerCase();
-  if (n === "high risk") return "safeHome.riskLabel.highRisk";
-  if (n === "low risk") return "safeHome.riskLabel.lowRisk";
-  return "safeHome.riskLabel.safe";
+  const n = normalizeHomeRiskLevel(level);
+  if (n === "High Risk") return "safeHome.riskLabel.highRisk";
+  if (n === "Low Risk") return "safeHome.riskLabel.lowRisk";
+  return n === "Safe" ? "safeHome.riskLabel.safe" : "safeHome.riskLabel.unknown";
 }
 
 function compressImageFile(file: File): Promise<string> {
@@ -671,7 +673,7 @@ const ActivityScreen = () => {
     setHomeResult(null);
     setHomeAnalyzing(true);
     const errorFallback: HomeScanResult = {
-      riskLevel: "Safe",
+      riskLevel: "Unknown",
       resultTitle: t("safeHome.errorTitle", "Analysis Unavailable"),
       hazards: [],
       advice: t("safeHome.errorAdvice", "We could not analyse the image. Please try again."),

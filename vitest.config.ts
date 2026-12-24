@@ -69,8 +69,10 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           // Mocked manual messaging tests run without any provider or database access.
           "server/__tests__/marketingWhatsapp.test.ts",
           "server/services/vyvaHealthInbound.test.ts",
-          // A failed scam check must never read as "Safe". Model and database mocked.
+          // A failed scam, home or wound check must never read as "Safe" or
+          // "Minor". Model and database are mocked.
           "server/routes/scamCheck.test.ts",
+          "server/routes/scanFailures.test.ts",
           "server/routes/vyvaHealthWebhook.test.ts",
         ],
       },

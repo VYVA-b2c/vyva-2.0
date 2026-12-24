@@ -1295,7 +1295,8 @@
       "severityLabel": {
         "minor": "Minor",
         "moderate": "Moderate",
-        "serious": "Serious"
+        "serious": "Serious",
+        "unknown": "Not checked"
       },
       "advice": "VYVA can describe visible features and highlight what may need review. A qualified clinician should review anything concerning.",
       "disclaimer": "Assistive description only, not medical advice or diagnosis. A qualified clinician should review anything concerning.",
@@ -2223,7 +2224,8 @@
     "riskLabel": {
       "safe": "Safe",
       "lowRisk": "Low Risk",
-      "highRisk": "High Risk"
+      "highRisk": "High Risk",
+      "unknown": "Not checked"
     },
     "hazardsFound": "Hazards Spotted",
     "advice": "Safety Advice",
