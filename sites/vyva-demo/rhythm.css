@@ -2,9 +2,9 @@
 body{--ink:#301d3c;--grape:#6326aa;--wash:#f6f3f9;--tint:#f0e6ff;--hair:#ebe5ef;--space:clamp(20px,3.2vh,32px)}
 body main header .tools{gap:10px}
 body main header .tools :is(#size,#speak){margin:0;width:46px;height:46px;min-width:46px}
-body main :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) .wizprogress{margin:18px 0 var(--space);gap:5px}
-body main :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) .wizprogress span{height:5px;border-radius:4px}
-body main :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) h2,body main:has(.topics) h1{
+body main :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) .wizprogress{margin:18px 0 var(--space);gap:5px}
+body main :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) .wizprogress span{height:5px;border-radius:4px}
+body main :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) h2,body main:has(.topics) h1{
  font:400 clamp(1.75rem,3vw,2.4rem)/1.14 Display,Georgia,serif;letter-spacing:-.02em;color:var(--ink);margin:0 0 var(--space);text-wrap:balance
 }
 body main:not(.speaking):has(.topics) h1{margin-top:12px}
@@ -22,30 +22,30 @@ body main :is(#brain,#wellness) .gameGroup .gameRow:has([aria-pressed=true]){
 body main form .topics .module:has(.more[aria-expanded=true]){background:#fffaef;border-radius:14px}
 body main form .topics .module .more{background:transparent}
 body main form:has(.topics) nav .go,body main #journey>.medok{border-radius:14px;min-height:52px;padding:12px 26px;font-size:1.08rem}
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check) .medrow.current>button[aria-pressed],
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check) .medrow.current>button[aria-pressed],
 body main #journey .prefs .picks button[aria-pressed]{
  border:1px solid transparent;border-radius:14px;background:var(--wash);color:var(--ink);
  min-height:56px;padding:13px 18px;font-size:1.08rem;line-height:1.35;text-align:left
 }
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check) .medrow.current>button[aria-pressed=true],
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check) .medrow.current>button[aria-pressed=true],
 body main #journey .prefs .picks button[aria-pressed=true]{
  color:#4c158d;background:var(--tint);border-color:#8250b9
 }
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check) .medrow.current>button[aria-pressed=true]:before{color:inherit}
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check) .medrow.current:not(:has(.gameGroup)){gap:10px}
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check) .medrow.current>button[aria-pressed=true]:before{color:inherit}
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check) .medrow.current:not(:has(.gameGroup)){gap:10px}
 body main #journey .prefs .picks:is([data-group=sujets],[data-group=style]) button[aria-pressed=false]{border-color:transparent;background:var(--wash)}
 body main :is(#brain,#wellness) .medrow .gameGroup{row-gap:0;align-content:start}
 body main :is(#brain,#wellness) .medrow .gameGroup b{margin:0 0 10px}
 body main :is(#brain,#wellness) .medrow .gameGroup .gameRow:not(:has([aria-pressed=true])){border:0;border-bottom:1px solid var(--hair);border-radius:0}
 body main :is(#brain,#wellness) .gameGroup .gameRow button:not(.gameInfo){min-height:50px;padding:10px 0 10px 8px;line-height:1.35}
 body main :is(#brain,#wellness) .medrow:has(.gameGroup+.gameGroup){gap:24px}
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions){
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions){
  margin:var(--space) 0 0;padding-top:0;border:0;gap:8px
 }
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions) button{
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions) button{
  border:0;border-radius:14px;margin-block:0;min-height:52px;width:auto;float:none;font-size:1rem;padding:10px 18px
 }
-body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions) button:not(.primary,.medok){
+body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions) button:not(.primary,.medok){
  background:transparent;padding-inline:5px;color:#603681;text-decoration:none;font-weight:550
 }
 body main #journey .fold{border:0;border-bottom:1px solid var(--hair);border-radius:0;margin:0}
@@ -53,7 +53,7 @@ body main #journey .fold[open]{background:#faf8fd;border-radius:14px;border:0}
 body footer{font-size:.9rem;line-height:1.5;padding:12px 14px;color:#675871;margin:0 auto;text-wrap:balance}
 @media(hover:hover){
  body main form .topics .module:hover,body main :is(#brain,#wellness) .medrow .gameGroup .gameRow:hover{background:#faf7fd;border-radius:12px}
- body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) :is(.medrow.current,.picks)>button[aria-pressed=false]:hover{border-color:#a780d1}
+ body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) :is(.medrow.current,.picks)>button[aria-pressed=false]:hover{border-color:#a780d1}
 }
 @media(min-width:981px){
  html body:has(.shell){padding:clamp(14px,3vh,36px) 3vw 0}
@@ -61,7 +61,7 @@ body footer{font-size:.9rem;line-height:1.5;padding:12px 14px;color:#675871;marg
  body .shell:has(main) .welcome{margin-top:32px;font-size:clamp(2.6rem,4vw,3.6rem)}
  body .shell:has(main) aside .portrait{background-position:76% top;min-height:290px}
  body .shell main:is(.medonly,.medvoice),body .shell main{padding:clamp(22px,4vh,42px) clamp(36px,4vw,62px)}
- body main:not(.medvoice) :is(#med,#check,#health,:is(#brain,#wellness),#concierge,#conseil,#journey) .wizprogress{margin:24px 0 clamp(30px,5vh,52px)}
+ body main:not(.medvoice) :is(#med,#check,#health,:is(#brain,#wellness),#concierge,#journey) .wizprogress{margin:24px 0 clamp(30px,5vh,52px)}
  body main :is(#brain,#wellness):has(.gameGroup) .wizprogress{margin-bottom:20px}
 }
 @media(max-width:980px){
@@ -76,7 +76,7 @@ body footer{font-size:.9rem;line-height:1.5;padding:12px 14px;color:#675871;marg
 @media(max-width:580px){
  body main form .topics .item{padding-left:3px;font-size:1.05rem;gap:9px}
  body main:not(.speaking):has(.topics) h1{margin:10px 0 14px}
- body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#conseil,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions) button{padding-inline:13px}
+ body main:is(.medonly,.medvoice) :is(:is(#brain,#wellness),#health,#concierge,#med,#check,#journey) :is(.stepActions,.walk,.contactNav,.medactions) button{padding-inline:13px}
  body main :is(#brain,#wellness) .medrow .gameGroup{grid-template-columns:minmax(0,1fr)}
  body main :is(#brain,#wellness) .medrow:has(.gameGroup+.gameGroup){grid-template-columns:minmax(0,1fr)}
  body main #journey .prefs .picks button[aria-pressed]{padding:12px}
@@ -84,13 +84,13 @@ body footer{font-size:.9rem;line-height:1.5;padding:12px 14px;color:#675871;marg
 @media(max-width:360px){
  body .shell main:is(.medonly,.medvoice),body .shell main{padding-inline:13px}
 }
-body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge,#conseil) .medrow.current:has(>button[aria-pressed]):not(:has(input,select,textarea)){
+body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge) .medrow.current:has(>button[aria-pressed]):not(:has(input,select,textarea)){
  display:grid;grid-template-columns:1fr;gap:10px
 }
-body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge,#conseil) .medrow.current>button[aria-pressed]{margin:0;width:100%}
-body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge,#conseil) .medrow.current:has(input[type=time]){padding:0;background:transparent;border:0}
+body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge) .medrow.current>button[aria-pressed]{margin:0;width:100%}
+body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge) .medrow.current:has(input[type=time]){padding:0;background:transparent;border:0}
 body main:is(.medonly,.medvoice) #journey .prefs .walk button:first-child:not(.medok){background:transparent}
-body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge,#conseil) .medsummary{background:#f8f5fb;color:var(--ink);line-height:1.55}
+body main:is(.medonly,.medvoice) :is(#check,#med,:is(#brain,#wellness),#health,#concierge) .medsummary{background:#f8f5fb;color:var(--ink);line-height:1.55}
 body main #journey .prefs .picks[data-group=sujets]{gap:10px}
 body main #journey .prefs .picks~label{margin-top:18px}
 @media(min-width:981px){

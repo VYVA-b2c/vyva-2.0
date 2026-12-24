@@ -22,7 +22,7 @@ const med=(()=>{
  const doses=['1 comprimé','2 comprimés','1 gélule','2 gélules','1 dose','2 doses','1 demi-comprimé']
  const names=['A','B','C']
  const freqs={quotidien:'Tous les jours',semaine:'Certains jours',intervalle:'Tous les X jours'}
- const others=['discussion','memoire','medicaments','sante','concierge','bien_etre','conseil']
+ const others=['discussion','memoire','medicaments','sante','concierge','bien_etre']
  let data={},done=false,notify=()=>{},voice=false,visible=false
  const options=(list,value)=>'<option value="">Choisir…</option>'+list.map(x=>'<option '+(value===x?'selected':'')+'>'+x+'</option>').join('')
  const today=()=>tomorrow(0)

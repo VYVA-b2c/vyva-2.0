@@ -66,7 +66,7 @@ const checkin=(()=>{
  function update(p){
   if(p.action==='fermer'){delete box.dataset.customDays;delete box.dataset.screen;topicsChosen.delete(0);reset();return 'Appels retirés.'}
   if(box.hidden)open(true)
-  if(p.activites)for(const k of p.activites.split(',')){let n=['discussion','memoire','medicaments','sante','concierge','bien_etre','conseil'].indexOf(k.trim());if(n>=0)topicsChosen.add(n)}
+  if(p.activites)for(const k of p.activites.split(',')){let n=['discussion','memoire','medicaments','sante','concierge','bien_etre'].indexOf(k.trim());if(n>=0)topicsChosen.add(n)}
   if(p.canal&&Object.hasOwn(channel,p.canal)&&p.canal!==data.canal)choose(p.canal)
   if(!data.canal){draw(true);return info()}
   const tmp={...data}

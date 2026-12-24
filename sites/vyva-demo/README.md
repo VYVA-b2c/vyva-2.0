@@ -23,11 +23,3 @@ All use synthetic identities, local database and mocked boundaries. No network p
 Based on the merged #1560 scheduler. Its WhatsApp channel keeps the original message and callback path, including Utility templates, STOP and time validation. The memory adapter uses argument eight after the message sender. VYVA2 is limited to telephone schedules. Run the Site test with --combined to check the WhatsApp parser round trip too. Never publish this copy over a newer Site bundle.
 
 The multilingual regression table runs in Vitest and independently via node scripts/test-checkin-quality.mjs. A topic exclusion overrides form topics, remembered interests and the last-call suggestion. The note can only reference a routine or an interest. No use of a model.
-
-## Personal Advisor • review only
-
-`advisor.js` adds the seventh activity, "Conseils personnalisés". It is a fixed-choice example in French: no search, price, legal rule, free text or network request. Chosen alone, it asks for no phone number or address. Voice is off (`advisorVoice=false`) because the live agent has no tool for it; see `advisor-agent-proposal.md`.
-
-`index.html` and `mobile.css` were taken from the live Site on 24 December 2026, so its mobile layout is kept. The Site also loads files that are not in this folder (`wizard.js`, `contacts-public.js`, `phones.js`, `phonenumbers.js`, `address.js`, `mobile.js`, `eleven.js`, `demo-save-1c6d9ee0a4ed.js`, images and fonts). Preserve them when publishing, and compare with the live Site first.
-
-    node sites/vyva-demo/test-advisor.mjs
