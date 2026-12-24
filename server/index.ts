@@ -244,8 +244,34 @@ app.post("/api/public/checkin/manage_checkin_calls",express.json({limit:"4kb"}),
   }catch{res.status(503).json({error:"Unavailable"})}
 });
 const vyvaHealthWebhook = "/api/webhooks/meta/vyva-health";
-app.post("/api/internal/brain/whatsapp/feedback", express.raw({type:"application/json",limit:"2kb"}), brainWhatsAppFeedback);
-app.post("/api/internal/brain/whatsapp/results", express.raw({type:"application/json",limit:"32kb"}), brainWhatsAppResults);
+// The relay sends one feedback request per answer across its concurrent sessions.
+const brainWhatsAppFeedbackLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+// Keep completion retries in a separate bucket from answer feedback.
+const brainWhatsAppResultsLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+app.post(
+  "/api/internal/brain/whatsapp/feedback",
+  brainWhatsAppFeedbackLimiter,
+  express.raw({ type: "application/json", limit: "2kb" }),
+  brainWhatsAppFeedback,
+);
+app.post(
+  "/api/internal/brain/whatsapp/results",
+  brainWhatsAppResultsLimiter,
+  express.raw({ type: "application/json", limit: "32kb" }),
+  brainWhatsAppResults,
+);
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
