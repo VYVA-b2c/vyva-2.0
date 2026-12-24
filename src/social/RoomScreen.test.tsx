@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -998,8 +1000,29 @@ describe("RoomScreen movement room", () => {
       "/assets/movement/narrated/fr/chair-yoga-step-02-shoulder-roll.mp4",
     );
     expect(getNarratedMovementStepVideo("chair-yoga", 0, "shoulder-roll", "fr")).toBeUndefined();
-    expect(getNarratedMovementStepVideo("tai-chi", 1, "soft-knees", "fr")).toBeUndefined();
+    expect(getNarratedMovementStepVideo("tai-chi", 1, "soft-knees", "fr")).toBe(
+      "/assets/movement/narrated/fr/tai-chi-step-02-soft-knees.mp4",
+    );
+    expect(getNarratedMovementGuide("ankle-mobility", "fr")).toMatchObject({
+      video: "/assets/movement/narrated/fr/ankle-mobility-short-guide-fr-v1.mp4",
+      durationMs: 72_000,
+      instruction: expect.stringContaining("Suivez le petit guide"),
+    });
     expect(getMovementStepVideo("chair-yoga", 1, "shoulder-roll")).toBe("/assets/movement/chair-yoga-step-02-shoulder-roll.mp4");
+  });
+
+  it.each(movementExerciseIds)("ships a French narrated video wherever %s has an English one", (exerciseId) => {
+    const { visuals } = MOVEMENT_EXERCISE_SESSIONS[exerciseId];
+    const videosFor = (language: "en" | "fr") => {
+      const guide = getNarratedMovementGuide(exerciseId, language)?.video;
+      return guide ? [guide] : visuals.map((motion, index) => getNarratedMovementStepVideo(exerciseId, index, motion, language));
+    };
+    const frenchVideos = videosFor("fr");
+    expect(frenchVideos).toHaveLength(videosFor("en").length);
+    for (const video of frenchVideos) {
+      expect(video).toContain("/narrated/fr/");
+      expect(existsSync(resolve(process.cwd(), `public${video}`))).toBe(true);
+    }
   });
 
   it.each(movementExerciseIds)("renders step-specific media for the %s guide", async (exerciseId) => {
@@ -1358,6 +1381,16 @@ describe("RoomScreen movement room", () => {
     await flushAsyncEffects();
     expect(screen.getByTestId("movement-exercise-guide")).toHaveTextContent(wall);
     expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(step);
+
+    if (language === "fr") {
+      // French has narrated videos, which wait for the member to press Start.
+      fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
+      await flushAsyncEffects();
+      expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute(
+        "src",
+        "/assets/movement/narrated/fr/wall-push-ups-step-01-wall-ready.mp4",
+      );
+    }
 
     await completeMovementGuide();
     vi.useRealTimers();

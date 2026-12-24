@@ -76,13 +76,15 @@ const NARRATED_MOVEMENT_STEP_VIDEOS: NarratedMovementStepVideos = {
 };
 
 // Approved complete guides include narration and play once.
-const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, {
+type NarratedMovementGuide = {
   video: string;
   durationMs: number;
   durationLabel: string;
   instruction: string;
   sceneLabel: string;
-}>> = {
+};
+
+const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, NarratedMovementGuide>> = {
   "ankle-mobility": {
     video: "/assets/movement/narrated/ankle-mobility-short-guide-en-v2.mp4",
     durationMs: 72_000,
@@ -120,21 +122,70 @@ const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, {
   },
 };
 
-// Languages or exercises missing here fall back to the silent step videos.
-const NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, NarratedMovementStepVideos>> = {
-  en: NARRATED_MOVEMENT_STEP_VIDEOS,
-  fr: {
-    "chair-yoga": {
-      "seated-tall": "/assets/movement/narrated/fr/chair-yoga-step-01-seated-tall.mp4",
-      "shoulder-roll": "/assets/movement/narrated/fr/chair-yoga-step-02-shoulder-roll.mp4",
-      "overhead-reach": "/assets/movement/narrated/fr/chair-yoga-step-03-overhead-reach.mp4",
-      "side-change": "/assets/movement/narrated/fr/chair-yoga-step-04-side-change.mp4",
-    },
+const NARRATED_MOVEMENT_GUIDES_FR: Partial<Record<MovementExerciseCardId, NarratedMovementGuide>> = {
+  "ankle-mobility": {
+    video: "/assets/movement/narrated/fr/ankle-mobility-short-guide-fr-v1.mp4",
+    durationMs: 72_000,
+    durationLabel: "1:12",
+    instruction: "Suivez le petit guide : asseyez-vous bien droit, fléchissez, pointez, puis changez de pied.",
+    sceneLabel: "Flexion et pointe du pied sur chaise, puis changement de pied",
+  },
+  "chest-opener": {
+    video: "/assets/movement/narrated/fr/chest-opener-short-guide-fr-v1.mp4",
+    durationMs: 60_000,
+    durationLabel: "1:00",
+    instruction: "Suivez le petit guide : asseyez-vous bien droit, ouvrez doucement les bras, respirez, puis reposez-vous.",
+    sceneLabel: "Ouverture douce des bras sur chaise, respiration et repos",
+  },
+  "side-steps": {
+    video: "/assets/movement/narrated/fr/side-steps-short-guide-fr-v1.mp4",
+    durationMs: 60_000,
+    durationLabel: "1:00",
+    instruction: "Suivez le petit guide : gardez votre appui, faites un pas de côté, ramenez l'autre pied, puis revenez.",
+    sceneLabel: "Pas de côté avec appui sur un plan de cuisine",
+  },
+  "hand-breathing": {
+    video: "/assets/movement/narrated/fr/hand-breathing-short-guide-fr-v1.mp4",
+    durationMs: 60_000,
+    durationLabel: "1:00",
+    instruction: "Suivez le petit guide : posez votre main, montez le long du doigt en inspirant, descendez en soufflant, puis reposez-vous.",
+    sceneLabel: "Main en appui, tracé doux des doigts et respiration",
+  },
+  "shoulder-release": {
+    video: "/assets/movement/narrated/fr/shoulder-release-short-guide-fr-v1.mp4",
+    durationMs: 60_000,
+    durationLabel: "1:00",
+    instruction: "Suivez le petit guide : installez-vous confortablement, levez doucement les épaules, roulez-les vers l'arrière, puis relâchez.",
+    sceneLabel: "Épaules levées sur chaise, roulées doucement vers l'arrière, puis au repos",
   },
 };
 
+// Languages missing here have no complete guide and use the silent step videos.
+const NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, Partial<Record<MovementExerciseCardId, NarratedMovementGuide>>>> = {
+  en: NARRATED_MOVEMENT_GUIDES,
+  fr: NARRATED_MOVEMENT_GUIDES_FR,
+};
+
+// Translated step videos keep the English file names, in a folder named after the language.
+function translatedStepVideos(language: MovementExerciseLanguage): NarratedMovementStepVideos {
+  return Object.fromEntries(
+    Object.entries(NARRATED_MOVEMENT_STEP_VIDEOS).map(([exerciseId, videos]) => [
+      exerciseId,
+      Object.fromEntries(
+        Object.entries(videos).map(([motion, video]) => [motion, video.replace("/narrated/", `/narrated/${language}/`)]),
+      ),
+    ]),
+  );
+}
+
+// Languages missing here fall back to the silent step videos.
+const NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, NarratedMovementStepVideos>> = {
+  en: NARRATED_MOVEMENT_STEP_VIDEOS,
+  fr: translatedStepVideos("fr"),
+};
+
 export function getNarratedMovementGuide(exerciseId: MovementExerciseCardId, language: MovementExerciseLanguage) {
-  return language === "en" ? NARRATED_MOVEMENT_GUIDES[exerciseId] : undefined;
+  return NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE[language]?.[exerciseId];
 }
 
 export function getNarratedMovementStepVideo(
