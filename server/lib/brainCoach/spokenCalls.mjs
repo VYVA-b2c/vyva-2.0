@@ -140,7 +140,7 @@ export function spokenItem(k, l, lang, seed) {
       b + " chooses a picture of " + y + " for a postcard.",
       b + " elige una imagen de " + y + " para una postal.",
       b + " wählt für eine Postkarte ein Bild zum Thema „" + y + "“.",
-      b + " choisit une image sur les " + y + " pour une carte postale.",
+      b + " choisit une image " + (/^[aeiouéè]/.test(y) ? "d’" : "de ") + y + " pour une carte postale.",
       b + " escolhe uma imagem de " + y + " para um postal.",
     );
     const third = t(
@@ -189,7 +189,7 @@ export function spokenItem(k, l, lang, seed) {
     const a = words(l + 2), i = r(a.length), before = i === 0, near = quoted(a[before ? 1 : i - 1]);
     return phrase(
       wordsAre + list(a) + ". " +
-        t("Say only the word just ", "Diga solo la palabra que va justo ", "Nennen Sie nur das Wort direkt ", "Dites seulement le mot juste ", "Diga apenas a palavra logo ") +
+        t("Say only the word just ", "Diga solo la palabra que va justo ", "Nennen Sie nur das Wort direkt ", "Dites seulement le mot qui vient juste ", "Diga apenas a palavra que vem logo ") +
         (before ? t("before ", "antes de ", "vor ", "avant ", "antes de ") : t("after ", "después de ", "nach ", "après ", "a seguir a ")) +
         near + ".",
       a[i], a.filter((x) => x !== a[i]),
@@ -225,7 +225,12 @@ export function spokenItem(k, l, lang, seed) {
   }
 
   if (k === "opposites") {
-    const pool = opposites[j], i = r(pool.length), answer = pool[i ^ 1], target = pool[i], pair = i >> 1;
+    const pool = opposites[j];
+    // Sweet and sour are a clear pair in English and German only. In the other
+    // languages "sweet" is first the opposite of bitter, salty or rough.
+    let i;
+    do i = r(pool.length); while ([1, 3, 4].includes(j) && i >> 1 === 24);
+    const answer = pool[i ^ 1], target = pool[i], pair = i >> 1;
     const allowed = Array.from({ length: pool.length / 2 }, (_, n) => n).filter(
       (n) => n !== pair && !relatedOpposites.some((g) => g.includes(n) && g.includes(pair)),
     );

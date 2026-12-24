@@ -23,6 +23,7 @@ function checkAnswer(game: string, level: number, language: number, { prompt, ke
   const parts = sections(prompt);
   switch (game) {
     case "immediate_story_recall": {
+      if (language === 3) expect(prompt).not.toContain("image sur les");
       const firstSentence = parts[0].toLowerCase();
       const lastSentence = parts.at(-1)!;
       const topic = subjects[language].find((v: string) => firstSentence.includes(v.toLowerCase()));
@@ -72,7 +73,12 @@ function checkAnswer(game: string, level: number, language: number, { prompt, ke
     }
     case "opposites": {
       const pool = opposites[language];
-      const target = pool.indexOf(quotedWord(prompt));
+      const asked = quotedWord(prompt);
+      const excluded = [
+        [], ["dulce", "ácido"], [], ["doux", "acide"], ["doce", "ácido"],
+      ][language];
+      expect(excluded).not.toContain(asked);
+      const target = pool.indexOf(asked);
       const pair = Math.floor(target / 2);
       const choices = prompt.split(":").at(-1)!.trim().replace(/\s*\?$/, "").split(/, | (?:or|o|u|oder|ou) /);
       expect(key.primary).toBe(pool[target ^ 1]);
