@@ -504,7 +504,10 @@ async function sendPlayReport(play) {
     item.category === "UTILITY" && item.language === language(play.language) &&
     item.components?.some(component => component.type === "BUTTONS" &&
       component.buttons?.length === 1 && component.buttons[0].type === "URL" &&
-      component.buttons[0].url === reportButton)).length !== 1) return;
+      component.buttons[0].url === reportButton)).length !== 1) {
+    console.warn("brain_scheduled_report_template_unavailable", play.language, c.route.country);
+    return;
+  }
 
   const token = scheduledReportPrefix + randomBytes(26).toString("hex");
   await pool.query(

@@ -316,12 +316,13 @@ function response() {
   return res;
 }
 const demoTicket = "bc0311ff22aa" + "0".repeat(52);
-function playFixture(language = "en", channel = "whatsapp", mode = "touch") {
+function playFixture(language = "en", channel = "whatsapp", mode = "touch", unscorable = false) {
   const route = routeFor(phone, { ...process.env, PRIVATE_CHECKIN_MARKET: "ES" }, [marketSender("ES")!])!;
   const scheduleId = owner(key, phone).id, playId = "fixture-play";
   const active = { session, language, channel, mode, sender: route.phoneId, confirmed: now - 60_000,
     occurrence: now, expires: now + 3600000, number: protect(key, phone),
-    ticket: hash(demoTicket), games: mode === "voice" ? ["opposites"] : ["sequence_memory", "word_recall"],
+    ticket: hash(demoTicket), games: mode === "voice" ? ["opposites"] :
+      [unscorable ? "face_name_match" : "sequence_memory", "word_recall"],
     voiceLevel: mode === "voice" ? 4 : null, touchLevel: mode === "voice" ? null : 4 };
   let schedule: { active: typeof active | null } = { active };
   let play: { expires: number; marks: Record<string, unknown>[] } | undefined;
@@ -332,7 +333,8 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch") {
       return { rows: schedule.active && schedule.active.ticket === args[1] && schedule.active.expires > Number(args[2])
         ? [{ id: scheduleId, metadata: schedule }] : [] };
     }
-    if (sql.startsWith("select id,to_jsonb(a)")) return { rows: [] };
+    if (sql.startsWith("select id,to_jsonb(a)")) return { rows: unscorable
+      ? assetFixtures.filter(asset => asset.activity_key === "face_name_match").map(asset => ({ ...asset, labels: {} })) : [] };
     if (sql.startsWith("with claimed")) {
       if (JSON.stringify(schedule) !== args[2]) return { rows: [] };
       schedule = JSON.parse(args[3] as string);
@@ -359,13 +361,14 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch") {
     throw Error("Unexpected fake database operation");
   });
   const locale = locales.find(value => value.startsWith(language + "-"))!;
-  function approve(approved = true, failedSend = false) {
+  function approve(approved = true, failedSend = false, missing = false) {
     graph.mockImplementation(async (_context: unknown, path: string) => {
       if (path === route.phoneId + "/messages") {
         if (failedSend) throw Error("Fake provider failure");
         return { messages: [{ id: "wamid.fake" }] };
       }
       if (!path.startsWith(route.accountId + "/message_templates?")) throw Error("Wrong sender");
+      if (missing) return { data: [] };
       return { data: [{ name: "vyva_brain_coach_progress_v2", status: approved ? "APPROVED" : "PENDING",
         category: "UTILITY", language: ({ en: "en_GB", pt: "pt_PT" } as Record<string, string>)[language] ?? language,
         components: [{ type: "BUTTONS", buttons: [{ type: "URL",
@@ -434,10 +437,24 @@ describe("demo Brain Coach scheduled reports", () => {
     }
   });
 
-  it.each(["STOP BRAIN", "STOP VYVA", "unapproved template", "provider failure", "all skipped"])(
+  it("rejects malformed traces and advances when a well-formed trace cannot be scored", async () => {
+    const f = playFixture("en", "whatsapp", "touch", true);
+    const access = await f.start();
+    expect((await f.record(access, 0, false, { picks: [null] })).sendStatus).toHaveBeenCalledWith(422);
+    expect(f.plays()?.marks).toEqual([]);
+    const unscored = { activity: "face_name_match", level: 4, status: "unscored" };
+    expect((await f.record(access, 0, false, { picks: [{ prompt_name: "Fixture", chosen_persona_id: "face_name_match-0" }] }))
+      .json).toHaveBeenCalledWith({ marks: [unscored] });
+    expect((await f.record(access, 1, true)).json).toHaveBeenCalledWith({ marks: [unscored,
+      { activity: "word_recall", level: 4, status: "skipped" }] });
+    expect(f.sends()).toHaveLength(0);
+  });
+
+  it.each(["STOP BRAIN", "STOP VYVA", "unapproved template", "missing template", "provider failure", "all skipped"])(
     "preserves the recap when %s prevents delivery", async reason => {
       const f = playFixture();
-      f.approve(reason !== "unapproved template", reason === "provider failure");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      f.approve(reason !== "unapproved template", reason === "provider failure", reason === "missing template");
       const access = await f.start();
       await f.record(access, 0, reason === "all skipped", f.raw);
       if (reason === "STOP BRAIN") f.stop();
@@ -446,6 +463,9 @@ describe("demo Brain Coach scheduled reports", () => {
       expect(finished.json.mock.calls[0][0].marks).toHaveLength(2);
       await f.record(access, 1, true);
       expect(f.sends()).toHaveLength(reason === "provider failure" ? 1 : 0);
+      if (reason === "unapproved template" || reason === "missing template") {
+        expect(warn.mock.calls).toEqual([["brain_scheduled_report_template_unavailable", "en", "ES"]]);
+      }
     });
 
   it("expires unused links and never creates a play record for a voice-only phone call", async () => {

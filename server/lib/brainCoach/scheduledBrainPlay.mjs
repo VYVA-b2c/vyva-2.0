@@ -14,6 +14,22 @@ export const scheduledReportPrefix = "bc0411ee33bb";
 export const scheduledReportToken = /^bc0411ee33bb[a-f0-9]{52}$/;
 export const assetActivities = ["face_name_match", "category_sort"];
 
+const isString = value => typeof value === "string";
+const isNumber = Number.isFinite;
+const isTraceObject = value => value && typeof value === "object" && !Array.isArray(value);
+const responseFields = {
+  face_name_match: { picks: pick => isTraceObject(pick) && isString(pick.prompt_name) && isString(pick.chosen_persona_id) },
+  remember_later: { ongoing_taps: isNumber, intention_fires: fire => isTraceObject(fire) &&
+    isNumber(fire.intention_index) && (isNumber(fire.at_seconds) || isNumber(fire.at_filler_index)) },
+  memory_match: { reveals: isString },
+  word_recall: { selected_words: isString },
+  sequence_memory: { taps: isString },
+  dual_task_walk: { serial_answers: value => value === null || isNumber(value), match_taps: isNumber },
+  listen_closely: { taps_ms: isNumber },
+  number_trails: { taps: isNumber },
+  category_sort: { choices: choice => isTraceObject(choice) && isString(choice.card_id) && isString(choice.chosen_category) },
+};
+
 export function scheduledActivities(plan) {
   if (plan.channel === "phone" && plan.mode === "voice") return [];
   return plan.games.filter(activity => touchKeys.includes(activity) ||
@@ -38,7 +54,7 @@ function regenerate(play, step) {
   const pools = Object.fromEntries(assetActivities.map(activity => [activity,
     play.assets.filter(asset => asset.activity_key === activity).map(asset => asset.id)]));
   const item = generate(step.activity, step.level, locale, play.session, pools);
-  const ids = item.payload?.persona_ids || item.payload?.card_ids || [];
+  const ids = item?.payload?.persona_ids || item?.payload?.card_ids || [];
   const assets = play.assets.filter(asset => asset.activity_key === step.activity && ids.includes(asset.id));
   // Match the existing game's default timing when no level parameters were served.
   const params = step.activity === "listen_closely" ? { response_window_ms: 1600 }
@@ -70,18 +86,13 @@ export function scheduledSteps(play) {
 export function scheduledMark(play, step, { skipped, raw }) {
   const { activity, level } = step;
   if (skipped || step.spoken) return { activity, level, status: skipped ? "skipped" : "unscored" };
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
-  const responseFields = {
-    face_name_match: ["picks"], remember_later: ["ongoing_taps", "intention_fires"],
-    memory_match: ["reveals"], word_recall: ["selected_words"], sequence_memory: ["taps"],
-    dual_task_walk: ["serial_answers", "match_taps"], listen_closely: ["taps_ms"],
-    number_trails: ["taps"], category_sort: ["choices"],
-  };
-  if (!responseFields[activity]?.every(field => Array.isArray(raw[field]))) return;
+  if (!isTraceObject(raw) || !Object.hasOwn(responseFields, activity) ||
+    !Object.entries(responseFields[activity]).every(([field, valid]) =>
+      Array.isArray(raw[field]) && raw[field].every(valid))) return;
   const { item, assets, params } = regenerate(play, step);
-  const result = scoreStep({ activityKey: activity, payload: item.payload, assets, params,
+  const result = scoreStep({ activityKey: activity, payload: item?.payload ?? null, assets, params,
     language: play.language, raw });
-  if (result.accuracyPct === null) return;
+  if (result.accuracyPct === null) return { activity, level, status: "unscored" };
   const points = activity === "remember_later" || activity === "listen_closely"
     ? result.score ?? result.accuracyPct : result.accuracyPct;
   return { activity, level, status: "scored", correct: points, possible: 100 };

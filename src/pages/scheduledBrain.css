@@ -93,3 +93,8 @@
   padding: 16px;
   background: rgb(40 22 59 / 58%);
 }
+.demo-brain-save .demo-brain-finish {
+  margin-top: 8px;
+  background: #f5ebfb;
+  color: #381565;
+}

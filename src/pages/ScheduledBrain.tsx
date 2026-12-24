@@ -45,7 +45,7 @@ function SessionHeading({ subtitle }: { subtitle?: string }) {
   </header>;
 }
 
-function Recap({ marks, language }: { marks: Mark[]; language: string }) {
+function Recap({ marks, language, incomplete }: { marks: Mark[]; language: string; incomplete?: "expired" | "unsaved" }) {
   const { labels, locale, activityName } = scheduledBrainCopy(language);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -62,9 +62,10 @@ function Recap({ marks, language }: { marks: Mark[]; language: string }) {
       <h1 ref={title} tabIndex={-1}>{labels.results}</h1>
       <div className="demo-brain-score">
         {possible > 0 ? <><b>{format.format(Math.round(correct * 100 / possible))}%</b>
-          <span>{format.format(correct)} / {possible} {labels.points}</span></> : <strong>{labels.none}</strong>}
+          <span>{format.format(correct)} / {possible} {labels.points}</span></> : <strong>{incomplete ? labels.noSavedResults : labels.none}</strong>}
       </div>
-      <p className="demo-brain-saved"><CircleCheck size={20} aria-hidden="true" />{labels.saved}</p>
+      {incomplete ? <p role="alert" className="demo-brain-saved">{labels[incomplete]}</p> :
+        <p className="demo-brain-saved"><CircleCheck size={20} aria-hidden="true" />{labels.saved}</p>}
       <h2>{labels.games}</h2>
       <ul className="demo-brain-activities">
         {marks.map((mark, index) => <li key={index}>
@@ -89,6 +90,7 @@ export default function ScheduledBrain({ ticket }: { ticket: string }) {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"saving" | "failed" | null>(null);
+  const [incomplete, setIncomplete] = useState<"expired" | "unsaved">();
   const pending = useRef<Submission | null>(null);
   const sending = useRef(false);
   const startingRef = useRef(false);
@@ -155,6 +157,10 @@ export default function ScheduledBrain({ ticket }: { ticket: string }) {
     setSaveStatus("saving");
     try {
       const response = await request("/result", { playToken: data.playToken, ...pending.current });
+      if (response.status === 410) {
+        finishIncomplete("expired");
+        return;
+      }
       if (!response.ok) throw Error();
       const result: { marks: Mark[] } = await response.json();
       if (!Array.isArray(result.marks) || result.marks.length <= pending.current.index) throw Error();
@@ -164,6 +170,11 @@ export default function ScheduledBrain({ ticket }: { ticket: string }) {
       setSaveStatus(null);
     } catch { setSaveStatus("failed"); }
     finally { sending.current = false; }
+  }
+
+  function finishIncomplete(reason: "expired" | "unsaved") {
+    pending.current = null;
+    setIncomplete(reason);
   }
 
   if (!data) {
@@ -205,7 +216,7 @@ export default function ScheduledBrain({ ticket }: { ticket: string }) {
   }
 
   const step = data.steps[index];
-  if (!step) return <Recap marks={marks} language={data.language} />;
+  if (!step || incomplete) return <Recap marks={marks} language={data.language} incomplete={incomplete} />;
   const Game = "activity_key" in step ? WIRED[step.activity_key] : undefined;
   return <>
     <div ref={gameSurface}>
@@ -232,6 +243,7 @@ export default function ScheduledBrain({ ticket }: { ticket: string }) {
         {saveStatus === "saving" ? <p role="status">{labels.saving}</p> : <>
           <p role="alert">{labels.saveError}</p>
           <button type="button" autoFocus onClick={() => void save()}>{labels.retry}</button>
+          <button type="button" className="demo-brain-finish" onClick={() => finishIncomplete("unsaved")}>{labels.finishWithoutSaving}</button>
         </>}
       </section>
     </div>}
