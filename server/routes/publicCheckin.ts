@@ -153,8 +153,10 @@ export async function runCheckins(){
       const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),
         body:JSON.stringify(alertBody(c.route,phone,language,token,contact))});
       if(!response.ok)return;
-      const result=await response.json();
-      return result.success===true?result.conversation_id:undefined;
+      const result:unknown=await response.json();
+      if(!result||typeof result!=="object"||!("success" in result)||result.success!==true)return;
+      if("conversation_id" in result&&typeof result.conversation_id==="string"&&result.conversation_id.trim())
+        return result.conversation_id;
     });
 }
 
