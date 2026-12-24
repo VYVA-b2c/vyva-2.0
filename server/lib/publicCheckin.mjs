@@ -2,6 +2,7 @@ import {appointmentCredential} from "./checkinCredential.mjs";
 import {propose,hasWriterConsent} from "../memory/memoryWriter.mjs";
 
 import {recent,approach,recordMood} from "./checkinMood.mjs";
+import {firstName,trustedContact,afterCall,acknowledgeAlert,disposition} from "./trustedCheckin.mjs";
 import {resolve,ownerProof} from "../memory/core/checkin.mjs";
 import {enabled,choices,eligible,beforeCall} from "../memory/checkinFacts.mjs";
 import {createCipheriv,createDecipheriv,randomBytes,createHmac,randomUUID} from "node:crypto";
@@ -143,6 +144,21 @@ function identity(key,phone){
   const recipient=createHmac("sha256",key).update(purpose+phone).digest("hex");
   return {recipient,id:recipient.slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,"$1-$2-$3-$4-$5")};
 }
+// One counter per recipient across all trusted-contact schedules, without storing the phone.
+export async function reserveAlertCall(db,key,phone,now,limit){
+  if(!Number.isSafeInteger(limit)||limit<1)return false;
+  const {id,recipient}=identity(key,"trusted-voice/"+phone);
+  const day=clock.format(now).slice(0,10);
+  const r=await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
+    values ($1,'voice',$2,$3,'accepted',jsonb_build_object('day',$4::text,'count',1))
+    on conflict(id) do update set metadata=jsonb_build_object('day',$4::text,'count',
+      case when communications_log.metadata->>'day'=$4 then (communications_log.metadata->>'count')::int+1 else 1 end)
+    where communications_log.purpose=$3 and communications_log.recipient=$2 and
+      (communications_log.metadata->>'day'<$4 or (communications_log.metadata->>'day'=$4 and
+        (communications_log.metadata->>'count')::int<$5)) returning id`,
+    [id,recipient,"vyva_b2c_trusted_voice_daily",day,limit]);
+  return r.rows.length===1;
+}
 export function protect(key,phone){
   const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);
   return Buffer.concat([iv,cipher.update(phone,"utf8"),cipher.final(),cipher.getAuthTag()]).toString("base64");
@@ -177,6 +193,10 @@ async function acknowledge(db,id,m,reply){
   await db.query("update communications_log set metadata=metadata||jsonb_build_object('ackSent',true) where id=$1 and metadata->>'receipt'=$2",[id,receipt]);
 }
 export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
+  if(m.type==="button"&&m.payload?.startsWith("weekly:trusted:")){
+    await acknowledgeAlert(db,purpose,key,route,m,reveal);
+    return true;
+  }
   if(m.type==="button"&&m.payload?.startsWith("weekly:")){
     if(/^\+34[6789]\d{8}$/.test(m.from))await decideInvite(db,key,route,m,allowed,reply,now);
     return true;
@@ -314,14 +334,20 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         }
         if(form?.memory)form.previous=p.ideaCodes||[];
         const variables=await beforeCall(form,p.language,()=>memory({id,phone,purpose,receipt:p.receipt,call:appointment}));
-        if(enabled()){
-          if(process.env.CHECKIN_MOOD_ENABLED==="true"&&p.mood&&!p.memoryPaused)variables.call_approach=approach(recent(p,key,now),p.moodFresh,now);
+        if(enabled()||p.trusted){
+          if(enabled()&&process.env.CHECKIN_MOOD_ENABLED==="true"&&p.mood&&!p.memoryPaused)variables.call_approach=approach(recent(p,key,now),p.moodFresh,now);
           const current=await db.query("update communications_log set metadata=metadata||jsonb_build_object('ideaCodes',$7::jsonb) where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'call'=$3 and metadata->>'receipt'=$4 and (metadata->>'memory') is not distinct from $5 and (metadata->>'memoryPaused') is not distinct from $6 returning id",[id,purpose,appointment,p.receipt,p.memory==null?null:String(p.memory),p.memoryPaused==null?null:String(p.memoryPaused),JSON.stringify(form?.memory&&variables.today_ideas!=='none'?JSON.parse(variables.today_ideas).map(x=>x.code):[])]);
           if(!current.rows.length||!fresh())continue;
         }
         const body=callBody({route,phone,id:appointment,variables},p.language);
         const credential=appointmentCredential(appointment);
         if(credential)Object.assign(body.conversation_initiation_client_data.dynamic_variables,{secret__checkin_auth:credential});
+        const contact=p.trusted?JSON.parse(reveal(key,p.trusted)):null;
+        Object.assign(body.conversation_initiation_client_data.dynamic_variables,{
+          call_purpose:"checkin",alert_reason:"none",
+          participant_first_name:firstName(contact?.participant_first_name??form?.preferred_name),
+          trusted_contact_first_name:firstName(contact?.nom)
+        });
         const result=await send(body);
           if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
@@ -340,8 +366,9 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
   await Promise.all(Array.from({length:Math.min(8,queue.length)},worker));
   if(errors)throw Error("Check-in dispatch incomplete");
 }
-export async function finish(db,key,route,event,now=Date.now()){
+export async function finish(db,key,route,event,now=Date.now(),reconciling=false){
   const d=event?.data,fail=event?.type==="call_initiation_failure",sip=d?.metadata?.body,call=d?.metadata?.phone_call;
+  if(d?.conversation_initiation_client_data?.dynamic_variables?.call_purpose==="trusted_contact_alert")return;
   if(d?.agent_id!==agent||!d.conversation_id)return;
   if(fail?(d.metadata?.type!=="sip"||sip?.from_number!=="+"+route.digits):
     (event.type!=="post_call_transcription"||call?.direction!=="outbound"||call.agent_number!=="+"+route.digits||!["done","failed"].includes(d.status)))return;
@@ -351,19 +378,20 @@ export async function finish(db,key,route,event,now=Date.now()){
   const r=await db.query(`select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'outcome'='dispatched' and metadata->>'conversation'=$3`,[id,purpose,d.conversation_id]);
   const p=r.rows[0]?.metadata;
   if(!p||(!fail&&d.conversation_initiation_client_data?.dynamic_variables?.appointment_id!==p.call))return;
-  const patch={outcome:fail?"failed":d.status};
-  const retry=now+p.delay*60000;
-  const reason=String(d.failure_reason??d.metadata?.termination_reason??"").toLowerCase();
-  if(p.changedCall!==p.call&&patch.outcome==="failed"&&["busy","no-answer","no_answer","no answer","user busy","call not answered","callee did not answer"].includes(reason)&&p.attempted<p.retries&&retry<p.due)
-    Object.assign(patch,{due:retry,attempt:p.attempted+1});
+  if(p.sender!==route.phoneId||p.line!==route.line)return;
+  const contact=p.trusted?JSON.parse(reveal(key,p.trusted)):null;
+  const patch=afterCall(p,fail?{status:"failed",failure_reason:d.failure_reason}:d,contact,now);
+  // Reconciliation can see a completed call before the analysis webhook arrives.
+  if(reconciling && patch.disposition==="unknown" && d.status==="done" && !d.analysis?.data_collection_results?.checkin_disposition && now-p.claim<600000)return;
   await db.query(`update communications_log set metadata=metadata||
-    case when metadata->>'changedCall'=$2 then ($3::jsonb-'due'-'attempt') else $3::jsonb end
+    case when metadata->>'changedCall'=$2 then jsonb_build_object('outcome',$3::jsonb->'outcome') else $3::jsonb end
     where id=$1 and metadata->>'call'=$2 and metadata->>'conversation'=$4 and metadata->>'outcome'='dispatched' and metadata->>'phase'='active'`,[id,p.call,JSON.stringify(patch),d.conversation_id]);
 }
 // Called only after signature validation. Reconciliation may have finished first.
 export async function remember(db,key,route,event,memory,transport=undefined,readMood=undefined){
   if(!enabled()||event?.type!=="post_call_transcription")return;
   const d=event.data,call=d?.metadata?.phone_call,phone=call?.external_number;
+  if(!d||d.conversation_initiation_client_data?.dynamic_variables?.call_purpose==="trusted_contact_alert"||disposition(d)==="missed")return;
   if(d?.agent_id!==agent||typeof phone!=="string"||call.direction!=="outbound"||call.agent_number!=="+"+route.digits||!d.conversation_id)return;
   const {id}=identity(key,phone);
   const {rows:[row]}=await db.query("select metadata from communications_log where id=$1 and purpose=$2 and metadata->>'conversation'=$3",[id,purpose,d.conversation_id]);
@@ -411,13 +439,16 @@ export function schedule(input){
   if(typeof time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;
   if(!Number.isInteger(retries)||retries<0||retries>4||channel==="whatsapp"&&retries!==0)return;
   if(retries?![10,15,30].includes(delay):delay!==0)return;
+  const proche=trustedContact(input);
+  if(input.proche!==undefined&&!proche)return;
+  const extra=proche?{proche}:{};
   if(input.form!==undefined){
     if(channel!=="phone"||!enabled())return;
     const form=choices("VYVA2 "+JSON.stringify(input.form));
     if(!form||(form.mood&&process.env.CHECKIN_MOOD_ENABLED!=="true"))return;
-    return {channel,language,days:[...days].sort(),time,retries,delay,form};
+    return {...extra,channel,language,days:[...days].sort(),time,retries,delay,form};
   }
-  return {channel,language,days:[...days].sort(),time,retries,delay};
+  return {...extra,channel,language,days:[...days].sort(),time,retries,delay};
 }
 export function readyInvite(t,lang){
   if(t?.name!==inviteName||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
@@ -426,9 +457,11 @@ export function readyInvite(t,lang){
 }
 function invitationId(key,phone){return identity(key,"invite/"+phone).id}
 export function inviteBody(phone,p,nonce){
+  const alertCopy={fr:"contact de confiance",es:"contacto de confianza",en:"trusted contact",de:"Vertrauensperson",pt:"contacto de confiança"};
+  const contact=p.proche?" · "+alertCopy[p.language]+" •••• "+p.proche.numero.slice(-4):"";
   const optIn={fr:" avec notes IA sur la conversation",en:" with AI conversation notes",es:" con notas de conversación por IA",de:" mit KI-Gesprächsnotizen",pt:" com notas da conversa por IA"};
   const tone={fr:" avec adaptation du ton sur 30 jours",en:" with tone adaptation for 30 days",es:" con adaptación del tono durante 30 días",de:" mit Tonanpassung für 30 Tage",pt:" com adaptação do tom por 30 dias"};
-  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory&&p.form?.ai_memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"");
+  const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory&&p.form?.ai_memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"")+contact;
   const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
   return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
     name:inviteName,language:{code:locale(p.language)},components:[
@@ -470,7 +503,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
     if(v.decision===receipt)await acknowledge(db,id,m,reply);
     return;
   }
-  const {form,...p}=JSON.parse(reveal(key,v.sealed)),yes=m.payload==="weekly:"+v.nonce+":yes";
+  const {form,proche,...p}=JSON.parse(reveal(key,v.sealed)),yes=m.payload==="weekly:"+v.nonce+":yes";
   if(!yes&&m.payload!=="weekly:"+v.nonce+":no")return;
   if(m.text!==languages[p.language][yes?2:3])return;
   if(!yes){
@@ -490,7 +523,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...p,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
+  const data={...p,...(proche?{trusted:protect(key,JSON.stringify(proche))}:{}),...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
 
   // Consume the invitation and update the schedule atomically. An intervening STOP wins.
   await db.query(`with decision as (

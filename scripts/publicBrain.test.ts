@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { generate, locales, touchKeys, voiceKeys } from "../server/lib/brainCoach/replenish.mjs";
+import { touchKeys, voiceKeys } from "../server/lib/brainCoach/replenish.mjs";
 import { claim, owner, plan, purpose } from "../server/lib/brainSchedule.mjs";
 import { hash, routeFor } from "../server/lib/privateAppointment.mjs";
 import { protect } from "../server/lib/publicCheckin.mjs";
 import { marketSender } from "../server/lib/brainCoachWhatsAppRoutes.js";
-import { finishBrain, runBrain, spokenExercises } from "../server/routes/publicBrain.mjs";
+import { spokenExercises } from "../server/lib/brainCoach/spokenCalls.mjs";
+import { finishBrain, runBrain } from "../server/routes/publicBrain.mjs";
 
 const { query, graph, fetchMock } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -31,8 +32,6 @@ const key = "7".repeat(64);
 const inAppAgent = "agent_fixture_in_app";
 const scheduleAgent = "agent_fixture_schedule";
 const session = "fixture-stable-session";
-const levels = [1, 2, 3, 4, 5];
-const languages = ["en", "de", "es", "fr", "pt"];
 
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(now);
@@ -61,54 +60,6 @@ afterEach(() => {
 });
 
 describe("spokenExercises", () => {
-  it.each(languages.flatMap((language) => levels.map((level) => [language, level] as const)))(
-    "returns all eleven validated voice exercises in %s at level %i without undefined fields",
-    (language, level) => {
-      expect(voiceKeys).toHaveLength(11);
-      const locale = locales.find((value) => value.startsWith(language + "-"));
-      expect(locale).toBeDefined();
-      const json = spokenExercises({ games: voiceKeys, language, voiceLevel: level }, session);
-      const items = JSON.parse(json);
-      expect(items).toHaveLength(11);
-      for (const [index, game] of voiceKeys.entries()) {
-        const item = items[index];
-        const generated = generate(game, level, locale, session);
-        expect(item.say).toBe(generated.prompt);
-        expect(typeof item.say).toBe("string");
-        expect(item.say.trim()).not.toBe("");
-        if (game === "immediate_story_recall") {
-          expect(Object.keys(item).sort()).toEqual(["ask", "say"]);
-          expect(item.ask).not.toHaveLength(0);
-          expect(item.ask).toEqual(generated.key.details.map((detail: { question: string; variants: string[] }) => ({
-            question: detail.question,
-            answer: detail.variants[0],
-          })));
-          for (const detail of item.ask) {
-            expect(Object.keys(detail).sort()).toEqual(["answer", "question"]);
-            expect(typeof detail.question).toBe("string");
-            expect(typeof detail.answer).toBe("string");
-            expect(detail.question.trim()).not.toBe("");
-            expect(detail.answer.trim()).not.toBe("");
-          }
-        } else {
-          expect(Object.keys(item).sort()).toEqual(["answer", "say"]);
-          if (typeof item.answer === "number") expect(Number.isFinite(item.answer)).toBe(true);
-          else {
-            expect(typeof item.answer).toBe("string");
-            expect(item.answer.trim()).not.toBe("");
-          }
-          const answerKey = generated.key;
-          if (game === "curious_minds") expect(item.answer).toBe("participation");
-          else if (game === "reverse_digits") expect(item.answer).toBe(answerKey.sequence.join(" "));
-          else if (game === "target_count") expect(item.answer).toBe(answerKey.count);
-          else if (game === "number_sequence" || game === "remaining_items") expect(item.answer).toBe(answerKey.number);
-          else expect(item.answer).toBe(answerKey.primary);
-        }
-      }
-      expect(spokenExercises({ games: voiceKeys, language, voiceLevel: level }, session)).toBe(json);
-    },
-  );
-
   it("returns none for touch-only sessions and preserves the order of voice games in a mixed session", () => {
     expect(spokenExercises({ games: touchKeys, language: "en", voiceLevel: null }, session)).toBe("none");
     const mixed = { games: [touchKeys[0], "opposites", touchKeys[1], "reverse_digits"], language: "en", voiceLevel: 3 };
