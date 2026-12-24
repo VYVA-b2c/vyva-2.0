@@ -15,6 +15,7 @@ import {
   Sparkles,
   TestTube2,
 } from "lucide-react";
+import CheckinDiagnostic from "./CheckinDiagnostic";
 import AdminPageHeader from "./AdminPageHeader";
 import ElevenLabsConversationReviewPanel from "./ElevenLabsConversationReviewPanel";
 import { useVoiceActionContext } from "@/contexts/VoiceActionContext";
@@ -540,6 +541,7 @@ export default function VoiceReadinessAdminPage() {
             {currentContract.name}: {statusLabel(currentValidation)}
           </Pill>
         </AdminPageHeader>
+        <CheckinDiagnostic />
 
 
         <ElevenLabsConversationReviewPanel />

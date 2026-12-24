@@ -1,5 +1,5 @@
 import {appointmentCredential} from "./checkinCredential.mjs";
-import {propose} from "../memory/memoryWriter.mjs";
+import {propose,hasWriterConsent} from "../memory/memoryWriter.mjs";
 
 import {recent,approach,recordMood} from "./checkinMood.mjs";
 import {resolve,ownerProof} from "../memory/core/checkin.mjs";
@@ -385,7 +385,7 @@ export async function remember(db,key,route,event,memory,transport=undefined,rea
   let update={facts:[],writerFailed:true,discussed:codes.slice(0,1)};
   if(process.env.CHECKIN_MEMORY_WRITER_ENABLED==="true"&&p.choices){
     const form=JSON.parse(reveal(key,p.choices));
-    if(form.ai_memory===true&&form.memory===true&&(await memory({...ctx,facts:[],authorizeOnly:true}))?.authorized){
+    if(hasWriterConsent(form)&&(await memory({...ctx,facts:[],authorizeOnly:true}))?.authorized){
       update=await propose({turns:d.transcript,codes,language:p.language,ownName:form.preferred_name,avoid:form.avoid_topics},transport)??update;
     }
   }

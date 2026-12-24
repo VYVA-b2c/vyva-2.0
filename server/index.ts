@@ -87,6 +87,7 @@ import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
 import {confirmBrain,playBrain} from "./routes/publicBrain.mjs";
+import { checkinDiagnostic } from "./routes/checkinDiagnostic.js";
 import { requestWeeklyCheckin } from "./routes/publicCheckin.js";
 import { checkAppointment, requestAppointment } from "./routes/privateAppointment.js";
 import { postVyvaHealthWebhook } from "./routes/vyvaHealthWebhook.js";
@@ -409,6 +410,7 @@ app.use("/api/admin/marketing", authMiddleware, requireAdminUser, adminMarketing
 app.get("/api/admin/whatsapp/vyva-health/calling-check", authMiddleware, requireAdminUser, getVyvaHealthCallingDiagnostic);
 app.use("/api/admin/home/fast-help-outcomes", authMiddleware, requireAdminUser, adminHomeFastHelpOutcomesRouter);
 app.get("/api/admin/voice/timeline-events", authMiddleware, requireAdminUser, listAdminVoiceTimelineEventsHandler);
+app.post("/api/admin/voice/checkin-diagnostic", authMiddleware, requireAdminUser, checkinDiagnostic);
 app.get("/api/admin/voice/qa-reviews", authMiddleware, requireAdminUser, listVoiceQaSessionReviewsHandler);
 app.post("/api/admin/voice/qa-reviews", authMiddleware, requireAdminUser, saveVoiceQaSessionReviewHandler);
 app.get("/api/admin/voice/conversations", authMiddleware, requireAdminUser, listElevenLabsConversationsHandler);
