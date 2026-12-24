@@ -2385,7 +2385,8 @@
     "riskLabel": {
       "safe": "Safe",
       "suspicious": "Suspicious",
-      "scam": "Scam"
+      "scam": "Scam",
+      "unknown": "Not checked"
     },
     "explanation": "Assessment",
     "steps": "What to do",

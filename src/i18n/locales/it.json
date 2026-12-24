@@ -2401,7 +2401,8 @@
     "riskLabel": {
       "safe": "Sicuro",
       "suspicious": "Sospetto",
-      "scam": "Truffa"
+      "scam": "Truffa",
+      "unknown": "Non verificato"
     },
     "explanation": "Valutazione",
     "steps": "Cosa fare",

@@ -298,12 +298,15 @@ export function showVyvaReviewContractFromScamResult(
   input: ShowVyvaReviewInputDescriptor,
   result: ShowVyvaScamLikeResult,
 ): ShowVyvaReviewContract {
+  const riskLevel = riskFromLabel(result.riskLevel);
+  const checked = riskLevel !== "unknown";
   return buildShowVyvaReviewContract({
     ...input,
     concernSummary: result.resultTitle,
-    riskLevel: riskFromLabel(result.riskLevel),
-    confidenceLevel: result.riskLevel ? "medium" : "low",
-    verifiedObservations: cleanList([result.explanation]),
+    riskLevel,
+    confidenceLevel: checked ? "medium" : "low",
+    // A failed check established nothing, so its message is not a finding.
+    verifiedObservations: checked ? cleanList([result.explanation]) : [],
     warningSigns: /suspicious|scam|high/i.test(result.riskLevel ?? "")
       ? cleanList([result.resultTitle])
       : [],
