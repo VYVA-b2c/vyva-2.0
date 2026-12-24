@@ -122,48 +122,121 @@ const NARRATED_MOVEMENT_GUIDES: Partial<Record<MovementExerciseCardId, NarratedM
   },
 };
 
-const NARRATED_MOVEMENT_GUIDES_FR: Partial<Record<MovementExerciseCardId, NarratedMovementGuide>> = {
+type NarratedGuideText = Pick<NarratedMovementGuide, "instruction" | "sceneLabel">;
+
+// Translated guides keep the English length and name, in a folder named after the language.
+function translatedGuides(language: MovementExerciseLanguage, texts: Partial<Record<MovementExerciseCardId, NarratedGuideText>>) {
+  return Object.fromEntries(
+    Object.entries(texts).map(([exerciseId, text]) => [
+      exerciseId,
+      {
+        ...NARRATED_MOVEMENT_GUIDES[exerciseId as MovementExerciseCardId],
+        ...text,
+        video: `/assets/movement/narrated/${language}/${exerciseId}-short-guide-${language}-v1.mp4`,
+      },
+    ]),
+  ) as Partial<Record<MovementExerciseCardId, NarratedMovementGuide>>;
+}
+
+const NARRATED_MOVEMENT_GUIDES_FR = translatedGuides("fr", {
   "ankle-mobility": {
-    video: "/assets/movement/narrated/fr/ankle-mobility-short-guide-fr-v1.mp4",
-    durationMs: 72_000,
-    durationLabel: "1:12",
     instruction: "Suivez le petit guide : asseyez-vous bien droit, fléchissez, pointez, puis changez de pied.",
     sceneLabel: "Flexion et pointe du pied sur chaise, puis changement de pied",
   },
   "chest-opener": {
-    video: "/assets/movement/narrated/fr/chest-opener-short-guide-fr-v1.mp4",
-    durationMs: 60_000,
-    durationLabel: "1:00",
     instruction: "Suivez le petit guide : asseyez-vous bien droit, ouvrez doucement les bras, respirez, puis reposez-vous.",
     sceneLabel: "Ouverture douce des bras sur chaise, respiration et repos",
   },
   "side-steps": {
-    video: "/assets/movement/narrated/fr/side-steps-short-guide-fr-v1.mp4",
-    durationMs: 60_000,
-    durationLabel: "1:00",
     instruction: "Suivez le petit guide : gardez votre appui, faites un pas de côté, ramenez l'autre pied, puis revenez.",
     sceneLabel: "Pas de côté avec appui sur un plan de cuisine",
   },
   "hand-breathing": {
-    video: "/assets/movement/narrated/fr/hand-breathing-short-guide-fr-v1.mp4",
-    durationMs: 60_000,
-    durationLabel: "1:00",
     instruction: "Suivez le petit guide : posez votre main, montez le long du doigt en inspirant, descendez en soufflant, puis reposez-vous.",
     sceneLabel: "Main en appui, tracé doux des doigts et respiration",
   },
   "shoulder-release": {
-    video: "/assets/movement/narrated/fr/shoulder-release-short-guide-fr-v1.mp4",
-    durationMs: 60_000,
-    durationLabel: "1:00",
     instruction: "Suivez le petit guide : installez-vous confortablement, levez doucement les épaules, roulez-les vers l'arrière, puis relâchez.",
     sceneLabel: "Épaules levées sur chaise, roulées doucement vers l'arrière, puis au repos",
   },
-};
+});
+
+const NARRATED_MOVEMENT_GUIDES_ES = translatedGuides("es", {
+  "ankle-mobility": {
+    instruction: "Sigue la guía corta: siéntate con la espalda recta, flexiona, apunta y cambia de pie.",
+    sceneLabel: "Flexión y punta del pie en silla, y cambio de pie",
+  },
+  "chest-opener": {
+    instruction: "Sigue la guía corta: siéntate con la espalda recta, abre los brazos con suavidad, respira y descansa.",
+    sceneLabel: "Apertura suave de los brazos en silla, respiración y descanso",
+  },
+  "side-steps": {
+    instruction: "Sigue la guía corta: mantén el apoyo, da un paso a un lado, junta los pies y vuelve.",
+    sceneLabel: "Pasos laterales con apoyo en una encimera de cocina",
+  },
+  "hand-breathing": {
+    instruction: "Sigue la guía corta: apoya la mano, sube por el dedo al inspirar, baja al soltar el aire y descansa.",
+    sceneLabel: "Mano apoyada, recorrido suave de los dedos y respiración",
+  },
+  "shoulder-release": {
+    instruction: "Sigue la guía corta: ponte en una postura cómoda, sube los hombros con suavidad, llévalos hacia atrás y suéltalos.",
+    sceneLabel: "Hombros que suben en silla, giran con suavidad hacia atrás y descansan",
+  },
+});
+
+const NARRATED_MOVEMENT_GUIDES_DE = translatedGuides("de", {
+  "ankle-mobility": {
+    instruction: "Folgen Sie der kurzen Anleitung: aufrecht sitzen, Fuß anziehen, strecken, dann den Fuß wechseln.",
+    sceneLabel: "Fuß im Sitzen anziehen und strecken, dann Fußwechsel",
+  },
+  "chest-opener": {
+    instruction: "Folgen Sie der kurzen Anleitung: aufrecht sitzen, die Arme sanft öffnen, atmen, dann ausruhen.",
+    sceneLabel: "Sanftes Öffnen der Arme im Sitzen, Atmung und Ruhe",
+  },
+  "side-steps": {
+    instruction: "Folgen Sie der kurzen Anleitung: gut festhalten, einen Schritt zur Seite, den anderen Fuß nachstellen, dann zurück.",
+    sceneLabel: "Seitliche Schritte mit Halt an einer Küchenarbeitsplatte",
+  },
+  "hand-breathing": {
+    instruction: "Folgen Sie der kurzen Anleitung: Hand auflegen, beim Einatmen am Finger hinauf, beim Ausatmen hinunter, dann ausruhen.",
+    sceneLabel: "Aufgelegte Hand, sanftes Nachfahren der Finger und Atmung",
+  },
+  "shoulder-release": {
+    instruction: "Folgen Sie der kurzen Anleitung: bequem sitzen, die Schultern sanft heben, nach hinten rollen, dann loslassen.",
+    sceneLabel: "Schultern im Sitzen heben, sanft nach hinten rollen, dann ausruhen",
+  },
+});
+
+const NARRATED_MOVEMENT_GUIDES_PT = translatedGuides("pt", {
+  "ankle-mobility": {
+    instruction: "Siga o guia curto: sente-se com as costas direitas, puxe os dedos do pé, aponte e mude de pé.",
+    sceneLabel: "Flexão e ponta do pé na cadeira, e mudança de pé",
+  },
+  "chest-opener": {
+    instruction: "Siga o guia curto: sente-se com as costas direitas, abra os braços com suavidade, respire e descanse.",
+    sceneLabel: "Abertura suave dos braços na cadeira, respiração e descanso",
+  },
+  "side-steps": {
+    instruction: "Siga o guia curto: mantenha o apoio, dê um passo para o lado, junte os pés e volte.",
+    sceneLabel: "Passos laterais com apoio numa bancada de cozinha",
+  },
+  "hand-breathing": {
+    instruction: "Siga o guia curto: apoie a mão, suba pelo dedo ao inspirar, desça ao deitar o ar fora e descanse.",
+    sceneLabel: "Mão apoiada, percurso suave dos dedos e respiração",
+  },
+  "shoulder-release": {
+    instruction: "Siga o guia curto: procure uma posição confortável, suba os ombros com suavidade, rode-os para trás e relaxe.",
+    sceneLabel: "Ombros que sobem na cadeira, rodam suavemente para trás e descansam",
+  },
+});
 
 // Languages missing here have no complete guide and use the silent step videos.
 const NARRATED_MOVEMENT_GUIDES_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, Partial<Record<MovementExerciseCardId, NarratedMovementGuide>>>> = {
   en: NARRATED_MOVEMENT_GUIDES,
   fr: NARRATED_MOVEMENT_GUIDES_FR,
+  es: NARRATED_MOVEMENT_GUIDES_ES,
+  de: NARRATED_MOVEMENT_GUIDES_DE,
+  pt: NARRATED_MOVEMENT_GUIDES_PT,
 };
 
 // Videos are cached for a year, so a changed file needs a new name ("-v2").
@@ -186,6 +259,9 @@ function translatedStepVideos(language: MovementExerciseLanguage): NarratedMovem
 const NARRATED_MOVEMENT_STEP_VIDEOS_BY_LANGUAGE: Partial<Record<MovementExerciseLanguage, NarratedMovementStepVideos>> = {
   en: NARRATED_MOVEMENT_STEP_VIDEOS,
   fr: translatedStepVideos("fr"),
+  es: translatedStepVideos("es"),
+  de: translatedStepVideos("de"),
+  pt: translatedStepVideos("pt"),
 };
 
 export function getNarratedMovementGuide(exerciseId: MovementExerciseCardId, language: MovementExerciseLanguage) {
