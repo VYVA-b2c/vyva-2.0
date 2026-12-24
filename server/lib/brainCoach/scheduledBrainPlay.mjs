@@ -89,12 +89,19 @@ export function scheduledMark(play, step, { skipped, raw }) {
   if (!isTraceObject(raw) || !Object.hasOwn(responseFields, activity) ||
     !Object.entries(responseFields[activity]).every(([field, valid]) =>
       Array.isArray(raw[field]) && raw[field].every(valid))) return;
-  const { item, assets, params } = regenerate(play, step);
-  const result = scoreStep({ activityKey: activity, payload: item?.payload ?? null, assets, params,
-    language: play.language, raw });
-  if (result.accuracyPct === null) return { activity, level, status: "unscored" };
-  const points = activity === "remember_later" || activity === "listen_closely"
-    ? result.score ?? result.accuracyPct : result.accuracyPct;
+  let points;
+  try {
+    const { item, assets, params } = regenerate(play, step);
+    const result = scoreStep({ activityKey: activity, payload: item?.payload ?? null, assets, params,
+      language: play.language, raw });
+    if (result.accuracyPct !== null) {
+      points = activity === "remember_later" || activity === "listen_closely"
+        ? result.score ?? result.accuracyPct : result.accuracyPct;
+    }
+  } catch {
+    console.warn("brain_scheduled_step_scoring_failed", activity);
+  }
+  if (points == null) return { activity, level, status: "unscored" };
   return { activity, level, status: "scored", correct: points, possible: 100 };
 }
 

@@ -276,6 +276,14 @@ const pools = Object.fromEntries(["face_name_match", "category_sort"].map(activi
   [activity, assetFixtures.filter(asset => asset.activity_key === activity).map(asset => asset.id)]));
 
 describe("scheduled touch scoring", () => {
+  it("returns unscored when a valid trace cannot be scored because regeneration fails", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const activity = "face_name_match", level = 4;
+    expect(scheduledMark({ session, language: "en", assets: [] }, { activity, level, spoken: false },
+      { skipped: false, raw: { picks: [] } })).toEqual({ activity, level, status: "unscored" });
+    expect(warn.mock.calls).toEqual([["brain_scheduled_step_scoring_failed", activity]]);
+  });
+
   it.each(locales.flatMap(locale => touchKeys.map(activity => [locale, activity] as const)))(
     "regenerates and scores a correct %s %s trace despite a conflicting browser score", (locale, activity) => {
       const language = locale.slice(0, 2), level = 4;
