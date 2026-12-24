@@ -82,6 +82,93 @@ const rules: Record<string, Rule[]> = {
   ],
 };
 
+// Older handwritten items address the person informally. Each verb is changed
+// only where it gives an instruction, never inside quotation marks or a list.
+const start = "(?<=^|[.!?:] )";
+const formal = (activities: string, pairs: [pattern: string, replacement: string][]): Rule[] =>
+  activities.split(" ").flatMap(activity => pairs.map(([pattern, replacement]): Rule =>
+    [activity, new RegExp(pattern + "(?!\\p{L})", "gu"), replacement]));
+
+const older: Record<string, Rule[]> = {
+  es: [
+    ...formal("reverse_digits", [["^Dime(?= est[ao]s (?:cifras|números) en orden inverso\\.)", "Dígame"]]),
+    ...formal("word_order", [["^Recuerda(?= esta lista de palabras:)", "Recuerde"]]),
+    ...formal("odd_one_out", [["^Elige(?= el elemento que no pertenece al grupo:)", "Elija"]]),
+    ...formal("target_count", [["^Escucha y cuenta(?= cuántas veces aparece la palabra )", "Escuche y cuente"]]),
+    ...formal("number_sequence", [["^Continúa(?= este patrón numérico:)", "Continúe"]]),
+    ...formal("opposites", [["^Di(?= lo contrario de la palabra )", "Diga"]]),
+    ...formal("instruction_follow", [
+      [start + "Vas a oír", "Va a oír"], [start + "Escucha", "Escuche"], [start + "Repite", "Repita"],
+      [start + "Da(?= dos respuestas)", "Dé"], [start + "Di", "Diga"],
+      ["(?<=, |: primero | y después )di", "diga"], ["(?<=en que los )has(?= oído)", "ha"],
+      [start + "Sigue", "Siga"], [start + "No digas", "No diga"],
+      ["(?<=(?:Primera|Segunda|Tercera): )di", "diga"], ["(?<=(?:Primera|Segunda|Tercera): )repite", "repita"],
+      ["(?<=(?:Primera|Segunda|Tercera): )cuenta", "cuente"],
+    ]),
+    ...formal("curious_minds", [
+      [start + "Cambia", "Cambie"], [start + "Combina", "Combine"], [start + "Imagina", "Imagine"],
+      [start + "Piensa", "Piense"], [start + "Propón", "Proponga"], [start + "Rediseña", "Rediseñe"],
+      [start + "Relaciona", "Relacione"], ["(?<= y )menciona", "mencione"], ["(?<= y )explica", "explique"],
+      [start + "Sitúa", "Sitúe"], [start + "Di", "Diga"], ["(?<=^|[.!?] )¿Qué podrías", "¿Qué podría"],
+    ]),
+  ],
+  de: [
+    ...formal("word_order", [["^Merke dir(?= diese Wortliste:)", "Merken Sie sich"]]),
+    ...formal("odd_one_out", [["^Wähle(?= den Begriff, der nicht zu den anderen passt:)", "Wählen Sie"]]),
+    ...formal("number_sequence", [["^Setze(?= dieses Zahlenmuster fort:)", "Setzen Sie"]]),
+    ...formal("opposites", [["^Nenne(?= das Gegenteil des Wortes )", "Nennen Sie"]]),
+    ...formal("instruction_follow", [
+      [start + "Du hörst", "Sie hören"], [start + "Höre", "Hören Sie"], [start + "Gib", "Geben Sie"],
+      [start + "Nenne", "Nennen Sie"], [start + "Sage", "Sagen Sie"], [start + "Wiederhole", "Wiederholen Sie"],
+      ["(?<=, |: zuerst |, dann )sage", "sagen Sie"], ["(?<=, |: zuerst |, dann )nenne", "nennen Sie"],
+      [start + "Führe", "Führen Sie"], [start + "Andernfalls sage", "Andernfalls sagen Sie"],
+      ["(?<=(?:Erstens|Zweitens|Drittens): )sage", "sagen Sie"], ["(?<=(?:Erstens|Zweitens|Drittens): )nenne", "nennen Sie"],
+      ["(?<=(?:Erstens|Zweitens|Drittens): )wiederhole", "wiederholen Sie"], ["(?<=(?:Erstens|Zweitens|Drittens): )zähle", "zählen Sie"],
+    ]),
+    ...formal("curious_minds", [
+      [start + "Denke dir", "Denken Sie sich"], [start + "Denke", "Denken Sie"], [start + "Stell dir", "Stellen Sie sich"],
+      [start + "Ändere", "Ändern Sie"], [start + "Gestalte", "Gestalten Sie"], [start + "Schlage", "Schlagen Sie"],
+      [start + "Verbinde", "Verbinden Sie"], ["(?<= und )nenne", "nennen Sie"], ["(?<= und )erkläre", "erklären Sie"],
+      [start + "Beziehe deine Antwort", "Beziehen Sie Ihre Antwort"], [start + "Nenne", "Nennen Sie"],
+    ]),
+  ],
+  fr: [
+    ...formal("number_sequence", [["^Continue(?= cette suite de nombres)", "Continuez"]]),
+    ...formal("opposites", [["^Donne(?= le contraire du mot )", "Donnez"]]),
+    ...formal("odd_one_out", [["^Choisis(?= l’élément qui ne va pas avec les autres)", "Choisissez"]]),
+    ...formal("word_order", [["^Mémorise(?= cette liste de mots)", "Mémorisez"]]),
+    ...formal("instruction_follow", [
+      [start + "Tu vas entendre", "Vous allez entendre"], [start + "Suis", "Suivez"], [start + "Écoute", "Écoutez"],
+      [start + "Répète", "Répétez"], [start + "Donne", "Donnez"], [start + "Dis", "Dites"], [start + "Ne dis pas", "Ne dites pas"],
+      ["(?<=, |, puis |consigne\\s: )dis", "dites"], ["(?<=consigne\\s: )répète", "répétez"], ["(?<=consigne\\s: )compte", "comptez"],
+    ]),
+    ...formal("curious_minds", [
+      [start + "Dans ta réponse, pense", "Dans votre réponse, pensez"], [start + "Que pourrais-tu", "Que pourriez-vous"],
+      [start + "Pense", "Pensez"], [start + "Trouve", "Trouvez"], [start + "Imagine", "Imaginez"], [start + "Propose", "Proposez"],
+      [start + "Combine", "Combinez"], [start + "Change", "Changez"], [start + "Relie", "Reliez"], [start + "Transforme", "Transformez"],
+      ["(?<=, puis )indique", "indiquez"], ["(?<= et )explique", "expliquez"],
+    ]),
+  ],
+  pt: [
+    ...formal("number_sequence", [["^Continua(?= esta sequência de números:)", "Continue"]]),
+    ...formal("opposites", [["^Diz(?= o contrário da palavra )", "Diga"]]),
+    ...formal("odd_one_out", [["^Escolhe(?= o elemento que não pertence ao grupo:)", "Escolha"]]),
+    ...formal("word_order", [["^Memoriza(?= esta lista de palavras:)", "Memorize"]]),
+    ...formal("instruction_follow", [
+      [start + "Vais ouvir", "Vai ouvir"], [start + "Segue", "Siga"], [start + "Ouve", "Ouça"], [start + "Repete", "Repita"],
+      [start + "Dá(?= duas respostas)", "Dê"], [start + "Diz", "Diga"], [start + "Não digas", "Não diga"],
+      ["(?<=, |(?:Primeira|Segunda|Terceira): )diz", "diga"], ["(?<=(?:Primeira|Segunda|Terceira): )repete", "repita"],
+      ["(?<=(?:Primeira|Segunda|Terceira): )conta", "conte"], ["(?<=em que os )ouviste", "ouviu"],
+    ]),
+    ...formal("curious_minds", [
+      [start + "Na tua resposta, pensa", "Na sua resposta, pense"], [start + "O que poderias", "O que poderia"],
+      [start + "Pensa", "Pense"], [start + "Indica", "Indique"], [start + "Imagina", "Imagine"], [start + "Propõe", "Proponha"],
+      [start + "Combina", "Combine"], [start + "Altera", "Altere"], [start + "Relaciona", "Relacione"], [start + "Redesenha", "Redesenhe"],
+      ["(?<= e )indica", "indique"], ["(?<= e )explica", "explique"],
+    ]),
+  ],
+};
+
 // Wrong choices that could also be right, by the word asked about. They are
 // not read out. The scorer still knows them, so no result changes.
 const alsoRight: Record<string, Record<string, string[]>> = {
@@ -109,7 +196,17 @@ function withoutSecondAnswer(prompt: string, language: string) {
 export function consoleWording(activity: string, prompt: string, locale: string) {
   const language = locale.split("-")[0]!;
   let text = prompt;
-  for (const [key, pattern, replacement] of rules[language] ?? [])
-    if (key === activity) text = text.replace(pattern, replacement as string);
+  for (const [key, pattern, replacement] of [...(rules[language] ?? []), ...(older[language] ?? [])]) {
+    if (key !== activity) continue;
+    if (pattern.global && typeof replacement === "string") {
+      // The older rules can also match after a colon or a conjunction.
+      const quotes = [...text.matchAll(/«[^»]*»|„[^“]*“|“[^”]*”|"[^"]*"/gu)];
+      text = text.replace(pattern, (match: string, offset: number) =>
+        quotes.some(quote => offset >= quote.index && offset < quote.index + quote[0].length)
+          ? match : replacement);
+    } else {
+      text = text.replace(pattern, replacement as string);
+    }
+  }
   return activity === "opposites" ? withoutSecondAnswer(text, language) : text;
 }
