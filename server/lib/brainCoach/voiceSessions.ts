@@ -221,11 +221,13 @@ export function exercisePrompt(activity: string, prompt: string, id: string, lan
   }
   return prompt;
 }
-export function publicStep(q: Row, index: number, language: string) {
+// `wording` may rephrase the delivered prompt only. It never reaches the scorer.
+export function publicStep(q: Row, index: number, language: string,
+  wording: (activity: string, prompt: string, language: string) => string = (_activity, prompt) => prompt) {
   const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
     params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
-      prompt: exercisePrompt(q.activity_key,q.prompt,q.id,language), answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : q.scorer_key === "engagement_only" ? "reflection" : "short_answer",
+      prompt: wording(q.activity_key,exercisePrompt(q.activity_key,q.prompt,q.id,language),language), answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : q.scorer_key === "engagement_only" ? "reflection" : "short_answer",
       questions: q.questions ?? [],
       voice_lines: script,
     } } };

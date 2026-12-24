@@ -1,10 +1,14 @@
 // @vitest-environment node
 import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
+import { publicStep } from "../lib/brainCoach/voiceSessions.js";
 import { exposurePayload, reviewedAnswer, sharedCoach } from "./sharedCoach.js";
 
 vi.mock("../db.js",()=>({pool:{
-  query:async(_:string,args:string[])=>({rows:[args[1]==="curious_minds"
+  query:async(_:string,args:string[])=>({rows:[args[1]==="word_order"
+    ? {id:"word",content_version:"1",activity_key:"word_order",level:1,scorer_key:"accepted_phrase",
+      max_points:1,prompt:"cat, boat, jacket. Which word is in position 2?",editorial_id:"word-order",questions:[]}
+    : args[1]==="curious_minds"
     ? {id:"c",content_version:"1",activity_key:"curious_minds",level:1,scorer_key:"engagement_only",
       max_points:0,prompt:"What surprised you today?",editorial_id:"reflection",questions:[]}
     : args[1]==="spoken_riddles" ? {id:"r",content_version:"1",activity_key:"spoken_riddles",level:1,
@@ -12,7 +16,7 @@ vi.mock("../db.js",()=>({pool:{
     : {id:"v",content_version:"1",activity_key:"opposites",level:1,
       scorer_key:"accepted_phrase",prompt:"Opposite of hot?",editorial_id:"sample",questions:[]}]}),
   connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.startsWith("select answer_key from")
-    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : {points:args[1]==="cold"?1:args[1]==="past"?null:0}]})})
+    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : {points:["cold","boat"].includes(args[1])?1:args[1]==="past"?null:0}]})})
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
@@ -26,7 +30,7 @@ const secret="synthetic-only-secret-for-local-test";
 async function request(body:object,valid=true){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
-  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles,memory_match");
+  vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles,memory_match,word_order");
   const stamp=String(Date.now());
   const signature=createHmac("sha256",secret).update("shared-coach/v1\n"+stamp+"\n"+JSON.stringify(body)).digest("hex");
   let status=200;
@@ -145,4 +149,22 @@ it("credits hits and deducts false alarms for listening tasks",async()=>{
 it("returns Memory Match composite separately from legacy efficiency points",async()=>{
   const body={action:"score",mode:"touch",language:"en",slots:[{activity:"memory_match",level:1,id:"mm",version:"1",raw:{reveals:["a","b","a","a","b","b","c","c"]}}]};
   expect((await request(body)).slots[0]).toMatchObject({correct:75,possible:100,compositeScore:90});
+});
+
+it("rephrases console prepare and pin while preserving catalogue prompts, app prompts and scoring", async () => {
+  const prompt = "cat, boat, jacket. Which word is in position 2?";
+  const wording = "Here are the words. cat, boat, jacket. What was the second word?";
+  const slot = { activity: "word_order", level: 1 };
+  const body = { mode: "voice", language: "en", slots: [slot] };
+  const pinned = { ...slot, id: "word", version: "1" };
+  expect((await request({ ...body, action: "prepare" })).slots[0])
+    .toMatchObject({ content: { payload: { prompt: wording } } });
+  expect((await request({ ...body, action: "pin", slots: [pinned] })).slots[0])
+    .toMatchObject({ content: { payload: { prompt: wording } } });
+  expect((await request({ ...body, action: "catalog" })).slots[0])
+    .toMatchObject({ candidates: [{ payload: { prompt } }] });
+  expect((await request({ ...body, action: "score", slots: [{ ...pinned, raw: { answer: "boat" } }] })).slots[0])
+    .toMatchObject({ correct: 1, possible: 1 });
+  expect(publicStep({ ...pinned, activity_key: "word_order", content_version: "1",
+    scorer_key: "accepted_phrase", prompt }, 0, "en-GB").content.payload.prompt).toBe(prompt);
 });
