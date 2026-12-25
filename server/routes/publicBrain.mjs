@@ -24,13 +24,12 @@ import {
 import { getContactPolicyForDeployment } from "../lib/contactPolicyStore.js";
 import { outboundDecision } from "../lib/outboundDecision.js";
 import { graph } from "./privateAppointment.js";
+import { locales, touchKeys } from "../lib/brainCoach/replenish.mjs";
+import { spokenSession } from "../lib/brainCoach/spokenCalls.mjs";
 import {
-  generate,
-  locales,
-  voiceKeys,
-  touchKeys,
-} from "../lib/brainCoach/replenish.mjs";
-import { redactPayload } from "../lib/brainCoach/publicPayload.js";
+  assetActivities, reportRows, scheduledActivities, scheduledMark, scheduledPlayPurpose,
+  scheduledPreview, scheduledReportPrefix, scheduledReportPurpose, scheduledReportToken, scheduledSteps,
+} from "../lib/brainCoach/scheduledBrainPlay.mjs";
 import {
   plan,
   owner,
@@ -44,6 +43,7 @@ import {
   linkNeeded,
   outcome,
   scheduledBrainFirstName,
+  isMissed,
 } from "../lib/brainSchedule.mjs";
 
 const env = process.env;
@@ -75,32 +75,6 @@ const scheduledGreetings = {
   fr: ["Bonjour", "Je suis votre assistant IA VYVA Brain Coach. C’est l’heure de votre séance. Est-ce un bon moment ?"],
   pt: ["Olá", "Sou o seu assistente de inteligência artificial da VYVA Brain Coach. Está na hora da sua sessão. É uma boa altura?"],
 };
-// Same validated items as the WhatsApp screen. The session ID seeds them, so a
-// retry repeats the same exercises.
-export function spokenExercises(p, session) {
-  const locale = locales.find((l) => l.startsWith(p.language + "-"));
-  const items = p.games
-    .filter((g) => voiceKeys.includes(g))
-    .map((g) => {
-      const { prompt, key: a } = generate(g, p.voiceLevel, locale, session);
-      return {
-        say: prompt,
-        ...(a.details
-          ? {
-              ask: a.details.map((d) => ({
-                question: d.question,
-                answer: d.variants[0],
-              })),
-            }
-          : {
-              answer: a.participation
-                ? "participation"
-                : (a.primary ?? a.number ?? a.count ?? a.sequence.join(" ")),
-            }),
-      };
-    });
-  return items.length ? JSON.stringify(items) : "none";
-}
 async function voice(path, body) {
   const r = await fetch("https://api.elevenlabs.io/v1/convai/" + path, {
     headers: {
@@ -125,6 +99,14 @@ const templates = async (c, name) =>
         name,
     )
   ).data || [];
+async function touchTemplateReady(c, p) {
+  return (await templates(c, template)).filter((t) =>
+    t.name === template && t.category === "UTILITY" && t.status === "APPROVED" &&
+    t.language === language(p.language) && t.components?.some((x) =>
+      x.type === "BUTTONS" && x.buttons?.length === 1 && x.buttons[0].type === "URL" &&
+      x.buttons[0].url === "https://v2.vyva.life/brain-coach/scheduled#{{1}}"),
+  ).length === 1;
+}
 async function eligible(c, phone, p, initial) {
   return canDeliver(c, phone, p, initial);
 }
@@ -165,27 +147,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
       info.agent_id === agent() && supportsWhatsAppWorkflow(info) &&
       settings.calling?.status === "ENABLED" &&
       settings.calling?.call_icon_visibility === "DISABLE_ALL";
-  } else if (linkNeeded(p) && !p.attempt) {
-    const list = await templates(c, template);
-    if (
-      list.filter(
-        (t) =>
-          t.name === template &&
-          t.category === "UTILITY" &&
-          t.status === "APPROVED" &&
-          t.language === language(p.language) &&
-          t.components?.some(
-            (x) =>
-              x.type === "BUTTONS" &&
-              x.buttons?.length === 1 &&
-              x.buttons[0].type === "URL" &&
-              x.buttons[0].url ===
-                "https://v2.vyva.life/brain-coach/scheduled#{{1}}",
-          ),
-      ).length !== 1
-    )
-      return false;
-  }
+  } else if (linkNeeded(p) && !p.attempt && !(await touchTemplateReady(c, p))) return false;
   if (p.channel === "whatsapp" && (!wellness || p.mode === "touch"))
     return true;
   if (
@@ -290,16 +252,16 @@ export async function inboundSchedule(payload, secret, handled, receiveBrain) {
     }
   }
 }
-async function modify(id, call, fn) {
-  return updateCall(id, call, fn, { read, change });
+async function modify(id, call, fn, metadataFor) {
+  return updateCall(id, call, fn, { read, change, metadataFor });
 }
-export async function updateCall(id, call, fn, { read, change }) {
+export async function updateCall(id, call, fn, { read, change, metadataFor = (old, active) => ({ ...old, active }) }) {
   for (let i = 0; i < 4; i++) {
     const old = await read(pool, id);
     if (!old?.active || old.active.call !== call) return false;
     const active = fn(old.active);
     if (!active) return false;
-    if (await change(pool, id, old, { ...old, active })) return true;
+    if (await change(pool, id, old, metadataFor(old, active))) return true;
   }
   throw Error("Concurrent schedule update");
 }
@@ -315,9 +277,22 @@ export async function finishBrain(event) {
   const { id } = owner(c.key, phone);
   const p = (await read(pool, id))?.active;
   if (p && p.line === c.route.line)
-    await modify(id, p.call, (current) =>
-      outcome(current, event, c.route, agent(), phone, Date.now()),
-    );
+    await modify(id, p.call, (current) => {
+      const result = outcome(current, event, c.route, agent(), phone, Date.now());
+      const reason = String(d.failure_reason ?? d.metadata?.termination_reason ?? "").toLowerCase();
+      // Nobody heard the exercises, so the next session may use them.
+      return result && {
+        ...result,
+        unanswered: event.type === "call_initiation_failure" || (d.status === "failed" && isMissed(reason)),
+      };
+    }, (old, active) => ({
+      ...old,
+      active,
+      // Rebooking replaces active, so discard missed picks in the same write.
+      ...(active.unanswered && old.heard?.session === active.session
+        ? { heard: { ...old.heard, picked: {} } }
+        : {}),
+    }));
 }
 
 async function deliver({ id, metadata: old }) {
@@ -344,12 +319,30 @@ async function deliver({ id, metadata: old }) {
   if (Date.now() - p.due >= 120000) return;
   const waVoice = whatsappVoice(p);
   const { state, token } = claim(p, now, waVoice ? (plan) => plan.mode === "dual" : linkNeeded);
-  const voiceTicket = waVoice ? "bc2_" + randomBytes(32).toString("hex") : null;
+  state.unanswered = false;
+  const spoken = p.channel === "phone" || waVoice
+    ? spokenSession(p, state.session, old.heard, p.unanswered === true && old.heard?.session === p.session,
+        waVoice ? 50 : undefined)
+    : null;
+  const empty = spoken && !spoken.ready.length && p.mode === "voice";
+  if (empty) state.outcome = "no_exercises";
+  const voiceTicket = waVoice && spoken.ready.length ? "bc2_" + randomBytes(32).toString("hex") : null;
+  if (waVoice && token && !voiceTicket && !(await touchTemplateReady(c, p)))
+    throw Error("Delivery unavailable");
   if (voiceTicket) {
     state.whatsAppVoice = { ticket: hash(voiceTicket), status: "sending",
-      practice: pinnedVoicePractice(p, state.session) };
+      practice: pinnedVoicePractice(p, spoken.items), heard: spoken.heard };
+  } else if (waVoice) {
+    delete state.whatsAppVoice;
   }
-  if (!(await change(pool, id, old, { ...old, active: state }))) return;
+  if (!(await change(pool, id, old, {
+    ...old, ...(spoken && !waVoice ? { heard: spoken.heard } : {}), active: state,
+  }))) return;
+  if (spoken?.short.length)
+    console.warn("brain_exercises_short", p.language, p.voiceLevel, spoken.short.join(","));
+  if (spoken?.low.length)
+    console.warn("brain_exercises_low", p.language, p.voiceLevel, spoken.low.join(","));
+  if (empty) return;
   const current = async () =>
     Date.now() - p.due < 120000 &&
     (await read(pool, id))?.active?.call === state.call;
@@ -359,7 +352,7 @@ async function deliver({ id, metadata: old }) {
       to: phone.slice(1),
       type: "template",
       template: {
-        name: waVoice ? whatsappTemplate(p.mode) : template,
+        name: voiceTicket ? whatsappTemplate(p.mode) : template,
         language: { code: language(p.language) },
         components: [
           ...(token ? [{ type: "button", sub_type: "url", index: "0",
@@ -372,7 +365,7 @@ async function deliver({ id, metadata: old }) {
       ...v,
       message: hash(receipt),
       outcome: p.channel === "whatsapp" ? "sent" : "claimed",
-      ...(waVoice ? { whatsAppVoice: { ...v.whatsAppVoice, status: "invited" } } : {}),
+      ...(voiceTicket ? { whatsAppVoice: { ...v.whatsAppVoice, status: "invited" } } : {}),
     }));
   }
   if (p.channel !== "phone" || !(await current())) return;
@@ -395,10 +388,10 @@ async function deliver({ id, metadata: old }) {
         session_id: state.session,
         session_mode: p.mode,
         voice_games:
-          p.games.filter((g) => voiceKeys.includes(g)).join(",") || "none",
+          spoken.ready.join(",") || "none",
         touch_games:
           p.games.filter((g) => touchKeys.includes(g)).join(",") || "none",
-        voice_exercises: spokenExercises(p, state.session),
+        voice_exercises: spoken.exercises,
         voice_level: p.voiceLevel || 0,
         touch_level: p.touchLevel || 0,
         attempt: p.attempt + 1,
@@ -501,6 +494,9 @@ export async function connectBrainWhatsApp(call, sender) {
     await act("pre_accept", reply.answer);
     if (!(await current())) throw Error("Booking cancelled");
     await act("accept", reply.answer);
+    if (voiceCall.heard) await modify(id, p.call, (active) =>
+      active.whatsAppVoice?.callId === call.id ? active : undefined,
+    (record, active) => ({ ...record, active, heard: voiceCall.heard }));
   } catch {
     await act("terminate").catch(() => undefined);
     await modify(id, p.call, (active) => ({ ...active, whatsAppVoice: {
@@ -566,93 +562,181 @@ export async function brainWhatsAppResults(req, res) {
   } catch { return res.sendStatus(503); }
 }
 
-// Only return exercises, never a phone number, profile or schedule.
-// Claim on a deliberate tap, not a WhatsApp link preview.
-export async function playBrain(req, res) {
+const ticketPattern = /^bc0311ff22aa[a-f0-9]{52}$/;
+const playTokenPattern = /^[a-f0-9]{64}$/;
+const reportTemplate = "vyva_brain_coach_progress_v2";
+const reportButton = "https://console.vyva.life/member/brain-coach/report#{{1}}";
+
+function privateResponse(res) {
   res.set("Cache-Control", "private, no-store");
-  const token = req.body?.ticket;
-  if (
-    !key() ||
-    typeof token !== "string" ||
-    !/^bc0311ff22aa[a-f0-9]{52}$/.test(token)
-  )
-    return res.sendStatus(400);
+  res.set("Referrer-Policy", "no-referrer");
+}
+
+async function findTicket(ticket) {
+  if (!key() || typeof ticket !== "string" || !ticketPattern.test(ticket)) return;
+  const { rows } = await pool.query(
+    `select id,metadata from communications_log where purpose=$1 and
+      metadata->'active'->>'ticket'=$2 and (metadata->'active'->>'expires')::bigint>$3 limit 2`,
+    [purpose, hash(ticket), Date.now()],
+  );
+  return rows.length === 1 ? rows[0] : undefined;
+}
+
+export async function previewBrain(req, res) {
+  privateResponse(res);
   try {
-    const { rows } = await pool.query(
-      `select id,metadata from communications_log where purpose=$1 and
-   metadata->'active'->>'ticket'=$2 and (metadata->'active'->>'expires')::bigint>$3 limit 2`,
-      [purpose, hash(token), Date.now()],
-    );
-    if (rows.length !== 1) return res.sendStatus(410);
-    const { id, metadata: old } = rows[0],
-      p = old.active;
-    const locale = locales.find((l) => l.startsWith(p.language + "-"));
-    const assets = (
-      await pool.query(
-        "select id,to_jsonb(a)->>'kind' as kind,labels,attributes,activity_key from public.bc_content_assets a where is_active and activity_key=any($1::text[]) order by id",
-        [
-          p.games.filter((k) =>
-            ["face_name_match", "category_sort"].includes(k),
-          ),
-        ],
-      )
-    ).rows;
-    const pools = Object.fromEntries(
-      ["face_name_match", "category_sort"].map((k) => [
-        k,
-        assets.filter((a) => a.activity_key === k).map((a) => a.id),
-      ]),
-    );
-    const steps = p.games
-      .filter((k) => (p.channel === "whatsapp" && !whatsappVoice(p)) || touchKeys.includes(k))
-      .map((k, i) => {
-        const spoken = voiceKeys.includes(k),
-          level = spoken ? p.voiceLevel : p.touchLevel;
-        const item = generate(k, level, locale, p.session, pools);
-        if (spoken) {
-          const a = item.key;
-          return {
-            prompt: [
-              item.prompt,
-              ...(a.details || []).map((d) => d.question),
-            ].join(" "),
-            answer:
-              a.primary ??
-              a.number ??
-              a.count ??
-              a.sequence?.join(" ") ??
-              a.details?.map((d) => d.question + " " + d.variants[0]).join(" "),
-          };
-        }
-        const ids = item.payload.persona_ids || item.payload.card_ids || [];
-        return {
-          step_index: i,
-          activity_key: k,
-          area: "brain",
-          level,
-          params: {},
-          completed: false,
-          content: {
-            id: randomUUID(),
-            language: p.language,
-            content_version: "bank19",
-            payload: redactPayload(k, item.payload),
-          },
-          assets: assets.filter(
-            (a) => a.activity_key === k && ids.includes(a.id),
-          ),
-        };
-      });
-    if (
-      !steps.length ||
-      Date.now() >= p.expires ||
-      !(await change(pool, id, old, { ...old, active: { ...p, ticket: null } }))
-    )
-      return res.sendStatus(410);
-    return res.json({ steps, language: p.language, session: p.session });
+    const row = await findTicket(req.body?.ticket);
+    if (!row) return res.sendStatus(410);
+    const plan = row.metadata.active;
+    const activities = scheduledActivities(plan);
+    if (!activities.length) return res.sendStatus(410);
+    return res.json(scheduledPreview(plan, activities));
   } catch {
     return res.sendStatus(503);
   }
 }
 
+// Claim the ticket and create the play record in the same statement.
+export async function playBrain(req, res) {
+  privateResponse(res);
+  try {
+    const row = await findTicket(req.body?.ticket);
+    if (!row) return res.sendStatus(410);
+    const { id, metadata: old } = row, plan = old.active;
+    const activities = scheduledActivities(plan);
+    if (!activities.length) return res.sendStatus(410);
+    const assets = (await pool.query(
+      "select id,to_jsonb(a)->>'kind' as kind,labels,attributes,activity_key from public.bc_content_assets a where is_active and activity_key=any($1::text[]) order by id",
+      [activities.map(({ activity }) => activity).filter(activity => assetActivities.includes(activity))],
+    )).rows;
+    const access = randomBytes(32).toString("hex");
+    const play = { ...scheduledPreview(plan, activities), assets, session: plan.session,
+      scheduleId: id, confirmed: plan.confirmed, sender: plan.sender,
+      expires: Date.now() + 2 * 3600000, marks: [] };
+    const steps = scheduledSteps(play);
+    const claimed = await pool.query(
+      `with claimed as (
+        update communications_log set metadata=$4::jsonb where id=$1 and purpose=$2 and metadata=$3::jsonb
+          and (metadata->'active'->>'expires')::bigint>$5 returning id
+      )
+      insert into communications_log (channel,recipient,purpose,status,metadata)
+        select 'web',$6,$7,'accepted',$8::jsonb from claimed returning id`,
+      [id, purpose, JSON.stringify(old), JSON.stringify({ ...old, active: { ...plan, ticket: null } }),
+        Date.now(), hash(access), scheduledPlayPurpose, JSON.stringify(play)],
+    );
+    if (claimed.rows.length !== 1) return res.sendStatus(410);
+    return res.json({ steps, language: play.language, session: play.session, playToken: access });
+  } catch {
+    return res.sendStatus(503);
+  }
+}
+
+function reportDestination(schedule, play) {
+  const active = schedule?.active;
+  if (!active || active.confirmed !== play.confirmed || active.sender !== play.sender) return;
+  const phone = reveal(key(), active.number);
+  if (!phone) return;
+  const c = forPhone(phone);
+  if (c?.route.phoneId === play.sender && owner(c.key, phone).id === play.scheduleId) return { c, phone };
+}
+
+async function sendPlayReport(play) {
+  const rows = reportRows(play.marks);
+  const relay = liveScheduledRelayKey();
+  if (!rows.length || !relay || !["1", "true"].includes(env.META_VYVA_HEALTH_SEND_ENABLED)) return;
+  const destination = reportDestination(await read(pool, play.scheduleId), play);
+  if (!destination) return;
+  const { c, phone } = destination;
+  if (await scheduledContactOptedOut(relay, phone)) return;
+  const list = await templates(c, reportTemplate);
+  if (list.filter(item => item.name === reportTemplate && item.status === "APPROVED" &&
+    item.category === "UTILITY" && item.language === language(play.language) &&
+    item.components?.some(component => component.type === "BUTTONS" &&
+      component.buttons?.length === 1 && component.buttons[0].type === "URL" &&
+      component.buttons[0].url === reportButton)).length !== 1) {
+    console.warn("brain_scheduled_report_template_unavailable", play.language, c.route.country);
+    return;
+  }
+
+  const token = scheduledReportPrefix + randomBytes(26).toString("hex");
+  await pool.query(
+    `insert into communications_log (channel,recipient,purpose,status,metadata)
+      values ('web',$1,$2,'accepted',$3::jsonb)`,
+    [hash(token), scheduledReportPurpose,
+      JSON.stringify({ language: play.language, date: play.date, rows, expires: Date.now() + 30 * 86400000 })],
+  );
+  // Recheck after the provider preflight so an intervening STOP blocks delivery.
+  if (!reportDestination(await read(pool, play.scheduleId), play) || await scheduledContactOptedOut(relay, phone)) return;
+  await send(c, {
+    messaging_product: "whatsapp", to: phone.slice(1), type: "template",
+    template: {
+      name: reportTemplate, language: { code: language(play.language) },
+      components: [
+        { type: "body", parameters: [{ type: "text", text: String(rows.length) }] },
+        { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: token }] },
+      ],
+    },
+  });
+}
+
+export async function recordBrainStep(req, res) {
+  privateResponse(res);
+  const body = req.body;
+  if (!body || typeof body.playToken !== "string" || !playTokenPattern.test(body.playToken) ||
+    !Number.isSafeInteger(body.index) || body.index < 0 || typeof body.skipped !== "boolean" ||
+    Object.keys(body).some(field => !["playToken", "index", "skipped", "raw"].includes(field)))
+    return res.sendStatus(400);
+  if (!key()) return res.sendStatus(410);
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { rows } = await pool.query(
+        `select id,metadata from communications_log where purpose=$1 and recipient=$2
+         and (metadata->>'expires')::bigint>$3 limit 2`,
+        [scheduledPlayPurpose, hash(body.playToken), Date.now()],
+      );
+      if (rows.length !== 1) return res.sendStatus(410);
+      const { id, metadata: play } = rows[0];
+      if (body.index < play.marks.length) return res.json({ marks: play.marks });
+      const step = play.activities[body.index];
+      if (!step || body.index !== play.marks.length) return res.sendStatus(409);
+      const mark = scheduledMark(play, step, body);
+      if (!mark) return res.sendStatus(422);
+      const updated = { ...play, marks: [...play.marks, mark] };
+      const saved = await pool.query(
+        `update communications_log set metadata=$4::jsonb where id=$1 and purpose=$2 and metadata=$3::jsonb
+           and (metadata->>'expires')::bigint>$5 returning id`,
+        [id, scheduledPlayPurpose, JSON.stringify(play), JSON.stringify(updated), Date.now()],
+      );
+      if (!saved.rows.length) continue;
+      // Only the request that commits the final mark may send, even after a lost response.
+      if (updated.marks.length === play.activities.length) {
+        try { await sendPlayReport(updated); }
+        catch { console.warn("brain_scheduled_report_failed"); }
+      }
+      return res.json({ marks: updated.marks });
+    }
+  } catch {
+    return res.sendStatus(503);
+  }
+  return res.sendStatus(503);
+}
+
+export async function readBrainReport(req, res) {
+  privateResponse(res);
+  const token = req.body?.token;
+  if (!key() || typeof token !== "string" || !scheduledReportToken.test(token)) return res.sendStatus(404);
+  try {
+    const { rows } = await pool.query(
+      `select metadata from communications_log where purpose=$1 and recipient=$2
+       and (metadata->>'expires')::bigint>$3 limit 2`,
+      [scheduledReportPurpose, hash(token), Date.now()],
+    );
+    if (rows.length !== 1) return res.sendStatus(404);
+    const { language, date, rows: marks } = rows[0].metadata;
+    return res.json({ language, date, rows: marks.map(({ activity, level, correct, possible }) =>
+      ({ activity, level, correct, possible })) });
+  } catch {
+    return res.sendStatus(503);
+  }
+}
 export { key, forPhone, voice, send };

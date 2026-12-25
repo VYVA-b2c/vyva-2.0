@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {"deploymentEnabled": {"codex/b2c-demo-whatsapp-voice": false}},
   "framework": "vite",
   "buildCommand": "node --import tsx scripts/verify-shared-memory.mjs && npm run build:client && node scripts/check-whatsapp-release.mjs",
   "installCommand": "npm ci",

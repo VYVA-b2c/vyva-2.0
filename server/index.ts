@@ -86,7 +86,7 @@ import { accountAuditRouter } from "./routes/accountAudit.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
-import {confirmBrain,playBrain,brainWhatsAppFeedback,brainWhatsAppResults} from "./routes/publicBrain.mjs";
+import {brainWhatsAppFeedback,brainWhatsAppResults,confirmBrain,playBrain,previewBrain,readBrainReport,recordBrainStep} from "./routes/publicBrain.mjs";
 import { checkinDiagnostic } from "./routes/checkinDiagnostic.js";
 import { requestWeeklyCheckin } from "./routes/publicCheckin.js";
 import { checkAppointment, requestAppointment } from "./routes/privateAppointment.js";
@@ -275,6 +275,9 @@ app.post(
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
+app.post("/api/public/brain/session/preview", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), previewBrain);
+app.post("/api/public/brain/session/result", rateLimit({ windowMs:60000,limit:90 }), express.json({limit:"16kb"}), recordBrainStep);
+app.post("/api/public/brain/report", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), readBrainReport);
 app.post("/api/public/wellness/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playWellness);
 app.post("/api/public/checkin/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), requestWeeklyCheckin);
 app.post("/api/private/checkin/readiness", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"1kb"}), checkAppointment);

@@ -55,12 +55,12 @@ function copy(step: EngineStep) {
 }
 
 const sequenceGuides = {
-  it: { watch: "Guarda le immagini.", forward: "Poi toccale nello stesso ordine.", reverse: "Poi toccale in ordine inverso.", tap: "Tocca le immagini nello stesso ordine.", tapReverse: "Tocca le immagini in ordine inverso.", undo: "Annulla", submit: "Controlla", selected: "Immagini scelte", error: "Salvataggio non riuscito. Riprova." },
-  en: { watch: "Watch the pictures.", forward: "Then tap them in order.", reverse: "Then tap them in reverse order.", tap: "Tap the pictures in the same order.", tapReverse: "Tap the pictures in reverse order.", undo: "Undo", submit: "Check answer", selected: "Pictures selected", error: "Could not save. Please try again." },
-  de: { watch: "Sehen Sie zu, wie die Bilder nacheinander erscheinen.", forward: "Tippen Sie danach auf dieselben Bilder in derselben Reihenfolge.", reverse: "Tippen Sie danach in umgekehrter Reihenfolge auf die Bilder.", tap: "Tippen Sie in derselben Reihenfolge auf die Bilder.", tapReverse: "Tippen Sie in umgekehrter Reihenfolge auf die Bilder.", undo: "Rückgängig", submit: "Antwort prüfen", selected: "Bilder ausgewählt", error: "Speichern fehlgeschlagen. Bitte erneut versuchen." },
-  es: { watch: "Observe cómo aparecen las imágenes una por una.", forward: "Después, toque las mismas imágenes en el mismo orden.", reverse: "Después, toque las imágenes en orden inverso.", tap: "Toque las imágenes en el mismo orden.", tapReverse: "Toque las imágenes en orden inverso.", undo: "Deshacer", submit: "Comprobar respuesta", selected: "Imágenes seleccionadas", error: "No se pudo guardar. Inténtelo de nuevo." },
-  fr: { watch: "Regardez les images apparaître une par une.", forward: "Puis touchez les mêmes images dans le même ordre.", reverse: "Puis touchez les images dans l'ordre inverse.", tap: "Touchez les images dans le même ordre.", tapReverse: "Touchez les images dans l'ordre inverse.", undo: "Annuler", submit: "Vérifier la réponse", selected: "Images sélectionnées", error: "Impossible d'enregistrer. Veuillez réessayer." },
-  pt: { watch: "Observe as imagens a aparecerem uma a uma.", forward: "Depois, toque nas mesmas imagens pela mesma ordem.", reverse: "Depois, toque nas imagens pela ordem inversa.", tap: "Toque nas imagens pela mesma ordem.", tapReverse: "Toque nas imagens pela ordem inversa.", undo: "Desfazer", submit: "Verificar resposta", selected: "Imagens selecionadas", error: "Não foi possível guardar. Tente novamente." },
+  it: { forward: "Ricorda l’ordine delle immagini.", reverse: "Ricorda l’ordine, poi invertilo.", tap: "Tocca in ordine.", tapReverse: "Tocca in ordine inverso.", undo: "Annulla", submit: "Controlla", selected: "Immagini scelte", error: "Salvataggio non riuscito. Riprova." },
+  en: { forward: "Remember the order.", reverse: "Remember the order, then reverse it.", tap: "Tap in the same order.", tapReverse: "Tap in reverse order.", undo: "Undo", submit: "Check answer", selected: "Pictures selected", error: "Could not save. Please try again." },
+  de: { forward: "Merken Sie sich die Reihenfolge.", reverse: "Merken Sie sich die Reihenfolge und kehren Sie sie um.", tap: "Tippen Sie in derselben Reihenfolge.", tapReverse: "Tippen Sie in umgekehrter Reihenfolge.", undo: "Rückgängig", submit: "Antwort prüfen", selected: "Bilder ausgewählt", error: "Speichern fehlgeschlagen. Bitte erneut versuchen." },
+  es: { forward: "Recuerde el orden de las imágenes.", reverse: "Recuerde el orden y luego inviértalo.", tap: "Toque en el mismo orden.", tapReverse: "Toque en orden inverso.", undo: "Deshacer", submit: "Comprobar respuesta", selected: "Imágenes seleccionadas", error: "No se pudo guardar. Inténtelo de nuevo." },
+  fr: { forward: "Retenez l'ordre des images.", reverse: "Retenez l'ordre, puis inversez-le.", tap: "Touchez dans le même ordre.", tapReverse: "Touchez dans l'ordre inverse.", undo: "Annuler", submit: "Vérifier la réponse", selected: "Images sélectionnées", error: "Impossible d'enregistrer. Veuillez réessayer." },
+  pt: { forward: "Memorize a ordem das imagens.", reverse: "Memorize a ordem e depois inverta-a.", tap: "Toque pela mesma ordem.", tapReverse: "Toque pela ordem inversa.", undo: "Desfazer", submit: "Verificar resposta", selected: "Imagens selecionadas", error: "Não foi possível guardar. Tente novamente." },
 } as const;
 
 function shuffled<T>(items: T[]) {
@@ -77,17 +77,18 @@ function titleFor(activity: string): string {
   return "Sequence Memory";
 }
 
-function Frame({ exit = "Exit", title, prompt, onExit, children }: { exit?: string; title: string; prompt?: string; onExit: () => void; children: React.ReactNode }) {
+function Frame({ exit = "Exit", title, prompt, onExit, children, compact = false }: { exit?: string; title: string; prompt?: string; onExit: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
     <main className="min-h-screen bg-[#F9F5FC] px-3 py-4 text-[#2F2038]" data-testid="engine-memory-game">
       <div className="engine-memory-body mx-auto max-w-2xl space-y-4 rounded-[26px] border border-[#E7D8F3] bg-white p-4 shadow-vyva-card sm:p-6">
         <div className="engine-memory-header flex items-start justify-between gap-4">
-          <div>
+          <div className={compact ? "min-w-0" : undefined}>
             <h1 className="text-2xl font-black">{title}</h1>
-            {prompt ? <p className="mt-2 text-balance text-[19px] font-bold leading-snug text-[#2B2233]">{prompt}</p> : null}
+            {!compact && prompt ? <p className="mt-2 text-balance text-[19px] font-bold leading-snug text-[#2B2233]">{prompt}</p> : null}
           </div>
-          <button type="button" className="engine-memory-exit rounded-full border px-4 py-2" onClick={onExit}>{exit}</button>
+          <button type="button" className={compact ? "min-h-11 shrink-0 rounded-full border px-3 text-sm" : "engine-memory-exit rounded-full border px-4 py-2"} onClick={onExit}>{exit}</button>
         </div>
+        {compact && prompt ? <p className="text-lg font-semibold leading-snug">{prompt}</p> : null}
         {children}
       </div>
     </main>
@@ -241,11 +242,12 @@ function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit
     catch { submitted.current=false; setSubmitting(false); setFailed(true); }
   };
   const active = phase === "watch" ? tileList.find(tile=>tile.id===sequence[Math.max(previewIndex,0)]) : undefined;
-  const readyPrompt=!payload.source_variant_id && typeof payload.prompt === "string" ? payload.prompt : `${guide.watch} ${payload.reverse===true?guide.reverse:guide.forward}`;
+  const readyPrompt=payload.reverse===true?guide.reverse:guide.forward;
   const tapPrompt=payload.reverse===true?guide.tapReverse:guide.tap;
   return (
-    <Frame exit={ui.exit} title={ui.sequence} prompt={phase==='ready'?readyPrompt:undefined} onExit={onExit}>
-      {phase === "watch" ? <div className="space-y-3" aria-live="polite">
+    <Frame compact exit={ui.exit} title={ui.sequence} prompt={phase==='ready'?readyPrompt:undefined} onExit={onExit}>
+      {phase === "ready" ? <button type="button" data-testid="button-engine-sequence-start" className={coachActionClass} onClick={()=>setPhase("watch")}>{ui.start}</button>
+      : phase === "watch" ? <div className="space-y-3" aria-live="polite">
         <div className="flex items-center justify-between font-bold"><span>{ui.watch}</span><span>{Math.max(previewIndex+1,1)} / {sequence.length}</span></div>
         <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-purple-700 bg-purple-50 p-4 text-center" data-testid="engine-sequence-spotlight">
           <span className="text-6xl" aria-hidden={Boolean(active?.emoji&&active?.label)}>{active?.emoji ?? active?.label ?? active?.id}</span>
@@ -253,9 +255,9 @@ function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-purple-100" aria-hidden="true"><div className="h-full rounded-full bg-purple-700 transition-all" style={{width:`${Math.max(previewIndex+1,1)/Math.max(sequence.length,1)*100}%`}}/></div>
       </div> : <>
-        {phase === "recall" ? <div className="space-y-2">
+        <div className="space-y-2">
           <p className="sr-only">{ui.turn}</p>
-          <p className="rounded-2xl bg-purple-50 p-3 text-center text-[19px] font-bold leading-snug text-vyva-purple">{tapPrompt}</p>
+          <p className="rounded-xl bg-purple-50 px-2 py-2 text-center text-base font-bold leading-snug text-vyva-purple">{tapPrompt}</p>
           <div className="sr-only" aria-live="polite"><span>{guide.selected}</span><strong>{taps.length} / {sequence.length}</strong></div>
           <div className="flex min-h-12 flex-wrap justify-center gap-2" data-testid="engine-sequence-selection">
             {Array.from({length:sequence.length},(_,index)=>{
@@ -265,19 +267,19 @@ function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit
               </span>;
             })}
           </div>
-        </div>:null}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        </div>
+        <div className="grid grid-cols-3 gap-2">
           {tileList.map((tile)=>(
-            <button key={tile.id} type="button" data-testid={`engine-sequence-tile-${tile.id}`} disabled={phase!=="recall"||taps.length>=sequence.length||submitting} onClick={()=>tap(tile.id)} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-purple-200 bg-white p-2 text-center focus-visible:ring-2 focus-visible:ring-purple-700" aria-label={tile.label??tile.id}>
+            <button key={tile.id} type="button" data-testid={`engine-sequence-tile-${tile.id}`} disabled={taps.length>=sequence.length||submitting} onClick={()=>tap(tile.id)} className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-2 border-purple-200 bg-white p-1 text-center focus-visible:ring-2 focus-visible:ring-purple-700" aria-label={tile.label??tile.id}>
               <span className="text-3xl" aria-hidden={Boolean(tile.label)}>{tile.emoji??tile.label??tile.id}</span>
-              {tile.emoji&&tile.label?<span className="text-sm font-semibold capitalize">{tile.label}</span>:null}
+              {tile.emoji&&tile.label?<span className="max-w-full break-words text-xs font-semibold capitalize">{tile.label}</span>:null}
             </button>
           ))}
         </div>
-        {phase === "ready" ? <button type="button" data-testid="button-engine-sequence-start" className={coachActionClass} onClick={()=>setPhase("watch")}>{ui.start}</button> : <div className="flex gap-2">
+        <div className="flex gap-2">
           <button type="button" data-testid="button-engine-sequence-undo" disabled={!taps.length||submitting} className="rounded-full border border-purple-200 px-4 py-3 font-bold disabled:opacity-50" onClick={()=>setTaps(previous=>previous.slice(0,-1))}>{guide.undo}</button>
           <button type="button" data-testid="button-engine-sequence-submit" disabled={submitting||taps.length!==sequence.length||!sequence.length} className="min-h-14 flex-1 rounded-full bg-vyva-purple px-4 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void finish()}>{guide.submit}</button>
-        </div>}
+        </div>
         {failed?<p role="alert" className="text-sm font-bold text-red-700">{guide.error}</p>:null}
       </>}
     </Frame>

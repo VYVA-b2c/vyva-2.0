@@ -36,7 +36,11 @@ const checkinInvite=(()=>{
   let requested=false,wellnessSent=false
   const message=channel==='whatsapp'
   const controls={}
-  const profile=personal.forCheckin().profil||{}
+  const snapshot=personal.forCheckin()
+  const profile=snapshot.profil||{}
+  if(hasCheck&&!message&&snapshot.proche){
+   payload.proche={...snapshot.proche,participant_first_name:contacts.firstName().slice(0,100)}
+  }
   let enhanced=false
   function fields(flags){
    const input=(key,title,value='')=>{
@@ -85,7 +89,7 @@ const checkinInvite=(()=>{
   }
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -134,6 +138,7 @@ const checkinInvite=(()=>{
      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
     })
+    if(res.status===422){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Impossible d’activer les alertes. Vérifiez les coordonnées de votre proche et vos choix.';return}
     if(res.status===429){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Vérifiez WhatsApp ou réessayez dans une minute.';return}
     if(res.status!==202||(await res.json()).status!=='pending')throw Error()
     }

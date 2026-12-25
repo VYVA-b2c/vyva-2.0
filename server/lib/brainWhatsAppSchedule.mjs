@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { hash } from "./privateAppointment.mjs";
-import { generate, locales, voiceKeys } from "./brainCoach/replenish.mjs";
 
 export const whatsappVoice = (plan) =>
   plan.channel === "whatsapp" && plan.whatsappVoiceCall === true && ["voice", "dual"].includes(plan.mode);
@@ -30,12 +29,8 @@ export function whatsappVoiceButton(ticket, mode) {
     parameters: [{ type: "ttl_minutes", ttl_minutes: 60 }, { type: "payload", payload: ticket }] };
 }
 
-export function pinnedVoicePractice(plan, session) {
-  const locale = locales.find((value) => value.startsWith(plan.language + "-"));
-  const items = plan.games.filter((game) => voiceKeys.includes(game)).map((game) => {
-    const { prompt, key } = generate(game, plan.voiceLevel, locale, session);
-    return { id: game, activity: game, prompt, questions: key.details?.map((q) => q.question) ?? [], key };
-  });
+export function pinnedVoicePractice(plan, selected) {
+  const items = selected.map((item) => ({ ...item, questions: item.key.details?.map((q) => q.question) ?? [] }));
   return { language: plan.language, difficulty: plan.voiceLevel, items };
 }
 
@@ -46,6 +41,13 @@ export function publicVoicePractice({ language, difficulty, items }) {
 
 const words = (value) => String(value).normalize("NFKC").toLowerCase()
   .trim().replace(/[.,!?;:]+$/u, "").replace(/\s+/gu, " ");
+const leadingArticle = {
+  en: /^(?:a|an|the) /u,
+  es: /^(?:el|la|los|las|un|una|unos|unas) /u,
+  de: /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines) /u,
+  fr: /^(?:(?:le|la|les|un|une|des) |l['’])/u,
+  pt: /^(?:o|a|os|as|um|uma|uns|umas) /u,
+};
 
 export async function voiceFeedback(practice, { itemId, questionIndex, answer }, numericScore) {
   const item = practice.items.find(({ id }) => id === itemId);
@@ -68,8 +70,10 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer },
     return score === 1 ? { feedback: "correct" } : score === 0
       ? { feedback: "incorrect", reviewAnswer: String(number) } : { feedback: "unclear" };
   }
-  const variants = key.details?.[questionIndex]?.variants ?? key.accept ?? [];
-  if (variants.map(words).includes(candidate)) return { feedback: "correct" };
+  const variants = (key.details?.[questionIndex]?.variants ?? key.accept ?? []).map(words);
+  const article = leadingArticle[practice.language];
+  if (variants.includes(candidate) || (article && variants.includes(candidate.replace(article, ""))))
+    return { feedback: "correct" };
   if (key.reject?.map(words).includes(candidate)) return { feedback: "incorrect", reviewAnswer: key.primary };
   return { feedback: "unclear" };
 }
