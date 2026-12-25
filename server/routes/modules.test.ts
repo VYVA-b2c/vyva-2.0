@@ -43,7 +43,7 @@ const { modulesRouter } = await import("./modules.js");
 
 const app = express();
 app.use(express.json(), (req, _res, next) => {
-  req.user = { id: "user_1", email: "member@example.invalid", ...(req.headers.authorization ? { authProvider: "legacy" as const } : {}) };
+  req.user = { id: req.get("x-test-user") ?? "user_1", email: "member@example.invalid", ...(req.headers.authorization ? { authProvider: "legacy" as const } : {}) };
   req.language = "es";
   next();
 });
@@ -170,3 +170,10 @@ test.each([["LIFE_BOOK_ENABLED", "false"], ["LIFE_BOOK_URL", "http://os.example"
     await open().expect(404);
     expect(os).not.toHaveBeenCalled();
   });
+
+test("one person's repeated requests are limited without affecting anyone else", async () => {
+  const as = (user: string) => call("get").set("x-test-user", user);
+  for (let i = 0; i < 60; i++) expect((await as("busy")).status).toBe(200);
+  expect((await as("busy")).status).toBe(429);
+  expect((await as("other")).status).toBe(200);
+});

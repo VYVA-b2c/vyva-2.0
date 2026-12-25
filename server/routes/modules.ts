@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { pool } from "../db.js";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
@@ -8,6 +9,14 @@ import { LIFE_BOOK, MODULES, type ModuleKey } from "../../shared/modules.js";
 
 export const modulesRouter = Router();
 modulesRouter.use(requireUser);
+modulesRouter.use(rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user!.id,
+  message: { error: "Too many requests. Try again shortly." },
+}));
 
 const enabled = () => process.env.MODULE_CHOICE_ENABLED === "true";
 const keys = MODULES.map((module) => module.key) as [ModuleKey, ...ModuleKey[]];
