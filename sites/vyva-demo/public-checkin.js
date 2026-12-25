@@ -28,7 +28,7 @@ const checkinInvite=(()=>{
   }
   const payload=hasCheck?{phone,language,channel,days:p.jours.split(',').map(Number),time:p.heure,
    retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}:null
-  const brainPayload=b&&{phone,language,consent:true,mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
+  const brainPayload=b&&{phone,language,consent:true,firstName:contacts.firstName(),mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
    games:b.jeux,days:Array.from(b.jours,Number),time:b.heure,start:b.debut,end:b.fin==='sans_fin'?null:b.fin,
    voiceLevel:Number(b.niveau_voix)||null,touchLevel:Number(b.niveau_ecran)||null,
    channel:b.canal==='appel'?'phone':'whatsapp',retries:b.canal==='appel'?Number(b.tentatives||1)-1:0,delay:b.canal==='appel'?Number(b.delai)||0:0,

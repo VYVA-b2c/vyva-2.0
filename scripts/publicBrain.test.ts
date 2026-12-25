@@ -193,11 +193,11 @@ describe("scheduled agent", () => {
     expect(graph).not.toHaveBeenCalled();
   });
 
-  it("dispatch sends the exact session-seeded voice exercises to the configured schedule agent", async () => {
+  it.each(["Anne-Marie", ""])("dispatch sends session-seeded exercises and the correct phone greeting for %j", async (firstName) => {
     const f = scheduleFixture();
-    f.setActive(f.initial);
+    f.setActive({ ...f.initial, ...(firstName ? { sealedFirstName: protect(key, firstName) } : {}) });
     const base = "https://api.elevenlabs.io/v1/convai/";
-    let payload!: { agent_id: string; conversation_initiation_client_data: { dynamic_variables: Record<string, string> } };
+    let payload!: { agent_id: string; conversation_initiation_client_data: { dynamic_variables: Record<string, string>; conversation_config_override: { agent: { first_message?: string } } } };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === base + "phone-numbers") return Response.json([
         { phone_number_id: f.route.line, phone_number: "+" + f.route.digits, supports_outbound: true, provider: "sip_trunk",
@@ -205,7 +205,7 @@ describe("scheduled agent", () => {
         { phone_number: "+34000004672", outbound_trunk: { username: "fixture-protected" } },
       ]);
       if (url === base + "agents/" + scheduleAgent) return Response.json({ agent_id: scheduleAgent,
-        platform_settings: { overrides: { conversation_config_override: { agent: { language: true } } } },
+        platform_settings: { overrides: { conversation_config_override: { agent: { language: true, first_message: true } } } },
         conversation_config: { agent: { language: "en" } },
       });
       if (url === base + "sip-trunk/outbound-call") {
@@ -216,6 +216,10 @@ describe("scheduled agent", () => {
     });
     await runBrain();
     expect(payload.agent_id).toBe(scheduleAgent);
+    expect(payload.conversation_initiation_client_data.dynamic_variables.first_name).toBe(firstName);
+    const greeting = payload.conversation_initiation_client_data.conversation_config_override.agent.first_message;
+    if (firstName) expect(greeting).toMatch(/^Hello Anne-Marie\. I'm your VYVA Brain Coach/);
+    else expect(greeting).toBeUndefined();
     expect(payload.conversation_initiation_client_data.dynamic_variables.voice_exercises).toBe(spokenExercises(f.active(), f.active().session));
     expect(payload.conversation_initiation_client_data.dynamic_variables.session_id).toBe(f.active().session);
     expect(f.active().conversation).toBe("fixture-dispatched");
@@ -226,6 +230,7 @@ describe("scheduled agent", () => {
 
 // The same demo form posts the plan to confirmBrain. Providers and storage below are synthetic.
 it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the engine", async (mode) => {
+  const firstName = mode === "voice" ? "Éloïse" : "";
   const agentId = "agent_fixturewa", version = "agtvrsn_fixturewa", branch = "agtbrch_fixturewa";
   const mediaKey = "k".repeat(48);
   let studioSession = "c1320fd8-4219-45b1-a6d1-20e5a80ac07f";
@@ -352,7 +357,7 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
   const page = readFileSync(new URL("../sites/vyva-demo/public-checkin.js", import.meta.url), "utf8");
   vm.runInNewContext(page + ';checkinInvite.render(document.createElement("section"))', {
     topicsChosen:new Set([1]), location:{hash:""}, AbortSignal, document:{createElement},
-    personal:{forCheckin:()=>({})}, contacts:{phone:()=>phone,language:()=>"en",availability:()=>""},
+    personal:{forCheckin:()=>({})}, contacts:{phone:()=>phone,firstName:()=>firstName,language:()=>"en",availability:()=>""},
     brain:{done:true,settings:()=>({mode:mode==="dual"?"duo":"voix",canal:"whatsapp",jours:"3",
       heure:"12:01",debut:"2027-03-24",fin:"sans_fin",niveau_voix:3,niveau_ecran:mode==="dual"?2:null,
       jeux:["opposites","immediate_story_recall",...(mode==="dual"?["number_trails"]:[])]})},
@@ -375,6 +380,8 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
     from:phone.slice(1), timestamp:String(now/1000), context:{id:"wamid.fixture1"}, button:{payload} }] }),
     "fixture-secret", new Set());
   expect(metadata.active?.whatsappVoiceCall).toBe(true);
+  expect(metadata.active?.firstName).toBeUndefined();
+  if (firstName) expect(JSON.stringify(metadata)).not.toContain(firstName);
   vi.spyOn(Date, "now").mockReturnValue(now + 60000);
   await runBrain();
   const buttons = invites[1].template!.components;
@@ -390,7 +397,7 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
   await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
   await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
   expect(actions).toEqual(["pre_accept","accept"]);
-  expect(handoff).toMatchObject({ b2cPublicBooking:true, b2cSessionMode:mode, occurrence:hash(ticket) });
+  expect(handoff).toMatchObject({ b2cPublicBooking:true, b2cSessionMode:mode, occurrence:hash(ticket), greetingName:firstName });
   expect(handoff.practice.items.map(item => Object.keys(item).sort())).toEqual(
     [0,1].map(() => ["activity","id","options","prompt","questions"]));
   expect(handoff.practice.items[1].questions.length).toBeGreaterThan(0);
@@ -400,6 +407,7 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
     const variables = opening.dynamic_variables;
     expect(variables.scheduled_whatsapp).toBe("true");
     expect(variables.session_mode).toBe(mode);
+    expect(variables.first_name).toBe(firstName);
     expect(JSON.parse(variables.voice_exercises)).toEqual(handoff.practice.items.map(item =>
       ({say:item.prompt,...(item.questions.length?{ask:item.questions.map(question=>({question}))}:{})})));
   }

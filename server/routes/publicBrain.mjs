@@ -43,6 +43,7 @@ import {
   claim,
   linkNeeded,
   outcome,
+  scheduledBrainFirstName,
 } from "../lib/brainSchedule.mjs";
 
 const env = process.env;
@@ -67,6 +68,13 @@ const forPhone = (phone) => context(phone.startsWith("+34") ? "ES" : "FR");
 const brainAgent = () =>
   env.ELEVENLABS_BRAIN_SCHEDULE_AGENT_ID || env.ELEVENLABS_BRAIN_COACH_AGENT_ID;
 const agent = brainAgent;
+const scheduledGreetings = {
+  en: ["Hello", "I'm your VYVA Brain Coach, an AI assistant. It's time for your scheduled session. Is now a good moment?"],
+  es: ["Hola", "Soy su asistente de inteligencia artificial de VYVA Brain Coach. Es la hora de su sesión programada. ¿Es un buen momento?"],
+  de: ["Hallo", "Ich bin Ihr KI-Assistent von VYVA Brain Coach. Es ist Zeit für Ihre geplante Sitzung. Passt es Ihnen gerade?"],
+  fr: ["Bonjour", "Je suis votre assistant IA VYVA Brain Coach. C’est l’heure de votre séance. Est-ce un bon moment ?"],
+  pt: ["Olá", "Sou o seu assistente de inteligência artificial da VYVA Brain Coach. Está na hora da sua sessão. É uma boa altura?"],
+};
 // Same validated items as the WhatsApp screen. The session ID seeds them, so a
 // retry repeats the same exercises.
 export function spokenExercises(p, session) {
@@ -214,7 +222,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
   const info = await voice("agents/" + agent());
   return (
     info.agent_id === agent() &&
-    (!wellness ||
+    ((!wellness && !p.firstName && !p.sealedFirstName) ||
       info.platform_settings?.overrides?.conversation_config_override?.agent
         ?.first_message === true) &&
     info.platform_settings?.overrides?.conversation_config_override?.agent
@@ -368,14 +376,20 @@ async function deliver({ id, metadata: old }) {
     }));
   }
   if (p.channel !== "phone" || !(await current())) return;
+  const firstName = scheduledBrainFirstName(p, c.key);
+  const [hello, introduction] = scheduledGreetings[p.language];
   const result = await voice("sip-trunk/outbound-call", {
     agent_id: agent(),
     agent_phone_number_id: c.route.line,
     to_number: phone,
     async: true,
     conversation_initiation_client_data: {
-      conversation_config_override: { agent: { language: p.language } },
+      conversation_config_override: { agent: {
+        language: p.language,
+        ...(firstName ? { first_message: `${hello} ${firstName}. ${introduction}` } : {}),
+      } },
       dynamic_variables: {
+        first_name: firstName,
         appointment_id: state.call,
         preferred_language: p.language,
         session_id: state.session,
@@ -475,6 +489,7 @@ export async function connectBrainWhatsApp(call, sender) {
     if (!(await current())) throw Error("Booking cancelled");
     const reply = await openWhatsAppMedia(config, {
       offer: call.session.sdp, occurrence, b2cSessionMode: p.mode,
+      greetingName: scheduledBrainFirstName(p, c.key),
       practice: publicVoicePractice(voiceCall.practice),
       voiceProvider: { name: "elevenlabs", agentId, versionId, signedUrl },
     });
