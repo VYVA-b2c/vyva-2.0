@@ -1,4 +1,5 @@
 import {receiveCheckins} from "./publicCheckin.js";
+import { connectBrainWhatsApp } from "./publicBrain.mjs";
 import { handlePrivateReplies } from "./privateAppointment.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
@@ -44,7 +45,7 @@ export function privateInboundOffers(payload: unknown, tester: string, now = Dat
       if (!value.success || value.data.metadata.phone_number_id !== phoneId) continue;
       for (const candidate of value.data.calls) {
         const call = offer.safeParse(candidate);
-        if (!call.success || call.data.cta_payload?.startsWith("bc1_") || call.data.from.replace(/^\+/, "") !== tester) continue;
+        if (!call.success || /^bc[12]_/.test(call.data.cta_payload ?? "") || call.data.from.replace(/^\+/, "") !== tester) continue;
         const age = now - Number(call.data.timestamp) * 1000;
         if (age >= -5000 && age <= privateCallMaximumAgeMs) matching.set(call.data.id, call.data);
       }
@@ -73,7 +74,7 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
   const parsed = calls.safeParse(payload);
   if (!parsed.success) return false;
   const scheduled = new Map<string,{sender:WhatsAppSender;offers:z.infer<typeof offer>[]}>();
-  let qaForwarded = false;
+  let qaForwarded = false, demoHandled = false;
   for (const entry of parsed.data.entry) {
     for (const change of entry.changes) {
       if (change.field !== "calls") continue;
@@ -85,8 +86,14 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
       if (!sender || (sender.id !== legacyHealthSender.id && !liveKey)) continue;
       for (const candidate of value.data.calls) {
         const call = offer.safeParse(candidate);
-        if (!call.success || call.data.direction !== "USER_INITIATED" ||
-            !/^bc1_[a-f0-9]{64}$/.test(call.data.cta_payload ?? "")) continue;
+        if (!call.success || call.data.direction !== "USER_INITIATED") continue;
+        if (/^bc2_[a-f0-9]{64}$/.test(call.data.cta_payload ?? "")) {
+          const age = Date.now() - Number(call.data.timestamp) * 1000;
+          if (live && age >= -5000 && age <= privateCallMaximumAgeMs)
+            demoHandled = await connectBrainWhatsApp(call.data, sender) || demoHandled;
+          continue;
+        }
+        if (!/^bc1_[a-f0-9]{64}$/.test(call.data.cta_payload ?? "")) continue;
         const ticket = call.data.cta_payload?.slice(4);
         if (qa && ticket === qa.schedule && sender.id === legacyHealthSender.id) {
           const age = Date.now() - Number(call.data.timestamp) * 1000;
@@ -110,7 +117,7 @@ export async function forwardScheduledCallingOffers(payload: unknown, secret: st
   }
   for (const { sender, offers } of scheduled.values())
     await forwardScheduledEnvelope(offers, liveKey ?? secret, liveKey ? "x-vyva-live-webhook" : "x-hub-signature-256", send, sender);
-  return scheduled.size > 0 || qaForwarded;
+  return scheduled.size > 0 || qaForwarded || demoHandled;
 }
 
 async function forwardScheduledEnvelope(scheduled: z.infer<typeof offer>[], secret: string,

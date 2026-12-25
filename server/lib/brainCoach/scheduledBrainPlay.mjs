@@ -33,7 +33,7 @@ const responseFields = {
 export function scheduledActivities(plan) {
   if (plan.channel === "phone" && plan.mode === "voice") return [];
   return plan.games.filter(activity => touchKeys.includes(activity) ||
-    (plan.channel === "whatsapp" && voiceKeys.includes(activity))).map(activity => {
+    (plan.channel === "whatsapp" && plan.whatsappVoiceCall !== true && voiceKeys.includes(activity))).map(activity => {
     const spoken = voiceKeys.includes(activity);
     return { activity, level: spoken ? plan.voiceLevel : plan.touchLevel, spoken };
   });

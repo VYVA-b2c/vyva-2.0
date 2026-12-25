@@ -4,6 +4,18 @@ import { nextDue, inviteBody, protect, reveal } from "./publicCheckin.mjs";
 import { hash } from "./privateAppointment.mjs";
 
 const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" });
+const greetingName = (value) => {
+  if (typeof value !== "string") return "";
+  const name = value.normalize("NFC").trim();
+  return name.length <= 40 && /^\p{L}[\p{L}\p{M} '’\-]*$/u.test(name) ? name : "";
+};
+export function scheduledBrainFirstName(schedule, key) {
+  try {
+    return schedule.sealedFirstName ? greetingName(reveal(key, schedule.sealedFirstName)) : "";
+  } catch {
+    return "";
+  }
+}
 const valid = (s) =>
   typeof s === "string" &&
   /^20\d\d-\d\d-\d\d$/.test(s) &&
@@ -79,7 +91,12 @@ export function plan(b, now = Date.now(), catalog = { voiceKeys, touchKeys }) {
     (retries ? ![10, 15, 30].includes(delay) : delay !== 0)
   )
     return;
+  if (b.whatsappVoiceCall !== undefined &&
+      (b.whatsappVoiceCall !== true || channel !== "whatsapp" || mode === "touch")) return;
+  const firstName = greetingName(b.firstName);
   const p = {
+    ...(firstName ? { firstName } : {}),
+    ...(b.whatsappVoiceCall ? { whatsappVoiceCall: true } : {}),
     language,
     channel,
     days,
@@ -335,7 +352,7 @@ export function scheduleStore({
         now >= v.expires
       )
         return true;
-      const p = JSON.parse(reveal(key, v.sealed));
+      const { firstName, ...p } = JSON.parse(reveal(key, v.sealed));
       const button = invitation(m.from, p, v.nonce)
         .template.components.slice(1)
         .findIndex((b) => b.parameters[0].payload === m.payload);
@@ -345,6 +362,7 @@ export function scheduleStore({
       if (!button && due)
         value.active = {
           ...p,
+          ...(firstName ? { sealedFirstName: protect(key, firstName) } : {}),
           due,
           attempt: 0,
           confirmed: now,
