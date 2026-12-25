@@ -26,3 +26,5 @@ export type ModuleKey = (typeof MODULES)[number]["key"];
 export type ModuleGroup = (typeof MODULES)[number]["group"];
 export type ModuleState = { key: ModuleKey; on: boolean; path: string | null };
 export const LIFE_BOOK: ModuleKey = "life_stories";
+/** Languages the Life Book speaks. The app also has Italian, where it is not offered. */
+export const LIFE_BOOK_LANGUAGES: readonly string[] = ["en", "es", "de", "fr", "pt"];

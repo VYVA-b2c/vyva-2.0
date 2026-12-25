@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modulesCopy } from "@/lib/modulesCopy";
 import { MODULES } from "../../shared/modules";
+import { setLanguage } from "@/i18n";
 import LifeBookPage from "./LifeBookPage";
 import ModulesPage from "./ModulesPage";
 
@@ -38,6 +39,22 @@ describe("module choice", () => {
     fireEvent.click(screen.getByTestId("button-modules-save"));
     expect(await screen.findByText("activation")).toBeVisible();
     expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ on: ["life_stories"] });
+  });
+
+  it("leaves out the Life Book in Italian unless the person already has one", async () => {
+    setLanguage("it");
+    try {
+      api.mockResolvedValueOnce(Response.json({ enabled: true, modules: list() }));
+      const first = at("/onboarding/modules");
+      expect(await screen.findAllByRole("switch")).toHaveLength(MODULES.length - 1);
+      expect(screen.queryByTestId("module-life_stories")).toBeNull();
+      first.unmount();
+      api.mockResolvedValueOnce(Response.json({ enabled: true, modules: list("life_stories") }));
+      at("/settings/modules");
+      expect(await screen.findByTestId("module-life_stories")).toBeVisible();
+    } finally {
+      setLanguage("en");
+    }
   });
 
   it("never holds anyone up when the step is off or cannot be read", async () => {

@@ -4,7 +4,7 @@ import { OnboardingStepLayout } from "@/components/onboarding/OnboardingStepLayo
 import { useLanguage } from "@/i18n";
 import { loadModules, saveModules } from "@/lib/modules";
 import { modulesCopy } from "@/lib/modulesCopy";
-import { MODULES, type ModuleGroup, type ModuleKey, type ModuleState } from "../../shared/modules";
+import { LIFE_BOOK, LIFE_BOOK_LANGUAGES, MODULES, type ModuleGroup, type ModuleKey, type ModuleState } from "../../shared/modules";
 
 const groups: ModuleGroup[] = ["health", "connection", "discovery", "everyday"];
 
@@ -31,6 +31,9 @@ export default function ModulesPage({ onboarding = false }: { onboarding?: boole
     return () => { active = false; };
   }, [leave, navigate]);
 
+  // Someone who already has a Life Book keeps it, and the switch to turn it off, in any language.
+  const offered = (key: ModuleKey) =>
+    key !== LIFE_BOOK || LIFE_BOOK_LANGUAGES.includes(language) || saved?.some((m) => m.key === key && m.on);
   const toggle = (key: ModuleKey) => {
     setStatus("");
     setOn((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]));
@@ -62,7 +65,7 @@ export default function ModulesPage({ onboarding = false }: { onboarding?: boole
         <section key={group} className="mb-7" aria-labelledby={`modules-${group}`}>
           <h2 id={`modules-${group}`} className="mb-3 text-[20px] font-extrabold text-vyva-text-1">{c.groups[group]}</h2>
           <div className="setup-consents">
-            {MODULES.filter((m) => m.group === group).map(({ key }) => {
+            {MODULES.filter((m) => m.group === group && offered(m.key)).map(({ key }) => {
               const [name, detail] = c.modules[key];
               const state = saved.find((m) => m.key === key);
               const chosen = on.includes(key);
