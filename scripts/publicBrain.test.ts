@@ -501,8 +501,14 @@ describe("demo Brain Coach scheduled reports", () => {
 });
 
 // The same demo form posts the plan to confirmBrain. Providers and storage below are synthetic.
-it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the engine", async (mode) => {
+it.each([
+  ["ES", "voice", "vyva_b2c_brain_coach_voice_v1"],
+  ["ES", "dual", "vyva_b2c_brain_coach_dual_v1"],
+  ["FR", "voice", "vyva_b2c_brain_coach_voice_v1"],
+  ["FR", "dual", "vyva_b2c_brain_coach_dual_v2"],
+])("takes a %s demo %s booking through WhatsApp using %s", async (country, mode, reminder) => {
   const firstName = mode === "voice" ? "Éloïse" : "";
+  const phone = country === "FR" ? "+33600000000" : "+34600000000";
   const agentId = "agent_fixturewa", version = "agtvrsn_fixturewa", branch = "agtbrch_fixturewa";
   const mediaKey = "k".repeat(48);
   let studioSession = "c1320fd8-4219-45b1-a6d1-20e5a80ac07f";
@@ -510,8 +516,21 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
   vi.stubEnv("B2C_BRAIN_WHATSAPP_MEDIA_URL", "https://fixture.example/api/brain-coach-scheduled-media");
   vi.stubEnv("BC_STUDIO_SECRET", mediaKey);
   vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
-  const sender = marketSender("ES")!;
-  const route = routeFor(phone, { ...process.env, PRIVATE_CHECKIN_MARKET: "ES" }, [sender])!;
+  if (country === "FR") {
+    const accountId = "123456", phoneId = "654321";
+    vi.stubEnv("BC_WHATSAPP_MARKETS", JSON.stringify({ FR: "fixture_fr" }));
+    vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({ fixture_fr: {
+      accountId, phoneId, tokenEnv: "META_VYVA_FRANCE_ACCESS_TOKEN", appSecretEnv: "META_FR_APP_SECRET",
+      verifyTokenEnv: "META_FR_VERIFY_TOKEN",
+    } }));
+    vi.stubEnv("PRIVATE_CHECKIN_FR_ENABLED", "1");
+    vi.stubEnv("PRIVATE_CHECKIN_FR_ACCOUNT_ID", accountId);
+    vi.stubEnv("PRIVATE_CHECKIN_FR_PHONE_ID", phoneId);
+    vi.stubEnv("META_VYVA_FRANCE_ACCESS_TOKEN", "fixture-token");
+    vi.stubEnv("META_FR_APP_SECRET", "fixture-secret");
+  }
+  const sender = marketSender(country)!;
+  const route = routeFor(phone, { ...process.env, PRIVATE_CHECKIN_MARKET: country }, [sender])!;
   const id = owner(key, phone).id;
   type Meta = {
     pending?: Record<string, unknown> & { nonce?: string };
@@ -550,6 +569,7 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
     if (path.endsWith("/settings")) return { calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } };
     if (path.includes("message_templates")) {
       const name = new URL("https://fixture.example/" + path).searchParams.get("name");
+      if (name !== "vyva_weekly_confirm_v1" && name !== reminder) return { data: [] };
       const buttons = name === "vyva_weekly_confirm_v1"
         ? [{ type: "QUICK_REPLY", text: "Confirm" }, { type: "QUICK_REPLY", text: "Cancel" }]
         : [...(mode === "dual" ? [{ type: "URL", url: "https://v2.vyva.life/brain-coach/scheduled#{{1}}" }] : []), { type: "VOICE_CALL" }];
@@ -656,6 +676,7 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
   if (firstName) expect(JSON.stringify(metadata)).not.toContain(firstName);
   vi.spyOn(Date, "now").mockReturnValue(now + 60000);
   await runBrain();
+  expect(invites[1].template!.name).toBe(reminder);
   const buttons = invites[1].template!.components;
   expect(buttons.map(b => b.sub_type)).toEqual(mode==="dual"?["url","voice_call"]:["voice_call"]);
   const ticket = buttons.at(-1)!.parameters[1].payload!;
@@ -664,7 +685,7 @@ it.each(["voice", "dual"])("takes a demo %s booking through WhatsApp and the eng
   expect(JSON.stringify(metadata)).not.toContain(ticket);
   const call = { id:"wacid.fixture", from:phone.slice(1), event:"connect", direction:"USER_INITIATED",
     timestamp:String((now+60000)/1000), cta_payload:ticket, session:{sdp_type:"offer",sdp:"v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\n"} };
-  await forwardScheduledCallingOffers(event("calls",{calls:[{...call,from:"34600000001"}]}), "fixture-secret");
+  await forwardScheduledCallingOffers(event("calls",{calls:[{...call,from:phone.slice(1, -1) + "1"}]}), "fixture-secret");
   expect(actions).toEqual([]);
   await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
   await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
@@ -720,6 +741,31 @@ it.each([
   const feedback = (text: string) => voiceFeedback(practice, { itemId: "fixture:1", questionIndex: 0, answer: text }, score);
   expect(await feedback(answer)).toEqual({ feedback: "correct" });
   expect(await feedback(`${answer} extra`)).toEqual({ feedback: "unclear" });
+});
+
+it.each([
+  ["en", "zero one two three four five six seven eight nine"],
+  ["es", "cero uno dos tres cuatro cinco seis siete ocho nueve"],
+  ["de", "null eins zwei drei vier fünf sechs sieben acht neun"],
+  ["fr", "zéro un deux trois quatre cinq six sept huit neuf"],
+  ["pt", "zero um dois três quatro cinco seis sete oito nove"],
+])("scores spoken Reverse Digits in %s at each level", async (language, vocabulary) => {
+  const digitNames = vocabulary.split(" ");
+  for (const voiceLevel of [1, 2, 3, 4, 5]) {
+    const plan = { games: ["reverse_digits"], language, voiceLevel };
+    const practice = pinnedVoicePractice(plan, spokenSession(plan, session, undefined).items);
+    const item = practice.items[0];
+    const sequence: string[] = item.key.sequence;
+    const spoken = sequence.map(digit => digitNames[Number(digit)]);
+    const feedback = (answer: string) => voiceFeedback(practice, { itemId: item.id, questionIndex: 0, answer },
+      () => Promise.reject(new Error("Unexpected numeric scoring")));
+    expect(await feedback(spoken.join(", "))).toEqual({ feedback: "correct" });
+    expect(await feedback(spoken.join(" ").normalize("NFD").replace(/\p{M}/gu, ""))).toEqual({ feedback: "correct" });
+    expect(await feedback([sequence[0], ...spoken.slice(1)].join(" "))).toEqual({ feedback: "correct" });
+    expect(await feedback(sequence.join(""))).toEqual({ feedback: "correct" });
+    expect(await feedback([...spoken].reverse().join(" "))).toEqual({ feedback: "incorrect", reviewAnswer: sequence.join(" ") });
+    expect(await feedback(spoken.join(" ") + " ? xyz")).toEqual({ feedback: "unclear" });
+  }
 });
 
 it("keeps every configured game represented when the relay caps the session at 50 items", () => {

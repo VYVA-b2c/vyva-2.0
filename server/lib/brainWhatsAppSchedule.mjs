@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { hash } from "./privateAppointment.mjs";
+import { digits, locales } from "./brainCoach/replenish.mjs";
 
 export const whatsappVoice = (plan) =>
   plan.channel === "whatsapp" && plan.whatsappVoiceCall === true && ["voice", "dual"].includes(plan.mode);
@@ -9,12 +10,13 @@ export const callIdPattern = /^wacid\.[\w+=/-]{1,250}$/;
 export const sessionIdPattern = /^[a-f0-9-]{36}$/;
 const mac = (key, value) => createHmac("sha256", key).update(value).digest("hex");
 
-export function whatsappTemplate(mode) {
-  return "vyva_b2c_brain_coach_" + mode + "_v1";
+export function whatsappTemplate(mode, country) {
+  const version = mode === "dual" && country === "FR" ? "v2" : "v1";
+  return `vyva_b2c_brain_coach_${mode}_${version}`;
 }
 
-export function whatsappTemplateReady(list, mode, language) {
-  const matches = list.filter((t) => t.name === whatsappTemplate(mode) &&
+export function whatsappTemplateReady(list, mode, country, language) {
+  const matches = list.filter((t) => t.name === whatsappTemplate(mode, country) &&
     t.language === language && t.category === "UTILITY" && t.status === "APPROVED");
   const buttons = matches[0]?.components?.find((x) => x.type === "BUTTONS")?.buttons;
   if (matches.length !== 1 || !Array.isArray(buttons)) return false;
@@ -41,6 +43,10 @@ export function publicVoicePractice({ language, difficulty, items }) {
 
 const words = (value) => String(value).normalize("NFKC").toLowerCase()
   .trim().replace(/[.,!?;:]+$/u, "").replace(/\s+/gu, " ");
+const digitWord = (token) => token.normalize("NFD").replace(/\p{M}/gu, "");
+const spokenDigitValues = new Map(locales.map((locale, index) => [locale.slice(0, 2),
+  new Map(digits[index].map((word, value) => [digitWord(word), String(value)])),
+]));
 const leadingArticle = {
   en: /^(?:a|an|the) /u,
   es: /^(?:el|la|los|las|un|una|unos|unas) /u,
@@ -59,7 +65,9 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer },
   const candidate = words(answer);
   if (!candidate) return { feedback: "unclear" };
   if (key.sequence) {
-    const seq = candidate.split(/[\s,.-]+/u).map((token) => key.spoken_tokens?.[token] ?? token).join("");
+    const digitValues = spokenDigitValues.get(practice.language);
+    const seq = candidate.split(/[\s,.-]+/u)
+      .map((token) => key.spoken_tokens?.[token] ?? digitValues?.get(digitWord(token)) ?? token).join("");
     if (!/^\d+$/.test(seq)) return { feedback: "unclear" };
     return seq === key.sequence.join("") ? { feedback: "correct" }
       : { feedback: "incorrect", reviewAnswer: key.sequence.join(" ") };

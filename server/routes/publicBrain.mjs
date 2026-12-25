@@ -139,11 +139,11 @@ export async function canDeliver(c, phone, p, initial, wellness) {
     if (!mediaConfig(env) || !env.ELEVENLABS_API_KEY ||
         !/^agent_[a-z0-9]+$/.test(agent() ?? "") || agent() === checkinAgent) return false;
     const [available, info, settings] = await Promise.all([
-      templates(c, whatsappTemplate(p.mode)),
+      templates(c, whatsappTemplate(p.mode, c.route.country)),
       voice("agents/" + agent()),
       graph(c, c.route.phoneId + "/settings"),
     ]);
-    return whatsappTemplateReady(available, p.mode, language(p.language)) &&
+    return whatsappTemplateReady(available, p.mode, c.route.country, language(p.language)) &&
       info.agent_id === agent() && supportsWhatsAppWorkflow(info) &&
       settings.calling?.status === "ENABLED" &&
       settings.calling?.call_icon_visibility === "DISABLE_ALL";
@@ -352,7 +352,7 @@ async function deliver({ id, metadata: old }) {
       to: phone.slice(1),
       type: "template",
       template: {
-        name: voiceTicket ? whatsappTemplate(p.mode) : template,
+        name: voiceTicket ? whatsappTemplate(p.mode, c.route.country) : template,
         language: { code: language(p.language) },
         components: [
           ...(token ? [{ type: "button", sub_type: "url", index: "0",
