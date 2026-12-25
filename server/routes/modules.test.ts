@@ -40,6 +40,7 @@ vi.mock("../middleware/auth.js", () => ({
   requireUser: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
 }));
 const { modulesRouter } = await import("./modules.js");
+const { closeLifeBooks } = await import("../lib/lifeBook.js");
 
 const app = express();
 app.use(express.json(), (req, _res, next) => {
@@ -176,4 +177,36 @@ test("one person's repeated requests are limited without affecting anyone else",
   for (let i = 0; i < 60; i++) expect((await as("busy")).status).toBe(200);
   expect((await as("busy")).status).toBe(429);
   expect((await as("other")).status).toBe(200);
+});
+
+test("closing an account deletes only that person's opened Life Book, and stops if VYVA OS does not confirm", async () => {
+  let opened = ["profile_1", "profile_2"], table = true;
+  const query = async (sql: string, values: unknown[]) => {
+    if (sql.includes("to_regclass")) return { rows: table ? [{ profile_id: "1" }] : [] };
+    if (sql.startsWith("delete")) { opened = opened.filter((id) => id !== values[0]); return { rows: [] }; }
+    return { rows: opened.filter((id) => (values[0] as string[]).includes(id)).map((profile_id) => ({ profile_id })) };
+  };
+  const close = (closing = ["profile_1", "profile_2"]) => closeLifeBooks(query, closing, ["profile_1"]);
+  const reply = (erased: boolean) => async (_url: string, options: RequestInit) => {
+    const body = JSON.parse(String(options.body));
+    return Response.json(body.erase ? { erased } : { on: body.on });
+  };
+  os.mockImplementation(reply(false));
+  await expect(close()).rejects.toThrow("not deleted");
+  os.mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 403 }));
+  await expect(close()).rejects.toThrow("not deleted");
+  expect(opened).toEqual(["profile_1", "profile_2"]);
+  os.mockClear();
+  os.mockImplementation(reply(true));
+  expect(await close()).toBe(1);
+  expect(sent()).toEqual([{ subject: "profile_1", erase: true }, { subject: "profile_2", on: false }]);
+  expect(opened).toEqual(["profile_2"]);
+  // Nobody without an opened book is held up, whatever the settings.
+  vi.stubEnv("LIFE_BOOK_ENABLED", "false");
+  os.mockClear();
+  expect(await close(["profile_1"])).toBe(0);
+  await expect(close()).rejects.toThrow("not configured");
+  table = false;
+  expect(await close()).toBe(0);
+  expect(os).not.toHaveBeenCalled();
 });

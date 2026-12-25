@@ -34,18 +34,51 @@ export function lifeBookPhone(value: string | null) {
   return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
 }
 
-/** Tells VYVA OS that this person's Life Book is on or off. */
-export async function switchLifeBook(config: Config, on: boolean, person: Partial<LifeBookPerson> & { subject: string }) {
+async function tell(config: Config, body: object, wait: number) {
   const reply = await fetch(`${config.origin}/api/v1/bridge/life-book`, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(wait),
     headers: {
       Authorization: `Bearer ${token(config, "vyva-os-bridge-v1", "vyva-consumer-bridge")}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ...person, on }),
+    body: JSON.stringify(body),
   });
-  const body = reply.ok ? (await reply.json()) as { on?: unknown } : null;
-  if (body?.on !== on) throw new Error("Life Book unavailable");
+  return reply.ok ? (await reply.json()) as { on?: unknown; erased?: unknown } : null;
+}
+
+/** Tells VYVA OS that this person's Life Book is on or off. */
+export async function switchLifeBook(config: Config, on: boolean, person: Partial<LifeBookPerson> & { subject: string }) {
+  if ((await tell(config, { ...person, on }, 8000))?.on !== on) throw new Error("Life Book unavailable");
+}
+
+type Query = (sql: string, values: unknown[]) => Promise<{ rows: { profile_id: string }[] }>;
+/**
+ * A VYVA account is being closed. The person's own Life Book is deleted for good.
+ * A book on another person's profile is only switched off, because its stories
+ * belong to them. Throws unless VYVA OS confirms, so the account stays open and
+ * the closure can be tried again. Repeating it is safe.
+ */
+export async function closeLifeBooks(query: Query, closing: string[], own: string[]) {
+  const { rows: [table] } = await query("select 1 as profile_id where to_regclass('public.profile_modules') is not null", []);
+  if (!table || !closing.length) return 0;
+  const { rows } = await query(
+    "select profile_id from profile_modules where profile_id = any($1::text[]) and module_key = 'life_stories' and opened_at is not null",
+    [closing],
+  );
+  if (!rows.length) return 0;
+  const config = lifeBookConfig();
+  if (!config) throw new Error("Life Book is not configured");
+  let deleted = 0;
+  for (const { profile_id: subject } of rows) {
+    if (!own.includes(subject)) {
+      await switchLifeBook(config, false, { subject });
+      continue;
+    }
+    if ((await tell(config, { subject, erase: true }, 60_000))?.erased !== true) throw new Error("Life Book not deleted");
+    await query("delete from profile_modules where profile_id = $1 and module_key = 'life_stories'", [subject]);
+    deleted++;
+  }
+  return deleted;
 }
 
 /** A single-use address, valid for one minute, that opens this person's book. */

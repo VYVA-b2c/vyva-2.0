@@ -9,6 +9,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 import { db, pool } from "../db.js";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
+import { closeLifeBooks } from "../lib/lifeBook.js";
 import { selectProfileIdByPhoneDigitsFromDatabaseColumns } from "../lib/profileReadCompatibility.js";
 import * as lifecycleService from "../services/lifecycle.js";
 import { triggerCallbackOnboardingCall } from "../services/callbackOnboarding.js";
@@ -3884,6 +3885,19 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", adminUserRateLimite
     phones: deleteScope.phones,
   });
 
+    // The same rule as opening the book: a carer's login never deletes someone else's stories.
+    const ownBooks = ownedProfileIdList.filter((id) => {
+      const membership = membershipByProfile.get(id);
+      return membership ? membership.role === "elder" && membership.status !== "revoked" : id === account.id;
+    });
+    let deletedLifeBooks = 0;
+    try {
+      deletedLifeBooks = await closeLifeBooks((text, values) => pool.query(text, values), ownedProfileIdList, ownBooks);
+    } catch (error) {
+      console.error("[admin-lifecycle] Life Book not deleted, account left open", error);
+      return res.status(503).json({ error: "Their Life Book could not be deleted, so the account was not closed. Please try again." });
+    }
+
     const result = await db.transaction(async (tx) => {
       const intakesToHide = await tx.select().from(userIntakes).where(intakeWhere);
       const intakesById = new Map<string, typeof userIntakes.$inferSelect>();
@@ -4030,6 +4044,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", adminUserRateLimite
           revoked_access_link_count: revokedAccessLinks.length,
           cleared_active_profile_count: clearedActiveProfiles.length,
           deleted_password_reset_token_count: deletedPasswordResetTokens.length,
+          deleted_life_book_count: deletedLifeBooks,
           login_account_scrubbed: true,
         },
       });
@@ -4050,6 +4065,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", adminUserRateLimite
         revoked_access_link_count: revokedAccessLinks.length,
         cleared_active_profile_count: clearedActiveProfiles.length,
         deleted_password_reset_token_count: deletedPasswordResetTokens.length,
+        deleted_life_book_count: deletedLifeBooks,
       };
     });
 
