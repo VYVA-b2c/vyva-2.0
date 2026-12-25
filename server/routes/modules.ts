@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { pool } from "../db.js";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
-import { lifeBookAddress, lifeBookConfig, switchLifeBook } from "../lib/lifeBook.js";
+import { lifeBookAddress, lifeBookConfig, lifeBookPhone, switchLifeBook } from "../lib/lifeBook.js";
 import { requireUser } from "../middleware/auth.js";
 import { LIFE_BOOK, MODULES, type ModuleKey } from "../../shared/modules.js";
 
@@ -81,9 +81,10 @@ modulesRouter.post("/life-book/open", async (req, res) => {
     const person = await chooser(req, res);
     if (!person) return;
     const { rows: [profile] } = await pool.query<{
-      name: string | null; timezone: string | null; confirmed: boolean; selected: boolean | null;
+      name: string | null; phone: string | null; timezone: string | null; confirmed: boolean; selected: boolean | null;
     }>(
       `select coalesce(nullif(trim(p.preferred_name), ''), nullif(trim(p.full_name), '')) as name, p.timezone,
+              coalesce(nullif(trim(p.phone_number), ''), nullif(trim(p.whatsapp_number), '')) as phone,
               (p.proxy_initiator_id is null or p.elder_confirmed_at is not null) as confirmed, m.selected
        from profiles p left join profile_modules m on m.profile_id = p.id and m.module_key = $2
        where p.id = $1`,
@@ -96,6 +97,7 @@ modulesRouter.post("/life-book/open", async (req, res) => {
     if (!profile.name) return void res.status(409).json({ code: "NAME_NEEDED" });
     await switchLifeBook(config, true, {
       subject: person.profileId, name: profile.name, language: req.language, timezone: profile.timezone,
+      phone: lifeBookPhone(profile.phone),
     });
     // If the choice changed meanwhile, close the book again rather than open it.
     const { rowCount } = await pool.query(

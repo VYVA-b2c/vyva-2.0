@@ -26,7 +26,13 @@ function token(config: Config, audience: string, subject: string) {
   return `${claims}.${createHmac("sha256", config.secret).update(claims).digest("base64url")}`;
 }
 
-export type LifeBookPerson = { subject: string; name: string; language: string; timezone: string | null };
+export type LifeBookPerson = { subject: string; name: string; language: string; timezone: string | null; phone: string | null };
+
+/** The number captured in onboarding, or null when it is not a full international number. */
+export function lifeBookPhone(value: string | null) {
+  const phone = (value ?? "").replace(/[\s().-]/g, "").replace(/^00/, "+");
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
+}
 
 /** Tells VYVA OS that this person's Life Book is on or off. */
 export async function switchLifeBook(config: Config, on: boolean, person: Partial<LifeBookPerson> & { subject: string }) {

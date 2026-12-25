@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const state = vi.hoisted(() => ({
   role: "elder" as string | null,
   profileId: "profile_1" as string | null,
-  profile: { name: "Isabel", timezone: "Europe/Madrid", confirmed: true },
+  profile: { name: "Isabel", phone: "+34 600 000 000" as string | null, timezone: "Europe/Madrid", confirmed: true },
   rows: [] as { module_key: string; selected: boolean; opened_at: Date | null }[],
   dropDuringOpen: false,
 }));
@@ -59,7 +59,7 @@ const sent = () => os.mock.calls.map(([, options]) => JSON.parse(options.body));
 beforeEach(() => {
   Object.assign(state, {
     role: "elder", profileId: "profile_1", rows: [], dropDuringOpen: false,
-    profile: { name: "Isabel", timezone: "Europe/Madrid", confirmed: true },
+    profile: { name: "Isabel", phone: "+34 600 000 000" as string | null, timezone: "Europe/Madrid", confirmed: true },
   });
   vi.stubEnv("MODULE_CHOICE_ENABLED", "true");
   vi.stubEnv("LIFE_BOOK_ENABLED", "true");
@@ -107,7 +107,7 @@ test("a caller who is not signed in, or only a family viewer, is refused", async
 test("opening sends only what the Life Book needs and returns a one-minute address", async () => {
   await choose("life_stories");
   const { body } = await open().expect(200);
-  expect(sent()).toEqual([{ subject: "profile_1", name: "Isabel", language: "es", timezone: "Europe/Madrid", on: true }]);
+  expect(sent()).toEqual([{ subject: "profile_1", name: "Isabel", language: "es", timezone: "Europe/Madrid", phone: "+34600000000", on: true }]);
   const [url, options] = os.mock.calls[0];
   expect(url).toBe("https://os.example/api/v1/bridge/life-book");
   expect(options.redirect).toBe("error");
@@ -117,6 +117,15 @@ test("opening sends only what the Life Book needs and returns a one-minute addre
   expect(address).toBe("https://os.example/my-stories/open");
   const claims = read(pass);
   expect([claims.aud, claims.sub, claims.exp - claims.iat]).toEqual(["vyva-life-book-pass-v1", "profile_1", 60]);
+});
+
+test("the saved number is sent in full international form or not at all", async () => {
+  await choose("life_stories");
+  for (const [saved, phone] of [["0034 (600) 000-000", "+34600000000"], ["600 000 000", null], [null, null]] as const) {
+    state.profile.phone = saved;
+    await open().expect(200);
+    expect(sent().at(-1).phone).toBe(phone);
+  }
 });
 
 test("the book stays closed when not chosen, not yet confirmed, unnamed or unavailable", async () => {
