@@ -1,0 +1,207 @@
+<!doctype html><html lang="fr-FR" translate="no"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VYVA · Mes activités</title>
+<link rel="stylesheet" href="form.css?v=9728d3318cfe">
+<link rel="stylesheet" href="rhythm.css?v=0734d1dc4d36">
+<div class="shell">
+<aside>
+<div class="brand"><img src="vyva.png" alt="VYVA"></div>
+<div class="welcome">Bonjour, <br>c’est VYVA !</div>
+<div class="portrait"></div></aside>
+<main><header><div id="activityTitle"></div><div id="step"></div><div class="tools"><button id="size" aria-label="Agrandir le texte" title="Agrandir le texte" aria-pressed="false">A+</button><button id="speak" type="button" aria-label="Parler à VYVA" title="Parler à VYVA" aria-controls="dialogue" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg></button></div></header>
+<progress max="5" aria-label="Progression"></progress>
+<div id="dialogue" hidden>
+<div id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<h2 id="question" tabindex="-1"></h2>
+<p id="guide"></p><div id="understood"></div>
+<p id="micState" role="status"></p>
+<button id="talk"></button>
+<div id="vtools"><button id="mute" hidden aria-pressed="false" aria-label="Couper le micro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/><path class="slash" d="M2 2l20 20"/></svg>Micro</button><button id="manual">Continuer avec le formulaire</button></div>
+</div><h1 tabindex="-1"></h1>
+<form novalidate><section></section><div id="error" role="alert"></div><nav></nav></form></main></div>
+<footer>VYVA ne remplace pas les services d’urgence.</footer>
+<script>
+const $=s=>document.querySelector(s)
+const topics=[['phone-call','Un appel amical','Discuter à mon rythme'],['brain','Jeux de mémoire','À voix haute ou à l’écran'],['pill','Mes médicaments','Des rappels sur mesure'],['heart-pulse','Mon point santé','Parler de ma santé'],['concierge','Un coup de main','Trajets, courses, maison']]
+const titles=['Choisissez vos activités','Quel jour vous conviendrait ?','À quel moment de la journée ?','Quel numéro utiliser ?','Est-ce bien ce que vous aviez en tête ?','Et si on commençait comme ça ?']
+const slots=['Le matin, entre 9 h et 12 h','En début d’après-midi, entre 14 h et 16 h','En fin de journée, entre 16 h et 18 h']
+let page=0,topicsChosen=new Set(),date='',slot='',phone='',first='',editing=false
+const paris=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'})
+function tomorrow(offset=1){
+ let day=new Date(paris.format(new Date())+'T12:00:00Z')
+ day.setUTCDate(day.getUTCDate()+offset)
+ return day.toISOString().slice(0,10)
+}
+const nice=d=>new Date(d+'T12:00:00Z').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Paris'})
+function option(text,index,active){
+ return '<button type="button" class="item" data-pick="'+index+'" aria-pressed="'+active+'">'+text+'</button>'
+}
+let previous
+function dismissDetails(e){
+ document.querySelectorAll('.module').forEach(m=>{if(!e||!m.contains(e.target))m.hideInfo()})
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dismissDetails()})
+document.addEventListener('pointerdown',dismissDetails)
+function moduleButtons(){
+ if(editing)return
+ const size=[...topicsChosen].filter(i=>i<5).length
+ const n=journey.pending
+ $('.go').textContent=!size?(topicsChosen.has(5)?'Choisir le jour':'Continuer'):n===undefined?(contacts.ready()?'Voir mon récapitulatif':'Passer aux coordonnées'):size>1?'Configurer mes '+size+' activités →':['Configurer mes appels','Choisir mes jeux','Configurer mes rappels','Configurer mon assistant santé','Choisir mes services'][n]
+ for(const b of document.querySelectorAll('[data-pick]')){
+  const i=+b.dataset.pick
+  b.querySelector('.setFlag')?.remove()
+  if(topicsChosen.has(i)&&i<5&&[checkin,brain,med,health,concierge][i].done){
+   const el=document.createElement('span');el.className='setFlag';el.textContent=' · Configuré';(b.querySelector('b,strong')||b).append(el)
+  }
+ }
+}
+function show(){
+ document.querySelectorAll('.savedPlan').forEach(el=>el.remove())
+ $('progress').hidden=page===0
+ $('#speak').hidden=page===5
+ $('#error').textContent=''
+
+ $('progress').value=Math.min(page+1,5)
+ $('h1').textContent=titles[page]
+ $('#step').textContent=page===5?'Vos choix':''
+ $('progress').setAttribute('aria-valuetext','Étape '+Math.min(page+1,5)+' sur 5')
+ let s=$('section')
+ s.className=['topics','dates','times','contact','review','finished'][page]
+ if(page===0){
+ if(page===0)s.innerHTML=topics.map(([icon,name,desc],i)=>option('<span aria-hidden="true" class="symbol"><img alt="" src="'+icon+'.svg"></span><span>'+name+'<small>'+desc+'</small></span>',i,topicsChosen.has(i))).join('')+option('<span class="symbol"><img alt="" src="messages-square.svg"></span><span>En discuter avec VYVA</span>',topics.length,topicsChosen.has(topics.length))
+ const extras=[
+ ['Un moment pour vous','VYVA prend de vos nouvelles. Vous pouvez raconter votre promenade, parler du jardin ou partager un souvenir.','Un rendez-vous régulier pour échanger, même les jours où vous restez chez vous.'],
+ ['Des jeux à votre rythme','Choisissez vos jeux, votre niveau et vos jours de séance.','Vous sollicitez votre mémoire et votre attention en vous amusant.'],
+ ['Un repère dans la journée','Vous choisissez quand recevoir un rappel, par exemple à l’heure du petit déjeuner. À ce moment-là, VYVA vous appelle pour vous rappeler vos médicaments.','Vous pouvez intégrer ce rappel à vos habitudes sans avoir à surveiller l’heure.'],
+ ['Un moment pour faire le point','Imaginez un échange à votre demande ou à heure fixe.','Essayez le suivi de mesures fictives, sans donner de résultats. Aucun diagnostic.'],
+ ['Un coup de main au quotidien','Un trajet au marché, des courses à livrer ou du jardinage ? Choisissez ce qui vous serait utile.','VYVA vous aide à préciser vos préférences. Les prestataires sont fictifs et rien n’est réservé.']
+ ]
+ s.querySelectorAll('.item').forEach((choice,i)=>{
+  if(i>=extras.length)return
+  const wrap=document.createElement('div')
+  wrap.className='module'
+  choice.before(wrap)
+  wrap.append(choice)
+  const [title,how,benefit]=extras[i]
+  wrap.insertAdjacentHTML('beforeend','<button type="button" class="more" aria-controls="info'+i+'" aria-expanded="false" aria-label="En savoir plus sur « '+topics[i][1]+' »"><span aria-hidden="true">i</span></button><div class="detail" hidden id="info'+i+'"><strong>'+title+'</strong><div>'+how+'</div><div class="benefit">'+benefit+'</div></div>')
+  const more=wrap.querySelector('.more'),panel=wrap.querySelector('.detail')
+  let timer,pinned=false
+  function display(open){
+   clearTimeout(timer)
+   if(open)s.querySelectorAll('.module').forEach(other=>{if(other!==wrap)other.hideInfo()})
+   else pinned=false
+   panel.hidden=!open
+   more.setAttribute('aria-expanded',String(open))
+   if(open)wrap.classList.toggle('above',wrap.getBoundingClientRect().bottom+panel.offsetHeight>innerHeight && wrap.getBoundingClientRect().top>panel.offsetHeight)
+  }
+  wrap.hideInfo=()=>display(false)
+  wrap.onpointerenter=e=>{if(e.pointerType==='mouse'&&!pinned)timer=setTimeout(()=>display(true),240)}
+  wrap.onpointerleave=()=>{clearTimeout(timer);if(!pinned&&document.activeElement!==more)display(false)}
+  more.onclick=()=>{pinned=!pinned;display(pinned)}
+  more.onfocus=()=>{if(more.matches(':focus-visible'))display(true)}
+  wrap.onfocusout=e=>{if(!wrap.contains(e.relatedTarget))display(false)}
+  choice.addEventListener('click',()=>display(false))
+ })
+ }
+ if(page===1){
+ const days=[tomorrow(),tomorrow(2),tomorrow(3)]
+ s.innerHTML=''+days.map((day,i)=>{
+  const [weekday,...rest]=nice(day).split(' ')
+  const label=i===0?'Demain':weekday[0].toUpperCase()+weekday.slice(1)
+  return option('<span>'+label+'<small>'+rest.slice(0,2).join(' ')+'</small></span>',i,date===day)
+ }).join('')+'<label for="day">Choisir une autre date</label><input id="day" type="date" min="'+tomorrow()+'">'
+ $('#day').value=date
+ $('#day').oninput=e=>{
+  date=e.target.value
+  s.querySelectorAll('button').forEach((el,j)=>el.setAttribute('aria-pressed',date===days[j]))
+  $('#error').textContent=''
+ }
+ }
+ if(page===2){
+ const icons=['sunrise','sun','sunset']
+ s.innerHTML='<p>Le '+nice(date)+', à l’heure de Paris. </p>'+slots.map((t,i)=>{
+  const [period,time]=t.split(', ')
+  return option('<span class="symbol" aria-hidden="true"><img alt="" src="'+icons[i]+'.svg"></span><span>'+period+'<small>'+time+'</small></span>',i,t===slot)
+ }).join('')
+ }
+ if(page===3){
+ s.innerHTML='<input id="first" aria-label="Prénom (facultatif)" placeholder="Prénom (facultatif)" autocomplete="off" maxlength="40"><input id="phone" aria-label="Numéro de téléphone" placeholder="Ex. 06 39 98 00 01" type="tel" maxlength="32" inputmode="tel" aria-required="true" autocomplete="off">'
+ $('#first').value=first;$('#phone').value=phone
+ $('#phone').onblur=e=>{
+  const digits=e.target.value.replace(/[ .-]/g,'')
+  if(/^0[1-9][0-9]{8}$/.test(digits))e.target.value=digits.match(/../g).join(' ')
+ }
+ }
+ if(page===4){
+ s.innerHTML='<p>Vérifiez vos choix.</p>'
+ for(const m of [checkin,brain,med,health,concierge])if(m.done){const p=document.createElement('p');p.textContent=(m===concierge?'Ma conciergerie · ':m===health?'Mon assistant santé · ':m===brain?'Brain Coach · ':m===med?'Mes rappels · ':'Mes appels · ')+m.recap();s.append(p)}
+ const values=[[...topicsChosen].map(i=>topics[i]?.[1]||'Décider pendant l’appel').join(', '),nice(date),slot+' (Paris)',[first,phone].filter(Boolean).join(' · ')]
+ values.forEach((value,i)=>{
+ let row=document.createElement('div');row.className='row'
+ let name=document.createElement('span');name.textContent=value
+ let caption=document.createElement('b')
+ caption.textContent=['Vos choix','Jour','Horaire','Vos coordonnées'][i]
+ name.prepend(caption)
+ let edit=document.createElement('button');edit.type='button';edit.textContent='Modifier';edit.setAttribute('aria-label','Modifier '+['les sujets','la date','le créneau','les coordonnées'][i])
+ edit.onclick=()=>{previous=[new Set(topicsChosen),date,slot,phone,first];editing=true;page=i;show()}
+ row.append(name,edit);s.append(row)
+ })
+ s.insertAdjacentHTML('beforeend','<br><label><input id="ok" type="checkbox">Je comprends qu’aucun appel ne sera programmé.</label>')
+ }
+ if(page===5){
+ const examples=['Quel petit moment de votre journée avez-vous envie de me raconter ?', 'On joue avec les mots ? Je pense à un fruit qui commence par M… la mangue ! Vous en trouvez un autre ?', 'Pour votre rappel de médicaments, quelle heure vous conviendrait le mieux ?', 'Vous aimeriez savoir à qui poser votre question de santé ? On peut préparer ensemble ce que vous aimeriez demander à votre médecin.', 'Vous aimeriez aller au marché samedi ? Pour préparer le trajet, partons de votre heure d’arrivée. À quelle heure voulez-vous être sur place ?', 'On peut simplement bavarder ou essayer un jeu de mémoire. Qu’est-ce qui vous tente aujourd’hui ?']
+ s.innerHTML='<p>Voici comment notre échange pourrait commencer.</p>'
+ for(const i of topicsChosen){
+ const line=document.createElement('blockquote')
+ line.textContent='« '+(i===[...topicsChosen][0]?'Bonjour'+(first?' '+first:'')+', c’est VYVA ! ':'')+examples[i]+' »'
+ s.append(line)
+ }
+ s.insertAdjacentHTML('beforeend','<p>Aucun rappel téléphonique n’est programmé.</p>')
+ }
+ $('nav').innerHTML=(page>0&&page<5?'<button type="button" id="back">'+(editing?'Annuler':'← Retour')+'</button>':'<span></span>')+'<button class="go">'+(page===5?'Recommencer':page===4?'Continuer':editing?'Revoir mes choix':['Continuer','Choisir l’horaire','Passer au numéro','Vérifier mes choix'][page])+'</button>'
+ if(page===0)moduleButtons()
+ if($('#back'))$('#back').onclick=()=>{remember();if(editing)[topicsChosen,date,slot,phone,first]=previous;page=editing?4:page-1;editing=false;show()}
+ s.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+ const i=Number(b.dataset.pick)
+ if(page===0){
+ if(topicsChosen.has(i))topicsChosen.delete(i)
+ else{if(i===topics.length)topicsChosen.clear();topicsChosen.delete(topics.length);topicsChosen.add(i)}
+ if(!topicsChosen.size||topicsChosen.has(5))contacts.reset()
+ if(!topicsChosen.has(2))med.reset()
+ if(!topicsChosen.has(4))concierge.reset()
+ if(!topicsChosen.has(3))health.reset()
+ if(!topicsChosen.has(1))brain.reset()
+ if(!topicsChosen.has(0)){checkin.reset();personal.reset(!topicsChosen.size||topicsChosen.has(5))}
+ moduleButtons()
+ }else if(page===1){date=tomorrow(i+1);$('#day').value=date}
+ else slot=slots[i]
+ s.querySelectorAll('[data-pick]').forEach((el,j)=>el.setAttribute('aria-pressed',page===0?topicsChosen.has(j):j===i))
+ $('#error').textContent=''
+ })
+ $('h1').focus({preventScroll:true});window.scrollTo(0,0)
+}
+function remember(){if(page===3){first=$('#first').value.trim();phone=$('#phone').value.trim()}}
+$('form').onsubmit=e=>{
+ e.preventDefault();remember()
+ const fail=t=>{
+  $('#error').textContent=t
+  $('#error').scrollIntoView({block:'center'})
+ }
+ if(page===0&&!editing&&[...topicsChosen].some(i=>i<5)){journey.start(false);return}
+ if(page===0&&!topicsChosen.size)return fail('Choisissez au moins une option.')
+ if(page===1&&(!date||date<tomorrow()))return fail('Choisissez une date à partir de demain.')
+ if(page===2&&!slot)return fail('Choisissez un créneau.')
+ if(page===3&&!contacts.normalize(phone))return fail('Vérifiez votre numéro et son indicatif.')
+ if(page===4){
+ if(date<tomorrow()||!date||!slot||!phone||!topicsChosen.size)return fail('Vérifiez la date, le créneau et vos coordonnées avant de continuer.')
+ if(!$('#ok').checked)return fail('Cochez la case pour continuer sans recevoir d’appel.')
+ }
+ if(page===5){personal.reset(true);contacts.reset();concierge.reset();health.reset();brain.reset();checkin.reset();med.reset();topicsChosen.clear();first=phone=date=slot='';page=0}
+ else page=editing?4:page+1
+ editing=false;show()
+}
+$('#size').onclick=e=>{
+ let big=e.target.getAttribute('aria-pressed')!=='true'
+ e.target.title=big?'Réduire le texte':'Agrandir le texte'
+ e.target.setAttribute('aria-label',e.target.title)
+ e.target.setAttribute('aria-pressed',big);document.documentElement.style.fontSize=big?'125%':'100%';e.target.textContent=big?'A−':'A+'
+}
+</script><script src="phonenumbers.js?v=ffb90cdd2422"></script><script src="phones.js?v=6f569dfa3acc"></script><script src="address.js?v=00be0ace3d25"></script><script src="contacts.js?v=f5058ff73946"></script><script src="med.js?v=8f9b5bce58e9"></script><script src="checkin.js?v=159b5526f753"></script><script src="brain.js?v=cb3ad6fb97a2"></script><script src="health.js?v=06eab20a4f06"></script><script src="concierge.js?v=76f8815f937c"></script><script src="wizard.js?v=9bc9e8ea67e7"></script><script src="personal.js?v=68b768898bb6"></script><script src="demo-save-1c6d9ee0a4ed.js"></script><script src="journey-d2f1be3e8a5f.js"></script><script>show()</script><script defer src="eleven.js?v=d6859a7806d5"></script><script defer src="voice.js?v=da5a5ecd8647"></script></html>
