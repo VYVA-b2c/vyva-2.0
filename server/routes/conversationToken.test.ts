@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import { conversationReadinessHandler, conversationTokenHandler, resolveSocialAgentId } from "./conversationToken";
+import { LEGACY_CONCIERGE_AGENT_ID, verifyLegacyConciergeToolToken } from "../lib/legacyConciergeToolAuth";
 
 const ENV_KEYS = [
   "ELEVENLABS_MAIN_VYVA_AGENT_ID",
@@ -276,5 +277,28 @@ describe("conversation token agent resolution", () => {
       code: "ELEVENLABS_TOKEN_ERROR",
       error: "ElevenLabs signed URL response was empty",
     });
+  });
+
+  it("issues a user-bound capability only for the legacy concierge session", async () => {
+    process.env.ELEVENLABS_CONCIERGE_AGENT_ID = LEGACY_CONCIERGE_AGENT_ID;
+    process.env.ELEVENLABS_API_KEY = "test-key";
+    vi.stubEnv("JWT_SECRET", "test-only-concierge-signing-key");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      signed_url: "wss://example.test/concierge",
+    }), { status: 200 })));
+
+    try {
+      const res = await request(buildApp()).post("/token")
+        .send({ agent_slug: "concierge", user_id: "untrusted-client-id" }).expect(200);
+      expect(res.body.legacy_concierge_user_id).toBe("pilot-user");
+      expect(await verifyLegacyConciergeToolToken(res.body.legacy_concierge_tool_token)).toBe("pilot-user");
+      expect(res.headers["cache-control"]).toContain("no-store");
+
+      process.env.ELEVENLABS_CONCIERGE_AGENT_ID = "another-agent";
+      const other = await request(buildApp()).post("/token").send({ agent_slug: "concierge" }).expect(200);
+      expect(other.body).not.toHaveProperty("legacy_concierge_tool_token");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

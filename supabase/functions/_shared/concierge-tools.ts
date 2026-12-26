@@ -4,7 +4,7 @@ export const REST_BASE = `${SUPABASE_URL}/rest/v1`;
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-vyva-concierge-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -153,9 +153,29 @@ export async function routeTool(
   }
 
   const body = await readJsonBody(req);
-  if (!requiredString(body, "user_id")) {
+  const userId = requiredString(body, "user_id");
+  if (!userId) {
     return jsonResponse({ error: "user_id is required" }, 400);
   }
+
+  const token = req.headers.get("x-vyva-concierge-token");
+  if (!token || token.length > 2048) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+  try {
+    const verified = await fetch("https://v2.vyva.life/api/integrations/legacy-concierge/authorize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      body: JSON.stringify({ user_id: userId }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (verified.status !== 204) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+  } catch {
+    return jsonResponse({ error: "Concierge authorization unavailable" }, 503);
+  }
+  body.user_id = userId;
 
   try {
     return await handler(body);

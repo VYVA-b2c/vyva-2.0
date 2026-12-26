@@ -1325,8 +1325,23 @@ function useVyvaVoiceController() {
           throw await voiceConnectionErrorFromResponse(res, "token fetch failed");
         }
 
-        const data = (await res.json()) as { signed_url?: string; token?: string };
-        if (data.signed_url) return { signedUrl: data.signed_url };
+        const data = (await res.json()) as {
+          signed_url?: string;
+          token?: string;
+          legacy_concierge_tool_token?: string;
+          legacy_concierge_user_id?: string;
+        };
+        if (data.signed_url) {
+          return {
+            signedUrl: data.signed_url,
+            ...(data.legacy_concierge_tool_token && data.legacy_concierge_user_id ? {
+              dynamicVariables: {
+                secret__legacy_concierge_tool_token: data.legacy_concierge_tool_token,
+                user_id: data.legacy_concierge_user_id,
+              },
+            } : {}),
+          };
+        }
         if (data.token && activeAgentId) {
           return {
             signedUrl: `wss://api.elevenlabs.io/v1/convai/conversation?agent_id=${activeAgentId}&token=${data.token}`,
@@ -1887,6 +1902,7 @@ function useVyvaVoiceController() {
           dynamicVariables: {
             ...getAgentAppContextVariables(),
             ...resolvedDynamicVariables,
+            ...sessionOptions.dynamicVariables,
           },
           clientTools: {
             ...(sessionOptions.clientTools ?? {}),

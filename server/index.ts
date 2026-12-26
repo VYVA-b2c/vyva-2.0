@@ -11,6 +11,7 @@ import "dotenv/config";
 import { orchestratorRouterHandler } from "./orchestrator/orchestrator.js";
 import { liveChatHandler } from "./routes/chat.js";
 import { conversationReadinessHandler, conversationTokenHandler } from "./routes/conversationToken.js";
+import { legacyConciergeToolAuthHandler } from "./routes/legacyConciergeToolAuth.js";
 import { scheduledMemory } from "./memory/scheduled.mjs";
 import { production as scheduledEngine, verifyProject as checkMemoryProject } from "./memory/production.js";
 import { sharedHandler } from "./memory/shared.js";
@@ -347,6 +348,19 @@ const sharedCoachLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
 app.post("/api/shared-coach/v1", sharedCoachLimiter, express.json({limit:"64kb"}), sharedCoach);
+const legacyConciergeToolLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+app.post(
+  "/api/integrations/legacy-concierge/authorize",
+  legacyConciergeToolLimiter,
+  express.json({ limit: "2kb" }),
+  legacyConciergeToolAuthHandler,
+);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
