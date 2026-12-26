@@ -321,7 +321,7 @@ function practiceWizard(w){
  function update(p){
   if(p.action==='fermer'){topicsChosen.delete(idx);reset();return title+' fermé.'}
   if(box.hidden)open(true)
-  if(p.activites)for(const v of p.activites.split(',')){let i=['discussion','memoire','medicaments','sante','concierge','bien_etre'].indexOf(v.trim());if(i>=0)topicsChosen.add(i)}
+  if(p.activites)for(const v of p.activites.split(',')){let i=['discussion','memoire','medicaments','sante','concierge','bien_etre','conseil'].indexOf(v.trim());if(i>=0)topicsChosen.add(i)}
   const err=apply(p)
   if(err){box.querySelector('[role=alert]').textContent=err;return err+' '+info()}
   if(next()==='jeux'&&d.mode==='duo')gameMode=countGames('voix')?'ecran':'voix'
