@@ -25,6 +25,7 @@ show=function(){
 window.pickActivities=(ids,mode,large,locale)=>{
  window.onboardingLanguage=['fr','en','es','de','pt'].includes(locale)?locale:'fr'
  if(picker.hidden)return
+ window.refreshSetupLanguage()
  if(large!==big())$('#size').click()
  visible(false)
  if(mode==='talk'){

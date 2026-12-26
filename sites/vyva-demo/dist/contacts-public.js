@@ -42,7 +42,7 @@ const contacts=(()=>{
   if(done)panel.innerHTML='<b>Mes coordonnées</b>'
   if(done){
    const text=document.createElement('p')
-   text.textContent=keys(b).map(k=>k==='telephone'?phones.parse(data[k],country)?.formatInternational():data[k]).filter(Boolean).concat(languages[language()]).join(' · ')
+   text.dataset.verbatim='';text.textContent=keys(b).map(k=>k==='telephone'?phones.parse(data[k],country)?.formatInternational():data[k]).filter(Boolean).concat(languages[language()]).join(' · ')
    panel.append(text);b.append(panel);return
   }
   panel.insertAdjacentHTML('beforeend','<p>Vérifiez vos coordonnées avant de confirmer. Le même numéro sert à toutes vos activités.</p>')
