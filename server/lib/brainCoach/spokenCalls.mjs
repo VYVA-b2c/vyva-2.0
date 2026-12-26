@@ -1,4 +1,4 @@
-// Spoken exercises for scheduled Brain Coach phone calls only. The wording is
+// Spoken exercises for scheduled Brain Coach calls. The wording is
 // formal and the lengths suit listening. The WhatsApp screen and the stored
 // exercise bank keep using generate() in replenish.mjs.
 import { createHash } from "node:crypto";
@@ -524,7 +524,7 @@ const keep = 1500;
 // session's marks and joins games when the next session starts. A retry has the
 // same session, so it gets the same exercises. If nobody answered the last
 // session, those exercises were never heard and can be used again.
-export function spokenSession(p, session, heard, unanswered = false) {
+export function spokenSession(p, session, heard, unanswered = false, maxItems = Infinity) {
   const locale = locales.find((l) => l.startsWith(p.language + "-"));
   const chosen = p.games.filter((g) => voiceKeys.includes(g));
   let games = heard?.games ?? {};
@@ -533,15 +533,29 @@ export function spokenSession(p, session, heard, unanswered = false) {
     for (const [g, ids] of Object.entries(heard.picked))
       games[g] = ((games[g] ?? "") + ids).slice(-keep * markLength);
   }
-  const picked = {}, ready = [], short = [], low = [], exercises = [];
-  for (const g of chosen) {
-    const items = spokenItems(g, p.voiceLevel, locale, session, games[g]);
+  const groups = chosen.map(game => ({ game, items: spokenItems(game, p.voiceLevel, locale, session, games[game]) }));
+  const count = groups.reduce((total, group) => total + group.items.length, 0);
+  if (count > maxItems) {
+    // Take one item per game per round so the relay limit still leaves room for each game.
+    let remaining = maxItems;
+    for (let round = 0; remaining > 0; round++) {
+      for (const group of groups) {
+        if (group.items.length <= round) continue;
+        group.count = round + 1;
+        if (--remaining === 0) break;
+      }
+    }
+    for (const group of groups) group.items = group.items.slice(0, group.count ?? 0);
+  }
+  const picked = {}, ready = [], short = [], low = [], exercises = [], selected = [];
+  for (const { game: g, items } of groups) {
     const seconds = items.reduce((sum, item) => sum + spokenSeconds(item), 0);
     if (seconds < voiceMinutes[g] * 60 - 45) short.push(g);
     else if (nearlyDone(g, p.voiceLevel, locale, session, games[g])) low.push(g);
     if (!items.length) continue;
     ready.push(g);
     picked[g] = items.map((item) => mark(g, locale, item.identity)).join("");
+    selected.push(...items.map(({ prompt, key }, index) => ({ id: `${g}:${index + 1}`, activity: g, prompt, key })));
     exercises.push(...items.map(({ prompt, key: a }) => ({
       say: prompt,
       ...(a.details
@@ -552,6 +566,7 @@ export function spokenSession(p, session, heard, unanswered = false) {
   return {
     // The value of the agent's voice_exercises variable.
     exercises: exercises.length ? JSON.stringify(exercises) : "none",
+    items: selected,
     ready, // games that still have exercises
     short, // games without enough new exercises to fill their minutes
     low, // games that will run out soon
