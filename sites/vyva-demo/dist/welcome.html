@@ -24,11 +24,9 @@ p{margin:14px 0 32px;color:#51465f;font-size:1.18em;max-width:40ch;text-wrap:pre
 .choice{display:grid;grid-template-columns:56px 1fr 24px;gap:18px;align-items:center;text-align:left;padding:24px;border-radius:22px;width:100%;background:#faf7fd;border:1.5px solid #dac6f0;color:#28193e}
 .choice+.choice{margin-top:16px}
 strong{display:block;font-size:1.32em;line-height:1.23;font-weight:690}
-small{display:block;margin-top:5px;font-size:1em;font-weight:400;line-height:1.45;color:#544665}
 svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .icon{display:grid;place-items:center;border-radius:50%;background:#eee3fc;color:#6625af;width:56px;height:56px}
 #talk,#go{background:#6926b1;color:white;border-color:transparent}
-#talk small{color:white}
 #talk .icon{background:#ffffff26;color:white}
 .choice:hover,#go:hover{filter:brightness(.95)}
 .big{font-size:22px}
@@ -43,7 +41,7 @@ select,#size{padding:0 5px;background:white;min-height:44px;border-radius:12px}#
 section{padding:26px 5vw 30px}
 h1{font-size:2.15em}p{font-size:1.06em;margin:10px 0 22px}
 .choice{padding:18px 14px;grid-template-columns:42px 1fr 17px;gap:12px;border-radius:19px}
-.icon{width:42px;height:42px}.choice>svg{width:18px}strong{font-size:1.13em}small{font-size:.96em}
+.icon{width:42px;height:42px}.choice>svg{width:18px}strong{font-size:1.13em}
 .choice+.choice{margin-top:13px}
 }
 @media(max-width:390px){.choice{grid-template-columns:38px 1fr;gap:10px}.choice>svg{display:none}.icon{width:38px;height:38px}header{flex-direction:column;align-items:start;top:62px}#size{width:44px}}
@@ -61,16 +59,20 @@ h1 em{font-family:Georgia,serif;font-weight:400;color:#7026b5;white-space:nowrap
 #explore>svg{color:#6923ad}
 @media(max-width:740px){h1{font-size:2.08em;margin:8px 0 28px}.choice{padding:16px;min-height:76px;gap:12px;grid-template-columns:28px minmax(0,1fr) 20px}.choice strong{font-size:1.1em}}
 @media(max-width:390px){.choice{grid-template-columns:28px minmax(0,1fr)}}
-#hello{margin-bottom:16px}
-#intro{margin:0 0 30px;max-width:none;white-space:pre-line;font-size:1em;line-height:1.5;color:#51465f;text-wrap:pretty}
-@media(max-width:740px){#hello{margin-bottom:12px}#intro{font-size:1em;margin-bottom:24px}}
+#hello{margin-bottom:34px}
+@media(max-width:740px){
+ section{padding-top:clamp(28px,6svh,60px)}
+ #hello{margin:0 0 30px;text-wrap:balance;font-size:2.12em}
+ .choice{min-height:74px}
+ .choice+.choice{margin-top:16px}
+}
 </style>
 <main><article>
 <aside><img alt="VYVA" src="vyva.png"><div class="photo"></div></aside>
 <section>
 <header><select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option></select><button id="size" aria-pressed="false">A+</button></header>
-<h1 id="hello"></h1><p id="intro"></p>
-<button class="choice" id="talk" disabled><span class="icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg></span><span><strong id="voice"></strong><small id="guide"></small></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
-<button class="choice" id="explore" disabled><span class="icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span><strong id="manual"></strong><small id="browse"></small></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+<h1 id="hello"></h1>
+<button class="choice" id="talk" disabled><span class="icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg></span><span><strong id="voice"></strong></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+<button class="choice" id="explore" disabled><span class="icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span><strong id="manual"></strong></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
 </section></article></main>
-<script src="welcome.js?v=61"></script></html>
+<script src="welcome.js?v=1592c"></script></html>
