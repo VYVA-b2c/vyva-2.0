@@ -113,7 +113,7 @@ function practiceWizard(w){
    if(/^(sans_fin|sans fin|sans date de fin|jusqu’à ce que j’arrête|illimité)$/i.test(String(p.fin).trim().replaceAll("'",'’')))x.fin=ongoing
    else{
    const v=/^[1-9]\d{0,2}$/.test(p.fin)?plus(x.debut,+p.fin-1):p.fin
-   if(!valid(v)||v<x.debut)return w?.grouped?'Aucune séance sur ces dates. Prolongez un peu la période.':'La fin doit suivre le début.'
+   if(!valid(v)||v<x.debut)return w?.emptyPeriodMessage??'La fin doit suivre le début.'
    x.fin=v
    }
   }
@@ -123,7 +123,7 @@ function practiceWizard(w){
    const error=updateRetries(x,p);if(error)return error
   }
   else {delete x.tentatives;delete x.delai}
-  if((w?.grouped?x.debut&&x.fin!==ongoing&&firstSession(x.debut,x.jours)>x.fin:next(x)==='fin')&&x.fin){if(p.fin)return 'Aucune séance sur ces dates. Prolongez la période.';delete x.fin}
+  if((w?.grouped?x.debut&&x.fin!==ongoing&&firstSession(x.debut,x.jours)>x.fin:next(x)==='fin')&&x.fin){if(p.fin)return w?.emptyPeriodMessage??'Aucune séance sur ces dates. Prolongez la période.';delete x.fin}
   const changed=JSON.stringify(x)!==JSON.stringify(d)
   if(changed)done=false
   d=x

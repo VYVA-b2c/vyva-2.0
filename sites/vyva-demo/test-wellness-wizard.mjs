@@ -75,6 +75,22 @@ const settings = page => page.evaluate(() => wellness.settings());
 const hear = (page,phrase) => page.evaluate(text => wellnessHeard(text),phrase);
 const selectName = (page,name) => page.frameLocator("#activities56").getByRole("button",{name:new RegExp(name,"i")});
 
+async function assertCreamPanel(page,screenshot,screen) {
+  const rgba=await page.locator(".shell").evaluate(async (card,png)=>{
+    const image=new Image();
+    image.src="data:image/png;base64,"+png;
+    await image.decode();
+    const rect=card.getBoundingClientRect();
+    const canvas=document.createElement("canvas");
+    canvas.width=1;
+    canvas.height=1;
+    const context=canvas.getContext("2d");
+    context.drawImage(image,Math.floor(rect.left+scrollX+rect.width*.16),Math.floor(rect.bottom+scrollY-12),1,1,0,0,1,1);
+    return [...context.getImageData(0,0,1,1).data];
+  },screenshot.toString("base64"));
+  assert.deepEqual(rgba,[255,240,214,255],"Desktop cream panel reaches the card bottom on "+screen);
+}
+
 async function welcome(page) {
   const landing = page.frameLocator("#welcome59");
   await landing.locator("#lang").selectOption("fr");
@@ -157,6 +173,13 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   if(capture)await capture("contact");
   await proceed(page);
   await check("ok");
+  const session=box(page).locator(".wellRecap article").filter({has:page.getByRole("heading",{name:"Votre séance",exact:true})});
+  const detail=mode==="voix"?"En position assise.":{
+    assis:"Vidéos\u00a0: en position assise.",
+    appui:"Vidéos\u00a0: debout avec appui.",
+    mixte:"Vidéos\u00a0: assises ou debout avec appui.",
+  }[position];
+  assert.ok((await session.textContent()).includes(detail), "Recap displays the exact position detail");
 
   const saved=await settings(page);
   assert.deepEqual(saved,{
@@ -185,7 +208,7 @@ try {
     const page=await pageAt(width);
     await open(page);
     let portraitHeight;
-    await walkthrough(page,{capture:async step=>{
+    await walkthrough(page,{position:width===1280?"mixte":"appui",capture:async step=>{
       const dimensions=await page.evaluate(()=>({
         page:document.documentElement.scrollWidth,
         viewport:innerWidth,
@@ -196,7 +219,10 @@ try {
       assert.equal(dimensions.small,0,width+"px undersized controls at "+step);
       portraitHeight??=dimensions.portrait;
       assert.equal(dimensions.portrait,portraitHeight,"Portrait height stays stable");
-      if(width===390||width===1280)await page.screenshot({path:resolve(screenshots,width+"-"+(screens.indexOf(step)+1)+"-"+step+".png"),fullPage:true});
+      if(width===390||width===1280){
+        const screenshot=await page.screenshot({path:resolve(screenshots,width+"-"+(screens.indexOf(step)+1)+"-"+step+".png"),fullPage:true,scale:"css"});
+        if(width===1280&&["jeux","contact","ok"].includes(step))await assertCreamPanel(page,screenshot,step);
+      }
       await page.locator("#size").click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
         [...document.querySelectorAll("#wellness button,#wellness input")].every(el=>{
@@ -237,8 +263,18 @@ try {
       assert.equal((await settings(page)).tentatives,"3");
       assert.equal((await settings(page)).delai,"10");
       await proceed(page);
+      const exerciseCount=width===1280?await page.evaluate(()=>{
+        const jeux=wellnessCatalog.filter(([, ,mode, ,position])=>mode==="voix"||!position||position==="assis").map(([id])=>id);
+        wellness.update({jeux});
+        return jeux.length;
+      }):2;
       await proceed(page);
-      assert.equal(await page.locator(".practiceLinks a").count(),2);
+      await page.getByRole("heading",{name:"Mon programme bien-être",exact:true}).waitFor();
+      assert.equal(await page.locator(".practiceLinks a").count(),exerciseCount);
+      if(width===1280){
+        const screenshot=await page.screenshot({path:resolve(screenshots,"1280-9-final.png"),fullPage:true,scale:"css"});
+        await assertCreamPanel(page,screenshot,"the Wellness-only final page");
+      }
       assert.equal(await page.evaluate(()=>wellnessScheduling),false);
     }
     await page.context().close();
@@ -294,7 +330,10 @@ try {
   await hear(late,"continuer");
   await hear(late,"demain");
   await hear(late,"2029-01-04");
-  assert.match(await box(late).getByRole("alert").textContent(),/Aucune séance/);
+  const emptyPeriod="Aucune séance sur ces dates. Prolongez un peu la période.";
+  assert.equal(await box(late).getByRole("alert").textContent(),emptyPeriod);
+  await hear(late,"2029-01-03");
+  assert.equal(await box(late).getByRole("alert").textContent(),emptyPeriod);
   await hear(late,"aujourd’hui");
   await hear(late,"sans fin");
   assert.equal(await current(late),"dates");
@@ -339,6 +378,8 @@ try {
     }
     observations.push([await brain.getAttribute("data-screen"),await brain.locator("h2").textContent()]);
     brainScreens.push({observations,settings:await page.evaluate(()=>brain.settings())});
+    await page.evaluate(()=>brain.update({jours:"5",debut:"2029-01-04",fin:"2029-01-04"}));
+    assert.equal(await brain.getByRole("alert").textContent(),"Aucune séance sur ces dates. Prolongez la période.");
     await page.context().close();
   }
   assert.deepEqual(brainScreens[1],brainScreens[0]);

@@ -780,5 +780,9 @@ main #journey :is(input,textarea,select):focus-visible{outline:2px solid #65359c
 }
 
 @media (min-width: 981px) {
+  .shell:has(#wellness:not([hidden])),
+  .shell:has(#journey:not([hidden]) > .wellnessNote):has(#journey:not([hidden]) > article:only-of-type > [data-activity="5"]) {
+    background: linear-gradient(to right,#fff0d6 32%,white 32%);
+  }
   .shell:has(#wellness:not([hidden])) .portrait { flex: 0 0 min(49vh,30rem); }
 }
