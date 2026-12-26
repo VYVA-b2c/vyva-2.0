@@ -34,6 +34,7 @@ for (const canal of ["appel", "whatsapp"])
       },
       personal: { forCheckin: () => ({}) },
       contacts: {
+        firstName: () => "Test",
         phone: () => "+34600000000",
         language: () => "fr",
         availability: () => "",

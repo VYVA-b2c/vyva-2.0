@@ -1,0 +1,368 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFile, mkdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { wellnessPlan } from "../../server/lib/wellnessSchedule.mjs";
+
+const root = fileURLToPath(new URL("./dist/", import.meta.url));
+const screenshots = resolve(process.argv[2] ?? "test-results/demo-bien-etre");
+const reference = process.env.WELLNESS_BASE_REF ?? "main";
+const baseline = new Map(["brain.js", "wellness.js", "form.css"].map(name => [
+  name, execFileSync("git", ["show", reference + ":sites/vyva-demo/dist/" + name], { maxBuffer: 8 * 1024 * 1024 }),
+]));
+const mime = {
+  ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8",
+  ".svg":"image/svg+xml", ".png":"image/png", ".jpg":"image/jpeg", ".woff2":"font/woff2",
+};
+const calls = [];
+const server = createServer(async (req,res) => {
+  const request = new URL(req.url,"http://127.0.0.1");
+  if (request.pathname.startsWith("/api/")) {
+    calls.push(request.pathname);
+    res.writeHead(404).end();
+    return;
+  }
+  const old = request.pathname.startsWith("/baseline/");
+  const name = decodeURIComponent(request.pathname.replace(/^\/(?:baseline\/)?/,"")) || "index.html";
+  const path = resolve(root,name);
+  if (!path.startsWith(resolve(root)+sep)) {
+    res.writeHead(404).end();
+    return;
+  }
+  try {
+    const file = (old ? baseline.get(name) : undefined) ?? await readFile(path);
+    res.writeHead(200,{"Content-Type":mime[extname(path)] ?? "application/octet-stream"}).end(file);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+
+const now = new Date("2029-01-03T08:30:00Z");
+const screens = ["mode","position","jeux","seance","horaire","dates","contact","ok"];
+await mkdir(screenshots,{recursive:true});
+await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+const origin = "http://127.0.0.1:"+server.address().port;
+const browser = await chromium.launch();
+const errors = [];
+
+async function pageAt(width=1280, old=false) {
+  const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",serviceWorkers:"block"});
+  await context.routeWebSocket("**/*",route => route.close());
+  await context.route("**/*",route => {
+    const url = new URL(route.request().url());
+    if (url.pathname==="/api/public/wellness/confirm") {
+      calls.push(url.pathname);
+      return route.abort();
+    }
+    return url.origin===origin ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(4500);
+  page.on("pageerror",error => errors.push(error.message));
+  await page.clock.install({time:now});
+  await page.goto(origin+(old?"/baseline/":"/"));
+  return page;
+}
+
+const box = page => page.locator("#wellness");
+const choose = (page,key,value) => box(page).locator('button[data-key="'+key+'"][data-v="'+value+'"]').click();
+const proceed = page => box(page).locator("[data-next]").click();
+const current = page => box(page).getAttribute("data-screen");
+const settings = page => page.evaluate(() => wellness.settings());
+const hear = (page,phrase) => page.evaluate(text => wellnessHeard(text),phrase);
+const selectName = (page,name) => page.frameLocator("#activities56").getByRole("button",{name:new RegExp(name,"i")});
+
+async function welcome(page) {
+  const landing = page.frameLocator("#welcome59");
+  await landing.locator("#lang").selectOption("fr");
+  await landing.locator("#explore").click();
+}
+async function pick(page,{withBrain=false,withTrips=false}={}) {
+  await welcome(page);
+  const picker = page.frameLocator("#activities56");
+  if (withBrain) await selectName(page,"Jeux de mémoire").click();
+  await picker.locator("#back").click();
+  if(withTrips) await selectName(page,"trajet|voyage|monde|sortie|week-end").click();
+  await selectName(page,"Bien-être").click();
+  await picker.locator("#next").click();
+}
+async function open(page) {
+  await pick(page);
+  await box(page).waitFor();
+  assert.equal(await current(page),"mode");
+}
+
+async function walkthrough(page,{mode="duo",position="appui",channel="appel",capture}={}) {
+  const check = async step => {
+    assert.equal(await current(page),step);
+    const expected = screens.filter(key=>key!=="position"||step!=="mode"&&mode!=="voix");
+    assert.equal(await box(page).getByRole("progressbar").getAttribute("aria-valuemax"),String(expected.length));
+    assert.equal(await box(page).getByRole("progressbar").getAttribute("aria-valuenow"),String(expected.indexOf(step)+1));
+    assert.ok(await box(page).locator("h2").evaluate(el=>el===document.activeElement));
+    if(capture&&step!=="mode")await capture(step);
+  };
+  const expectedExercises=[];
+  await check("mode");
+  assert.ok(await box(page).locator("[data-next]").isDisabled());
+  await choose(page,"mode",mode);
+  if(capture)await capture("mode");
+  await proceed(page);
+  if(mode!=="voix"){
+    await check("position");
+    assert.ok(await box(page).locator("[data-next]").isDisabled());
+    await choose(page,"position",position);
+    if(position!=="assis")assert.ok(await box(page).locator(".wellSafety").isVisible());
+    if(capture)await capture("position");
+    await proceed(page);
+  }
+  await check("jeux");
+  if(mode!=="ecran"){
+    await choose(page,"jeux","garden");
+    expectedExercises.push("garden");
+  }
+  if(mode==="duo"){
+    await proceed(page);
+    assert.equal(await current(page),"jeux");
+    assert.ok(await box(page).locator('[data-mode="ecran"][aria-pressed=true]').isVisible());
+    assert.ok(await box(page).locator("[data-next]").isDisabled());
+  }
+  if(mode!=="voix"){
+    const id=position==="assis"?"chair-yoga":"tai-chi";
+    await choose(page,"jeux",id);
+    expectedExercises.push(id);
+  }
+  if(capture)await capture("jeux");
+  await proceed(page);
+  await check("seance");
+  await choose(page,"rythme","modere");
+  assert.ok(await box(page).locator("[data-next]").isDisabled());
+  await choose(page,"duree","10");
+  if(capture)await capture("seance");
+  await proceed(page);
+  await check("horaire");
+  await choose(page,"jours","quotidien");
+  await choose(page,"heure","10:00");
+  if(capture)await capture("horaire");
+  await proceed(page);
+  await check("dates");
+  await choose(page,"debut","2029-01-03");
+  await choose(page,"fin","28");
+  if(capture)await capture("dates");
+  await proceed(page);
+  await check("contact");
+  await choose(page,"canal",channel);
+  if(capture)await capture("contact");
+  await proceed(page);
+  await check("ok");
+
+  const saved=await settings(page);
+  assert.deepEqual(saved,{
+    mode,position:mode==="voix"?"assis":position,jeux:expectedExercises,rythme:"modere",duree:"10",
+    jours:"1234567",heure:"10:00",debut:"2029-01-03",fin:"2029-01-30",canal:channel,
+    ...(channel==="appel"?{tentatives:"3",delai:"10"}:{}),
+  });
+  const plan=wellnessPlan({...saved,phone:"+34600000000",language:"fr",consent:true},+now);
+  assert.ok(plan,"Shared validator accepts the browser settings");
+  assert.equal(plan.mode,{voix:"voice",ecran:"touch",duo:"dual"}[mode]);
+  assert.equal(plan.position,{assis:"seated",appui:"supported_standing",mixte:"both"}[saved.position]);
+  assert.equal(plan.channel,channel==="appel"?"phone":"whatsapp");
+  assert.equal(plan.pace,"gentle");
+  assert.equal(plan.minutes,10);
+  assert.deepEqual(plan.games,expectedExercises);
+  assert.deepEqual(plan.days,[1,2,3,4,5,6,7]);
+  assert.equal(plan.time,"10:00");
+  assert.equal(plan.start,"2029-01-03");
+  assert.equal(plan.end,"2029-01-30");
+  assert.equal(plan.retries,channel==="appel"?2:0);
+  assert.equal(plan.delay,channel==="appel"?10:0);
+}
+
+try {
+  for(const width of [1280,390,320,768]){
+    const page=await pageAt(width);
+    await open(page);
+    let portraitHeight;
+    await walkthrough(page,{capture:async step=>{
+      const dimensions=await page.evaluate(()=>({
+        page:document.documentElement.scrollWidth,
+        viewport:innerWidth,
+        portrait:document.querySelector(".portrait").getBoundingClientRect().height,
+        small:[...document.querySelectorAll("#wellness button,#wellness input")].filter(el=>el.getClientRects().length&&el.getBoundingClientRect().height<44).length,
+      }));
+      assert.ok(dimensions.page<=dimensions.viewport,width+"px overflow at "+step);
+      assert.equal(dimensions.small,0,width+"px undersized controls at "+step);
+      portraitHeight??=dimensions.portrait;
+      assert.equal(dimensions.portrait,portraitHeight,"Portrait height stays stable");
+      if(width===390||width===1280)await page.screenshot({path:resolve(screenshots,width+"-"+(screens.indexOf(step)+1)+"-"+step+".png"),fullPage:true});
+      await page.locator("#size").click();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
+        [...document.querySelectorAll("#wellness button,#wellness input")].every(el=>{
+          if(!el.getClientRects().length)return true;
+          const rect=el.getBoundingClientRect();
+          return rect.left>=0&&rect.right<=innerWidth;
+        })),width+"px A+ overflow at "+step);
+      await page.locator("#size").click();
+    }});
+    if(width===390||width===1280){
+      const recap=box(page).locator(".wellRecap");
+      for(const [section,key] of [["Quand","horaire"],["Votre séance","seance"],["Vos exercices","jeux"],["Pour vous prévenir","contact"]]){
+        await recap.locator("article").filter({has:page.getByRole("heading",{name:section,exact:true})}).getByRole("button",{name:/^Modifier/}).click();
+        assert.equal(await current(page),key);
+        assert.equal(await box(page).locator("[data-next]").textContent(),"Enregistrer");
+        if(key==="jeux")await box(page).locator('[data-mode="ecran"]').click();
+        await proceed(page);
+        assert.equal(await current(page),"ok");
+      }
+      await box(page).locator('[data-edit="dates"]').click();
+      assert.equal(await current(page),"dates");
+      await proceed(page);
+      await box(page).locator('[data-edit="position"]').click();
+      await choose(page,"position","assis");
+      await proceed(page);
+      assert.equal(await current(page),"jeux");
+      assert.deepEqual((await settings(page)).jeux,["garden"]);
+      await box(page).locator('[data-mode="ecran"]').click();
+      await choose(page,"jeux","chair-yoga");
+      await proceed(page);
+      await box(page).locator('[data-edit="contact"]').click();
+      await choose(page,"tentatives","1");
+      assert.ok(!(await settings(page)).delai);
+      await choose(page,"canal","whatsapp");
+      assert.ok(!(await settings(page)).tentatives);
+      assert.ok(!(await settings(page)).delai);
+      await choose(page,"canal","appel");
+      assert.equal((await settings(page)).tentatives,"3");
+      assert.equal((await settings(page)).delai,"10");
+      await proceed(page);
+      await proceed(page);
+      assert.equal(await page.locator(".practiceLinks a").count(),2);
+      assert.equal(await page.evaluate(()=>wellnessScheduling),false);
+    }
+    await page.context().close();
+  }
+
+  for(const [mode,positions] of [["voix",["assis"]],["ecran",["assis","appui","mixte"]],["duo",["assis","appui","mixte"]]]){
+    for(const position of positions)for(const channel of ["appel","whatsapp"]){
+      const page=await pageAt(390);
+      await open(page);
+      await walkthrough(page,{mode,position,channel, ...(mode==="voix"&&channel==="appel"?{
+        capture:async step=>page.screenshot({path:resolve(screenshots,"390-voice-"+(screens.indexOf(step)+1)+"-"+step+".png"),fullPage:true})
+      }:{})});
+      await page.context().close();
+    }
+  }
+
+  const desktopVoice=await pageAt(1280);
+  await open(desktopVoice);
+  await walkthrough(desktopVoice,{mode:"voix",capture:async step=>desktopVoice.screenshot({
+    path:resolve(screenshots,"1280-voice-"+(screens.indexOf(step)+1)+"-"+step+".png"),fullPage:true
+  })});
+  await desktopVoice.context().close();
+
+  const late=await pageAt(390);
+  await open(late);
+  await hear(late,"par la voix");
+  assert.equal((await settings(late)).position,"assis");
+  await late.evaluate(()=>wellness.update({mode:"duo",position:"mixte"}));
+  assert.equal((await settings(late)).position,"mixte");
+  await hear(late,"par la voix");
+  await hear(late,"sur écran");
+  assert.equal((await settings(late)).position,undefined);
+  await hear(late,"continuer");
+  assert.equal(await current(late),"position");
+  await hear(late,"debout");
+  await hear(late,"continuer");
+  await hear(late,"tai chi");
+  await hear(late,"continuer");
+  assert.equal(await current(late),"seance");
+  await hear(late,"doux");
+  await hear(late,"dix");
+  assert.equal((await settings(late)).duree,"10");
+  assert.equal(await current(late),"seance");
+  await hear(late,"continuer");
+  await hear(late,"mercredi et vendredi");
+  await hear(late,"dix");
+  assert.equal((await settings(late)).heure,"10:00");
+  assert.equal((await settings(late)).jours,"35");
+  await hear(late,"retour");
+  assert.equal(await current(late),"seance");
+  assert.equal((await settings(late)).duree,"10");
+  await hear(late,"continuer");
+  await hear(late,"continuer");
+  await hear(late,"demain");
+  await hear(late,"2029-01-04");
+  assert.match(await box(late).getByRole("alert").textContent(),/Aucune séance/);
+  await hear(late,"aujourd’hui");
+  await hear(late,"sans fin");
+  assert.equal(await current(late),"dates");
+  assert.equal((await settings(late)).debut,"2029-01-03");
+  await late.clock.fastForward(31*60*1000);
+  assert.equal((await settings(late)).debut,undefined);
+  assert.equal(await box(late).getByRole("button",{name:/Aujourd’hui/}).count(),0);
+  await hear(late,"2029-01-03");
+  assert.match(await box(late).getByRole("alert").textContent(),/La première date possible est le/);
+  await hear(late,"après-demain");
+  await hear(late,"sans fin");
+  await hear(late,"continuer");
+  await hear(late,"téléphone");
+  assert.equal((await settings(late)).delai,"10");
+  await hear(late,"réessayer 1 fois");
+  await box(late).locator('[data-key="delai"][data-v="15"]').focus();
+  await hear(late,"dix");
+  assert.equal((await settings(late)).delai,"10");
+  await hear(late,"continuer");
+  assert.equal(await current(late),"ok");
+  await hear(late,"valider mon programme");
+  assert.ok(await late.locator(".practiceLinks a").count());
+  await late.context().close();
+
+  const brainScreens=[];
+  for(const old of [true,false]){
+    const page=await pageAt(390,old);
+    await welcome(page);
+    await selectName(page,"Jeux de mémoire").click();
+    await page.frameLocator("#activities56").locator("#next").click();
+    const brain=page.locator("#brain");
+    const observations=[];
+    for(const answer of ["voix","word_order","3","quotidien","10:00","2029-01-04","sans_fin","whatsapp"]){
+      observations.push([await brain.getAttribute("data-screen"),await brain.locator("h2").textContent()]);
+      const item=brain.locator('[data-v="'+answer+'"]');
+      if(await item.count()&&await item.first().isVisible())await item.first().click();
+      else if(answer==="word_order"){
+        const voiceChoice=brain.locator('[data-v="reverse_digits"]');
+        await voiceChoice.click();
+      }else await brain.locator("input").fill(answer);
+      await brain.locator("[data-next]").click();
+    }
+    observations.push([await brain.getAttribute("data-screen"),await brain.locator("h2").textContent()]);
+    brainScreens.push({observations,settings:await page.evaluate(()=>brain.settings())});
+    await page.context().close();
+  }
+  assert.deepEqual(brainScreens[1],brainScreens[0]);
+
+  const mixed=await pageAt(390);
+  await pick(mixed,{withBrain:true,withTrips:true});
+  assert.deepEqual(await mixed.evaluate(()=>({brain:topicsChosen.has(1),wellness:topicsChosen.has(5),trips:window.tripSelected})),{brain:true,wellness:true,trips:true});
+  assert.ok(await mixed.locator("#brain").isVisible());
+  assert.equal(await mixed.locator("#speak").count(),1);
+  await mixed.evaluate(()=>brain.update({
+    mode:"voix",jeux:["reverse_digits"],niveau_voix:"3",jours:"quotidien",heure:"10:00",
+    debut:"2029-01-03",fin:"sans_fin",canal:"whatsapp",
+  }));
+  await mixed.locator("#brain [data-next]").click();
+  await box(mixed).waitFor();
+  await walkthrough(mixed,{mode:"voix",channel:"whatsapp"});
+  await proceed(mixed);
+  await mixed.locator('iframe[title="VYVA · Extraordinary Journeys"]').waitFor();
+  await mixed.context().close();
+
+  assert.ok(!calls.includes("/api/public/wellness/confirm"));
+  assert.deepEqual(errors,[]);
+  console.log("Wellness browser checks passed. Screenshots: "+screenshots);
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}

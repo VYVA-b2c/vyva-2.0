@@ -726,3 +726,59 @@ main #journey :is(input,textarea,select):focus-visible{outline:2px solid #65359c
 #journey .addressSuggestions [role=option]+[role=option]{border-top:1px solid #ebe4f0}
 #journey .addressSuggestions [role=option]:is(:hover,[aria-selected=true]){background:#f4edff;color:#54208b;box-shadow:inset 4px 0 #6926b4}
 #journey .addressSuggestions small{color:#45414a;text-align:right;font:500 14px/20px Arial,sans-serif;margin:6px 6px 0}
+
+
+/* Grouped Bien-être wizard */
+#wellness .wellBody { display: grid; gap: .85rem; }
+#wellness fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+#wellness fieldset fieldset { margin-top: .65rem; }
+#wellness legend { margin-bottom: .45rem; color: #311941; font-weight: 700; }
+#wellness .wellGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap: .5rem; }
+#wellness .wellFull, #wellness .wellExercises { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 981px) {
+  #wellness .wellExercises { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+#wellness :is(.wellChoice,[data-custom],[data-mode]) {
+  margin: 0; min-inline-size: 0; min-height: 48px; color: #311941;
+  border: 1px solid #d8cde0; background: white; font-size: 1rem;
+}
+#wellness .wellChoice { display: flex; align-items: flex-start; gap: .45rem; text-align: left; }
+#wellness .wellCard { align-items: center; padding: .8rem; }
+#wellness .wellChoiceText { min-width: 0; display: grid; gap: .2rem; }
+#wellness .wellChoiceText small { font-size: 1rem; color: #48364f; line-height: 1.4; }
+#wellness :is(.wellChoice,[data-mode])[aria-pressed=true],
+#wellness [data-custom][aria-expanded=true] { border-color: #782bb9; background: #f6eeff; color: #521888; }
+#wellness :is(.wellChoice,[data-mode])[aria-pressed=true]::before { content: none; }
+#wellness .wellMark {
+  box-sizing: border-box; border: 1px solid #786185; border-radius: 50%; width: 1.15em; height: 1.15em;
+  flex: 0 0 1.15em; display: grid; place-items: center; margin-top: .08em; background: white;
+}
+#wellness .wellMulti .wellMark { border-radius: .2em; }
+#wellness [aria-pressed=true] .wellMark { background: #6725a7; border-color: #6725a7; color: white; }
+#wellness [aria-pressed=true] .wellMark::before { content: "✓"; font-size: .85em; line-height: 1; }
+#wellness .wellTabs { display: flex; flex-wrap: wrap; gap: .45rem; }
+#wellness .wellTabs button { flex: 1 1 9rem; }
+#wellness .wellInput { display: grid; gap: .3rem; margin-top: .55rem; }
+#wellness .wellInput input { min-width: 0; width: 100%; min-height: 48px; box-sizing: border-box; font-size: 1rem; }
+#wellness .wellInput + .wellGrid, #wellness .wellGrid + .wellGrid { margin-top: .5rem; }
+#wellness .wellSafety { background: #fff3d8; color: #4a3109; border-radius: .75rem; padding: .75rem; margin: 0; }
+#wellness .wellCount, #wellness .wellRecap p { margin: 0; }
+#wellness .wellRecap { display: grid; gap: .55rem; }
+#wellness .wellRecap article { border: 1px solid #e4daed; border-radius: .85rem; padding: .75rem; }
+#wellness .wellRecap h3 { margin: 0 0 .35rem; font-size: 1rem; }
+#wellness .wellLinks { display: flex; flex-wrap: wrap; column-gap: .7rem; }
+#wellness .wellLinks button, #wellness .stepActions .wizback {
+  border: 0; background: transparent; color: #612398; text-decoration: underline; padding-inline: .2rem;
+}
+#wellness .stepActions { display: flex; justify-content: space-between; gap: .45rem; align-items: center; }
+#wellness .stepActions button { margin: 0; min-height: 48px; }
+#wellness .stepActions .medok { background: #6725a7; color: white; }
+#wellness .stepActions .medok:disabled { background: #e9dff0; color: #564265; opacity: 1; }
+#wellness :is(button,input,h2):focus-visible { outline: 3px solid #54207e; outline-offset: 2px; }
+@media (forced-colors: active) {
+  #wellness [aria-pressed=true] .wellMark { background: Highlight; color: HighlightText; border-color: Highlight; }
+}
+
+@media (min-width: 981px) {
+  .shell:has(#wellness:not([hidden])) .portrait { flex: 0 0 min(49vh,30rem); }
+}
