@@ -1,4 +1,4 @@
-const words={"en": ["What shall we do today?", "Discover what VYVA can do for you.\nChoose your activities and decide how and when we stay in touch.", "Talk to VYVA", "Tell me what you enjoy and I’ll guide you step by step.", "Explore on my own", "Browse the activities and choose at your own pace.", "Language", "Large text"], "fr": ["On fait quoi aujourd’hui ?", "Découvrez ce que VYVA peut faire pour vous.\nChoisissez vos activités et décidez comment et quand nous restons en contact.", "Parler à VYVA", "Dites-moi ce que vous aimez et je vous guiderai pas à pas.", "Explorer à mon rythme", "Parcourez les activités et faites votre choix à l’écran.", "Langue", "Grands caractères"], "es": ["¿Qué hacemos hoy?", "Descubre lo que VYVA puede hacer por ti.\nElige tus actividades y decide cómo y cuándo seguimos en contacto.", "Hablar con VYVA", "Cuéntame qué te gusta y te guiaré paso a paso.", "Explorar por mi cuenta", "Consulta las actividades y elige a tu ritmo.", "Idioma", "Texto grande"], "de": ["Was machen wir heute?", "Entdecken Sie, was VYVA für Sie tun kann.\nWählen Sie Ihre Aktivitäten und entscheiden Sie, wie und wann wir in Kontakt bleiben.", "Mit VYVA sprechen", "Erzählen Sie mir, was Ihnen gefällt. Ich begleite Sie Schritt für Schritt.", "Selbst entdecken", "Sehen Sie sich die Aktivitäten an und wählen Sie in Ruhe aus.", "Sprache", "Große Schrift"], "pt": ["O que vamos fazer hoje?", "Descubra o que a VYVA pode fazer por si.\nEscolha as suas atividades e decida como e quando mantemos o contacto.", "Falar com a VYVA", "Diga-me do que gosta e vou acompanhar cada passo.", "Explorar ao meu ritmo", "Veja as atividades e escolha com calma.", "Idioma", "Texto grande"]}
+const words={"en":["What shall we do today?","Ask VYVA","Let me choose","Language","Large text"],"fr":["On fait quoi aujourd’hui ?","Demander à VYVA","Je choisis","Langue","Grands caractères"],"es":["¿Qué hacemos hoy?","Preguntar a VYVA","Elijo yo","Idioma","Texto grande"],"de":["Was machen wir heute?","VYVA fragen","Selbst auswählen","Sprache","Große Schrift"],"pt":["O que vamos fazer hoje?","Perguntar à VYVA","Eu escolho","Idioma","Texto grande"]}
 const el=id=>document.getElementById(id),select=el('lang'),size=el('size')
 const supported=k=>Object.hasOwn(words,k)
 select.value=[new URLSearchParams(parent.location.search).get('lang'),navigator.language.slice(0,2),'en'].find(supported)
@@ -6,13 +6,13 @@ function translate(){
  const w=words[select.value]
  document.documentElement.lang=select.value
  document.title='VYVA · '+w[0]
- ;['hello','intro','voice','guide','manual','browse'].forEach((key,i)=>el(key).textContent=w[i])
+ ;['hello','voice','manual'].forEach((key,i)=>el(key).textContent=w[i])
  const emphasis=document.createElement('em')
  const split=w[0].lastIndexOf(' ',w[0].length-3)+1
  emphasis.textContent=w[0].slice(split)
  el('hello').replaceChildren(w[0].slice(0,split),emphasis)
- select.setAttribute('aria-label',w[6])
- size.setAttribute('aria-label',w[7])
+ select.setAttribute('aria-label',w[3])
+ size.setAttribute('aria-label',w[4])
 }
 translate()
 select.onchange=translate

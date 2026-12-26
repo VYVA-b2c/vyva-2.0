@@ -15,7 +15,7 @@ const journey=(()=>{
   if(!title)return
   title.querySelector('.journeyProgress')?.remove()
   const mark=document.createElement('span');mark.className='journeyProgress'
-  mark.textContent=(personal.greeting()?personal.greeting()+' · ':'')+progress(i);if(list().length>1)title.append(mark)
+  if(personal.greeting()){const nick=document.createElement('span');nick.dataset.verbatim='';nick.textContent=personal.greeting();mark.append(nick,' · ')}mark.append(progress(i));if(list().length>1)title.append(mark)
   const heading=title.cloneNode(true)
   heading.dataset.activity=b.id
   $('#activityTitle').replaceChildren(heading)

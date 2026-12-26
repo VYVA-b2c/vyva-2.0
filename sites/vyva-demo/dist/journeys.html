@@ -20,7 +20,27 @@ header>span:first-child{font-size:16px!important}header span[aria-hidden]{displa
 .body [role=group]:has(>button:nth-child(7)){grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 .q[tabindex="-1"]:focus{outline:none}.credits{color:#6323a8;display:block;text-align:center;padding:12px;font-size:16px;text-underline-offset:4px}
-span[style*="pictures/china.jpg"]{filter:contrast(1.16)}span[style*="pictures/nazca.jpg"]{filter:contrast(1.16)}.photo{background:url(time-art.svg) center 55%/100% auto no-repeat!important}.side p{display:none!important}</style><body><template id="layout">
+span[style*="pictures/china.jpg"]{filter:contrast(1.16)}span[style*="pictures/nazca.jpg"]{filter:contrast(1.16)}.photo{background:url(time-art.svg) center 55%/100% auto no-repeat!important}.side p{display:none!important}
+/* Large, consistent controls with a strong keyboard focus ring. */
+:where(button,select,input,textarea,summary,a){scroll-margin-block:22px 112px}
+:where(button,select,summary){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #51188a!important;outline-offset:3px;box-shadow:0 0 0 3px white!important}
+body button:enabled:active{filter:brightness(.93)}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .15s,border-color .15s,box-shadow .15s}}
+@media(forced-colors:active){button[aria-pressed=true]{outline:3px solid Highlight}}
+
+.panel .q{line-height:1.15;text-wrap:balance}
+.panel .pick{border-radius:18px!important;min-height:60px;scroll-margin-block:22px 115px}
+.panel .pick[aria-pressed=true],.panel .pick[aria-checked=true]{box-shadow:inset 0 0 0 1px #6821ab}
+.panel .nav button{min-height:54px;border-radius:16px}
+@media(max-width:600px){
+ .outer .panel{background:white}
+ .outer .panel .nav button{font-size:17px!important}
+ .outer .body .pick span{line-height:1.38}
+}
+
+@media(max-width:600px){body .panel .body .pick span{line-height:1.35!important;font-size:1.05rem!important}body .panel .body .pick{padding-block:14px!important}}
+</style><body><template id="layout">
 <div class="outer" style="box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; padding: 28px; background: #fff5ee; color: #291438; font-family: Inter, sans-serif" data-canvas-width="1280" data-canvas-height="860" data-document-role="page" data-label="À essayer : ordinateur"><div class="card" style="box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); width: 100%; max-width: 1180px; min-height: 740px; margin: 0 auto; border-radius: 26px; background: #fff; box-shadow: 0 12px 45px #3513420f">
 <aside class="side" style="display: flex; flex-direction: column; background: #fff0d6; border-radius: 26px 0 0 26px; overflow: hidden"><div style="padding: 32px 32px 12px"><span role="img" aria-label="VYVA" style="display: block; width: 100px; height: 25px; background: #6f2cc4; -webkit-mask: url(&quot;vyva.png&quot;) left center/contain no-repeat; mask: url(&quot;vyva.png&quot;) left center/contain no-repeat"></span><p style="margin: 28px 0 0; font-family: 'DM Serif Display', serif; font-size: 46px; line-height: 1.06; color: #571a91">{{ welcome }}</p></div><div class="photo" aria-hidden="true" style="flex: 1; min-height: 360px; margin-top: -2px"></div></aside>
 <main class="panel" style="min-width: 0; display: flex; flex-direction: column; padding: 28px 44px 32px"><header style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; color: #5d1fa3"><span aria-hidden="true" style="display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #ffe5d9"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#5d1fa3" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5M12 7v5l4 2"></path></svg></span>{{ title }}</span><span style="display: flex; gap: 10px"><button type="button" aria-label="Agrandir le texte" aria-pressed="{{ zoomOn }}" sc-camel-on-click="{{ zoom }}" style="width: 48px; height: 48px; border: 0; border-radius: 50%; background: #f0e9f7; color: #5d1fa3; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">{{ zoomText }}</button><button type="button" aria-label="Parler à VYVA" aria-expanded="{{ micOn }}" sc-camel-on-click="{{ mic }}" style="display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #6926b1; color: #fff; cursor: pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"></path></svg></button></span></header>
