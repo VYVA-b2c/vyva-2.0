@@ -469,7 +469,7 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 app.get("/api/health/db", authMiddleware, requireAdminUser, dbHealthHandler);
-app.get("/api/admin/advisor/readiness", authMiddleware, requireAdminUser, advisorReadinessHandler);
+app.get("/api/admin/advisor/readiness", rateLimit({ windowMs: 60000, limit: 30 }), authMiddleware, requireAdminUser, advisorReadinessHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
