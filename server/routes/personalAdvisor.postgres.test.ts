@@ -20,9 +20,16 @@ vi.mock("./documentHelpReader.js", () => ({ readDocumentHelp: vi.fn(async (image
 
 describe("personal advisor migration", () => {
   it("only adds its own tables and turns RLS on for each", () => {
-    expect(migration).not.toMatch(/\b(drop|delete from|update \S+ set|insert into|alter table (?!\S*advisor_))\b/i);
+    expect(migration).not.toMatch(/\b(drop|delete from|update \S+ set|insert into|alter table (?!\S*personal_advisor_))\b/i);
     expect(migration.match(/enable row level security/g)).toHaveLength(migration.match(/create table/g)!.length);
     expect(migration).not.toMatch(/create policy/i);
+  });
+  it("does not reuse a table name that Core already has", () => {
+    const schemaSource = fs.readFileSync(new URL("../../shared/schema.ts", import.meta.url), "utf8");
+    const names = [...migration.matchAll(/create table \w+\.(\w+)/g)].map(([, name]) => name);
+    expect(names).toHaveLength(3);
+    for (const name of names) expect(schemaSource).not.toContain(`"${name}"`);
+    expect(migration).not.toMatch(/if not exists \w+\./);
   });
 });
 
@@ -36,7 +43,6 @@ describe.runIf(url)("personal advisor on PostgreSQL", () => {
     state.pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` });
     await state.pool.query(`drop schema if exists ${schema} cascade; create schema ${schema}; create table ${schema}.profiles (id text primary key); insert into ${schema}.profiles values ('ana'), ('luis')`);
     await state.pool.query(migration);
-    await state.pool.query(migration); // Safe to run twice.
     for (const [name, value] of Object.entries({
       PERSONAL_ADVISOR_ENABLED: "true", ELEVENLABS_API_KEY: "synthetic", ELEVENLABS_ADVISOR_AGENT_ID: "agent_synthetic0001",
       ELEVENLABS_ADVISOR_TOOL_SECRET: "t".repeat(40), ADVISOR_SESSION_SECRET: "s".repeat(40),
@@ -48,7 +54,7 @@ describe.runIf(url)("personal advisor on PostgreSQL", () => {
     Object.assign(state, { profileId: "ana", role: "elder" });
     actor = "ana";
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ signed_url: "wss://synthetic.invalid/session" })));
-    await state.pool.query("truncate advisor_comparisons, advisor_sessions, advisor_preferences cascade");
+    await state.pool.query("truncate personal_advisor_comparisons, personal_advisor_sessions, personal_advisor_preferences cascade");
   });
   afterAll(async () => {
     vi.unstubAllGlobals(); vi.unstubAllEnvs();
@@ -59,7 +65,7 @@ describe.runIf(url)("personal advisor on PostgreSQL", () => {
   it("saves settings, keeps the first agreement, and deletes what was remembered when it is withdrawn", async () => {
     expect((await request(app).get("/")).body).toMatchObject({ enabled: true, canStart: true, settings: { language: "es", remember: false }, comparisons: [] });
     await request(app).put("/settings").send(settings).expect(200);
-    const consent = async () => (await state.pool.query("select consent_at, consent_by, budget from advisor_preferences")).rows[0];
+    const consent = async () => (await state.pool.query("select consent_at, consent_by, budget from personal_advisor_preferences")).rows[0];
     const first = await consent();
     await request(app).put("/settings").send({ ...settings, budget: "60 €" }).expect(200);
     expect(await consent()).toEqual({ ...first, budget: "60 €" });
@@ -68,7 +74,7 @@ describe.runIf(url)("personal advisor on PostgreSQL", () => {
     await request(app).put("/settings").send({ ...settings, budget: "600 123 456" }).expect(400, { code: "personal_number" });
     await request(app).put("/settings").send(defaultAdvisorSettings("es")).expect(200);
     expect(await consent()).toEqual({ consent_at: null, consent_by: null, budget: "" });
-    await expect(state.pool.query("update advisor_preferences set budget = 'x'")).rejects.toThrow("advisor_preferences_need_consent");
+    await expect(state.pool.query("update personal_advisor_preferences set budget = 'x'")).rejects.toThrow("personal_advisor_preferences_need_consent");
   });
 
   it("does not let someone else agree for the person", async () => {
@@ -92,7 +98,7 @@ describe.runIf(url)("personal advisor on PostgreSQL", () => {
     state.profileId = "ana";
     await request(app).post(`/session/${body.session_id}/end`).expect(204);
     expect(await store.bindSession(state.pool, body.session_id, "conv_1")).toBe("ended");
-    expect((await state.pool.query("select document, calculation from advisor_sessions")).rows).toEqual([{ document: null, calculation: null }]);
+    expect((await state.pool.query("select document, calculation from personal_advisor_sessions")).rows).toEqual([{ document: null, calculation: null }]);
   });
 
   it("ties a session to one conversation, even when two calls race", async () => {
@@ -100,9 +106,9 @@ describe.runIf(url)("personal advisor on PostgreSQL", () => {
     const two = await store.createSession(state.pool, { realm: "b2c", profileId: "luis" }, "es", ["bills"]);
     const race = await Promise.all(["conv_a", "conv_b"].map((id) => store.bindSession(state.pool, one!.id, id)));
     expect(race.filter((result) => result === "other_conversation")).toHaveLength(1);
-    const bound = (await state.pool.query("select conversation_id from advisor_sessions where id = $1", [one!.id])).rows[0].conversation_id;
+    const bound = (await state.pool.query("select conversation_id from personal_advisor_sessions where id = $1", [one!.id])).rows[0].conversation_id;
     expect(await store.bindSession(state.pool, two!.id, bound)).toBe("other_conversation");
-    await state.pool.query("update advisor_sessions set expires_at = now() - interval '1 minute' where id = $1", [one!.id]);
+    await state.pool.query("update personal_advisor_sessions set expires_at = now() - interval '1 minute' where id = $1", [one!.id]);
     expect(await store.bindSession(state.pool, one!.id, bound)).toBe("ended");
   });
 
