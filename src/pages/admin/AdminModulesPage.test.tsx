@@ -60,11 +60,14 @@ it("shows super admin access only in Platform", () => {
     "/admin/users",
   );
 });
-it("keeps six business application and setup links", () => {
+it("keeps business application and setup links for all eight solutions", () => {
   open("?area=business");
   fireEvent.click(screen.getByText("Business console"));
-  expect(screen.getAllByText("Applications")).toHaveLength(6);
-  expect(screen.getAllByText("Set Up")).toHaveLength(6);
+  expect(screen.getAllByText("Applications")).toHaveLength(8);
+  expect(screen.getAllByText("Set Up")).toHaveLength(8);
+  expect(screen.getAllByText("Workspaces")[1].closest("a")).toHaveAttribute(
+    "href", "/admin?module=workspaces&vertical=post_discharge",
+  );
   expect(screen.getAllByText("Applications")[1]).toHaveAttribute(
     "href",
     "https://console.vyva.life/sign-in?return_to=%2Fplatform%2Fself-service%3Fvertical%3Dpost_discharge",
