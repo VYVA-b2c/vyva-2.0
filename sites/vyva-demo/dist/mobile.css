@@ -1,0 +1,66 @@
+#mobileWelcome{display:none}
+@media(max-width:600px){
+ html{scroll-padding-block:16px 110px}
+ body{background:#faf8fc!important;padding:0!important;margin:0}
+ body .shell:has(main){display:block!important;box-shadow:none;border-radius:0;overflow:visible!important;margin:0!important;min-height:0;width:100%;max-width:none}
+ body .shell aside,body.mobileHome .shell main{display:none!important}
+ body.mobileHome #mobileWelcome{display:flex;flex-direction:column;position:relative;background:#fff0d6;min-height:calc(100svh - 52px);padding-top:max(24px,env(safe-area-inset-top));text-align:center}
+ #mobileWelcome>img{width:104px;align-self:center;margin:10px 0 20px}
+ #mobileWelcome #homeSize{position:absolute;right:17px;top:max(20px,env(safe-area-inset-top));border:none;color:#6023a4;background:white;border-radius:50%;width:48px;height:48px;padding:0;font-size:1.15rem;font-weight:700}
+ #mobileWelcome h1{font-size:min(13vw,3.55rem);color:#4b195f;line-height:1.01;margin:0 12px;letter-spacing:-.03em}
+ .helloPhoto{flex:1;min-height:290px;background:linear-gradient(#fff0d6,transparent 11%),url(bonjour.webp) 91% top / auto 116% no-repeat,#f1c74e}
+ .helloActions{background:white;border-radius:28px 28px 0 0;margin-top:-25px;z-index:1;display:grid;gap:12px;padding:23px 20px 14px}
+ .helloActions button{border:1.5px solid #6b29ac;display:flex;gap:12px;justify-content:center;align-items:center;font-size:1.19rem;min-height:60px;font-weight:650;color:#6023a4;border-radius:18px}
+ #mobileStart{color:white;background:#6926af}
+ #mobileStart span{font-size:1.6rem}
+ #mobileSpeak svg{width:24px;height:24px}
+ body footer{margin:0;padding:14px 12px max(16px,env(safe-area-inset-bottom));line-height:1.4;background:white;font-size:.95rem}
+ body .shell main,body .shell main:is(.medonly,.medvoice){padding:0 16px!important;background:#faf8fc;overflow:visible;min-width:0;min-height:calc(100svh - 58px);border-radius:0;display:flex;flex-direction:column}
+ body main header{min-height:68px;padding:10px 0;margin:0;gap:6px}
+ body main:not(.medonly,.medvoice) header:before{content:'';background:url(vyva.png) left center/82px auto no-repeat;flex:0 0 82px;height:36px;margin-right:auto}
+ body main header .tools{gap:8px;margin-left:auto}
+ body main header .tools button{min-width:48px;min-height:48px}
+ body main form:has(.topics){display:flex;flex-direction:column;flex:1}
+ body main:not(.speaking):has(.topics) h1{font-size:clamp(1.7rem,7.6vw,2.1rem);margin:7px 0 17px;letter-spacing:-.025em;line-height:1.1}
+ body main form .topics{display:grid;grid-template-columns:100%;gap:9px;padding:0 0 16px}
+ body main form .topics .module,body main form .topics>.item{background:white;border:1px solid #e6deef;border-radius:19px!important;box-shadow:0 3px 6px #4e256107;margin:0;padding:0}
+ body main form .topics .module{grid-template-columns:minmax(0,1fr) 44px}
+ body main form .topics .item{font-size:1.15rem;line-height:1.23;min-height:70px;padding:9px 0 9px 10px;gap:10px;letter-spacing:-.02em;font-weight:630}
+ body main form .topics>.item{padding-right:44px}
+ body main form .topics .item .symbol{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center}
+ body main form .topics .symbol img{width:26px;height:26px}
+ body main form .topics .item:after{width:23px;height:23px;line-height:23px}
+ body main form .topics .module:has(.item[aria-pressed=true]),body main form .topics>.item[aria-pressed=true]:last-child{background:#f1e7ff;border:1px solid #6926af;box-shadow:inset 0 0 0 1px #6926af}
+ body main form .topics .module .more{width:44px;min-height:52px}
+ body main form .topics .more span{width:21px;height:21px}
+ body main form:has(.topics) nav,body main:is(.medonly,.medvoice) :is(.stepActions,.medactions,.contactNav,.walk):not([hidden]){position:sticky;bottom:0;z-index:12;background:white;box-shadow:0 -6px 20px #41145e0b;border-top:1px solid #eae2f0;padding:12px 16px max(12px,env(safe-area-inset-bottom));margin:auto -16px 0;width:calc(100% + 32px);max-width:none;gap:8px;flex-wrap:wrap}
+ body main form:has(.topics) nav .go{font-size:1.2rem;min-height:56px;width:100%;border-radius:16px}
+ main form:has(.topics) nav>span:empty{display:none}
+ body main:is(.medonly,.medvoice) :is(.stepActions,.medactions,.contactNav,.walk) button{font-size:1.07rem;min-height:48px;max-width:100%;white-space:normal}
+ body main :is(#brain,#wellness,#check,#med,#journey,#health,#concierge) h2,body main #dialogue h2{font-size:1.8rem;line-height:1.13}
+ body main :is(#brain,#wellness,#check,#med,#journey,#health,#concierge) :is(input,select,textarea,.medrow.current button){font-size:1.12rem;min-height:52px}
+ body main :is(#brain,#wellness)[data-screen=jeux] .medrow .gameGroup{grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+ body main :is(#brain,#wellness)[data-screen=jeux] .medrow .gameGroup .gameRow{background:white;min-height:62px;border-radius:16px}
+ body main :is(#brain,#wellness)[data-screen=jeux] .gameRow button[data-v]{font-size:1.12rem}
+ body main #dialogue:not(.inCall){padding:24px 6px 20px}
+ body main #guide{font-size:1.13rem;line-height:1.52}
+ body main #dialogue:not(.inCall) #talk{width:100%;border-radius:17px;font-size:1.2rem;min-height:58px}
+ body main #manual{min-height:50px;font-size:1.08rem}
+ body main :is(button,input,select,textarea){scroll-margin-block:14px 100px}
+}
+@media(max-width:600px){
+ #mobileWelcome>img,body main:not(.medonly,.medvoice) header:before{filter:brightness(0) saturate(100%) invert(18%) sepia(86%) saturate(2845%) hue-rotate(262deg)}
+ body .shell main.speaking:not(.medvoice) #dialogue:not(.inCall){display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding-bottom:72px}
+ body main #dialogue #manual{width:100%;border-radius:16px}
+ body main #dialogue #wave{flex-shrink:0}
+}
+@media(max-width:600px){
+ body main:is(.medonly,.medvoice) :is(#brain,#wellness,#check,#med,#health,#concierge,#journey) :is(.stepActions,.medactions,.contactNav,.walk):not([hidden]){margin:auto -16px 0!important;bottom:0!important;position:sticky!important;width:calc(100% + 32px)!important;box-sizing:border-box;padding:12px 16px max(12px,env(safe-area-inset-bottom))!important}
+ body main.medonly>:is(#brain,#wellness,#check,#med,#health,#concierge):not([hidden]){display:flex!important;flex-direction:column;flex:1}
+ body main.medonly .medrow.current{margin-bottom:20px!important}
+ body main:is(.medonly,.medvoice) :is(#brain,#wellness) .gameTip{border-radius:18px;font-size:1.08rem;line-height:1.42;max-width:calc(100vw - 32px);left:16px!important;top:auto!important;bottom:calc(92px + env(safe-area-inset-bottom));max-height:42svh}
+ body main :is(#brain,#wellness) .gameInfo span{width:22px;height:22px}
+ body main :is(#brain,#wellness) .gameRow:has([aria-pressed=true]){background:#f3eaff!important}
+ body main #activityTitle{min-width:0;flex-wrap:wrap}
+ body main header .tools{flex-shrink:0}
+}
