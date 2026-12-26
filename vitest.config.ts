@@ -74,6 +74,10 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           "server/routes/scamCheck.test.ts",
           "server/routes/scanFailures.test.ts",
           "server/routes/vyvaHealthWebhook.test.ts",
+          // Personal Advisor tool credentials, bridge and refusals, plus the migration check.
+          // Storage and provider are mocked; the PostgreSQL cases run in their own CI step.
+          "server/routes/personalAdvisorTools.test.ts",
+          "server/routes/personalAdvisor.postgres.test.ts",
         ],
       },
     }]
