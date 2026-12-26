@@ -1,12 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { forwardScheduledCallingOffers } from "../server/routes/vyvaHealthPrivateCalling.js";
 import { generate, locales, touchKeys, voiceKeys } from "../server/lib/brainCoach/replenish.mjs";
 import { claim, owner, plan, purpose } from "../server/lib/brainSchedule.mjs";
 import { hash, routeFor } from "../server/lib/privateAppointment.mjs";
 import { protect } from "../server/lib/publicCheckin.mjs";
 import { marketSender } from "../server/lib/brainCoachWhatsAppRoutes.js";
 import { spokenSession } from "../server/lib/brainCoach/spokenCalls.mjs";
-import { finishBrain, playBrain, previewBrain, readBrainReport, recordBrainStep, runBrain } from "../server/routes/publicBrain.mjs";
+import { brainWhatsAppFeedback, brainWhatsAppResults, confirmBrain, finishBrain, inboundBrain, playBrain, previewBrain, readBrainReport, recordBrainStep, runBrain } from "../server/routes/publicBrain.mjs";
 import { scheduledMark, scheduledPlayPurpose, scheduledReportPurpose } from "../server/lib/brainCoach/scheduledBrainPlay.mjs";
+import { pinnedVoicePractice, voiceFeedback } from "../server/lib/brainWhatsAppSchedule.mjs";
 
 const { query, graph, fetchMock, optedOut } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -145,11 +151,11 @@ describe("scheduled agent", () => {
     expect(graph).not.toHaveBeenCalled();
   });
 
-  it("dispatch sends the exact session-seeded voice exercises to the configured schedule agent", async () => {
+  it.each(["Anne-Marie", ""])("dispatch sends session-seeded exercises and the correct phone greeting for %j", async (firstName) => {
     const f = scheduleFixture();
-    f.setActive(f.initial);
+    f.setActive({ ...f.initial, ...(firstName ? { sealedFirstName: protect(key, firstName) } : {}) });
     const base = "https://api.elevenlabs.io/v1/convai/";
-    let payload!: { agent_id: string; conversation_initiation_client_data: { dynamic_variables: Record<string, string> } };
+    let payload!: { agent_id: string; conversation_initiation_client_data: { dynamic_variables: Record<string, string>; conversation_config_override: { agent: { first_message?: string } } } };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === base + "phone-numbers") return Response.json([
         { phone_number_id: f.route.line, phone_number: "+" + f.route.digits, supports_outbound: true, provider: "sip_trunk",
@@ -157,7 +163,7 @@ describe("scheduled agent", () => {
         { phone_number: "+34000004672", outbound_trunk: { username: "fixture-protected" } },
       ]);
       if (url === base + "agents/" + scheduleAgent) return Response.json({ agent_id: scheduleAgent,
-        platform_settings: { overrides: { conversation_config_override: { agent: { language: true } } } },
+        platform_settings: { overrides: { conversation_config_override: { agent: { language: true, first_message: true } } } },
         conversation_config: { agent: { language: "en" } },
       });
       if (url === base + "sip-trunk/outbound-call") {
@@ -168,6 +174,10 @@ describe("scheduled agent", () => {
     });
     await runBrain();
     expect(payload.agent_id).toBe(scheduleAgent);
+    expect(payload.conversation_initiation_client_data.dynamic_variables.first_name).toBe(firstName);
+    const greeting = payload.conversation_initiation_client_data.conversation_config_override.agent.first_message;
+    if (firstName) expect(greeting).toMatch(/^Hello Anne-Marie\. I'm your VYVA Brain Coach/);
+    else expect(greeting).toBeUndefined();
     expect(payload.conversation_initiation_client_data.dynamic_variables.voice_exercises).toBe(spokenExercises(f.active(), f.active().session));
     expect(payload.conversation_initiation_client_data.dynamic_variables.session_id).toBe(f.active().session);
     expect(f.active().conversation).toBe("fixture-dispatched");
@@ -488,4 +498,282 @@ describe("demo Brain Coach scheduled reports", () => {
     expect(expired.sendStatus).toHaveBeenCalledWith(410);
     expect(f.sends()).toHaveLength(0);
   });
+});
+
+// The same demo form posts the plan to confirmBrain. Providers and storage below are synthetic.
+it.each([
+  ["ES", "voice", "vyva_b2c_brain_coach_voice_v1"],
+  ["ES", "dual", "vyva_b2c_brain_coach_dual_v1"],
+  ["FR", "voice", "vyva_b2c_brain_coach_voice_v1"],
+  ["FR", "dual", "vyva_b2c_brain_coach_dual_v2"],
+])("takes a %s demo %s booking through WhatsApp using %s", async (country, mode, reminder) => {
+  const firstName = mode === "voice" ? "Éloïse" : "";
+  const phone = country === "FR" ? "+33600000000" : "+34600000000";
+  const agentId = "agent_fixturewa", version = "agtvrsn_fixturewa", branch = "agtbrch_fixturewa";
+  const mediaKey = "k".repeat(48);
+  let studioSession = "c1320fd8-4219-45b1-a6d1-20e5a80ac07f";
+  vi.stubEnv("ELEVENLABS_BRAIN_SCHEDULE_AGENT_ID", agentId);
+  vi.stubEnv("B2C_BRAIN_WHATSAPP_MEDIA_URL", "https://fixture.example/api/brain-coach-scheduled-media");
+  vi.stubEnv("BC_STUDIO_SECRET", mediaKey);
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  if (country === "FR") {
+    const accountId = "123456", phoneId = "654321";
+    vi.stubEnv("BC_WHATSAPP_MARKETS", JSON.stringify({ FR: "fixture_fr" }));
+    vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({ fixture_fr: {
+      accountId, phoneId, tokenEnv: "META_VYVA_FRANCE_ACCESS_TOKEN", appSecretEnv: "META_FR_APP_SECRET",
+      verifyTokenEnv: "META_FR_VERIFY_TOKEN",
+    } }));
+    vi.stubEnv("PRIVATE_CHECKIN_FR_ENABLED", "1");
+    vi.stubEnv("PRIVATE_CHECKIN_FR_ACCOUNT_ID", accountId);
+    vi.stubEnv("PRIVATE_CHECKIN_FR_PHONE_ID", phoneId);
+    vi.stubEnv("META_VYVA_FRANCE_ACCESS_TOKEN", "fixture-token");
+    vi.stubEnv("META_FR_APP_SECRET", "fixture-secret");
+  }
+  const sender = marketSender(country)!;
+  const route = routeFor(phone, { ...process.env, PRIVATE_CHECKIN_MARKET: country }, [sender])!;
+  const id = owner(key, phone).id;
+  type Meta = {
+    pending?: Record<string, unknown> & { nonce?: string };
+    active?: Record<string, unknown> & { whatsAppVoice?: { ticket: string; status: string;
+      practice: { items: { id: string; key: { primary: string } }[] } | null } };
+  };
+  let metadata: Meta = {};
+  query.mockImplementation(async (sql: string, args: unknown[]) => {
+    if (sql.startsWith("insert into communications_log")) {
+      metadata = JSON.parse(args[3] as string);
+      return { rows: [{ id }] };
+    }
+    if (sql.startsWith("update communications_log set metadata=jsonb_set")) {
+      expect(args[3]).toBe(metadata.pending?.nonce);
+      metadata.pending!.parent = args[2];
+      return { rows: [{ id }] };
+    }
+    if (sql.startsWith("update communications_log set metadata=metadata-")) return { rows: [] };
+    if (sql.startsWith("select id,metadata from communications_log")) {
+      if (sql.includes("whatsAppVoice") && args[1] !== metadata.active?.whatsAppVoice?.ticket)
+        return { rows: [] };
+      return { rows: [{ id, metadata }] };
+    }
+    if (sql.startsWith("select metadata from communications_log")) return { rows: [{ metadata }] };
+    if (sql.startsWith("update communications_log set metadata=$4::jsonb")) {
+      expect(args.slice(0, 3)).toEqual([id, purpose, JSON.stringify(metadata)]);
+      metadata = JSON.parse(args[3] as string);
+      return { rows: [{ id }] };
+    }
+    throw new Error("Unexpected query");
+  });
+  type Message = { template?: { name: string; components: { sub_type: string; parameters: { payload?: string }[] }[] }; action?: string };
+  const actions: string[] = [];
+  const invites: Message[] = [];
+  graph.mockImplementation(async (_context, path: string, body?: Message) => {
+    if (path.endsWith("/settings")) return { calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } };
+    if (path.includes("message_templates")) {
+      const name = new URL("https://fixture.example/" + path).searchParams.get("name");
+      if (name !== "vyva_weekly_confirm_v1" && name !== reminder) return { data: [] };
+      const buttons = name === "vyva_weekly_confirm_v1"
+        ? [{ type: "QUICK_REPLY", text: "Confirm" }, { type: "QUICK_REPLY", text: "Cancel" }]
+        : [...(mode === "dual" ? [{ type: "URL", url: "https://v2.vyva.life/brain-coach/scheduled#{{1}}" }] : []), { type: "VOICE_CALL" }];
+      return { data: [{ name, status: "APPROVED", category: "UTILITY", language: name === "vyva_weekly_confirm_v1" ? "en" : "en_GB",
+        components: [{ type: "BUTTONS", buttons }] }] };
+    }
+    if (path.endsWith("/messages") && body) {
+      if (body.template) invites.push(body);
+      return { messages: [{ id: "wamid.fixture" + invites.length }] };
+    }
+    if (path.endsWith("/calls") && body?.action) {
+      actions.push(body.action);
+      return { success: true };
+    }
+    throw new Error("Unexpected Graph operation");
+  });
+  const gatewayPath = process.env.B2C_WHATSAPP_GATEWAY_TEST_MODULE;
+  const gateway = gatewayPath
+    ? await createRequire(import.meta.url)("./brain-whatsapp-relay-fixture.mjs").mockedScheduledGateway(gatewayPath)
+    : null;
+  if (gateway) {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BC_UDP_READY", "true");
+    vi.stubEnv("BC_MEDIA_IP", "203.0.113.7");
+    vi.stubEnv("BC_MEDIA_PORT_MIN", "41000");
+    vi.stubEnv("BC_MEDIA_PORT_MAX", "41031");
+  }
+  type Practice = { items: { id: string; activity: string; prompt: string; questions: string[] }[]; language: string };
+  let handoff!: { b2cPublicBooking: boolean; b2cSessionMode: string; occurrence: string; practice: Practice; practiceHash: string };
+  fetchMock.mockImplementation(async (url: string | URL, init?: RequestInit) => {
+    const endpoint = String(url);
+    if (endpoint.endsWith("agents/" + agentId)) return Response.json({
+      agent_id: agentId, version_id: version, branch_id: branch, main_branch_id: branch,
+      conversation_config: { agent: { dynamic_variables: { dynamic_variable_placeholders: {
+        scheduled_whatsapp: "false", session_mode: "none", voice_exercises: "none",
+      } } } },
+      workflow: { nodes: { start_node: { edge_order: ["to_b2c_whatsapp"] },
+        b2c_whatsapp_node: { label: "B2C scheduled WhatsApp (exercise engine)" } },
+        edges: { to_b2c_whatsapp: { target: "b2c_whatsapp_node" } } },
+    });
+    if (endpoint.includes("get-signed-url?")) return Response.json({
+      signed_url: "wss://api.elevenlabs.io/v1/convai/conversation?fixture=true",
+    });
+    if (endpoint === "https://fixture.example/api/brain-coach-scheduled-media") {
+      const raw = init?.body as string;
+      expect((init?.headers as Record<string, string>)["x-vyva-call-signature"])
+        .toBe("sha256=" + createHmac("sha256", mediaKey).update(raw).digest("hex"));
+      handoff = JSON.parse(raw);
+      expect(handoff.practiceHash).toBe(hash(JSON.stringify(handoff.practice)));
+      if (gateway) {
+        try {
+          const result = await gateway.negotiate(raw, (init?.headers as Record<string, string>)["x-vyva-call-signature"]);
+          const data = await result.clone().json();
+          studioSession = data.sessionId;
+          return result;
+        } finally { gateway.stop(); }
+      }
+      return Response.json({ contract:"scheduled-brain-coach-v1", b2cSessionMode:mode,
+        b2cPublicBooking:true, sessionId:studioSession, practiceHash:handoff.practiceHash, answer:"v=0 synthetic",
+        voiceProvider:{agentId,versionId:version} });
+    }
+    throw new Error("Unexpected provider operation");
+  });
+  const reply = () => {
+    const res = { set: vi.fn(), status: vi.fn(), sendStatus: vi.fn(), json: vi.fn() };
+    res.status.mockReturnValue(res);
+    return res;
+  };
+  const request = reply();
+  const elements: { tag: string; onclick?: () => Promise<void> }[] = [];
+  const createElement = (tag: string) => {
+    const node = { tag, append() {}, setAttribute() {}, querySelectorAll: () => [],
+      replaceChildren() {}, contains: () => true, focus() {} };
+    elements.push(node);
+    return node;
+  };
+  const page = readFileSync(new URL("../sites/vyva-demo/public-checkin.js", import.meta.url), "utf8");
+  vm.runInNewContext(page + ';checkinInvite.render(document.createElement("section"))', {
+    topicsChosen:new Set([1]), location:{hash:""}, AbortSignal, document:{createElement},
+    personal:{forCheckin:()=>({})}, contacts:{phone:()=>phone,firstName:()=>firstName,language:()=>"en",availability:()=>""},
+    brain:{done:true,settings:()=>({mode:mode==="dual"?"duo":"voix",canal:"whatsapp",jours:"3",
+      heure:"12:01",debut:"2027-03-24",fin:"sans_fin",niveau_voix:3,niveau_ecran:mode==="dual"?2:null,
+      jeux:["opposites","immediate_story_recall",...(mode==="dual"?["number_trails"]:[])]})},
+    fetch:async (url:string, init:RequestInit) => {
+      expect(url).toBe("https://v2.vyva.life/api/public/brain/confirm");
+      await confirmBrain({ get: () => "https://vyva-demo.mokadigital.chatgpt.site", is: () => true,
+        body: JSON.parse(init.body as string) },request);
+      return Response.json({status:"pending"},{status:202});
+    },
+  });
+  await elements.find(node=>node.tag==="button")!.onclick!();
+  expect(request.sendStatus.mock.calls).toEqual([]);
+  expect(request.status).toHaveBeenCalledWith(202);
+  const event = (field: string, value: Record<string, unknown>) => ({
+    object:"whatsapp_business_account",entry:[{id:route.accountId,changes:[{field,
+      value:{metadata:{phone_number_id:route.phoneId},...value}}]}],
+  });
+  const payload = invites[0].template!.components[1].parameters[0].payload;
+  await inboundBrain(event("messages", { messages: [{ type:"button", id:"wamid.in",
+    from:phone.slice(1), timestamp:String(now/1000), context:{id:"wamid.fixture1"}, button:{payload} }] }),
+    "fixture-secret", new Set());
+  expect(metadata.active?.whatsappVoiceCall).toBe(true);
+  expect(metadata.active?.firstName).toBeUndefined();
+  if (firstName) expect(JSON.stringify(metadata)).not.toContain(firstName);
+  vi.spyOn(Date, "now").mockReturnValue(now + 60000);
+  await runBrain();
+  expect(invites[1].template!.name).toBe(reminder);
+  const buttons = invites[1].template!.components;
+  expect(buttons.map(b => b.sub_type)).toEqual(mode==="dual"?["url","voice_call"]:["voice_call"]);
+  const ticket = buttons.at(-1)!.parameters[1].payload!;
+  expect(ticket).toMatch(/^bc2_[a-f0-9]{64}$/);
+  expect(metadata.active?.whatsAppVoice?.ticket).toBe(hash(ticket));
+  expect(JSON.stringify(metadata)).not.toContain(ticket);
+  const call = { id:"wacid.fixture", from:phone.slice(1), event:"connect", direction:"USER_INITIATED",
+    timestamp:String((now+60000)/1000), cta_payload:ticket, session:{sdp_type:"offer",sdp:"v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\n"} };
+  await forwardScheduledCallingOffers(event("calls",{calls:[{...call,from:phone.slice(1, -1) + "1"}]}), "fixture-secret");
+  expect(actions).toEqual([]);
+  await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
+  await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
+  expect(actions).toEqual(["pre_accept","accept"]);
+  expect(handoff).toMatchObject({ b2cPublicBooking:true, b2cSessionMode:mode, occurrence:hash(ticket), greetingName:firstName });
+  const { items } = handoff.practice;
+  expect(items.length).toBeGreaterThan(2);
+  expect(items.length).toBeLessThanOrEqual(50);
+  expect(new Set(items.map(item => item.id)).size).toBe(items.length);
+  expect(items.every(item => Object.keys(item).sort().join() === "activity,id,options,prompt,questions")).toBe(true);
+  expect(items.some(item => item.activity === "immediate_story_recall" && item.questions.length > 0)).toBe(true);
+  expect(items.map(item => item.prompt)).toEqual(spokenSession(
+    { games: ["opposites", "immediate_story_recall"], language: "en", voiceLevel: 3 },
+    String(metadata.active?.session), undefined, false, 50,
+  ).items.map(item => item.prompt));
+
+  if (gateway) {
+    const [opening] = gateway.messages();
+    const variables = opening.dynamic_variables;
+    expect(variables.scheduled_whatsapp).toBe("true");
+    expect(variables.session_mode).toBe(mode);
+    expect(variables.first_name).toBe(firstName);
+    expect(JSON.parse(variables.voice_exercises)).toEqual(handoff.practice.items.map(item =>
+      ({say:item.prompt,...(item.questions.length?{ask:item.questions.map(question=>({question}))}:{})})));
+  }
+
+  const signedEvent = (kind: string, data: Record<string, unknown>) => {
+    const body = Buffer.from(JSON.stringify({ occurrence:hash(ticket), sessionId:studioSession,
+      issued:Date.now(), ...data }));
+    return { body, get: () => createHmac("sha256",mediaKey).update(kind+"-v1:").update(body).digest("hex") };
+  };
+  const response = reply();
+  const item = metadata.active!.whatsAppVoice!.practice!.items[0];
+  const answer = signedEvent("feedback",{itemId:item.id,questionIndex:0,answer:item.key.primary});
+  await brainWhatsAppFeedback({...answer,get:()=> "0".repeat(64)}, response);
+  expect(response.sendStatus).toHaveBeenCalledWith(401);
+  await brainWhatsAppFeedback(answer, response);
+  expect(response.json).toHaveBeenCalledWith({feedback:"correct"});
+  await brainWhatsAppResults(signedEvent("result",{}),response);
+  await brainWhatsAppResults(signedEvent("result",{}),response);
+  expect(actions).toEqual(["pre_accept","accept","terminate"]);
+  expect(metadata.active?.whatsAppVoice).toMatchObject({status:"finished",practice:null});
+});
+
+it.each([
+  ["en", "cat", "the cat"], ["es", "gato", "el gato"], ["de", "Katze", "die Katze"],
+  ["fr", "abeille", "l’abeille"], ["pt", "gato", "o gato"],
+])("accepts a single leading article in %s without broadening the answer match", async (language, noun, answer) => {
+  const practice = pinnedVoicePractice({ language, voiceLevel: 1 }, [
+    { id: "fixture:1", activity: "spoken_riddles", prompt: "Fixture", key: { accept: [noun] } },
+  ]);
+  const score = () => Promise.reject(new Error("Unexpected numeric scoring"));
+  const feedback = (text: string) => voiceFeedback(practice, { itemId: "fixture:1", questionIndex: 0, answer: text }, score);
+  expect(await feedback(answer)).toEqual({ feedback: "correct" });
+  expect(await feedback(`${answer} extra`)).toEqual({ feedback: "unclear" });
+});
+
+it.each([
+  ["en", "zero one two three four five six seven eight nine"],
+  ["es", "cero uno dos tres cuatro cinco seis siete ocho nueve"],
+  ["de", "null eins zwei drei vier fünf sechs sieben acht neun"],
+  ["fr", "zéro un deux trois quatre cinq six sept huit neuf"],
+  ["pt", "zero um dois três quatro cinco seis sete oito nove"],
+])("scores spoken Reverse Digits in %s at each level", async (language, vocabulary) => {
+  const digitNames = vocabulary.split(" ");
+  for (const voiceLevel of [1, 2, 3, 4, 5]) {
+    const plan = { games: ["reverse_digits"], language, voiceLevel };
+    const practice = pinnedVoicePractice(plan, spokenSession(plan, session, undefined).items);
+    const item = practice.items[0];
+    const sequence: string[] = item.key.sequence;
+    const spoken = sequence.map(digit => digitNames[Number(digit)]);
+    const feedback = (answer: string) => voiceFeedback(practice, { itemId: item.id, questionIndex: 0, answer },
+      () => Promise.reject(new Error("Unexpected numeric scoring")));
+    expect(await feedback(spoken.join(", "))).toEqual({ feedback: "correct" });
+    expect(await feedback(spoken.join(" ").normalize("NFD").replace(/\p{M}/gu, ""))).toEqual({ feedback: "correct" });
+    expect(await feedback([sequence[0], ...spoken.slice(1)].join(" "))).toEqual({ feedback: "correct" });
+    expect(await feedback(sequence.join(""))).toEqual({ feedback: "correct" });
+    expect(await feedback([...spoken].reverse().join(" "))).toEqual({ feedback: "incorrect", reviewAnswer: sequence.join(" ") });
+    expect(await feedback(spoken.join(" ") + " ? xyz")).toEqual({ feedback: "unclear" });
+  }
+});
+
+it("keeps every configured game represented when the relay caps the session at 50 items", () => {
+  const p = { games: [...voiceKeys], language: "en", voiceLevel: 3 };
+  const full = spokenSession(p, session, undefined);
+  const capped = spokenSession(p, session, undefined, false, 50);
+  expect(capped.items).toHaveLength(Math.min(50, full.items.length));
+  expect(capped.ready).toEqual(full.ready);
+  expect(new Set(capped.items.map(item => item.id)).size).toBe(capped.items.length);
+  expect(Object.values(capped.heard.picked).join("")).toHaveLength(capped.items.length * 6);
 });
