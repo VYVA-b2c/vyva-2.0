@@ -22,7 +22,8 @@ it("keeps the active work area and dashboard accessible", () => {
     "href",
     "/admin?area=review",
   );
-  expect(links.getAllByRole("link")).toHaveLength(9);
+  expect(links.getByText("Workspaces")).toHaveAttribute("href", "/admin?area=workspaces");
+  expect(links.getAllByRole("link")).toHaveLength(10);
 });
 it.each([
   ["ops@example.com", false],

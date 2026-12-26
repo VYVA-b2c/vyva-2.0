@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Search, ExternalLink } from "lucide-react";
 import { apiFetch } from "@/lib/queryClient";
 import BrainCoachTestPanel from "./BrainCoachTestPanel";
 import { Row, useAreas, type Tool } from "./AdminMenu";
+import { solutions, solutionLinks, workspacePath } from "./workspaceAdmin";
+import WorkspaceDirectory from "./WorkspaceDirectory";
 import art from "./admin-review.svg";
 
 const sources = [
@@ -257,6 +259,7 @@ function Reviews({ queue, tools }: { queue: boolean; tools: Tool[] }) {
             <h2>Quick links</h2>
           </div>
           <div className="panel">
+            <Row tool={tools.find((item) => item.path === workspacePath("post_discharge"))!} />
             {["lifecycle", "brain-coach", "marketing", "activity"].map((k) => (
               <Row key={k} tool={find(k)} />
             ))}
@@ -266,14 +269,6 @@ function Reviews({ queue, tools }: { queue: boolean; tools: Tool[] }) {
     </>
   );
 }
-const verticals = [
-  ["home_care", "Home Care"],
-  ["post_discharge", "Hospital Discharge"],
-  ["senior_living", "Senior Living"],
-  ["community", "Community Support"],
-  ["security_services", "Safety Support"],
-  ["emergency_response", "Emergency Response"],
-];
 function ConsoleLinks() {
   return (
     <>
@@ -281,21 +276,19 @@ function ConsoleLinks() {
         <h1>Console</h1>
       </div>
       <div className="tiles">
-        {verticals.map(([key, title]) => (
+        {solutions.map(({ key, label: title }) => (
           <article key={key} className="panel py-5">
             <h2>{title}</h2>
             <div className="flex flex-wrap gap-4 mt-4">
+              <Link className="text-purple-800" to={workspacePath(key)}>Workspaces <ArrowRight size={16} /></Link>
               {[
-                ["Applications", "/platform/self-service?vertical="],
-                ["Set Up", "/platform/accounts/new?product="],
+                ["Applications", solutionLinks(key).applications],
+                ["Set Up", solutionLinks(key).setup],
               ].map(([label, path]) => (
                 <a
                   key={label}
                   className="text-purple-800"
-                  href={
-                    "https://console.vyva.life/sign-in?return_to=" +
-                    encodeURIComponent(path + key)
-                  }
+                  href={path}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -322,6 +315,21 @@ export default function AdminModulesPage() {
   const menu = params.get("area") === "menu",
     queue = params.get("area") === "review";
   if (module === "brain-coach-test") return <BrainCoachTestPanel />;
+  if (module === "workspaces") {
+    const solution = solutions.find((item) => item.key === params.get("vertical"));
+    return (
+      <div className="admin-ui">
+        <main>
+          <Link className="crumb" to="/admin?area=workspaces">
+            <ArrowLeft size={18} /> All workspaces
+          </Link>
+          {solution ? (
+            <WorkspaceDirectory key={solution.key} solution={solution} />
+          ) : <h1>Choose a solution to view its workspaces</h1>}
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="admin-ui">
       <main>
