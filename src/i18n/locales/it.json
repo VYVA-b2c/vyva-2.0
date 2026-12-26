@@ -1290,7 +1290,8 @@
       "severityLabel": {
         "minor": "Lieve",
         "moderate": "Moderata",
-        "serious": "Grave"
+        "serious": "Grave",
+        "unknown": "Non verificato"
       },
       "advice": "VYVA puo descrivere cio che e visibile e indicare cosa potrebbe richiedere una revisione. Un professionista sanitario qualificato dovrebbe controllare qualsiasi elemento preoccupante.",
       "disclaimer": "Descrizione assistita soltanto, non consiglio medico o diagnosi. Un professionista qualificato dovrebbe controllare qualsiasi elemento preoccupante.",
@@ -2223,7 +2224,8 @@
     "riskLabel": {
       "safe": "Sicuro",
       "lowRisk": "Rischio Basso",
-      "highRisk": "Rischio Alto"
+      "highRisk": "Rischio Alto",
+      "unknown": "Non verificato"
     },
     "hazardsFound": "Pericoli Rilevati",
     "advice": "Consigli di Sicurezza",
@@ -2401,7 +2403,8 @@
     "riskLabel": {
       "safe": "Sicuro",
       "suspicious": "Sospetto",
-      "scam": "Truffa"
+      "scam": "Truffa",
+      "unknown": "Non verificato"
     },
     "explanation": "Valutazione",
     "steps": "Cosa fare",

@@ -298,12 +298,15 @@ export function showVyvaReviewContractFromScamResult(
   input: ShowVyvaReviewInputDescriptor,
   result: ShowVyvaScamLikeResult,
 ): ShowVyvaReviewContract {
+  const riskLevel = riskFromLabel(result.riskLevel);
+  const checked = riskLevel !== "unknown";
   return buildShowVyvaReviewContract({
     ...input,
     concernSummary: result.resultTitle,
-    riskLevel: riskFromLabel(result.riskLevel),
-    confidenceLevel: result.riskLevel ? "medium" : "low",
-    verifiedObservations: cleanList([result.explanation]),
+    riskLevel,
+    confidenceLevel: checked ? "medium" : "low",
+    // A failed check established nothing, so its message is not a finding.
+    verifiedObservations: checked ? cleanList([result.explanation]) : [],
     warningSigns: /suspicious|scam|high/i.test(result.riskLevel ?? "")
       ? cleanList([result.resultTitle])
       : [],
@@ -317,12 +320,14 @@ export function showVyvaReviewContractFromSafeHomeResult(
   input: ShowVyvaReviewInputDescriptor,
   result: ShowVyvaSafeHomeLikeResult,
 ): ShowVyvaReviewContract {
+  const riskLevel = riskFromLabel(result.riskLevel);
+  const checked = riskLevel !== "unknown";
   return buildShowVyvaReviewContract({
     ...input,
     concernSummary: result.resultTitle,
-    riskLevel: riskFromLabel(result.riskLevel),
-    confidenceLevel: result.riskLevel ? "medium" : "low",
-    verifiedObservations: cleanList([result.advice]),
+    riskLevel,
+    confidenceLevel: checked ? "medium" : "low",
+    verifiedObservations: checked ? cleanList([result.advice]) : [],
     warningSigns: cleanList(result.hazards),
     unknowns: ["Areas outside the photo and hazards hidden from view were not reviewed."],
     noticed: cleanList(result.hazards).length ? cleanList(result.hazards) : [result.advice ?? ""],
@@ -334,11 +339,12 @@ export function showVyvaReviewContractFromHealthResult(
   input: ShowVyvaReviewInputDescriptor,
   result: ShowVyvaHealthLikeResult,
 ): ShowVyvaReviewContract {
+  const riskLevel = riskFromLabel(result.severity);
   return buildShowVyvaReviewContract({
     ...input,
     concernSummary: result.resultTitle,
-    riskLevel: riskFromLabel(result.severity),
-    confidenceLevel: result.severity ? "medium" : "low",
+    riskLevel,
+    confidenceLevel: riskLevel === "unknown" ? "low" : "medium",
     verifiedObservations: cleanList(result.visibleObservations),
     warningSigns: cleanList(result.potentialConcerns),
     unknowns: cleanList(result.uncertainty),

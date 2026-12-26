@@ -4,6 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "../db.js";
 import { woundScans } from "../../shared/schema.js";
 import { nonRetainedShowVyvaEvidence } from "../services/showVyvaEvidencePrivacy.js";
+import { normalizeWoundSeverity } from "../../shared/checkLevels.js";
 import { languageName, normalizeAppLanguage } from "../../shared/language.js";
 
 const DEMO_USER_ID = "demo-user";
@@ -32,7 +33,7 @@ type VisualScanImageType =
   | "unclear";
 
 type VisualScanResult = {
-  severity: "Minor" | "Moderate" | "Serious";
+  severity: "Minor" | "Moderate" | "Serious" | "Unknown";
   resultTitle: string;
   advice: string;
   imageType: VisualScanImageType;
@@ -53,7 +54,7 @@ Your role is assistive description and triage support only. Describe visible fin
 
 Respond in JSON with this exact structure:
 {
-  "severity": "<one of: Minor | Moderate | Serious>",
+  "severity": "<one of: Minor | Moderate | Serious | Unknown>",
   "imageType": "<one of: xray | wound_photo | stool_image | urine_image | fluid_image | bruise_photo | skin_lesion | other_medical_image | unclear>",
   "resultTitle": "<short neutral title>",
   "visibleObservations": ["<plain visible observation>", "<plain visible observation>"],
@@ -73,14 +74,14 @@ Guidelines:
 - Stool, urine, and fluids: describe visible color, consistency, blood-like appearance, cloudiness, or unusual appearance. Do not diagnose gastrointestinal, urinary, or internal bleeding conditions.
 - Escalate cautiously for visible severe bleeding, obvious deformity, rapidly spreading redness, black/tarry stool-like appearance, severe swelling, signs that may suggest infection, or poor image quality with concerning context.
 - If concerning, say "may warrant prompt clinician review" or "if symptoms are severe or worsening, seek urgent medical attention."
-- If unclear, imageType must be "unclear", severity "Minor" or "Moderate", and recommendedNextStep should ask for a clearer image or clinician review if symptoms are concerning.
+- If unclear, imageType must be "unclear", severity "Unknown" (or "Moderate"/"Serious" if something concerning is visible, never "Minor"), and recommendedNextStep should ask for a clearer image or clinician review if symptoms are concerning.
 - Do not include a disclaimer in the JSON; it is added separately by the application.
 - Always respond ONLY with valid JSON, no extra text.${translationInstruction}`;
 }
 
 function fallbackResult(): VisualScanResult {
   return {
-    severity: "Minor",
+    severity: "Unknown",
     imageType: "unclear",
     resultTitle: "Analysis Unavailable",
     visibleObservations: [],
@@ -167,10 +168,11 @@ export async function woundScanHandler(req: Request, res: Response) {
       return res.json(fallbackResult());
     }
 
-    const VALID_SEVERITIES = new Set(["Minor", "Moderate", "Serious"]);
-    const rawSeverity = typeof parsed.severity === "string" ? parsed.severity : "";
-    const severity = VALID_SEVERITIES.has(rawSeverity) ? rawSeverity as VisualScanResult["severity"] : "Minor";
+    if (!parsed || typeof parsed !== "object") return res.json(fallbackResult());
     const imageType = normalizeImageType(parsed.imageType ?? parsed.image_type);
+    const ratedSeverity = normalizeWoundSeverity(parsed.severity);
+    // An image that could not be made out cannot be rated "Minor".
+    const severity = ratedSeverity === "Minor" && imageType === "unclear" ? "Unknown" : ratedSeverity;
     const visibleObservations = stringList(parsed.visibleObservations ?? parsed.visible_observations);
     const potentialConcerns = stringList(parsed.potentialConcerns ?? parsed.potential_concerns);
     const uncertainty = stringList(parsed.uncertainty);
@@ -178,6 +180,12 @@ export async function woundScanHandler(req: Request, res: Response) {
       typeof (parsed.recommendedNextStep ?? parsed.recommended_next_step) === "string"
         ? String(parsed.recommendedNextStep ?? parsed.recommended_next_step).trim()
         : "";
+    const hasAdvice = typeof parsed.advice === "string" && parsed.advice.trim().length > 0;
+    // Without advice there is no assessment behind "Minor" or "Unknown". A warning is still passed on.
+    if (!hasAdvice && !recommendedNextStep && (severity === "Minor" || severity === "Unknown")) {
+      console.error("[wound-scan] Incomplete assessment, returning fallback");
+      return res.json(fallbackResult());
+    }
     const resultTitle =
       typeof parsed.resultTitle === "string" && parsed.resultTitle.trim()
         ? parsed.resultTitle.trim()

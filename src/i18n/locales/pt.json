@@ -1131,7 +1131,8 @@
       "severityLabel": {
         "minor": "Leve",
         "moderate": "Moderada",
-        "serious": "Grave"
+        "serious": "Grave",
+        "unknown": "Não verificado"
       },
       "advice": "A VYVA pode descrever o que está visível e assinalar o que pode precisar de revisão. Um profissional de saúde qualificado deve rever qualquer sinal preocupante.",
       "disclaimer": "Descrição assistida apenas, não é aconselhamento medico nem diagnostico. Um profissional qualificado deve rever qualquer sinal preocupante.",
@@ -2064,7 +2065,8 @@
     "riskLabel": {
       "safe": "Seguro",
       "lowRisk": "Risco Baixo",
-      "highRisk": "Risco Alto"
+      "highRisk": "Risco Alto",
+      "unknown": "Não verificado"
     },
     "hazardsFound": "Riscos Detetados",
     "advice": "Conselhos de Segurança",
@@ -2242,7 +2244,8 @@
     "riskLabel": {
       "safe": "Seguro",
       "suspicious": "Suspeito",
-      "scam": "Fraude"
+      "scam": "Fraude",
+      "unknown": "Não verificado"
     },
     "explanation": "Avaliação",
     "steps": "O que fazer",

@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { db } from "../db.js";
 import { scamChecks } from "../../shared/schema.js";
 import { nonRetainedShowVyvaEvidence } from "../services/showVyvaEvidencePrivacy.js";
+import { normalizeScamRiskLevel } from "../../shared/checkLevels.js";
 import { languageName, normalizeAppLanguage } from "../../shared/language.js";
 
 const DEMO_USER_ID = "demo-user";
@@ -11,25 +12,25 @@ const DEMO_USER_ID = "demo-user";
 function buildSystemPrompt(locale: string): string {
   const language = languageName(normalizeAppLanguage(locale, "en"));
   const translationInstruction =
-    `\n- Translate ONLY the "resultTitle", "explanation", and "steps" array items into ${language}. The "riskLevel" field must always remain in English as exactly one of: Safe, Suspicious, Scam.`;
+    `\n- Translate ONLY the "resultTitle", "explanation", and "steps" array items into ${language}. The "riskLevel" field must always remain in English as exactly one of: Safe, Suspicious, Scam, Unknown.`;
   return `You are a compassionate fraud and scam detection expert helping older adults identify potentially dangerous communications, letters, emails, or documents.
 Analyse the image provided — it may be a photograph of a letter, printed email, text message screenshot, or any other document — and assess whether it is a scam or fraudulent attempt.
 
 Respond in JSON with this exact structure:
 {
-  "riskLevel": "<one of: Safe | Suspicious | Scam>",
+  "riskLevel": "<one of: Safe | Suspicious | Scam | Unknown>",
   "resultTitle": "<short title, e.g. 'Looks Legitimate' or 'Suspicious Payment Request' or 'Confirmed Scam Attempt'>",
   "explanation": "<2-3 plain-language sentences explaining your assessment, warm and clear>",
   "steps": ["<step 1>", "<step 2>", "<step 3>"]
 }
 
 Guidelines:
-- riskLevel must be exactly one of: Safe, Suspicious, Scam (case-sensitive, no other values).
+- riskLevel must be exactly one of: Safe, Suspicious, Scam, Unknown (case-sensitive, no other values).
 - Safe: genuine communications from known organisations, personal letters, official government correspondence with no suspicious elements.
 - Suspicious: requests for personal information, unusual urgency, too-good-to-be-true offers, unusual payment methods, or unclear sender identity.
 - Scam: clear fraud indicators — fake prizes, impersonation of banks/HMRC/police, requests for gift cards or wire transfers, phishing links, threatening language.
 - Look for: requests for bank details, NI/SSN/Medicare numbers, passwords or PINs; urgency or threats; unsolicited offers; suspicious sender names or addresses; misspellings that mimic legitimate brands; QR codes or short URLs; requests for unusual payment methods.
-- If the image is not a document, letter, or message, set riskLevel to "Safe" and explain that you could not identify the content.
+- Unknown: the image is not a document, letter, or message, or it is too blurred, dark, or incomplete to assess. Explain that you could not check it and suggest a clearer photo. Never use Safe for something you could not read.
 - Be compassionate and empowering — never alarming. Frame advice as practical next steps.
 - Keep each step short (max 12 words).
 - Provide exactly 3 numbered steps appropriate to the risk level.
@@ -38,7 +39,7 @@ Guidelines:
 
 function fallbackResult() {
   return {
-    riskLevel: "Safe",
+    riskLevel: "Unknown",
     resultTitle: "Analysis Unavailable",
     explanation:
       "We were unable to analyse this document right now. If you are concerned about whether something is a scam, please contact the UK's national scam helpline on 0808 250 5050.",
@@ -115,9 +116,14 @@ export async function scamCheckHandler(req: Request, res: Response) {
       return res.json(fallbackResult());
     }
 
-    const VALID_RISK_LEVELS = new Set(["Safe", "Suspicious", "Scam"]);
-    const rawRisk = typeof parsed.riskLevel === "string" ? parsed.riskLevel : "";
-    const riskLevel = VALID_RISK_LEVELS.has(rawRisk) ? rawRisk : "Safe";
+    const riskLevel = normalizeScamRiskLevel(parsed?.riskLevel);
+    const hasExplanation = typeof parsed?.explanation === "string" && parsed.explanation.trim().length > 0;
+    // Without an explanation there is no assessment behind "Safe" or "Unknown".
+    // A warning is still passed on, because dropping it would be the unsafe choice.
+    if (!hasExplanation && (riskLevel === "Safe" || riskLevel === "Unknown")) {
+      console.error("[scam-check] Incomplete assessment, returning fallback");
+      return res.json(fallbackResult());
+    }
     const resultTitle =
       typeof parsed.resultTitle === "string" && parsed.resultTitle.trim()
         ? parsed.resultTitle.trim()
