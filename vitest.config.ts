@@ -117,6 +117,14 @@ export default defineConfig({
       ...(!process.env.DATABASE_URL ? [{
         extends: true,
         test: {
+          name: "module-choice",
+          environment: "node",
+          include: ["server/routes/modules.test.ts"],
+        },
+      }] : []),
+      ...(!process.env.DATABASE_URL ? [{
+        extends: true,
+        test: {
           name: "account-audit",
           environment: "node",
           include: ["server/lib/accountAudit*.test.ts", "server/routes/accountAudit.test.ts"],

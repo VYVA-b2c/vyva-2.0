@@ -1,5 +1,6 @@
 import {
   BellRing,
+  BookOpen,
   Brain,
   ChevronRight,
   Heart,
@@ -14,13 +15,15 @@ import { HomeMasterActionControl, HomeMasterProfileControl, HomeMasterTopbar } f
 import { VyvaIcon, type VyvaIconAccent } from "@/components/brand/VyvaIcon";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { ProfileMenu } from "@/components/ProfileMenu";
+import { useModules } from "@/lib/modules";
+import { modulesCopy } from "@/lib/modulesCopy";
 import {
   CANONICAL_MENU_HEADER_CLASS,
   CANONICAL_MENU_ITEM_TITLE_CLASS,
 } from "@/design/canonicalMenuTypography";
 
 type MenuTile = {
-  id: "health" | "brain" | "community" | "concierge";
+  id: "health" | "brain" | "community" | "concierge" | "life-book";
   title: string;
   detail: string;
   titleKey: string;
@@ -92,7 +95,13 @@ export default function MenuScreen({
   tilePathOverrides,
 }: MenuScreenProps = {}) {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const lifeBook = useModules()?.find((m) => m.key === "life_stories" && m.on && m.path);
+  const [bookTitle, bookDetail] = [modulesCopy[language]?.modules.life_stories[0], modulesCopy[language]?.menuDetail];
+  const tiles: MenuTile[] = lifeBook ? [...MENU_TILES, {
+    id: "life-book", title: bookTitle, detail: bookDetail, titleKey: "", detailKey: "",
+    path: lifeBook.path!, icon: BookOpen, iconAccent: "link", iconBackground: "bg-[#e6f6ec]",
+  }] : MENU_TILES;
   const { isDark } = useHomeMasterTheme();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
@@ -166,11 +175,11 @@ export default function MenuScreen({
             aria-label={t("home.mode.menuLabel", "Menu")}
             data-testid="menu-tile-grid"
           >
-            {MENU_TILES.map((tile) => {
+            {tiles.map((tile) => {
               const Icon = tile.icon;
               const destination = tilePathOverrides?.[tile.id] ?? tile.path;
-              const title = t(tile.titleKey, tile.title);
-              const detail = t(tile.detailKey, tile.detail);
+              const title = tile.titleKey ? t(tile.titleKey, tile.title) : tile.title;
+              const detail = tile.detailKey ? t(tile.detailKey, tile.detail) : tile.detail;
               return (
                 <button
                   key={tile.id}

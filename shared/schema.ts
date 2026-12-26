@@ -316,6 +316,15 @@ export const insertProfileMembershipSchema = createInsertSchema(profileMembershi
 export type InsertProfileMembership = z.infer<typeof insertProfileMembershipSchema>;
 export type ProfileMembership = typeof profileMemberships.$inferSelect;
 
+/** Modules chosen in onboarding or Settings. See migrations/20261225090000_profile_modules.sql. */
+export const profileModules = pgTable("profile_modules", {
+  profile_id: text("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  module_key: text("module_key").notNull(),
+  selected:   boolean("selected").notNull(),
+  opened_at:  timestamp("opened_at", { withTimezone: true }),
+  updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.profile_id, t.module_key] })]);
+
 export const caregiverDashboardNotes = pgTable("caregiver_dashboard_notes", {
   id:                uuid("id").primaryKey().defaultRandom(),
   profile_id:        text("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),

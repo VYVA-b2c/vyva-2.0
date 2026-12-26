@@ -2,11 +2,11 @@ import "dotenv/config";
 import { randomUUID } from "crypto";
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { adminLifecycleRouter } from "../routes/adminLifecycle.js";
 import { db } from "../db.js";
-import { accessLinks, profileMemberships, profiles, teamInvitations, userIntakes, users } from "../../shared/schema.js";
+import { accessLinks, profileMemberships, profileModules, profiles, teamInvitations, userIntakes, users } from "../../shared/schema.js";
 
 function buildApp() {
   const app = express();
@@ -347,5 +347,40 @@ describe("Admin lifecycle profile updates", () => {
       password_hash: "replacement-password-hash",
     });
     expect(replacementId).toBeTruthy();
+  });
+
+  it("deletes the person's Life Book with their login, and leaves the account open when that fails", async () => {
+    const accountId = randomUUID();
+    const email = `life-book-${accountId}@example.com`;
+    await createProfile({ id: accountId, full_name: "Life Book", email });
+    await createUser({ id: accountId, email, password_hash: "original-password-hash", active_profile_id: accountId });
+    await db.insert(profileMemberships).values({
+      user_id: accountId, profile_id: accountId, role: "elder", relationship: "self", is_primary: true, status: "active", accepted_at: new Date(),
+    });
+    await db.insert(profileModules).values({ profile_id: accountId, module_key: "life_stories", selected: true, opened_at: new Date() });
+    const intake = await createIntake({ name: "Life Book", user_id: accountId, elder_user_id: accountId, email, status: "active" });
+    const close = () => request(app)
+      .post(`/api/admin/lifecycle/users/${intake.id}/delete-login-account`)
+      .send({ confirm: "DELETE_LOGIN_ACCOUNT", source: "legacy", login_uid: accountId });
+    vi.stubEnv("LIFE_BOOK_ENABLED", "true");
+    vi.stubEnv("LIFE_BOOK_URL", "https://os.example");
+    vi.stubEnv("LIFE_BOOK_ACCOUNT_ID", "b2c");
+    vi.stubEnv("CONSUMER_BRIDGE_JWT_SECRET", "fixture-consumer-bridge-secret-for-tests");
+    const os = vi.fn(async () => Response.json({ error: "unavailable" }, { status: 403 }));
+    vi.stubGlobal("fetch", os);
+    try {
+      const refused = await close().expect(503);
+      expect(refused.body.error).toContain("not closed");
+      const [open] = await db.select().from(users).where(eq(users.id, accountId));
+      expect(open).toMatchObject({ email, password_hash: "original-password-hash" });
+
+      os.mockImplementation(async () => Response.json({ erased: true }));
+      const response = await close().expect(200);
+      expect(response.body.deleted_life_book_count).toBe(1);
+      expect(await db.select().from(profileModules).where(eq(profileModules.profile_id, accountId))).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });
