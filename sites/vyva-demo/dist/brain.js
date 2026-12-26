@@ -65,7 +65,7 @@ function practiceWizard(w){
  }
  function apply(p){
   const x={...d}
-  if(w)for(const k of Object.keys(w.choices))if(p[k]!=null){
+  if(w)for(const k of Object.keys(w.choices))if(p[k]!=null&&!(w.grouped&&k==='position')){
    if(!Object.hasOwn(w.choices[k],p[k]))return questions[k]
    x[k]=String(p[k])
    if(k==='position')x.jeux=selected(x).filter(g=>available(g,x)).map(g=>g[0])
@@ -74,7 +74,17 @@ function practiceWizard(w){
    if(!Object.hasOwn(modes,p.mode))return 'Précisez le mode.'
    x.mode=p.mode
    for(const m of ['voix','ecran'])if(!enabled(m,x))delete x['niveau_'+m]
-   x.jeux=selected(x).filter(g=>enabled(g[2],x)).map(g=>g[0])
+   if(!w?.grouped)x.jeux=selected(x).filter(g=>enabled(g[2],x)).map(g=>g[0])
+  }
+  if(w?.grouped){
+   if(p.position!=null&&!Object.hasOwn(w.choices.position,p.position))return questions.position
+   if(x.mode==='voix')x.position='assis'
+   else if(p.position!=null)x.position=String(p.position)
+   else if(d.mode==='voix'&&p.mode)delete x.position
+   if(p.mode||p.position!=null){
+    const allowed=new Set(games.filter(g=>enabled(g[2],x)&&available(g,x)).map(g=>g[0]))
+    x.jeux=(x.jeux||[]).filter(id=>allowed.has(id))
+   }
   }
   if(p.jeux!==undefined&&p.jeux!==''){
    const ids=Array.isArray(p.jeux)?p.jeux:p.jeux.split(',').map(i=>i.trim())
@@ -93,7 +103,7 @@ function practiceWizard(w){
   if(p.heure){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.heure))return 'Heure invalide.';x.heure=p.heure}
   if(p.debut){
    const v=/^aujourd['’]hui$/i.test(p.debut)?tomorrow(0):p.debut==='demain'?tomorrow():p.debut==='après-demain'?tomorrow(2):p.debut==='dans une semaine'?tomorrow(7):p.debut==='dans deux semaines'?tomorrow(14):p.debut
-   if(!valid(v)||v<earliestStart(x))return 'Choisissez une date à partir du '+nice(earliestStart(x))+'.'
+   if(!valid(v)||v<earliestStart(x))return (w?.grouped?'La première date possible est le ':'Choisissez une date à partir du ')+nice(earliestStart(x))+'.'
    x.debut=v
    if(x.fin!==ongoing&&x.fin<v)delete x.fin
   }
@@ -103,20 +113,32 @@ function practiceWizard(w){
    if(/^(sans_fin|sans fin|sans date de fin|jusqu’à ce que j’arrête|illimité)$/i.test(String(p.fin).trim().replaceAll("'",'’')))x.fin=ongoing
    else{
    const v=/^[1-9]\d{0,2}$/.test(p.fin)?plus(x.debut,+p.fin-1):p.fin
-   if(!valid(v)||v<x.debut)return 'La fin doit suivre le début.'
+   if(!valid(v)||v<x.debut)return w?.emptyPeriodMessage??'La fin doit suivre le début.'
    x.fin=v
    }
   }
   if(p.canal){if(!Object.hasOwn(channels,p.canal))return 'Choisissez appel ou WhatsApp.';x.canal=p.canal}
-  if(x.canal==='appel'){const error=updateRetries(x,p);if(error)return error}
+  if(x.canal==='appel'){
+   if(w?.grouped){x.tentatives??='3';if(p.tentatives!=='1'&&(p.tentatives??x.tentatives)!=='1')x.delai??='10'}
+   const error=updateRetries(x,p);if(error)return error
+  }
   else {delete x.tentatives;delete x.delai}
-  if(next(x)==='fin'&&x.fin){if(p.fin)return 'Aucune séance sur ces dates. Prolongez la période.';delete x.fin}
+  if((w?.grouped?x.debut&&x.fin!==ongoing&&firstSession(x.debut,x.jours)>x.fin:next(x)==='fin')&&x.fin){if(p.fin)return w?.emptyPeriodMessage??'Aucune séance sur ces dates. Prolongez la période.';delete x.fin}
   const changed=JSON.stringify(x)!==JSON.stringify(d)
   if(changed)done=false
   d=x
   if(p.action==='confirmer'&&!changed&&next()==='ok')done=true
   return ''
  }
+ if(w?.grouped)return w.grouped({
+  box, games, modes, channels, week, days, groups, durations, ongoing, ongoingLabel,
+  apply, available, selected, enabled, value, recap, plus, earliestStart, firstSession,
+  settings:()=>({...d,jeux:[...(d.jeux||[])]}),
+  clearDate:key=>{delete d[key]},
+  clear:()=>{d={};done=false},
+  setDone:value=>{done=value},
+  isDone:()=>done
+ })
  function info(){return w?(done?'Préférences bien-être prêtes.':questions[edit||next()]+' '+[...box.querySelectorAll('[data-v]:not([hidden])')].map(b=>b.textContent).join(', ')):rawInfo()}
  const tips={
   face_name_match:['Observez les visages, puis retrouvez le prénom de chacun.','Vous entraînez votre mémoire des noms et des visages.'],
