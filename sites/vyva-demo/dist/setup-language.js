@@ -1,5 +1,10 @@
 ;(()=>{
 const copy={
+ "Recherche en cours…":["Looking up addresses…","Buscando direcciones…","Adressen werden gesucht…","A procurar moradas…"],
+ "Suggestions indisponibles. Saisissez votre adresse à la main.":["Suggestions are unavailable. Enter your full address.","No hay sugerencias disponibles. Escriba su dirección completa.","Keine Vorschläge verfügbar. Bitte geben Sie Ihre vollständige Adresse ein.","Sugestões indisponíveis. Escreva a sua morada completa."],
+ "Aperçu privé · Adresses fictives uniquement. Essayez « 3 calle ».":["Private preview · Sample addresses only. Try “3 calle”.","Vista privada · Solo direcciones de ejemplo. Pruebe «3 calle».","Private Vorschau · Nur Beispieladressen. Probieren Sie „3 calle“.","Pré-visualização privada · Apenas moradas de exemplo. Experimente «3 calle»."],
+ "Adresse fictive sélectionnée.":["Sample address selected.","Dirección de ejemplo seleccionada.","Beispieladresse ausgewählt.","Morada de exemplo selecionada."],
+ "Recherche en cours":["Looking up addresses","Buscando direcciones","Adresssuche","A procurar moradas"],
  "Continuer": ["Continue","Continuar","Weiter","Continuar"],
  "Retour": ["Back","Volver","Zurück","Voltar"],
  "Activités": ["Activities","Actividades","Aktivitäten","Atividades"],

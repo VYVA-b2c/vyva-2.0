@@ -63,7 +63,7 @@ const contacts=(()=>{
    el.placeholder=description
    el.dataset.contact=k;el.required=k!=='nom';el.maxLength=max;el.autocomplete='off'
    if(k==='telephone'){el.type='tel';el.inputMode='tel'}
-   if(k==='adresse'){el.name='street-address';el.autocomplete='street-address';el.placeholder='Rue, code postal et ville'}
+   if(k==='adresse'){el.id='conciergeStreetAddress';row.htmlFor=el.id;el.name='street-address';el.autocomplete='street-address';el.placeholder='Rue, code postal et ville'}
    el.value=data[k]||''
    const msg=document.createElement('span')
    msg.id=b.id+'-'+k+'-msg';msg.setAttribute('role','status')
@@ -115,7 +115,15 @@ const contacts=(()=>{
   b.querySelector('.contactNav')?.remove()
   panel.after(nav)
   const back=wizard.control(nav,'← Retour',()=>display(pos-1))
-  forward=wizard.control(nav,'Continuer →',()=>display(pos+1),'primary')
+  forward=wizard.control(nav,'Continuer →',()=>{
+   const address=panel.querySelector('[data-contact=adresse]')
+   if(order[pos]==='adresse'&&address){
+    if(address.getAttribute('aria-busy')==='true')return
+    address.onchange()
+    if(!valid('adresse',address.value)){address.focus();return}
+   }
+   display(pos+1)
+  },'primary')
   if(confirm)nav.append(confirm)
   function display(n){
    closeAddress?.()
