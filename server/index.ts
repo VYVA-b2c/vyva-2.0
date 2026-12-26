@@ -159,6 +159,8 @@ import specialistsRouter from "./routes/specialists.js";
 import careFinderRouter from "./routes/careFinder.js";
 import expertCareRouter from "./routes/expertCare.js";
 import offersRouter, { analyzeOfferDocumentHandler } from "./routes/offers.js";
+import personalAdvisorRouter, { advisorReadinessHandler } from "./routes/personalAdvisor.js";
+import { advisorBridgeRouter, advisorToolsRouter } from "./routes/personalAdvisorTools.js";
 import { readDocumentHelpHandler } from "./routes/documentHelpReader.js";
 import utilitiesRouter from "./routes/utilities.js";
 import checkinsRouter, { analyzeCheckinHandler, checkinHistoryHandler, sharedCheckinReportHandler } from "./routes/checkins.js";
@@ -347,6 +349,15 @@ const sharedCoachLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
 app.post("/api/shared-coach/v1", sharedCoachLimiter, express.json({limit:"64kb"}), sharedCoach);
+const advisorMachineLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 300,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+app.use("/api/public/advisor", advisorMachineLimiter, advisorToolsRouter);
+app.use("/api/internal/advisor", advisorMachineLimiter, advisorBridgeRouter);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
@@ -458,6 +469,7 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 app.get("/api/health/db", authMiddleware, requireAdminUser, dbHealthHandler);
+app.get("/api/admin/advisor/readiness", authMiddleware, requireAdminUser, advisorReadinessHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
@@ -476,6 +488,13 @@ app.use("/api/social", authMiddleware, socialRoomsRouter);
 app.get("/api/senior-home-finder/shared/:token", sharedSeniorHomeFinderReportHandler);
 app.post("/api/advisors/sabio/share", authMiddleware, requireUser, createSeniorHomeFinderShareHandler);
 app.use("/api/advisors", authMiddleware, requireUser, advisorsRouter);
+app.use("/api/advisor", rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+}), authMiddleware, requireUser, requireEntitlement("voice_assistant"), personalAdvisorRouter);
 app.use("/api/benefits", authMiddleware, requireUser, benefitsRouter);
 app.use("/api/meds/adherence-report", authMiddleware, requireUser, requireEntitlement("medication_tracking"), medsAdherenceRouter);
 app.use("/api/meds/refill-notifications", authMiddleware, requireUser, requireEntitlement("medication_tracking"), medicationRefillPushRouter);
