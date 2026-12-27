@@ -60,7 +60,7 @@ it("searches, pages, filters and resets without changing solution", async () => 
   fireEvent.change(screen.getByLabelText("Search workspaces"), { target: { value: " South " } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.change(screen.getByLabelText("Workspace status"), { target: { value: "active" } });
-  fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "demos" } });
+  fireEvent.change(screen.getByLabelText("Workspace type filter"), { target: { value: "demos" } });
   fireEvent.click(screen.getByText("Pilot"));
   await waitFor(() => expect(Object.fromEntries(urls.at(-1)!.searchParams)).toEqual({
     q: "South", vertical: "post_discharge", scope: "demos", mode: "pilot", status: "active", page: "1",
@@ -81,6 +81,25 @@ it("distinguishes sign-in, mismatched data and an empty directory", async () => 
   expect(screen.queryByText("North")).toBeNull();
   fireEvent.click(screen.getByText("Try again"));
   expect(await screen.findByText("No workspaces match this view.")).toBeVisible();
+});
+
+it("classifies only a selected setup workspace and refreshes the directory", async () => {
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ ...data, rows: [
+    { ...data.rows[0], classificationLocked: false }, { ...data.rows[1], mode: "live", classificationLocked: true },
+  ] })).mockResolvedValueOnce(new Response(null, {status:204})).mockResolvedValueOnce(Response.json(data));
+  vi.stubGlobal("fetch", request);
+  open();
+  fireEvent.click(await screen.findByText("North"));
+  fireEvent.click(screen.getByText("South"));
+  expect(screen.getByText(/Deployment protected/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Workspace type"), {target:{value:"test"}});
+  expect(screen.getByText("Save type")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Reason for change"), {target:{value:"Verified fixture"}});
+  fireEvent.click(screen.getByText("Save type"));
+  expect(await screen.findByText(/North is now listed as QA/)).toBeVisible();
+  expect(request.mock.calls[1][1].method).toBe("POST");
+  expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({accountId:"account_1",workspaceId:"ws_North",expected:"customer",kind:"test",reason:"Verified fixture"});
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
 });
 
 it("never loads console records in the unauthenticated preview", () => {
