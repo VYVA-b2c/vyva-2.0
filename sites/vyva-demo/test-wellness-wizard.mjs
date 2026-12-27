@@ -270,7 +270,7 @@ try {
     await choose(localized,"heure","10:00");
     await proceed(localized);
     const [locale,startLabel,sessionLabel]=dateLabels[language];
-    const formatDate=iso=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})
+    const formatDate=iso=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
       .format(new Date(iso+"T12:00:00Z"));
     const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
     assert.equal(await tomorrowCard.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-04"));
@@ -286,6 +286,9 @@ try {
     await customDate.fill("2029-01-08");
     assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-08"));
     assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-13"));
+    await customDate.fill("2029-12-31");
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-12-31"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2030-01-05"));
     await customDate.fill("");
     assert.equal(await customPreview.count(),0);
     await tomorrowCard.click();
@@ -299,6 +302,10 @@ try {
     assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
       sessionLabel+formatDate("2029-01-06"));
     if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
+    const warning=await box(localized).locator(".wellSafety").textContent();
+    assert.doesNotMatch(warning,/\b(15|112)\b/);
+    assert.ok(warning.includes({fr:"services d’urgence locaux",en:"local emergency services",es:"servicios de emergencia locales",de:"örtliche Notrufnummer",pt:"serviços de emergência locais"}[language]));
+    if(language==="de")assert.match(await box(localized).locator(".wellRecap").textContent(),/im Sitzen oder im Stehen mit Halt/);
     assert.equal(await localized.evaluate(()=>wellnessScheduling),false);
     await localized.context().close();
   }

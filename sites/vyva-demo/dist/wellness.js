@@ -70,10 +70,10 @@ const wellnessQuestions={
 }
 const wellnessNote='Ces préférences ne déclenchent pas encore de séance automatique.'
 const wellnessWarning='Une chute récente, des vertiges ou une opération\u00a0? Choisissez la position assise, ou demandez d’abord à votre médecin.'
-const wellnessSafety='Arrêtez-vous si vous avez mal ou si vous ne vous sentez pas bien. VYVA ne prévient personne à votre place. En cas d’urgence, appelez le 15 ou le 112.'
+const wellnessSafety='Arrêtez-vous si vous avez mal ou si vous ne vous sentez pas bien. VYVA ne prévient personne à votre place. En cas d’urgence, contactez les services d’urgence locaux.'
 const wellnessTimes={'10:00':'10 h','15:00':'15 h','18:00':'18 h'}
 const wellnessLocale=()=>document.documentElement.lang||'fr-FR'
-const wellnessDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
+const wellnessDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
 const wellnessList=new Intl.ListFormat('fr-FR',{type:'conjunction'})
 const wellnessText=(source,...values)=>(window.formatWellnessCopy?.(source)||source).replace(/\{(\d+)\}/g,(_,n)=>values[n]??'')
 const wellnessHour=time=>wellnessLocale().startsWith('fr')
@@ -183,8 +183,9 @@ function groupedWellness(core){
    '. '+(window.vyvaZone?.label()||wellnessText('Heure de Paris'))+'.'
   const firstSessionLine=firstSessionText(x.debut,x.jours)
   const pace=wellnessText('Rythme {0}.',wellnessText(wellnessPaces[x.rythme]).toLocaleLowerCase(locale))+' '
+  const positionText=wellnessText(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0])
   const sessionDetail=pace+(x.mode==='voix'?wellnessText('En position assise.'):wellnessText('Vidéos\u00a0: {0}.',
-   wellnessText(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0]).toLocaleLowerCase(locale)))
+   locale.startsWith('de')?positionText:positionText.toLocaleLowerCase(locale)))
   const format=wellnessText(x.mode==='duo'?'Voix et écran':modes[x.mode])
   const activityNames=mode=>selected(x).filter(g=>g[2]===mode).map(g=>wellnessText(g[1])).join(', ')
   const activities=x.mode==='duo'?wellnessText('{0} (voix). {1} (écran)',activityNames('voix'),activityNames('ecran')):activityNames(x.mode)
