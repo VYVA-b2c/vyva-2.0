@@ -17,6 +17,8 @@ const directorySchema = z.object({
     mode: z.enum(["setup", "pilot", "live"]),
     accountId: z.string().min(1), accountName: z.string(), accountStatus: z.string(),
     kind: z.enum(["customer", "demo", "test"]),
+    accountKind: z.enum(["customer", "demo", "test"]).optional(),
+    classificationLocked: z.boolean().default(true),
     readiness: z.object({ label: z.string(), nextStep: z.string() }).nullable(),
   })),
 });
@@ -34,7 +36,59 @@ function ConsoleAction({ href, children, primary }: {
   );
 }
 
-function WorkspaceRow({ row }: { row: Workspace }) {
+const kindNames = { customer: "Customer", demo: "Demo", test: "QA & test" };
+
+function WorkspaceType({ row, onSaved }: { row: Workspace; onSaved: (message: string) => void }) {
+  const [kind, setKind] = useState(row.kind);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (row.classificationLocked) {
+    return <p>Workspace type · <b>{kindNames[row.kind]}</b> · {row.mode !== "setup" ? "Deployment protected" :
+      row.accountKind && row.accountKind !== "customer" ? "Inherited from account" : "Protected workspace"}</p>;
+  }
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(consoleOrigin + "/api/v1/platform/workspace-classification", {
+        method: "POST", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: row.accountId, workspaceId: row.id, expected: row.kind, kind, reason: reason.trim() }),
+      });
+      if (response.status !== 204) {
+        setError(response.status === 403 ? "Sign in to Console as a platform administrator." :
+          response.status === 409 ? "This workspace has changed or is protected. Refresh to review it." :
+          "Couldn’t save the type. Refresh to check the workspace.");
+        return;
+      }
+      onSaved(row.name + " is now listed as " + kindNames[kind] + ".");
+    } catch { setError("Connection interrupted. Refresh to check the workspace."); }
+    finally { setBusy(false); }
+  }
+  return <form className="ws-type" onSubmit={event => {
+    event.preventDefault();
+    if (!busy && kind !== row.kind && reason.trim().length >= 8) void save();
+  }}>
+    <label>Workspace type
+      <select value={kind} disabled={busy} onChange={event => { setKind(event.target.value as Workspace["kind"]); setError(""); }}>
+        <option value="customer">Customer</option><option value="demo">Demo</option><option value="test">QA &amp; test</option>
+      </select>
+    </label>
+    {kind !== row.kind && <>
+      <label>Reason for change
+        <input required minLength={8} maxLength={300} disabled={busy} value={reason} placeholder="Why is this changing?"
+          onChange={event => setReason(event.target.value)} />
+      </label>
+      <button className="mainbtn" disabled={busy || reason.trim().length < 8}>{busy ? "Saving…" : "Save type"}</button>
+      <button type="button" className="text" disabled={busy} onClick={() => { setKind(row.kind); setReason(""); setError(""); }}>Cancel</button>
+      <small>Only this workspace moves. The account and its other workspaces stay unchanged. The reason is recorded in account activity.</small>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
+function WorkspaceRow({ row, onSaved }: { row: Workspace; onSaved: (message: string) => void }) {
   const account = "accounts/" + encodeURIComponent(row.accountId);
   const target = account + "?reviewWorkspace=" + encodeURIComponent(row.id);
   return (
@@ -56,6 +110,7 @@ function WorkspaceRow({ row }: { row: Workspace }) {
       </summary>
       <div className="ws-actions">
         <small>Workspace ID · {row.id}</small>
+        <WorkspaceType row={row} onSaved={onSaved} />
         {row.readiness && <p>{row.readiness.nextStep}</p>}
         <div className="ws-links">
           <ConsoleAction href={consoleLink(target + "&section=Workspace")}>Configure workspace</ConsoleAction>
@@ -79,6 +134,7 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
   const preview = pathname.startsWith("/dev/");
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState("");
+  const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<Directory | null>(null);
   const [error, setError] = useState<"access" | "unavailable" | null>(null);
@@ -86,6 +142,7 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
   const Icon = solution.icon;
   const refresh = () => setRevision(value => value + 1);
   function filter(values: Partial<typeof initial>) {
+    setNotice("");
     setFilters(current => ({ ...current, page: 1, ...values }));
   }
 
@@ -118,8 +175,9 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
   }, [filters, preview, revision, solution.key]);
 
   useEffect(() => {
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    const onFocus = () => { if (!document.querySelector(".ws-type input")) refresh(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, []);
 
   return (
@@ -163,9 +221,9 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
                 onChange={event => setSearch(event.target.value)} />
               <button type="submit" aria-label="Search"><Search size={20} /></button>
             </label>
-            <select aria-label="Account type" value={filters.scope} onChange={event => filter({ scope: event.target.value })}>
+            <select aria-label="Workspace type filter" value={filters.scope} onChange={event => filter({ scope: event.target.value })}>
               <option value="customers">Customers</option><option value="demos">Demos</option>
-              <option value="tests">QA &amp; test</option><option value="all">All accounts</option>
+              <option value="tests">QA &amp; test</option><option value="all">All workspaces</option>
             </select>
             <select aria-label="Workspace status" value={filters.status} onChange={event => filter({ status: event.target.value })}>
               <option value="">All statuses</option><option value="active">Active</option>
@@ -182,12 +240,15 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
               </button>;
             })}
           </div>
+          {notice && <p role="status">{notice}</p>}
           <div className="panel" aria-busy={!data}>
             {!data ? <p className="blank" role="status">Loading workspaces…</p> :
               data.rows.length ? <>
                 <div className="ws-columns" aria-hidden><span>Workspace / customer</span><span>Deployment</span><span>Status &amp; setup</span></div>
-                {data.rows.map(row => <WorkspaceRow row={row} key={row.id} />)}
-              </> : <p className="blank" role="status">No workspaces match this view.</p>}
+                {data.rows.map(row => <WorkspaceRow row={row} key={row.id} onSaved={message => { setNotice(message); refresh(); }} />)}
+              </> : <div className="blank"><p role="status">No workspaces match this view.</p>
+                {filters.scope === "customers" && <button className="text" onClick={() => filter({ scope: "all" })}>Include demos and QA</button>}
+              </div>}
           </div>
           <div className="ws-bottom">
             <span aria-live="polite">{data && (data.total + (data.total === 1 ? " workspace" : " workspaces"))}</span>
