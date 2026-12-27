@@ -91,9 +91,9 @@ async function assertCreamPanel(page,screenshot,screen) {
   assert.deepEqual(rgba,[255,240,214,255],"Desktop cream panel reaches the card bottom on "+screen);
 }
 
-async function welcome(page) {
+async function welcome(page,language="fr") {
   const landing = page.frameLocator("#welcome59");
-  await landing.locator("#lang").selectOption("fr");
+  await landing.locator("#lang").selectOption(language);
   await landing.locator("#explore").click();
 }
 async function pick(page,{withBrain=false,withTrips=false}={}) {
@@ -223,6 +223,91 @@ try {
     await proceed(changedMode);
     assert.equal(await current(changedMode),"seance");
     await changedMode.context().close();
+  }
+
+  const descriptions={
+    fr:"VYVA vous guide au téléphone, en position assise.",
+    en:"VYVA guides you by phone while you sit.",
+    es:"VYVA le guía por teléfono mientras hace los ejercicios sentado.",
+    de:"VYVA leitet Sie am Telefon an, während Sie sitzen.",
+    pt:"A VYVA orienta os seus exercícios por telefone enquanto está sentado.",
+  };
+  const dateLabels={
+    fr:["fr-FR","Date de début : ","Première séance : "],
+    en:["en-GB","Start date: ","First session: "],
+    es:["es-ES","Fecha de inicio: ","Primera sesión: "],
+    de:["de-DE","Startdatum: ","Erste Einheit: "],
+    pt:["pt-PT","Data de início: ","Primeira sessão: "],
+  };
+  for(const [language,voiceDescription] of Object.entries(descriptions)){
+    const localized=await pageAt(390);
+    await welcome(localized,language);
+    const picker=localized.frameLocator("#activities56");
+    await picker.locator("#back").click();
+    await selectName(localized,"Bien-être|Wellness|bienestar|Wohlfühl|bem-estar").click();
+    await picker.locator("#next").click();
+    const cardCopy=box(localized).locator(".wellChoice small");
+    const modeCopy=await cardCopy.allTextContents();
+    assert.equal(modeCopy.length,3);
+    assert.equal(modeCopy[0],voiceDescription,language+" voice description");
+    if(language!=="fr")assert.ok(modeCopy.every(s=>!/vous|vidéos|D’abord/i.test(s)),language+" mode descriptions");
+
+    await choose(localized,"mode","duo");
+    await proceed(localized);
+    assert.equal(await current(localized),"position");
+    if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/Sur une chaise|Près d’un|Vous choisissez/.test(s)),language+" position descriptions");
+    await choose(localized,"position","mixte");
+    await proceed(localized);
+    await choose(localized,"jeux","garden");
+    if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/Une voix|Une pause|Des gestes/.test(s)),language+" exercise descriptions");
+    await proceed(localized);
+    await choose(localized,"jeux","tai-chi");
+    await proceed(localized);
+    await choose(localized,"rythme","modere");
+    await choose(localized,"duree","10");
+    await proceed(localized);
+    await choose(localized,"jours","weekend");
+    await choose(localized,"heure","10:00");
+    await proceed(localized);
+    const [locale,startLabel,sessionLabel]=dateLabels[language];
+    const formatDate=iso=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+      .format(new Date(iso+"T12:00:00Z"));
+    const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
+    assert.equal(await tomorrowCard.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-04"));
+    assert.equal(await tomorrowCard.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    await tomorrowCard.click();
+    assert.equal((await settings(localized)).debut,"2029-01-04");
+    await box(localized).locator('[data-custom="debut"]').click();
+    const customDate=box(localized).locator('input[data-key="debut"]');
+    const customPreview=box(localized).locator("[data-custom-start-preview]");
+    await customDate.fill("2029-01-06");
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-06"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    await customDate.fill("2029-01-08");
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-08"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-13"));
+    await customDate.fill("2029-12-31");
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-12-31"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2030-01-05"));
+    await customDate.fill("");
+    assert.equal(await customPreview.count(),0);
+    await tomorrowCard.click();
+    await choose(localized,"fin","28");
+    await proceed(localized);
+    assert.equal(await current(localized),"contact");
+    if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/VYVA vous/.test(s)),language+" contact descriptions");
+    await choose(localized,"canal","whatsapp");
+    await proceed(localized);
+    assert.equal(await current(localized),"ok");
+    assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
+      sessionLabel+formatDate("2029-01-06"));
+    if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
+    const warning=await box(localized).locator(".wellSafety").textContent();
+    assert.doesNotMatch(warning,/\b(15|112)\b/);
+    assert.ok(warning.includes({fr:"services d’urgence locaux",en:"local emergency services",es:"servicios de emergencia locales",de:"örtliche Notrufnummer",pt:"serviços de emergência locais"}[language]));
+    if(language==="de")assert.match(await box(localized).locator(".wellRecap").textContent(),/im Sitzen oder im Stehen mit Halt/);
+    assert.equal(await localized.evaluate(()=>wellnessScheduling),false);
+    await localized.context().close();
   }
 
   const contactMode=await pageAt(390);
