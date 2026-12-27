@@ -69,7 +69,37 @@ const wizard=(()=>{
   }
   render(box.dataset.customDays==='yes'||!active(presets)&&active(custom))
  }
+ function timeChoices(box){
+  if(box.id==='check')return // Companion already renders its own shortcuts.
+  for(const input of box.querySelectorAll('input[type="time"]')){
+   if(input.previousElementSibling?.classList.contains('timeChoices'))continue
+   const group=document.createElement('div')
+   group.className='timeChoices'
+   group.setAttribute('role','group')
+   group.setAttribute('aria-label','Horaires proposés')
+   const sync=()=>{
+    for(const button of group.children)button.setAttribute('aria-pressed',String(input.value===button.value))
+   }
+   for(const time of ['09:00','11:00','14:00','17:00']){
+    const button=document.createElement('button')
+    button.type='button'
+    button.value=button.textContent=time
+    button.onclick=e=>{
+     e.stopPropagation()
+     if(input.disabled||input.readOnly)return
+     input.value=time
+     input.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    group.append(button)
+   }
+   input.before(group)
+   input.addEventListener('change',sync)
+   input.addEventListener('input',sync)
+   sync()
+  }
+ }
  function rows(box,key,follow,beforeReview){
+  timeChoices(box)
   const rows=[...box.querySelectorAll('.medrow')],ok=box.querySelector('[data-ok]')
   if(!ok||!rows.length)return
   const names=rows.map(r=>r.id.split('-')[1]).concat('confirmation')
@@ -104,6 +134,7 @@ const wizard=(()=>{
   display(follow||pos<0?names.indexOf(key):Math.min(pos,names.indexOf(key)),follow)
  }
  function single(box,current,keys){
+  timeChoices(box)
   const edit=box.querySelector('.bcReview'),ok=box.querySelector('[data-next]')
   if(!ok)return
   const idx=keys.includes(current)?keys.indexOf(current):keys.length
