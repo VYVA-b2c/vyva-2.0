@@ -111,7 +111,7 @@ async function open(page) {
   assert.equal(await current(page),"mode");
 }
 
-async function walkthrough(page,{mode="duo",position="appui",channel="appel",capture}={}) {
+async function walkthrough(page,{mode="duo",position="appui",channel="appel",capture,stopAtContact=false}={}) {
   const check = async step => {
     assert.equal(await current(page),step);
     const expected = screens.filter(key=>key!=="position"||step!=="mode"&&mode!=="voix");
@@ -171,6 +171,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   await check("contact");
   await choose(page,"canal",channel);
   if(capture)await capture("contact");
+  if(stopAtContact)return;
   await proceed(page);
   await check("ok");
   const session=box(page).locator(".wellRecap article").filter({has:page.getByRole("heading",{name:"Votre séance",exact:true})});
@@ -223,6 +224,24 @@ try {
     assert.equal(await current(changedMode),"seance");
     await changedMode.context().close();
   }
+
+  const contactMode=await pageAt(390);
+  await open(contactMode);
+  await walkthrough(contactMode,{mode:"voix",channel:"whatsapp",stopAtContact:true});
+  const contactPlan=await settings(contactMode);
+  await contactMode.evaluate(()=>journey.voiceUpdate(5,{mode:"ecran"}));
+  assert.equal(await current(contactMode),"contact");
+  await proceed(contactMode);
+  assert.equal(await current(contactMode),"position");
+  assert.equal(await box(contactMode).locator(".wellRecap").count(),0);
+  await choose(contactMode,"position","appui");
+  await proceed(contactMode);
+  assert.equal(await current(contactMode),"jeux");
+  await choose(contactMode,"jeux","tai-chi");
+  await proceed(contactMode);
+  assert.equal(await current(contactMode),"ok");
+  assert.deepEqual(await settings(contactMode),{...contactPlan,mode:"ecran",position:"appui",jeux:["tai-chi"]});
+  await contactMode.context().close();
 
   const recapMode=await pageAt(390);
   await open(recapMode);

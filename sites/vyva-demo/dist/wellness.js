@@ -199,9 +199,17 @@ function groupedWellness(core){
    case 'ok':return review(x)
   }
  }
- function render(move=false,focusSelector=''){
-  const x=data()
+ function render(focusHeading=false,focusSelector=''){
   const list=steps()
+  if(screen==='ok'||!list.some(([id])=>id===screen)){
+   const next=firstIncomplete()
+   if(next!==screen){
+    if(screen==='ok')editing=true
+    setScreen(next)
+    focusHeading=true
+   }
+  }
+  const x=data()
   const index=list.findIndex(([id])=>id===screen)
   const heading=list[index][1]
   box.dataset.screen=screen
@@ -217,7 +225,7 @@ function groupedWellness(core){
   journey.decorate(box,false)
   wizard.progress(box,index,list.length)
   lastEarliest=earliestStart(x);lastToday=tomorrow(0)
-  if(move)wizard.top(box)
+  if(focusHeading)wizard.top(box)
   else if(focusSelector)box.querySelector(focusSelector)?.focus({preventScroll:true})
   box.dataset.question=missing(screen,x)||keys(screen,x)[0]||''
  }
@@ -230,17 +238,24 @@ function groupedWellness(core){
   return (wellnessQuestions[question]||wellnessGroups.find(([id])=>id===screen)[1])+' '+
    [...box.querySelectorAll('button[data-key]')].filter(b=>b.dataset.key===question).map(b=>b.querySelector('strong').textContent).join(', ')
  }
- function move(id){
+ function setScreen(id){
   screen=id;inputError='';invalidKey=''
   if(id==='jeux'){
    const needsScreenExercise=editing&&data().mode==='duo'&&exerciseCount('voix')&&!exerciseCount('ecran')
    gameMode=!enabled('voix')||needsScreenExercise?'ecran':'voix'
   }
+ }
+ function move(id){
+  setScreen(id)
   render(true)
  }
  function advance(){
   if(!canAdvance(data()))return
-  if(screen==='ok'){setDone(true);return}
+  if(screen==='ok'){
+   if(firstIncomplete()==='ok')setDone(true)
+   else render(true)
+   return
+  }
   if(screen==='jeux'&&data().mode==='duo'&&gameMode==='voix'&&!exerciseCount('ecran')){
    gameMode='ecran';render(false,'[data-mode="ecran"]');return
   }
@@ -277,14 +292,6 @@ function groupedWellness(core){
    return false
   }
   invalidKey='';inputError=''
-  if(screen==='ok'||!steps().some(([id])=>id===screen)){
-   const next=firstIncomplete()
-   if(next!==screen){
-    if(screen==='ok')editing=true
-    move(next)
-    return true
-   }
-  }
   if(previous.debut&&!data().debut)inputError='Ce créneau est passé. Choisissez une autre date.'
   else if(previous.fin&&!data().fin&&data().debut)inputError=wellnessEmptyPeriod
   render(false,focusSelector)
@@ -298,7 +305,7 @@ function groupedWellness(core){
    if(i>=0)topicsChosen.add(i)
   }
   if(p.action==='confirmer'){
-   if(screen==='ok'&&firstIncomplete()==='ok')setDone(true)
+   if(screen==='ok')advance()
    return info()
   }
   const fields={...p}
