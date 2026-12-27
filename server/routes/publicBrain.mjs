@@ -483,7 +483,7 @@ export async function connectBrainWhatsApp(call, sender) {
     const { signed_url: signedUrl } = await voice("conversation/get-signed-url?" + query);
     if (!(await current())) throw Error("Booking cancelled");
     const reply = await openWhatsAppMedia(config, {
-      offer: call.session.sdp, occurrence, b2cSessionMode: p.mode,
+      offer: call.session.sdp, occurrence, scheduleId: id, b2cSessionMode: p.mode,
       voiceScheduleZone,
       ...bookingMemorySubject(env, owner(c.key, phone).recipient, p.confirmed),
       greetingName: scheduledBrainFirstName(p, c.key),
@@ -511,11 +511,14 @@ export async function connectBrainWhatsApp(call, sender) {
 }
 
 async function whatsAppOccurrence(data) {
+  if (data.scheduleId !== undefined && (typeof data.scheduleId !== "string" ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.scheduleId))) return;
   const { rows } = await pool.query(
     `select id,metadata from communications_log where purpose=$1 and
+      ${data.scheduleId ? "id=$4::uuid and" : ""}
       metadata->'active'->'whatsAppVoice'->>'ticket'=$2 and
       metadata->'active'->'whatsAppVoice'->>'sessionId'=$3 limit 2`,
-    [purpose, data.occurrence, data.sessionId],
+    data.scheduleId ? [purpose, data.occurrence, data.sessionId, data.scheduleId] : [purpose, data.occurrence, data.sessionId],
   );
   return rows.length === 1 ? rows[0] : undefined;
 }
