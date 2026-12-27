@@ -16,7 +16,8 @@ import {
   agent as checkinAgent,
 } from "../lib/privateAppointment.mjs";
 import { healthInboundMessages } from "../lib/vyvaHealthInbound.js";
-import { inviteName, readyInvite, reveal } from "../lib/publicCheckin.mjs";
+import { localDay } from "../lib/scheduleZone.mjs";
+import { inviteFor, readyInvite, reveal } from "../lib/publicCheckin.mjs";
 import {
   scheduledContactOptedOut,
   liveScheduledRelayKey,
@@ -122,7 +123,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
     return false;
   if (
     initial &&
-    (await templates(c, inviteName)).filter((t) => readyInvite(t, p.language))
+    (await templates(c, inviteFor(p.timeZone))).filter((t) => readyInvite(t, p.language, p.timeZone))
       .length !== 1
   )
     return false;
@@ -159,9 +160,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
   const policy = await getContactPolicyForDeployment(
     wellness ? "vyva_b2c_wellness" : "vyva_b2c_brain_coach",
   );
-  const day = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Paris",
-  }).format(Date.now());
+  const day = localDay(Date.now(), p.timeZone);
   if (
     outboundDecision({
       policy: { ...policy, quietHoursStart: policy.quietHoursEnd },

@@ -32,7 +32,7 @@ const health=(()=>{
  }
  function fields(x){
   const a=[['mode','Appels','Comment souhaitez-vous échanger avec VYVA ?',modes]]
-  if(scheduled(x))a.push(['jours','Jours','Quels jours vous conviennent ?',week],['heure','Heure de Paris','À quelle heure ?'],['alternative','Si je ne réponds pas','Un message si vous manquez l’appel ?',backup])
+  if(scheduled(x))a.push(['jours','Jours','Quels jours vous conviennent ?',week],['heure','Heure locale','À quelle heure ?'],['alternative','Si je ne réponds pas','Un message si vous manquez l’appel ?',backup])
   a.push(['profil','Profil fictif','Essayer un profil santé fictif ?',profiles.profil])
   if(x.profil==='oui')a.push(['situations','Santé','Quels exemples choisir pour ce personnage ?',profiles.situations],['mobilite','Mobilité','Comment se déplace cette personne ?',profiles.mobilite],['vie','Vie quotidienne','Comment vit cette personne ?',profiles.vie])
   a.push(['mesures','Mesures fictives','Quelles mesures voulez-vous essayer ?',{aucune:'Sans mesure',...vitals}])
@@ -50,7 +50,7 @@ const health=(()=>{
   if(k==='situations')return d.situations.split(',').map(id=>profiles.situations[id]).join(', ')
   if(k==='mesures')return d.mesures.map(id=>vitals[id]).join(', ')||'Aucune'
   if(d[k]==='passer')return 'Question passée'
-  return k==='heure'?d.heure:opts[d[k]]
+  return k==='heure'?d.heure+' ('+(window.vyvaZone?.id||'Europe/Paris')+')':opts[d[k]]
  }
  const recap=()=>fields(d).filter(([k])=>given(d,k)).map(f=>f[1]+' · '+value(f)).join(' — ')
  const rawInfo=()=> (done?'Assistant santé confirmé.':(next(d)?.[2]||'Ces choix vous conviennent-ils ?'))+' '+JSON.stringify(d)+(next(d)?.[0]==='profil'?' '+purpose+' Facultatif. Utiliser profil_fictif_bouygues.':'')+(done&&example()?' Exemple fictif : '+example():'')
@@ -128,7 +128,7 @@ const health=(()=>{
   const chip=(v,t,on)=>'<button data-v="'+v+'" aria-pressed="'+!!on+'">'+t+'</button>'
   let h=''
   if(k==='jours')h=Object.keys(presets).map(v=>chip(v,groups[v],d.jours===presets[v])).join('')+'<hr>'
-  if(k==='heure')h='<input type="time" aria-label="Heure de Paris" value="'+(d.heure||'')+'">'
+  if(k==='heure')h='<input type="time" aria-label="Heure locale" value="'+(d.heure||'')+'">'
   if(k==='mesures')h='<small>Choisissez des exemples. Aucun chiffre à donner.</small>'
   if(k==='profil')h='<p>'+purpose+'</p><small>Facultatif · Inventez vos réponses.</small>'
   if(['situations','mobilite','vie'].includes(k))h='<small>Profil fictif · Facultatif</small>'

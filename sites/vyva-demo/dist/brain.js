@@ -12,7 +12,7 @@ function practiceWizard(w){
  const ongoing='sans_fin'
  const ongoingLabel='Jusqu’à ce que j’arrête'
  const durations={7:'1 semaine',14:'2 semaines',28:'4 semaines'}
- const labels={mode:'Mode',jeux:'Jeux',niveau_voix:'Niveau oral',niveau_ecran:'Niveau tactile',jours:'Jours',heure:'Heure de Paris',debut:'Début',fin:'Fin',canal:'Rappel',tentatives:'Si je ne réponds pas',delai:'Délai entre deux essais'}
+ const labels={mode:'Mode',jeux:'Jeux',niveau_voix:'Niveau oral',niveau_ecran:'Niveau tactile',jours:'Jours',heure:'Heure locale',debut:'Début',fin:'Fin',canal:'Rappel',tentatives:'Si je ne réponds pas',delai:'Délai entre deux essais'}
  const questions={mode:'Comment aimeriez-vous jouer ?',jeux:'Quels jeux vous tentent ?',niveau_voix:'Quel niveau pour les jeux à voix haute ?',niveau_ecran:'Quel niveau pour les jeux sur écran ?',jours:'Quels jours aimeriez-vous jouer ?',heure:'À quelle heure ?',debut:'Quand souhaitez-vous commencer ?',fin:'Pendant combien de temps ?',canal:'Comment vous rappeler la séance ?',tentatives:'Si je ne réponds pas',delai:waitAsk,ok:'Tout vous convient ?'}
  if(w){
   const {jours,heure,debut,fin,canal,tentatives,delai}=labels
@@ -38,7 +38,7 @@ function practiceWizard(w){
  const parisTime=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
  function earliestStart(x,now=new Date()){
   const today=paris.format(now)
-  return x.heure>parisTime.format(now)?today:plus(today,1)
+  return x.heure>(window.vyvaZone?.time(now)??parisTime.format(now))?today:plus(today,1)
  }
  function firstSession(start,days){
   for(let i=0;i<7;i++){
@@ -59,6 +59,7 @@ function practiceWizard(w){
   if(w?.choices[k])return w.choices[k][d[k]]||''
   if(k==='jeux')return selected().map(g=>g[1]+(w&&d.mode==='duo'?' ('+modes[g[2]].toLowerCase()+')':'')).join(', ')
   if(!d[k])return ''
+  if(k==='heure'&&window.vyvaZone)return d[k]+' ('+vyvaZone.id+')'
   if(k==='jours')return groups[Object.keys(days).find(v=>days[v]===d.jours)]||[...d.jours].map(n=>week[n-1]).join(', ')
   if(k==='fin'&&d.fin===ongoing)return ongoingLabel
   if(k==='debut'||k==='fin')return nice(d[k])
@@ -253,7 +254,7 @@ function practiceWizard(w){
     h='<div class="durationOptions">'+chip(ongoing,ongoingLabel)+options+'</div><label for="'+prefix+'End">Ou choisir une date de fin</label>'
    }
    if(k==='debut'){
-    const dateLabel=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'short',day:'numeric',month:'long',timeZone:'Europe/Paris'})
+    const dateLabel=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'})
     const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine'],[14,'Dans deux semaines']]
     if(earliestStart(d)===tomorrow(0))presets.unshift([0,'Aujourd’hui'])
     h='<div class="startDates">'+presets.map(([days,title])=>{

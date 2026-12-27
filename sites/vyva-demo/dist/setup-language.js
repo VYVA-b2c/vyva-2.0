@@ -43,6 +43,7 @@ const copy={
  "Le week-end": ["Weekends","Fines de semana","Am Wochenende","Ao fim de semana"],
  "Heure du message": ["Message time","Hora del mensaje","Uhrzeit der Nachricht","Hora da mensagem"],
  "Heure de l’appel": ["Call time","Hora de la llamada","Anrufzeit","Hora da chamada"],
+ "Heure locale": ["Local time","Hora local","Ortszeit","Hora local"],
  "Heure de Paris": ["Paris time","Hora de París","Pariser Zeit","Hora de Paris"],
  "Horaire à Paris": ["Time in Paris","Hora de París","Uhrzeit in Paris","Hora de Paris"],
  "En cas d’appel manqué, combien de fois vous rappeler ?": ["If you miss a call, how many times should we try again?","Si no contesta, ¿cuántas veces volvemos a llamar?","Wie oft sollen wir es bei einem verpassten Anruf erneut versuchen?","Se não atender, quantas vezes devemos voltar a ligar?"],

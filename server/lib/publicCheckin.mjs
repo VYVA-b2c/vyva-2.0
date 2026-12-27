@@ -98,21 +98,8 @@ export function isUtility(t,language){
    &&buttons?.length===2&&buttons.every((b,i)=>b.type==="QUICK_REPLY"&&b.text===labels[language][i]);
 }
 const clock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
-export function nextDue(p,now){
-  const first=Date.parse(clock.format(now).slice(0,10)+"T12:00Z");
-  for(let i=0;i<8;i++){
-    const date=new Date(first+i*86400000);
-    if(!p.days.includes(date.getUTCDay()||7))continue;
-    const local=date.toISOString().slice(0,10)+" "+p.time;
-    // Paris repeats 02:xx in autumn. Use only its first occurrence.
-    // In spring the missing hour moves forward by the DST gap.
-    const iso=local.replace(" ","T")+":00";
-    const summer=Date.parse(iso+"+02:00");
-    const at=clock.format(summer)===local?summer:Date.parse(iso+"+01:00");
-    if(at>now)return at;
-  }
-  throw Error("Invalid schedule");
-}
+import { weeklyDue, localDay, validZone, legacyZone } from "./scheduleZone.mjs";
+export const nextDue = weeklyDue;
 export function parseRequest(m){
   if(m.type!=="text"||!/^\+34[6789]\d{8}$/.test(m.from))return;
   const parts=m.text.trim().split(/\r?\n/);
@@ -182,8 +169,8 @@ async function acknowledge(db,id,m,reply){
   const wa=p.channel==="whatsapp"?labels[p.language]:null;
   let body=wa?wa[3]:words[6];
   if(p.phase==="active"){
-    const first=new Intl.DateTimeFormat(p.language,{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(p.due);
-    body=(wa?wa[2]:words[4])+" · "+first+" (Paris). "+words[5];
+    const first=new Intl.DateTimeFormat(p.language,{timeZone:p.timeZone??legacyZone,dateStyle:"full",timeStyle:"short"}).format(p.due);
+    body=(wa?wa[2]:words[4])+" · "+first+" ("+(p.timeZone||"Paris")+"). "+words[5];
   }
   try{await reply(m.from,body)}
   catch(error){
@@ -259,7 +246,7 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     return true;
   }
   const due=nextDue(p,now);
-  if(!await allowed(m.from,due,false,0,p.language,p.channel)){
+  if(!await allowed(m.from,due,false,0,p.language,p.channel,p.timeZone)){
     await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
     return true;
   }
@@ -301,9 +288,9 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
         const callback=wa&&p.callbackAt>0&&p.callbackAt<=now;
         const message=wa&&!callback;
         const at=callback?p.callbackAt:p.due;
-        const date=clock.format(at).slice(0,10),count=p.lastDate===date?Number(p.count):0;
+        const date=localDay(at,p.timeZone),count=p.lastDate===date?Number(p.count):0;
         const fresh=()=>Math.max(Date.now(),now)-at<120000;
-        const go=fresh()&&await allowed(phone,at,p.attempt>0,count,p.language,message?"whatsapp":"phone")&&fresh();
+        const go=fresh()&&await allowed(phone,at,p.attempt>0,count,p.language,message?"whatsapp":"phone",p.timeZone)&&fresh();
         const appointment=randomUUID(),patch=callback?{callbackAt:null}:{due:nextDue(p,now),attempt:0};
         if(message){
           Object.assign(patch,{callbackAt:null,messageId:null,messageDue:p.due,requested:false,well:false,messageOutcome:go?"sending":"skipped"});
@@ -441,7 +428,8 @@ export function schedule(input){
   if(retries?![10,15,30].includes(delay):delay!==0)return;
   const proche=trustedContact(input);
   if(input.proche!==undefined&&!proche)return;
-  const extra=proche?{proche}:{};
+  if(input.timeZone!==undefined&&!validZone(input.timeZone))return;
+  const extra={...(proche?{proche}:{}),...(input.timeZone?{timeZone:input.timeZone}:{})};
   if(input.form!==undefined){
     if(channel!=="phone"||!enabled())return;
     const form=choices("VYVA2 "+JSON.stringify(input.form));
@@ -450,8 +438,14 @@ export function schedule(input){
   }
   return {...extra,channel,language,days:[...days].sort(),time,retries,delay};
 }
-export function readyInvite(t,lang){
-  if(t?.name!==inviteName||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
+// The original Utility wording explicitly says Paris. Never reuse it for another zone.
+export const inviteFor = zone => !zone || zone===legacyZone ? inviteName : "vyva_weekly_local_v1";
+export function readyInvite(t,lang,zone=legacyZone){
+  if(t?.name!==inviteFor(zone)||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
+  if(zone!==legacyZone){
+    const body=t.components?.find(x=>x.type==="BODY")?.text;
+    if(!body||/par[ií]s/i.test(body)||body.match(/{{\d+}}/g)?.join()!=="{{1}},{{2}},{{3}}")return false;
+  }
   const b=t.components?.find(x=>x.type==="BUTTONS")?.buttons;
   return b?.length===2&&b.every((x,i)=>x.type==="QUICK_REPLY"&&x.text===languages[lang][2+i]);
 }
@@ -464,8 +458,8 @@ export function inviteBody(phone,p,nonce){
   const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory&&p.form?.ai_memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"")+contact;
   const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
   return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
-    name:inviteName,language:{code:locale(p.language)},components:[
-      {type:"body",parameters:[label,days,p.time].map(text=>({type:"text",text}))},
+    name:inviteFor(p.timeZone),language:{code:locale(p.language)},components:[
+      {type:"body",parameters:[label,days,inviteFor(p.timeZone)===inviteName?p.time:p.time+" ("+p.timeZone+")"].map(text=>({type:"text",text}))},
       ...["yes","no"].map((choice,i)=>({type:"button",sub_type:"quick_reply",index:String(i),
         parameters:[{type:"payload",payload:"weekly:"+nonce+":"+choice}]}))
     ]}};
@@ -512,7 +506,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
     return;
   }
   const due=nextDue(p,now);
-  if(!await allowed(m.from,due,false,0,p.language,p.channel)){
+  if(!await allowed(m.from,due,false,0,p.language,p.channel,p.timeZone)){
     await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
     return;
   }

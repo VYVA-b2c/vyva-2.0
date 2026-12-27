@@ -70,6 +70,11 @@ const wizard=(()=>{
   render(box.dataset.customDays==='yes'||!active(presets)&&active(custom))
  }
  function timeChoices(box){
+  const anchor=box.querySelector('.callTimes,.timeChoices,input[type=time]')
+  if(anchor)window.vyvaZone?.picker(anchor,()=>{
+   const field=box.querySelector('input[type=time]')
+   if(field?.value)field.dispatchEvent(new Event('change',{bubbles:true}))
+  })
   if(box.id==='check')return // Companion already renders its own shortcuts.
   for(const input of box.querySelectorAll('input[type="time"]')){
    if(input.previousElementSibling?.classList.contains('timeChoices'))continue

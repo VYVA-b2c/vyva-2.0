@@ -237,7 +237,7 @@ class Component extends DCLogic {
     const blank = { at: 'mode', editing: false, saved: false, told: false, zoom: false, mic: false, hint: '', mode: '', langue: 'fr', sujet: '', lieu: '', onglet: 0, eviter: [], recit: 'court', questions: 'oui', quand: '', jours: '', heure: '', autreHeure: false, debut: this.plus(this.today(), 1), autreDebut: false, fin: 'sans_fin', canal: '', rappels: '2' };
     this.state = at === 'mode' ? blank : { ...blank, at: at === 'done' ? 'ok' : at, saved: at === 'done', editing: ['eviter', 'seance', 'periode', 'langue'].includes(at), mode: 'duo', sujet: props.monde || 'monde', onglet: props.monde === 'temps' ? 1 : 0, lieu: props.monde ? '' : 'Florence', quand: 'choix', jours: '13', heure: '15:00', canal: 'appel' };
   }
-  today() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(new Date()); }
+  today() { return vyvaZone.day(new Date()); }
   plus(d, n) { return new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10); }
   renderVals() {
     const s = this.state, plus = this.plus, demain = plus(this.today(), 1);
@@ -312,7 +312,7 @@ class Component extends DCLogic {
       go(all[i + 1]);
     };
     const joursText = PRE[s.jours] || [...s.jours].map((n) => 'le ' + JOURS[n - 1]).join(', ').replace(/, (?=[^,]*$)/, ' et ').replace(/^l/, 'L');
-    const heureText = s.heure.replace(':00', ' h').replace(':', ' h ');
+    const heureText = s.heure.replace(':00', ' h').replace(':', ' h ') + ' (' + vyvaZone.id + ')';
     const premier = planned && s.debut && s.jours ? [0, 1, 2, 3, 4, 5, 6].map((n) => plus(s.debut, n)).find((d) => s.jours.includes(String(new Date(d + 'T12:00:00Z').getUTCDay() || 7))) : '';
     const depart = s.canal === 'tel' ? (s.mode === 'voix' ? 'Vous appelez VYVA.' : 'Vous appelez VYVA et recevez le lien des images par SMS.') : s.canal === 'appel' ? (s.mode === 'voix' ? 'VYVA vous appelle.' : 'VYVA vous appelle et vous envoie le lien des images par SMS.') : s.canal === 'whatsapp' ? (!planned ? 'Vous écrivez à VYVA sur WhatsApp.' : s.mode === 'voix' ? 'VYVA vous écrit sur WhatsApp. Vous touchez « Appelez-moi ».' : 'VYVA vous envoie le lien sur WhatsApp.') : 'Vous ouvrez l’application VYVA.';
     const detail = (lieux.find((l) => l[0] === s.lieu) || [])[1], auHasard = s.lieu === 'surprise';
@@ -362,6 +362,7 @@ class Component extends DCLogic {
 }
 const input=parent.tripInput, lang=input.lang||'fr', idx=languages.indexOf(lang)
 document.documentElement.lang=lang
+vyvaZone.set(parent.vyvaZone.id)
 const {name:title,labels:L,weekdays,cards}=journeyCopy(lang,list)
 document.title=title
 const pick=(...args)=>args[idx]
@@ -379,7 +380,7 @@ const staticWords={
  'Facultatif. Vous pouvez continuer sans choisir.':pick('Optional. You can leave this blank.','Facultatif. Vous pouvez continuer sans choisir.','Opcional. Puede continuar sin elegir.','Optional. Sie können ohne Auswahl fortfahren.','Opcional. Pode continuar sem escolher.'),
  'Façon de raconter':L.detail_level,'Des questions amusantes en chemin ?':L.playful_questions,
  'Les questions sont là pour le plaisir. Il n’y a pas de score.':pick('Just for fun. No score.','Les questions sont là pour le plaisir. Il n’y a pas de score.','Solo por diversión. Sin puntuación.','Nur zum Spaß, ohne Punkte.','Só por diversão. Sem pontuação.'),
- 'Votre heure, heure de Paris':L.time+' · Paris','Autre heure':pick('Another time','Autre heure','Otra hora','Andere Uhrzeit','Outra hora'),
+ 'Votre heure':L.time,'Autre heure':pick('Another time','Autre heure','Otra hora','Andere Uhrzeit','Outra hora'),
  'Premier voyage':L.start_date,'Autre date':pick('Another date','Autre date','Otra fecha','Anderes Datum','Outra data'),
  'Pendant combien de temps ?':L.end_date,'Si vous ne répondez pas':L.call_retries,'Modifier':L.edit,'Réglages facultatifs':L.options,
  'VYVA ne remplace pas les services d’urgence.':pick('VYVA does not replace emergency services.','VYVA ne remplace pas les services d’urgence.','VYVA no sustituye a los servicios de emergencia.','VYVA ersetzt keinen Notdienst.','A VYVA não substitui os serviços de emergência.'),
@@ -434,12 +435,12 @@ function values(){
  o.canaux[1].hasNote=true
  if(s.at==='ok'){
   const daysText=({'12345':L.weekdays,'1234567':L.daily,'67':L.weekend})[s.jours]||[...s.jours].map(n=>weekdays[+n-1]).join(', ')
-  const dateText=planned()?daysText+' · '+s.heure+' (Paris)':L.on_demand
+  const dateText=planned()?daysText+' · '+s.heure+' ('+vyvaZone.id+')':L.on_demand
   const channelText=L[channel()]+(s.canal==='appel'?' · '+L.call_retries+' '+s.rappels:'')
   const rows=[[L.mode_policy,L[mode()]],[L.adventure,L[a]],...(a==='surprise'?[]:[[first,dest]]),[L.schedule,dateText],[L.start_channel,channelText]]
   const extra=[[L.avoid_topics,s.eviter.map(v=>L[topicsEN[topicsFR.indexOf(v)]]).join(', ')||'—'],[L.detail_level,L[s.recit==='court'?'light':'rich']+' · '+L.playful_questions+' · '+o.questions[s.questions==='oui'?0:1].label],...(planned()?[[L.start_date,fmt(s.debut)+' · '+o.fins.find(v=>v.on).label]]:[]),[L.language,o.langues.find(v=>v.on).label]]
   for(const [items,data] of [[o.recap,rows],[o.reglages,extra]])items.forEach((v,i)=>{[v.k,v.v]=data[i];v.aria=L.edit+' · '+v.k})
-  o.voyageTitre=planned()&&o.firstDate?fmt(o.firstDate)+' · '+s.heure:L.on_demand
+  o.voyageTitre=planned()&&o.firstDate?fmt(o.firstDate)+' · '+s.heure+' ('+vyvaZone.id+')':L.on_demand
   const story=[o.canaux.find(v=>v.on).note||L.app,dest,
    pick('Stop whenever you like.',null,'Puede parar cuando quiera.','Sie können jederzeit aufhören.','Pode parar quando quiser.'),
    pick('VYVA suggests the next journey. You decide.',null,'VYVA propone el próximo viaje. Usted decide.','VYVA schlägt die nächste Reise vor. Sie entscheiden.','A VYVA sugere a próxima viagem. A decisão é sua.')]
@@ -452,7 +453,7 @@ function finish(){
  const result={mode_policy:mode(),language:s.langue,adventure:subject[s.sujet],
   first_journey:s.sujet==='surprise'?null:s.lieu==='surprise'?'surprise':trip()?.key,
   avoid_topics:s.eviter.map(v=>topicsEN[topicsFR.indexOf(v)]),detail_level:s.recit==='court'?'light':'rich',
-  playful_questions:s.questions==='oui',schedule:planned()?{days:[...s.jours].map(Number),time:s.heure,time_zone:'Europe/Paris',start_date:s.debut,end_date:s.fin==='sans_fin'?null:ui.plus(s.debut,Number(s.fin)-1)}:'on_demand',
+  playful_questions:s.questions==='oui',schedule:planned()?{days:[...s.jours].map(Number),time:s.heure,time_zone:vyvaZone.id,start_date:s.debut,end_date:s.fin==='sans_fin'?null:ui.plus(s.debut,Number(s.fin)-1)}:'on_demand',
   call_retries:s.canal==='appel'?Number(s.rappels):0,start_channel:channel()}
  if(result.first_journey===undefined){ui.setState({hint:L.invalid_request});return}
  parent.leaveTrip({state:{...s},settings:result,title,summary:o.recap.map(r=>r.v).join(' · '),edit:L.edit})
@@ -489,6 +490,8 @@ function render(){
   for(const child of [...node.childNodes])expand(child,ctx)
  }
  expand(fragment,o);mount.replaceChildren(fragment)
+ const heading=mount.querySelector('[data-trip-time]')
+ if(heading)vyvaZone.picker(heading.nextElementSibling)
  const credit=mount.querySelector('.credits')
  if(credit){credit.href='pictures'+(lang==='en'?'':'-'+lang)+'.html';credit.textContent=pick(...["Picture credits", "Cr\u00e9dits photos", "Cr\u00e9ditos de las im\u00e1genes", "Bildnachweise", "Cr\u00e9ditos das imagens"])}
  const h=mount.querySelector('h1')
