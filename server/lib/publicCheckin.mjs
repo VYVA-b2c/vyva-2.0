@@ -440,8 +440,17 @@ export function schedule(input){
 }
 // The original Utility wording explicitly says Paris. Never reuse it for another zone.
 export const inviteFor = zone => !zone || zone===legacyZone ? inviteName : "vyva_weekly_local_v1";
-export function readyInvite(t,lang,zone=legacyZone){
-  if(t?.name!==inviteFor(zone)||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
+export function readyInvite(t,lang,zone=legacyZone,route){
+  if(t?.name!==inviteFor(zone)||t.language!==locale(lang)||t.status!=="APPROVED")return false;
+  // Meta classified only this French sender's Portuguese confirmation as Marketing.
+  if(t.category!=="UTILITY"){
+    if(t.category!=="MARKETING" || t.id!=="1181993971366648" ||
+       route?.country!=="FR" || route.accountId!=="1851759699426948" ||
+       route.phoneId!=="1496194196912976" || lang!=="pt" || t.language!=="pt_PT" ||
+       zone===legacyZone || !validZone(zone) || t.name!=="vyva_weekly_local_v1" ||
+       !Array.isArray(t.components) || t.components.length!==2 ||
+       t.components.find(x=>x?.type==="BODY")?.text!=="Pediu uma sessão semanal da VYVA por {{1}}, nos dias {{2}} às {{3}}. Confirme para ativar o plano.")return false;
+  }
   if(zone!==legacyZone){
     const body=t.components?.find(x=>x.type==="BODY")?.text;
     if(!body||/par[ií]s/i.test(body)||body.match(/{{\d+}}/g)?.join()!=="{{1}},{{2}},{{3}}")return false;

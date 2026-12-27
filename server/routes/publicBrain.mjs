@@ -96,7 +96,7 @@ const templates = async (c, name) =>
     await graph(
       c,
       c.route.accountId +
-        "/message_templates?fields=name,status,language,category,components&limit=100&name=" +
+        "/message_templates?fields=id,name,status,language,category,components&limit=100&name=" +
         name,
     )
   ).data || [];
@@ -123,7 +123,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
     return false;
   if (
     initial &&
-    (await templates(c, inviteFor(p.timeZone))).filter((t) => readyInvite(t, p.language, p.timeZone))
+    (await templates(c, inviteFor(p.timeZone))).filter((t) => readyInvite(t, p.language, p.timeZone, wellness ? undefined : c.route))
       .length !== 1
   )
     return false;

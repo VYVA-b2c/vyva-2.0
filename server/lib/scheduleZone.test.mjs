@@ -52,3 +52,24 @@ test("non-Paris invitations require approved Utility wording with a zoned time",
   template.components[1].text+=" (heure de Paris)";
   assert.equal(readyInvite(template,"fr",base.timeZone),false);
 });
+
+test("only the approved FR sender's exact Portuguese local confirmation may use Marketing",()=>{
+  const route={country:"FR",accountId:"1851759699426948",phoneId:"1496194196912976"};
+  const body={type:"BODY",text:"Pediu uma sessão semanal da VYVA por {{1}}, nos dias {{2}} às {{3}}. Confirme para ativar o plano."};
+  const buttons={type:"BUTTONS",buttons:["Confirmar","Cancelar"].map(text=>({type:"QUICK_REPLY",text}))};
+  const t={id:"1181993971366648",name:"vyva_weekly_local_v1",language:"pt_PT",
+    category:"MARKETING",status:"APPROVED",components:[body,buttons]};
+  const zone="Europe/Lisbon";
+  assert.ok(readyInvite(t,"pt",zone,route));
+  assert.ok(readyInvite({...t,category:"UTILITY"},"pt",zone));
+  for(const other of [undefined,{...route,country:"ES"},{...route,accountId:"other"},{...route,phoneId:"other"}])
+    assert.equal(readyInvite(t,"pt",zone,other),false);
+  for(const change of [{id:undefined},{id:"other"},{language:"fr"},{status:"PENDING"},{status:"REJECTED"},
+    {category:"OTHER"},{name:"vyva_weekly_confirm_v1"},{components:[{...body,text:body.text+"!"},buttons]},
+    {components:[body,buttons,{type:"HEADER"}]},{components:[body,{...buttons,buttons:[]}]}])
+    assert.equal(readyInvite({...t,...change},"pt",zone,route),false);
+  for(const z of ["Europe/Paris","bad",undefined])
+    assert.equal(readyInvite({...t,name:"vyva_weekly_confirm_v1"},"pt",z,route),false);
+  assert.equal(readyInvite(t,"pt","bad",route),false);
+  assert.equal(readyInvite(t,"fr",zone,route),false);
+});
