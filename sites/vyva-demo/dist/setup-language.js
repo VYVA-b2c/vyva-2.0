@@ -567,6 +567,84 @@ const copy={
  "Précisez la fréquence.": ["Choose a frequency.","Elija la frecuencia.","Häufigkeit auswählen.","Escolha a frequência."],
  "Choisissez une activité.": ["Choose an activity.","Elija una actividad.","Aktivität auswählen.","Escolha uma atividade."]
 }
+const wellnessCopy={
+ "VYVA vous guide au téléphone, en position assise.":["VYVA guides you by phone while you sit.","VYVA le guía por teléfono mientras hace los ejercicios sentado.","VYVA leitet Sie am Telefon an, während Sie sitzen.","A VYVA orienta os seus exercícios por telefone enquanto está sentado."],
+ "Vous suivez de courtes vidéos, reçues sur WhatsApp.":["Follow short videos sent via WhatsApp.","Siga vídeos cortos que recibirá por WhatsApp.","Folgen Sie kurzen Videos, die Sie über WhatsApp erhalten.","Siga vídeos curtos enviados pelo WhatsApp."],
+ "D’abord la voix, puis les vidéos.":["Voice guidance first, then videos.","Primero, la guía por voz. Después, los vídeos.","Zuerst die Sprachanleitung, dann die Videos.","Primeiro, a orientação por voz. Depois, os vídeos."],
+ "Sur une chaise stable, sans roulettes.":["Sit on a stable chair without wheels.","Siéntese en una silla estable, sin ruedas.","Setzen Sie sich auf einen stabilen Stuhl ohne Rollen.","Sente-se numa cadeira estável, sem rodas."],
+ "Près d’un plan de travail solide, avec une chaise derrière vous.":["Stand beside a sturdy worktop with a chair behind you.","Póngase junto a una encimera firme, con una silla detrás.","Stellen Sie sich neben eine stabile Arbeitsfläche, mit einem Stuhl hinter sich.","Fique junto de uma bancada firme, com uma cadeira atrás de si."],
+ "Vous choisissez parmi toutes les vidéos.":["Choose from all the videos.","Elija entre todos los vídeos.","Wählen Sie aus allen Videos.","Escolha entre todos os vídeos."],
+ "Une voix donne le rythme du souffle.":["A voice guides the pace of your breathing.","Una voz marca el ritmo de la respiración.","Eine Stimme gibt den Atemrhythmus vor.","Uma voz orienta o ritmo da respiração."],
+ "Une pause pour relâcher les tensions.":["Take a break to release tension.","Haga una pausa para aliviar la tensión.","Eine Pause, um Anspannung loszulassen.","Faça uma pausa para aliviar a tensão."],
+ "L’attention sur le moment présent.":["Focus on the present moment.","Centre la atención en el presente.","Richten Sie die Aufmerksamkeit auf den gegenwärtigen Moment.","Concentre a atenção no momento presente."],
+ "Des gestes lents des bras.":["Slow arm movements.","Movimientos lentos de los brazos.","Langsame Armbewegungen.","Movimentos lentos dos braços."],
+ "Des mouvements doux, en position assise.":["Gentle seated movements.","Movimientos suaves en posición sentada.","Sanfte Bewegungen im Sitzen.","Movimentos suaves na posição sentada."],
+ "Quelques gestes simples pour commencer.":["A few simple movements to get started.","Algunos movimientos sencillos para empezar.","Ein paar einfache Bewegungen für den Einstieg.","Alguns movimentos simples para começar."],
+ "Une pause calme pour finir la journée.":["A quiet break to end the day.","Una pausa tranquila para terminar el día.","Eine ruhige Pause zum Tagesausklang.","Uma pausa tranquila para terminar o dia."],
+ "Des gestes lents, debout avec appui.":["Slow movements while standing with support.","Movimientos lentos de pie con apoyo.","Langsame Bewegungen im Stehen mit Halt.","Movimentos lentos de pé com apoio."],
+ "Une série de mouvements assis.":["A series of seated movements.","Una serie de movimientos en posición sentada.","Eine Reihe von Bewegungen im Sitzen.","Uma série de movimentos na posição sentada."],
+ "Pour les jambes, sur une chaise.":["Leg exercises from a chair.","Ejercicios de piernas desde una silla.","Beinübungen auf einem Stuhl.","Exercícios para as pernas, numa cadeira."],
+ "Des repères visuels pour respirer.":["Visual cues to guide your breathing.","Indicaciones visuales para guiar la respiración.","Visuelle Hinweise zum Atmen.","Indicações visuais para orientar a respiração."],
+ "Des mouvements à suivre pas à pas.":["Follow the movements step by step.","Siga los movimientos paso a paso.","Folgen Sie den Bewegungen Schritt für Schritt.","Siga os movimentos passo a passo."],
+ "Avec une chaise bien stable.":["Use a sturdy chair.","Use una silla firme.","Verwenden Sie einen stabilen Stuhl.","Use uma cadeira firme."],
+ "Debout, avec un appui solide.":["Stand with something sturdy to hold on to.","De pie, con un apoyo firme.","Im Stehen mit stabilem Halt.","De pé, com um apoio firme."],
+ "Les bras en appui contre un mur.":["Support yourself with your arms against a wall.","Apoye los brazos contra una pared.","Stützen Sie sich mit den Armen an einer Wand ab.","Apoie os braços contra uma parede."],
+ "Un mouvement du haut du corps.":["An upper-body movement.","Un movimiento de la parte superior del cuerpo.","Eine Bewegung für den Oberkörper.","Um movimento da parte superior do corpo."],
+ "De petits pas, avec un appui.":["Take small steps with support.","Dé pasos cortos con apoyo.","Machen Sie kleine Schritte mit Halt.","Dê passos curtos com apoio."],
+ "Le souffle suit les doigts.":["Follow your fingers as you breathe.","Siga los dedos al respirar.","Folgen Sie beim Atmen Ihren Fingern.","Siga os dedos enquanto respira."],
+ "VYVA vous appelle et vous guide.":["VYVA calls and guides you.","VYVA le llama y le guía.","VYVA ruft Sie an und leitet Sie an.","A VYVA liga-lhe e orienta os exercícios."],
+ "VYVA vous écrit. Vous touchez « Appelez-moi » au moment qui vous convient.":["VYVA sends a message. Tap “Call me” when it suits you.","VYVA le envía un mensaje. Pulse «Llámame» cuando le convenga.","VYVA schreibt Ihnen. Tippen Sie auf „Ruf mich an“, wenn es Ihnen passt.","A VYVA envia-lhe uma mensagem. Toque em «Liga-me» quando lhe for conveniente."],
+ "VYVA vous appelle, puis vous envoie les vidéos sur WhatsApp.":["VYVA calls, then sends the videos via WhatsApp.","VYVA le llama y después le envía los vídeos por WhatsApp.","VYVA ruft an und schickt Ihnen dann die Videos per WhatsApp.","A VYVA liga-lhe e depois envia-lhe os vídeos pelo WhatsApp."],
+ "VYVA vous envoie le lien des vidéos.":["VYVA sends you the link to the videos.","VYVA le envía el enlace a los vídeos.","VYVA sendet Ihnen den Link zu den Videos.","A VYVA envia-lhe a ligação para os vídeos."],
+ "VYVA vous appelle et vous guide, puis vous envoie les vidéos sur WhatsApp.":["VYVA calls to guide you, then sends the videos via WhatsApp.","VYVA le llama para guiarle y después le envía los vídeos por WhatsApp.","VYVA ruft Sie an, leitet Sie an und schickt Ihnen dann die Videos per WhatsApp.","A VYVA liga-lhe para orientar os exercícios e depois envia-lhe os vídeos pelo WhatsApp."],
+ "VYVA vous écrit, avec un bouton « Appelez-moi » et le lien des vidéos.":["VYVA sends a message with a “Call me” button and the link to the videos.","VYVA le envía un mensaje con el botón «Llámame» y el enlace a los vídeos.","VYVA schickt Ihnen eine Nachricht mit der Schaltfläche „Ruf mich an“ und dem Link zu den Videos.","A VYVA envia-lhe uma mensagem com o botão «Liga-me» e a ligação para os vídeos."],
+ "Une chute récente, des vertiges ou une opération ? Choisissez la position assise, ou demandez d’abord à votre médecin.":["A recent fall, dizziness or surgery? Choose seated exercises, or ask your doctor first.","¿Ha sufrido una caída reciente, mareos o una operación? Elija ejercicios sentados o consulte primero con su médico.","Kürzlich gestürzt, Schwindel oder eine Operation? Wählen Sie Übungen im Sitzen oder fragen Sie zuerst Ihren Arzt.","Teve uma queda recente, tonturas ou uma operação? Escolha exercícios sentados ou consulte primeiro o seu médico."],
+ "Arrêtez-vous si vous avez mal ou si vous ne vous sentez pas bien. VYVA ne prévient personne à votre place. En cas d’urgence, appelez le 15 ou le 112.":["Stop if you feel pain or feel unwell. VYVA does not alert anyone for you. In an emergency, call 15 or 112.","Pare si siente dolor o malestar. VYVA no avisa a nadie por usted. En caso de urgencia, llame al 15 o al 112.","Hören Sie auf, wenn Sie Schmerzen haben oder sich unwohl fühlen. VYVA verständigt niemanden für Sie. Rufen Sie im Notfall die 15 oder 112 an.","Pare se sentir dor ou mal-estar. A VYVA não avisa ninguém por si. Em caso de emergência, ligue 15 ou 112."],
+ "À quel rythme, et combien de temps ?":["What pace and duration suit you?","¿Qué ritmo y duración prefiere?","Welches Tempo und welche Dauer passen zu Ihnen?","Que ritmo e duração prefere?"],
+ "Quels jours, et à quelle heure ?":["Which days and what time?","¿Qué días y a qué hora?","An welchen Tagen und zu welcher Uhrzeit?","Em que dias e a que horas?"],
+ "Quand commençons-nous ?":["When shall we start?","¿Cuándo empezamos?","Wann beginnen wir?","Quando começamos?"],
+ "Comment vous prévenir ?":["How should we contact you?","¿Cómo prefiere que le avisemos?","Wie sollen wir Sie benachrichtigen?","Como prefere que o avisemos?"],
+ "Votre rythme":["Your pace","Su ritmo","Ihr Tempo","O seu ritmo"],
+ "Durée de chaque séance":["Length of each session","Duración de cada sesión","Dauer pro Einheit","Duração de cada sessão"],
+ "Vos jours":["Your days","Sus días","Ihre Tage","Os seus dias"],
+ "Votre heure locale":["Your local time","Su hora local","Ihre Ortszeit","A sua hora local"],
+ "Première séance":["First session","Primera sesión","Erste Einheit","Primeira sessão"],
+ "Entre deux appels":["Between calls","Entre llamadas","Zwischen Anrufen","Entre chamadas"],
+ "Rappels":["Retries","Reintentos","Weitere Anrufe","Novas tentativas"],
+ "Si vous ne répondez pas":["If you don’t answer","Si no contesta","Wenn Sie nicht abheben","Se não atender"],
+ "Format des exercices":["Exercise format","Formato de los ejercicios","Übungsformat","Formato dos exercícios"],
+ "Choisissez au moins un exercice par format.":["Choose at least one exercise per format.","Elija al menos un ejercicio por formato.","Wählen Sie mindestens eine Übung pro Format.","Escolha pelo menos um exercício por formato."],
+ "Choisissez au moins un exercice.":["Choose at least one exercise.","Elija al menos un ejercicio.","Wählen Sie mindestens eine Übung.","Escolha pelo menos um exercício."],
+ "Choisissez au moins un exercice sur écran.":["Choose at least one on-screen exercise.","Elija al menos un ejercicio en pantalla.","Wählen Sie mindestens eine Bildschirmübung.","Escolha pelo menos um exercício no ecrã."],
+ "Autre date":["Another date","Otra fecha","Anderes Datum","Outra data"],
+ "Autre date de début":["Another start date","Otra fecha de inicio","Anderes Startdatum","Outra data de início"],
+ "Autre date de fin":["Another end date","Otra fecha de fin","Anderes Enddatum","Outra data de fim"],
+ "La première date possible est le":["The earliest possible date is","La primera fecha posible es el","Der früheste mögliche Termin ist","A primeira data possível é"],
+ "Aucune séance sur ces dates. Prolongez un peu la période.":["No sessions on these dates. Extend the period a little.","No hay sesiones en estas fechas. Amplíe un poco el periodo.","Keine Einheiten in diesem Zeitraum. Bitte verlängern Sie ihn etwas.","Sem sessões nestas datas. Alargue um pouco o período."],
+ "Autre heure":["Another time","Otra hora","Andere Uhrzeit","Outra hora"],
+ "Autre heure locale":["Another local time","Otra hora local","Andere Ortszeit","Outra hora local"],
+ "Quand":["When","Cuándo","Wann","Quando"],
+ "Dates":["Dates","Fechas","Termine","Datas"],
+ "Votre séance":["Your session","Su sesión","Ihre Einheit","A sua sessão"],
+ "Vos exercices":["Your exercises","Sus ejercicios","Ihre Übungen","Os seus exercícios"],
+ "Pour vous prévenir":["How we’ll contact you","Cómo le avisaremos","So benachrichtigen wir Sie","Como o avisaremos"],
+ "Voix et écran":["Voice and screen","Voz y pantalla","Stimme und Bildschirm","Voz e ecrã"],
+ "En position assise.":["Seated.","En posición sentada.","Im Sitzen.","Na posição sentada."],
+ "assises ou debout avec appui":["seated or standing with support","en posición sentada o de pie con apoyo","im Sitzen oder im Stehen mit Halt","na posição sentada ou de pé com apoio"],
+ "Un seul appel.":["One call only.","Una sola llamada.","Nur ein Anruf.","Apenas uma chamada."],
+ "Enregistrer":["Save","Guardar","Speichern","Guardar"],
+ "Valider mon programme":["Confirm my plan","Confirmar mi plan","Meinen Plan bestätigen","Confirmar o meu plano"],
+ "Heure de Paris":["Paris time","Hora de París","Pariser Zeit","Hora de Paris"],
+ "À partir du {0}, jusqu’à ce que vous arrêtiez":["From {0} until you stop","A partir del {0} hasta que decida parar","Ab {0}, bis Sie aufhören","A partir de {0}, até decidir parar"],
+ "À partir du {0}, jusqu’au {1}":["From {0} to {1}","Del {0} al {1}","Vom {0} bis {1}","De {0} a {1}"],
+ "Rythme {0}.":["Pace: {0}.","Ritmo: {0}.","Tempo: {0}.","Ritmo: {0}."],
+ "Vidéos : {0}.":["Videos: {0}.","Vídeos: {0}.","Videos: {0}.","Vídeos: {0}."],
+ "{0} (voix). {1} (écran)":["{0} (voice). {1} (screen)","{0} (voz). {1} (pantalla)","{0} (Stimme). {1} (Bildschirm)","{0} (voz). {1} (ecrã)"],
+ "{0}, à {1}":["{0} at {1}","{0}, a las {1}","{0} um {1}","{0}, às {1}"],
+ "{0}, {1} minutes":["{0}, {1} minutes","{0}, {1} minutos","{0}, {1} Minuten","{0}, {1} minutos"],
+ "Réessayer {0} fois si vous ne répondez pas, après {1} minutes.":["If you don’t answer, retry {0}× at {1}-minute intervals.","Si no contesta, reintentar {0} veces cada {1} minutos.","Wenn Sie nicht abheben, {0}× im Abstand von {1} Minuten erneut anrufen.","Se não atender, tentar novamente {0} vezes, com {1} minutos de intervalo."],
+ "{0} : {1}":["{0}: {1}","{0}: {1}","{0}: {1}","{0}: {1}"],
+}
 const languages=['en','es','de','pt']
 const locales=['en-GB','es-ES','de-DE','pt-PT']
 let index=-1
@@ -583,14 +661,16 @@ function messages(){
   map.set(day,label[0].toUpperCase()+label.slice(1))
  })
  const regions=new Intl.DisplayNames(locales[index],{type:'region'})
- const result={map,regions}
+ const wellness=new Map(Object.entries(wellnessCopy).map(([key,row])=>[key,row[index]]))
+ const result={map,regions,wellness}
  byLanguage.set(index,result)
  return result
 }
-function format(s){
+function format(s,inWellness=false){
  if(!s)return s
  if(index<0)return ({'Brain Coach':'Coach mémoire','Bien-être':'Coach bien-être','Mes rendez-vous':'Mon compagnon','Prendre de mes nouvelles':'Mon compagnon','Jeux de mémoire':'Coach mémoire','Mon point santé':'Assistant santé','Un coup de main':'Conciergerie'})[s]||s
- const {map}=messages()
+ const {map,wellness}=messages()
+ if(inWellness&&wellness.has(s))return wellness.get(s)
  if(map.has(s))return map.get(s)
  if(s==='Paris'&&index===1)return 'París'
  if(s.startsWith('Ce champ ne peut pas être enregistré.')){
@@ -631,12 +711,19 @@ function format(s){
  re(/^Tous les (\d+) jours(?: dès le )?/,'Every $1 days · ','Cada $1 días · ','Alle $1 Tage · ','A cada $1 dias · ')||
  re(/^Ex\. /,'e.g. ','Ej. ','z. B. ','Ex. ')
  if(value)return value
- if(s.startsWith('En savoir plus sur « '))return map.get('En savoir plus sur')+' '+format(s.slice(21,-2).trim())
- if(s.startsWith('← '))return '← '+format(s.slice(2))
- if(/[ ↑↓→×…›]$/.test(s))return format(s.slice(0,-1).trimEnd())+(s.endsWith('…')?'':' ')+s.slice(-1)
- if(s.includes(' + ')&&s.includes('WhatsApp'))return s.split(' + ').map(format).join(' + ')
- if(s.includes(' — '))return s.split(' — ').map(format).join(' — ')
- if(s.includes(' · '))return s.split(' · ').map(format).join(' · ')
+ const part=value=>format(value,inWellness)
+ if(inWellness){
+  const count=s.match(/^(.*)( \(\d+\))$/)
+  if(count)return part(count[1])+count[2]
+  const start='La première date possible est le'
+  if(s.startsWith(start+' '))return wellness.get(start)+s.slice(start.length)
+ }
+ if(s.startsWith('En savoir plus sur « '))return map.get('En savoir plus sur')+' '+part(s.slice(21,-2).trim())
+ if(s.startsWith('← '))return '← '+part(s.slice(2))
+ if(/[ ↑↓→×…›]$/.test(s))return part(s.slice(0,-1).trimEnd())+(s.endsWith('…')?'':' ')+s.slice(-1)
+ if(s.includes(' + ')&&s.includes('WhatsApp'))return s.split(' + ').map(part).join(' + ')
+ if(s.includes(' — '))return s.split(' — ').map(part).join(' — ')
+ if(s.includes(' · '))return s.split(' · ').map(part).join(' · ')
  for(const key of ['Choisissez une date à partir du','Première séance le','Confirmez votre programme sur WhatsApp au ••••','Retirer l’horaire','Boîte','Heure','Niveau']){
   if(s.startsWith(key+' '))return map.get(key)+s.slice(key.length)
  }
@@ -644,10 +731,10 @@ function format(s){
   if(!s.includes(sep))continue
   const stop=sep==='. '
   const parts=s.split(sep)
-  return parts.map((p,i)=>format(p+(stop&&i<parts.length-1?'.':''))).join(stop?' ':sep===' et '?t(' and ',' y ',' und ',' e '):sep)
+  return parts.map((p,i)=>part(p+(stop&&i<parts.length-1?'.':''))).join(stop?' ':sep===' et '?t(' and ',' y ',' und ',' e '):sep)
  }
  const mode=s.match(/^(.*) \((guidé par la voix|sur écran|à voix haute)\)$/)
- if(mode)return format(mode[1])+' ('+format(mode[2][0].toUpperCase()+mode[2].slice(1))+')'
+ if(mode)return part(mode[1])+' ('+part(mode[2][0].toUpperCase()+mode[2].slice(1))+')'
  return s
 }
 // Keep source labels for rerenders and switching languages. Never modify form values.
@@ -660,7 +747,7 @@ function apply(node,attr=''){
  if(last?.output===current&&last.index===index)return
  const original=last?.output===current?last.original:current
  const key=normalize(original)
- let value=format(key)
+ let value=format(key,Boolean((attr?node:node.parentElement).closest('#wellness')))
  const parent=node.parentElement
  if(!attr&&parent.tagName==='OPTION'){
   if(!parent.hasAttribute('value'))parent.value=parent.value
@@ -697,5 +784,6 @@ const observer=new MutationObserver(records=>{
 })
 observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:attrs})
 window.refreshSetupLanguage=refresh
+window.formatWellnessCopy=source=>index<0?source:format(normalize(source),true)
 })()
 

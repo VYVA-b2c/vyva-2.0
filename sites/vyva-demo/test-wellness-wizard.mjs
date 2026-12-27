@@ -91,9 +91,9 @@ async function assertCreamPanel(page,screenshot,screen) {
   assert.deepEqual(rgba,[255,240,214,255],"Desktop cream panel reaches the card bottom on "+screen);
 }
 
-async function welcome(page) {
+async function welcome(page,language="fr") {
   const landing = page.frameLocator("#welcome59");
-  await landing.locator("#lang").selectOption("fr");
+  await landing.locator("#lang").selectOption(language);
   await landing.locator("#explore").click();
 }
 async function pick(page,{withBrain=false,withTrips=false}={}) {
@@ -223,6 +223,56 @@ try {
     await proceed(changedMode);
     assert.equal(await current(changedMode),"seance");
     await changedMode.context().close();
+  }
+
+  const descriptions={
+    fr:"VYVA vous guide au téléphone, en position assise.",
+    en:"VYVA guides you by phone while you sit.",
+    es:"VYVA le guía por teléfono mientras hace los ejercicios sentado.",
+    de:"VYVA leitet Sie am Telefon an, während Sie sitzen.",
+    pt:"A VYVA orienta os seus exercícios por telefone enquanto está sentado.",
+  };
+  for(const [language,voiceDescription] of Object.entries(descriptions)){
+    const localized=await pageAt(390);
+    await welcome(localized,language);
+    const picker=localized.frameLocator("#activities56");
+    await picker.locator("#back").click();
+    await selectName(localized,"Bien-être|Wellness|bienestar|Wohlfühl|bem-estar").click();
+    await picker.locator("#next").click();
+    const cardCopy=box(localized).locator(".wellChoice small");
+    const modeCopy=await cardCopy.allTextContents();
+    assert.equal(modeCopy.length,3);
+    assert.equal(modeCopy[0],voiceDescription,language+" voice description");
+    if(language!=="fr")assert.ok(modeCopy.every(s=>!/vous|vidéos|D’abord/i.test(s)),language+" mode descriptions");
+
+    await choose(localized,"mode","duo");
+    await proceed(localized);
+    assert.equal(await current(localized),"position");
+    if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/Sur une chaise|Près d’un|Vous choisissez/.test(s)),language+" position descriptions");
+    await choose(localized,"position","mixte");
+    await proceed(localized);
+    await choose(localized,"jeux","garden");
+    if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/Une voix|Une pause|Des gestes/.test(s)),language+" exercise descriptions");
+    await proceed(localized);
+    await choose(localized,"jeux","tai-chi");
+    await proceed(localized);
+    await choose(localized,"rythme","modere");
+    await choose(localized,"duree","10");
+    await proceed(localized);
+    await choose(localized,"jours","quotidien");
+    await choose(localized,"heure","10:00");
+    await proceed(localized);
+    await choose(localized,"debut","2029-01-03");
+    await choose(localized,"fin","28");
+    await proceed(localized);
+    assert.equal(await current(localized),"contact");
+    if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/VYVA vous/.test(s)),language+" contact descriptions");
+    await choose(localized,"canal","whatsapp");
+    await proceed(localized);
+    assert.equal(await current(localized),"ok");
+    if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
+    assert.equal(await localized.evaluate(()=>wellnessScheduling),false);
+    await localized.context().close();
   }
 
   const contactMode=await pageAt(390);

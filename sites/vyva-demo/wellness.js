@@ -72,10 +72,13 @@ const wellnessNote='Ces préférences ne déclenchent pas encore de séance auto
 const wellnessWarning='Une chute récente, des vertiges ou une opération\u00a0? Choisissez la position assise, ou demandez d’abord à votre médecin.'
 const wellnessSafety='Arrêtez-vous si vous avez mal ou si vous ne vous sentez pas bien. VYVA ne prévient personne à votre place. En cas d’urgence, appelez le 15 ou le 112.'
 const wellnessTimes={'10:00':'10 h','15:00':'15 h','18:00':'18 h'}
-const wellnessDateFormat=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
-const wellnessDate=iso=>wellnessDateFormat.format(new Date(iso+'T12:00:00Z'))
+const wellnessLocale=()=>document.documentElement.lang||'fr-FR'
+const wellnessDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
 const wellnessList=new Intl.ListFormat('fr-FR',{type:'conjunction'})
-const wellnessHour=time=>Number(time.slice(0,2))+' h'+(time.endsWith(':00')?'':' '+time.slice(3))
+const wellnessText=(source,...values)=>(window.formatWellnessCopy?.(source)||source).replace(/\{(\d+)\}/g,(_,n)=>values[n]??'')
+const wellnessHour=time=>wellnessLocale().startsWith('fr')
+ ?Number(time.slice(0,2))+' h'+(time.endsWith(':00')?'':' '+time.slice(3))
+ :new Date('2024-01-01T'+time+':00Z').toLocaleTimeString(wellnessLocale(),{hour:'numeric',minute:'2-digit',timeZone:'UTC'})
 
 function groupedWellness(core){
  const {box, games, modes, channels, week, days, groups, durations, ongoing, ongoingLabel,
@@ -156,25 +159,32 @@ function groupedWellness(core){
    (x.tentatives==='1'?'':group('Entre deux appels',grid(waits))))
  }
  function review(x){
-  const edit=(screen,label,group)=>'<button type="button" data-edit="'+screen+'" aria-label="'+label+'\u00a0: '+group+'">'+label+'</button>'
+  const edit=(screen,label,group)=>'<button type="button" data-edit="'+screen+'" aria-label="'+
+   wellnessText('{0}\u00a0: {1}',wellnessText(label),wellnessText(group))+'">'+label+'</button>'
   const row=(title,main,detail,links)=>'<article><h3>'+title+'</h3><p><strong>'+main+'</strong></p>'+
    (detail?'<p>'+detail+'</p>':'')+'<div class="wellLinks">'+links.map(([screen,label])=>edit(screen,label,title)).join('')+'</div></article>'
   const schedule=Object.keys(days).find(id=>days[id]===x.jours)
-  const daysText=schedule?groups[schedule]:'Le '+wellnessList.format([...x.jours].map(n=>week[n-1].toLowerCase()).map((d,i)=>i===0?d:'le '+d))
-  const dateText='À partir du '+wellnessDate(x.debut)+
-   (x.fin===ongoing?', jusqu’à ce que vous arrêtiez':', jusqu’au '+wellnessDate(x.fin))+'. '+(window.vyvaZone?.label()||'Heure de Paris')+'.'
-  const pace='Rythme '+wellnessPaces[x.rythme].toLowerCase()+'. '
-  const sessionDetail=pace+(x.mode==='voix'?'En position assise.':'Vidéos\u00a0: '+(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0].toLowerCase())+'.')
-  const format=x.mode==='duo'?'Voix et écran':modes[x.mode]
-  const activityNames=mode=>selected(x).filter(g=>g[2]===mode).map(g=>g[1]).join(', ')
-  const activities=x.mode==='duo'?activityNames('voix')+' (voix). '+activityNames('ecran')+' (écran)':activityNames(x.mode)
-  const retry=x.canal!=='appel'?'':x.tentatives==='1'?' Un seul appel.':
-   ' Réessayer '+(Number(x.tentatives)-1)+' fois si vous ne répondez pas, après '+x.delai+' minutes.'
+  const locale=wellnessLocale(),french=locale.startsWith('fr')
+  const daysText=schedule?wellnessText(groups[schedule]):french
+   ?'Le '+wellnessList.format([...x.jours].map((n,i)=>(i?'le ':'')+week[n-1].toLowerCase()))
+   :new Intl.ListFormat(locale).format([...x.jours].map(n=>wellnessText(week[n-1])))
+  const dateText=(x.fin===ongoing
+   ?wellnessText('À partir du {0}, jusqu’à ce que vous arrêtiez',wellnessDate(x.debut))
+   :wellnessText('À partir du {0}, jusqu’au {1}',wellnessDate(x.debut),wellnessDate(x.fin)))+
+   '. '+(window.vyvaZone?.label()||wellnessText('Heure de Paris'))+'.'
+  const pace=wellnessText('Rythme {0}.',wellnessText(wellnessPaces[x.rythme]).toLocaleLowerCase(locale))+' '
+  const sessionDetail=pace+(x.mode==='voix'?wellnessText('En position assise.'):wellnessText('Vidéos\u00a0: {0}.',
+   wellnessText(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0]).toLocaleLowerCase(locale)))
+  const format=wellnessText(x.mode==='duo'?'Voix et écran':modes[x.mode])
+  const activityNames=mode=>selected(x).filter(g=>g[2]===mode).map(g=>wellnessText(g[1])).join(', ')
+  const activities=x.mode==='duo'?wellnessText('{0} (voix). {1} (écran)',activityNames('voix'),activityNames('ecran')):activityNames(x.mode)
+  const retry=x.canal!=='appel'?'':' '+(x.tentatives==='1'?wellnessText('Un seul appel.'):
+   wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai))
   return '<div class="wellRecap">'+
-   row('Quand',daysText+', à '+wellnessHour(x.heure),dateText,[['horaire','Modifier'],['dates','Dates']])+
-   row('Votre séance',format+', '+x.duree+' minutes',sessionDetail,[['seance','Modifier'],['mode','Format'],...(x.mode==='voix'?[]:[['position','Position']])])+
+   row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),dateText,[['horaire','Modifier'],['dates','Dates']])+
+   row('Votre séance',wellnessText('{0}, {1} minutes',format,x.duree),sessionDetail,[['seance','Modifier'],['mode','Format'],...(x.mode==='voix'?[]:[['position','Position']])])+
    row('Vos exercices',activities,'',[['jeux','Modifier']])+
-   row('Pour vous prévenir',channels[x.canal],wellnessContact[x.mode][x.canal]+retry,[['contact','Modifier']])+
+   row('Pour vous prévenir',channels[x.canal],wellnessText(wellnessContact[x.mode][x.canal])+retry,[['contact','Modifier']])+
    '</div><p class="wellSafety">'+wellnessSafety+'</p>'
  }
  function body(x){
