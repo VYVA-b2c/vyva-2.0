@@ -328,3 +328,10 @@ body main .medrow .timeChoices button[aria-pressed]:hover {border-color:#8250b9}
 body main .medrow .timeChoices button[aria-pressed=true] {border-color:#6926b1;color:white;background:#6926b1}
 body main .medrow .timeChoices + input[type=time] {grid-column:1/-1}
 @media(max-width:520px){body main .medrow .timeChoices {grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+body main #journey article p:has([data-delivery]) {
+ border-block:1px solid #e8def3;padding:12px 0 4px;margin:12px 0;
+}
+body main #journey article button[data-delivery] {
+ display:block;text-align:left;min-height:44px;padding:6px 0;margin:0;
+}

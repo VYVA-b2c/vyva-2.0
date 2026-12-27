@@ -91,6 +91,13 @@ const copy={
  "Niveau tactile": ["Screen level","Nivel en pantalla","Schwierigkeit am Bildschirm","Nível no ecrã"],
  "Début": ["Start","Inicio","Beginn","Início"],
  "Fin": ["End","Fin","Ende","Fim"],
+ "Accès à la séance": ["Session delivery","Acceso a la sesión","Teilnahme","Acesso à sessão"],
+ "Comment souhaitez-vous recevoir votre séance ?": ["How would you like to join your session?","¿Cómo quiere acceder a la sesión?","Wie möchten Sie an der Sitzung teilnehmen?","Como gostaria de participar na sessão?"],
+ "Modifier le mode de réception": ["Change delivery method","Cambiar cómo recibir la sesión","Teilnahmeart ändern","Alterar a forma de participação"],
+ "Lien vidéo sur WhatsApp": ["Video link on WhatsApp","Enlace de vídeo por WhatsApp","Videolink per WhatsApp","Link do vídeo pelo WhatsApp"],
+ "Lien de jeu sur WhatsApp": ["Game link on WhatsApp","Enlace del juego por WhatsApp","Spiellink per WhatsApp","Link do jogo pelo WhatsApp"],
+ "Appel à lancer sur WhatsApp": ["Start a call on WhatsApp","Iniciar llamada en WhatsApp","Anruf in WhatsApp starten","Iniciar chamada no WhatsApp"],
+ "Demande de rappel sur WhatsApp": ["Request a call on WhatsApp","Solicitar una llamada por WhatsApp","Rückruf per WhatsApp anfordern","Pedir uma chamada pelo WhatsApp"],
  "Rappel": ["Reminder","Aviso","Erinnerung","Lembrete"],
  "Comment aimeriez-vous jouer ?": ["How would you like to play?","¿Cómo quiere jugar?","Wie möchten Sie spielen?","Como gostaria de jogar?"],
  "Quels jeux vous tentent ?": ["Which games would you like to try?","¿Qué juegos le interesan?","Welche Spiele möchten Sie ausprobieren?","Que jogos gostaria de experimentar?"],
@@ -626,6 +633,7 @@ function format(s){
  if(s.startsWith('En savoir plus sur « '))return map.get('En savoir plus sur')+' '+format(s.slice(21,-2).trim())
  if(s.startsWith('← '))return '← '+format(s.slice(2))
  if(/[ ↑↓→×…›]$/.test(s))return format(s.slice(0,-1).trimEnd())+(s.endsWith('…')?'':' ')+s.slice(-1)
+ if(s.includes(' + ')&&s.includes('WhatsApp'))return s.split(' + ').map(format).join(' + ')
  if(s.includes(' — '))return s.split(' — ').map(format).join(' — ')
  if(s.includes(' · '))return s.split(' · ').map(format).join(' · ')
  for(const key of ['Choisissez une date à partir du','Première séance le','Confirmez votre programme sur WhatsApp au ••••','Retirer l’horaire','Boîte','Heure','Niveau']){
