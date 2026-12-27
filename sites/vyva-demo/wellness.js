@@ -65,7 +65,7 @@ const wellnessContact={
 const wellnessQuestions={
  mode:'Comment souhaitez-vous pratiquer\u00a0?', position:'Dans quelle position\u00a0?', jeux:'Quels exercices vous tentent\u00a0?',
  rythme:'Votre rythme', duree:'Durée de chaque séance', jours:'Vos jours', heure:'Votre heure locale',
- debut:'Première séance', fin:'Pendant combien de temps\u00a0?', canal:'Comment vous prévenir\u00a0?', tentatives:'Rappels',
+ debut:'Date de début', fin:'Pendant combien de temps\u00a0?', canal:'Comment vous prévenir\u00a0?', tentatives:'Rappels',
  delai:'Entre deux appels'
 }
 const wellnessNote='Ces préférences ne déclenchent pas encore de séance automatique.'
@@ -132,18 +132,27 @@ function groupedWellness(core){
    x.mode==='duo'?'Choisissez au moins un exercice par format.':'Choisissez au moins un exercice.'
   return tabs+grid(choices,'wellExercises')+'<p class="wellCount" role="status">'+status+'</p>'
  }
+ function firstSessionText(date,selectedDays){
+  const session=firstSession(date,selectedDays)
+  return session?wellnessText('Première séance : {0}',wellnessDate(session)):''
+ }
+ function dateDetails(date,selectedDays){
+  const session=firstSessionText(date,selectedDays)
+  return '<span data-start-date>'+wellnessText('Date de début : {0}',wellnessDate(date))+'</span>'+
+   (session?'<br><span data-first-session>'+session+'</span>':'')
+ }
  function dates(x){
   const first=earliestStart(x),today=tomorrow(0)
   const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine'],[14,'Dans deux semaines']]
   if(first===today)presets.unshift([0,'Aujourd’hui'])
   const startPresets=presets.map(([n,label])=>{
    const date=tomorrow(n)
-   const firstDay=firstSession(date,x.jours)
-   const detail=wellnessDate(date)+(n===0&&firstDay&&firstDay!==date?'<br>Première séance le '+wellnessDate(firstDay):'')
-   return chip('debut',date,label,x.debut===date,detail)
+   return chip('debut',date,label,x.debut===date,dateDetails(date,x.jours))
   }).join('')
-  const start=group('Première séance',grid(startPresets+action('debut','Autre date'))+
-   field('debut','Autre date de début','date',x.debut,first,custom.has('debut')||Boolean(x.debut&&!presets.some(([n])=>tomorrow(n)===x.debut))))
+  const customStart=custom.has('debut')||Boolean(x.debut&&!presets.some(([n])=>tomorrow(n)===x.debut))
+  const start=group('Date de début',grid(startPresets+action('debut','Autre date'))+
+   field('debut','Autre date de début','date',x.debut,first,customStart)+
+   (customStart&&x.debut?'<p data-custom-start-preview>'+dateDetails(x.debut,x.jours)+'</p>':''))
   if(!x.debut)return start
   const endPresets=Object.entries(durations).map(([n,label])=>chip('fin',n,label,x.fin===plus(x.debut,Number(n)-1))).join('')
   const customEnd=x.fin&&x.fin!==ongoing&&!Object.keys(durations).some(n=>x.fin===plus(x.debut,Number(n)-1))
@@ -172,6 +181,7 @@ function groupedWellness(core){
    ?wellnessText('À partir du {0}, jusqu’à ce que vous arrêtiez',wellnessDate(x.debut))
    :wellnessText('À partir du {0}, jusqu’au {1}',wellnessDate(x.debut),wellnessDate(x.fin)))+
    '. '+(window.vyvaZone?.label()||wellnessText('Heure de Paris'))+'.'
+  const firstSessionLine=firstSessionText(x.debut,x.jours)
   const pace=wellnessText('Rythme {0}.',wellnessText(wellnessPaces[x.rythme]).toLocaleLowerCase(locale))+' '
   const sessionDetail=pace+(x.mode==='voix'?wellnessText('En position assise.'):wellnessText('Vidéos\u00a0: {0}.',
    wellnessText(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0]).toLocaleLowerCase(locale)))
@@ -181,7 +191,8 @@ function groupedWellness(core){
   const retry=x.canal!=='appel'?'':' '+(x.tentatives==='1'?wellnessText('Un seul appel.'):
    wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai))
   return '<div class="wellRecap">'+
-   row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),dateText,[['horaire','Modifier'],['dates','Dates']])+
+   row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),
+    dateText+(firstSessionLine?'<br><span data-first-session>'+firstSessionLine+'</span>':''),[['horaire','Modifier'],['dates','Dates']])+
    row('Votre séance',wellnessText('{0}, {1} minutes',format,x.duree),sessionDetail,[['seance','Modifier'],['mode','Format'],...(x.mode==='voix'?[]:[['position','Position']])])+
    row('Vos exercices',activities,'',[['jeux','Modifier']])+
    row('Pour vous prévenir',channels[x.canal],wellnessText(wellnessContact[x.mode][x.canal])+retry,[['contact','Modifier']])+
@@ -297,6 +308,7 @@ function groupedWellness(core){
   const error=apply(p)
   if(error){
    invalidKey=key;inputError=error
+   if(key==='debut')box.querySelector('[data-custom-start-preview]')?.remove()
    box.querySelector('[role=alert]').textContent=error
    box.querySelector('[data-next]').disabled=true
    return false
@@ -334,6 +346,11 @@ function groupedWellness(core){
   if(!fieldValue){
    if(key==='debut'||key==='fin')clearDate(key)
    invalidKey=key;inputError=wellnessQuestions[key]
+   if(key==='debut'){
+    custom.add(key)
+    render(false,'input[data-key="debut"]')
+    return
+   }
    box.querySelector('[role=alert]').textContent=inputError
    box.querySelector('[data-next]').disabled=true
    return

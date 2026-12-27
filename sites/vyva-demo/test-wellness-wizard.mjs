@@ -232,6 +232,13 @@ try {
     de:"VYVA leitet Sie am Telefon an, während Sie sitzen.",
     pt:"A VYVA orienta os seus exercícios por telefone enquanto está sentado.",
   };
+  const dateLabels={
+    fr:["fr-FR","Date de début : ","Première séance : "],
+    en:["en-GB","Start date: ","First session: "],
+    es:["es-ES","Fecha de inicio: ","Primera sesión: "],
+    de:["de-DE","Startdatum: ","Erste Einheit: "],
+    pt:["pt-PT","Data de início: ","Primeira sessão: "],
+  };
   for(const [language,voiceDescription] of Object.entries(descriptions)){
     const localized=await pageAt(390);
     await welcome(localized,language);
@@ -259,10 +266,29 @@ try {
     await choose(localized,"rythme","modere");
     await choose(localized,"duree","10");
     await proceed(localized);
-    await choose(localized,"jours","quotidien");
+    await choose(localized,"jours","weekend");
     await choose(localized,"heure","10:00");
     await proceed(localized);
-    await choose(localized,"debut","2029-01-03");
+    const [locale,startLabel,sessionLabel]=dateLabels[language];
+    const formatDate=iso=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})
+      .format(new Date(iso+"T12:00:00Z"));
+    const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
+    assert.equal(await tomorrowCard.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-04"));
+    assert.equal(await tomorrowCard.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    await tomorrowCard.click();
+    assert.equal((await settings(localized)).debut,"2029-01-04");
+    await box(localized).locator('[data-custom="debut"]').click();
+    const customDate=box(localized).locator('input[data-key="debut"]');
+    const customPreview=box(localized).locator("[data-custom-start-preview]");
+    await customDate.fill("2029-01-06");
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-06"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    await customDate.fill("2029-01-08");
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-08"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-13"));
+    await customDate.fill("");
+    assert.equal(await customPreview.count(),0);
+    await tomorrowCard.click();
     await choose(localized,"fin","28");
     await proceed(localized);
     assert.equal(await current(localized),"contact");
@@ -270,6 +296,8 @@ try {
     await choose(localized,"canal","whatsapp");
     await proceed(localized);
     assert.equal(await current(localized),"ok");
+    assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
+      sessionLabel+formatDate("2029-01-06"));
     if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
     assert.equal(await localized.evaluate(()=>wellnessScheduling),false);
     await localized.context().close();
