@@ -385,6 +385,8 @@ async function deliver({ id, metadata: old }) {
         appointment_id: state.call,
         preferred_language: p.language,
         session_id: state.session,
+        // The shared agent falls back to B2B client tools if this string is absent.
+        scheduled_whatsapp: "false",
         session_mode: p.mode,
         voice_games:
           spoken.ready.join(",") || "none",
