@@ -57,3 +57,19 @@ test('story recall distinguishes explicit wrong answers from uncertain replies',
   assert.deepEqual(await submit('Cars or trees'), { feedback: 'unclear' });
   assert.deepEqual(await submit(''), { feedback: 'unclear' });
 });
+
+
+test('captured story replies are graded without a list of wrong answers', async () => {
+  const practice = { language: 'en', items: [{ id: 'story', activity: 'immediate_story_recall',
+    questions: ['What did she see?'], key: { details: [{ variants: ['trees'] }] } }] };
+  const score = (answer, grounded = true) => voiceFeedback(practice, { itemId: 'story', questionIndex: 0, answer, grounded });
+  for (const answer of ['tree', 'trees', 'the trees', 'a tree', 'she saw a tree']) {
+    assert.equal((await score(answer)).feedback, 'correct');
+  }
+  for (const answer of ['a few red cars', 'the street']) {
+    assert.equal((await score(answer)).feedback, 'incorrect');
+    assert.equal((await score(answer, false)).feedback, 'unclear');
+  }
+  assert.equal((await score('')).feedback, 'unclear');
+  assert.equal((await score("I don't know")).feedback, 'unclear');
+});

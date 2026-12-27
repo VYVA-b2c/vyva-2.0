@@ -95,18 +95,31 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer, g
   const frame = item.activity === "immediate_story_recall" ? recallFrames[practice.language] : undefined;
   const bare = stripArticle(frame ? candidate.replace(frame, "") : candidate);
   if (variants.includes(bare)) return { feedback: "correct" };
+  // A complete, verified answer is scored against the accepted answers.
+  if (grounded === true && variants.length && /\p{L}/u.test(bare)) {
+    const tokens = value => value.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+    const reply = tokens(bare);
+    const matches = variants.some(variant => {
+      const expected = tokens(stripArticle(variant));
+      if (!expected.length) return false;
+      return reply.some((_, index) => expected.every((word, offset) => {
+        const actual = reply[index + offset];
+        if (word === actual) return true;
+        if (practice.language !== "en" || !actual || word.length < 3 || actual.length < 3) return false;
+        return actual + "s" === word || word + "s" === actual;
+      }));
+    });
+    const uncertain = /^(?:no|yes|maybe|unknown|skip|stop|i don['’]t know|sí|si|oui|non|ja|nein|sim|não|peut-être|talvez|quizás|quizá|vielleicht)$/u;
+    if (uncertain.test(bare)) return { feedback: "unclear" };
+    return matches ? { feedback: "correct" }
+      : { feedback: "incorrect", reviewAnswer: key.primary ?? key.details?.[questionIndex]?.variants?.[0] };
+  }
+  // Existing signed clients may omit the transcript-grounding marker.
   if (key.reject?.map(words).map(stripArticle).includes(bare))
     return { feedback: "incorrect", reviewAnswer: key.primary };
-  // Story questions can identify explicit distractors. Unlisted lexical
-  // answers can include synonyms, paraphrases or partial recognition.
   const rejected = key.details?.[questionIndex]?.reject ?? [];
   if (rejected.map(words).map(stripArticle).includes(bare))
     return { feedback: "incorrect", reviewAnswer: key.details[questionIndex].variants[0] };
-  // The signed worker marks only complete, transcript-grounded submissions.
-  // Phrases with competing answers or uncertainty still need clarification.
-  if (grounded === true && variants.length && /^\p{L}[\p{L}\p{M}'’-]*$/u.test(bare) &&
-      !/^(?:no|yes|maybe|unknown|skip|stop|sí|si|oui|non|ja|nein|sim|não|peut-être|talvez|quizás|quizá|vielleicht)$/u.test(bare))
-    return { feedback: "incorrect", reviewAnswer: key.primary ?? key.details?.[questionIndex]?.variants?.[0] };
   return { feedback: "unclear" };
 }
 
