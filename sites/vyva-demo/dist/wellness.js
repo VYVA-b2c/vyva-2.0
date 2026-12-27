@@ -274,6 +274,10 @@ function groupedWellness(core){
    return false
   }
   invalidKey='';inputError=''
+  if(!steps().some(([id])=>id===screen)){
+   move(firstIncomplete())
+   return true
+  }
   if(previous.debut&&!data().debut)inputError='Ce créneau est passé. Choisissez une autre date.'
   else if(previous.fin&&!data().fin&&data().debut)inputError=wellnessEmptyPeriod
   render(false,focusSelector)

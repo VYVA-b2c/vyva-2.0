@@ -204,6 +204,26 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
 }
 
 try {
+  for(const mode of ["ecran","duo"]){
+    const changedMode=await pageAt(390);
+    await open(changedMode);
+    await choose(changedMode,"mode",mode);
+    await proceed(changedMode);
+    assert.equal(await current(changedMode),"position");
+
+    await changedMode.evaluate(()=>journey.voiceUpdate(5,{mode:"voix"}));
+    assert.equal(await current(changedMode),"jeux");
+    assert.equal((await settings(changedMode)).position,"assis");
+    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuenow"),"2");
+    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"7");
+    assert.equal(await box(changedMode).locator('[data-key="position"]').count(),0);
+    assert.equal(await box(changedMode).locator('[data-key="jeux"][data-v="tai-chi"]').count(),0);
+    await choose(changedMode,"jeux","garden");
+    await proceed(changedMode);
+    assert.equal(await current(changedMode),"seance");
+    await changedMode.context().close();
+  }
+
   for(const width of [1280,390,320,768]){
     const page=await pageAt(width);
     await open(page);
