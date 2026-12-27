@@ -14,7 +14,7 @@ DIST = Path("sites/vyva-demo/dist")
 
 
 def run(*args):
-    return subprocess.check_output(args, text=True).strip()
+    return subprocess.check_output(args, encoding="utf-8").strip()
 
 
 def output(key, value):
@@ -101,9 +101,73 @@ def test_receipt():
         assert not receipt_ok(pr, a, tree, dict(commit, commit=dict(message=text)))
 
 
-def gate(sha, tree):
-    if os.environ["GITHUB_EVENT_NAME"] != "push" or os.environ["GITHUB_REF"] != "refs/heads/main":
+def preview_matches_pr(pr, artifact, preview_run, merge, *, fetch=api):
+    number = pr["number"]
+    associations = preview_run.get("pull_requests")
+    if associations != []:
+        return any(link["number"] == number for link in associations or ())
+
+    # GitHub can clear the workflow run's PR associations after a merge.
+    # Require the exact head to point independently to this one merged PR.
+    head = pr["head"]["sha"]
+    branch = pr["head"]["ref"]
+    source = artifact["workflow_run"]
+    repo = preview_run["repository"]
+    if (preview_run["head_branch"] != branch or source["head_branch"] != branch
+            or source["head_sha"] != head or source["id"] != preview_run["id"]
+            or repo["full_name"] != REPO or preview_run["head_repository"]["full_name"] != REPO
+            or source["repository_id"] != repo["id"] or source["head_repository_id"] != repo["id"]
+            or merge["sha"] != pr["merge_commit_sha"]
+            or len(merge["parents"]) != 2 or merge["parents"][1]["sha"] != head
+            or not (datetime.fromisoformat(pr["created_at"])
+                    <= datetime.fromisoformat(preview_run["created_at"])
+                    <= datetime.fromisoformat(artifact["created_at"])
+                    < datetime.fromisoformat(pr["merged_at"]))):
         return False
+    linked = fetch(f"commits/{head}/pulls?per_page=2")
+    if len(linked) != 1:
+        return False
+    match = linked[0]
+    return (match["number"] == number and match["merge_commit_sha"] == merge["sha"]
+            and match["head"]["sha"] == head and match["head"]["ref"] == branch
+            and (match["head"]["repo"] or {}).get("full_name") == REPO
+            and match["base"]["ref"] == "main")
+
+
+def test_preview_matches_pr():
+    head = "b" * 40
+    pr = dict(number=7, head=dict(sha=head, ref="feature", repo=dict(full_name=REPO)),
+              base=dict(ref="main"), merge_commit_sha="m",
+              created_at="2026-01-01T10:00:00Z", merged_at="2026-01-01T13:00:00Z")
+    repo = dict(id=14, full_name=REPO)
+    preview_run = dict(id=15, pull_requests=[], repository=repo, head_repository=repo,
+                       head_branch="feature", created_at="2026-01-01T11:00:00Z")
+    artifact = dict(created_at="2026-01-01T12:00:00Z",
+                    workflow_run=dict(id=15, head_sha=head, head_branch="feature",
+                                      repository_id=14, head_repository_id=14))
+    merge = dict(sha="m", parents=[{}, dict(sha=head)])
+
+    def case(run=preview_run, asset=artifact, commit=merge, linked=None):
+        def fetch(path):
+            assert path == f"commits/{head}/pulls?per_page=2"
+            return [pr] if linked is None else linked
+        return preview_matches_pr(pr, asset, run, commit, fetch=fetch)
+
+    assert case()
+    assert case(run=dict(preview_run, pull_requests=[dict(number=7)]), linked=[])
+    assert not case(run=dict(preview_run, pull_requests=[dict(number=8)]))
+    assert not case(run=dict(preview_run, pull_requests=None))
+    assert not case(run=dict(preview_run, head_branch="other"))
+    assert not case(asset=dict(artifact, created_at=pr["merged_at"]))
+    assert not case(asset=dict(artifact, workflow_run=dict(artifact["workflow_run"], head_repository_id=99)))
+    assert not case(commit=dict(merge, parents=[{}, dict(sha="other")]))
+    assert not case(linked=[])
+    assert not case(linked=[pr, dict(pr, number=8)])
+    assert not case(linked=[dict(pr, number=8)])
+    assert not case(linked=[dict(pr, merge_commit_sha="other")])
+
+
+def verify_release(sha, tree, *, allow_chat_receipt=True):
     prs = [p for p in api(f"commits/{sha}/pulls") if p["merged_at"]
            and p["merge_commit_sha"] == sha and p["base"]["ref"] == "main"
            and (p["head"]["repo"] or {}).get("full_name") == REPO]
@@ -120,11 +184,12 @@ def gate(sha, tree):
         r = api("actions/runs/" + str(a["workflow_run"]["id"]))
         if (r["head_sha"] != head or r["event"] != "pull_request"
                 or r["path"] != ".github/workflows/vyva-wizard.yml"
-                or r["conclusion"] != "success"
-                or number not in [p["number"] for p in r["pull_requests"]]):
+                or r["conclusion"] != "success"):
             continue
-        detail = api(f"pulls/{number}")
-        if receipt_ok(detail, a, tree, api(f"commits/{sha}")):
+        merge = api(f"commits/{sha}")
+        if not preview_matches_pr(pr, a, r, merge):
+            continue
+        if allow_chat_receipt and receipt_ok(api(f"pulls/{number}"), a, tree, merge):
             output("chat_candidate", "yes")
             return False
         comments = json.loads(run("gh", "api", "--paginate", "--slurp",
@@ -134,16 +199,37 @@ def gate(sha, tree):
     return False
 
 
+def recover_release(merge_sha, head, tree):
+    if (os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch"
+            or os.environ["GITHUB_REF"] != "refs/heads/main"
+            or not re.fullmatch(r"[0-9a-f]{40}", merge_sha)):
+        raise SystemExit("Recovery requires a full merge SHA and a manual run on main.")
+    if (api("git/ref/heads/main")["object"]["sha"] != head
+            or subprocess.run(["git", "merge-base", "--is-ancestor", merge_sha, head]).returncode != 0
+            or run("git", "rev-parse", f"{merge_sha}:{DIST.as_posix()}") != tree):
+        raise SystemExit("The requested merge is not on current main with the same demo files.")
+    if not verify_release(merge_sha, tree, allow_chat_receipt=False):
+        raise SystemExit("No matching approved preview was found for the requested merge.")
+    output("approved", "yes")
+    output("release_sha", merge_sha)
+
+
 def main():
     test_gate()
     test_receipt()
+    test_preview_matches_pr()
     sha = run("git", "rev-parse", "HEAD")
-    tree = run("git", "rev-parse", f"HEAD:{DIST}")
+    tree = run("git", "rev-parse", f"HEAD:{DIST.as_posix()}")
     if sys.argv[1:] == ["gate"]:
-        if gate(sha, tree):
+        if (os.environ["GITHUB_EVENT_NAME"] == "push"
+                and os.environ["GITHUB_REF"] == "refs/heads/main"
+                and verify_release(sha, tree)):
             output("approved", "yes")
         else:
             print("No legacy GitHub approval. No automatic release.")
+        return
+    if sys.argv[1:] == ["recover"]:
+        recover_release(os.environ.get("RELEASE_MERGE_SHA", ""), sha, tree)
         return
     for part in (DIST, *DIST.parents, *DIST.rglob("*")):
         if part.is_symlink():
