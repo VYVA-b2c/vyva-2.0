@@ -5,6 +5,7 @@ import {
   bookingMemorySubject, openWhatsAppMedia, verifyMediaEvent, voiceFeedback, voiceTicketPattern, callIdPattern,
 } from "../lib/brainWhatsAppSchedule.mjs";
 import { pool } from "../db.js";
+import { dispatchDualReport, dualReportRecipient, dualVoiceReportPurpose, readyDualReports } from "../lib/brainCoach/dualReportDelivery.mjs";
 import {
   marketSender,
   registeredSenders,
@@ -406,7 +407,9 @@ async function deliver({ id, metadata: old }) {
   }));
 }
 export async function runBrain() {
-  return runSchedule(purpose, deliver);
+  const result = await runSchedule(purpose, deliver);
+  await deliverReadyDualReports();
+  return result;
 }
 export async function runSchedule(purpose, deliver) {
   if (!key()) return;
@@ -543,7 +546,6 @@ export async function brainWhatsAppFeedback(req, res) {
   } catch { return res.sendStatus(503); }
 }
 
-const dualVoiceReportPurpose = "vyva_demo_brain_dual_voice_v1";
 
 export function dualVoiceRows(practice, scores) {
   if (!practice || !Array.isArray(scores) || scores.length > practice.items.length) return [];
@@ -593,6 +595,7 @@ export async function brainWhatsAppResults(req, res) {
       if (active.whatsAppVoice.sessionId !== data.sessionId || active.whatsAppVoice.status !== "connected") return active;
       return { ...active, whatsAppVoice: { ...active.whatsAppVoice, status: "finished", practice: null } };
     });
+    if (p.mode === "dual") await deliverReadyDualReports({ session: p.session, scheduleId: id });
     return res.sendStatus(204);
   } catch { return res.sendStatus(503); }
 }
@@ -677,10 +680,9 @@ function reportDestination(schedule, play) {
   if (c?.route.phoneId === play.sender && owner(c.key, phone).id === play.scheduleId) return { c, phone };
 }
 
-async function sendPlayReport(play) {
-  const rows = reportRows(play.marks);
+async function preparePlayReport(play) {
   const relay = liveScheduledRelayKey();
-  if (!rows.length || !relay || !["1", "true"].includes(env.META_VYVA_HEALTH_SEND_ENABLED)) return;
+  if (!relay || !["1", "true"].includes(env.META_VYVA_HEALTH_SEND_ENABLED)) return;
   const destination = reportDestination(await read(pool, play.scheduleId), play);
   if (!destination) return;
   const { c, phone } = destination;
@@ -695,26 +697,56 @@ async function sendPlayReport(play) {
     return;
   }
 
+  return { c, phone, relay, sender: String(c.route.phoneId) };
+}
+
+async function sendPlayReport(play) {
+  const rows = reportRows(play.marks);
+  if (!rows.length) return;
+  const destination = await preparePlayReport(play);
+  if (!destination) return;
   const token = scheduledReportPrefix + randomBytes(26).toString("hex");
   await pool.query(
     `insert into communications_log (channel,recipient,purpose,status,metadata)
       values ('web',$1,$2,'accepted',$3::jsonb)`,
     [hash(token), scheduledReportPurpose,
       JSON.stringify({ language: play.language, date: play.date, rows,
-        ...(play.mode === "dual" ? { dual: { session: play.session, scheduleId: play.scheduleId } } : {}), expires: Date.now() + 30 * 86400000 })],
+        expires: Date.now() + 30 * 86400000 })],
   );
-  // Recheck after the provider preflight so an intervening STOP blocks delivery.
-  if (!reportDestination(await read(pool, play.scheduleId), play) || await scheduledContactOptedOut(relay, phone)) return;
-  await send(c, {
+  await submitPlayReport(destination, play, token);
+}
+
+async function submitPlayReport({ c, phone, relay }, play, token, callback) {
+  // Recheck the destination and an intervening STOP immediately before sending.
+  const current = reportDestination(await read(pool, play.scheduleId), play);
+  if (current?.phone !== phone || current.c.route.phoneId !== c.route.phoneId ||
+      await scheduledContactOptedOut(relay, phone)) return;
+  return send(c, {
+    ...(callback ? { biz_opaque_callback_data: callback } : {}),
     messaging_product: "whatsapp", to: phone.slice(1), type: "template",
     template: {
       name: reportTemplate, language: { code: language(play.language) },
       components: [
-        { type: "body", parameters: [{ type: "text", text: String(rows.length) }] },
+        { type: "body", parameters: [{ type: "text", text: String(reportRows(play.marks).length) }] },
         { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: token }] },
       ],
     },
   });
+}
+
+async function deliverReadyDualReports(occurrence) {
+  if (!key()) return;
+  try {
+    const jobs = await readyDualReports(pool, scheduledPlayPurpose, occurrence);
+    const outcomes = await Promise.allSettled(jobs.map(job => dispatchDualReport(pool, job, {
+      prefix: scheduledReportPrefix, playPurpose: scheduledPlayPurpose, reportPurpose: scheduledReportPurpose,
+      hash, recipientHash: phone => dualReportRecipient(phone, liveScheduledRelayKey()), rows: reportRows, prepare: preparePlayReport, submit: submitPlayReport,
+    })));
+    if (outcomes.some(outcome => outcome.status === "rejected")) console.warn("brain_dual_report_processing_failed");
+  } catch {
+    // The existing schedule worker can pick up an unclaimed report later.
+    console.warn("brain_dual_report_queue_unavailable");
+  }
 }
 
 export async function recordBrainStep(req, res) {
@@ -740,6 +772,10 @@ export async function recordBrainStep(req, res) {
       const mark = scheduledMark(play, step, body);
       if (!mark) return res.sendStatus(422);
       const updated = { ...play, marks: [...play.marks, mark] };
+      const complete = updated.marks.length === play.activities.length;
+      if (complete && play.mode === "dual" && reportRows(updated.marks).length) {
+        updated.dualDelivery = { state: "queued" };
+      }
       const saved = await pool.query(
         `update communications_log set metadata=$4::jsonb where id=$1 and purpose=$2 and metadata=$3::jsonb
            and (metadata->>'expires')::bigint>$5 returning id`,
@@ -747,7 +783,9 @@ export async function recordBrainStep(req, res) {
       );
       if (!saved.rows.length) continue;
       // Only the request that commits the final mark may send, even after a lost response.
-      if (updated.marks.length === play.activities.length) {
+      if (complete && play.mode === "dual") {
+        await deliverReadyDualReports({ session: play.session, scheduleId: play.scheduleId });
+      } else if (complete) {
         try { await sendPlayReport(updated); }
         catch { console.warn("brain_scheduled_report_failed"); }
       }

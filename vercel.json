@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "codex/brain-dual-report-delivery": false } },
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "node --import tsx scripts/verify-shared-memory.mjs && npm run build:client && node scripts/check-whatsapp-release.mjs",
