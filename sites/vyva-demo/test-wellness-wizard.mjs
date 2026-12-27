@@ -48,7 +48,7 @@ const origin = "http://127.0.0.1:"+server.address().port;
 const browser = await chromium.launch();
 const errors = [];
 
-async function pageAt(width=1280, old=false) {
+async function pageAt(width=1280, old=false, onDemandOnly=false) {
   const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",timezoneId:"Europe/Paris",serviceWorkers:"block"});
   await context.routeWebSocket("**/*",route => route.close());
   await context.route("**/*",route => {
@@ -59,6 +59,14 @@ async function pageAt(width=1280, old=false) {
     }
     return url.origin===origin ? route.continue() : route.abort();
   });
+  // Keep the existing unscheduled fallback checks separate from the shipped configuration.
+  if(onDemandOnly){
+    const script=await readFile(resolve(root,"wellness.js"),"utf8");
+    assert.match(script,/^const wellnessScheduling=true$/m);
+    await context.route(origin+"/wellness.js*",route=>route.fulfill({
+      contentType:"application/javascript",body:script.replace("const wellnessScheduling=true","const wellnessScheduling=false"),
+    }));
+  }
   const page = await context.newPage();
   page.setDefaultTimeout(4500);
   page.on("pageerror",error => errors.push(error.message));
@@ -270,25 +278,27 @@ try {
     await choose(localized,"heure","10:00");
     await proceed(localized);
     const [locale,startLabel,sessionLabel]=dateLabels[language];
-    const formatDate=iso=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
-      .format(new Date(iso+"T12:00:00Z"));
+    // Compare against the browser's locale rules. Node may ship a different ICU version.
+    const formatDate=iso=>localized.evaluate(([locale,date])=>
+      new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+        .format(new Date(date+"T12:00:00Z")),[locale,iso]);
     const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
-    assert.equal(await tomorrowCard.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-04"));
-    assert.equal(await tomorrowCard.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    assert.equal(await tomorrowCard.locator("[data-start-date]").textContent(),startLabel+await formatDate("2029-01-04"));
+    assert.equal(await tomorrowCard.locator("[data-first-session]").textContent(),sessionLabel+await formatDate("2029-01-06"));
     await tomorrowCard.click();
     assert.equal((await settings(localized)).debut,"2029-01-04");
     await box(localized).locator('[data-custom="debut"]').click();
     const customDate=box(localized).locator('input[data-key="debut"]');
     const customPreview=box(localized).locator("[data-custom-start-preview]");
     await customDate.fill("2029-01-06");
-    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-06"));
-    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+await formatDate("2029-01-06"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+await formatDate("2029-01-06"));
     await customDate.fill("2029-01-08");
-    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-08"));
-    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-13"));
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+await formatDate("2029-01-08"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+await formatDate("2029-01-13"));
     await customDate.fill("2029-12-31");
-    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-12-31"));
-    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2030-01-05"));
+    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+await formatDate("2029-12-31"));
+    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+await formatDate("2030-01-05"));
     await customDate.fill("");
     assert.equal(await customPreview.count(),0);
     await tomorrowCard.click();
@@ -300,13 +310,19 @@ try {
     await proceed(localized);
     assert.equal(await current(localized),"ok");
     assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
-      sessionLabel+formatDate("2029-01-06"));
+      sessionLabel+await formatDate("2029-01-06"));
     if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
     const warning=await box(localized).locator(".wellSafety").textContent();
     assert.doesNotMatch(warning,/\b(15|112)\b/);
     assert.ok(warning.includes({fr:"services d’urgence locaux",en:"local emergency services",es:"servicios de emergencia locales",de:"örtliche Notrufnummer",pt:"serviços de emergência locais"}[language]));
     if(language==="de")assert.match(await box(localized).locator(".wellRecap").textContent(),/im Sitzen oder im Stehen mit Halt/);
-    assert.equal(await localized.evaluate(()=>wellnessScheduling),false);
+    assert.equal(await localized.evaluate(()=>wellnessScheduling && checkinInvite.active()),true);
+    assert.equal(await box(localized).locator(".wellnessNote").count(),0);
+    await proceed(localized);
+    await localized.locator(".prefs [data-prefnext]").waitFor();
+    await localized.locator(".prefs [data-prefnext]").click();
+    assert.equal(await localized.evaluate(()=>wellness.done && checkinInvite.active()),true);
+    assert.equal(await localized.locator(".practiceLinks a").count(),0);
     await localized.context().close();
   }
 
@@ -347,7 +363,7 @@ try {
   await recapMode.context().close();
 
   for(const width of [1280,390,320,768]){
-    const page=await pageAt(width);
+    const page=await pageAt(width,false,true);
     await open(page);
     let portraitHeight;
     await walkthrough(page,{position:width===1280?"mixte":"appui",capture:async step=>{
@@ -433,7 +449,7 @@ try {
     }
   }
 
-  const zoned=await pageAt(390);
+  const zoned=await pageAt(390,false,true);
   await open(zoned);
   await choose(zoned,"mode","voix");
   await proceed(zoned);
@@ -471,7 +487,7 @@ try {
   })});
   await desktopVoice.context().close();
 
-  const late=await pageAt(390);
+  const late=await pageAt(390,false,true);
   await open(late);
   await hear(late,"par la voix");
   assert.equal((await settings(late)).position,"assis");
