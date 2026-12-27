@@ -251,8 +251,6 @@ const copy={
  "Pas de consigne": ["No preference","Sin preferencia","Keine Vorgabe","Sem preferência"],
  "Avant chaque événement": ["Before each event","Antes de cada evento","Vor jedem Termin","Antes de cada evento"],
  "Comment souhaitez-vous être prévenu avant chaque événement ?": ["How should we notify you before each event?","¿Cómo le avisamos antes de cada evento?","Wie sollen wir Sie vor jedem Termin informieren?","Como quer receber o aviso antes de cada evento?"],
- "Prestataire fictif": ["Fictional provider","Proveedor ficticio","Fiktiver Anbieter","Prestador fictício"],
- "Prestataires fictifs": ["Fictional providers","Proveedores ficticios","Fiktive Anbieter","Prestadores fictícios"],
  "Choix confirmés. Aucun appel ni réservation.": ["Choices confirmed. No calls or bookings.","Selección confirmada. Sin llamadas ni reservas.","Auswahl bestätigt. Keine Anrufe oder Buchungen.","Escolhas confirmadas. Sem chamadas ou reservas."],
  "Faites votre choix pour continuer.": ["Choose an option to continue.","Elija una opción para continuar.","Bitte wählen Sie eine Option.","Escolha uma opção para continuar."],
  "Visages et prénoms": ["Faces and names","Caras y nombres","Gesichter und Namen","Rostos e nomes"],
