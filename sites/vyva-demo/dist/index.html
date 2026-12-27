@@ -11,13 +11,13 @@
 main:is(.medonly,.medvoice) #check #ci-jours:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 main #check #ci-jours > :not([data-key=day]){grid-column:1/-1}
 main #check #ci-jours > button[data-key=day]{width:100%;min-width:0;margin:0;box-sizing:border-box;overflow-wrap:anywhere}
-main #check #ci-canal small{display:block;grid-column:1/-1;margin-top:12px;line-height:1.45}.shell .portrait{mask-image:none!important;background:var(--art,url(first-art.svg)) center 55%/100% auto no-repeat!important}
+main #check #ci-canal small{display:block;grid-column:1/-1;margin-top:12px;line-height:1.45}.shell .portrait{mask-image:none!important;background:var(--art,url(first-art.svg)) center 44%/94% auto no-repeat!important}
 :is(h1,h2,h3)[tabindex="-1"]:focus{outline:none!important}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #6926b1;outline-offset:3px}
 .shell:has([data-activity="check"]){--art:url(check-art.svg)}.shell:has([data-activity="health"]){--art:url(health-art.svg)}.shell:has([data-activity="med"]){--art:url(med-art.svg)}.shell:has([data-activity="brain"]){--art:url(brain-art.svg)}.shell:has([data-activity="wellness"]){--art:url(wellness-art.svg)}.shell:has([data-activity="concierge"]){--art:url(concierge-art.svg)}</style><iframe id="welcome59" title="VYVA" src="welcome.html?v=62" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:12000;background:#fff8f1"></iframe><div class="shell">
 <aside>
 <div class="brand"><img src="vyva.png" alt="VYVA"></div>
-<div class="welcome">Bonjour, <br>c’est VYVA !</div>
+<div class="welcome" hidden style="display:none"></div>
 <div class="portrait"></div></aside>
 <main><header><div id="activityTitle"></div><div id="step"></div><div class="tools"><button id="size" aria-label="Agrandir le texte" title="Agrandir le texte" aria-pressed="false">A+</button><button id="speak" type="button" aria-label="Parler à VYVA" title="Parler à VYVA" aria-controls="dialogue" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg></button></div></header>
 <progress max="5" aria-label="Progression"></progress>
