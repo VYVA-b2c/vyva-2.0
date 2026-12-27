@@ -531,10 +531,14 @@ export async function brainWhatsAppFeedback(req, res) {
     if (active?.whatsAppVoice.status !== "connected") return res.sendStatus(410);
     const phone = reveal(key(), active.number);
     const relayKey = liveScheduledRelayKey();
-    if (!relayKey || await scheduledContactOptedOut(relayKey, phone)) return res.sendStatus(410);
-    const feedback = await voiceFeedback(active.whatsAppVoice.practice, data, async (number, answer, lang) =>
-      (await pool.query("select bc_editorial.score_numeric_match_key($1::jsonb,$2,$3) as score",
-        [JSON.stringify({number}), locales.find((l) => l.startsWith(lang + "-")), answer])).rows[0]?.score);
+    if (!relayKey) return res.sendStatus(410);
+    const [optedOut, feedback] = await Promise.all([
+      scheduledContactOptedOut(relayKey, phone),
+      voiceFeedback(active.whatsAppVoice.practice, data, async (number, answer, lang) =>
+        (await pool.query("select bc_editorial.score_numeric_match_key($1::jsonb,$2,$3) as score",
+          [JSON.stringify({number}), locales.find((l) => l.startsWith(lang + "-")), answer])).rows[0]?.score),
+    ]);
+    if (optedOut) return res.sendStatus(410);
     return res.json(feedback);
   } catch { return res.sendStatus(503); }
 }

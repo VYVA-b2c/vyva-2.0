@@ -9,12 +9,16 @@ for(const locale of locales)for(const activity of voiceKeys)for(let level=1;leve
     const item={...generate(activity,level,locale,0),activity,id:'example'};
     const practice=pinnedVoicePractice({language,voiceLevel:level},[item]);
     const key=item.key;
-    const score=(answer,questionIndex=0)=>voiceFeedback(practice,{itemId:item.id,questionIndex,answer},
+    const score=(answer,questionIndex=0,grounded=false)=>voiceFeedback(practice,{itemId:item.id,questionIndex,answer,grounded},
       (n,s)=>Number(String(n)===s));
     const answers=key.details?.map(d=>d.variants[0])??[key.primary??key.sequence?.join(' ')??String(key.count??key.number??'participation')];
     for(const [index,answer] of answers.entries()){
       assert.equal((await score(answer,index)).feedback,key.participation?'participation':'correct');
       assert.equal((await score('',index)).feedback,'unclear');
+      if(!key.participation&&!key.sequence&&key.number===undefined&&key.count===undefined){
+        assert.equal((await score('xylophone',index,true)).feedback,'incorrect');
+        assert.equal((await score('xylophone',index)).feedback,'unclear');
+      }
       if(key.details){
         const intro={en:'It was',fr:'C’était',es:'Era',pt:'Foi',de:'Es war'}[language];
         assert.equal((await score(intro+' '+answer,index)).feedback,'correct');
@@ -35,4 +39,37 @@ test('only the configured booking can request the separate consent check',()=>{
   for(const [who,when] of [[recipient,124],['b'.repeat(64),123],[recipient,undefined]])
     assert.deepEqual(bookingMemorySubject(env,who,when),{});
   assert.deepEqual(bookingMemorySubject({...env,SCHEDULED_MEMORY_ENABLED:'false'},recipient,123),{});
+});
+
+test('story recall distinguishes explicit wrong answers from uncertain replies', async () => {
+  const practice = {
+    language: 'en',
+    items: [{
+      id: 'story',
+      activity: 'immediate_story_recall',
+      questions: ['What did she draw?'],
+      key: { details: [{ variants: ['trees'], reject: ['cars'] }] },
+    }],
+  };
+  const submit = answer => voiceFeedback(practice, { itemId: 'story', questionIndex: 0, answer });
+  assert.deepEqual(await submit('It was the cars.'), { feedback: 'incorrect', reviewAnswer: 'trees' });
+  assert.deepEqual(await submit('It was the trees.'), { feedback: 'correct' });
+  assert.deepEqual(await submit('Cars or trees'), { feedback: 'unclear' });
+  assert.deepEqual(await submit(''), { feedback: 'unclear' });
+});
+
+
+test('captured story replies are graded without a list of wrong answers', async () => {
+  const practice = { language: 'en', items: [{ id: 'story', activity: 'immediate_story_recall',
+    questions: ['What did she see?'], key: { details: [{ variants: ['trees'] }] } }] };
+  const score = (answer, grounded = true) => voiceFeedback(practice, { itemId: 'story', questionIndex: 0, answer, grounded });
+  for (const answer of ['tree', 'trees', 'the trees', 'a tree', 'she saw a tree']) {
+    assert.equal((await score(answer)).feedback, 'correct');
+  }
+  for (const answer of ['a few red cars', 'the street']) {
+    assert.equal((await score(answer)).feedback, 'incorrect');
+    assert.equal((await score(answer, false)).feedback, 'unclear');
+  }
+  assert.equal((await score('')).feedback, 'unclear');
+  assert.equal((await score("I don't know")).feedback, 'unclear');
 });
