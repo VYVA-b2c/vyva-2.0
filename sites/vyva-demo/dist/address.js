@@ -1,6 +1,16 @@
 // Public address suggestions for Concierge. Manual entry remains available.
 function addressSuggestions(input,row){
  const endpoint='https://atrcywgzhbylcwxzgskt.supabase.co/functions/v1/vyva-demo-address'
+ // The isolated review explicitly disallows outbound connections.
+ const offline=Array.from(document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]')).some(meta=>meta.content.includes("connect-src 'none'"))
+ if(offline){
+  const help=document.createElement('small')
+  help.id='address-preview-note'
+  help.textContent='Aperçu privé · Adresses fictives uniquement. Essayez « 3 calle ».'
+  input.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),help.id].filter(Boolean).join(' '))
+  row.append(help)
+
+ }
  const host=document.createElement('div')
  host.className='addressSuggestions'
  const list=document.createElement('div'),status=document.createElement('div'),credit=document.createElement('small')
@@ -17,6 +27,7 @@ function addressSuggestions(input,row){
  input.setAttribute('aria-controls',list.id)
  let generation=0,timer,request,options=[],cursor=-1,picking=false
  function close(){
+  input.removeAttribute('aria-busy')
   generation++
   clearTimeout(timer)
   request?.abort()
@@ -30,6 +41,12 @@ function addressSuggestions(input,row){
   host.hidden=false;status.textContent=message
  }
  async function call(payload){
+  if(offline){
+   const examples=['3 Calle de Prueba, Madrid','3 Calle de Ejemplo, Madrid','3 Rue Exemple, Paris','3 Example Road, London','3 Beispielstraße, Berlin','3 Rua Exemplo, Lisboa']
+   if(payload.ticket!==undefined)return {address:examples[payload.ticket]}
+   const words=payload.input.toLowerCase().split(/\s+/)
+   return {items:examples.map((label,ticket)=>({label,ticket})).filter(item=>words.every(word=>item.label.toLowerCase().includes(word)))}
+  }
   request=new AbortController()
   const controller=request
   const limit=setTimeout(()=>controller.abort(),18000)
@@ -46,20 +63,21 @@ function addressSuggestions(input,row){
   close()
   const id=generation,previous=input.value
   picking=true
+  input.setAttribute('aria-busy','true')
   input.focus({preventScroll:true})
   notice('Vérification de l’adresse…')
   try{
    const {address}=await call({ticket:item.ticket})
    if(!current(id,previous))return
-   if(!address||address.length>input.maxLength)throw Error('Adresse')
+   if(typeof address!=='string'||!address.trim()||address.length>input.maxLength)throw Error('Adresse')
    close()
    input.value=address
    input.oninput()
    input.onchange()
    input.setSelectionRange(0,0)
-   notice('Adresse complétée · Google Maps')
+   notice(offline?'Adresse fictive sélectionnée.':'Adresse complétée · Google Maps')
   }catch{
-   if(current(id,previous)){picking=false;notice('Complétez votre adresse à la main.')}
+   if(current(id,previous)){input.removeAttribute('aria-busy');picking=false;notice('Complétez votre adresse à la main.')}
   }
  }
  function highlight(i){
@@ -88,10 +106,11 @@ function addressSuggestions(input,row){
      option.setAttribute('aria-selected','false')
      option.textContent=item.label
      option.onmousedown=e=>e.preventDefault()
+     option.onpointerdown=e=>{if(e.pointerType==='touch')e.preventDefault()}
      option.onclick=()=>choose(i)
      list.append(option)
     })
-    host.hidden=false;credit.hidden=false;input.setAttribute('aria-expanded','true')
+    host.hidden=false;credit.hidden=offline;input.setAttribute('aria-expanded','true')
    }catch{if(current(id,value))notice('Suggestions indisponibles. Saisissez votre adresse à la main.')}finally{clearTimeout(slow)}
   },480)
  })

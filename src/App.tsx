@@ -295,6 +295,7 @@ const SocialRoomsOnlyScreen = lazy(() => import("./social/SocialRoomsOnlyScreen"
 const CommunityActivitiesScreen = lazy(() => import("./social/CommunityActivitiesScreen"));
 const ShareStoriesScreen = lazy(() => import("./social/ShareStoriesScreen"));
 const AdvisorHub = lazy(() => import("./social/AdvisorHub"));
+const PersonalAdvisorPage = lazy(() => import("./pages/PersonalAdvisorPage"));
 const AdvisorChat = lazy(() => import("./social/AdvisorChat"));
 const BenefitsNavigatorScreen = lazy(() => import("./benefits/BenefitsNavigatorScreen"));
 const MovementExerciseGuideScreen = lazy(() => import("./social/MovementExerciseGuideScreen"));
@@ -1508,6 +1509,7 @@ const App = () => (
                   <Route path="/social-rooms/morning-movement" element={<AppShell><MovementLibraryScreen /></AppShell>} />
                   <Route path="/social-rooms/join-in" element={<AppShell><SocialRoomsOnlyScreen /></AppShell>} />
                   <Route path="/social-rooms/participate" element={<Navigate to="/social-rooms/experts" replace />} />
+                  <Route path="/personal-advisor" element={<AppShell><PersonalAdvisorPage /></AppShell>} />
                   <Route path="/social-rooms/experts" element={<AppShell><AdvisorHub /></AppShell>} />
                   <Route path="/social-rooms/experts/:agentSlug" element={<AppShell><AdvisorChat /></AppShell>} />
                   <Route path="/benefits" element={<AppShell><BenefitsNavigatorScreen /></AppShell>} />

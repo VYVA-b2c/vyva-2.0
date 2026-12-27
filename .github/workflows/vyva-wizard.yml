@@ -25,6 +25,7 @@ jobs:
       - name: Validate static files and test the release gate
         id: build
         run: |
+          python3 -I .github/wizard/chat_binding.py
           python3 -I .github/wizard/package.py
       - name: Upload review copy
         if: github.event_name == 'pull_request'
@@ -38,16 +39,8 @@ jobs:
           retention-days: 30
       - name: Review instructions
         if: github.event_name == 'pull_request'
-        env:
-          URL: ${{ steps.preview.outputs.artifact-url }}
-          HEAD_SHA: ${{ steps.build.outputs.sha }}
         run: |
-          {
-            echo "Download [wizard preview]($URL), unzip, and run the local preview as described in REVIEW.txt."
-            echo 'After reviewing, the owner can approve this exact preview by posting this PR comment before merging:'
-            printf '\n`/publish-vyva %s`\n' "$HEAD_SHA"
-            echo 'A new commit requires a new approval. Merge without approval skips publication.'
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo 'Open your owner-only link in the VYVA chat. Use the approval phrase for that preview there. A new revision needs fresh approval.' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify merged preview and owner approval
         if: github.event_name == 'push'
         id: gate
@@ -59,6 +52,17 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: wizard-release-${{ github.sha }}-${{ steps.build.outputs.tree }}
+          path: sites/vyva-demo/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Staging only. A merge message cannot authorize the Sites publisher.
+      - name: Stage matched chat candidate for the active owner conversation
+        if: github.event_name == 'push' && steps.gate.outputs.chat_candidate == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wizard-chat-candidate-${{ github.sha }}-${{ steps.build.outputs.tree }}
           path: sites/vyva-demo/dist/
           include-hidden-files: true
           if-no-files-found: error

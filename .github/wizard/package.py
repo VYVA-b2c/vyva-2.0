@@ -1,6 +1,7 @@
 """Static wizard handoff. No Sites credentials or provider calls."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -54,6 +55,52 @@ def api(path):
     return json.loads(run("gh", "api", "repos/" + REPO + "/" + path))
 
 
+POLICY = """<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'">"""
+BLOCK_MIC = """<script>if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:()=>Promise.reject(new Error('Private preview'))});</script>"""
+
+
+def review_copy(folder):
+    for page in folder.rglob("*.html"):
+        data = page.read_bytes()
+        mark = re.search(rb'<meta\s+charset=["\']?utf-8["\']?\s*/?>', data, re.I)
+        if not mark or b"<script" in data[:mark.end()].lower():
+            raise ValueError(f"No safe insertion point in {page}")
+        offset = mark.end()
+        page.write_bytes(data[:offset] + (POLICY + BLOCK_MIC).encode() + data[offset:])
+
+
+def receipt_ok(pr, artifact, tree, commit):
+    """Require the connected owner to merge this exact reviewed revision."""
+    sha = pr["head"]["sha"]
+    number = pr["number"]
+    if not (pr["merged_by"]["id"] == OWNER and pr["merge_commit_sha"] == commit["sha"]
+            and len(commit["parents"]) == 2 and commit["parents"][1]["sha"] == sha
+            and datetime.fromisoformat(artifact["created_at"]) < datetime.fromisoformat(pr["merged_at"])):
+        return False
+    prefix = f"VYVA chat relay v1 PR={number} head={sha} dist={tree} artifact={artifact['id']} review="
+    body = commit["commit"]["message"].strip().partition("\n\n")[2]
+    # The digest identifies a private review. Never put the chat reply or code in Git.
+    return re.fullmatch(re.escape(prefix) + r"[0-9a-f]{64}", body) is not None
+
+
+def test_receipt():
+    head = "b" * 40
+    tree = "a" * 40
+    pr = dict(number=7, head=dict(sha=head), merged_by=dict(id=OWNER),
+              merge_commit_sha="m", merged_at="2026-01-02T00:00:00Z")
+    a = dict(id=14, created_at="2026-01-01T00:00:00Z")
+    msg = f"Merge\n\nVYVA chat relay v1 PR=7 head={head} dist={tree} artifact=14 review=" + "c"*64
+    commit = dict(sha="m", parents=[{}, dict(sha=head)], commit=dict(message=msg))
+    assert receipt_ok(pr, a, tree, commit)
+    for change in (dict(number=8), dict(head=dict(sha="x")), dict(merged_by=dict(id=1)),
+                   dict(merge_commit_sha="other"), dict(merged_at=a["created_at"])):
+        assert not receipt_ok(dict(pr, **change), a, tree, commit)
+    assert not receipt_ok(pr, dict(a, id=15), tree, commit)
+    assert not receipt_ok(pr, a, "other", commit)
+    for text in ("Merge", msg + " extra", msg[:-1]):
+        assert not receipt_ok(pr, a, tree, dict(commit, commit=dict(message=text)))
+
+
 def gate(sha, tree):
     if os.environ["GITHUB_EVENT_NAME"] != "push" or os.environ["GITHUB_REF"] != "refs/heads/main":
         return False
@@ -76,6 +123,10 @@ def gate(sha, tree):
                 or r["conclusion"] != "success"
                 or number not in [p["number"] for p in r["pull_requests"]]):
             continue
+        detail = api(f"pulls/{number}")
+        if receipt_ok(detail, a, tree, api(f"commits/{sha}")):
+            output("chat_candidate", "yes")
+            return False
         comments = json.loads(run("gh", "api", "--paginate", "--slurp",
                               f"repos/{REPO}/issues/{number}/comments?per_page=100"))
         return approved([c for page in comments for c in page], head,
@@ -85,13 +136,14 @@ def gate(sha, tree):
 
 def main():
     test_gate()
+    test_receipt()
     sha = run("git", "rev-parse", "HEAD")
     tree = run("git", "rev-parse", f"HEAD:{DIST}")
     if sys.argv[1:] == ["gate"]:
         if gate(sha, tree):
             output("approved", "yes")
         else:
-            print("No matching approved preview. Skipping release.")
+            print("No legacy GitHub approval. No automatic release.")
         return
     for part in (DIST, *DIST.parents, *DIST.rglob("*")):
         if part.is_symlink():
@@ -103,6 +155,8 @@ def main():
         out = Path("wizard-out")
         out.mkdir()
         shutil.copytree(DIST, out / "dist")
+        shutil.copytree(DIST, out / "review")
+        review_copy(out / "review")
         shutil.copyfile(".github/wizard/preview.py", out / "preview.py")
         (out / "REVIEW.txt").write_text(
             f"VYVA wizard {sha}\nStatic tree {tree}\n"

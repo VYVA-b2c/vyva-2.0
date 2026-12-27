@@ -171,6 +171,10 @@ jobs:
             --testTimeout=180000 \
             server/engagement/preventiveWebPushStore.postgres.test.ts
 
+      - name: Verify Personal Advisor on disposable PostgreSQL
+        # Uses its own schema on this disposable service. Provider and letter reader are mocked.
+        run: node ./scripts/run-vitest.mjs --testTimeout=180000 server/routes/personalAdvisor.postgres.test.ts
+
       - name: Verify account-change audit on disposable PostgreSQL
         # Account audit proof uses only this disposable PostgreSQL service.
         # It rolls back all fixtures/schema and never connects to production.

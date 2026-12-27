@@ -256,10 +256,10 @@ const personal=(()=>{
    const el=document.createElement('section');el.className='prefCard'
    const h=document.createElement('h3');h.textContent=k==='profil'?'Mon profil':'Ma personne de confiance'
    el.append(h)
-   for(const line of text){let p=document.createElement('p');p.textContent=line;el.append(p)}
+   for(const line of text){let p=document.createElement('p');if((k==='proche'&&line===contact.nom)||(k==='profil'&&line===profile.autre))p.dataset.verbatim='';p.textContent=line;el.append(p)}
    btn(el,label,()=>{edit(k)});box.append(el)
   }
-  const lines=profile?details(profile):[]
+  const lines=profile?[profile.sujets.map(key=>topics[key]).join(', '),profile.autre].filter(Boolean):[]
   card('profil',lines,lines.length?'Modifier mon profil':'Ajouter mes préférences')
   if(hasCalls)card('proche',complete(contact)?[contact.nom,contact.lien,'Téléphone · '+phones.prefix(contact.country)+' … '+contact.numero.replace(/\D/g,'').slice(-4),triggers[contact.quand],channelText(contact.canal),'Accords confirmés'].filter(Boolean):[],complete(contact)?'Modifier le contact':'Ajouter un proche')
  }

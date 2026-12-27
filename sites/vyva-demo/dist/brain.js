@@ -263,7 +263,7 @@ function practiceWizard(w){
     h='<div class="durationOptions">'+chip(ongoing,ongoingLabel)+options+'</div><label for="'+prefix+'End">Ou choisir une date de fin</label>'
    }
    if(k==='debut'){
-    const dateLabel=new Intl.DateTimeFormat('fr-FR',{weekday:'short',day:'numeric',month:'long',timeZone:'Europe/Paris'})
+    const dateLabel=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'short',day:'numeric',month:'long',timeZone:'Europe/Paris'})
     const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine'],[14,'Dans deux semaines']]
     if(earliestStart(d)===tomorrow(0))presets.unshift([0,'Aujourd’hui'])
     h='<div class="startDates">'+presets.map(([days,title])=>{
