@@ -529,19 +529,24 @@ export async function brainWhatsAppFeedback(req, res) {
   const data = key() && verifyMediaEvent(config?.key, "feedback", req.body, req.get("x-vyva-feedback"));
   if (!data) return res.sendStatus(401);
   try {
+    const lookupStarted = performance.now();
     const record = await whatsAppOccurrence(data);
+    const lookupMs = performance.now() - lookupStarted;
     const active = record?.metadata.active;
     if (active?.whatsAppVoice.status !== "connected") return res.sendStatus(410);
     const phone = reveal(key(), active.number);
     const relayKey = liveScheduledRelayKey();
     if (!relayKey) return res.sendStatus(410);
+    const started = performance.now();
+    let consentMs, scoreMs;
     const [optedOut, feedback] = await Promise.all([
-      scheduledContactOptedOut(relayKey, phone),
+      scheduledContactOptedOut(relayKey, phone).finally(() => { consentMs = performance.now() - started; }),
       voiceFeedback(active.whatsAppVoice.practice, data, async (number, answer, lang) =>
         (await pool.query("select bc_editorial.score_numeric_match_key($1::jsonb,$2,$3) as score",
-          [JSON.stringify({number}), locales.find((l) => l.startsWith(lang + "-")), answer])).rows[0]?.score),
+          [JSON.stringify({number}), locales.find((l) => l.startsWith(lang + "-")), answer])).rows[0]?.score).finally(() => { scoreMs = performance.now() - started; }),
     ]);
     if (optedOut) return res.sendStatus(410);
+    res.set("Server-Timing", `booking;dur=${lookupMs.toFixed(1)}, consent;dur=${consentMs.toFixed(1)}, score;dur=${scoreMs.toFixed(1)}`);
     return res.json(feedback);
   } catch { return res.sendStatus(503); }
 }
