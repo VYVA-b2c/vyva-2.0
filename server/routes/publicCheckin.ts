@@ -10,7 +10,7 @@ import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.j
 import {healthDeliveryStatuses,healthInboundMessages} from "../lib/vyvaHealthInbound.js";
 import {routeFor,agent} from "../lib/privateAppointment.mjs";
 import type {Request,Response} from "express";
-import {inviteName,readyInvite,schedule,invite,nextDue,dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
+import {inviteFor,readyInvite,schedule,invite,nextDue,dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
@@ -44,7 +44,7 @@ async function alertReady(c:Context,phone:string,language:string,leg:string,disp
 }
 function eligibility(c:Context){
   const checks=new Map<string,Promise<boolean>>();
-  return async (phone:string,at:number,retry:boolean,count:number,language:string,channel="phone")=>{
+  return async (phone:string,at:number,retry:boolean,count:number,language:string,channel="phone",timeZone="Europe/Paris")=>{
     const relay=liveScheduledRelayKey(),apiKey=process.env.ELEVENLABS_API_KEY;
     if(!relay||!apiKey||!process.env.CRON_SECRET||!["1","true"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED??"")||
       await scheduledContactOptedOut(relay,phone))return false;
@@ -55,7 +55,7 @@ function eligibility(c:Context){
       if(!await checks.get(name))return false;
     }
     const policy=await getContactPolicyForDeployment("vyva_b2c_checkin");
-    const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(at);
+    const local_time=new Intl.DateTimeFormat("fr-FR",{timeZone,hour:"2-digit",minute:"2-digit"}).format(at);
     // Only the recipient's explicitly confirmed B2C schedule and selected
     // retries run at any hour. Keep the shared policy and daily limits intact.
     const scheduledPolicy={...policy,quietHoursStart:policy.quietHoursEnd};
@@ -190,9 +190,9 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
         if(!await alertReady(c,contact.numero,p.language,leg))return res.sendStatus(422);
       }
     }
-    if(!await eligibility(c)(phone,nextDue(p,Date.now()),false,0,p.language,p.channel))return res.sendStatus(409);
-    const templates=await graph(c,c.route.accountId+"/message_templates?name="+inviteName+"&fields=name,status,language,category,components");
-    if(templates.data?.filter(t=>readyInvite(t,p.language)).length!==1)return res.sendStatus(503);
+    if(!await eligibility(c)(phone,nextDue(p,Date.now()),false,0,p.language,p.channel,p.timeZone))return res.sendStatus(409);
+    const templates=await graph(c,c.route.accountId+"/message_templates?name="+inviteFor(p.timeZone)+"&fields=name,status,language,category,components");
+    if(templates.data?.filter(t=>readyInvite(t,p.language,p.timeZone)).length!==1)return res.sendStatus(503);
     const status=await invite(pool,c.key,c.route,phone,p,async(body:object)=>{
       const result=await graph(c,c.route.phoneId+"/messages",body);
       return result.messages?.[0]?.id;

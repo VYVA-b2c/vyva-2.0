@@ -16,7 +16,8 @@ import {
   agent as checkinAgent,
 } from "../lib/privateAppointment.mjs";
 import { healthInboundMessages } from "../lib/vyvaHealthInbound.js";
-import { inviteName, readyInvite, reveal } from "../lib/publicCheckin.mjs";
+import { localDay, bookingZone } from "../lib/scheduleZone.mjs";
+import { inviteFor, readyInvite, reveal } from "../lib/publicCheckin.mjs";
 import {
   scheduledContactOptedOut,
   liveScheduledRelayKey,
@@ -95,7 +96,7 @@ const templates = async (c, name) =>
     await graph(
       c,
       c.route.accountId +
-        "/message_templates?fields=name,status,language,category,components&limit=100&name=" +
+        "/message_templates?fields=id,name,status,language,category,components&limit=100&name=" +
         name,
     )
   ).data || [];
@@ -122,7 +123,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
     return false;
   if (
     initial &&
-    (await templates(c, inviteName)).filter((t) => readyInvite(t, p.language))
+    (await templates(c, inviteFor(p.timeZone))).filter((t) => readyInvite(t, p.language, p.timeZone, wellness ? undefined : c.route))
       .length !== 1
   )
     return false;
@@ -159,9 +160,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
   const policy = await getContactPolicyForDeployment(
     wellness ? "vyva_b2c_wellness" : "vyva_b2c_brain_coach",
   );
-  const day = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Paris",
-  }).format(Date.now());
+  const day = localDay(Date.now(), p.timeZone);
   if (
     outboundDecision({
       policy: { ...policy, quietHoursStart: policy.quietHoursEnd },
@@ -458,6 +457,9 @@ export async function connectBrainWhatsApp(call, sender) {
       p.whatsAppVoice?.ticket !== occurrence || p.whatsAppVoice.status !== "invited" ||
       p.expires <= Date.now() || reveal(c.key, p.number) !== phone ||
       await scheduledContactOptedOut(liveScheduledRelayKey(), phone)) return true;
+  // A legacy booking can omit the zone. Reject a corrupt stored value before any voice request.
+  const voiceScheduleZone = bookingZone(p);
+  if (!voiceScheduleZone) return true;
   const voiceCall = { ...p.whatsAppVoice, status: "connecting", callId: call.id };
   if (!(await change(pool, id, old, { ...old, active: { ...p, whatsAppVoice: voiceCall } }))) return true;
   const act = (action, answer) => graph(c, c.route.phoneId + "/calls", {
@@ -482,7 +484,7 @@ export async function connectBrainWhatsApp(call, sender) {
     if (!(await current())) throw Error("Booking cancelled");
     const reply = await openWhatsAppMedia(config, {
       offer: call.session.sdp, occurrence, b2cSessionMode: p.mode,
-      voiceScheduleZone: "Europe/Paris", // Same clock as this public booking schedule.
+      voiceScheduleZone,
       ...bookingMemorySubject(env, owner(c.key, phone).recipient, p.confirmed),
       greetingName: scheduledBrainFirstName(p, c.key),
       practice: publicVoicePractice(voiceCall.practice),

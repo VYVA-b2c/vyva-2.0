@@ -3,7 +3,7 @@ import { voiceKeys, touchKeys } from "./brainCoach/replenish.mjs";
 import { nextDue, inviteBody, protect, reveal } from "./publicCheckin.mjs";
 import { hash } from "./privateAppointment.mjs";
 
-const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" });
+import { validZone, localDay } from "./scheduleZone.mjs";
 const greetingName = (value) => {
   if (typeof value !== "string") return "";
   const name = value.normalize("NFC").trim();
@@ -22,11 +22,8 @@ const valid = (s) =>
   Number.isFinite(Date.parse(s)) &&
   new Date(s).toISOString().startsWith(s);
 export function next(p, now) {
-  const at = nextDue(
-    p,
-    Math.max(now, Date.parse(p.start + "T00:00:00+02:00") - 1),
-  );
-  return p.end && date.format(at) > p.end ? null : at;
+  const at = nextDue(p, now);
+  return p.end && localDay(at, p.timeZone) > p.end ? null : at;
 }
 export function plan(b, now = Date.now(), catalog = { voiceKeys, touchKeys }) {
   const { voiceKeys, touchKeys } = catalog;
@@ -63,7 +60,8 @@ export function plan(b, now = Date.now(), catalog = { voiceKeys, touchKeys }) {
     typeof time !== "string" ||
     !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
     !valid(start) ||
-    start < date.format(now) ||
+    (b.timeZone !== undefined && !validZone(b.timeZone)) ||
+    start < localDay(now, b.timeZone) ||
     (end !== null && (!valid(end) || end < start)) ||
     !Array.isArray(games) ||
     !games.length ||
@@ -95,6 +93,7 @@ export function plan(b, now = Date.now(), catalog = { voiceKeys, touchKeys }) {
       (b.whatsappVoiceCall !== true || channel !== "whatsapp" || mode === "touch")) return;
   const firstName = greetingName(b.firstName);
   const p = {
+    ...(b.timeZone ? { timeZone: b.timeZone } : {}),
     ...(firstName ? { firstName } : {}),
     ...(b.whatsappVoiceCall ? { whatsappVoiceCall: true } : {}),
     language,
@@ -117,7 +116,7 @@ export const linkNeeded = (p) => p.channel === "whatsapp" || p.mode !== "voice";
 export function claim(p, now, issue = linkNeeded) {
   const retry = p.attempt > 0;
   const due = next(p, now);
-  const day = date.format(now);
+  const day = localDay(now, p.timeZone);
   const count = p.day === day ? p.count : 0;
   const token =
     !retry && issue(p)
@@ -181,7 +180,7 @@ export function outcome(p, event, route, agent, phone, now) {
     missed &&
     p.attempted < p.retries &&
     (!p.due || due < p.due) &&
-    (!p.end || date.format(due) <= p.end);
+    (!p.end || localDay(due, p.timeZone) <= p.end);
   return {
     ...p,
     outcome: fail ? "failed" : d.status,
