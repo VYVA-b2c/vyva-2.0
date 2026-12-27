@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generate,voiceKeys,locales} from './brainCoach/replenish.mjs';
+import {voiceFeedback,pinnedVoicePractice} from './brainWhatsAppSchedule.mjs';
+
+for(const locale of locales)for(const activity of voiceKeys)for(let level=1;level<=5;level++){
+  test(activity+' '+locale+' '+level,async()=>{
+    const language=locale.slice(0,2);
+    const item={...generate(activity,level,locale,0),activity,id:'example'};
+    const practice=pinnedVoicePractice({language,voiceLevel:level},[item]);
+    const key=item.key;
+    const score=(answer,questionIndex=0)=>voiceFeedback(practice,{itemId:item.id,questionIndex,answer},
+      (n,s)=>Number(String(n)===s));
+    const answers=key.details?.map(d=>d.variants[0])??[key.primary??key.sequence?.join(' ')??String(key.count??key.number??'participation')];
+    for(const [index,answer] of answers.entries()){
+      assert.equal((await score(answer,index)).feedback,key.participation?'participation':'correct');
+      assert.equal((await score('',index)).feedback,'unclear');
+      if(key.details){
+        const intro={en:'It was',fr:'C’était',es:'Era',pt:'Foi',de:'Es war'}[language];
+        assert.equal((await score(intro+' '+answer,index)).feedback,'correct');
+        assert.equal((await score(intro+' '+answer+' or something else',index)).feedback,'unclear');
+      }
+    }
+    if(key.reject?.length)assert.notEqual((await score(key.reject[0])).feedback,'correct');
+  });
+}
+
+import { createHmac } from 'node:crypto';
+import { bookingMemorySubject } from './brainWhatsAppSchedule.mjs';
+test('only the configured booking can request the separate consent check',()=>{
+  const key='1'.repeat(64),recipient='a'.repeat(64);
+  const subject=createHmac('sha256',key).update('brain-whatsapp-booking-v1:'+recipient+':123').digest('hex');
+  const env={SCHEDULED_MEMORY_ENABLED:'true',SCHEDULED_MEMORY_PILOT_SUBJECT:subject,B2C_CHECKIN_SCHEDULE_KEY:key};
+  assert.deepEqual(bookingMemorySubject(env,recipient,123),{memorySubject:subject});
+  for(const [who,when] of [[recipient,124],['b'.repeat(64),123],[recipient,undefined]])
+    assert.deepEqual(bookingMemorySubject(env,who,when),{});
+  assert.deepEqual(bookingMemorySubject({...env,SCHEDULED_MEMORY_ENABLED:'false'},recipient,123),{});
+});

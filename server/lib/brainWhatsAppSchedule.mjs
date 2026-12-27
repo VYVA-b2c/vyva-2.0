@@ -55,6 +55,15 @@ const leadingArticle = {
   pt: /^(?:o|a|os|as|um|uma|uns|umas) /u,
 };
 
+// Match a complete affirmative reply, never a keyword inside a longer claim.
+const recallFrames = {
+  en: /^(?:it was|it is|the answer is) /u,
+  es: /^(?:era|fue|la respuesta es) /u,
+  fr: /^(?:c['’]était|c['’]est|la réponse est) /u,
+  de: /^(?:es war|das war|die antwort ist) /u,
+  pt: /^(?:era|foi|a resposta é) /u,
+};
+
 export async function voiceFeedback(practice, { itemId, questionIndex, answer }, numericScore) {
   const item = practice.items.find(({ id }) => id === itemId);
   if (!item || !Number.isSafeInteger(questionIndex) || questionIndex < 0 ||
@@ -83,6 +92,12 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer },
   if (variants.includes(candidate) || (article && variants.includes(candidate.replace(article, ""))))
     return { feedback: "correct" };
   if (key.reject?.map(words).includes(candidate)) return { feedback: "incorrect", reviewAnswer: key.primary };
+  const frame = recallFrames[practice.language];
+  if (item.activity === "immediate_story_recall" && frame?.test(candidate)) {
+    const bare = candidate.replace(frame, "");
+    if (bare && (variants.includes(bare) || variants.includes(bare.replace(article, ""))))
+      return { feedback: "correct" };
+  }
   return { feedback: "unclear" };
 }
 
@@ -134,4 +149,16 @@ export function verifyMediaEvent(key, kind, raw, signature, now = Date.now()) {
     if (Number.isSafeInteger(data.issued) && Math.abs(now - data.issued) < 60000 &&
         digestPattern.test(data.occurrence) && sessionIdPattern.test(data.sessionId)) return data;
   } catch { /* Invalid signed event. */ }
+}
+
+// A verified-device link must be made to this exact private booking.
+// A recurring booking retains its subject but a replacement never inherits it.
+// No consent or identity is inferred here. The memory service checks both.
+export function bookingMemorySubject(env, recipient, confirmed) {
+  if (env.SCHEDULED_MEMORY_ENABLED !== "true" || typeof recipient !== "string" ||
+      !digestPattern.test(recipient) || !Number.isSafeInteger(confirmed) || confirmed <= 0 ||
+      !digestPattern.test(env.B2C_CHECKIN_SCHEDULE_KEY ?? "")) return {};
+  const subject = createHmac("sha256", env.B2C_CHECKIN_SCHEDULE_KEY)
+    .update("brain-whatsapp-booking-v1:" + recipient + ":" + confirmed).digest("hex");
+  return subject === env.SCHEDULED_MEMORY_PILOT_SUBJECT ? { memorySubject: subject } : {};
 }

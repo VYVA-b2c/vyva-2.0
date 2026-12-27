@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   whatsappVoice, whatsappTemplate, whatsappTemplateReady, whatsappVoiceButton,
   pinnedVoicePractice, publicVoicePractice, mediaConfig, supportsWhatsAppWorkflow,
-  openWhatsAppMedia, verifyMediaEvent, voiceFeedback, voiceTicketPattern, callIdPattern,
+  bookingMemorySubject, openWhatsAppMedia, verifyMediaEvent, voiceFeedback, voiceTicketPattern, callIdPattern,
 } from "../lib/brainWhatsAppSchedule.mjs";
 import { pool } from "../db.js";
 import {
@@ -16,7 +16,7 @@ import {
   agent as checkinAgent,
 } from "../lib/privateAppointment.mjs";
 import { healthInboundMessages } from "../lib/vyvaHealthInbound.js";
-import { localDay } from "../lib/scheduleZone.mjs";
+import { localDay, bookingZone } from "../lib/scheduleZone.mjs";
 import { inviteFor, readyInvite, reveal } from "../lib/publicCheckin.mjs";
 import {
   scheduledContactOptedOut,
@@ -457,6 +457,9 @@ export async function connectBrainWhatsApp(call, sender) {
       p.whatsAppVoice?.ticket !== occurrence || p.whatsAppVoice.status !== "invited" ||
       p.expires <= Date.now() || reveal(c.key, p.number) !== phone ||
       await scheduledContactOptedOut(liveScheduledRelayKey(), phone)) return true;
+  // A legacy booking can omit the zone. Reject a corrupt stored value before any voice request.
+  const voiceScheduleZone = bookingZone(p);
+  if (!voiceScheduleZone) return true;
   const voiceCall = { ...p.whatsAppVoice, status: "connecting", callId: call.id };
   if (!(await change(pool, id, old, { ...old, active: { ...p, whatsAppVoice: voiceCall } }))) return true;
   const act = (action, answer) => graph(c, c.route.phoneId + "/calls", {
@@ -481,6 +484,8 @@ export async function connectBrainWhatsApp(call, sender) {
     if (!(await current())) throw Error("Booking cancelled");
     const reply = await openWhatsAppMedia(config, {
       offer: call.session.sdp, occurrence, b2cSessionMode: p.mode,
+      voiceScheduleZone,
+      ...bookingMemorySubject(env, owner(c.key, phone).recipient, p.confirmed),
       greetingName: scheduledBrainFirstName(p, c.key),
       practice: publicVoicePractice(voiceCall.practice),
       voiceProvider: { name: "elevenlabs", agentId, versionId, signedUrl },
@@ -615,12 +620,14 @@ export async function playBrain(req, res) {
     const steps = scheduledSteps(play);
     const claimed = await pool.query(
       `with claimed as (
-        update communications_log set metadata=$4::jsonb where id=$1 and purpose=$2 and metadata=$3::jsonb
+        update communications_log set metadata=jsonb_set(metadata,'{active,ticket}','null'::jsonb,false)
+          where id=$1 and purpose=$2 and metadata->'active'->>'ticket'=$4
+          and (metadata #- '{active,whatsAppVoice}')=($3::jsonb #- '{active,whatsAppVoice}')
           and (metadata->'active'->>'expires')::bigint>$5 returning id
       )
       insert into communications_log (channel,recipient,purpose,status,metadata)
         select 'web',$6,$7,'accepted',$8::jsonb from claimed returning id`,
-      [id, purpose, JSON.stringify(old), JSON.stringify({ ...old, active: { ...plan, ticket: null } }),
+      [id, purpose, JSON.stringify(old), hash(req.body.ticket),
         Date.now(), hash(access), scheduledPlayPurpose, JSON.stringify(play)],
     );
     if (claimed.rows.length !== 1) return res.sendStatus(410);

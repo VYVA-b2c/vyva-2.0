@@ -46,3 +46,7 @@ export function weeklyDue(p, now) {
   }
   throw Error("Invalid schedule");
 }
+
+export function bookingZone({ timeZone = legacyZone }) {
+  return validZone(timeZone) ? timeZone : undefined;
+}

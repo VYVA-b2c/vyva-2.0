@@ -38,6 +38,12 @@
   border-color: #b690d6;
   color: var(--p);
 }
+.admin-ui .ws-type { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 12px; }
+.admin-ui .ws-type label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; min-width: 0; }
+.admin-ui .ws-type label + label { flex: 1 1 220px; }
+.admin-ui .ws-type select, .admin-ui .ws-type input { min-width: 0; padding: 10px 12px; background: white; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.admin-ui .ws-type small, .admin-ui .ws-type [role=alert] { flex-basis: 100%; }
+.admin-ui .ws-type button:disabled { opacity: .55; cursor: default; }
 .admin-ui .ws-record { border-top: 1px solid var(--line); }
 .admin-ui .ws-columns, .admin-ui .ws-record summary {
   display: grid;
