@@ -64,7 +64,7 @@ const recallFrames = {
   pt: /^(?:era|foi|a resposta é) /u,
 };
 
-export async function voiceFeedback(practice, { itemId, questionIndex, answer }, numericScore) {
+export async function voiceFeedback(practice, { itemId, questionIndex, answer, grounded }, numericScore) {
   const item = practice.items.find(({ id }) => id === itemId);
   if (!item || !Number.isSafeInteger(questionIndex) || questionIndex < 0 ||
       questionIndex >= Math.max(1, item.questions.length) || typeof answer !== "string" ||
@@ -102,6 +102,11 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer },
   const rejected = key.details?.[questionIndex]?.reject ?? [];
   if (rejected.map(words).map(stripArticle).includes(bare))
     return { feedback: "incorrect", reviewAnswer: key.details[questionIndex].variants[0] };
+  // The signed worker marks only complete, transcript-grounded submissions.
+  // Phrases with competing answers or uncertainty still need clarification.
+  if (grounded === true && variants.length && /^\p{L}[\p{L}\p{M}'’-]*$/u.test(bare) &&
+      !/^(?:no|yes|maybe|unknown|skip|stop|sí|si|oui|non|ja|nein|sim|não|peut-être|talvez|quizás|quizá|vielleicht)$/u.test(bare))
+    return { feedback: "incorrect", reviewAnswer: key.primary ?? key.details?.[questionIndex]?.variants?.[0] };
   return { feedback: "unclear" };
 }
 

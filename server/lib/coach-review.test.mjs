@@ -9,12 +9,16 @@ for(const locale of locales)for(const activity of voiceKeys)for(let level=1;leve
     const item={...generate(activity,level,locale,0),activity,id:'example'};
     const practice=pinnedVoicePractice({language,voiceLevel:level},[item]);
     const key=item.key;
-    const score=(answer,questionIndex=0)=>voiceFeedback(practice,{itemId:item.id,questionIndex,answer},
+    const score=(answer,questionIndex=0,grounded=false)=>voiceFeedback(practice,{itemId:item.id,questionIndex,answer,grounded},
       (n,s)=>Number(String(n)===s));
     const answers=key.details?.map(d=>d.variants[0])??[key.primary??key.sequence?.join(' ')??String(key.count??key.number??'participation')];
     for(const [index,answer] of answers.entries()){
       assert.equal((await score(answer,index)).feedback,key.participation?'participation':'correct');
       assert.equal((await score('',index)).feedback,'unclear');
+      if(!key.participation&&!key.sequence&&key.number===undefined&&key.count===undefined){
+        assert.equal((await score('xylophone',index,true)).feedback,'incorrect');
+        assert.equal((await score('xylophone',index)).feedback,'unclear');
+      }
       if(key.details){
         const intro={en:'It was',fr:'C’était',es:'Era',pt:'Foi',de:'Es war'}[language];
         assert.equal((await score(intro+' '+answer,index)).feedback,'correct');
