@@ -91,13 +91,17 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer },
   const article = leadingArticle[practice.language];
   if (variants.includes(candidate) || (article && variants.includes(candidate.replace(article, ""))))
     return { feedback: "correct" };
-  if (key.reject?.map(words).includes(candidate)) return { feedback: "incorrect", reviewAnswer: key.primary };
-  const frame = recallFrames[practice.language];
-  if (item.activity === "immediate_story_recall" && frame?.test(candidate)) {
-    const bare = candidate.replace(frame, "");
-    if (bare && (variants.includes(bare) || variants.includes(bare.replace(article, ""))))
-      return { feedback: "correct" };
-  }
+  const stripArticle = (value) => article ? value.replace(article, "") : value;
+  const frame = item.activity === "immediate_story_recall" ? recallFrames[practice.language] : undefined;
+  const bare = stripArticle(frame ? candidate.replace(frame, "") : candidate);
+  if (variants.includes(bare)) return { feedback: "correct" };
+  if (key.reject?.map(words).map(stripArticle).includes(bare))
+    return { feedback: "incorrect", reviewAnswer: key.primary };
+  // Story questions can identify explicit distractors. Unlisted lexical
+  // answers can include synonyms, paraphrases or partial recognition.
+  const rejected = key.details?.[questionIndex]?.reject ?? [];
+  if (rejected.map(words).map(stripArticle).includes(bare))
+    return { feedback: "incorrect", reviewAnswer: key.details[questionIndex].variants[0] };
   return { feedback: "unclear" };
 }
 

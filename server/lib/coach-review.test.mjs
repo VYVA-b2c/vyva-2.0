@@ -36,3 +36,20 @@ test('only the configured booking can request the separate consent check',()=>{
     assert.deepEqual(bookingMemorySubject(env,who,when),{});
   assert.deepEqual(bookingMemorySubject({...env,SCHEDULED_MEMORY_ENABLED:'false'},recipient,123),{});
 });
+
+test('story recall distinguishes explicit wrong answers from uncertain replies', async () => {
+  const practice = {
+    language: 'en',
+    items: [{
+      id: 'story',
+      activity: 'immediate_story_recall',
+      questions: ['What did she draw?'],
+      key: { details: [{ variants: ['trees'], reject: ['cars'] }] },
+    }],
+  };
+  const submit = answer => voiceFeedback(practice, { itemId: 'story', questionIndex: 0, answer });
+  assert.deepEqual(await submit('It was the cars.'), { feedback: 'incorrect', reviewAnswer: 'trees' });
+  assert.deepEqual(await submit('It was the trees.'), { feedback: 'correct' });
+  assert.deepEqual(await submit('Cars or trees'), { feedback: 'unclear' });
+  assert.deepEqual(await submit(''), { feedback: 'unclear' });
+});
