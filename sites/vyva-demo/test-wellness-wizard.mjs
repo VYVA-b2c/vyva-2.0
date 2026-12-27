@@ -322,7 +322,11 @@ try {
   await proceed(zoned);
   await choose(zoned,"jours","quotidien");
   await choose(zoned,"heure","10:00");
-  await box(zoned).locator("select[data-zone]").selectOption("Asia/Kathmandu");
+  await box(zoned).locator("[data-zone]").getByRole("button",{name:/^Modifier/}).click();
+  const zoneDialog=zoned.getByRole("dialog",{name:"Fuseau horaire de toutes les activités"});
+  await zoneDialog.getByRole("searchbox",{name:"Rechercher une ville"}).fill("Kathmandu");
+  await zoneDialog.getByRole("button",{name:"Kathmandu · Asia",exact:true}).click();
+  assert.equal(await zoned.evaluate(()=>vyvaZone.id),"Asia/Kathmandu");
   await proceed(zoned);
   assert.equal(await box(zoned).locator('[data-key="debut"][data-v="2029-01-03"]').count(),0);
   await choose(zoned,"debut","2029-01-04");

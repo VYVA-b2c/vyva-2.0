@@ -31,7 +31,7 @@ const copy={
  "Réduire le texte": ["Smaller text","Reducir texto","Text verkleinern","Diminuir texto"],
  "Parler à VYVA": ["Speak to VYVA","Hablar con VYVA","Mit VYVA sprechen","Falar com a VYVA"],
  "Mes rendez-vous": ["Companion","Mi acompañante","Mein Begleiter","O meu companheiro"],
- "Comment prendre de vos nouvelles ?": ["How should we check in with you?","¿Cómo quiere que contactemos con usted?","Wie sollen wir uns bei Ihnen melden?","Como quer que entremos em contacto?"],
+ "Comment prendre de vos nouvelles ?": ["How should VYVA check in with you?","¿Cómo quiere que contactemos con usted?","Wie sollen wir uns bei Ihnen melden?","Como quer que entremos em contacto?"],
  "Par téléphone": ["By phone","Por teléfono","Per Telefon","Por telefone"],
  "Par WhatsApp": ["By WhatsApp","Por WhatsApp","Per WhatsApp","Por WhatsApp"],
  "Sur WhatsApp, le bouton « Appelez-moi » vous permet de demander un appel à tout moment.": ["On WhatsApp, tap “Call me” whenever you’d like a call.","En WhatsApp, pulse «Llámame» cuando quiera recibir una llamada.","Tippen Sie in WhatsApp auf „Rufen Sie mich an“, wenn Sie einen Anruf wünschen.","No WhatsApp, toque em «Ligue-me» quando quiser receber uma chamada."],
