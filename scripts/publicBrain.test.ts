@@ -541,7 +541,15 @@ it.each([
       practice: { items: { id: string; key: { primary: string } }[] } | null } };
   };
   let metadata: Meta = {};
+  const voiceReports = new Map<unknown, { rows: unknown[] }>();
   query.mockImplementation(async (sql: string, args: unknown[]) => {
+    if (sql.startsWith("insert into communications_log") && args[2] === "vyva_demo_brain_dual_voice_v1") {
+      expect(args[0]).toBe(metadata.active?.session);
+      expect(args[1]).toBe(id);
+      if (voiceReports.has(args[0])) return { rows: [] };
+      voiceReports.set(args[0], JSON.parse(args[3] as string));
+      return { rows: [] };
+    }
     if (sql.startsWith("insert into communications_log")) {
       metadata = JSON.parse(args[3] as string);
       return { rows: [{ id }] };
@@ -727,8 +735,17 @@ it.each([
   expect(response.sendStatus).toHaveBeenCalledWith(401);
   await brainWhatsAppFeedback(answer, response);
   expect(response.json).toHaveBeenCalledWith({feedback:"correct"});
-  await brainWhatsAppResults(signedEvent("result",{}),response);
-  await brainWhatsAppResults(signedEvent("result",{}),response);
+  const result = signedEvent("result", { voiceScores: [{ id: item.id, correct: 1, possible: 1 }] });
+  const finished = reply();
+  await brainWhatsAppResults(result, finished);
+  await brainWhatsAppResults(result, finished);
+  expect(finished.sendStatus.mock.calls).toEqual([[204], [204]]);
+  expect(voiceReports.size).toBe(mode === "dual" ? 1 : 0);
+  if (mode === "dual") {
+    expect(voiceReports.get(metadata.active?.session)?.rows).toEqual([
+      { activity: handoff.practice.items.find(candidate => candidate.id === item.id)?.activity, level: 3, correct: 1, possible: 1 },
+    ]);
+  }
   expect(actions).toEqual(["pre_accept","accept","terminate"]);
   expect(metadata.active?.whatsAppVoice).toMatchObject({status:"finished",practice:null});
 });
