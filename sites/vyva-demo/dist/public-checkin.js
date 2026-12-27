@@ -6,6 +6,7 @@ const checkinInvite=(()=>{
  let sending=false
  function render(box){
   if(!active())return false
+  const timeZone=vyvaZone.id
   const hasCheck=topicsChosen.has(0),hasBrain=topicsChosen.has(1)
   const w=wellnessLive()&&topicsChosen.has(5)?wellness.settings():null
   const total=Number(hasCheck)+Number(hasBrain)+Number(!!w)
@@ -26,9 +27,9 @@ const checkinInvite=(()=>{
    line('p','Vérifiez votre mode de contact et votre horaire.')
    return true
   }
-  const payload=hasCheck?{phone,language,channel,days:p.jours.split(',').map(Number),time:p.heure,
+  const payload=hasCheck?{phone,language,timeZone,channel,days:p.jours.split(',').map(Number),time:p.heure,
    retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}:null
-  const brainPayload=b&&{phone,language,consent:true,firstName:contacts.firstName(),mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
+  const brainPayload=b&&{phone,language,timeZone,consent:true,firstName:contacts.firstName(),mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
    games:b.jeux,days:Array.from(b.jours,Number),time:b.heure,start:b.debut,end:b.fin==='sans_fin'?null:b.fin,
    voiceLevel:Number(b.niveau_voix)||null,touchLevel:Number(b.niveau_ecran)||null,
    channel:b.canal==='appel'?'phone':'whatsapp',retries:b.canal==='appel'?Number(b.tentatives||1)-1:0,delay:b.canal==='appel'?Number(b.delai)||0:0,
@@ -89,7 +90,7 @@ const checkinInvite=(()=>{
   }
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -124,7 +125,7 @@ const checkinInvite=(()=>{
     }
     if(w&&!wellnessSent){
      const result=await fetch('https://v2.vyva.life/api/public/wellness/confirm',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,phone,language,consent:true}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,phone,language,timeZone,consent:true}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
      if(result.status!==202||(await result.json()).status!=='pending'){

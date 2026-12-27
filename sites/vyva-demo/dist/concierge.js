@@ -1,7 +1,6 @@
 const concierge=(()=>{
  const fields={"services": ["Mes services", "Un coup de main pour quoi ?", {"transport": "Mes trajets", "courses": "Mes courses", "maison": "À la maison"}], "retrait": ["Lieu de retrait", "Où récupérer vos courses ?", {"magasin": "Au magasin", "drive": "Au drive", "relais": "Au point relais"}], "fauteuil": ["Véhicule adapté", "Faut-il prévoir un véhicule accessible en fauteuil roulant ?", {"oui": "Oui", "non": "Non"}], "aide": ["Accompagnement", "Souhaitez-vous un accompagnement de porte à porte ?", {"oui": "Oui", "non": "Non"}], "courses": ["Mes courses", "Comment récupérer vos courses ?", {"livraison": "Livraison", "retrait": "Retrait"}], "livraison": ["Livraison", "Où vous remettre vos courses ?", {"porte": "À ma porte", "hall": "Dans le hall", "accueil": "À l’accueil"}], "remplacement": ["Produit manquant", "Si un produit manque, accepteriez-vous un équivalent ?", {"oui": "Oui", "non": "Non"}], "taches": ["À la maison", "Pour quelles tâches aimeriez-vous de l’aide ?", {"menage": "Ménage", "linge": "Linge", "bricolage": "Petit bricolage", "jardin": "Jardinage", "plomberie": "Plomberie", "electricite": "Électricité"}], "visite": ["Visite", "Quel moment vous conviendrait pour une visite ?", {"matin": "Le matin", "apres_midi": "L’après-midi", "libre": "Peu importe"}], "consigne": ["À l’arrivée", "Que préférez-vous à l’arrivée ?", {"sonner": "Sonner", "frapper": "Frapper à la porte", "aucune": "Pas de consigne"}], "notification": ["Avant chaque événement", "Comment souhaitez-vous être prévenu avant chaque événement ?", {"whatsapp": "Par WhatsApp", "appel": "Par téléphone"}]}
  const groups={transport:['fauteuil','aide'],courses:['courses','retrait','livraison','remplacement'],maison:['taches','visite','consigne']}
- const providers={transport:'Trajets du Parc',courses:'Épicerie des Lilas',maison:'Maison Jasmin'}
  const box=document.createElement('div')
  box.id='concierge';box.hidden=true;$('main').append(box)
  let d={},done=false,edit='',voice=false,notify=()=>{}
@@ -47,7 +46,6 @@ const concierge=(()=>{
  function info(){return rawInfo()}
  function draw(scroll=true){
   const k=edit||next(),ok=k==='ok'
-  const group=Object.keys(groups).find(s=>groups[s].includes(k))
   const chip=(v,t)=>'<button data-v="'+v+'" aria-pressed="'+[].concat(d[k]).includes(v)+'">'+t+'</button>'
   let h=''
   if(!ok){
@@ -55,12 +53,10 @@ const concierge=(()=>{
    h+=Object.entries(fields[k][2]).map(([v,t])=>chip(v,t)).join('')
   }
   box.innerHTML='<div class="medtop"><img alt="" src="concierge.svg">Conciergerie</div><h2>'+(done?'Mes choix':ok?'Tout vous convient ?':ask(k))+'</h2>'+
-   (group?'<p>Prestataire fictif · '+providers[group]+'</p>':'')+
    (ok?'':'<div class="medrow current">'+h+'</div>')+
    '<div role="alert" id="coError"></div>'+
    (done?'<p>Choix confirmés. Aucun appel ni réservation.</p>':'<button class="medok" data-next>'+(ok?'Confirmer mes choix':'Continuer →')+'</button>')+
    '<div class="bcReview">'+filled().map(a=>'<button data-edit="'+a+'">'+label(a)+' · '+value(a)+' <span>Modifier</span></button>').join('')+'</div>'+
-   (ok?'<p>Prestataires fictifs · '+d.services.map(s=>providers[s]).join(', ')+'</p>':'')+
    (voice?'':'<button data-exit>Retour aux activités</button>')
   journey.decorate(box,ok)
   wizard.single(box,k||'ok',active(d))

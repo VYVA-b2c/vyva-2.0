@@ -23,6 +23,11 @@ function leaveTrip(result){
  else {picker.focus();picker.contentWindow.tripReturn(!!result,chosenTrip?.summary)}
 }
 function tripReview(box,done){
+ if(chosenTrip.settings.schedule?.time_zone){
+  const plan=chosenTrip.settings.schedule
+  chosenTrip.summary=chosenTrip.summary.replace('('+plan.time_zone+')','('+vyvaZone.id+')')
+  plan.time_zone=vyvaZone.id
+ }
  const item=document.createElement('article')
  for(const [tag,line] of [['h3',chosenTrip.title],['p',chosenTrip.summary]]){
   const node=document.createElement(tag);node.textContent=line;item.append(node)

@@ -62,6 +62,7 @@ const touchKeys = [
 ];
 const convert = (obj, k) =>
   typeof k === "string" && Object.hasOwn(obj, k) ? obj[k] : undefined;
+import { localDay } from "./scheduleZone.mjs";
 export function wellnessPlan(b, now = Date.now()) {
   if (
     !b ||
@@ -104,6 +105,7 @@ export function wellnessPlan(b, now = Date.now()) {
       language: b.language,
       days: Array.from(b.jours, Number),
       time: b.heure,
+      timeZone: b.timeZone,
       start: b.debut,
       end: b.fin === "sans_fin" ? null : b.fin,
       channel,
@@ -259,9 +261,7 @@ export function tapped(p, m, route, now) {
     stamp >= p.expires
   )
     return;
-  const day = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Paris",
-  }).format(now);
+  const day = localDay(now, p.timeZone);
   return {
     ...p,
     tap: null,
