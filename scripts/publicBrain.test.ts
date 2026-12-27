@@ -106,6 +106,7 @@ function scheduleFixture() {
   let metadata: Record<string, Record<string, unknown>> = { active: { ...claim(initial, now).state, outcome: "dispatched", conversation: "fixture-conversation" } };
   function setActive(active: Record<string, unknown>, heard?: Record<string, unknown>) { metadata = { active, ...(heard ? { heard } : {}) }; }
   query.mockImplementation(async (sql: string, args: unknown[]) => {
+    if (sql.startsWith("select p.id, p.metadata from communications_log p")) return { rows: [] };
     if (sql.startsWith("update communications_log set metadata=metadata-")) return { rows: [] };
     if (sql.startsWith("select id,metadata from communications_log")) return { rows: [{ id, metadata }] };
     if (sql.startsWith("select metadata from communications_log")) {
@@ -347,6 +348,7 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch", unsc
   let playHash: string | undefined;
   const reports = new Map<string, { expires: number }>();
   query.mockImplementation(async (sql: string, args: unknown[]) => {
+    if (sql.startsWith("select p.id, p.metadata from communications_log p")) return { rows: [] };
     if (sql.startsWith("select id,metadata") && sql.includes("metadata->'active'->>'ticket'")) {
       return { rows: schedule.active && schedule.active.ticket === args[1] && schedule.active.expires > Number(args[2])
         ? [{ id: scheduleId, metadata: schedule }] : [] };
@@ -543,6 +545,7 @@ it.each([
   let metadata: Meta = {};
   const voiceReports = new Map<unknown, { rows: unknown[] }>();
   query.mockImplementation(async (sql: string, args: unknown[]) => {
+    if (sql.startsWith("select p.id, p.metadata from communications_log p")) return { rows: [] };
     if (sql.startsWith("insert into communications_log") && args[2] === "vyva_demo_brain_dual_voice_v1") {
       expect(args[0]).toBe(metadata.active?.session);
       expect(args[1]).toBe(id);
