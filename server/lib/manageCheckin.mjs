@@ -2,16 +2,9 @@ import {appointmentCredential} from "./checkinCredential.mjs";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { keys } from "../memory/callerIdeas.mjs";
 import { purpose, nextDue, protect, reveal } from "./publicCheckin.mjs";
-const date = (t) =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(t);
+import { localDay, wallTime, legacyZone } from "./scheduleZone.mjs";
 const add = (d, n) =>
   new Date(Date.parse(d + "T12:00Z") + n * 86400000).toISOString().slice(0, 10);
-const start = (d) =>
-  Date.parse(
-    d +
-      "T00:00:00" +
-      (date(Date.parse(d + "T00:00:00+02:00")) === d ? "+02:00" : "+01:00"),
-  );
 const fields = {
   get_schedule: [],
   stop_all: [],
@@ -26,7 +19,7 @@ function schedule(p) {
     : {
         days: p.days,
         time: p.time,
-        zone: "Europe/Paris",
+        zone: p.timeZone ?? legacyZone,
         paused_until: p.pauseUntil || null,
         next: new Date(p.due).toISOString(),
       };
@@ -119,7 +112,7 @@ export async function manage(db, key, header, b, now = Date.now()) {
     {
       if (action === "get_schedule" || p.requests?.includes(digest))
         return schedule(p);
-      const today = date(now);
+      const today = localDay(now, p.timeZone);
       const tomorrow = add(today, 1);
       updated = {
         ...p,
@@ -154,7 +147,7 @@ export async function manage(db, key, header, b, now = Date.now()) {
           +match[2] > 59
         )
           return {
-            error: "Use unique weekdays 1–7 and 08:00–20:59 Paris time",
+            error: "Use unique weekdays 1–7 and 08:00–20:59 schedule time",
             nearest: {
               days: valid ? b.days : clipped.length ? clipped : p.days,
               time:
@@ -208,7 +201,7 @@ export async function manage(db, key, header, b, now = Date.now()) {
       }
       updated.due = nextDue(
         updated,
-        start(updated.pauseUntil > tomorrow ? updated.pauseUntil : tomorrow) -
+        wallTime(updated.pauseUntil > tomorrow ? updated.pauseUntil : tomorrow, "00:00", p.timeZone) -
           1,
       );
     }
