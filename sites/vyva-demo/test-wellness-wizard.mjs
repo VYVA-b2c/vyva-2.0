@@ -224,6 +224,24 @@ try {
     await changedMode.context().close();
   }
 
+  const recapMode=await pageAt(390);
+  await open(recapMode);
+  await walkthrough(recapMode,{mode:"voix",channel:"whatsapp"});
+  const voicePlan=await settings(recapMode);
+  await recapMode.evaluate(()=>journey.voiceUpdate(5,{mode:"ecran"}));
+  assert.equal(await current(recapMode),"position");
+  assert.equal((await settings(recapMode)).position,undefined);
+  assert.equal(await box(recapMode).locator("h2").evaluate(el=>el===document.activeElement),true);
+  await choose(recapMode,"position","appui");
+  await proceed(recapMode);
+  assert.equal(await current(recapMode),"jeux");
+  await choose(recapMode,"jeux","tai-chi");
+  await proceed(recapMode);
+  assert.equal(await current(recapMode),"ok");
+  assert.deepEqual(await settings(recapMode),{...voicePlan,mode:"ecran",position:"appui",jeux:["tai-chi"]});
+  assert.match(await box(recapMode).locator(".wellRecap").textContent(),/debout avec appui/);
+  await recapMode.context().close();
+
   for(const width of [1280,390,320,768]){
     const page=await pageAt(width);
     await open(page);

@@ -277,9 +277,13 @@ function groupedWellness(core){
    return false
   }
   invalidKey='';inputError=''
-  if(!steps().some(([id])=>id===screen)){
-   move(firstIncomplete())
-   return true
+  if(screen==='ok'||!steps().some(([id])=>id===screen)){
+   const next=firstIncomplete()
+   if(next!==screen){
+    if(screen==='ok')editing=true
+    move(next)
+    return true
+   }
   }
   if(previous.debut&&!data().debut)inputError='Ce créneau est passé. Choisissez une autre date.'
   else if(previous.fin&&!data().fin&&data().debut)inputError=wellnessEmptyPeriod
@@ -300,7 +304,6 @@ function groupedWellness(core){
   const fields={...p}
   delete fields.action
   if(!submit(fields,box.dataset.question||Object.keys(fields)[0]||''))return inputError+' '+info()
-  if(screen==='ok'&&firstIncomplete()!=='ok'){editing=true;move(firstIncomplete())}
   return info()
  }
  box.addEventListener('focusin',event=>{
