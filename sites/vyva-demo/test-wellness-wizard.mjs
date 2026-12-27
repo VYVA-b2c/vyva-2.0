@@ -49,7 +49,7 @@ const browser = await chromium.launch();
 const errors = [];
 
 async function pageAt(width=1280, old=false) {
-  const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",serviceWorkers:"block"});
+  const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",timezoneId:"Europe/Paris",serviceWorkers:"block"});
   await context.routeWebSocket("**/*",route => route.close());
   await context.route("**/*",route => {
     const url = new URL(route.request().url());
@@ -311,6 +311,33 @@ try {
     }
   }
 
+  const zoned=await pageAt(390);
+  await open(zoned);
+  await choose(zoned,"mode","voix");
+  await proceed(zoned);
+  await choose(zoned,"jeux","garden");
+  await proceed(zoned);
+  await choose(zoned,"rythme","modere");
+  await choose(zoned,"duree","10");
+  await proceed(zoned);
+  await choose(zoned,"jours","quotidien");
+  await choose(zoned,"heure","10:00");
+  await box(zoned).locator("select[data-zone]").selectOption("Asia/Kathmandu");
+  await proceed(zoned);
+  assert.equal(await box(zoned).locator('[data-key="debut"][data-v="2029-01-03"]').count(),0);
+  await choose(zoned,"debut","2029-01-04");
+  await choose(zoned,"fin","7");
+  await proceed(zoned);
+  assert.equal((await settings(zoned)).canal,undefined);
+  await choose(zoned,"canal","whatsapp");
+  await proceed(zoned);
+  assert.match(await box(zoned).locator(".wellRecap").textContent(),/Kathmandu/);
+  await proceed(zoned);
+  await zoned.getByRole("heading",{name:"Mon programme bien-être",exact:true}).waitFor();
+  await zoned.locator('[data-delivery="wellness"]').click();
+  assert.equal(await current(zoned),"contact");
+  await zoned.context().close();
+
   const desktopVoice=await pageAt(1280);
   await open(desktopVoice);
   await walkthrough(desktopVoice,{mode:"voix",capture:async step=>desktopVoice.screenshot({
@@ -386,7 +413,7 @@ try {
     await page.frameLocator("#activities56").locator("#next").click();
     const brain=page.locator("#brain");
     const observations=[];
-    for(const answer of ["voix","word_order","3","quotidien","10:00","2029-01-04","sans_fin","whatsapp"]){
+    for(const answer of ["voix","word_order","3","quotidien","10:00","2029-01-04","sans_fin","1"]){
       observations.push([await brain.getAttribute("data-screen"),await brain.locator("h2").textContent()]);
       const item=brain.locator('[data-v="'+answer+'"]');
       if(await item.count()&&await item.first().isVisible())await item.first().click();
@@ -397,6 +424,7 @@ try {
       await brain.locator("[data-next]").click();
     }
     observations.push([await brain.getAttribute("data-screen"),await brain.locator("h2").textContent()]);
+    assert.equal((await page.evaluate(()=>brain.settings())).canal,"appel");
     brainScreens.push({observations,settings:await page.evaluate(()=>brain.settings())});
     await page.evaluate(()=>brain.update({jours:"5",debut:"2029-01-04",fin:"2029-01-04"}));
     assert.equal(await brain.getByRole("alert").textContent(),"Aucune séance sur ces dates. Prolongez la période.");

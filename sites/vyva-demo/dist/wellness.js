@@ -64,7 +64,7 @@ const wellnessContact={
 }
 const wellnessQuestions={
  mode:'Comment souhaitez-vous pratiquer\u00a0?', position:'Dans quelle position\u00a0?', jeux:'Quels exercices vous tentent\u00a0?',
- rythme:'Votre rythme', duree:'Durée de chaque séance', jours:'Vos jours', heure:'Votre heure, heure de Paris',
+ rythme:'Votre rythme', duree:'Durée de chaque séance', jours:'Vos jours', heure:'Votre heure locale',
  debut:'Première séance', fin:'Pendant combien de temps\u00a0?', canal:'Comment vous prévenir\u00a0?', tentatives:'Rappels',
  delai:'Entre deux appels'
 }
@@ -72,14 +72,14 @@ const wellnessNote='Ces préférences ne déclenchent pas encore de séance auto
 const wellnessWarning='Une chute récente, des vertiges ou une opération\u00a0? Choisissez la position assise, ou demandez d’abord à votre médecin.'
 const wellnessSafety='Arrêtez-vous si vous avez mal ou si vous ne vous sentez pas bien. VYVA ne prévient personne à votre place. En cas d’urgence, appelez le 15 ou le 112.'
 const wellnessTimes={'10:00':'10 h','15:00':'15 h','18:00':'18 h'}
-const wellnessDateFormat=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Paris'})
+const wellnessDateFormat=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
 const wellnessDate=iso=>wellnessDateFormat.format(new Date(iso+'T12:00:00Z'))
 const wellnessList=new Intl.ListFormat('fr-FR',{type:'conjunction'})
 const wellnessHour=time=>Number(time.slice(0,2))+' h'+(time.endsWith(':00')?'':' '+time.slice(3))
 
 function groupedWellness(core){
  const {box, games, modes, channels, week, days, groups, durations, ongoing, ongoingLabel,
-  apply, available, selected, enabled, value, recap, plus, earliestStart, firstSession,
+  apply, available, selected, enabled, value, recap, recapRows, plus, earliestStart, firstSession,
   settings, clearDate, clear, setDone, isDone}=core
  let screen='mode',editing=false,voice=false,notify=()=>{},gameMode='voix'
  let custom=new Set(), inputError='', invalidKey=''
@@ -162,7 +162,7 @@ function groupedWellness(core){
   const schedule=Object.keys(days).find(id=>days[id]===x.jours)
   const daysText=schedule?groups[schedule]:'Le '+wellnessList.format([...x.jours].map(n=>week[n-1].toLowerCase()).map((d,i)=>i===0?d:'le '+d))
   const dateText='À partir du '+wellnessDate(x.debut)+
-   (x.fin===ongoing?', jusqu’à ce que vous arrêtiez':', jusqu’au '+wellnessDate(x.fin))+'. Heure de Paris.'
+   (x.fin===ongoing?', jusqu’à ce que vous arrêtiez':', jusqu’au '+wellnessDate(x.fin))+'. '+(window.vyvaZone?.label()||'Heure de Paris')+'.'
   const pace='Rythme '+wellnessPaces[x.rythme].toLowerCase()+'. '
   const sessionDetail=pace+(x.mode==='voix'?'En position assise.':'Vidéos\u00a0: '+(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0].toLowerCase())+'.')
   const format=x.mode==='duo'?'Voix et écran':modes[x.mode]
@@ -191,8 +191,8 @@ function groupedWellness(core){
     const individual=customDays?grid(week.map((label,i)=>chip('jours',i+1,label,x.jours?.includes(String(i+1)),'','wellMulti')).join('')):''
     const times=Object.entries(wellnessTimes).map(([v,label])=>chip('heure',v,label,x.heure===v)).join('')
     return group('Vos jours',grid(presets+action('jours','Choisir mes jours'))+individual)+
-     group('Votre heure, heure de Paris',grid(times+action('heure','Autre heure'))+
-      field('heure','Autre heure, heure de Paris','time',x.heure,'',custom.has('heure')||Boolean(x.heure&&!wellnessTimes[x.heure])))
+     group('Votre heure locale',grid(times+action('heure','Autre heure'),'wellTimes')+
+      field('heure','Autre heure locale','time',x.heure,'',custom.has('heure')||Boolean(x.heure&&!wellnessTimes[x.heure])))
    }
    case 'dates':return dates(x)
    case 'contact':return contact(x)
@@ -212,6 +212,8 @@ function groupedWellness(core){
    '<div class="wellBody">'+body(x)+'</div><div role="alert" id="wellnessError"></div>'+
    '<div class="stepActions">'+back+'<button type="button" class="medok" data-next'+(canAdvance(x)?'':' disabled')+'>'+next+'</button></div>'
   box.querySelector('[role=alert]').textContent=inputError
+  const timeChoices=box.querySelector('.wellTimes')
+  if(timeChoices)window.vyvaZone?.picker(timeChoices,refreshStart)
   journey.decorate(box,false)
   wizard.progress(box,index,list.length)
   lastEarliest=earliestStart(x);lastToday=tomorrow(0)
@@ -253,11 +255,12 @@ function groupedWellness(core){
  }
  function hide(){box.hidden=true;voice=false;$('main').classList.remove('medonly','medvoice')}
  function reset(){hide();clear();screen='mode';editing=false;custom.clear();invalidKey='';inputError='';gameMode='voix'}
- function open(spoken){
+ function open(spoken,deliveryEdit=false){
   for(const other of [checkin,brain,med,health,concierge])if(other.visible)other.hide()
   topicsChosen.delete(topics.length);topicsChosen.add(5)
   voice=spoken
-  if(box.hidden){screen=firstIncomplete();if(screen==='jeux')gameMode=enabled('voix')?'voix':'ecran'}
+  if(deliveryEdit){screen='contact';editing=true}
+  else if(box.hidden){screen=firstIncomplete();if(screen==='jeux')gameMode=enabled('voix')?'voix':'ecran'}
   box.hidden=false
   $('main').classList.toggle('medonly',!voice);$('main').classList.toggle('medvoice',voice)
   if(!voice){$('#step').textContent='Bien-être';$('progress').hidden=true}
@@ -358,7 +361,7 @@ function groupedWellness(core){
  }
  window.setInterval(refreshStart,10000)
  document.addEventListener('visibilitychange',refreshStart)
- return {settings,recapItem:()=>[5,data().jours,[data().heure]],revise(){setDone(false);screen=firstIncomplete();editing=false},
+ return {recapRows,settings,recapItem:()=>[5,data().jours,[data().heure]],revise(){setDone(false);screen=firstIncomplete();editing=false},
   open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return isDone()}}
 }
 

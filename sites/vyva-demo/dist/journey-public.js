@@ -35,11 +35,12 @@ const journey=(()=>{
   if(i===5)return 'Bien-être. L’écran interprète la réponse. Posez cette question sans utiliser les outils des autres activités. '+wellness.info()
   return progress(i)+' · '+names[i]+' déjà ouverte. Utilisez '+tools[i]+'. '+modules[i].info()+' '+personal.context()
  }
- function open(i,edit=false){
+ function open(i,edit=false,deliveryEdit=false){
   close()
 
   if(edit)modules[i].revise()
-  modules[i].open(spoken)
+  if(deliveryEdit)modules[i].open(spoken,true)
+  else modules[i].open(spoken)
   return intro(i)
  }
  function beforeCheckReview(){
@@ -138,8 +139,14 @@ const journey=(()=>{
   for(const i of list()){
    const card=document.createElement('article')
    card.innerHTML='<h3><img alt="" src="'+topics[i][0]+'.svg">'+names[i]+'</h3>'
-   const rows=modules[i].recap().split(' — ')
-   for(const line of rows){const p=document.createElement('p');p.textContent=line;card.append(p)}
+   const rows=modules[i].recapRows?.()||modules[i].recap().split(' — ').map(text=>({text}))
+   for(const {key,text} of rows){
+    const p=document.createElement('p');p.textContent=text;card.append(p)
+    if(key==='canal'){
+     const change=button(p,'Modifier le mode de réception',()=>open(i,true,true))
+     change.dataset.delivery=ids[i]
+    }
+   }
    const b=button(card,'Modifier',()=>open(i,true));b.dataset.activity=i;b.setAttribute('aria-label','Modifier · '+names[i])
    if(i===0)card.className='checkinReview'
    box.append(card)

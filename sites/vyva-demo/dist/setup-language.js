@@ -43,6 +43,7 @@ const copy={
  "Le week-end": ["Weekends","Fines de semana","Am Wochenende","Ao fim de semana"],
  "Heure du message": ["Message time","Hora del mensaje","Uhrzeit der Nachricht","Hora da mensagem"],
  "Heure de l’appel": ["Call time","Hora de la llamada","Anrufzeit","Hora da chamada"],
+ "Heure locale": ["Local time","Hora local","Ortszeit","Hora local"],
  "Heure de Paris": ["Paris time","Hora de París","Pariser Zeit","Hora de Paris"],
  "Horaire à Paris": ["Time in Paris","Hora de París","Uhrzeit in Paris","Hora de Paris"],
  "En cas d’appel manqué, combien de fois vous rappeler ?": ["If you miss a call, how many times should we try again?","Si no contesta, ¿cuántas veces volvemos a llamar?","Wie oft sollen wir es bei einem verpassten Anruf erneut versuchen?","Se não atender, quantas vezes devemos voltar a ligar?"],
@@ -91,6 +92,13 @@ const copy={
  "Niveau tactile": ["Screen level","Nivel en pantalla","Schwierigkeit am Bildschirm","Nível no ecrã"],
  "Début": ["Start","Inicio","Beginn","Início"],
  "Fin": ["End","Fin","Ende","Fim"],
+ "Accès à la séance": ["Session delivery","Acceso a la sesión","Teilnahme","Acesso à sessão"],
+ "Comment souhaitez-vous recevoir votre séance ?": ["How would you like to join your session?","¿Cómo quiere acceder a la sesión?","Wie möchten Sie an der Sitzung teilnehmen?","Como gostaria de participar na sessão?"],
+ "Modifier le mode de réception": ["Change delivery method","Cambiar cómo recibir la sesión","Teilnahmeart ändern","Alterar a forma de participação"],
+ "Lien vidéo sur WhatsApp": ["Video link on WhatsApp","Enlace de vídeo por WhatsApp","Videolink per WhatsApp","Link do vídeo pelo WhatsApp"],
+ "Lien de jeu sur WhatsApp": ["Game link on WhatsApp","Enlace del juego por WhatsApp","Spiellink per WhatsApp","Link do jogo pelo WhatsApp"],
+ "Appel à lancer sur WhatsApp": ["Start a call on WhatsApp","Iniciar llamada en WhatsApp","Anruf in WhatsApp starten","Iniciar chamada no WhatsApp"],
+ "Demande de rappel sur WhatsApp": ["Request a call on WhatsApp","Solicitar una llamada por WhatsApp","Rückruf per WhatsApp anfordern","Pedir uma chamada pelo WhatsApp"],
  "Rappel": ["Reminder","Aviso","Erinnerung","Lembrete"],
  "Comment aimeriez-vous jouer ?": ["How would you like to play?","¿Cómo quiere jugar?","Wie möchten Sie spielen?","Como gostaria de jogar?"],
  "Quels jeux vous tentent ?": ["Which games would you like to try?","¿Qué juegos le interesan?","Welche Spiele möchten Sie ausprobieren?","Que jogos gostaria de experimentar?"],
@@ -251,8 +259,6 @@ const copy={
  "Pas de consigne": ["No preference","Sin preferencia","Keine Vorgabe","Sem preferência"],
  "Avant chaque événement": ["Before each event","Antes de cada evento","Vor jedem Termin","Antes de cada evento"],
  "Comment souhaitez-vous être prévenu avant chaque événement ?": ["How should we notify you before each event?","¿Cómo le avisamos antes de cada evento?","Wie sollen wir Sie vor jedem Termin informieren?","Como quer receber o aviso antes de cada evento?"],
- "Prestataire fictif": ["Fictional provider","Proveedor ficticio","Fiktiver Anbieter","Prestador fictício"],
- "Prestataires fictifs": ["Fictional providers","Proveedores ficticios","Fiktive Anbieter","Prestadores fictícios"],
  "Choix confirmés. Aucun appel ni réservation.": ["Choices confirmed. No calls or bookings.","Selección confirmada. Sin llamadas ni reservas.","Auswahl bestätigt. Keine Anrufe oder Buchungen.","Escolhas confirmadas. Sem chamadas ou reservas."],
  "Faites votre choix pour continuer.": ["Choose an option to continue.","Elija una opción para continuar.","Bitte wählen Sie eine Option.","Escolha uma opção para continuar."],
  "Visages et prénoms": ["Faces and names","Caras y nombres","Gesichter und Namen","Rostos e nomes"],
@@ -628,6 +634,7 @@ function format(s){
  if(s.startsWith('En savoir plus sur « '))return map.get('En savoir plus sur')+' '+format(s.slice(21,-2).trim())
  if(s.startsWith('← '))return '← '+format(s.slice(2))
  if(/[ ↑↓→×…›]$/.test(s))return format(s.slice(0,-1).trimEnd())+(s.endsWith('…')?'':' ')+s.slice(-1)
+ if(s.includes(' + ')&&s.includes('WhatsApp'))return s.split(' + ').map(format).join(' + ')
  if(s.includes(' — '))return s.split(' — ').map(format).join(' — ')
  if(s.includes(' · '))return s.split(' · ').map(format).join(' · ')
  for(const key of ['Choisissez une date à partir du','Première séance le','Confirmez votre programme sur WhatsApp au ••••','Retirer l’horaire','Boîte','Heure','Niveau']){

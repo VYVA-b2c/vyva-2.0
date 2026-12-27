@@ -26,7 +26,7 @@ const checkin=(()=>{
  }
  function recap(){
   const preset=Object.keys(presets).find(k=>presets[k]===data.jours)
-  return [channel[data.canal],labels[preset]||data.jours?.split(',').map(d=>days[d-1]).join(', '),data.heure&&'à '+data.heure.replace(':',' h ')+' (Paris)',data.tentatives===1?'Sans nouvel essai':data.tentatives? (data.tentatives-1)+(data.tentatives>2?' nouveaux essais':' nouvel essai'):'',data.delai&&'à '+data.delai+' minutes d’intervalle'].filter(Boolean).join(' · ')
+  return [channel[data.canal],labels[preset]||data.jours?.split(',').map(d=>days[d-1]).join(', '),data.heure&&data.heure+' ('+vyvaZone.id+')',data.tentatives===1?'Sans nouvel essai':data.tentatives? (data.tentatives-1)+(data.tentatives>2?' nouveaux essais':' nouvel essai'):'',data.delai&&'à '+data.delai+' minutes d’intervalle'].filter(Boolean).join(' · ')
  }
  const rawInfo=()=> (done?'Horaire choisi. Activation uniquement après confirmation par WhatsApp.':next()[1])+' '+recap()+' | '+JSON.stringify(data)
  function info(){return rawInfo()}
@@ -39,7 +39,7 @@ const checkin=(()=>{
    '<div class="medsummary" role="status">'+(done?'Mes rendez-vous · Choix confirmés':q)+'<small></small></div>'+
    (done?'':row('canal','Comment prendre de vos nouvelles ?',chips('canal',channel)+'<small>Sur WhatsApp, le bouton « Appelez-moi » vous permet de demander un appel à tout moment.</small>')+
     row('jours','Mes jours préférés',Object.keys(presets).map(k=>chip('jours',presets[k],labels[k])).join('')+'<small>Ou choisissez vos jours</small>'+days.map((d,i)=>chip('day',i+1,d,!!data.jours?.split(',').includes(String(i+1)))).join(''))+
-    row('heure',message()?'Heure du message · Paris':'Heure de l’appel · Paris','<div class="callTimes" role="group" aria-label="Horaires proposés">'+chips('heure',callTimes)+'</div><input type="time" aria-label="Horaire à Paris">')+
+    row('heure',message()?'Heure du message':'Heure de l’appel','<div class="callTimes" role="group" aria-label="Horaires proposés">'+chips('heure',callTimes)+'</div><input type="time" aria-label="Heure locale">')+
     (message()?'':row('tentatives','En cas d’appel manqué, combien de fois vous rappeler ?',chips('tentatives',{1:'Ne pas rappeler',2:'1 fois',3:'2 fois',4:'3 fois',5:'4 fois'})))+
     (data.tentatives>1?row('delai','Délai entre deux essais',chips('delai',{10:'10 minutes',15:'15 minutes',30:'30 minutes'})):''))+
     '<div class="medactions">'+(done?'<button data-edit>Modifier mon rendez-vous</button>':'<button class="medok" data-ok '+(key==='confirmation'?'':'disabled')+'>Confirmer mes choix</button>')+
