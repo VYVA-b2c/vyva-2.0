@@ -96,13 +96,18 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
           window.clearTimeout(timer);
           setStatus("ready");
         } else if (event.data?.type === "activities:med" && revision && medRevision && !medBusy) {
-          const {times,days,start,interval,timeZone,language,requestId} = event.data;
+          const {times,days,start,interval,timeZone,language,requestId,medicines} = event.data;
+          const entries:unknown[]|null=Array.isArray(medicines)?medicines:null;
+          if (medicines!==undefined && (!entries || !entries.length || entries.length>12 ||
+              entries.some(row=>!row || typeof row!=="object" || !("times" in row) ||
+                !Array.isArray(row.times) || !row.times.length || row.times.length>6))) return;
+          const slots=entries ? [...new Set(entries.flatMap(row=>(row as {times:string[]}).times))].sort() : times;
           if (typeof requestId !== "string" || typeof language !== "string" ||
-              !Object.hasOwn(medPrompts, language) || !Array.isArray(times) ||
-              times.length<1 || times.length>4 || !times.every(t=>typeof t==="string" && /^\d\d:\d\d$/.test(t)) ||
+              !Object.hasOwn(medPrompts, language) || !Array.isArray(slots) ||
+              slots.length<1 || slots.length>(entries?6:4) || !slots.every(t=>typeof t==="string" && /^\d\d:\d\d$/.test(t)) ||
               typeof timeZone !== "string" || !/^[A-Za-z_+\-/0-9]{1,80}$/.test(timeZone)) return;
           const report = (result:string) => child.postMessage({type:"activities:medResult",requestId,result},wizard);
-          if (!window.confirm(medPrompts[language]+" •••• "+lastFour+"?\n"+times.join(", ")+" ("+timeZone+")")) {
+          if (!window.confirm(medPrompts[language]+" •••• "+lastFour+"?\n"+slots.join(", ")+" ("+timeZone+")")) {
             report("cancelled");
             return;
           }
@@ -110,7 +115,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
           try {
             const response=await apiFetch("/api/account/activities/med/confirm",{method:"POST",headers,redirect:"error",
               signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]),
-              body:JSON.stringify({revision:medRevision,times,days,start,interval,timeZone,language,consent:true})});
+              body:JSON.stringify({revision:medRevision,...(entries?{medicines:entries}:{times,days,start,interval}),timeZone,language,consent:true})});
             const accepted=response.status===202 && (await response.json()).status==="pending";
             if (!controller.signal.aborted && getToken()===token) report(accepted?"pending":"error");
           } catch {
