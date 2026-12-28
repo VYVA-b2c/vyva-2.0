@@ -234,11 +234,11 @@ try {
   }
 
   const descriptions={
-    fr:"VYVA vous guide au téléphone, en position assise.",
-    en:"VYVA guides you by phone while you sit.",
-    es:"VYVA le guía por teléfono mientras hace los ejercicios sentado.",
-    de:"VYVA leitet Sie am Telefon an, während Sie sitzen.",
-    pt:"A VYVA orienta os seus exercícios por telefone enquanto está sentado.",
+    fr:"VYVA vous guide au téléphone.",
+    en:"VYVA guides you by phone.",
+    es:"VYVA le guía por teléfono.",
+    de:"VYVA leitet Sie am Telefon an.",
+    pt:"A VYVA orienta os seus exercícios por telefone.",
   };
   const dateLabels={
     fr:["fr-FR","Première séance : "],

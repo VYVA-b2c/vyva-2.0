@@ -47,7 +47,7 @@ const wellnessGroups=[
  ['ok','Tout vous convient\u00a0?',[]]
 ]
 const wellnessModeDescriptions={
- voix:'VYVA vous guide au téléphone, en position assise.',
+ voix:'VYVA vous guide au téléphone.',
  ecran:'Vous suivez de courtes vidéos, reçues sur WhatsApp.',
  duo:'D’abord la voix, puis les vidéos.'
 }
