@@ -242,6 +242,11 @@ export function scheduleStore({
   specificPattern,
   buildInvitation,
   nextOccurrence = next,
+  activate = (db,phone,due,p) => activateTrial(db,phone,due,p.subscriber),
+  protectExisting = (key,old,p) => process.env.B2C_PUBLIC_TRIAL === "true" &&
+    (!p.subscriber || old.subscriber?.binding !== p.subscriber.binding),
+  confirmation = (p) => copy[p.language][0],
+  unavailable = (p) => trialUnavailable[p.language],
 }) {
   function owner(key, phone) {
     const recipient = createHmac("sha256", key)
@@ -362,13 +367,12 @@ export function scheduleStore({
       if (button < 0) return true;
       const due = nextOccurrence(p, now);
       const value = { ...old, pending: null };
-      if (!button && due && process.env.B2C_PUBLIC_TRIAL === "true" && old.active && !old.active.trial &&
-          (!p.subscriber || old.active.subscriber?.binding !== p.subscriber.binding)) {
+      if (!button && due && old.active && !old.active.trial && protectExisting(key, old.active, p)) {
         if (!(await change(db, id, old, value))) continue;
         await reply(keepSchedule[p.language]);
         return true;
       }
-      const trial = !button && due ? await activateTrial(db,m.from,due,p.subscriber) : {};
+      const trial = !button && due ? await activate(db,m.from,due,p,key) : {};
       if (!button && due && trial)
         value.active = {
           ...p, ...trial,
@@ -383,7 +387,8 @@ export function scheduleStore({
           count: old.active?.count || 0,
         };
       if (!(await change(db, id, old, value))) continue;
-      await reply(trial ? copy[p.language][button ? 1 : due ? 0 : 3] : trialUnavailable[p.language]);
+      await reply(!trial ? unavailable(p) : !button && due
+        ? confirmation(value.active) : copy[p.language][button ? 1 : 3]);
       return true;
     }
     throw Error("Concurrent schedule change");
