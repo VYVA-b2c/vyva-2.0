@@ -142,7 +142,7 @@ const journey=(()=>{
    card.innerHTML='<h3><img alt="" src="'+topics[i][0]+'.svg">'+names[i]+'</h3>'
    const rows=modules[i].recapRows?.()||modules[i].recap().split(' — ').map(text=>({text}))
    for(const {key,text} of rows){
-    const p=document.createElement('p');p.textContent=text;card.append(p)
+    const p=document.createElement('p');if(i===2)p.dataset.verbatim='';p.textContent=text;card.append(p)
     if(key==='canal'){
      const change=button(p,'Modifier le mode de réception',()=>open(i,true,true))
      change.dataset.delivery=ids[i]
