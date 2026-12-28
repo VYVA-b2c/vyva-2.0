@@ -32,7 +32,7 @@ type Session = {
   exercises: string[];
   position: string;
   pace: string;
-  duration_seconds: number;
+  duration_seconds?: number;
 };
 export default function ScheduledWellness() {
   const [session, set] = useState<Session>(),
