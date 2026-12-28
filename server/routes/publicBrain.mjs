@@ -15,7 +15,7 @@ import {
   separateTrunk,
   agent as checkinAgent,
 } from "../lib/privateAppointment.mjs";
-import { healthInboundMessages } from "../lib/vyvaHealthInbound.js";
+import { healthInboundMessages, healthDeliveryStatuses } from "../lib/vyvaHealthInbound.js";
 import { localDay, bookingZone } from "../lib/scheduleZone.mjs";
 import { inviteFor, readyInvite, reveal } from "../lib/publicCheckin.mjs";
 import {
@@ -229,10 +229,14 @@ export async function confirmSchedule(req, res, plan, eligible, request) {
 export async function inboundBrain(payload, secret, handled) {
   return inboundSchedule(payload, secret, handled, receiveBrain);
 }
-export async function inboundSchedule(payload, secret, handled, receiveBrain) {
+export async function inboundSchedule(payload, secret, handled, receiveBrain, receipt) {
   for (const country of ["ES", "FR"]) {
     const c = context(country);
     if (!c || env[c.route.appSecretEnv] !== secret) continue;
+    if (receipt) {
+      for (const event of healthDeliveryStatuses(payload,c.route.phoneId,c.route.accountId))
+        await receipt(pool,c.route,event);
+    }
     for (const m of healthInboundMessages(
       payload,
       c.route.phoneId,

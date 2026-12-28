@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 export const HEALTH_PHONE_ID = "1415540394986232";
 export type HealthInbound = { payload?: string; id: string; from: string; receivedAt: string; text: string; type: string; replyTo: string | null };
-export type HealthDelivery = { id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
+export type HealthDelivery = { callback?: string; id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function validHealthSignature(raw: Buffer, signature: string, secret: string) {
   if (!secret || !/^sha256=[a-f0-9]{64}$/.test(signature)) return false;
@@ -46,7 +46,7 @@ export function healthDeliveryStatuses(payload: unknown, phoneId = HEALTH_PHONE_
           const e = record(error);
           return {code: typeof e.code === "number" ? e.code : 0, title: String(e.title || "").slice(0,500), details: String(record(e.error_data).details || "").slice(0,1500)};
         });
-        result.push({id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
+        result.push({...(typeof s.biz_opaque_callback_data === "string" ? {callback:s.biz_opaque_callback_data} : {}),id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
       }
     }
   }

@@ -1,4 +1,4 @@
-import { keepSchedule, trialUnavailable, activateTrial } from "./consumerTrial.mjs";
+import { keepSchedule, trialUnavailable } from "./consumerTrial.mjs";
 import { createHmac, randomUUID, randomBytes } from "node:crypto";
 import { voiceKeys, touchKeys } from "./brainCoach/replenish.mjs";
 import { nextDue, inviteBody, protect, reveal } from "./publicCheckin.mjs";
@@ -240,9 +240,12 @@ export function scheduleStore({
   copy,
   stopPattern,
   specificPattern,
-  useTrial = false,
   buildInvitation,
   nextOccurrence = next,
+  activate = () => ({}),
+  protectExisting = () => false,
+  confirmation = (p) => copy[p.language][0],
+  unavailable = (p) => trialUnavailable[p.language],
 }) {
   function owner(key, phone) {
     const recipient = createHmac("sha256", key)
@@ -363,13 +366,12 @@ export function scheduleStore({
       if (button < 0) return true;
       const due = nextOccurrence(p, now);
       const value = { ...old, pending: null };
-      if (useTrial && !button && due && process.env.B2C_PUBLIC_TRIAL === "true" && old.active && !old.active.trial &&
-          (!p.subscriber || old.active.subscriber?.binding !== p.subscriber.binding)) {
+      if (!button && due && old.active && !old.active.trial && protectExisting(key, old.active, p)) {
         if (!(await change(db, id, old, value))) continue;
         await reply(keepSchedule[p.language]);
         return true;
       }
-      const trial = useTrial && !button && due ? await activateTrial(db,m.from,due,p.subscriber) : {};
+      const trial = !button && due ? await activate(db,m.from,due,p,key) : {};
       if (!button && due && trial)
         value.active = {
           ...p, ...trial,
@@ -384,7 +386,8 @@ export function scheduleStore({
           count: old.active?.count || 0,
         };
       if (!(await change(db, id, old, value))) continue;
-      await reply(trial ? copy[p.language][button ? 1 : due ? 0 : 3] : trialUnavailable[p.language]);
+      await reply(!trial ? unavailable(p) : !button && due
+        ? confirmation(value.active) : copy[p.language][button ? 1 : 3]);
       return true;
     }
     throw Error("Concurrent schedule change");

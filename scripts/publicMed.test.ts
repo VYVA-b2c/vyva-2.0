@@ -17,6 +17,23 @@ vi.mock("../server/routes/vyvaHealthScheduledLive.js", () => ({
   scheduledContactOptedOut: optedOut,
 }));
 
+const ids = {
+  "1851759699426948": { // VYVA Care France
+    en: ["1505362151783230", "2217961522175791"],
+    fr: ["1531876635521120", "29233453963024185"],
+    es: ["2876710962725082", "2118501062108112"],
+    de: ["1140397305721992", "1198374202730037"],
+    pt: ["997209773260054", "1594406292595241"],
+  },
+  "1154439700568227": { // VYVA health, Spain
+    en: ["2208086053155436", "3084609951885174"],
+    fr: ["1578811504075673", "1900319794303837"],
+    es: ["1108620958862656", "1836312487598583"],
+    de: ["1479344071064544", "1491465336474641"],
+    pt: ["1718008799775098", "2095242454445149"],
+  },
+} as const;
+
 beforeEach(() => {
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("B2C_CHECKIN_SCHEDULE_KEY", "a".repeat(64));
@@ -28,7 +45,7 @@ beforeEach(() => {
   vi.stubEnv("META_VYVA_HEALTH_ACCESS_TOKEN", "fixture");
   vi.stubEnv("META_VYVA_HEALTH_APP_SECRET", "fixture");
   vi.stubEnv("BC_WHATSAPP_MARKETS", JSON.stringify({ ES:"health227", FR:"fixture_fr" }));
-  const accountId = "123456", phoneId = "654321";
+  const accountId = "1851759699426948", phoneId = "654321";
   vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({ fixture_fr: {
     accountId, phoneId, tokenEnv: "META_VYVA_FRANCE_ACCESS_TOKEN", appSecretEnv: "META_FR_APP_SECRET",
     verifyTokenEnv: "META_FR_VERIFY_TOKEN",
@@ -39,7 +56,7 @@ beforeEach(() => {
   vi.stubEnv("META_VYVA_FRANCE_ACCESS_TOKEN", "fixture");
   vi.stubEnv("META_FR_APP_SECRET", "fixture");
   vi.stubGlobal("fetch", fetchMock.mockReset().mockRejectedValue(new Error("Unexpected network")));
-  query.mockReset().mockResolvedValue({ rows: [{ id: "fixture" }] });
+  query.mockReset().mockImplementation(async (sql:string) => ({ rows: sql.includes("as available") ? [] : [{ id: "fixture" }] }));
   optedOut.mockReset().mockResolvedValue(false);
   graph.mockReset();
 });
@@ -62,31 +79,31 @@ for (const country of ["FR", "ES"] as const) {
   for (const language of ["en","es","pt","fr","de"] as const) {
     it(`routes ${language} requests to the ${country} account and blocks pending reminders`, async () => {
       const sender = marketSender(country)!;
+      const pair=ids[country==="ES"?"1154439700568227":"1851759699426948"][language];
       const locale = language === "en" ? "en_GB" : language === "pt" ? "pt_PT" : language;
       const words = copy[language];
       let pending = true;
       graph.mockImplementation(async (_context, path: string) => {
         if (path === sender.phoneId + "/messages") return {messages:[{id:"wamid.synthetic"}]};
-        const i = path.endsWith(names[0]) ? 0 : 1;
-        return { data:[{
-          language:locale, name:names[i], category:i ? "UTILITY" : "MARKETING",
+        return { data:names.map((name:string,i:number)=>({
+          id:pair[i],language:locale, name, category:"UTILITY",
           status:i && pending ? "PENDING" : "APPROVED",
           components:[{type:"BODY",text:words[i]},...(i ? [] : [{type:"BUTTONS",
             buttons:words.slice(2,4).map((text:string)=>({type:"QUICK_REPLY",text}))}])],
-        }] };
+        })) };
       });
       expect((await request(phone,language)).sendStatus).toHaveBeenCalledWith(409);
-      expect(query).not.toHaveBeenCalled();
-      expect(graph).toHaveBeenCalledTimes(2);
+      expect(query).toHaveBeenCalledTimes(1);
+      expect(graph).toHaveBeenCalledTimes(1);
       pending = false;
       const result = await request(phone,language);
       expect(result.status).toHaveBeenCalledWith(202);
       expect(result.json).toHaveBeenCalledWith({status:"pending"});
-      expect(graph).toHaveBeenCalledTimes(5);
-      for (const [,path] of graph.mock.calls.slice(0,4))
+      expect(graph).toHaveBeenCalledTimes(3);
+      for (const [,path] of graph.mock.calls.slice(0,2))
         expect(path.startsWith(sender.accountId + "/message_templates?")).toBe(true);
-      expect(graph.mock.calls[4][1]).toBe(sender.phoneId + "/messages");
-      expect(graph.mock.calls[4][2]).toMatchObject({to:phone.slice(1), template:{name:names[0],language:{code:locale}}});
+      expect(graph.mock.calls[2][1]).toBe(sender.phoneId + "/messages");
+      expect(graph.mock.calls[2][2]).toMatchObject({to:phone.slice(1), template:{name:names[0],language:{code:locale}}});
     });
   }
 }

@@ -1,4 +1,4 @@
-import {confirmMed} from "./routes/publicMed.mjs";
+import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
@@ -174,7 +174,6 @@ import { learningImageHandler } from "./routes/learningImages.js";
 import motivationRouter from "./routes/motivation.js";
 import { dbHealthHandler } from "./routes/dbHealth.js";
 import { db, pool } from "./db.js";
-import { accountBooking } from "./lib/consumerTrial.mjs";
 import vyvaDemoRouter from "./routes/vyvaDemo.js";
 import { getGooglePlacesApiKey, getGooglePlacesApiKeySource } from "./lib/googlePlacesKey.js";
 import { googlePlaceDetailsUrl } from "./lib/googlePlacesUrl.js";
@@ -280,16 +279,13 @@ app.post("/api/account/activities/med/confirm",
   rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), authMiddleware, requireUser,
   async (req,res) => {
     res.set("Cache-Control","private, no-store");
-    if (process.env.MED_REMINDERS_ENABLED !== "true" || process.env.B2C_PUBLIC_TRIAL !== "true" ||
+    if (process.env.MED_REMINDERS_ENABLED !== "true" ||
         process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
         !req.user?.authProvider || !req.is("application/json")) return res.sendStatus(403);
     const profile=req.get("X-VYVA-Profile");
     if (!profile || profile.length>128) return res.sendStatus(400);
     try {
-      const booking=await accountBooking(pool,req.user.id,profile,req.body?.phone);
-      if (!booking) return res.sendStatus(403);
-      res.locals.accountBooking=booking;
-      return await confirmMed(req,res);
+      return await accountMed(req,res);
     } catch { return res.sendStatus(503); }
   });
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
@@ -483,6 +479,7 @@ app.get("/api/health/db", authMiddleware, requireAdminUser, dbHealthHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
+app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);

@@ -39,7 +39,8 @@ it("limits disclosure to the exact wizard and keeps consent out of explicit save
   expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],completed:true,language:"fr",phone:""},origin);
   await send("loaded");
   await send("save");
-  expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({revision:"opaque",topics:["sport"]});
+  expect(api.mock.calls.map(([url])=>url)).toEqual(["/api/profile/companion","/api/profile/med","/api/profile/companion"]);
+  expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({revision:"opaque",topics:["sport"]});
 });
 
 it("clears an open frame after access is revoked without waiting for focus",async()=>{
@@ -49,4 +50,14 @@ it("clears an open frame after access is revoked without waiting for focus",asyn
   api.mockResolvedValueOnce({ok:false,status:403});
   await act(async()=>{await vi.advanceTimersByTimeAsync(30000);});
   expect(screen.queryByTitle("My activities")).toBeNull();
+});
+
+it("discloses only the paid destination suffix, never the subscription revision",async()=>{
+  api.mockResolvedValueOnce({ok:true,json:async()=>result})
+    .mockResolvedValueOnce({ok:true,json:async()=>({revision:"d".repeat(64),lastFour:"1234"})});
+  const {send,post}=open();
+  await send("ready");
+  expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],
+    completed:true,language:"fr",phone:"",medLastFour:"1234"},origin);
+  expect(api.mock.calls[1][1].headers).toEqual({"X-VYVA-Profile":"owner"});
 });
