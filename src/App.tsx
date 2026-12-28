@@ -287,6 +287,7 @@ const SettingsHome = lazy(() => import("./pages/settings/SettingsHome"));
 const AccountSettings = lazy(() => import("./pages/settings/AccountSettings"));
 const HealthDevicesSettings = lazy(() => import("./pages/settings/HealthDevicesSettings"));
 const NotificationsSettings = lazy(() => import("./pages/settings/NotificationsSettings"));
+const AccountActivities = lazy(() => import("./pages/settings/AccountActivities"));
 const ScheduledSupportSettings = lazy(() => import("./pages/settings/ScheduledSupportSettings"));
 const TrustedHelpSettings = lazy(() => import("./pages/settings/TrustedHelpSettings"));
 const CaregiverDashboardPage = lazy(() => import("./pages/CaregiverDashboardPage"));
@@ -1480,6 +1481,7 @@ const App = () => (
                   <Route path="/settings/account" element={<AppShell><AccountSettings /></AppShell>} />
                   <Route path="/settings/health-devices" element={<AppShell><HealthDevicesSettings /></AppShell>} />
                   <Route path="/settings/notifications" element={<AppShell><NotificationsSettings /></AppShell>} />
+                  {import.meta.env.VITE_ACCOUNT_ACTIVITIES === "true" && <Route path="/settings/activities" element={<AccountActivities />} />}
                   <Route path="/settings/scheduled-support" element={<AppShell><ScheduledSupportSettings /></AppShell>} />
                   <Route path="/settings/trusted-help" element={<AppShell><TrustedHelpSettings /></AppShell>} />
                   <Route path="/chat" element={<AppShell><ServiceGateRoute service="chat"><ChatScreen /></ServiceGateRoute></AppShell>} />
