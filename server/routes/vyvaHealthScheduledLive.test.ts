@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { PgDialect } from "drizzle-orm/pg-core";
 import express from "express";
 import request from "supertest";
 import { afterEach, expect, it, vi } from "vitest";
@@ -112,6 +113,44 @@ it("selects a sender by market, checks its own templates and never implicitly fa
   expect((await post({ ...preflight, market: "FR", transitionalMarket: "ES" })).body).toMatchObject({ senderRoute: "fr_sender" });
   expect((await post({ ...preflight, market: "DE" })).status).toBe(503);
   expect((await post({ type: "route", market: "ES" })).body).toMatchObject({ senderRoute: "health227" });
+  expect(graph).toHaveBeenCalledTimes(2);
+});
+
+it("preflights DRK-only renewed consent without sending and honors a later stop", async () => {
+  marketFixture();
+  const drk = "workspace_drk_workspace_fixture";
+  const phone = "+12025550123";
+  const renewedAt = new Date(Date.now() - 60000);
+  let stoppedAgain = false;
+  database.execute.mockImplementation(async query => {
+    const parsed = new PgDialect().sqlToQuery(query);
+    return { rows: [{ blocked: !parsed.params.includes(renewedAt.toISOString()) || stoppedAgain }] };
+  });
+  database.select.mockImplementation(() => ({ from: () => ({ where: condition => {
+    const { params } = new PgDialect().sqlToQuery(condition);
+    return {
+      orderBy: () => ({ limit: async () => params.includes(drk) && params.includes("1415540394986232") ? [{ createdAt: renewedAt }] : [] }),
+      limit: async () => [],
+    };
+  } }) }));
+  const graph = vi.fn<typeof fetch>().mockImplementation(async (raw, options) => {
+    expect(options?.method).toBe("GET");
+    const url = new URL(String(raw));
+    if (url.pathname.endsWith("/settings"))
+      return Response.json({ calling: { status: "ENABLED", call_icon_visibility: "DISABLE_ALL" } });
+    return Response.json({ data: [{ name: "vyva_brain_coach_dual_v1", language: "en_GB", status: "APPROVED", category: "UTILITY" }] });
+  });
+  vi.stubGlobal("fetch", graph);
+  const input = { type: "preflight", template: { mode: "dual", language: "en_GB" },
+    market: "DE", transitionalMarket: "ES", phone, workspaceId: drk };
+  expect((await post({ ...input, workspaceId: "workspace_other_fixture" })).body).toEqual({ code: "recipient_opted_out" });
+  expect(graph).not.toHaveBeenCalled();
+  const ready = await post(input);
+  expect(ready.status, ready.text).toBe(200);
+  expect(ready.body).toEqual({ ready: true, senderRoute: "health227" });
+  expect(graph).toHaveBeenCalledTimes(2);
+  stoppedAgain = true;
+  expect((await post(input)).body).toEqual({ code: "recipient_opted_out" });
   expect(graph).toHaveBeenCalledTimes(2);
 });
 

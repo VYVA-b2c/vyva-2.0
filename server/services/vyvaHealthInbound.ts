@@ -71,8 +71,9 @@ export async function saveHealthInbound(message: HealthInbound) {
   });
 }
 
-export async function healthContactOptedOut(recipient:string) {
-  const result=await db.execute(sql`select exists(select 1 from marketing_content_assets where metadata->>'inboundProvider'='meta' and metadata->>'senderPhoneNumberId'=${HEALTH_PHONE_ID} and metadata->>'recipientPhone'=${recipient} and metadata->>'optOut'='true') as blocked`);
+export async function healthContactOptedOut(recipient:string, since?: Date) {
+  const after = since ? sql`and created_at >= ${since.toISOString()}::timestamptz` : sql``;
+  const result=await db.execute(sql`select exists(select 1 from marketing_content_assets where metadata->>'inboundProvider'='meta' and metadata->>'senderPhoneNumberId'=${HEALTH_PHONE_ID} and metadata->>'recipientPhone'=${recipient} and metadata->>'optOut'='true' ${after}) as blocked`);
   return result.rows?.[0]?.blocked === true;
 }
 

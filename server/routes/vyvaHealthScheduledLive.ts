@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { communicationsLog } from "../../shared/schema.js";
@@ -13,6 +13,7 @@ const reportTemplateName = "vyva_brain_coach_progress_v1";
 const summaryReportTemplateName = "vyva_brain_coach_progress_v2";
 const summaryReportButton = "https://console.vyva.life/member/brain-coach/report#{{1}}";
 const optOutPurpose = "scheduled_brain_coach_whatsapp_optout";
+const optInPurpose = "scheduled_brain_coach_whatsapp_optin";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const ticket = z.string().regex(/^[a-f0-9]{64}$/);
 const language = z.enum(["en_GB", "de", "es", "fr", "pt_PT"]);
@@ -20,8 +21,10 @@ const mode = z.enum(["touch", "voice", "dual"]);
 const template = z.object({ mode, language }).strict();
 const market = z.string().regex(/^[A-Z]{2}$/);
 const routeKey = z.string().regex(/^[a-z0-9_]{1,60}$/);
+const workspaceId = z.string().regex(/^workspace_[a-z0-9_]{12,64}$/);
+const phone = z.string().regex(/^\+[1-9]\d{7,14}$/);
 const invite = z.object({
-  type: z.literal("invite"), occurrence: ticket, phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
+  type: z.literal("invite"), occurrence: ticket, phone, workspaceId: workspaceId.optional(),
   template, market: market.optional(), transitionalMarket: market.optional(), senderRoute: routeKey.optional(), touch: ticket.optional(), voice: ticket.optional(),
 }).strict();
 const reportParameter = z.string().min(1).max(500).refine(value => !/[\r\n\t]| {5}/.test(value));
@@ -36,7 +39,8 @@ const input = z.discriminatedUnion("type", [
     occurrence: ticket.optional(), phone: z.string().regex(/^\+[1-9]\d{7,14}$/).optional(), summary: z.literal(true).optional() }).strict(),
   report,
   z.object({ type: z.literal("route"), market }).strict(),
-  z.object({ type: z.literal("preflight"), template, market: market.optional(), transitionalMarket: market.optional() }).strict(),
+  z.object({ type: z.literal("preflight"), template, market: market.optional(), transitionalMarket: market.optional(),
+    phone: phone.optional(), workspaceId: workspaceId.optional() }).strict(),
   invite,
   z.object({ type: z.literal("call_end"), voiceHash: ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/) }).strict(),
   z.object({ type: z.literal("call"), ticket, callId: z.string().regex(/^wacid\.[\w+=/-]{1,250}$/),
@@ -64,8 +68,18 @@ export async function saveScheduledMarketOptOut(key: string, phone: string, mess
   });
 }
 
-export async function scheduledContactOptedOut(key: string, phone: string) {
-  if (await healthContactOptedOut(phone)) return true;
+export async function scheduledContactOptedOut(key: string, phone: string,
+  scope?: { workspaceId: string; sender: WhatsAppSender }) {
+  if (await healthContactOptedOut(phone)) {
+    if (!scope || scope.sender.id !== legacyHealthSender.id) return true;
+    const [consent] = await db.select({ createdAt: communicationsLog.created_at }).from(communicationsLog).where(and(
+      eq(communicationsLog.purpose, optInPurpose), eq(communicationsLog.status, "accepted"),
+      eq(communicationsLog.recipient, recipientHash(key, phone)),
+      sql`${communicationsLog.metadata}->>'workspaceId'=${scope.workspaceId}`,
+      sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${scope.sender.phoneId}`
+    )).orderBy(desc(communicationsLog.created_at)).limit(1);
+    if (!consent || await healthContactOptedOut(phone, consent.createdAt)) return true;
+  }
   const [record] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
     eq(communicationsLog.purpose, optOutPurpose), eq(communicationsLog.recipient, recipientHash(key, phone)))).limit(1);
   return Boolean(record);
@@ -84,7 +98,8 @@ export async function claimScheduledLiveCall(key: string, voiceTicket: string, c
   const [record] = await db.select({ id: communicationsLog.id, metadata: communicationsLog.metadata }).from(communicationsLog).where(scope).limit(1);
   const pinned = senderForReceipt(record?.metadata);
   if (!record || pinned?.id !== incomingSender.id || pinned.accountId !== incomingSender.accountId || pinned.phoneId !== incomingSender.phoneId) return false;
-  if (await scheduledContactOptedOut(key, phone)) return false;
+  const workspace = workspaceId.safeParse((record.metadata as { workspaceId?: unknown } | null)?.workspaceId);
+  if (await scheduledContactOptedOut(key, phone, workspace.success ? { workspaceId: workspace.data, sender: incomingSender } : undefined)) return false;
   const [claimed] = await db.update(communicationsLog).set({
     metadata: sql`${communicationsLog.metadata} || jsonb_build_object('callId', ${callId}::text)`,
   }).where(and(scope,
@@ -199,6 +214,10 @@ export async function postScheduledLive(req: Request, res: Response) {
       const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
       if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return res.sendStatus(503);
       if (operation.type === "route") return res.json({ ready: true, senderRoute: sender.id });
+      if (Boolean(operation.phone) !== Boolean(operation.workspaceId)) return res.sendStatus(400);
+      if (operation.phone && operation.workspaceId &&
+          await scheduledContactOptedOut(key, operation.phone, { workspaceId: operation.workspaceId, sender }))
+        return res.status(403).json({ code: "recipient_opted_out" });
       const name = templateName(operation.template, sender);
       const query = new URLSearchParams({ name, language: JSON.stringify([operation.template.language]),
         fields: "name,status,language,category", limit: "100" });
@@ -250,7 +269,8 @@ export async function postScheduledLive(req: Request, res: Response) {
     if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv] || operation.senderRoute !== sender.id))) return res.sendStatus(503);
     const body = scheduledInviteBody(operation, sender);
     if (!body) return res.sendStatus(400);
-    if (await scheduledContactOptedOut(key, operation.phone)) return res.sendStatus(403);
+    if (await scheduledContactOptedOut(key, operation.phone, operation.workspaceId ? { workspaceId: operation.workspaceId, sender } : undefined))
+      return res.status(403).json({ code: "recipient_opted_out" });
     const claimed = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${operation.occurrence}))`);
       const [prior] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
@@ -258,7 +278,7 @@ export async function postScheduledLive(req: Request, res: Response) {
       if (prior) return null;
       const [row] = await tx.insert(communicationsLog).values({
         purpose, recipient: recipientHash(key, operation.phone), channel: "whatsapp", status: "pending",
-        metadata: { occurrence: operation.occurrence, ...senderMetadata(sender), ...(operation.market ? { senderMarket: operation.market, ...(operation.transitionalMarket ? { transitionalMarket: operation.transitionalMarket } : {}) } : {}), ...(operation.voice ? { voiceHash: digest(operation.voice) } : {}) },
+        metadata: { occurrence: operation.occurrence, ...senderMetadata(sender), ...(operation.workspaceId ? { workspaceId: operation.workspaceId } : {}), ...(operation.market ? { senderMarket: operation.market, ...(operation.transitionalMarket ? { transitionalMarket: operation.transitionalMarket } : {}) } : {}), ...(operation.voice ? { voiceHash: digest(operation.voice) } : {}) },
       }).returning({ id: communicationsLog.id });
       return row;
     });
