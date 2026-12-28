@@ -9,7 +9,20 @@ import { CanonicalDetailFlowShell, CanonicalVoiceButton } from "@/components/Can
 import { apiFetch } from "@/lib/queryClient";
 import { useLanguage } from "@/i18n";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import "./reminders.css";
+
+function ActivitySetup({language}: {language: string}) {
+  const {user} = useAuth();
+  const navigate = useNavigate();
+  if (!user?.activeProfileId || user.needsProfileSelection || user.activeProfileRole !== "elder") return null;
+  const titles: Record<string, string> = {
+    en: "Set up activities with my profile", fr: "Configurer mes activités avec mon profil",
+    de: "Aktivitäten mit meinem Profil einrichten", es: "Configurar actividades con mi perfil",
+    pt: "Configurar atividades com o meu perfil",
+  };
+  return <MenuRow label={titles[language.slice(0,2)] ?? titles.en} icon={CalendarDays} onClick={() => navigate("/settings/activities")} />;
+}
 
 type Schedule = {
   id: string;
@@ -603,6 +616,7 @@ export default function ScheduledSupportSettings() {
               </section>
             )}
             <section className="rem-card rem-list" aria-label="Schedule and settings">
+              {import.meta.env.VITE_ACCOUNT_ACTIVITIES === "true" && <ActivitySetup language={language} />}
               <MenuRow label="Upcoming events" icon={CalendarDays} detail={scheduledEvents.length ? String(scheduledEvents.length) : undefined} onClick={() => setView("events")} />
               <MenuRow label="Activity history" icon={History} onClick={() => setView("history")} />
               <MenuRow label="Caregiver help" icon={ShieldCheck} detail={schedules.length ? permission : undefined} onClick={() => setView("access")} />
