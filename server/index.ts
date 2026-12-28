@@ -279,7 +279,7 @@ app.post(
 );
 // Same-origin account bookings. The frame never receives a session token or an entitlement.
 app.post("/api/account/activities/:activity/confirm",
-  rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), authMiddleware, requireUser,
+  rateLimit({ windowMs:60000,limit:10 }), (req,res,next)=>express.json({limit:req.params.activity==="med"?"48kb":"2kb"})(req,res,next), authMiddleware, requireUser,
   async (req,res) => {
     res.set("Cache-Control","private, no-store");
     if (process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
@@ -301,7 +301,7 @@ app.post("/api/account/activities/:activity/confirm",
     } catch { return res.sendStatus(503); }
   });
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
-app.post("/api/public/med/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmMed);
+app.post("/api/public/med/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"48kb"}), confirmMed);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
 app.post("/api/public/brain/session/preview", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), previewBrain);
