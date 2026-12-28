@@ -70,6 +70,7 @@ const journey=(()=>{
  }
  function onlyWellness(){return !wellnessScheduling&&list().length===1&&list()[0]===5}
  function route(){
+  if(hasCompanion())window.accountProfile?.restore()
   if(window.tripSelected && pending()===undefined && !window.tripComplete){
    openTrip(window.onboardingLanguage,$('#size').getAttribute('aria-pressed')==='true',()=>route())
    return ''
@@ -164,6 +165,7 @@ const journey=(()=>{
    }
   }
   if(hasCompanion())personal.review(box,k=>{const message=prefs(k);if(spoken)send(message)},!checkin.message())
+  if(hasCompanion())window.accountProfile?.review(box)
   contacts.render(box,true,true,()=>{})
   button(box.querySelector('.contactPanel'),'Modifier mes coordonnées',()=>showEnd('contact'))
   for(const node of box.querySelectorAll('article,.prefCard,.contactPanel')){

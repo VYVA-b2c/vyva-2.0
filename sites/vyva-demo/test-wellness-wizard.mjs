@@ -332,6 +332,8 @@ try {
     assert.ok(await contact.isVisible());
     assert.equal(await localized.locator(".practiceLinks a").count(),0);
     await localized.evaluate(()=>contacts.update({telephone:"+34600000000"}));
+    assert.equal(await localized.evaluate(()=>!!window.accountProfile||personal.hasProfile),false);
+    assert.ok(!calls.includes("/api/profile/companion"));
     await localized.locator('#journey [data-activity="5"]').waitFor({state:"attached",timeout:5000});
     assert.equal(await localized.locator("#journey .prefCard").count(),0);
     // Companion added alongside Wellness still gets its optional profile, once.

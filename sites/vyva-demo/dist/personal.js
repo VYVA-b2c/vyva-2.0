@@ -258,10 +258,12 @@ const personal=(()=>{
    btn(el,label,()=>{edit(k)});box.append(el)
   }
   const lines=profile?[profile.sujets.map(key=>topics[key]).join(', ')].filter(Boolean):[]
-  card('profil',lines,lines.length?'Modifier mon profil':'Ajouter mes préférences')
+  card('profil',lines,lines.length||window.accountProfile?'Modifier mon profil':'Ajouter mes préférences')
   if(hasCalls)card('proche',complete(contact)?[contact.nom,contact.lien,'Téléphone · '+phones.prefix(contact.country)+' … '+contact.numero.replace(/\D/g,'').slice(-4),triggers[contact.quand],channelText(contact.canal),'Accords confirmés'].filter(Boolean):[],complete(contact)?'Modifier le contact':'Ajouter un proche')
  }
- return {forCheckin(){
+ return {restore(codes){
+  if(!profile&&Array.isArray(codes)&&codes.every(k=>Object.hasOwn(topics,k)))profile={sujets:[...codes]}
+ },forCheckin(){
   const data={}
   if(profile)data.profil={sujets:[...profile.sujets]}
   if(data.profil&&contacts.nickname())data.profil.surnom=contacts.nickname()
