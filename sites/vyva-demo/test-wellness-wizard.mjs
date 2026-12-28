@@ -161,7 +161,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   if(capture)await capture("jeux");
   await proceed(page);
   await check("seance");
-  await choose(page,"rythme","modere");
+  assert.equal(await box(page).locator('[data-key="rythme"]').count(),0);
   assert.ok(await box(page).locator("[data-next]").isDisabled());
   await choose(page,"duree","10");
   if(capture)await capture("seance");
@@ -271,8 +271,10 @@ try {
     await proceed(localized);
     await choose(localized,"jeux","tai-chi");
     await proceed(localized);
-    await choose(localized,"rythme","modere");
+    assert.equal(await box(localized).locator('[data-key="rythme"]').count(),0);
+    assert.equal(await box(localized).locator('[data-key="duree"]').count(),5);
     await choose(localized,"duree","10");
+    assert.equal((await settings(localized)).rythme,"modere");
     await proceed(localized);
     await choose(localized,"jours","weekend");
     await choose(localized,"heure","10:00");
@@ -308,6 +310,7 @@ try {
     await choose(localized,"canal","whatsapp");
     await proceed(localized);
     assert.equal(await current(localized),"ok");
+    assert.ok(!(await localized.evaluate(()=>wellness.recapRows().some(row=>row.key==="rythme"))));
     assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
       sessionLabel+await formatDate("2029-01-06"));
     if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
@@ -454,7 +457,7 @@ try {
   await proceed(zoned);
   await choose(zoned,"jeux","garden");
   await proceed(zoned);
-  await choose(zoned,"rythme","modere");
+  assert.equal(await box(zoned).locator('[data-key="rythme"]').count(),0);
   await choose(zoned,"duree","10");
   await proceed(zoned);
   await choose(zoned,"jours","quotidien");
@@ -502,7 +505,7 @@ try {
   await hear(late,"tai chi");
   await hear(late,"continuer");
   assert.equal(await current(late),"seance");
-  await hear(late,"doux");
+  assert.equal(await box(late).getAttribute("data-question"),"duree");
   await hear(late,"dix");
   assert.equal((await settings(late)).duree,"10");
   assert.equal(await current(late),"seance");
