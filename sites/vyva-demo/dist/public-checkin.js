@@ -9,6 +9,18 @@ const checkinInvite=(()=>{
  const active=()=>medSelected()||topicsChosen.has(0)||topicsChosen.has(1)||wellnessLive()&&topicsChosen.has(5)
  const names={es:'espagnol',fr:'français',de:'allemand',en:'anglais',pt:'portugais'}
  if(/^#checkin(-once)?=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)
+ const medText={
+  en:['Med Manager has its own 7 days from your first Med Manager confirmation on WhatsApp. Up to 28 reminders, 4 per day. One trial per number. No automatic charge. Confirming replaces your trial schedule. Changes and STOP MED do not restart the trial.',
+   'I want Med Manager reminders on WhatsApp.','Request confirmation','Check WhatsApp','Med Manager is awaiting confirmation. Tap Confirm within 24 hours to start or update reminders, or Cancel to keep your current settings.','Confirm each activity separately.','Review my choices','Other activities'],
+  fr:['Med Manager a son propre essai de 7 jours dès votre première confirmation Med Manager sur WhatsApp. Jusqu’à 28 rappels, 4 par jour. Un essai par numéro, sans débit automatique. La confirmation remplace vos horaires d’essai. Les modifications et STOP MED ne relancent pas l’essai.',
+   'Je souhaite recevoir mes rappels Med Manager sur WhatsApp.','Recevoir la confirmation','Vérifiez WhatsApp','Med Manager attend votre confirmation. Appuyez sur Confirmer sous 24 h pour activer ou modifier vos rappels, ou sur Annuler pour conserver vos réglages.','Confirmez chaque activité séparément.','Revoir mes choix','Autres activités'],
+  es:['Med Manager tiene su propia prueba de 7 días desde tu primera confirmación de Med Manager por WhatsApp. Hasta 28 recordatorios, 4 al día. Una prueba por número, sin cobro automático. Al confirmar sustituyes tu horario de prueba. Los cambios y STOP MED no reinician la prueba.',
+   'Quiero recibir recordatorios de Med Manager por WhatsApp.','Solicitar confirmación','Revisa WhatsApp','Med Manager espera tu confirmación. Pulsa Confirmar en 24 horas para activar o cambiar tus recordatorios, o Cancelar para conservar tu configuración.','Confirma cada actividad por separado.','Revisar mis opciones','Otras actividades'],
+  de:['Med Manager hat eine eigene Testphase von 7 Tagen ab Ihrer ersten Med Manager-Bestätigung auf WhatsApp. Bis zu 28 Erinnerungen, 4 pro Tag. Ein Test pro Nummer, keine automatische Abbuchung. Die Bestätigung ersetzt Ihren Testzeitplan. Änderungen und STOP MED starten den Test nicht neu.',
+   'Ich möchte Med Manager-Erinnerungen per WhatsApp erhalten.','Bestätigung anfordern','WhatsApp prüfen','Die Bestätigung für Med Manager steht aus. Tippen Sie innerhalb von 24 Stunden auf Bestätigen, um Erinnerungen zu starten oder zu ändern, oder auf Abbrechen, um Ihre Einstellungen zu behalten.','Bestätigen Sie jede Aktivität einzeln.','Auswahl prüfen','Andere Aktivitäten'],
+  pt:['O Med Manager tem um período experimental próprio de 7 dias a partir da primeira confirmação do Med Manager no WhatsApp. Até 28 lembretes, 4 por dia. Uma experiência por número, sem cobrança automática. A confirmação substitui o horário experimental. As alterações e STOP MED não reiniciam o período.',
+   'Quero receber lembretes do Med Manager pelo WhatsApp.','Pedir confirmação','Verifique o WhatsApp','O Med Manager aguarda confirmação. Toque em Confirmar em 24 horas para ativar ou alterar os lembretes ou em Cancelar para manter as definições.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
+ }
  let sending=false
  function render(box){
   if(!active())return false
@@ -19,6 +31,8 @@ const checkinInvite=(()=>{
   const total=Number(hasMed)+Number(hasCheck)+Number(hasBrain)+Number(!!w)
   const b=hasBrain?brain.settings():null
   const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
+  const words=hasMed?medText[language]:null
+  if(hasMed&&!words)return true
   const channel=({appel:'phone',whatsapp:'whatsapp'})[p?.canal]||(!p&&hasMed?'whatsapp':null)
   const panel=document.createElement('section')
   panel.className='nextSteps publicSchedule'
@@ -27,7 +41,9 @@ const checkinInvite=(()=>{
    const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
   }
   if(location.hash!=='#account-activities'){
-   line('p',{"en":"Your 7 days start with the first WhatsApp confirmation. All activities share 10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages. Confirmations are free. One trial per number. No automatic charge.","fr":"Les 7 jours commencent à la première confirmation WhatsApp. Toutes activités confondues, 10 min d’appel (5 max. par appel) et 50 messages WhatsApp envoyés, hors confirmations. Un essai par numéro, sans débit automatique.","es":"Los 7 días empiezan con la primera confirmación por WhatsApp. En total, 10 min de llamadas (máx. 5 por llamada) y 50 mensajes de WhatsApp enviados, sin contar confirmaciones. Una prueba por número, sin cobro automático.","de":"Die 7 Tage beginnen mit der ersten WhatsApp-Bestätigung. Insgesamt 10 Gesprächsminuten (max. 5 je Anruf) und 50 ausgehende WhatsApp-Nachrichten ohne Bestätigungen. Ein Test pro Nummer. Keine automatische Abbuchung.","pt":"Os 7 dias começam na primeira confirmação por WhatsApp. No total, 10 min de chamadas (máx. 5 por chamada) e 50 mensagens WhatsApp enviadas, sem contar confirmações. Uma experiência por número, sem cobrança automática."}[language])
+   if(hasMed)line('p',words[0])
+   if(hasMed&&total>1)line('strong',words[7])
+   if(!hasMed||total>1)line('p',{"en":"Your 7 days start with the first WhatsApp confirmation. These activities share 10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages. Confirmations are free. One trial per number. No automatic charge.","fr":"Les 7 jours commencent à la première confirmation WhatsApp. Pour ces activités, 10 min d’appel (5 max. par appel) et 50 messages WhatsApp envoyés, hors confirmations. Un essai par numéro, sans débit automatique.","es":"Los 7 días empiezan con la primera confirmación por WhatsApp. En total, 10 min de llamadas (máx. 5 por llamada) y 50 mensajes de WhatsApp enviados, sin contar confirmaciones. Una prueba por número, sin cobro automático.","de":"Die 7 Tage beginnen mit der ersten WhatsApp-Bestätigung. Insgesamt 10 Gesprächsminuten (max. 5 je Anruf) und 50 ausgehende WhatsApp-Nachrichten ohne Bestätigungen. Ein Test pro Nummer. Keine automatische Abbuchung.","pt":"Os 7 dias começam na primeira confirmação por WhatsApp. No total, 10 min de chamadas (máx. 5 por chamada) e 50 mensagens WhatsApp enviadas, sem contar confirmações. Uma experiência por número, sem cobrança automática."}[language])
    if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
   }
   if(!phone||contacts.availability()){
@@ -77,15 +93,14 @@ const checkinInvite=(()=>{
    info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
    enhanced=true
   }
-  line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
-  if(hasMed)line('small',({
-   fr:'Rappels WhatsApp pendant l’essai uniquement. Ils remplacent vos rappels Med Manager précédents. Pour arrêter, envoyez STOP MED.',
-   en:'WhatsApp reminders last only during the trial and replace your previous Med Manager schedule. Send STOP MED to stop.',
-   de:'WhatsApp-Erinnerungen gelten nur im Testzeitraum und ersetzen den bisherigen Med Manager-Plan. Zum Beenden STOP MED senden.',
-   es:'Los recordatorios por WhatsApp solo duran durante la prueba y sustituyen los anteriores de Med Manager. Envía STOP MED para parar.',
-   pt:'Os lembretes do WhatsApp só duram durante a experiência e substituem os anteriores do Med Manager. Envie STOP MED para parar.'
-  })[language])
-  const action=line('button','Recevoir la confirmation')
+  let consent
+  if(hasMed){
+   const label=line('label','')
+   consent=document.createElement('input')
+   consent.type='checkbox'
+   label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
+  }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
+  const action=line('button',words?.[2]||'Recevoir la confirmation')
   action.type='button';action.className='primary'
   const note=line('p','')
   if(total>1)line('small','Une confirmation par programme.')
@@ -102,7 +117,8 @@ const checkinInvite=(()=>{
   }
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(hasMed&&!consent.checked){note.textContent=words[1];consent.focus();return}
+   if(hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -155,7 +171,7 @@ const checkinInvite=(()=>{
       return
      }
      medSent=true
-     line('small','Med Manager · WhatsApp ✓')
+     line('small',words[4])
     }
     if(hasCheck){
     const res=await confirmActivity('checkin',{
@@ -168,15 +184,20 @@ const checkinInvite=(()=>{
     }
     if(!box.contains(panel))return
     const title=document.createElement('h2')
-    title.textContent='Vérifiez WhatsApp'
+    title.textContent=words?.[3]||'Vérifiez WhatsApp'
     box.replaceChildren(title,panel)
     panel.replaceChildren();panel.className='nextSteps'
+    if(hasMed){
+     line('p',words[4])
+     if(total>1)line('p',words[5])
+    }else{
     line('p','VYVA a envoyé '+(total>1?total+' demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')
     if(w||hasBrain||total>1)line('p',total>1?'Confirmez chaque programme séparément dans WhatsApp.':w?'Confirmez le message pour activer vos séances bien-être.':'Confirmez dans le message pour activer Brain Coach.')
     else line('p','Appuyez sur « '+({fr:'Confirmer',es:'Confirmar',en:'Confirm',de:'Bestätigen',pt:'Confirmar'})[language]+' » dans le message pour activer '+(channel==='phone'?'vos appels.':'vos messages WhatsApp.'))
+    }
     if(topicsChosen.has(5)){if(!w)line('p','Les séances bien-être ne sont pas programmées automatiquement.');practice.links(panel)}
-    line('small','La demande expire dans 24 h.')
-    const back=line('button','Revoir mes choix')
+    if(!hasMed)line('small','La demande expire dans 24 h.')
+    const back=line('button',words?.[6]||'Revoir mes choix')
     back.onclick=()=>journey.start(false)
     title.tabIndex=-1;title.focus()
    }catch{
@@ -184,7 +205,7 @@ const checkinInvite=(()=>{
    }finally{
     sending=false
     locked.forEach(b=>b.disabled=false)
-    action.textContent='Recevoir la confirmation'
+    action.textContent=words?.[2]||'Recevoir la confirmation'
    }
   }
   return true
