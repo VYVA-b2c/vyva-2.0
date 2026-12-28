@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { z } from "zod";
-import { consoleLink, consoleOrigin, solutionLinks, type Solution } from "./workspaceAdmin";
+import { consoleLink, consoleOrigin, directoryFor, existingDirectories, solutionLinks, workspacePath, type Solution } from "./workspaceAdmin";
 import { establishConsoleSession, launchConsole } from "./consoleHandoff";
 import "./workspace-directory.css";
 
@@ -132,6 +132,9 @@ function WorkspaceRow({ row, solution, onSaved }: { row: Workspace; solution: So
 
 export default function WorkspaceDirectory({ solution }: { solution: Solution }) {
   const { pathname } = useLocation();
+  const related = "parent" in solution
+    ? directoryFor(solution.parent)
+    : existingDirectories.find((item) => item.parent === solution.key);
   const preview = pathname.startsWith("/dev/");
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState("");
@@ -193,12 +196,15 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
           <span className="ico c1"><Icon size={26} /></span>
           <div><h1>{solution.label}</h1><p>Workspace administration</p></div>
         </div>
-        <div className="ws-links">
+        {!("parent" in solution) && <div className="ws-links">
           <ConsoleAction href={links.demo} handoff><Plus size={19} /> New demo</ConsoleAction>
           <ConsoleAction href={links.setup} handoff primary><Plus size={19} /> New customer</ConsoleAction>
-        </div>
+        </div>}
       </div>
       <nav className="ws-links" aria-label="Console tools">
+        {related && <Link to={workspacePath(related.key, pathname)}>
+          {"parent" in solution ? related.label : "Existing " + related.label + " workspaces"}
+        </Link>}
         <ConsoleAction href={links.accounts}>Manage customers</ConsoleAction>
         <ConsoleAction href={links.applications}>Applications</ConsoleAction>
         <ConsoleAction href={links.invitations}>Invitations</ConsoleAction>

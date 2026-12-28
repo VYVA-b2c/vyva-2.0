@@ -13,10 +13,10 @@ const data = {
   rows: [{ id: "ws_2", name: "North", mode: "setup", status: "active", kind: "customer",
     accountName: "City", accountId: "account_1", accountStatus: "active", readiness: null }],
 };
-function open() {
+function open(vertical = data.vertical) {
   const tab = { opener: {}, document: { title: "", body: { textContent: "" } }, location: { replace: vi.fn() } };
   vi.stubGlobal("open", () => tab);
-  render(<MemoryRouter><WorkspaceDirectory solution={solutions[0]} /></MemoryRouter>);
+  render(<MemoryRouter><WorkspaceDirectory solution={solutions.find(item => item.key === vertical)!} /></MemoryRouter>);
   return tab;
 }
 afterEach(() => {
@@ -24,15 +24,15 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it.each([
-  ["New customer", "/platform/accounts/new?product=home_care"],
-  ["New demo", "/platform/accounts/new?product=home_care&classification=demo"],
-  ["Add workspace", "/platform/accounts/account_1?section=Workspace&addWorkspace=1&product=home_care"],
-])("opens %s using the exact same target for issue, exchange and continuation", async (label, target) => {
+it.each(solutions.flatMap(({key}) => [
+  ["New customer", key, "/platform/accounts/new?product=" + key],
+  ["New demo", key, "/platform/accounts/new?product=" + key + "&classification=demo"],
+  ["Add workspace", key, "/platform/accounts/account_1?section=Workspace&addWorkspace=1&product=" + key],
+]))("opens %s for %s using the exact same target for issue, exchange and continuation", async (label, vertical, target) => {
   vi.mocked(apiFetch).mockResolvedValueOnce(Response.json({code}));
-  const send = vi.fn().mockResolvedValueOnce(Response.json(data)).mockResolvedValueOnce(new Response(null,{status:204}));
+  const send = vi.fn().mockResolvedValueOnce(Response.json({...data,vertical})).mockResolvedValueOnce(new Response(null,{status:204}));
   vi.stubGlobal("fetch",send);
-  const tab = open();
+  const tab = open(vertical);
   fireEvent.click(await screen.findByText("North"));
   fireEvent.click(screen.getByText(label));
   await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(
