@@ -7,6 +7,14 @@ import { getToken } from "@/lib/auth";
 
 const wizard = "https://vyva-demo.mokadigital.chatgpt.site";
 const endpoint = "/api/profile/companion";
+const medEndpoint = "/api/profile/med";
+const medPrompts: Record<string,string> = {
+  en:"Request a Med Manager confirmation on WhatsApp using your subscription for",
+  fr:"Demander une confirmation Med Manager sur WhatsApp avec votre abonnement au",
+  es:"¿Solicitar una confirmación de Med Manager por WhatsApp con tu suscripción para",
+  de:"Mit Ihrem Abo eine Med Manager-Bestätigung per WhatsApp anfordern für",
+  pt:"Pedir uma confirmação do Med Manager pelo WhatsApp com a sua subscrição para",
+};
 const labels: Record<string, string[]> = {
   en: ["Back", "My activities", "Please reopen activities from your profile."],
   fr: ["Retour", "Mes activités", "Rouvrez les activités depuis votre profil."],
@@ -32,6 +40,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
     if (!id || window.top !== window) { setStatus("error"); return; }
     const controller = new AbortController();
     const headers = {"X-VYVA-Profile": id};
+    let medRevision = "", lastFour = "", medBusy = false;
     let connected = false, saving = false, revision = "";
     const fail = () => {
       if (frame.current) frame.current.style.visibility = "hidden";
@@ -68,11 +77,45 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
           if (!response.ok) return fail();
           const {revision: version, topics, completed, nickname, phone, language} = await response.json();
           if (controller.signal.aborted || getToken() !== token || !version) return;
+          // Keep the subscription binding in the authenticated parent.
+          try {
+            const access=await apiFetch(medEndpoint,{headers,cache:"no-store",redirect:"error",
+              signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)])});
+            if (access.ok) {
+              const med=await access.json();
+              if (/^[0-9a-f]{64}$/.test(med.revision) && /^\d{4}$/.test(med.lastFour)) {
+                medRevision=med.revision;
+                lastFour=med.lastFour;
+              }
+            }
+          } catch { /* Optional feature. Keep the existing interests flow available. */ }
+          if (controller.signal.aborted || getToken()!==token) return;
           revision = version;
-          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language}, wizard);
+          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
         } else if (event.data?.type === "activities:loaded" && revision) {
           window.clearTimeout(timer);
           setStatus("ready");
+        } else if (event.data?.type === "activities:med" && revision && medRevision && !medBusy) {
+          const {times,days,start,interval,timeZone,language,requestId} = event.data;
+          if (typeof requestId !== "string" || typeof language !== "string" ||
+              !Object.hasOwn(medPrompts, language) || !Array.isArray(times) ||
+              times.length<1 || times.length>4 || !times.every(t=>typeof t==="string" && /^\d\d:\d\d$/.test(t)) ||
+              typeof timeZone !== "string" || !/^[A-Za-z_+\-/0-9]{1,80}$/.test(timeZone)) return;
+          const report = (result:string) => child.postMessage({type:"activities:medResult",requestId,result},wizard);
+          if (!window.confirm(medPrompts[language]+" •••• "+lastFour+"?\n"+times.join(", ")+" ("+timeZone+")")) {
+            report("cancelled");
+            return;
+          }
+          medBusy=true;
+          try {
+            const response=await apiFetch("/api/account/activities/med/confirm",{method:"POST",headers,redirect:"error",
+              signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]),
+              body:JSON.stringify({revision:medRevision,times,days,start,interval,timeZone,language,consent:true})});
+            const accepted=response.status===202 && (await response.json()).status==="pending";
+            if (!controller.signal.aborted && getToken()===token) report(accepted?"pending":"error");
+          } catch {
+            if (!controller.signal.aborted) report("error");
+          } finally { medBusy=false; }
         } else if (event.data?.type === "activities:save" && revision && !saving) {
           saving = true;
           timer = window.setTimeout(fail, 15000);

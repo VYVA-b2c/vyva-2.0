@@ -35,6 +35,9 @@ jobs:
         run: |
           node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-consumer-trial.mjs
           node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-trial.mjs
+          node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-paid.mjs
+          node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-notices.mjs
+          DATABASE_URL=postgresql://localhost:1/test node --import tsx --import ./scripts/med-offline-guard.mjs scripts/med-release-readiness.mjs
           node ./scripts/run-vitest.mjs --project=shared scripts/publicMed.test.ts
 
   quality:
