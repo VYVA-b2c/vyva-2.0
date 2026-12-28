@@ -102,7 +102,7 @@ const checkinInvite=(()=>{
    consent.type='checkbox'
    label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
   }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
-  if(/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
+  if(location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
     const opt=line('label','')
     trialOffers=document.createElement('input')
     trialOffers.type='checkbox'

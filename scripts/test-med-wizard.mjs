@@ -52,7 +52,12 @@ try {
         const final=box.innerText;
         location.hash="account-activities";
         topicsChosen.delete(0);
-        return {initial,final,invalid,sent,active:checkinInvite.active()};
+        const active=checkinInvite.active();
+        topicsChosen.add(0);
+        box.replaceChildren();
+        checkinInvite.render(box);
+        if(box.querySelector("input[type=checkbox]"))throw Error("Account upgrade offer");
+        return {initial,final,invalid,sent,active};
       },interval);
       assert.match(result.invalid,/HH:MM/);
       assert.match(result.initial,/28/);

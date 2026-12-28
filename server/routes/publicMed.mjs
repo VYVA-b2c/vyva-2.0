@@ -50,6 +50,14 @@ const offersEnabled=()=>process.env.VYVA_TRIAL_NOTICES_ENABLED==="true" &&
 
 export async function runMed() {
   const deps={db:pool,key:key(),routeFor:forPhone,eligible,send,graph};
+  // Slow Graph reads must not delay a time-sensitive reminder.
+  const reminders=enabled() ? runSchedule(purpose,row=>{
+    // Keep an expired consent source until the final notice has been evaluated.
+    const plan=row.metadata?.active;
+    if(plan?.trial && plan.trialEndsAt<=Date.now())return;
+    return dispatchMed(row,deps);
+  }) : Promise.resolve();
+  const result=Promise.allSettled([reminders]);
   let failures=0;
   try {
     if (offersEnabled()) {
@@ -69,10 +77,8 @@ export async function runMed() {
       }));
     }
   } finally {
-    if(enabled()) {
-      await maintainMed(pool);
-      await runSchedule(purpose,row=>dispatchMed(row,deps));
-    }
+    if ((await result)[0].status==="rejected") failures++;
+    if(enabled()) await maintainMed(pool);
   }
   if(failures)throw Error("VYVA trial notice delivery incomplete");
 }
