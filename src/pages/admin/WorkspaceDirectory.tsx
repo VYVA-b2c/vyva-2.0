@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { ChevronDown, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { z } from "zod";
 import { consoleLink, consoleOrigin, solutionLinks, type Solution } from "./workspaceAdmin";
+import { establishConsoleSession, launchConsole } from "./consoleHandoff";
 import "./workspace-directory.css";
 
 const modes = { all: "All", setup: "In setup", pilot: "Pilot", live: "Live" };
@@ -26,11 +27,11 @@ type Directory = z.infer<typeof directorySchema>;
 type Workspace = Directory["rows"][number];
 const initial = { scope: "customers", status: "", mode: "", q: "", page: 1 };
 
-function ConsoleAction({ href, children, primary }: {
-  href: string; children: ReactNode; primary?: boolean;
+function ConsoleAction({ href, children, primary, handoff }: {
+  href: string; children: ReactNode; primary?: boolean; handoff?: boolean;
 }) {
   return (
-    <a className={primary ? "mainbtn" : "text"} href={href} target="_blank" rel="noopener noreferrer">
+    <a className={primary ? "mainbtn" : "text"} href={href} onClick={handoff ? launchConsole : undefined} target="_blank" rel="noopener noreferrer">
       {children} <ExternalLink size={16} aria-hidden />
     </a>
   );
@@ -88,7 +89,7 @@ function WorkspaceType({ row, onSaved }: { row: Workspace; onSaved: (message: st
   </form>;
 }
 
-function WorkspaceRow({ row, onSaved }: { row: Workspace; onSaved: (message: string) => void }) {
+function WorkspaceRow({ row, solution, onSaved }: { row: Workspace; solution: Solution; onSaved: (message: string) => void }) {
   const account = "accounts/" + encodeURIComponent(row.accountId);
   const target = account + "?reviewWorkspace=" + encodeURIComponent(row.id);
   return (
@@ -116,7 +117,7 @@ function WorkspaceRow({ row, onSaved }: { row: Workspace; onSaved: (message: str
           <ConsoleAction href={consoleLink(target + "&section=Workspace")}>Configure workspace</ConsoleAction>
           <ConsoleAction href={consoleLink(account)}>Customer account</ConsoleAction>
           {row.kind === "customer" && row.accountStatus === "active" && row.status === "active" &&
-            <ConsoleAction href={consoleLink(account + "?section=Workspace&addWorkspace=1")}>Add workspace</ConsoleAction>}
+            <ConsoleAction handoff href={consoleLink(account + "?section=Workspace&addWorkspace=1&product=" + solution.key)}>Add workspace</ConsoleAction>}
           <ConsoleAction href={consoleLink(target + "&section=Access")}>People &amp; access</ConsoleAction>
           <ConsoleAction href={consoleLink(target + "&section=Activity")}>Account activity</ConsoleAction>
           {row.kind === "customer" && row.accountStatus === "active" &&
@@ -157,9 +158,14 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
       ...filters, page: String(filters.page), vertical: solution.key,
     });
     async function load() {
-      const response = await fetch(consoleOrigin + "/api/v1/platform/workspace-directory?" + params, {
+      const directory = () => fetch(consoleOrigin + "/api/v1/platform/workspace-directory?" + params, {
         credentials: "include", cache: "no-store", signal: controller.signal, referrerPolicy: "no-referrer",
       });
+      let response = await directory();
+      if (active && (response.status === 401 || response.status === 403) &&
+          await establishConsoleSession(solutionLinks(solution.key).accounts) && active) {
+        response = await directory();
+      }
       if (!active) return;
       if (response.status === 401 || response.status === 403) {
         setError("access");
@@ -187,7 +193,10 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
           <span className="ico c1"><Icon size={26} /></span>
           <div><h1>{solution.label}</h1><p>Workspace administration</p></div>
         </div>
-        <ConsoleAction href={links.setup} primary><Plus size={19} /> New customer</ConsoleAction>
+        <div className="ws-links">
+          <ConsoleAction href={links.demo} handoff><Plus size={19} /> New demo</ConsoleAction>
+          <ConsoleAction href={links.setup} handoff primary><Plus size={19} /> New customer</ConsoleAction>
+        </div>
       </div>
       <nav className="ws-links" aria-label="Console tools">
         <ConsoleAction href={links.accounts}>Manage customers</ConsoleAction>
@@ -245,7 +254,7 @@ export default function WorkspaceDirectory({ solution }: { solution: Solution })
             {!data ? <p className="blank" role="status">Loading workspaces…</p> :
               data.rows.length ? <>
                 <div className="ws-columns" aria-hidden><span>Workspace / customer</span><span>Deployment</span><span>Status &amp; setup</span></div>
-                {data.rows.map(row => <WorkspaceRow row={row} key={row.id} onSaved={message => { setNotice(message); refresh(); }} />)}
+                {data.rows.map(row => <WorkspaceRow solution={solution} row={row} key={row.id} onSaved={message => { setNotice(message); refresh(); }} />)}
               </> : <div className="blank"><p role="status">No workspaces match this view.</p>
                 {filters.scope === "customers" && <button className="text" onClick={() => filter({ scope: "all" })}>Include demos and QA</button>}
               </div>}

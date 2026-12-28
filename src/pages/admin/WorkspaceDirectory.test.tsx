@@ -42,7 +42,7 @@ it("links each solution to one workspace directory and loads the console session
   expect(new URL(link.href).searchParams.get("return_to")).toBe("/platform/accounts/account_1?reviewWorkspace=ws_South&section=Workspace");
   expect(link.rel).toBe("noopener noreferrer");
   const add = screen.getAllByText("Add workspace")[1].closest("a")!;
-  expect(new URL(add.href).searchParams.get("return_to")).toBe("/platform/accounts/account_1?section=Workspace&addWorkspace=1");
+  expect(new URL(add.href).searchParams.get("return_to")).toBe("/platform/accounts/account_1?section=Workspace&addWorkspace=1&product=post_discharge");
   expect(screen.getAllByText("Account activity")[1].closest("a")!.href).toContain("section%3DActivity");
   expect(screen.getAllByText("Usage & allowances")[1].closest("a")!.href).toContain("allowances%3Faccount%3Daccount_1");
 });

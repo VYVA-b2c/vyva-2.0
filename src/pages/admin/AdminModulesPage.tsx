@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/queryClient";
 import BrainCoachTestPanel from "./BrainCoachTestPanel";
 import { Row, useAreas, type Tool } from "./AdminMenu";
 import { solutions, solutionLinks, workspacePath } from "./workspaceAdmin";
+import { launchConsole } from "./consoleHandoff";
 import WorkspaceDirectory from "./WorkspaceDirectory";
 import art from "./admin-review.svg";
 
@@ -289,6 +290,7 @@ function ConsoleLinks() {
                   key={label}
                   className="text-purple-800"
                   href={path}
+                  onClick={label === "Set Up" ? launchConsole : undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
