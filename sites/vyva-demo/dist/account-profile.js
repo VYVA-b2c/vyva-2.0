@@ -17,11 +17,11 @@
   pt:['Guardar interesses no meu perfil','A guardar…','Interesses guardados','Não foi possível guardar. Volte a abrir as atividades.']
  }
  const medCopy={
-  en:['Your subscription covers up to four WhatsApp reminders per day. Confirming replaces your current schedule. Send STOP MED to stop.','Request confirmation','Check WhatsApp and tap Confirm to activate your reminders.','Request unconfirmed. Check WhatsApp before trying again.'],
-  fr:['Votre abonnement inclut jusqu’à quatre rappels WhatsApp par jour. La confirmation remplace vos horaires actuels. Envoyez STOP MED pour arrêter.','Demander une confirmation','Sur WhatsApp, appuyez sur Confirmer pour activer vos rappels.','Demande non confirmée. Vérifiez WhatsApp avant de réessayer.'],
-  es:['Tu suscripción incluye hasta cuatro recordatorios diarios por WhatsApp. Al confirmar sustituyes tu horario actual. Envía STOP MED para parar.','Solicitar confirmación','Pulsa Confirmar en WhatsApp para activar tus recordatorios.','Solicitud sin confirmar. Revisa WhatsApp antes de intentarlo de nuevo.'],
-  de:['Ihr Abo enthält bis zu vier WhatsApp-Erinnerungen pro Tag. Mit der Bestätigung ersetzen Sie Ihren Zeitplan. Zum Beenden STOP MED senden.','Bestätigung anfordern','Tippen Sie in WhatsApp auf Bestätigen, um Erinnerungen zu aktivieren.','Anfrage unbestätigt. Prüfen Sie vor einem erneuten Versuch WhatsApp.'],
-  pt:['A sua subscrição inclui até quatro lembretes diários pelo WhatsApp. A confirmação substitui o horário atual. Envie STOP MED para parar.','Pedir confirmação','Toque em Confirmar no WhatsApp para ativar os lembretes.','Pedido não confirmado. Verifique o WhatsApp antes de tentar novamente.']
+  en:['Your subscription covers up to six WhatsApp reminders per day. Confirming replaces your current schedule. Send STOP MED to stop.','Request confirmation','Check WhatsApp and tap Confirm to activate your reminders.','Request unconfirmed. Check WhatsApp before trying again.'],
+  fr:['Votre abonnement inclut jusqu’à six rappels WhatsApp par jour. La confirmation remplace vos horaires actuels. Envoyez STOP MED pour arrêter.','Demander une confirmation','Sur WhatsApp, appuyez sur Confirmer pour activer vos rappels.','Demande non confirmée. Vérifiez WhatsApp avant de réessayer.'],
+  es:['Tu suscripción incluye hasta seis recordatorios diarios por WhatsApp. Al confirmar sustituyes tu horario actual. Envía STOP MED para parar.','Solicitar confirmación','Pulsa Confirmar en WhatsApp para activar tus recordatorios.','Solicitud sin confirmar. Revisa WhatsApp antes de intentarlo de nuevo.'],
+  de:['Ihr Abo enthält bis zu sechs WhatsApp-Erinnerungen pro Tag. Mit der Bestätigung ersetzen Sie Ihren Zeitplan. Zum Beenden STOP MED senden.','Bestätigung anfordern','Tippen Sie in WhatsApp auf Bestätigen, um Erinnerungen zu aktivieren.','Anfrage unbestätigt. Prüfen Sie vor einem erneuten Versuch WhatsApp.'],
+  pt:['A sua subscrição inclui até seis lembretes diários pelo WhatsApp. A confirmação substitui o horário atual. Envie STOP MED para parar.','Pedir confirmação','Toque em Confirmar no WhatsApp para ativar os lembretes.','Pedido não confirmado. Verifique o WhatsApp antes de tentar novamente.']
  }
  let medRequest
  function reviewMed(box,lastFour){
