@@ -27,7 +27,7 @@ const lexicon = {
  box.id='med';box.hidden=true
  $('main').append(box)
  const blank=()=>({name:'',dosage:'',instructions:'',frequency:'',days:'',times:[''],interval:'',start:vyvaZone.day(new Date())})
- let records=[],draft,index=-1,stage=0,done=false,visible=false,spoken=false
+ let scheduleCurrent=false,pending=[],records=[],draft,index=-1,stage=0,done=false,visible=false,spoken=false
  const language=()=>window.onboardingLanguage||'fr'
  const t=i=>(lexicon[language()]||lexicon.en)[i]
  const paid=()=>location.hash==='#account-activities'&&window.accountProfile?.paidMed
@@ -55,10 +55,23 @@ const lexicon = {
    const node=box.querySelector('.rxError');node.textContent=t(i);node.focus()
  }
  function begin(i=-1){
-   index=i;draft=i<0?blank():structuredClone(records[i]);go(0)
+   scheduleCurrent=false;index=i;draft=i<0?blank():structuredClone(records[i]);go(0)
  }
  function go(n){stage=n;draw();wizard.top(box)}
  function identity(panel){
+   for(const [i,item] of pending.entries()){
+     const row=el(panel,'div','','rxCard')
+     el(row,'strong',item.name+' · '+item.dosage)
+     const tools=el(row,'div','','rxWrap')
+     button(tools,t(21),()=>{
+       if(!draft.name&&!draft.dosage&&!draft.instructions)pending.splice(i,1)
+       else if(!draft.name.trim()||!draft.dosage.trim())return error(34)
+       else pending[i]=draft
+       draft=item;go(0)
+       panelFocus()
+     })
+     button(tools,t(18),()=>{if(confirm(t(39))){pending.splice(i,1);draw()}})
+   }
    const field=input(panel,'name',t(2))
    field.placeholder=t(3)
    const results=el(panel,'div','','rxMatches')
@@ -79,6 +92,20 @@ const lexicon = {
    })
    input(panel,'dosage',t(4),'text',100).placeholder=t(5)
    input(panel,'instructions',t(6),'text',320)
+   if(index<0&&records.length+pending.length<11){
+     button(panel,'+ '+t(20),()=>{
+       if(!draft.name.trim()||!draft.dosage.trim())return error(34)
+       if(scheduleCurrent)pending.unshift(draft);else pending.push(draft)
+       scheduleCurrent=false;draft=blank();draw();panelFocus()
+     },'rxAdd')
+   }
+   if(pending.length)button(panel,t(18),()=>{
+     if((draft.name||draft.dosage||draft.instructions)&&!confirm(t(39)))return
+     draft=pending.pop();draw();panelFocus()
+   })
+ }
+ function panelFocus(){
+   box.querySelector('[data-rx=name]').focus()
  }
  function frequency(panel){
    const grid=el(panel,'div','','rxOptions')
@@ -159,7 +186,11 @@ const lexicon = {
  }
  function advance(){
    if(stage===0){
+     if(pending.length&&!draft.name&&!draft.dosage&&!draft.instructions)draft=pending.pop()
      if(!draft.name.trim()||!draft.dosage.trim())return error(34)
+     if(pending.length&&!scheduleCurrent){
+       pending.push(draft);draft=pending.shift()
+     }
      return go(1)
    }
    if(stage===1){
@@ -176,7 +207,9 @@ const lexicon = {
      const next=records.slice()
      next[index<0?next.length:index]={...draft,times:[...draft.times].sort()}
      if(new Set(next.flatMap(r=>r.times)).size>6)return error(40)
-     records=next;draft=null;return go(3)
+     records=next
+     if(pending.length){draft=pending.shift();return go(1)}
+     draft=null;return go(3)
    }
    if(!paid()&&new Set(records.flatMap(r=>r.times)).size>4)return error(28)
    done=true
@@ -189,12 +222,16 @@ const lexicon = {
    el(box,'h2',t([1,7,15,30][stage]))
    wizard.progress(box,stage,4)
    const panel=el(box,'div','','rxPanel');panel.dataset.verbatim=''
+   if(stage===1||stage===2)el(panel,'strong',draft.name+' · '+draft.dosage,'rxSchedule')
    ;[identity,frequency,times,list][stage](panel)
    const msg=el(panel,'div','','rxError');msg.tabIndex=-1;msg.setAttribute('role','alert')
    const actions=el(box,'div','','stepActions')
    button(actions,'← '+t(stage===3||!stage&&!records.length?24:stage?23:37),()=>{
+     if(stage===1&&pending.length){
+       scheduleCurrent=true;return go(0)
+     }
      if(stage===3||!stage&&!records.length)journey.home()
-     else go(stage?stage-1:3)
+     else {if(!stage){pending=[];draft=null}go(stage?stage-1:3)}
    },'wizback')
    button(actions,t(stage===2?19:22)+' →',advance,'primary rxNext')
    journey.decorate(box,false)
@@ -212,7 +249,7 @@ const lexicon = {
    times:[...r.times],...(r.frequency==='interval'?{interval:Number(r.interval),start:r.start}:{days:r.days})
  }))})
  const info=()=>t(33)
- function reset(){records=[];draft=null;stage=0;index=-1;done=false;hide()}
+ function reset(){scheduleCurrent=false;pending=[];records=[];draft=null;stage=0;index=-1;done=false;hide()}
  return {schedule,open,hide,reset,info,connect(){},update:info,
    recap:()=>records.map(summary).join(' — '),
    recapRows:()=>records.map(r=>({text:[r.name,r.dosage,summary(r),r.instructions].filter(Boolean).join(' · ')})),
