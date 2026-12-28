@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Search, ExternalLink } from "lucide-react";
 import { apiFetch } from "@/lib/queryClient";
 import BrainCoachTestPanel from "./BrainCoachTestPanel";
 import { Row, useAreas, type Tool } from "./AdminMenu";
-import { solutions, solutionLinks, workspacePath } from "./workspaceAdmin";
+import { directoryFor, solutions, solutionLinks, workspacePath } from "./workspaceAdmin";
 import { launchConsole } from "./consoleHandoff";
 import WorkspaceDirectory from "./WorkspaceDirectory";
 import art from "./admin-review.svg";
@@ -277,9 +277,9 @@ function ConsoleLinks() {
         <h1>Console</h1>
       </div>
       <div className="tiles">
-        {solutions.map(({ key, label: title }) => (
+        {solutions.map(({ key, label: title, icon: Icon }) => (
           <article key={key} className="panel py-5">
-            <h2>{title}</h2>
+            <h2 className="flex items-center gap-2"><Icon size={20} aria-hidden />{title}</h2>
             <div className="flex flex-wrap gap-4 mt-4">
               <Link className="text-purple-800" to={workspacePath(key)}>Workspaces <ArrowRight size={16} /></Link>
               {[
@@ -318,7 +318,7 @@ export default function AdminModulesPage() {
     queue = params.get("area") === "review";
   if (module === "brain-coach-test") return <BrainCoachTestPanel />;
   if (module === "workspaces") {
-    const solution = solutions.find((item) => item.key === params.get("vertical"));
+    const solution = directoryFor(params.get("vertical"));
     return (
       <div className="admin-ui">
         <main>

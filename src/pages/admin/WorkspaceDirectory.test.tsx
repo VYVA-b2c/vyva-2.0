@@ -1,3 +1,4 @@
+import { Building2, ClipboardCheck, HeartHandshake, Landmark, ShieldCheck, Siren } from "lucide-react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -109,3 +110,27 @@ it("never loads console records in the unauthenticated preview", () => {
   expect(screen.getByText("Preview mode")).toBeVisible();
   expect(request).not.toHaveBeenCalled();
 });
+
+it("matches the website order and keeps the original keys for existing directories", () => {
+  expect(solutions.map(item => item.icon)).toEqual([Building2, ClipboardCheck, HeartHandshake, Landmark, ShieldCheck, Siren]);
+  expect(solutions.map(({key,label}) => [key,label])).toEqual([
+    ["senior_living","Senior communities"], ["post_discharge","Hospital Discharge"],
+    ["home_care","Home Care"], ["assisted_living","Assisted living"],
+    ["security_services","Safety support"], ["emergency_response","Telecare & Response"],
+  ]);
+});
+
+it.each([["assisted_living","nursing_homes","Nursing Homes"],["senior_living","community","Community Support"]])(
+  "opens existing records under %s without renaming them", async (parent, key, label) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({
+      ...data, vertical: new URL(url).searchParams.get("vertical"),
+    })));
+    open("/admin?module=workspaces&vertical=" + parent);
+    expect(screen.getByText("New customer").closest("a")!.href).toContain("product%3D"+parent);
+    fireEvent.click(screen.getByText("Existing " + label + " workspaces"));
+    await screen.findByText("North");
+    expect(screen.queryByText("New demo")).toBeNull();
+    expect(screen.getByText("Manage customers").closest("a")!.href).toContain("vertical%3D"+key);
+    expect(screen.getAllByText("Add workspace")[0].closest("a")!.href).toContain("product%3D"+key);
+  },
+);

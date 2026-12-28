@@ -1,22 +1,27 @@
 import {
-  Building2, HeartPulse, Hospital, House, Headset, HandHeart, ShieldCheck, Trees,
+  Building2, ClipboardCheck, HeartHandshake, Landmark, ShieldCheck, Siren, HeartPulse, HandHeart,
 } from "lucide-react";
 
-// Mirror Console's PLATFORM_PRODUCTS keys. The server validates the selected
-// product and resolves its actual vertical_definition_id.
+// Keep the public order and icons in sync with the website's organisation menu.
 export const solutions = [
-  { key: "home_care", label: "Home Care", icon: House },
-  { key: "post_discharge", label: "Hospital Discharge", icon: Hospital },
-  { key: "senior_living", label: "Senior Communities", icon: Trees },
-  { key: "nursing_homes", label: "Nursing Homes", icon: HeartPulse },
-  { key: "community", label: "Community Support", icon: HandHeart },
-  { key: "assisted_living", label: "Assisted Living", icon: Building2 },
-  { key: "security_services", label: "Safety & Support", icon: ShieldCheck },
-  { key: "emergency_response", label: "Telecare & Response", icon: Headset },
+  { key: "senior_living", label: "Senior communities", icon: Building2 },
+  { key: "post_discharge", label: "Hospital Discharge", icon: ClipboardCheck },
+  { key: "home_care", label: "Home Care", icon: HeartHandshake },
+  { key: "assisted_living", label: "Assisted living", icon: Landmark },
+  { key: "security_services", label: "Safety support", icon: ShieldCheck },
+  { key: "emergency_response", label: "Telecare & Response", icon: Siren },
 ] as const;
-export type Solution = (typeof solutions)[number];
-export const workspacePath = (key: Solution["key"]) =>
-  "/admin?module=workspaces&vertical=" + key;
+
+// Navigation only. Existing accounts must use their original product in every request.
+export const existingDirectories = [
+  { key: "nursing_homes", label: "Nursing Homes", icon: HeartPulse, parent: "assisted_living" },
+  { key: "community", label: "Community Support", icon: HandHeart, parent: "senior_living" },
+] as const;
+export type Solution = (typeof solutions)[number] | (typeof existingDirectories)[number];
+export const directoryFor = (key: string | null) =>
+  [...solutions, ...existingDirectories].find((item) => item.key === key);
+export const workspacePath = (key: Solution["key"], pathname = "/admin") =>
+  pathname + "?module=workspaces&vertical=" + key;
 
 export const consoleOrigin = "https://console.vyva.life";
 export function consoleLink(path: string) {
