@@ -16,6 +16,38 @@
   de:['Interessen im Profil speichern','Speichern…','Interessen gespeichert','Speichern fehlgeschlagen. Bitte Aktivitäten erneut öffnen.'],
   pt:['Guardar interesses no meu perfil','A guardar…','Interesses guardados','Não foi possível guardar. Volte a abrir as atividades.']
  }
+ const medCopy={
+  en:['Your subscription covers up to four WhatsApp reminders per day. Confirming replaces your current schedule. Send STOP MED to stop.','Request confirmation','Check WhatsApp and tap Confirm to activate your reminders.','Request unconfirmed. Check WhatsApp before trying again.'],
+  fr:['Votre abonnement inclut jusqu’à quatre rappels WhatsApp par jour. La confirmation remplace vos horaires actuels. Envoyez STOP MED pour arrêter.','Demander une confirmation','Sur WhatsApp, appuyez sur Confirmer pour activer vos rappels.','Demande non confirmée. Vérifiez WhatsApp avant de réessayer.'],
+  es:['Tu suscripción incluye hasta cuatro recordatorios diarios por WhatsApp. Al confirmar sustituyes tu horario actual. Envía STOP MED para parar.','Solicitar confirmación','Pulsa Confirmar en WhatsApp para activar tus recordatorios.','Solicitud sin confirmar. Revisa WhatsApp antes de intentarlo de nuevo.'],
+  de:['Ihr Abo enthält bis zu vier WhatsApp-Erinnerungen pro Tag. Mit der Bestätigung ersetzen Sie Ihren Zeitplan. Zum Beenden STOP MED senden.','Bestätigung anfordern','Tippen Sie in WhatsApp auf Bestätigen, um Erinnerungen zu aktivieren.','Anfrage unbestätigt. Prüfen Sie vor einem erneuten Versuch WhatsApp.'],
+  pt:['A sua subscrição inclui até quatro lembretes diários pelo WhatsApp. A confirmação substitui o horário atual. Envie STOP MED para parar.','Pedir confirmação','Toque em Confirmar no WhatsApp para ativar os lembretes.','Pedido não confirmado. Verifique o WhatsApp antes de tentar novamente.']
+ }
+ let medRequest
+ function reviewMed(box,lastFour){
+  if(!lastFour||!topicsChosen.has(2)||!med.done)return
+  const language=contacts.language(), words=medCopy[language]
+  if(!words)return
+  const plan=med.schedule(),timeZone=vyvaZone.id
+  const info=document.createElement('p'),action=document.createElement('button'),status=document.createElement('p')
+  info.textContent='Med Manager · •••• '+lastFour+' · '+words[0]
+  action.type='button';action.className='medok';action.textContent=words[1]
+  status.setAttribute('role','status')
+  box.append(info,action,status)
+  action.onclick=()=>{
+   if(medRequest||action.disabled||!action.isConnected)return
+   if(!topicsChosen.has(2)||!med.done||JSON.stringify(med.schedule())!==JSON.stringify(plan)||
+      contacts.language()!==language||vyvaZone.id!==timeZone){status.textContent=words[3];return}
+   const requestId=crypto.randomUUID()
+   action.disabled=true
+   medRequest={requestId,finish:result=>{
+    medRequest=null
+    action.disabled=result==='pending'
+    status.textContent=result==='pending'?words[2]:result==='cancelled'?'':words[3]
+   }}
+   send('med',{requestId,...plan,timeZone,language})
+  }
+ }
  let saved=null,pending=null,notice=null
  function restore(){if(saved)personal.restore(saved)}
  function review(box){
@@ -65,8 +97,11 @@
      send('confirm',{activity,payload,requestId})
     })
    }
-   window.accountProfile={restore,review,confirm}
+   const lastFour=/^\d{4}$/.test(data.medLastFour)?data.medLastFour:''
+   window.accountProfile={restore,review,confirm,paidMed:!!lastFour,reviewMed:box=>reviewMed(box,lastFour)}
    send('loaded')
+  }else if(data?.type==='activities:medResult'&&medRequest&&data.requestId===medRequest.requestId){
+   medRequest.finish(data.result)
   }else if(data?.type==='activities:saved'&&pending){
    saved=data.topics;pending=null
    const current=personal.forCheckin().profil?.sujets||[]

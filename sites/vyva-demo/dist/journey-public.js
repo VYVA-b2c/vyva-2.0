@@ -188,7 +188,9 @@ const journey=(()=>{
    wizard.control(tabs,'Mes informations',()=>choose(true))
    rows[0].before(tabs);choose(false)
   }
-  if(!checkinInvite.render(box))button(box,'Confirmer mes choix',confirmChoices,'medok')
+  const paidMed=window.accountProfile?.paidMed&&list().includes(2)
+  if(paidMed)window.accountProfile.reviewMed(box)
+  if(!checkinInvite.render(box)&&!paidMed)button(box,'Confirmer mes choix',confirmChoices,'medok')
   button(box,'Revoir mes activités',()=>{home();return 'Retour à la sélection.'})
   focus()
   if(checkinInvite.active())return contacts.availability()||'Vérifiez le récapitulatif. Appuyez sur « Recevoir la confirmation ». Confirmez ensuite dans le message WhatsApp de VYVA. Aucun envoi par la voix.'

@@ -15,7 +15,7 @@ function updateRetries(x,p){
  }
 }
 const med=(()=>{
- const publicMed=location.hash!=='#account-activities'
+ const reminderOnly=()=>location.hash!=='#account-activities'||window.accountProfile?.paidMed
  const box=document.createElement('div')
  box.id='med';box.hidden=true
  $('main').append(box)
@@ -30,17 +30,17 @@ const med=(()=>{
  const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d>=today()&&isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
  const validTime=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)
  function next(){
-  if(!publicMed&&!data.medicament)return ['medicament','Quelle boîte fictive voulez-vous essayer, A, B ou C ?']
-  if(!publicMed&&!data.dose)return ['dose','Quelle quantité figure sur cette boîte imaginaire ?']
+  if(!reminderOnly()&&!data.medicament)return ['medicament','Quelle boîte fictive voulez-vous essayer, A, B ou C ?']
+  if(!reminderOnly()&&!data.dose)return ['dose','Quelle quantité figure sur cette boîte imaginaire ?']
   if(!data.frequence)return ['frequence','Souhaitez-vous un rappel chaque jour, certains jours ou à intervalle régulier ?']
   if(data.frequence==='semaine'&&!data.jours?.length)return ['jours','Quels jours de la semaine ?']
   if(data.frequence==='intervalle'){
    if(!Number.isInteger(data.intervalle)||data.intervalle<2||data.intervalle>90)return ['intervalle','Tous les combien de jours, entre 2 et 90 ?']
    if(!validDate(data.debut))return ['debut','À partir de quelle date ?']
   }
-  if(!data.heures?.length||!data.heures.every(validTime)||new Set(data.heures).size!==data.heures.length)return ['heures','À quelle heure souhaitez-vous un rappel ? Vous pouvez indiquer plusieurs horaires distincts.']
-  if(!publicMed&&!data.tentatives)return ['tentatives',retryAsk]
-  if(!publicMed&&data.tentatives>1&&!data.delai)return ['delai',waitAsk]
+  if(!data.heures?.length||reminderOnly()&&data.heures.length>4||!data.heures.every(validTime)||new Set(data.heures).size!==data.heures.length)return ['heures','À quelle heure souhaitez-vous un rappel ? Vous pouvez indiquer plusieurs horaires distincts.']
+  if(!reminderOnly()&&!data.tentatives)return ['tentatives',retryAsk]
+  if(!reminderOnly()&&data.tentatives>1&&!data.delai)return ['delai',waitAsk]
   return ['confirmation','Est-ce bien le rappel que vous imaginiez ?']
  }
  function recap(short=false){
@@ -54,17 +54,17 @@ const med=(()=>{
   box.hidden=false;visible=true
   box.innerHTML='<div class="medtop"><img src="pill.svg" alt=""> Mes médicaments</div><h2>Mes rappels de médicaments</h2><p>Une boîte fictive. Aucun rappel réel.</p>'+
    '<div class="medsummary" role="status">'+(done?'Choix confirmés':q)+'<small></small></div>'+
-   (done?'':(publicMed?'':row('medicament','Ma boîte fictive',names.map(x=>chip('medicament',x,'Boîte '+x,data.medicament===x)).join(''))+
+   (done?'':(reminderOnly()?'':row('medicament','Ma boîte fictive',names.map(x=>chip('medicament',x,'Boîte '+x,data.medicament===x)).join(''))+
    row('dose','Quantité fictive','<select aria-label="Quantité fictive" data-field="dose">'+options(doses,data.dose)+'</select>'))+
    row('frequence','Fréquence',Object.keys(freqs).map(x=>chip('frequence',x,freqs[x],x===f)).join(''))+
    (f==='semaine'?row('jours','Jours de rappel',days.map((x,i)=>chip('jours',i+1,x,data.jours?.includes(i+1))).join('')):'')+
    (f==='intervalle'?row('intervalle','Intervalle en jours (2 à 90)','<input aria-label="Intervalle en jours" type="number" min="2" max="90" data-field="intervalle">')+row('debut','Premier jour','<input aria-label="Premier jour" type="date" min="'+today()+'" data-field="debut">'):'')+
    row('heures','Heures de rappel',(data.heures||['']).map((_,i)=>'<div class="mh"><input type="time" aria-label="Heure '+(i+1)+'" data-time="'+i+'">'+(data.heures?.length>1?'<button data-remove="'+i+'" aria-label="Retirer l’horaire '+(i+1)+'">Retirer</button>':'')+'</div>').join('')+'<button data-add>＋ Ajouter une heure</button>')+
-   (publicMed?'':row('tentatives','Si je ne réponds pas',Object.entries(retryChoices).map(([v,t])=>chip('tentatives',v,t,data.tentatives===v)).join('')))+
+   (reminderOnly()?'':row('tentatives','Si je ne réponds pas',Object.entries(retryChoices).map(([v,t])=>chip('tentatives',v,t,data.tentatives===v)).join('')))+
    (data.tentatives>1?row('delai','Délai entre deux essais',Object.entries(retryWait).map(([v,t])=>chip('delai',v,t,data.delai===v)).join('')):''))+
    '<div class="medactions">'+(done?'<button data-edit>Modifier</button>':'<button class="medok" data-ok '+(key==='confirmation'?'':'disabled')+'>Confirmer mes choix</button>')+(voice?'':(done&&topicsChosen.has(0)?'<button data-calls>'+(checkin.done?'Revoir mes appels':'Configurer mes appels')+'</button>':'')+'<button data-return>Retour aux activités</button>')+'</div>'
   // Restore form values as data, outside the HTML parser.
-  if(publicMed){
+  if(reminderOnly()){
    box.querySelector('p').textContent=({en:'WhatsApp reminders only. No medicine names or doses needed.',fr:'Rappels WhatsApp uniquement. Aucun nom de médicament ni dosage nécessaire.',de:'Nur WhatsApp-Erinnerungen. Keine Medikamentennamen oder Dosierungen erforderlich.',es:'Solo recordatorios por WhatsApp. No se necesitan nombres ni dosis.',pt:'Apenas lembretes por WhatsApp. Não é necessário indicar nomes ou doses.'})[window.onboardingLanguage]||'WhatsApp'
    if(data.heures?.length>=4)box.querySelector('[data-add]')?.remove()
   }
@@ -130,7 +130,7 @@ const med=(()=>{
   const tmp={...data}
   for(const [k,val] of Object.entries(p)){
    if(!val||k==='action'||k==='activites')continue
-   if(publicMed&&['medicament','dose','tentatives','delai'].includes(k))continue
+   if(reminderOnly()&&['medicament','dose','tentatives','delai'].includes(k))continue
    let v=String(val).trim()
    if(k==='medicament'){v=v.toUpperCase();if(!names.includes(v))return 'Boîte fictive A, B ou C uniquement.'}
    else if(k==='dose'){if(!doses.includes(v))return 'Quantité fictive à choisir parmi '+doses.join(', ')}
@@ -138,11 +138,11 @@ const med=(()=>{
    else if(k==='jours'){if(!/^[1-7]( *, *[1-7])*$/.test(v))return 'Précisez les jours.';v=[...new Set(v.split(',').map(Number))].sort()}
    else if(k==='intervalle'){v=Number(v);if(!Number.isInteger(v)||v<2||v>90)return 'Intervalle entre 2 et 90 jours.'}
    else if(k==='debut'){v=({'demain':tomorrow(),'après-demain':tomorrow(2),'aujourd’hui':today()})[v]||v;if(typeof v!=='string'||!validDate(v))return 'Date invalide. Précisez le début.'}
-   else if(k==='heures'){v=v.split(',').map(x=>x.trim());if(publicMed&&v.length>4||!v.every(validTime)||new Set(v).size!==v.length)return 'Indiquez les horaires distincts au format HH:MM.'}
+   else if(k==='heures'){v=v.split(',').map(x=>x.trim());if(reminderOnly()&&v.length>4||!v.every(validTime)||new Set(v).size!==v.length)return 'Indiquez les horaires distincts au format HH:MM.'}
    else continue
    tmp[k]=v
   }
-  const err=!publicMed&&updateRetries(tmp,p);if(err)return err
+  const err=!reminderOnly()&&updateRetries(tmp,p);if(err)return err
   const changed=JSON.stringify(tmp)!==JSON.stringify(data)
   data=tmp
   if(changed)done=false
@@ -150,7 +150,7 @@ const med=(()=>{
   draw(true);return info()
  }
  return {schedule:()=>({
-   times:data.heures.filter(Boolean).sort(),...(publicMed?{}:{attempts:Number(data.tentatives),delay:Number(data.tentatives)>1?Number(data.delai):30}),
+   times:data.heures.filter(Boolean).sort(),...(reminderOnly()?{}:{attempts:Number(data.tentatives),delay:Number(data.tentatives)>1?Number(data.delai):30}),
    ...(data.frequence==='intervalle'?{interval:Number(data.intervalle),start:data.debut}:{days:data.frequence==='semaine'?data.jours.join(''):'1234567'})
   }),recapItem:()=>[2,data.frequence==='intervalle'?Number(data.intervalle):data.frequence==='semaine'?data.jours.join(''):'1234567',data.heures.filter(Boolean)],revise(){done=false;delete box.dataset.screen},open,hide,update,recap,get visible(){return visible},get done(){return done},info,connect:fn=>notify=fn,reset(){delete box.dataset.customDays;delete box.dataset.screen;data={};done=false;hide()}}
 })()
