@@ -100,6 +100,7 @@ const tests = [...new Set([
   "server/lib/brainCoach/consoleWording.test.ts",
   "server/lib/brainCoach/spokenCalls.test.ts",
   "server/memory/concierge.test.ts",
+  "server/routes/consoleHandoff.test.ts",
   "server/routes/sharedCoach.test.ts",
   "server/routes/scheduledCheckins.test.ts",
   "server/lib/accountAudit.test.ts",
