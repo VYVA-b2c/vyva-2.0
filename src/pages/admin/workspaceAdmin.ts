@@ -26,6 +26,7 @@ export function solutionLinks(key: Solution["key"]) {
   return {
     accounts: consoleLink("accounts?vertical=" + key),
     applications: consoleLink("self-service?vertical=" + key),
+    demo: consoleLink("accounts/new?product=" + key + "&classification=demo"),
     setup: consoleLink("accounts/new?product=" + key),
     invitations: consoleLink("invitations/history?vertical=" + key),
   };
