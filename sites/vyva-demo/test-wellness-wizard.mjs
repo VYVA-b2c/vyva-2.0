@@ -325,10 +325,29 @@ try {
     assert.equal(await localized.evaluate(()=>wellnessScheduling && checkinInvite.active()),true);
     assert.equal(await box(localized).locator(".wellnessNote").count(),0);
     await proceed(localized);
-    await localized.locator(".prefs [data-prefnext]").waitFor();
-    await localized.locator(".prefs [data-prefnext]").click();
-    assert.equal(await localized.evaluate(()=>wellness.done && checkinInvite.active()),true);
+    const contact=localized.locator('#journey [data-contact="telephone"]');
+    await contact.waitFor({timeout:5000});
+    assert.equal(await localized.locator(".prefs").count(),0);
+    await localized.evaluate(()=>journey.profileAction({action:"ouvrir",section:"profil"}));
+    assert.ok(await contact.isVisible());
     assert.equal(await localized.locator(".practiceLinks a").count(),0);
+    await localized.evaluate(()=>contacts.update({telephone:"+34600000000"}));
+    await localized.locator('#journey [data-activity="5"]').waitFor({state:"attached",timeout:5000});
+    assert.equal(await localized.locator("#journey .prefCard").count(),0);
+    // Companion added alongside Wellness still gets its optional profile, once.
+    await localized.evaluate(()=>{
+      journey.voiceUpdate(0,{canal:"whatsapp",jours:"1",heure:"10:00"});
+      journey.voiceUpdate(0,{action:"confirmer"});
+    });
+    const profile=localized.locator(".prefs [data-prefnext]");
+    await profile.waitFor({timeout:5000});
+    await profile.click();
+    assert.equal(await localized.locator("#journey .prefCard").count(),1);
+    assert.equal(await localized.locator(".prefs").count(),0);
+    await localized.evaluate(()=>journey.voiceUpdate(0,{action:"fermer"}));
+    assert.equal(await localized.locator("#journey .prefCard").count(),0);
+    assert.equal(await localized.locator('#journey [data-activity="5"]').count(),1);
+    assert.equal(await localized.evaluate(()=>wellness.done && checkinInvite.active()),true);
     await localized.context().close();
   }
 
