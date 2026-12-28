@@ -37,7 +37,13 @@ jobs:
           node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-trial.mjs
           node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-paid.mjs
           node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-notices.mjs
-          DATABASE_URL=postgresql://localhost:1/test node --import tsx --import ./scripts/med-offline-guard.mjs scripts/med-release-readiness.mjs
+          DATABASE_URL=postgresql://localhost:1/test node --import tsx --import ./scripts/med-offline-guard.mjs --input-type=module -e '
+            import {pool} from "./server/db.ts";
+            pool.query=async sql=>{
+              if (!sql.trim().startsWith("select ")) throw Error("Unexpected write");
+              return {rows:[]};
+            };
+            await import("./scripts/med-release-readiness.mjs");'
           node ./scripts/run-vitest.mjs --project=shared scripts/publicMed.test.ts
 
   quality:
