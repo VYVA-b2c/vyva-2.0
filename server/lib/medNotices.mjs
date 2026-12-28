@@ -59,10 +59,10 @@ export function registration(language,kind) {
 
 export const validName = name => typeof name==="string" && /^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(name);
 
-// No provider transport here. A template ID alone is insufficient to authorise use.
+// A template ID alone is insufficient to authorise use.
 export function noticeRequest(event,key,route,approved) {
   const {kind,plan:p}=event;
-  if (!p?.trial || p.paid || !p.trialOffers || !p.sealedFirstName || p.sender!==route.phoneId ||
+  if (!p?.trial || p.paid || p.subscriber || p.trialOffers!==true || !p.sealedFirstName || p.sender!==route.phoneId ||
       p.line!==route.line || !Object.hasOwn(notices,p.language)) return null;
   // "Tomorrow" must remain accurate in the participant's time zone.
   if (kind==="ending") {
@@ -158,17 +158,23 @@ export const noticeIds = {
   }
 };
 
-// Adapter is injected only in offline tests. No cron or Graph client is attached.
+export function noticeCurrent(m,{kind,plan}) {
+  if (!m || m["notice_"+kind]) return false;
+  const consent=kind==="ending" ? m.active : m.medEndConsent;
+  if (!consent || consent.trial!==plan.trial || consent.confirmed!==plan.confirmed ||
+      consent.sender!==plan.sender) return false;
+  return kind==="ending" ? consent.trialOffers===true && !consent.paid &&
+    consent.trialEndsAt===plan.trialEndsAt && consent.sealedFirstName===plan.sealedFirstName
+    : !m.active && m.medEndedAt===plan.trialEndsAt;
+}
+
 export async function processNotice(db,key,purpose,event,route,approved,adapter) {
   if (!adapter || !event || !["ending","ended"].includes(event.kind)) return false;
   const request=noticeRequest(event,key,route,approved);
   if (!request) return false;
   const {rows}=await db.query("select metadata from communications_log where id=$1 and purpose=$2",[event.id,purpose]);
   const m=rows[0]?.metadata;
-  if (!m || m["notice_"+event.kind]) return false;
-  if (event.kind==="ending" ? m.active?.trial!==event.plan.trial ||
-      m.active?.confirmed!==event.plan.confirmed || !m.active?.trialOffers :
-      m.active || m.medEndedAt!==event.plan.trialEndsAt) return false;
+  if (!noticeCurrent(m,event)) return false;
   // Claim before the adapter. A timeout is ambiguous and must not trigger a retry.
   const claim="claimed_"+event.kind;
   const {rows:claimed}=await db.query(`update communications_log

@@ -187,7 +187,7 @@ const resumed=(await read()).active;
 assert.equal(resumed.trialEndsAt,record.active.trialEndsAt);
 assert.equal((await db.query("select reminders from vyva_private.med_trial")).rows[0].reminders,1);
 const [warning]=await maintainMed(db,resumed.trialEndsAt-86400000);
-assert.equal(warning.send,false);
+assert.equal(warning.kind,"ending");
 assert.match(warning.draft,/demain/);
 assert.deepEqual(await maintainMed(db,resumed.trialEndsAt-86000000),[]);
 assert.equal((await read()).medEndingAt,resumed.trialEndsAt);

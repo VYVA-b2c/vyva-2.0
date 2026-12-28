@@ -501,7 +501,7 @@ app.get("/api/admin/advisor/readiness", rateLimit({ windowMs: 60000, limit: 30 }
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
-app.get("/api/profile/med", authMiddleware, requireUser, accountMed);
+app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);

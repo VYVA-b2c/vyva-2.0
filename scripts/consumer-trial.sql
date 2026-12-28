@@ -23,12 +23,16 @@ create table if not exists vyva_private.med_delivery (
   subject text not null,
   sender text not null,
   account text not null,
-  kind text not null check (kind in ('schedule','reminder')),
+  kind text not null,
   receipt text unique,
   state text not null,
   error_code bigint,
   changed_at timestamptz not null default clock_timestamp()
 );
+-- Also upgrade installations provisioned before trial notices.
+alter table vyva_private.med_delivery
+  drop constraint if exists med_delivery_kind_check,
+  add constraint med_delivery_kind_check check (kind in ('schedule','reminder','ending','ended'));
 create index if not exists med_pending_delivery on vyva_private.med_delivery(changed_at)
   where state in ('reserved','accepted','sent');
 revoke all on vyva_private.med_trial, vyva_private.med_delivery from public;

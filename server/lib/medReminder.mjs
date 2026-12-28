@@ -155,6 +155,7 @@ const unavailable = {
   pt:"Não há lembretes disponíveis para este horário durante o período experimental do Med Manager.",
 };
 
+const medStop=/^(stop|baja|arrêt|arreter|arrêter|cancelar|annuler|parar|stopp|abbrechen)( vyva| med)?[.!]?$/iu;
 const base=scheduleStore({
   purpose,prefix:"med:",buildInvitation:message,nextOccurrence:nextMed,
   activate:async (db,phone,due,p,key)=>p.paid
@@ -173,7 +174,7 @@ const base=scheduleStore({
       timeZone:p.timeZone,dateStyle:"medium",timeStyle:"short"
     }).format(p.trialEndsAt)+" ("+p.timeZone+").",
   copy:Object.fromEntries(Object.entries(copy).map(([l,v])=>[l,v.slice(4)])),
-  stopPattern:/^(stop|baja|arrêt|arreter|arrêter|cancelar|annuler|parar|stopp|abbrechen)( vyva| med)?[.!]?$/iu,
+  stopPattern:medStop,
   specificPattern:/ med/i,
 });
 
@@ -188,7 +189,20 @@ export const store = {
       await dismissNotice(db,base.owner(key,m.from).id,purpose,m,route);
       return true;
     }
-    if (!m.payload?.startsWith("med:")) return base.receive(db,key,route,m,reply,now);
+    if (!m.payload?.startsWith("med:")) {
+      const handled=await base.receive(db,key,route,m,reply,now);
+      // Expiry removes active before the final notice. A concurrent STOP must
+      // still be able to veto that notice even when there is no schedule left.
+      if (m.type==="text" && medStop.test(m.text.trim())) {
+        const stamp=Date.parse(m.receivedAt);
+        if (Number.isFinite(stamp) && stamp<=(now??Date.now())+60000)
+          await db.query(`update communications_log set metadata=metadata-'medEndConsent'
+            where id=$1 and purpose=$2 and metadata->'medEndConsent'->>'sender'=$3
+              and (metadata->'medEndConsent'->>'confirmed')::bigint<=$4`,
+            [base.owner(key,m.from).id,purpose,route.phoneId,stamp+999]);
+      }
+      return handled;
+    }
     // A competing cancellation, replacement or duplicate tap must not start
     // the trial unless its matching activation commits in the same transaction.
     let response;
@@ -202,7 +216,7 @@ export const store = {
   }
 };
 
-// Local milestones only. No outbound transport or jobs are enabled.
+// Advance reminders even if marketing is disabled. Never replay a skipped notice.
 export async function maintainMed(db,now=Date.now()) {
   await db.query(`update vyva_private.med_delivery set state='unknown'
     where state in ('reserved','accepted','sent') and changed_at < clock_timestamp()-interval '24 hours'`);
@@ -215,14 +229,18 @@ export async function maintainMed(db,now=Date.now()) {
     update communications_log c set metadata=
       case when (due.plan->>'trialEndsAt')::bigint <= $2
         then (c.metadata-'active') || jsonb_build_object('medEndedAt',due.plan->'trialEndsAt')
+          || case when due.plan->'trialOffers'='true'::jsonb then
+            jsonb_build_object('medEndConsent',jsonb_build_object('sender',due.plan->'sender',
+              'confirmed',due.plan->'confirmed','trial',due.plan->'trial'))
+          else '{}'::jsonb end
         else jsonb_set(c.metadata,'{medEndingAt}',due.plan->'trialEndsAt') end
     from due where c.id=due.id
     returning c.id,due.plan,c.metadata ? 'medEndedAt' as ended`,
     [purpose,now,now+day]);
-  return rows.filter(({plan})=>plan.trial && !plan.paid && plan.trialOffers && plan.sealedFirstName)
+  return rows.filter(({plan})=>plan.trial && !plan.paid && plan.trialOffers===true && plan.sealedFirstName)
     .map(({id,plan,ended})=>{
       const kind=ended?"ended":"ending";
-      return {id,plan,kind,at:now,language:plan.language,send:false,draft:notices[plan.language][kind]};
+      return {id,plan,kind,at:now,language:plan.language,draft:notices[plan.language][kind]};
     });
 }
 

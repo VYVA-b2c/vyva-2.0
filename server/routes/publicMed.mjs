@@ -1,3 +1,4 @@
+import { dispatchNotices, noticesEnabled } from "../lib/medNoticeDelivery.mjs";
 import { handleAccountMed } from "./accountMed.mjs";
 import { medReceipt, canBookMed } from "../lib/medTrial.mjs";
 import { graph } from "./privateAppointment.js";
@@ -32,8 +33,19 @@ export function inboundMed(payload,secret,handled) {
 }
 export async function runMed() {
   if (!enabled()) return;
-  await maintainMed(pool);
-  await runSchedule(purpose,row=>dispatchMed(row,{db:pool,key:key(),routeFor:forPhone,eligible,send}));
+  const events=await maintainMed(pool);
+  const deps={db:pool,key:key(),routeFor:forPhone,eligible,send};
+  const results=await Promise.allSettled([
+    runSchedule(purpose,row=>dispatchMed(row,deps)),
+    dispatchNotices(events,{...deps,graph,
+      enabled:()=>noticesEnabled(process.env,enabled),
+      optedOut:async phone=>{
+        const relay=liveScheduledRelayKey();
+        return !relay || await scheduledContactOptedOut(relay,phone);
+      }
+    })
+  ]);
+  if (results.some(r=>r.status==="rejected")) throw Error("Med dispatch incomplete");
 }
 
 export function accountMed(req,res) {
