@@ -34,20 +34,25 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
     const headers = {"X-VYVA-Profile": id};
     let connected = false, saving = false, revision = "";
     const fail = () => {
+      if (frame.current) frame.current.style.visibility = "hidden";
       controller.abort();
       setStatus("error");
     };
     let timer = window.setTimeout(fail, 20000);
+    let checking = false;
     function checkSession() {
       if (getToken() !== token) return fail();
-      if (!revision || saving || controller.signal.aborted) return;
+      if (!revision || saving || checking || controller.signal.aborted || document.hidden) return;
+      checking = true;
+      const deadline = window.setTimeout(fail, 10000);
       const previous = revision;
       void apiFetch(endpoint, {headers, cache:"no-store", redirect:"error", signal:controller.signal})
         .then(async response => {
           if (!response.ok) return fail();
           const current = await response.json();
           if (!saving && previous === revision && current.revision !== revision) fail();
-        }).catch(() => { if (!controller.signal.aborted) fail(); });
+        }).catch(() => { if (!controller.signal.aborted) fail(); })
+        .finally(() => { window.clearTimeout(deadline); checking = false; });
     }
     async function receive(event: MessageEvent) {
       if (event.origin !== wizard || !frame.current || event.source !== frame.current.contentWindow ||
@@ -56,7 +61,8 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
       const child = frame.current.contentWindow;
       if (!child) return;
       try {
-        if (event.data?.type === "activities:ready" && !connected) {
+        if (event.data?.type === "activities:ready") {
+          if (connected) return fail();
           connected = true;
           const response = await apiFetch(endpoint, {headers, cache:"no-store", redirect:"error", signal:controller.signal});
           if (!response.ok) return fail();
@@ -84,7 +90,10 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
         if (!controller.signal.aborted) fail();
       }
     }
+    // Recheck even if the same tab keeps focus. Writes always recheck in SQL.
+    const recheck = window.setInterval(checkSession, 30000);
     window.addEventListener("message", receive);
+    document.addEventListener("visibilitychange", checkSession);
     window.addEventListener("storage", checkSession);
     window.addEventListener("focus", checkSession);
     window.addEventListener("pagehide", fail);
@@ -92,6 +101,8 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
     return () => {
       controller.abort();
       window.clearTimeout(timer);
+      window.clearInterval(recheck);
+      document.removeEventListener("visibilitychange", checkSession);
       window.removeEventListener("message", receive);
       window.removeEventListener("storage", checkSession);
       window.removeEventListener("focus", checkSession);
@@ -101,7 +112,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
   return <main style={{display:"flex", flexDirection:"column", height:"100dvh"}}>
     <Link style={{padding:"1rem", color:"#6022ad"}} to="/settings/scheduled-support">← {back}</Link>
     {status !== "ready" && <p role="status">{status === "error" ? error : title + "…"}</p>}
-    {status !== "error" && id && <iframe key={id} ref={frame} title={title} referrerPolicy="no-referrer"
+    {status !== "error" && id && <iframe key={id} ref={frame} title={title} referrerPolicy="no-referrer" allow="microphone 'none'; camera 'none'"
       style={{flex:1, width:"100%", border:0, visibility: status === "ready" ? "visible" : "hidden"}} />}
   </main>;
 }
