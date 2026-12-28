@@ -93,12 +93,25 @@ const checkinInvite=(()=>{
    info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
    enhanced=true
   }
-  let consent
+  let consent,trialOffers
+  const firstName=hasMed?contacts.firstName():''
   if(hasMed){
    const label=line('label','')
    consent=document.createElement('input')
    consent.type='checkbox'
    label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
+   if(/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
+    const opt=line('label','')
+    trialOffers=document.createElement('input')
+    trialOffers.type='checkbox'
+    opt.append(trialOffers,' '+({
+      en:'Optional · Send me two personalised WhatsApp messages about the end of my trial and VYVA subscription options.',
+      fr:'Facultatif · Je souhaite recevoir deux messages WhatsApp personnalisés sur la fin de mon essai et les abonnements VYVA.',
+      es:'Opcional · Quiero recibir dos mensajes personalizados por WhatsApp sobre el fin de mi prueba y las suscripciones de VYVA.',
+      de:'Optional · Ich möchte zwei persönliche WhatsApp-Nachrichten zum Ende meiner Testphase und zu VYVA-Abos erhalten.',
+      pt:'Opcional · Quero receber duas mensagens personalizadas pelo WhatsApp sobre o fim do período experimental e as subscrições da VYVA.'
+    })[language])
+   }
   }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
   const action=line('button',words?.[2]||'Recevoir la confirmation')
   action.type='button';action.className='primary'
@@ -118,7 +131,7 @@ const checkinInvite=(()=>{
   action.onclick=async()=>{
    if(sending||action.disabled)return
    if(hasMed&&!consent.checked){note.textContent=words[1];consent.focus();return}
-   if(hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(trialOffers?.checked&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -163,7 +176,7 @@ const checkinInvite=(()=>{
     }
     if(hasMed&&!medSent){
      const result=await confirmActivity('med',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true,...(trialOffers?.checked?{firstName,trialOffers:true}:{})}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
      if(result.status!==202||(await result.json()).status!=='pending'){

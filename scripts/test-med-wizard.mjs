@@ -19,7 +19,7 @@ try {
           checkin:{done:true,settings:()=>({canal:"whatsapp",jours:"1",heure:"11:00"})},
           journey:{decorate(){}},wizard:{top(){},rows(){}},personal:{forCheckin:()=>({})},
           tomorrow:()=> "2027-01-01",nice:s=>s,vyvaZone:{id:interval?"Europe/Madrid":"Europe/Paris"},
-          contacts:{phone:()=>interval?"+34600000000":"+33600000000",language:()=>language,availability:()=>null},
+          contacts:{firstName:()=>"Camille",phone:()=>interval?"+34600000000":"+33600000000",language:()=>language,availability:()=>null},
           sent:[],fetch:async(url,opts)=>{
             sent.push([url,JSON.parse(opts.body)]);
             return {status:202,json:async()=>({status:"pending"})};
@@ -40,6 +40,9 @@ try {
         await click();
         if(sent.length)throw Error("Missing consent");
         $("article input").click();
+        const opt=document.querySelectorAll("article input")[1];
+        if(!opt||opt.checked)throw Error("Offer consent must be optional");
+        if(interval)opt.click();
         const zone=vyvaZone.id;
         vyvaZone.id="UTC";
         await click();
@@ -58,7 +61,7 @@ try {
       assert.equal(result.sent.length,interval?2:1);
       assert.deepEqual(result.sent[0],["https://v2.vyva.life/api/public/med/confirm",{
         consent:true,language,times:["08:15","17:10"],
-        ...(interval?{interval:3,start:"2027-01-02",phone:"+34600000000",timeZone:"Europe/Madrid"}:
+        ...(interval?{trialOffers:true,firstName:"Camille",interval:3,start:"2027-01-02",phone:"+34600000000",timeZone:"Europe/Madrid"}:
           {days:"15",phone:"+33600000000",timeZone:"Europe/Paris"})
       }]);
       assert.match(result.final,/24/);
