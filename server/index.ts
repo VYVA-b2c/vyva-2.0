@@ -83,6 +83,7 @@ import resendWebhooksRouter from "./routes/resendWebhooks.js";
 import { authRouter } from "./routes/auth.js";
 import { accountAuditRequestContext } from "./lib/accountAuditContext.js";
 import { accountAuditRouter } from "./routes/accountAudit.js";
+import { consoleHandoff } from "./routes/consoleHandoff.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
@@ -413,6 +414,7 @@ app.use("/api/integrations/care-operations/whatsapp-private-checkins", careOpera
 app.use("/api/integrations/website-leads", websiteLeadIntegrationRouter);
 app.use("/api/contact-policy", contactPolicyRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/admin/console-handoff", consoleHandoff);
 app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
