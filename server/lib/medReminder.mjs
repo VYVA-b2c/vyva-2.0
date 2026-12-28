@@ -6,7 +6,7 @@ import { reveal } from "./publicCheckin.mjs";
 export const purpose = "vyva_b2c_med_reminder_v1";
 const day = 86400000;
 export const names = ["vyva_med_schedule_v1", "vyva_med_reminder_v1"];
-// Utility template drafts, in order: consent, reminder, buttons, acknowledgements.
+// Med Manager template copy, in order: consent, reminder, buttons, acknowledgements.
 export const copy = {
   en: ["Confirm your VYVA WhatsApp reminders for {{1}} at {{2}}. This replaces any previous Med Manager schedule. Send STOP MED to stop.",
     "Your VYVA medication reminder. Check your current plan. Send STOP MED to stop.",
@@ -27,7 +27,7 @@ export const copy = {
 const locale = l => ({ en:"en_GB", pt:"pt_PT" })[l] || l;
 export function approved(t,l,i) {
   const c=t?.components;
-  return t?.status==="APPROVED" && t.category==="UTILITY" && t.language===locale(l)
+  return t?.status==="APPROVED" && ["UTILITY","MARKETING"].includes(t.category) && t.language===locale(l)
     && t.name===names[i] && Array.isArray(c) && c.length===(i?1:2)
     && c[0]?.type==="BODY" && c[0].text===copy[l][i]
     && (i===1 || (c[1]?.type==="BUTTONS" && c[1].buttons?.length===2 &&

@@ -14,17 +14,32 @@ for(const bad of [{days:""},{days:"11"},{times:["24:00"]},{times:["01:00","01:00
     {timeZone:"Nonsense"},{phone:"+444"},{dose:"example"},{consent:false},{language:"x"},{interval:2}]){
   assert.equal(medPlan({...input,...bad}),undefined);
 }
-for (const language of Object.keys(copy)){
-  const p=medPlan({...input,language,phone:"+34600000000",timeZone:"Europe/Madrid"});
+for (const [number,timeZone] of [[phone,"Europe/Paris"],["+34600000000","Europe/Madrid"]]){
+ for (const language of Object.keys(copy)){
+  const p=medPlan({...input,language,phone:number,timeZone});
   for(const i of [0,1]){
-    const body=message(phone,p,i?null:"nonce").template;
+    const body=message(number,p,i?null:"nonce").template;
     const t={language:body.language.code,status:"APPROVED",category:"UTILITY",name:names[i],
       components:[{type:"BODY",text:copy[language][i]}]};
     if(!i)t.components.push({type:"BUTTONS",buttons:copy[language].slice(2,4).map(text=>({type:"QUICK_REPLY",text}))});
-    assert(approved(t,language,i));
-    for(const bad of [{status:"PENDING"},{category:"MARKETING"},{language:"invalid"},{components:[]}])
-      assert(!approved({...t,...bad},language,i));
+    for (const category of ["UTILITY","MARKETING"]){
+      const valid={...t,category};
+      assert(approved(valid,language,i));
+      for(const status of ["PENDING","IN_APPEAL","REJECTED","PAUSED","DISABLED",undefined])
+        assert(!approved({...valid,status},language,i));
+      for(const bad of [{name:names[1-i]},{language:"invalid"},{components:[]},
+        {components:[{type:"BODY",text:"changed"},...t.components.slice(1)]}])
+        assert(!approved({...valid,...bad},language,i));
+      if(!i){
+        const altered=structuredClone(valid);
+        altered.components[1].buttons[0].text="changed";
+        assert(!approved(altered,language,i));
+      }
+    }
+    for(const category of ["AUTHENTICATION","UNKNOWN",undefined])
+      assert(!approved({...t,category},language,i));
   }
+ }
 }
 const at=s=>Date.parse(s+"Z");
 const base={...input,start:"2026-03-28",times:["02:30"]};
