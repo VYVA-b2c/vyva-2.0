@@ -1,8 +1,8 @@
+import { handoffs } from "../../shared/consoleHandoff.fixtures";
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { signMagicLoginToken, signToken } from "../lib/jwt.js";
-import { consoleHandoff } from "./consoleHandoff.js";
 
 const state = vi.hoisted(() => ({ role: "admin", status: "enabled", revoked: false }));
 vi.mock("../db.js", () => ({
@@ -10,7 +10,7 @@ vi.mock("../db.js", () => ({
     ...state, email: "ops@example.test", password_hash: state.revoked ? "revoked:old" : "hash",
   }] }) }) }) },
 }));
-const app = express().use(express.json()).use("/handoff", consoleHandoff);
+let app: ReturnType<typeof express>;
 const secret = "1".repeat(64);
 const origin = "https://v2.vyva.life";
 const target = "/platform/accounts/new?product=home_care";
@@ -19,6 +19,10 @@ const post = (source = origin) => request(app).post("/handoff").set("Origin", so
 let token: string;
 const admin = () => post().set("Cookie", "vyva_session=" + token);
 beforeEach(async () => {
+  // Give each test its own router and rate-limit store. Keep the actual limit enabled.
+  vi.resetModules();
+  const { consoleHandoff } = await import("./consoleHandoff.js");
+  app = express().use(express.json()).use("/handoff", consoleHandoff);
   token = await signToken("staff-1");
   vi.stubEnv("VYVA_ADMIN_HANDOFF_SECRET", secret);
   vi.stubEnv("NODE_ENV", "production");
@@ -28,7 +32,7 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-it("relays only the authenticated subject and target and returns only the one-use code", async () => {
+it.each(handoffs)("relays the authenticated subject and exact $label target for $vertical", async ({ target }) => {
   const response = await post().set("Authorization", "Bearer " + token).send({ target }).expect(200);
   expect(response.body).toEqual({ code });
   expect(response.headers["cache-control"]).toContain("no-store");

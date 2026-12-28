@@ -9,3 +9,7 @@ Set `VYVA_ADMIN_HANDOFF_SECRET` only on the two production servers after review,
 Deploy Console first when authorized. Missing configuration, a denied request, failure to set a cookie or an unavailable handoff leaves the standard Console sign-in link and its exact return path intact. The directory retries once on a successful exchange. Console sessions last up to 15 minutes independently of Admin logout. Remove the Console link to revoke immediately.
 
 Run `npx vitest run --no-file-parallelism server/routes/consoleHandoff.test.ts src/pages/admin/consoleHandoff.test.tsx src/pages/admin/WorkspaceDirectory.test.tsx src/pages/admin/AdminModulesPage.test.tsx` to check authentication, failure handling and the three action links.
+
+## Regression coverage
+
+The CI quality job runs both handoff suites through `npm test`, including when `DATABASE_URL` is absent. The six mock customers in `shared/consoleHandoff.fixtures.ts` define 18 distinct targets independently of the UI catalogue. Each case checks the selected product and, for Add workspace, the selected customer among multiple rows. The issuer tests use synthetic sessions and a mocked profile store. No Console credentials are needed.
