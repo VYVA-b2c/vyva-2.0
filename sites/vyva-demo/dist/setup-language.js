@@ -437,7 +437,7 @@ const copy={
  "Rue, code postal et ville": ["Street, postcode and town","Calle, código postal y localidad","Straße, Postleitzahl und Ort","Rua, código postal e localidade"],
  "Langue préférée": ["Preferred language","Idioma preferido","Bevorzugte Sprache","Idioma preferido"],
  "Vérifiez vos coordonnées avant de confirmer. Le même numéro sert à toutes vos activités.": ["Check your details before confirming. One number is used for all activities.","Revise sus datos antes de confirmar. Se usa el mismo número para todas las actividades.","Prüfen Sie Ihre Angaben vor der Bestätigung. Für alle Aktivitäten gilt dieselbe Nummer.","Verifique os seus dados antes de confirmar. O mesmo número serve para todas as atividades."],
- "Les rendez-vous sont disponibles uniquement pour les numéros espagnols (+34).": ["Appointments are only available for Spanish numbers (+34).","Las citas solo están disponibles para números españoles (+34).","Termine sind nur mit spanischen Nummern (+34) verfügbar.","As marcações só estão disponíveis para números espanhóis (+34)."],
+ "Utilisez un numéro français (+33) ou espagnol (+34).": ["Use a French (+33) or Spanish (+34) number.","Usa un número francés (+33) o español (+34).","Bitte verwenden Sie eine französische (+33) oder spanische (+34) Nummer.","Use um número francês (+33) ou espanhol (+34)."],
  "Vérifiez le pays et le numéro.": ["Check the country and number.","Revise el país y el número.","Land und Nummer prüfen.","Verifique o país e o número."],
  "Vérifiez le pays et le numéro de téléphone.": ["Check the country and phone number.","Revise el país y el teléfono.","Land und Telefonnummer prüfen.","Verifique o país e o telefone."],
  "Vérifiez votre prénom ou surnom.": ["Check your name or nickname.","Revise su nombre o apodo.","Namen prüfen.","Verifique o nome ou alcunha."],
@@ -568,7 +568,7 @@ const copy={
  "Choisissez une activité.": ["Choose an activity.","Elija una actividad.","Aktivität auswählen.","Escolha uma atividade."]
 }
 const wellnessCopy={
- "VYVA vous guide au téléphone, en position assise.":["VYVA guides you by phone while you sit.","VYVA le guía por teléfono mientras hace los ejercicios sentado.","VYVA leitet Sie am Telefon an, während Sie sitzen.","A VYVA orienta os seus exercícios por telefone enquanto está sentado."],
+ "VYVA vous guide au téléphone.":["VYVA guides you by phone.","VYVA le guía por teléfono.","VYVA leitet Sie am Telefon an.","A VYVA orienta os seus exercícios por telefone."],
  "Vous suivez de courtes vidéos, reçues sur WhatsApp.":["Follow short videos sent via WhatsApp.","Siga vídeos cortos que recibirá por WhatsApp.","Folgen Sie kurzen Videos, die Sie über WhatsApp erhalten.","Siga vídeos curtos enviados pelo WhatsApp."],
  "D’abord la voix, puis les vidéos.":["Voice guidance first, then videos.","Primero, la guía por voz. Después, los vídeos.","Zuerst die Sprachanleitung, dann die Videos.","Primeiro, a orientação por voz. Depois, os vídeos."],
  "Sur une chaise stable, sans roulettes.":["Sit on a stable chair without wheels.","Siéntese en una silla estable, sin ruedas.","Setzen Sie sich auf einen stabilen Stuhl ohne Rollen.","Sente-se numa cadeira estável, sem rodas."],
@@ -788,4 +788,3 @@ observer.observe(document.body,{childList:true,subtree:true,characterData:true,a
 window.refreshSetupLanguage=refresh
 window.formatWellnessCopy=source=>index<0?source:format(normalize(source),true)
 })()
-

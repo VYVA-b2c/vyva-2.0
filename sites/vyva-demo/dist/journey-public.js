@@ -7,6 +7,7 @@ const journey=(()=>{
  box.id='journey';box.hidden=true;$('main').append(box)
  let phase='',spoken=false,send=()=>{}
  const list=()=>[...topicsChosen].filter(i=>i<modules.length)
+ const hasCompanion=()=>topicsChosen.has(0)
  const pending=()=>list().find(i=>!modules[i].done)
  const active=()=>modules.findIndex(m=>m.visible)
  const progress=i=>'Activité '+(list().indexOf(i)+1)+' sur '+list().length
@@ -24,7 +25,7 @@ const journey=(()=>{
   if(review&&btn&&i===5&&list().length===1){btn.textContent='Voir mon programme →';return}
   if(review&&btn){
    const n=list().find(j=>j!==i&&!modules[j].done)
-   btn.textContent=((i===0||n===undefined)&&!personal.hasProfile)?'Continuer →':n!==undefined?'Suite · '+names[n]+' →':contacts.ready(box)?'Voir mon récapitulatif →':'Passer aux coordonnées →'
+   btn.textContent=(hasCompanion()&&(i===0||n===undefined)&&!personal.hasProfile)?'Continuer →':n!==undefined?'Suite · '+names[n]+' →':contacts.ready(box)?'Voir mon récapitulatif →':'Passer aux coordonnées →'
   }
  }
  function close(){
@@ -33,7 +34,7 @@ const journey=(()=>{
  }
  function intro(i){
   if(i===5)return 'Bien-être. L’écran interprète la réponse. Posez cette question sans utiliser les outils des autres activités. '+wellness.info()
-  return progress(i)+' · '+names[i]+' déjà ouverte. Utilisez '+tools[i]+'. '+modules[i].info()+' '+personal.context()
+  return progress(i)+' · '+names[i]+' déjà ouverte. Utilisez '+tools[i]+'. '+modules[i].info()+' '+(hasCompanion()?personal.context():'')
  }
  function open(i,edit=false,deliveryEdit=false){
   close()
@@ -62,21 +63,21 @@ const journey=(()=>{
  }
  function profileAction(p){
   if(checkinInvite.locked())return 'Vérifiez votre WhatsApp. Ne déclenchez pas de nouvel envoi.'
+  if(!hasCompanion())return 'Profil réservé aux prises de nouvelles. Continuez l’étape actuelle sans demander les centres d’intérêt.'
   if(p.action==='ouvrir'&&phase!=='prefs')return prefs(p.section==='proche'?'proche':'profil')
   if(phase!=='prefs')return 'Suivez l’étape actuelle. Action ouvrir pour modifier le profil ou le proche.'
   return personal.update(p)
  }
  function onlyWellness(){return !wellnessScheduling&&list().length===1&&list()[0]===5}
  function route(){
+  if(hasCompanion())window.accountProfile?.restore()
   if(window.tripSelected && pending()===undefined && !window.tripComplete){
    openTrip(window.onboardingLanguage,$('#size').getAttribute('aria-pressed')==='true',()=>route())
    return ''
   }
   if(onlyWellness()&&wellness.done)return showEnd('review')
   const n=pending()
-  if(list().length&&(n===undefined||list().includes(0)&&checkin.done)){
-   if(!personal.hasProfile)return prefs('profil')
-  }
+  if(hasCompanion()&&checkin.done&&!personal.hasProfile)return prefs('profil')
   if(n!==undefined)return open(n)
   if(!list().length){home();return 'Choisissez une activité.'}
   return showEnd(contacts.ready(box)?'review':'contact')
@@ -163,7 +164,8 @@ const journey=(()=>{
     focus();return note.textContent
    }
   }
-  personal.review(box,k=>{const message=prefs(k);if(spoken)send(message)},list().includes(0)&&!checkin.message())
+  if(hasCompanion())personal.review(box,k=>{const message=prefs(k);if(spoken)send(message)},!checkin.message())
+  if(hasCompanion())window.accountProfile?.review(box)
   contacts.render(box,true,true,()=>{})
   button(box.querySelector('.contactPanel'),'Modifier mes coordonnées',()=>showEnd('contact'))
   for(const node of box.querySelectorAll('article,.prefCard,.contactPanel')){
@@ -240,6 +242,7 @@ const journey=(()=>{
  return {beforeCheckReview,profileAction,decorate,control,voiceUpdate,home,get visible(){return !!phase},start(v){
   spoken=v
   if(phase==='prefs'){
+   if(!hasCompanion()){close();return route()}
    $('main').classList.toggle('medonly',!spoken);$('main').classList.toggle('medvoice',spoken)
    return personal.draw()
   }

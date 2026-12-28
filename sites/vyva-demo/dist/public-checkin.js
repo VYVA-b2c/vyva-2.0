@@ -47,21 +47,15 @@ const checkinInvite=(()=>{
    const input=(key,title,value='')=>{
     const label=line('label',title+' ')
     panel.insertBefore(label,action);label.style.display='block'
-    const el=document.createElement(key==='style'?'select':'input')
+    const el=document.createElement('input')
     el.maxLength=key==="preferred_name"?40:100
     if(key==='memory'||key==='mood'){el.type='checkbox';el.checked=false;label.className='memoryChoice';label.style.display='flex';label.textContent=''}
-    else if(key==='style'){
-     for(const [v,t] of Object.entries({'':'Sans préférence',light:'Léger',calm:'Calme',stimulating:'Stimulant',varied:'Varié'}))
-      el.add(new Option(t,v))
-    }else el.value=value
+    else el.value=value
     if(el.type==='checkbox')label.append(el,title)
     else {label.style.cssText='display:grid;gap:6px;text-align:left;width:min(100%,32rem)';el.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #bba8ce;border-radius:12px;background:white;color:#302339';label.append(el)}
     controls[key]=el
    }
    input('preferred_name','Prénom ou surnom',profile.surnom?.trim()||contacts.firstName())
-   input('other_topic','Autre sujet',profile.autre||'')
-   input('style','Style de conversation')
-   input('avoid_topics','Sujets à éviter, séparés par des virgules')
    input('memory','Facultatif · J’accepte qu’un service d’intelligence artificielle lise ma conversation après masquage des coordonnées pour écrire de courtes notes. Je souhaite que VYVA retienne mes préférences et mes centres d’intérêt pour les prochains appels et les partage avec mes assistants VYVA. Une courte note sera conservée 60 jours maximum.')
    if(flags.mood===true)input('mood','Facultatif · Je souhaite que VYVA adapte le ton des appels selon mes échanges récents. Seuls une indication de ton et sa date seront conservées pendant 30 jours maximum, sans évaluation médicale. Envoyez FORGET VYVA pour retirer les deux accords.')
 
@@ -95,16 +89,15 @@ const checkinInvite=(()=>{
    }
    if(enhanced)payload.form={
     preferred_name:controls.preferred_name.value,topics:profile.sujets||[],
-    other_topic:controls.other_topic.value,style:controls.style.value,
-    avoid_topics:controls.avoid_topics.value,memory:controls.memory.checked,ai_memory:controls.memory.checked,...(controls.mood?{mood:controls.mood.checked}:{})
+    // The existing confirmation API requires all three keys, even when unset.
+    other_topic:'',style:'',avoid_topics:'',
+    memory:controls.memory.checked,ai_memory:controls.memory.checked,...(controls.mood?{mood:controls.mood.checked}:{})
    }
    if(enhanced){
-    for(const k of ['preferred_name','other_topic','avoid_topics']){
-     const v=payload.form[k],limit=k==='preferred_name'?40:100
-     if(v.length>limit||/[\p{C}\p{Zl}\p{Zp}{}@]|https?:|www\.|[\p{L}\d_-]+\.[\p{L}]{2,}/iu.test(v)||/(?:^|[^\p{L}])(?:ignore\p{L}*|disregard|instructions?|prompt|system|assistant|override|forget|reveal|execute|send|call|tell|remember|oublie\p{L}*|révèle|appelle|envoie|olvida|envía|llama|revela|instrucciones|ignora\p{L}*|anweisung\p{L}*|vergiss|dimentica|istruzioni|esqueça|instruções|تجاهل|تعليمات|اتصل)(?!\p{L})/iu.test(v)||(k==='preferred_name'&&v&&!/^[\p{L}\p{M} .’'-]+$/u.test(v))){
-      note.textContent='Ce champ ne peut pas être enregistré. Utilisez '+limit+' caractères maximum, sans lien ni consigne.'
-      controls[k].focus?.();return
-     }
+    const v=payload.form.preferred_name,limit=40
+    if(v.length>limit||/[\p{C}\p{Zl}\p{Zp}{}@]|https?:|www\.|[\p{L}\d_-]+\.[\p{L}]{2,}/iu.test(v)||/(?:^|[^\p{L}])(?:ignore\p{L}*|disregard|instructions?|prompt|system|assistant|override|forget|reveal|execute|send|call|tell|remember|oublie\p{L}*|révèle|appelle|envoie|olvida|envía|llama|revela|instrucciones|ignora\p{L}*|anweisung\p{L}*|vergiss|dimentica|istruzioni|esqueça|instruções|تجاهل|تعليمات|اتصل)(?!\p{L})/iu.test(v)||(v&&!/^[\p{L}\p{M} .’'-]+$/u.test(v))){
+     note.textContent='Ce champ ne peut pas être enregistré. Utilisez '+limit+' caractères maximum, sans lien ni consigne.'
+     controls.preferred_name.focus?.();return
     }
    }
    sending=true

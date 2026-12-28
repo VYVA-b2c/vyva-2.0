@@ -1,5 +1,5 @@
 // Enable only after the backend, webhook and all Utility templates are ready.
-const wellnessScheduling=false
+const wellnessScheduling=true
 const wellnessCatalog=[
   ['garden','Respiration guidée','voix','Une voix donne le rythme du souffle.','assis'],
   ['relax','Relaxation','voix','Une pause pour relâcher les tensions.','assis'],
@@ -26,12 +26,11 @@ const wellness=practiceWizard({
  emptyPeriodMessage:wellnessEmptyPeriod,
  grouped:groupedWellness,
  modes:{voix:'Guidé par la voix',ecran:'Sur écran',duo:'Les deux'},
- labels:{mode:'Format',position:'Position',jeux:'Exercices',rythme:'Rythme',duree:'Durée'},
- questions:{mode:'Comment souhaitez-vous pratiquer ?',position:'Dans quelle position ?',jeux:'Quels exercices vous tentent ?',rythme:'À quel rythme ?',duree:'Quelle durée par séance ?',jours:'Quels jours vous conviennent ?',canal:'Comment préférez-vous être prévenu ?'},
+ labels:{mode:'Format',position:'Position',jeux:'Exercices'},
+ questions:{mode:'Comment souhaitez-vous pratiquer ?',position:'Dans quelle position ?',jeux:'Quels exercices vous tentent ?',rythme:'À quel rythme ?',jours:'Quels jours vous conviennent ?',canal:'Comment préférez-vous être prévenu ?'},
  choices:{
   position:{assis:'En position assise',appui:'Debout avec appui',mixte:'Les deux'},
   rythme:{doux:'Très doux',modere:'Doux',tonique:'Dynamique'},
-  duree:{5:'5 minutes',10:'10 minutes',15:'15 minutes',20:'20 minutes',30:'30 minutes'}
  },
  exercises:wellnessCatalog
 })
@@ -40,14 +39,13 @@ const wellnessGroups=[
  ['mode','Comment souhaitez-vous pratiquer\u00a0?',['mode']],
  ['position','Dans quelle position\u00a0?',['position']],
  ['jeux','Quels exercices vous tentent\u00a0?',['jeux']],
- ['seance','À quel rythme, et combien de temps\u00a0?',['rythme','duree']],
  ['horaire','Quels jours, et à quelle heure\u00a0?',['jours','heure']],
  ['dates','Quand commençons-nous\u00a0?',['debut','fin']],
  ['contact','Comment vous prévenir\u00a0?',['canal','tentatives','delai']],
  ['ok','Tout vous convient\u00a0?',[]]
 ]
 const wellnessModeDescriptions={
- voix:'VYVA vous guide au téléphone, en position assise.',
+ voix:'VYVA vous guide au téléphone.',
  ecran:'Vous suivez de courtes vidéos, reçues sur WhatsApp.',
  duo:'D’abord la voix, puis les vidéos.'
 }
@@ -56,7 +54,6 @@ const wellnessPositions={
  appui:['Debout avec appui','Près d’un plan de travail solide, avec une chaise derrière vous.'],
  mixte:['Les deux','Vous choisissez parmi toutes les vidéos.']
 }
-const wellnessPaces={doux:'Très doux',modere:'Doux',tonique:'Dynamique'}
 const wellnessContact={
  voix:{appel:'VYVA vous appelle et vous guide.',whatsapp:'VYVA vous écrit. Vous touchez «\u00a0Appelez-moi\u00a0» au moment qui vous convient.'},
  ecran:{appel:'VYVA vous appelle, puis vous envoie les vidéos sur WhatsApp.',whatsapp:'VYVA vous envoie le lien des vidéos.'},
@@ -64,7 +61,7 @@ const wellnessContact={
 }
 const wellnessQuestions={
  mode:'Comment souhaitez-vous pratiquer\u00a0?', position:'Dans quelle position\u00a0?', jeux:'Quels exercices vous tentent\u00a0?',
- rythme:'Votre rythme', duree:'Durée de chaque séance', jours:'Vos jours', heure:'Votre heure locale',
+ jours:'Vos jours', heure:'Votre heure locale',
  debut:'Date de début', fin:'Pendant combien de temps\u00a0?', canal:'Comment vous prévenir\u00a0?', tentatives:'Rappels',
  delai:'Entre deux appels'
 }
@@ -88,7 +85,8 @@ function groupedWellness(core){
  let custom=new Set(), inputError='', invalidKey=''
  let lastEarliest='',lastToday=''
  const data=()=>settings()
- const steps=()=>wellnessGroups.filter(([id])=>id!=='position'||['ecran','duo'].includes(data().mode))
+ const steps=()=>wellnessGroups.filter(([id])=>
+  (id!=='contact'||screen==='contact')&&(id!=='position'||['ecran','duo'].includes(data().mode)))
  const exerciseCount=(mode,x=data())=>selected(x).filter(g=>g[2]===mode).length
 
  function keys(id,x){
@@ -136,23 +134,22 @@ function groupedWellness(core){
   const session=firstSession(date,selectedDays)
   return session?wellnessText('Première séance : {0}',wellnessDate(session)):''
  }
- function dateDetails(date,selectedDays){
-  const session=firstSessionText(date,selectedDays)
-  return '<span data-start-date>'+wellnessText('Date de début : {0}',wellnessDate(date))+'</span>'+
-   (session?'<br><span data-first-session>'+session+'</span>':'')
- }
  function dates(x){
   const first=earliestStart(x),today=tomorrow(0)
-  const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine'],[14,'Dans deux semaines']]
+  const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine']]
   if(first===today)presets.unshift([0,'Aujourd’hui'])
   const startPresets=presets.map(([n,label])=>{
    const date=tomorrow(n)
-   return chip('debut',date,label,x.debut===date,dateDetails(date,x.jours))
+   return chip('debut',date,label,x.debut===date)
   }).join('')
   const customStart=custom.has('debut')||Boolean(x.debut&&!presets.some(([n])=>tomorrow(n)===x.debut))
+  const session=x.debut&&firstSession(x.debut,x.jours)
+  const preview=session?wellnessText('Première séance : {0}',new Date(session+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{
+   weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'
+  })):''
   const start=group('Date de début',grid(startPresets+action('debut','Autre date'))+
    field('debut','Autre date de début','date',x.debut,first,customStart)+
-   (customStart&&x.debut?'<p data-custom-start-preview>'+dateDetails(x.debut,x.jours)+'</p>':''))
+   (preview?'<p data-first-session role="status">'+preview+'</p>':''))
   if(!x.debut)return start
   const endPresets=Object.entries(durations).map(([n,label])=>chip('fin',n,label,x.fin===plus(x.debut,Number(n)-1))).join('')
   const customEnd=x.fin&&x.fin!==ongoing&&!Object.keys(durations).some(n=>x.fin===plus(x.debut,Number(n)-1))
@@ -182,9 +179,8 @@ function groupedWellness(core){
    :wellnessText('À partir du {0}, jusqu’au {1}',wellnessDate(x.debut),wellnessDate(x.fin)))+
    '. '+(window.vyvaZone?.label()||wellnessText('Heure de Paris'))+'.'
   const firstSessionLine=firstSessionText(x.debut,x.jours)
-  const pace=wellnessText('Rythme {0}.',wellnessText(wellnessPaces[x.rythme]).toLocaleLowerCase(locale))+' '
   const positionText=wellnessText(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0])
-  const sessionDetail=pace+(x.mode==='voix'?wellnessText('En position assise.'):wellnessText('Vidéos\u00a0: {0}.',
+  const sessionDetail=(x.mode==='voix'?wellnessText('En position assise.'):wellnessText('Vidéos\u00a0: {0}.',
    locale.startsWith('de')?positionText:positionText.toLocaleLowerCase(locale)))
   const format=wellnessText(x.mode==='duo'?'Voix et écran':modes[x.mode])
   const activityNames=mode=>selected(x).filter(g=>g[2]===mode).map(g=>wellnessText(g[1])).join(', ')
@@ -194,7 +190,7 @@ function groupedWellness(core){
   return '<div class="wellRecap">'+
    row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),
     dateText+(firstSessionLine?'<br><span data-first-session>'+firstSessionLine+'</span>':''),[['horaire','Modifier'],['dates','Dates']])+
-   row('Votre séance',wellnessText('{0}, {1} minutes',format,x.duree),sessionDetail,[['seance','Modifier'],['mode','Format'],...(x.mode==='voix'?[]:[['position','Position']])])+
+   row('Votre séance',wellnessText(format),sessionDetail,[['mode','Modifier'],...(x.mode==='voix'?[]:[['position','Position']])])+
    row('Vos exercices',activities,'',[['jeux','Modifier']])+
    row('Pour vous prévenir',channels[x.canal],wellnessText(wellnessContact[x.mode][x.canal])+retry,[['contact','Modifier']])+
    '</div><p class="wellSafety">'+wellnessSafety+'</p>'
@@ -205,8 +201,6 @@ function groupedWellness(core){
    case 'position':return grid(Object.entries(wellnessPositions).map(([v,[name,description]])=>chip('position',v,name,x.position===v,description,'wellCard')).join(''),'wellFull')+
     (x.position&&x.position!=='assis'?'<p class="wellSafety">'+wellnessWarning+'</p>':'')
    case 'jeux':return exercises(x)
-   case 'seance':return group('Votre rythme',grid(Object.entries(wellnessPaces).map(([v,name])=>chip('rythme',v,name,x.rythme===v)).join('')))+
-    group('Durée de chaque séance',grid([5,10,15,20,30].map(v=>chip('duree',v,v+' min',x.duree===String(v))).join('')))
    case 'horaire':{
     const customDays=custom.has('jours')||Boolean(x.jours&&!Object.values(days).includes(x.jours))
     const presets=Object.entries(groups).map(([v,label])=>chip('jours',v,label,x.jours===days[v]&&!customDays)).join('')
@@ -306,10 +300,18 @@ function groupedWellness(core){
  function sync(){if(voice)notify('Bien-être. Modification manuelle. '+info())}
  function submit(p,key,focusSelector=''){
   const previous=data()
-  const error=apply(p)
+  // The scheduling API still requires a pace. Keep an existing preference or use Gentle.
+  const changes={...p}
+  if(p.mode){
+   if(!previous.rythme&&p.rythme==null)changes.rythme='modere'
+   // Match Brain Coach. Retain the review choice until the format changes.
+   if(!p.canal&&(p.mode!==previous.mode||!previous.canal))
+    changes.canal=p.mode==='ecran'?'whatsapp':'appel'
+  }
+  const error=apply(changes)
   if(error){
    invalidKey=key;inputError=error
-   if(key==='debut')box.querySelector('[data-custom-start-preview]')?.remove()
+   if(key==='debut')box.querySelector('[data-first-session]')?.remove()
    box.querySelector('[role=alert]').textContent=error
    box.querySelector('[data-next]').disabled=true
    return false
@@ -364,6 +366,7 @@ function groupedWellness(core){
   if(!button)return
   if(button.hasAttribute('data-exit')){hide();page=0;show();return}
   if(button.hasAttribute('data-back')){
+   if(screen==='contact'){advance();sync();return}
    const list=steps()
    move(list[list.findIndex(([id])=>id===screen)-1][0]);sync();return
   }
@@ -418,14 +421,18 @@ function wellnessHeard(sentence){
  if(/^(continuer|suivant|suivante|c est tout|je confirme|terminer|enregistrer|valider mon programme)$/.test(msg))
   return click(holder.querySelector('[data-next]'))
  if(/^(retour|en arriere)$/.test(msg))return click(holder.querySelector('[data-back]'))
- if(holder.dataset.screen==='ok')return wellness.info()
+ if(holder.dataset.screen==='ok'){
+  if(/^(modifier le mode de reception|modifier le contact|modifier le rappel)$/.test(msg))
+   return click(holder.querySelector('[data-edit="contact"]'))
+  return wellness.info()
+ }
  const options=[...holder.querySelectorAll('button[data-key="'+key+'"]')].filter(b=>!b.disabled)
  const aliases={mode:{voix:['a voix haute','par la voix','voix','audio'],ecran:['ecran','video'],duo:['duo','voix et ecran']},
   position:{assis:['assis','assise','sur une chaise'],appui:['debout','avec appui'],mixte:['mixte']},
   canal:{appel:['telephone','appel','par telephone'],whatsapp:['par whatsapp']}}
  const phrase=msg.replace(/^(je prefere |je voudrais |je choisis |je veux |plutot )/,'')
  const numeric=phrase.replace(/\b(un|une|deux|trois|quatre|cinq|dix|quinze|vingt|trente)\b/g,n=>({un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,dix:10,quinze:15,vingt:20,trente:30})[n])
- const answer=['duree','tentatives','delai','heure','fin'].includes(key)?numeric:phrase
+ const answer=['tentatives','delai','heure','fin'].includes(key)?numeric:phrase
  if(key==='fin'&&['sans fin','sans date de fin','jusqu a ce que j arrete'].includes(answer))return journey.voiceUpdate(5,{fin:'sans_fin'})
  if(key==='jours'){
   if(answer==='choisir mes jours')return click(holder.querySelector('[data-custom="jours"]'))
@@ -445,8 +452,7 @@ function wellnessHeard(sentence){
  if((key==='debut'||key==='fin')&&/^\d{4}-\d\d-\d\d$/.test(sentence.trim()))return journey.voiceUpdate(5,{[key]:sentence.trim()})
  const label=b=>simplify(b.querySelector('strong').textContent)
  const matches=options.find(b=>label(b)===answer||aliases[key]?.[b.dataset.v]?.includes(answer)||
-  ['duree','delai'].includes(key)&&b.dataset.v===answer||
-  key==='duree'&&answer===b.dataset.v+' minutes')
+  key==='delai'&&b.dataset.v===answer)
  // A distinct label may identify another field. Bare numbers always use the active question.
  const alternatives=/^\d+$/.test(numeric)?[]:[...holder.querySelectorAll('button[data-key]')].filter(b=>
   !b.disabled&&b.dataset.key!==key&&[phrase,numeric].includes(label(b)))
