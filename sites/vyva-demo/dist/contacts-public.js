@@ -155,5 +155,13 @@ const contacts=(()=>{
   if(typeof spokenLanguage==='string'&&Object.hasOwn(languages,spokenLanguage))data.language=spokenLanguage
   current.fromVoice=true;return after(false)
  }
- return {language,availability,country:()=>country,nickname:()=>data.nom||'',firstName:()=>(data.nom||'').trim().split(/\s+/)[0]||'',phone:()=>normalize(data.telephone),render,update,tell,normalize,ready:b=>!missing(b),reset:()=>{country='FR';data={};current=null},clearConcierge:()=>{delete data.adresse}}
+ function prefill({nickname,phone,language}){
+  if(typeof nickname==='string'&&valid('nom',nickname))data.nom=nickname
+  if(Object.hasOwn(languages,language))data.language=language
+  if(typeof phone==='string'&&phone.startsWith('+')){
+   const parsed=phones.parse(phone,country)
+   if(parsed){country=parsed.country;data.telephone=parsed.number}
+  }
+ }
+ return {prefill,language,availability,country:()=>country,nickname:()=>data.nom||'',firstName:()=>(data.nom||'').trim().split(/\s+/)[0]||'',phone:()=>normalize(data.telephone),render,update,tell,normalize,ready:b=>!missing(b),reset:()=>{country='FR';data={};current=null},clearConcierge:()=>{delete data.adresse}}
 })()

@@ -32,7 +32,7 @@ const personal=(()=>{
  const triggerNote=k=>k==='demande'?'Aucune alerte automatique en cas d’appel manqué.':k==='deux'||k==='trois'?'Les appels manqués sont consécutifs, même sur plusieurs jours.':''
  const fields={sujets:'De quoi aimez-vous parler ?',ajouter:'Ajouter une personne de confiance ?',nom:'Qui souhaitez-vous prévenir ?',numero:'Quel est son numéro de téléphone ?',quand:'Quand souhaitez-vous la prévenir ?',canal:'Comment souhaitez-vous la prévenir ?',autorisation:'Votre autorisation',accord:'Avez-vous informé cette personne et obtenu son accord ?'}
  let profile=null,contact=null,draft,kind='',skip=new Set(),root,advance,notify,asked=''
- const labels=d=>d.sujets.map(k=>topics[k]).concat(d.autre||[]).filter(Boolean).join(', ')
+ const labels=d=>d.sujets.map(k=>topics[k]).filter(Boolean).join(', ')
  const details=d=>[labels(d)].filter(Boolean)
  const complete=d=>d?.nom?.trim()&&/\p{L}/u.test(d.nom)&&contacts.normalize(d.numero||'',d.country)&&Object.hasOwn(triggers,d.quand)&&Object.hasOwn(channels,d.canal)&&d.autorisation==='oui'&&d.accord==='oui'
  function missing(){
@@ -129,7 +129,6 @@ const personal=(()=>{
   }
   if(k==='sujets'){
    choices(k,topics)
-   field('autre','Autre sujet','Autre sujet…')
   }
   if(k==='ajouter'){
    para('Vous pouvez choisir qui prévenir et quand. VYVA ne remplace pas les services d’urgence.')
@@ -222,7 +221,6 @@ const personal=(()=>{
   if(root.contains(document.activeElement)&&['INPUT','TEXTAREA'].includes(document.activeElement.tagName)&&document.activeElement.type!=='checkbox')return 'Saisie au clavier en cours. Laissez la personne terminer.'
   const d=draft
   if(kind==='profil'){
-   if(typeof p.autre==='string')d.autre=p.autre.trim().slice(0,120)
    for(const k of ['sujets','retirer'])for(const code of String(p[k]||'').split(',').map(s=>s.trim()))if(Object.hasOwn(topics,code)){
     d.sujets=d.sujets.filter(x=>x!==code)
     if(k==='sujets')d.sujets.push(code)
@@ -256,16 +254,18 @@ const personal=(()=>{
    const el=document.createElement('section');el.className='prefCard'
    const h=document.createElement('h3');h.textContent=k==='profil'?'Mon profil':'Ma personne de confiance'
    el.append(h)
-   for(const line of text){let p=document.createElement('p');if((k==='proche'&&line===contact.nom)||(k==='profil'&&line===profile.autre))p.dataset.verbatim='';p.textContent=line;el.append(p)}
+   for(const line of text){let p=document.createElement('p');if(k==='proche'&&line===contact.nom)p.dataset.verbatim='';p.textContent=line;el.append(p)}
    btn(el,label,()=>{edit(k)});box.append(el)
   }
-  const lines=profile?[profile.sujets.map(key=>topics[key]).join(', '),profile.autre].filter(Boolean):[]
-  card('profil',lines,lines.length?'Modifier mon profil':'Ajouter mes préférences')
+  const lines=profile?[profile.sujets.map(key=>topics[key]).join(', ')].filter(Boolean):[]
+  card('profil',lines,lines.length||window.accountProfile?'Modifier mon profil':'Ajouter mes préférences')
   if(hasCalls)card('proche',complete(contact)?[contact.nom,contact.lien,'Téléphone · '+phones.prefix(contact.country)+' … '+contact.numero.replace(/\D/g,'').slice(-4),triggers[contact.quand],channelText(contact.canal),'Accords confirmés'].filter(Boolean):[],complete(contact)?'Modifier le contact':'Ajouter un proche')
  }
- return {forCheckin(){
+ return {restore(codes){
+  if(!profile&&Array.isArray(codes)&&codes.every(k=>Object.hasOwn(topics,k)))profile={sujets:[...codes]}
+ },forCheckin(){
   const data={}
-  if(profile)data.profil=Object.fromEntries(['sujets','autre'].filter(k=>profile[k]!=null).map(k=>[k,profile[k]]))
+  if(profile)data.profil={sujets:[...profile.sujets]}
   if(data.profil&&contacts.nickname())data.profil.surnom=contacts.nickname()
   if(complete(contact)){
    const {nom,lien,numero,country,quand,canal,autorisation,accord}=contact

@@ -568,7 +568,7 @@ const copy={
  "Choisissez une activité.": ["Choose an activity.","Elija una actividad.","Aktivität auswählen.","Escolha uma atividade."]
 }
 const wellnessCopy={
- "VYVA vous guide au téléphone, en position assise.":["VYVA guides you by phone while you sit.","VYVA le guía por teléfono mientras hace los ejercicios sentado.","VYVA leitet Sie am Telefon an, während Sie sitzen.","A VYVA orienta os seus exercícios por telefone enquanto está sentado."],
+ "VYVA vous guide au téléphone.":["VYVA guides you by phone.","VYVA le guía por teléfono.","VYVA leitet Sie am Telefon an.","A VYVA orienta os seus exercícios por telefone."],
  "Vous suivez de courtes vidéos, reçues sur WhatsApp.":["Follow short videos sent via WhatsApp.","Siga vídeos cortos que recibirá por WhatsApp.","Folgen Sie kurzen Videos, die Sie über WhatsApp erhalten.","Siga vídeos curtos enviados pelo WhatsApp."],
  "D’abord la voix, puis les vidéos.":["Voice guidance first, then videos.","Primero, la guía por voz. Después, los vídeos.","Zuerst die Sprachanleitung, dann die Videos.","Primeiro, a orientação por voz. Depois, os vídeos."],
  "Sur une chaise stable, sans roulettes.":["Sit on a stable chair without wheels.","Siéntese en una silla estable, sin ruedas.","Setzen Sie sich auf einen stabilen Stuhl ohne Rollen.","Sente-se numa cadeira estável, sem rodas."],

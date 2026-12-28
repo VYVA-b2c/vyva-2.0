@@ -41,14 +41,14 @@ const server = createServer(async (req,res) => {
 });
 
 const now = new Date("2029-01-03T08:30:00Z");
-const screens = ["mode","position","jeux","seance","horaire","dates","contact","ok"];
+const screens = ["mode","position","jeux","horaire","dates","contact","ok"];
 await mkdir(screenshots,{recursive:true});
 await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
 const origin = "http://127.0.0.1:"+server.address().port;
 const browser = await chromium.launch();
 const errors = [];
 
-async function pageAt(width=1280, old=false) {
+async function pageAt(width=1280, old=false, onDemandOnly=false) {
   const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",timezoneId:"Europe/Paris",serviceWorkers:"block"});
   await context.routeWebSocket("**/*",route => route.close());
   await context.route("**/*",route => {
@@ -59,6 +59,14 @@ async function pageAt(width=1280, old=false) {
     }
     return url.origin===origin ? route.continue() : route.abort();
   });
+  // Keep the existing unscheduled fallback checks separate from the shipped configuration.
+  if(onDemandOnly){
+    const script=await readFile(resolve(root,"wellness.js"),"utf8");
+    assert.match(script,/^const wellnessScheduling=true$/m);
+    await context.route(origin+"/wellness.js*",route=>route.fulfill({
+      contentType:"application/javascript",body:script.replace("const wellnessScheduling=true","const wellnessScheduling=false"),
+    }));
+  }
   const page = await context.newPage();
   page.setDefaultTimeout(4500);
   page.on("pageerror",error => errors.push(error.message));
@@ -114,7 +122,7 @@ async function open(page) {
 async function walkthrough(page,{mode="duo",position="appui",channel="appel",capture,stopAtContact=false}={}) {
   const check = async step => {
     assert.equal(await current(page),step);
-    const expected = screens.filter(key=>key!=="position"||step!=="mode"&&mode!=="voix");
+    const expected = screens.filter(key=>(key!=="contact"||step==="contact")&&(key!=="position"||step!=="mode"&&mode!=="voix"));
     assert.equal(await box(page).getByRole("progressbar").getAttribute("aria-valuemax"),String(expected.length));
     assert.equal(await box(page).getByRole("progressbar").getAttribute("aria-valuenow"),String(expected.indexOf(step)+1));
     assert.ok(await box(page).locator("h2").evaluate(el=>el===document.activeElement));
@@ -152,12 +160,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   }
   if(capture)await capture("jeux");
   await proceed(page);
-  await check("seance");
-  await choose(page,"rythme","modere");
-  assert.ok(await box(page).locator("[data-next]").isDisabled());
-  await choose(page,"duree","10");
-  if(capture)await capture("seance");
-  await proceed(page);
+  assert.equal(await box(page).locator('[data-key="duree"],[data-key="rythme"]').count(),0);
   await check("horaire");
   await choose(page,"jours","quotidien");
   await choose(page,"heure","10:00");
@@ -168,6 +171,9 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   await choose(page,"fin","28");
   if(capture)await capture("dates");
   await proceed(page);
+  await check("ok");
+  assert.equal((await settings(page)).canal,mode==="ecran"?"whatsapp":"appel");
+  await box(page).locator('[data-edit="contact"]').click();
   await check("contact");
   await choose(page,"canal",channel);
   if(capture)await capture("contact");
@@ -184,7 +190,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
 
   const saved=await settings(page);
   assert.deepEqual(saved,{
-    mode,position:mode==="voix"?"assis":position,jeux:expectedExercises,rythme:"modere",duree:"10",
+    mode,position:mode==="voix"?"assis":position,jeux:expectedExercises,rythme:"modere",
     jours:"1234567",heure:"10:00",debut:"2029-01-03",fin:"2029-01-30",canal:channel,
     ...(channel==="appel"?{tentatives:"3",delai:"10"}:{}),
   });
@@ -194,7 +200,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   assert.equal(plan.position,{assis:"seated",appui:"supported_standing",mixte:"both"}[saved.position]);
   assert.equal(plan.channel,channel==="appel"?"phone":"whatsapp");
   assert.equal(plan.pace,"gentle");
-  assert.equal(plan.minutes,10);
+  assert.ok(!Object.hasOwn(plan,"minutes"));
   assert.deepEqual(plan.games,expectedExercises);
   assert.deepEqual(plan.days,[1,2,3,4,5,6,7]);
   assert.equal(plan.time,"10:00");
@@ -216,28 +222,28 @@ try {
     assert.equal(await current(changedMode),"jeux");
     assert.equal((await settings(changedMode)).position,"assis");
     assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuenow"),"2");
-    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"7");
+    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"5");
     assert.equal(await box(changedMode).locator('[data-key="position"]').count(),0);
     assert.equal(await box(changedMode).locator('[data-key="jeux"][data-v="tai-chi"]').count(),0);
     await choose(changedMode,"jeux","garden");
     await proceed(changedMode);
-    assert.equal(await current(changedMode),"seance");
+    assert.equal(await current(changedMode),"horaire");
     await changedMode.context().close();
   }
 
   const descriptions={
-    fr:"VYVA vous guide au téléphone, en position assise.",
-    en:"VYVA guides you by phone while you sit.",
-    es:"VYVA le guía por teléfono mientras hace los ejercicios sentado.",
-    de:"VYVA leitet Sie am Telefon an, während Sie sitzen.",
-    pt:"A VYVA orienta os seus exercícios por telefone enquanto está sentado.",
+    fr:"VYVA vous guide au téléphone.",
+    en:"VYVA guides you by phone.",
+    es:"VYVA le guía por teléfono.",
+    de:"VYVA leitet Sie am Telefon an.",
+    pt:"A VYVA orienta os seus exercícios por telefone.",
   };
   const dateLabels={
-    fr:["fr-FR","Date de début : ","Première séance : "],
-    en:["en-GB","Start date: ","First session: "],
-    es:["es-ES","Fecha de inicio: ","Primera sesión: "],
-    de:["de-DE","Startdatum: ","Erste Einheit: "],
-    pt:["pt-PT","Data de início: ","Primeira sessão: "],
+    fr:["fr-FR","Première séance : "],
+    en:["en-GB","First session: "],
+    es:["es-ES","Primera sesión: "],
+    de:["de-DE","Erste Einheit: "],
+    pt:["pt-PT","Primeira sessão: "],
   };
   for(const [language,voiceDescription] of Object.entries(descriptions)){
     const localized=await pageAt(390);
@@ -263,50 +269,90 @@ try {
     await proceed(localized);
     await choose(localized,"jeux","tai-chi");
     await proceed(localized);
-    await choose(localized,"rythme","modere");
-    await choose(localized,"duree","10");
-    await proceed(localized);
+    assert.equal(await box(localized).locator('[data-key="rythme"]').count(),0);
+    assert.equal(await box(localized).locator('[data-key="duree"]').count(),0);
+    assert.equal(await current(localized),"horaire");
+    assert.equal((await settings(localized)).rythme,"modere");
     await choose(localized,"jours","weekend");
     await choose(localized,"heure","10:00");
     await proceed(localized);
-    const [locale,startLabel,sessionLabel]=dateLabels[language];
-    const formatDate=iso=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
-      .format(new Date(iso+"T12:00:00Z"));
+    const [locale,sessionLabel]=dateLabels[language];
+    // Compare against the browser's locale rules. Node may ship a different ICU version.
+    const formatDate=(iso,style='long')=>localized.evaluate(([locale,date,style])=>
+      new Intl.DateTimeFormat(locale,{weekday:style,day:"numeric",month:style,year:"numeric",timeZone:"UTC"})
+        .format(new Date(date+"T12:00:00Z")),[locale,iso,style]);
+    assert.equal(await box(localized).locator('button[data-key="debut"][data-v="2029-01-17"]').count(),0);
     const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
-    assert.equal(await tomorrowCard.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-04"));
-    assert.equal(await tomorrowCard.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    const preview=box(localized).locator("[data-first-session]");
+    assert.equal(await box(localized).locator('[data-key="debut"] small, [data-start-date]').count(),0);
+    assert.equal(await preview.count(),0);
     await tomorrowCard.click();
+    assert.equal(await preview.count(),1);
+    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-06","short"));
     assert.equal((await settings(localized)).debut,"2029-01-04");
     await box(localized).locator('[data-custom="debut"]').click();
     const customDate=box(localized).locator('input[data-key="debut"]');
-    const customPreview=box(localized).locator("[data-custom-start-preview]");
+    await customDate.fill("2029-01-17");
+    assert.equal((await settings(localized)).debut,"2029-01-17");
+    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-20","short"));
     await customDate.fill("2029-01-06");
-    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-06"));
-    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-06"));
+    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-06","short"));
     await customDate.fill("2029-01-08");
-    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-01-08"));
-    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2029-01-13"));
+    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-13","short"));
     await customDate.fill("2029-12-31");
-    assert.equal(await customPreview.locator("[data-start-date]").textContent(),startLabel+formatDate("2029-12-31"));
-    assert.equal(await customPreview.locator("[data-first-session]").textContent(),sessionLabel+formatDate("2030-01-05"));
+    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2030-01-05","short"));
     await customDate.fill("");
-    assert.equal(await customPreview.count(),0);
+    assert.equal(await preview.count(),0);
     await tomorrowCard.click();
     await choose(localized,"fin","28");
     await proceed(localized);
+    assert.equal(await current(localized),"ok");
+    assert.equal((await settings(localized)).canal,"appel");
+    await box(localized).locator('[data-edit="contact"]').click();
     assert.equal(await current(localized),"contact");
     if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/VYVA vous/.test(s)),language+" contact descriptions");
     await choose(localized,"canal","whatsapp");
     await proceed(localized);
     assert.equal(await current(localized),"ok");
+    assert.ok(!(await localized.evaluate(()=>wellness.recapRows().some(row=>["rythme","duree"].includes(row.key)))));
     assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
-      sessionLabel+formatDate("2029-01-06"));
+      sessionLabel+await formatDate("2029-01-06"));
     if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
     const warning=await box(localized).locator(".wellSafety").textContent();
     assert.doesNotMatch(warning,/\b(15|112)\b/);
     assert.ok(warning.includes({fr:"services d’urgence locaux",en:"local emergency services",es:"servicios de emergencia locales",de:"örtliche Notrufnummer",pt:"serviços de emergência locais"}[language]));
     if(language==="de")assert.match(await box(localized).locator(".wellRecap").textContent(),/im Sitzen oder im Stehen mit Halt/);
-    assert.equal(await localized.evaluate(()=>wellnessScheduling),false);
+    assert.equal(await localized.evaluate(()=>wellnessScheduling && checkinInvite.active()),true);
+    assert.equal(await box(localized).locator(".wellnessNote").count(),0);
+    await proceed(localized);
+    const contact=localized.locator('#journey [data-contact="telephone"]');
+    await contact.waitFor({timeout:5000});
+    assert.equal(await localized.locator(".prefs").count(),0);
+    await localized.evaluate(()=>journey.profileAction({action:"ouvrir",section:"profil"}));
+    assert.ok(await contact.isVisible());
+    assert.equal(await localized.locator(".practiceLinks a").count(),0);
+    await localized.evaluate(()=>contacts.update({telephone:"+34600000000"}));
+    assert.equal(await localized.evaluate(()=>!!window.accountProfile||personal.hasProfile),false);
+    assert.ok(!calls.includes("/api/profile/companion"));
+    await localized.locator('#journey [data-activity="5"]').waitFor({state:"attached",timeout:5000});
+    assert.equal(await localized.locator("#journey .prefCard").count(),0);
+    // Companion added alongside Wellness still gets its optional profile, once.
+    await localized.evaluate(()=>{
+      journey.voiceUpdate(0,{canal:"whatsapp",jours:"1",heure:"10:00"});
+      journey.voiceUpdate(0,{action:"confirmer"});
+    });
+    const profile=localized.locator(".prefs [data-prefnext]");
+    await profile.waitFor({timeout:5000});
+    assert.equal(await localized.locator(".prefs input, .prefs textarea").count(),0);
+    await localized.locator('.prefs [data-pickpref="musique"]').click();
+    await profile.click();
+    assert.deepEqual(await localized.evaluate(()=>personal.forCheckin().profil.sujets),["musique"]);
+    assert.equal(await localized.locator("#journey .prefCard").count(),1);
+    assert.equal(await localized.locator(".prefs").count(),0);
+    await localized.evaluate(()=>journey.voiceUpdate(0,{action:"fermer"}));
+    assert.equal(await localized.locator("#journey .prefCard").count(),0);
+    assert.equal(await localized.locator('#journey [data-activity="5"]').count(),1);
+    assert.equal(await localized.evaluate(()=>wellness.done && checkinInvite.active()),true);
     await localized.context().close();
   }
 
@@ -347,7 +393,7 @@ try {
   await recapMode.context().close();
 
   for(const width of [1280,390,320,768]){
-    const page=await pageAt(width);
+    const page=await pageAt(width,false,true);
     await open(page);
     let portraitHeight;
     await walkthrough(page,{position:width===1280?"mixte":"appui",capture:async step=>{
@@ -376,7 +422,7 @@ try {
     }});
     if(width===390||width===1280){
       const recap=box(page).locator(".wellRecap");
-      for(const [section,key] of [["Quand","horaire"],["Votre séance","seance"],["Vos exercices","jeux"],["Pour vous prévenir","contact"]]){
+      for(const [section,key] of [["Quand","horaire"],["Votre séance","mode"],["Vos exercices","jeux"],["Pour vous prévenir","contact"]]){
         await recap.locator("article").filter({has:page.getByRole("heading",{name:section,exact:true})}).getByRole("button",{name:/^Modifier/}).click();
         assert.equal(await current(page),key);
         assert.equal(await box(page).locator("[data-next]").textContent(),"Enregistrer");
@@ -433,15 +479,14 @@ try {
     }
   }
 
-  const zoned=await pageAt(390);
+  const zoned=await pageAt(390,false,true);
   await open(zoned);
   await choose(zoned,"mode","voix");
   await proceed(zoned);
   await choose(zoned,"jeux","garden");
   await proceed(zoned);
-  await choose(zoned,"rythme","modere");
-  await choose(zoned,"duree","10");
-  await proceed(zoned);
+  assert.equal(await box(zoned).locator('[data-key="rythme"]').count(),0);
+  assert.equal(await current(zoned),"horaire");
   await choose(zoned,"jours","quotidien");
   await choose(zoned,"heure","10:00");
   await box(zoned).locator("[data-zone]").getByRole("button",{name:/^Modifier/}).click();
@@ -454,7 +499,9 @@ try {
   await choose(zoned,"debut","2029-01-04");
   await choose(zoned,"fin","7");
   await proceed(zoned);
-  assert.equal((await settings(zoned)).canal,undefined);
+  assert.equal(await current(zoned),"ok");
+  assert.equal((await settings(zoned)).canal,"appel");
+  await box(zoned).locator('[data-edit="contact"]').click();
   await choose(zoned,"canal","whatsapp");
   await proceed(zoned);
   assert.match(await box(zoned).locator(".wellRecap").textContent(),/Kathmandu/);
@@ -471,7 +518,7 @@ try {
   })});
   await desktopVoice.context().close();
 
-  const late=await pageAt(390);
+  const late=await pageAt(390,false,true);
   await open(late);
   await hear(late,"par la voix");
   assert.equal((await settings(late)).position,"assis");
@@ -486,19 +533,15 @@ try {
   await hear(late,"continuer");
   await hear(late,"tai chi");
   await hear(late,"continuer");
-  assert.equal(await current(late),"seance");
-  await hear(late,"doux");
-  await hear(late,"dix");
-  assert.equal((await settings(late)).duree,"10");
-  assert.equal(await current(late),"seance");
-  await hear(late,"continuer");
+  assert.equal(await current(late),"horaire");
+  assert.equal(await box(late).getAttribute("data-question"),"jours");
   await hear(late,"mercredi et vendredi");
   await hear(late,"dix");
   assert.equal((await settings(late)).heure,"10:00");
   assert.equal((await settings(late)).jours,"35");
   await hear(late,"retour");
-  assert.equal(await current(late),"seance");
-  assert.equal((await settings(late)).duree,"10");
+  assert.equal(await current(late),"jeux");
+  assert.deepEqual((await settings(late)).jeux,["tai-chi"]);
   await hear(late,"continuer");
   await hear(late,"continuer");
   await hear(late,"demain");
@@ -519,6 +562,9 @@ try {
   await hear(late,"après-demain");
   await hear(late,"sans fin");
   await hear(late,"continuer");
+  assert.equal(await current(late),"ok");
+  assert.equal((await settings(late)).canal,"whatsapp");
+  await hear(late,"modifier le mode de réception");
   await hear(late,"téléphone");
   assert.equal((await settings(late)).delai,"10");
   await hear(late,"réessayer 1 fois");
