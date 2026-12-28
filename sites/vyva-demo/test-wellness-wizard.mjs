@@ -341,7 +341,10 @@ try {
     });
     const profile=localized.locator(".prefs [data-prefnext]");
     await profile.waitFor({timeout:5000});
+    assert.equal(await localized.locator(".prefs input, .prefs textarea").count(),0);
+    await localized.locator('.prefs [data-pickpref="musique"]').click();
     await profile.click();
+    assert.deepEqual(await localized.evaluate(()=>personal.forCheckin().profil.sujets),["musique"]);
     assert.equal(await localized.locator("#journey .prefCard").count(),1);
     assert.equal(await localized.locator(".prefs").count(),0);
     await localized.evaluate(()=>journey.voiceUpdate(0,{action:"fermer"}));
