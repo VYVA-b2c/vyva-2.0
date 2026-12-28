@@ -41,7 +41,7 @@ const server = createServer(async (req,res) => {
 });
 
 const now = new Date("2029-01-03T08:30:00Z");
-const screens = ["mode","position","jeux","seance","horaire","dates","contact","ok"];
+const screens = ["mode","position","jeux","horaire","dates","contact","ok"];
 await mkdir(screenshots,{recursive:true});
 await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
 const origin = "http://127.0.0.1:"+server.address().port;
@@ -160,12 +160,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   }
   if(capture)await capture("jeux");
   await proceed(page);
-  await check("seance");
-  assert.equal(await box(page).locator('[data-key="rythme"]').count(),0);
-  assert.ok(await box(page).locator("[data-next]").isDisabled());
-  await choose(page,"duree","10");
-  if(capture)await capture("seance");
-  await proceed(page);
+  assert.equal(await box(page).locator('[data-key="duree"],[data-key="rythme"]').count(),0);
   await check("horaire");
   await choose(page,"jours","quotidien");
   await choose(page,"heure","10:00");
@@ -192,7 +187,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
 
   const saved=await settings(page);
   assert.deepEqual(saved,{
-    mode,position:mode==="voix"?"assis":position,jeux:expectedExercises,rythme:"modere",duree:"10",
+    mode,position:mode==="voix"?"assis":position,jeux:expectedExercises,rythme:"modere",
     jours:"1234567",heure:"10:00",debut:"2029-01-03",fin:"2029-01-30",canal:channel,
     ...(channel==="appel"?{tentatives:"3",delai:"10"}:{}),
   });
@@ -202,7 +197,7 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   assert.equal(plan.position,{assis:"seated",appui:"supported_standing",mixte:"both"}[saved.position]);
   assert.equal(plan.channel,channel==="appel"?"phone":"whatsapp");
   assert.equal(plan.pace,"gentle");
-  assert.equal(plan.minutes,10);
+  assert.ok(!Object.hasOwn(plan,"minutes"));
   assert.deepEqual(plan.games,expectedExercises);
   assert.deepEqual(plan.days,[1,2,3,4,5,6,7]);
   assert.equal(plan.time,"10:00");
@@ -224,12 +219,12 @@ try {
     assert.equal(await current(changedMode),"jeux");
     assert.equal((await settings(changedMode)).position,"assis");
     assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuenow"),"2");
-    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"7");
+    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"6");
     assert.equal(await box(changedMode).locator('[data-key="position"]').count(),0);
     assert.equal(await box(changedMode).locator('[data-key="jeux"][data-v="tai-chi"]').count(),0);
     await choose(changedMode,"jeux","garden");
     await proceed(changedMode);
-    assert.equal(await current(changedMode),"seance");
+    assert.equal(await current(changedMode),"horaire");
     await changedMode.context().close();
   }
 
@@ -272,10 +267,9 @@ try {
     await choose(localized,"jeux","tai-chi");
     await proceed(localized);
     assert.equal(await box(localized).locator('[data-key="rythme"]').count(),0);
-    assert.equal(await box(localized).locator('[data-key="duree"]').count(),5);
-    await choose(localized,"duree","10");
+    assert.equal(await box(localized).locator('[data-key="duree"]').count(),0);
+    assert.equal(await current(localized),"horaire");
     assert.equal((await settings(localized)).rythme,"modere");
-    await proceed(localized);
     await choose(localized,"jours","weekend");
     await choose(localized,"heure","10:00");
     await proceed(localized);
@@ -310,7 +304,7 @@ try {
     await choose(localized,"canal","whatsapp");
     await proceed(localized);
     assert.equal(await current(localized),"ok");
-    assert.ok(!(await localized.evaluate(()=>wellness.recapRows().some(row=>row.key==="rythme"))));
+    assert.ok(!(await localized.evaluate(()=>wellness.recapRows().some(row=>["rythme","duree"].includes(row.key)))));
     assert.equal(await box(localized).locator(".wellRecap [data-first-session]").textContent(),
       sessionLabel+await formatDate("2029-01-06"));
     if(language!=="fr")assert.doesNotMatch(await box(localized).locator(".wellRecap").textContent(),/À partir du|debout avec appui|janvier|Votre séance/);
@@ -394,7 +388,7 @@ try {
     }});
     if(width===390||width===1280){
       const recap=box(page).locator(".wellRecap");
-      for(const [section,key] of [["Quand","horaire"],["Votre séance","seance"],["Vos exercices","jeux"],["Pour vous prévenir","contact"]]){
+      for(const [section,key] of [["Quand","horaire"],["Votre séance","mode"],["Vos exercices","jeux"],["Pour vous prévenir","contact"]]){
         await recap.locator("article").filter({has:page.getByRole("heading",{name:section,exact:true})}).getByRole("button",{name:/^Modifier/}).click();
         assert.equal(await current(page),key);
         assert.equal(await box(page).locator("[data-next]").textContent(),"Enregistrer");
@@ -458,8 +452,7 @@ try {
   await choose(zoned,"jeux","garden");
   await proceed(zoned);
   assert.equal(await box(zoned).locator('[data-key="rythme"]').count(),0);
-  await choose(zoned,"duree","10");
-  await proceed(zoned);
+  assert.equal(await current(zoned),"horaire");
   await choose(zoned,"jours","quotidien");
   await choose(zoned,"heure","10:00");
   await box(zoned).locator("[data-zone]").getByRole("button",{name:/^Modifier/}).click();
@@ -504,19 +497,15 @@ try {
   await hear(late,"continuer");
   await hear(late,"tai chi");
   await hear(late,"continuer");
-  assert.equal(await current(late),"seance");
-  assert.equal(await box(late).getAttribute("data-question"),"duree");
-  await hear(late,"dix");
-  assert.equal((await settings(late)).duree,"10");
-  assert.equal(await current(late),"seance");
-  await hear(late,"continuer");
+  assert.equal(await current(late),"horaire");
+  assert.equal(await box(late).getAttribute("data-question"),"jours");
   await hear(late,"mercredi et vendredi");
   await hear(late,"dix");
   assert.equal((await settings(late)).heure,"10:00");
   assert.equal((await settings(late)).jours,"35");
   await hear(late,"retour");
-  assert.equal(await current(late),"seance");
-  assert.equal((await settings(late)).duree,"10");
+  assert.equal(await current(late),"jeux");
+  assert.deepEqual((await settings(late)).jeux,["tai-chi"]);
   await hear(late,"continuer");
   await hear(late,"continuer");
   await hear(late,"demain");
