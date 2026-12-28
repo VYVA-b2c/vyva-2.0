@@ -10,22 +10,31 @@ import {marketSender, registeredSenders} from "../lib/brainCoachWhatsAppRoutes.j
 import {healthDeliveryStatuses,healthInboundMessages} from "../lib/vyvaHealthInbound.js";
 import {routeFor,agent} from "../lib/privateAppointment.mjs";
 import type {Request,Response} from "express";
-import {inviteFor,readyInvite,schedule,invite,nextDue,dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
+import {checkinMarket,inviteFor,readyInvite,schedule,invite,nextDue,dispatch,finish,receive,purpose,remember,templateName,isUtility,locale} from "../lib/publicCheckin.mjs";
 import {scheduledContactOptedOut,liveScheduledRelayKey} from "./vyvaHealthScheduledLive.js";
 import {getContactPolicyForDeployment} from "../lib/contactPolicyStore.js";
 import {outboundDecision} from "../lib/outboundDecision.js";
 import {graph,isolatedLine} from "./privateAppointment.js";
 
-function active(){
+function active(country:string|undefined){
+  if(country!=="ES"&&country!=="FR")return;
   const env=process.env, key=env.B2C_CHECKIN_SCHEDULE_KEY;
   if(env.VERCEL_ENV!=="production"||!key||!/^[a-f0-9]{64}$/.test(key))return;
-  const sender=marketSender("ES");
+  const sender=marketSender(country);
   if(!sender||!env[sender.tokenEnv]||!env[sender.appSecretEnv])return;
-  const route=routeFor("+34", {PRIVATE_CHECKIN_MARKET:"ES"},registeredSenders().filter(s=>s.id===sender.id));
+  const route=routeFor(country==="FR"?"+33":"+34", {...env,PRIVATE_CHECKIN_MARKET:country},registeredSenders().filter(s=>s.id===sender.id));
   if(!route)return;
   return {key,route};
 }
 type Context=NonNullable<ReturnType<typeof active>>;
+function contexts(){
+  return [active("ES"),active("FR")].filter((c):c is Context=>!!c);
+}
+function companionLine(c:Context,key:string,language:string,check?:(info:unknown)=>boolean){
+  if(c.route.country==="ES")return isolatedLine(c,key,language,check);
+  const pin=process.env.PRIVATE_CHECKIN_FR_TRUNK_HASH ?? process.env.BRAIN_COACH_FR_TRUNK_HASH;
+  return pin ? isolatedLine(c,key,language,check,pin) : Promise.resolve(false);
+}
 async function alertReady(c:Context,phone:string,language:string,leg:string,dispatching=false){
   const relay=liveScheduledRelayKey(),apiKey=process.env.ELEVENLABS_API_KEY;
   if(!relay||!apiKey||await scheduledContactOptedOut(relay,phone))return false;
@@ -40,7 +49,7 @@ async function alertReady(c:Context,phone:string,language:string,leg:string,disp
     const templates=await graph(c,c.route.accountId+"/message_templates?name="+alertTemplate+"&fields=name,status,language,category,components");
     return templates.data?.filter(t=>approved(t,language,locale(language))).length===1;
   }
-  return isolatedLine(c,apiKey,language,alertWorkflowReady);
+  return companionLine(c,apiKey,language,alertWorkflowReady);
 }
 function eligibility(c:Context){
   const checks=new Map<string,Promise<boolean>>();
@@ -61,7 +70,7 @@ function eligibility(c:Context){
     const scheduledPolicy={...policy,quietHoursStart:policy.quietHoursEnd};
     const requested_channel=channel==="whatsapp"?"whatsapp_outbound":"voice_outbound";
     if(outboundDecision({policy:scheduledPolicy,local_time,calls_today:count,purpose:retry?"checkin_retry":"checkin",requested_channel}).decided_channel!==requested_channel)return false;
-    if(!checks.has(language))checks.set(language,isolatedLine(c,apiKey,language));
+    if(!checks.has(language))checks.set(language,companionLine(c,apiKey,language));
     if(!await checks.get(language))throw Error("Check-in voice route unavailable");
     return true;
   };
@@ -71,18 +80,19 @@ function eligibility(c:Context){
 export async function receiveCheckins(payload:unknown,secret:string,handled:Set<string>){
   await inboundWellness(payload,secret,handled);
   await inboundBrain(payload,secret,handled);
-  const c=active();
-  if(!c||secret!==process.env[c.route.appSecretEnv])return;
-  const allowed=eligibility(c);
-  const reply=async(phone:string,body:string)=>{
-    const response=await graph(c,c.route.phoneId+"/messages",{messaging_product:"whatsapp",to:phone.slice(1),type:"text",text:{body}});
-    if(!response.messages?.[0]?.id)throw Error("Missing check-in receipt");
-  };
-  for(const m of healthInboundMessages(payload,c.route.phoneId,c.route.accountId)){
-    if(await receive(pool,c.key,c.route,m,allowed,reply))handled.add(m.id);
-  }
-  for(const status of healthDeliveryStatuses(payload,c.route.phoneId,c.route.accountId)){
-    await recordAlertDelivery(pool,purpose,c.key,c.route,reveal,status);
+  for(const c of contexts()){
+    if(secret!==process.env[c.route.appSecretEnv])continue;
+    const allowed=eligibility(c);
+    const reply=async(phone:string,body:string)=>{
+      const response=await graph(c,c.route.phoneId+"/messages",{messaging_product:"whatsapp",to:phone.slice(1),type:"text",text:{body}});
+      if(!response.messages?.[0]?.id)throw Error("Missing check-in receipt");
+    };
+    for(const m of healthInboundMessages(payload,c.route.phoneId,c.route.accountId)){
+      if(await receive(pool,c.key,c.route,m,allowed,reply))handled.add(m.id);
+    }
+    for(const status of healthDeliveryStatuses(payload,c.route.phoneId,c.route.accountId)){
+      await recordAlertDelivery(pool,purpose,c.key,c.route,reveal,status);
+    }
   }
 }
 async function memory(input: Record<string, unknown>) {
@@ -93,20 +103,20 @@ async function memory(input: Record<string, unknown>) {
 
 export async function finishCheckin(payload:unknown){
   await finishBrain(payload);
-  const c=active();
-  if(!c)return;
-  await finish(pool,c.key,c.route,payload);
-  if(process.env.CHECKIN_MEMORY_ENABLED==="true")
-    await remember(pool,c.key,c.route,payload,memory).catch(() => undefined);
+  for(const c of contexts()){
+    await finish(pool,c.key,c.route,payload);
+    if(process.env.CHECKIN_MEMORY_ENABLED==="true")
+      await remember(pool,c.key,c.route,payload,memory).catch(() => undefined);
+  }
 }
 
 export async function runCheckins(){
-  const c=active(),apiKey=process.env.ELEVENLABS_API_KEY;
+  const markets=contexts(),c=markets[0],apiKey=process.env.ELEVENLABS_API_KEY;
   if(!c||!apiKey||!process.env.CRON_SECRET)return;
   await purgeMood(pool,c.key).catch(()=>undefined);
   const headers={"xi-api-key":apiKey,"content-type":"application/json"};
   const base="https://api.elevenlabs.io/v1/convai/";
-  await dispatch(pool,c.key,c.route,eligibility(c),async(body:unknown)=>{
+  for(const c of markets)await dispatch(pool,c.key,c.route,eligibility(c),async(body:unknown)=>{
     const response=await fetch(base+"sip-trunk/outbound-call",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),body:JSON.stringify(body)});
     if(!response.ok)throw Error("Check-in call not acknowledged");
     return response.json();
@@ -136,10 +146,10 @@ export async function runCheckins(){
       const response=await fetch(base+"conversations/"+id,{headers,redirect:"error",signal:AbortSignal.timeout(6000)});
       if(!response.ok)continue;
       const data=await response.json() as {conversation_id?:string;agent_id?:string};
-      if(data.conversation_id===id&&data.agent_id===agent)await finish(pool,c.key,c.route,{type:"post_call_transcription",data},Date.now(),true);
+      if(data.conversation_id===id&&data.agent_id===agent)for(const market of markets)await finish(pool,market.key,market.route,{type:"post_call_transcription",data},Date.now(),true);
     }
   }));
-  await deliverAlerts(pool,purpose,c.key,c.route,reveal,
+  for(const c of markets)await deliverAlerts(pool,purpose,c.key,c.route,reveal,
     async(phone:string,language:string,leg:string)=>{
       if(!await alertReady(c,phone,language,leg,true))return false;
       if(leg==="whatsapp")return true;
@@ -171,7 +181,7 @@ export async function runCheckins(){
 }
 
 export async function voiceChange(header:string|undefined,body:unknown){
- const c=active();
+ const c=contexts()[0];
  if(!c)return {error:"Unavailable"};
  return manage(pool,c.key,header,body);
 }
@@ -180,7 +190,7 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
   if(req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site"||!req.is("application/json"))return res.sendStatus(403);
   const p=schedule(req.body);
   if(!p)return res.sendStatus(400);
-  const c=active();
+  const c=active(checkinMarket(req.body.phone));
   if(!c)return res.sendStatus(503);
   try{
     const phone=req.body.phone;
@@ -192,7 +202,7 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
     }
     if(!await eligibility(c)(phone,nextDue(p,Date.now()),false,0,p.language,p.channel,p.timeZone))return res.sendStatus(409);
     const templates=await graph(c,c.route.accountId+"/message_templates?name="+inviteFor(p.timeZone)+"&fields=name,status,language,category,components");
-    if(templates.data?.filter(t=>readyInvite(t,p.language,p.timeZone)).length!==1)return res.sendStatus(503);
+    if(templates.data?.filter(t=>readyInvite(t,p.language,p.timeZone,c.route)).length!==1)return res.sendStatus(503);
     const status=await invite(pool,c.key,c.route,phone,p,async(body:object)=>{
       const result=await graph(c,c.route.phoneId+"/messages",body);
       return result.messages?.[0]?.id;
