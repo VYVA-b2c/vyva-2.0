@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../db.js";
+import { scheduledRelayDatabase } from "../scheduled-relay-db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { healthContactOptedOut } from "../services/vyvaHealthInbound.js";
 import { legacyHealthSender, marketSender, senderForReceipt, senderMetadata, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
@@ -59,6 +59,7 @@ function recipientHash(key: string, phone: string) {
 }
 
 export async function saveScheduledMarketOptOut(key: string, phone: string, messageId: string, sender: WhatsAppSender) {
+  const db = scheduledRelayDatabase();
   await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${messageId}))`);
     const [existing] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
@@ -70,7 +71,8 @@ export async function saveScheduledMarketOptOut(key: string, phone: string, mess
 
 export async function scheduledContactOptedOut(key: string, phone: string,
   scope?: { workspaceId: string; sender: WhatsAppSender }) {
-  if (await healthContactOptedOut(phone)) {
+  const db = scheduledRelayDatabase();
+  if (await healthContactOptedOut(phone, undefined, db)) {
     if (!scope || scope.sender.id !== legacyHealthSender.id) return true;
     const [consent] = await db.select({ createdAt: communicationsLog.created_at }).from(communicationsLog).where(and(
       eq(communicationsLog.purpose, optInPurpose), eq(communicationsLog.status, "accepted"),
@@ -78,7 +80,7 @@ export async function scheduledContactOptedOut(key: string, phone: string,
       sql`${communicationsLog.metadata}->>'workspaceId'=${scope.workspaceId}`,
       sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${scope.sender.phoneId}`
     )).orderBy(desc(communicationsLog.created_at)).limit(1);
-    if (!consent || await healthContactOptedOut(phone, consent.createdAt)) return true;
+    if (!consent || await healthContactOptedOut(phone, consent.createdAt, db)) return true;
   }
   const [record] = await db.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
     eq(communicationsLog.purpose, optOutPurpose), eq(communicationsLog.recipient, recipientHash(key, phone)))).limit(1);
@@ -92,6 +94,7 @@ function receiptFor(voiceHash: string, minutes = 65) {
 }
 
 export async function claimScheduledLiveCall(key: string, voiceTicket: string, callId: string, phone: string, incomingSender = legacyHealthSender) {
+  const db = scheduledRelayDatabase();
   const recipient = recipientHash(key, phone);
   const voiceHash = digest(voiceTicket);
   const scope = and(receiptFor(voiceHash), eq(communicationsLog.recipient, recipient));
@@ -159,6 +162,9 @@ export async function postScheduledLive(req: Request, res: Response) {
     ...(payload ? { body: JSON.stringify(payload) } : {}), redirect: "error", signal: AbortSignal.timeout(6000),
   });
   try {
+    stage = "database_selection";
+    const db = scheduledRelayDatabase();
+    stage = "relay_operation";
     if (operation.type === "report_preflight" || operation.type === "report") {
       if (Boolean(operation.occurrence) !== Boolean(operation.phone)) return res.sendStatus(400);
       if (operation.type === "report" && (Boolean(operation.reportFormat) !== Boolean(operation.reportLinkToken) ||
