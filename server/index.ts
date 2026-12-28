@@ -1,3 +1,4 @@
+import {confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
@@ -172,7 +173,8 @@ import learningRouter from "./routes/learning.js";
 import { learningImageHandler } from "./routes/learningImages.js";
 import motivationRouter from "./routes/motivation.js";
 import { dbHealthHandler } from "./routes/dbHealth.js";
-import { db } from "./db.js";
+import { db, pool } from "./db.js";
+import { accountBooking } from "./lib/consumerTrial.mjs";
 import vyvaDemoRouter from "./routes/vyvaDemo.js";
 import { getGooglePlacesApiKey, getGooglePlacesApiKeySource } from "./lib/googlePlacesKey.js";
 import { googlePlaceDetailsUrl } from "./lib/googlePlacesUrl.js";
@@ -273,7 +275,25 @@ app.post(
   express.raw({ type: "application/json", limit: "32kb" }),
   brainWhatsAppResults,
 );
+// Same-origin account bookings. The frame never receives a session token or an entitlement.
+app.post("/api/account/activities/med/confirm",
+  rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), authMiddleware, requireUser,
+  async (req,res) => {
+    res.set("Cache-Control","private, no-store");
+    if (process.env.MED_REMINDERS_ENABLED !== "true" || process.env.B2C_PUBLIC_TRIAL !== "true" ||
+        process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
+        !req.user?.authProvider || !req.is("application/json")) return res.sendStatus(403);
+    const profile=req.get("X-VYVA-Profile");
+    if (!profile || profile.length>128) return res.sendStatus(400);
+    try {
+      const booking=await accountBooking(pool,req.user.id,profile,req.body?.phone);
+      if (!booking) return res.sendStatus(403);
+      res.locals.accountBooking=booking;
+      return await confirmMed(req,res);
+    } catch { return res.sendStatus(503); }
+  });
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
+app.post("/api/public/med/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmMed);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
 app.post("/api/public/brain/session/preview", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), previewBrain);

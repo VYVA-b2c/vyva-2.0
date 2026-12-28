@@ -1,3 +1,4 @@
+import { keepSchedule, trialUnavailable, activateTrial } from "./consumerTrial.mjs";
 import { createHmac, randomUUID, randomBytes } from "node:crypto";
 import { voiceKeys, touchKeys } from "./brainCoach/replenish.mjs";
 import { nextDue, inviteBody, protect, reveal } from "./publicCheckin.mjs";
@@ -239,6 +240,9 @@ export function scheduleStore({
   copy,
   stopPattern,
   specificPattern,
+  useTrial = false,
+  buildInvitation,
+  nextOccurrence = next,
 }) {
   function owner(key, phone) {
     const recipient = createHmac("sha256", key)
@@ -252,6 +256,7 @@ export function scheduleStore({
     };
   }
   function invitation(phone, p, nonce) {
+    if (buildInvitation) return buildInvitation(phone, p, nonce);
     const body = inviteBody(phone, p, nonce);
     const [fields, ...buttons] = body.template.components;
     fields.parameters[0].text += " · " + label;
@@ -356,11 +361,18 @@ export function scheduleStore({
         .template.components.slice(1)
         .findIndex((b) => b.parameters[0].payload === m.payload);
       if (button < 0) return true;
-      const due = next(p, now);
+      const due = nextOccurrence(p, now);
       const value = { ...old, pending: null };
-      if (!button && due)
+      if (useTrial && !button && due && process.env.B2C_PUBLIC_TRIAL === "true" && old.active && !old.active.trial &&
+          (!p.subscriber || old.active.subscriber?.binding !== p.subscriber.binding)) {
+        if (!(await change(db, id, old, value))) continue;
+        await reply(keepSchedule[p.language]);
+        return true;
+      }
+      const trial = useTrial && !button && due ? await activateTrial(db,m.from,due,p.subscriber) : {};
+      if (!button && due && trial)
         value.active = {
-          ...p,
+          ...p, ...trial,
           ...(firstName ? { sealedFirstName: protect(key, firstName) } : {}),
           due,
           attempt: 0,
@@ -372,7 +384,7 @@ export function scheduleStore({
           count: old.active?.count || 0,
         };
       if (!(await change(db, id, old, value))) continue;
-      await reply(copy[p.language][button ? 1 : due ? 0 : 3]);
+      await reply(trial ? copy[p.language][button ? 1 : due ? 0 : 3] : trialUnavailable[p.language]);
       return true;
     }
     throw Error("Concurrent schedule change");

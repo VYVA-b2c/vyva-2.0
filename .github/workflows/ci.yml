@@ -15,6 +15,28 @@ permissions:
   contents: read
 
 jobs:
+  med-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Install test dependencies
+        run: |
+          npm ci --prefer-offline --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/med" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+          mkdir -p node_modules/@electric-sql
+          ln -s "$RUNNER_TEMP/med/node_modules/@electric-sql/pglite" node_modules/@electric-sql/pglite
+      - name: Check trial and reminders offline
+        run: |
+          node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-consumer-trial.mjs
+          node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-med-trial.mjs
+          node ./scripts/run-vitest.mjs --project=shared scripts/publicMed.test.ts
+
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -112,8 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -244,8 +265,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -336,8 +356,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -428,8 +447,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

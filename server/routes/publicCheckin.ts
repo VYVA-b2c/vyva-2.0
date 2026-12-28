@@ -1,3 +1,4 @@
+import {inboundMed} from "./publicMed.mjs";
 import {inboundWellness} from "./publicWellness.mjs";
 import {inboundBrain,finishBrain} from './publicBrain.mjs';
 import {manage} from "../lib/manageCheckin.mjs";
@@ -78,6 +79,7 @@ function eligibility(c:Context){
 
 // Both Meta endpoints verify the raw signature before invoking this function.
 export async function receiveCheckins(payload:unknown,secret:string,handled:Set<string>){
+  await inboundMed(payload,secret,handled);
   await inboundWellness(payload,secret,handled);
   await inboundBrain(payload,secret,handled);
   for(const c of contexts()){
