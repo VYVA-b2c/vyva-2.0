@@ -54,7 +54,7 @@ try {
     await page.addScriptTag({content:outputFiles[0].text});
     const frame=page.frameLocator("iframe");
     await frame.locator("main").waitFor({state:"attached"});
-    const childFrame=page.frames().find(f=>f.url().startsWith(child));
+    const childFrame=page.frames().find(f=>new URL(f.url()).origin===child);
     await childFrame.waitForFunction(()=>window.accountProfile);
     assert.equal(await childFrame.evaluate(()=>window.accountProfile.paidMed),lang!=="free");
     if(lang==="free")continue;

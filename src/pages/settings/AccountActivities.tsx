@@ -91,7 +91,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
           } catch { /* Optional feature. Keep the existing interests flow available. */ }
           if (controller.signal.aborted || getToken()!==token) return;
           revision = version;
-          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, medLastFour:lastFour}, wizard);
+          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
         } else if (event.data?.type === "activities:loaded" && revision) {
           window.clearTimeout(timer);
           setStatus("ready");
