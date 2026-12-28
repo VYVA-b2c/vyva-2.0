@@ -1,3 +1,4 @@
+import { companionPreferences } from "./companionPreferences.js";
 import { withAccountAudit } from '../lib/accountAudit.js';
 import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
@@ -75,6 +76,8 @@ const SUPPORTED_PROFILE_LANGUAGES = ["es", "en", "fr", "de", "it", "pt"] as cons
 type ProfileLanguage = (typeof SUPPORTED_PROFILE_LANGUAGES)[number];
 
 const router = Router();
+router.get("/companion", companionPreferences);
+router.patch("/companion", companionPreferences);
 
 function normalizeProfileLanguage(value: unknown): ProfileLanguage {
   if (typeof value !== "string") return "es";
