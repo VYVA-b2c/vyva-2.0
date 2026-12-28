@@ -2,6 +2,12 @@
 ;(()=>{
  const app='https://v2.vyva.life'
  if(parent===window||location.hash!=='#account-activities')return
+ // The signed-in frame is manual. Never relay restored details to a voice
+ // provider. The existing public wizard keeps its independent voice flow.
+ const policy=document.createElement('meta')
+ policy.httpEquiv='Content-Security-Policy'
+ policy.content="connect-src https://v2.vyva.life/api/public/ https://atrcywgzhbylcwxzgskt.supabase.co/functions/v1/vyva-demo-address; form-action 'none'; object-src 'none'"
+ document.head.append(policy)
  const send=(type,extra={})=>parent.postMessage({type:'activities:'+type,...extra},app)
  const copy={
   en:['Save interests to my profile','Saving…','Interests saved','Could not save. Reopen activities.'],
@@ -34,6 +40,11 @@
   const data=event.data
   if(data?.type==='activities:load'&&!window.accountProfile){
    if(data.completed)saved=data.topics
+   for(const button of [document.getElementById('speak'),
+    document.getElementById('welcome59')?.contentDocument?.getElementById('talk'),
+    document.getElementById('activities56')?.contentDocument?.getElementById('voice')]){
+    if(button){button.disabled=true;button.style.setProperty('display','none','important')}
+   }
    contacts.prefill(data)
    if(Object.hasOwn(copy,data.language)){
     document.getElementById('welcome59')?.contentWindow?.showWelcome?.(data.language,false)
