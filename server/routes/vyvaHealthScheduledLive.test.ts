@@ -308,3 +308,20 @@ it("classifies relay database-pool exhaustion without exposing private error det
     expect(JSON.stringify(warning.mock.calls)).not.toContain("15555550123");
   } finally { warning.mockRestore(); }
 });
+
+it("fails closed for an invalid dedicated transaction URL before any provider request", async () => {
+  vi.stubEnv("BC_LIVE_RELAY_SECRET", key);
+  vi.stubEnv("VYVA_HEALTH_SCHEDULED_CALL_FORWARD_ENABLED", "1");
+  vi.stubEnv("DATABASE_URL", "postgresql://postgres.fixture:fake@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require");
+  vi.stubEnv("BC_RELAY_TRANSACTION_DATABASE_URL", "postgresql://postgres.fixture:fake@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require");
+  const graph = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", graph);
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const response = await post({ type: "preflight", template: { mode: "voice", language: "en_GB" } });
+    expect(response.status).toBe(503);
+    expect(response.headers["x-vyva-relay-error-code"]).toBe("relay_database_selection_failed");
+    expect(graph).not.toHaveBeenCalled();
+    expect(JSON.stringify(warning.mock.calls)).not.toContain("fake");
+  } finally { warning.mockRestore(); }
+});
