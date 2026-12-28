@@ -63,8 +63,34 @@ for (const b of [
   { delai: 5 },
   { canal: "whatsapp" },
   { duree: 25 },
+  { duree: null },
+  { duree: "" },
+  { duree: [10] },
 ])
   assert(!plan(b));
+// New setup omits duration. No video countdown or artificial half-session.
+const automatic = ({ mode, jeux }) =>
+  plan({ mode, jeux, position: mode === "voix" ? "assis" : "mixte", duree: undefined, rythme: "modere" });
+const seconds = (p) =>
+  callBody(p, route, phone).conversation_initiation_client_data.dynamic_variables
+    .duration_seconds;
+const voiceOnly = automatic({ mode: "voix", jeux: ["garden"] });
+const combined = automatic({
+  mode: "duo",
+  jeux: ["garden", "seated-yoga", "tai-chi"],
+});
+const screenOnly = automatic({ mode: "ecran", jeux: ["tai-chi"] });
+assert.equal(seconds(voiceOnly), 120);
+assert.equal(seconds(combined), 360);
+assert.equal(seconds(screenOnly), 60);
+for (const p of [screenOnly, combined]) {
+  const saved = JSON.parse(JSON.stringify(p));
+  assert.ok(!Object.hasOwn(saved, "minutes"));
+  assert.ok(!Object.hasOwn(sessionData(saved), "duration_seconds"));
+  assert.deepEqual(sessionData(saved).exercises, ["tai-chi"]);
+}
+assert.ok(!automatic({ mode: "duo", jeux: ["garden"] }));
+assert.ok(!plan({ duree: undefined, consent: false }));
 for (const [position, pos] of Object.entries({
   assis: "seated",
   appui: "supported_standing",
