@@ -130,9 +130,29 @@ export async function postScheduledLive(req: Request, res: Response) {
   const expected = createHmac("sha256", key).update("scheduled-live-v1\n" + stamp + "\n").update(req.body).digest();
   if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) return res.sendStatus(401);
   let parsed;
-  try { parsed = input.safeParse(JSON.parse(req.body.toString("utf8"))); } catch { return res.sendStatus(400); }
-  if (!parsed.success) return res.sendStatus(400);
+  try { parsed = input.safeParse(JSON.parse(req.body.toString("utf8"))); } catch {
+    res.setHeader("x-vyva-relay-error-code", "invalid_request");
+    return res.sendStatus(400);
+  }
+  if (!parsed.success) {
+    res.setHeader("x-vyva-relay-error-code", "invalid_request");
+    return res.sendStatus(400);
+  }
   const operation = parsed.data;
+  // Never log a phone, provider identifier, token, signed body, or raw exception.
+  let stage = "relay_operation";
+  const diagnostic = (status: number, code: string, provider?: { status: number; code?: number; subcode?: number }) => {
+    res.setHeader("x-vyva-relay-error-code", code);
+    console.warn("[brain-coach-relay]", {
+      operation: operation.type, status, code, stage,
+      ...(operation.type === "invite" ? { occurrence: operation.occurrence } : {}),
+      ...(provider ? { provider } : {}),
+    });
+  };
+  const reject = (status: number, code: string, provider?: { status: number; code?: number; subcode?: number }) => {
+    diagnostic(status, code, provider);
+    return res.sendStatus(status);
+  };
   const graph = (sender: WhatsAppSender, path: string, payload?: object) => fetch("https://graph.facebook.com/v27.0/" + path, {
     method: payload ? "POST" : "GET",
     headers: { authorization: "Bearer " + process.env[sender.tokenEnv], "content-type": "application/json" },
@@ -211,13 +231,18 @@ export async function postScheduledLive(req: Request, res: Response) {
       return res.json({ messages: [message] });
     }
     if (operation.type === "route" || operation.type === "preflight") {
+      stage = "sender_resolution";
       const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
-      if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return res.sendStatus(503);
+      if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return reject(503, "sender_unavailable");
       if (operation.type === "route") return res.json({ ready: true, senderRoute: sender.id });
-      if (Boolean(operation.phone) !== Boolean(operation.workspaceId)) return res.sendStatus(400);
+      if (Boolean(operation.phone) !== Boolean(operation.workspaceId)) return reject(400, "invalid_request");
+      stage = "consent_check";
       if (operation.phone && operation.workspaceId &&
-          await scheduledContactOptedOut(key, operation.phone, { workspaceId: operation.workspaceId, sender }))
+          await scheduledContactOptedOut(key, operation.phone, { workspaceId: operation.workspaceId, sender })) {
+        diagnostic(403, "recipient_opted_out");
         return res.status(403).json({ code: "recipient_opted_out" });
+      }
+      stage = "provider_preflight";
       const name = templateName(operation.template, sender);
       const query = new URLSearchParams({ name, language: JSON.stringify([operation.template.language]),
         fields: "name,status,language,category", limit: "100" });
@@ -227,11 +252,11 @@ export async function postScheduledLive(req: Request, res: Response) {
       ]);
       const result = await templates.json() as { data?: { name: string; language: string; status: string; category: string }[] };
       if (!templates.ok || !result.data?.some(row => row.name === name && row.language === operation.template.language &&
-        row.status === "APPROVED" && row.category === "UTILITY")) return res.sendStatus(503);
+        row.status === "APPROVED" && row.category === "UTILITY")) return reject(503, "template_unavailable", { status: templates.status });
       if (settings) {
         const value = await settings.json() as { calling?: { status?: string; call_icon_visibility?: string } };
         if (!settings.ok || value.calling?.status !== "ENABLED" || value.calling.call_icon_visibility !== "DISABLE_ALL")
-          return res.sendStatus(503);
+          return reject(503, "calling_unavailable", { status: settings.status });
       }
       return res.json(operation.market ? { ready: true, senderRoute: sender.id } : { ready: true });
     }
@@ -265,12 +290,18 @@ export async function postScheduledLive(req: Request, res: Response) {
       const result = await response.json() as { success?: boolean };
       return response.ok && result.success === true ? res.json({ success: true }) : res.sendStatus(502);
     }
+    stage = "sender_resolution";
     const sender = marketSender(operation.market,process.env,"transitionalMarket" in operation ? operation.transitionalMarket : undefined);
-    if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv] || operation.senderRoute !== sender.id))) return res.sendStatus(503);
+    if (!sender || !process.env[sender.tokenEnv] || (operation.market && (!process.env[sender.appSecretEnv] || !process.env[sender.verifyTokenEnv]))) return reject(503, "sender_unavailable");
+    if (operation.market && operation.senderRoute !== sender.id) return reject(503, "sender_route_mismatch");
     const body = scheduledInviteBody(operation, sender);
-    if (!body) return res.sendStatus(400);
-    if (await scheduledContactOptedOut(key, operation.phone, operation.workspaceId ? { workspaceId: operation.workspaceId, sender } : undefined))
+    if (!body) return reject(400, "invalid_invite");
+    stage = "consent_check";
+    if (await scheduledContactOptedOut(key, operation.phone, operation.workspaceId ? { workspaceId: operation.workspaceId, sender } : undefined)) {
+      diagnostic(403, "recipient_opted_out");
       return res.status(403).json({ code: "recipient_opted_out" });
+    }
+    stage = "occurrence_claim";
     const claimed = await db.transaction(async tx => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${operation.occurrence}))`);
       const [prior] = await tx.select({ id: communicationsLog.id }).from(communicationsLog).where(and(
@@ -282,16 +313,29 @@ export async function postScheduledLive(req: Request, res: Response) {
       }).returning({ id: communicationsLog.id });
       return row;
     });
-    if (!claimed) return res.sendStatus(409);
+    if (!claimed) return reject(409, "occurrence_already_claimed");
+    stage = "provider_submission";
     const delivered = await graph(sender, sender.phoneId + "/messages", body);
-    const result = await delivered.json() as { messages?: { id?: string; message_status?: string }[] };
+    const result = await delivered.json() as { messages?: { id?: string; message_status?: string }[]; error?: { code?: number; error_subcode?: number } };
     const message = result.messages?.[0];
     if (!delivered.ok || !message?.id?.startsWith("wamid.") ||
-      (message.message_status && message.message_status !== "accepted")) return res.sendStatus(502);
+      (message.message_status && message.message_status !== "accepted")) return reject(502, "provider_acceptance_unconfirmed", {
+        status: delivered.status,
+        ...(Number.isSafeInteger(result.error?.code) ? { code: result.error?.code } : {}),
+        ...(Number.isSafeInteger(result.error?.error_subcode) ? { subcode: result.error?.error_subcode } : {}),
+      });
+    stage = "receipt_persistence";
     await db.update(communicationsLog).set({ status: "accepted", provider_message_id: message.id, sent_at: new Date() })
       .where(eq(communicationsLog.id, claimed.id));
     return res.json({ messages: [message] });
-  } catch {
-    return res.sendStatus(503);
+  } catch (error) {
+    // Drizzle wraps database errors in cause; inspect only known signatures.
+    let poolExhausted = false;
+    let cause: unknown = error;
+    for (let depth = 0; depth < 3 && cause instanceof Error; depth++) {
+      if (cause.message.includes("EMAXCONNSESSION")) poolExhausted = true;
+      cause = cause.cause;
+    }
+    return reject(503, poolExhausted ? "database_pool_exhausted" : `relay_${stage}_failed`);
   }
 }
