@@ -122,7 +122,7 @@ async function open(page) {
 async function walkthrough(page,{mode="duo",position="appui",channel="appel",capture,stopAtContact=false}={}) {
   const check = async step => {
     assert.equal(await current(page),step);
-    const expected = screens.filter(key=>key!=="position"||step!=="mode"&&mode!=="voix");
+    const expected = screens.filter(key=>(key!=="contact"||step==="contact")&&(key!=="position"||step!=="mode"&&mode!=="voix"));
     assert.equal(await box(page).getByRole("progressbar").getAttribute("aria-valuemax"),String(expected.length));
     assert.equal(await box(page).getByRole("progressbar").getAttribute("aria-valuenow"),String(expected.indexOf(step)+1));
     assert.ok(await box(page).locator("h2").evaluate(el=>el===document.activeElement));
@@ -171,6 +171,9 @@ async function walkthrough(page,{mode="duo",position="appui",channel="appel",cap
   await choose(page,"fin","28");
   if(capture)await capture("dates");
   await proceed(page);
+  await check("ok");
+  assert.equal((await settings(page)).canal,mode==="ecran"?"whatsapp":"appel");
+  await box(page).locator('[data-edit="contact"]').click();
   await check("contact");
   await choose(page,"canal",channel);
   if(capture)await capture("contact");
@@ -219,7 +222,7 @@ try {
     assert.equal(await current(changedMode),"jeux");
     assert.equal((await settings(changedMode)).position,"assis");
     assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuenow"),"2");
-    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"6");
+    assert.equal(await box(changedMode).getByRole("progressbar").getAttribute("aria-valuemax"),"5");
     assert.equal(await box(changedMode).locator('[data-key="position"]').count(),0);
     assert.equal(await box(changedMode).locator('[data-key="jeux"][data-v="tai-chi"]').count(),0);
     await choose(changedMode,"jeux","garden");
@@ -303,6 +306,9 @@ try {
     await tomorrowCard.click();
     await choose(localized,"fin","28");
     await proceed(localized);
+    assert.equal(await current(localized),"ok");
+    assert.equal((await settings(localized)).canal,"appel");
+    await box(localized).locator('[data-edit="contact"]').click();
     assert.equal(await current(localized),"contact");
     if(language!=="fr")assert.ok((await cardCopy.allTextContents()).every(s=>!/VYVA vous/.test(s)),language+" contact descriptions");
     await choose(localized,"canal","whatsapp");
@@ -469,7 +475,9 @@ try {
   await choose(zoned,"debut","2029-01-04");
   await choose(zoned,"fin","7");
   await proceed(zoned);
-  assert.equal((await settings(zoned)).canal,undefined);
+  assert.equal(await current(zoned),"ok");
+  assert.equal((await settings(zoned)).canal,"appel");
+  await box(zoned).locator('[data-edit="contact"]').click();
   await choose(zoned,"canal","whatsapp");
   await proceed(zoned);
   assert.match(await box(zoned).locator(".wellRecap").textContent(),/Kathmandu/);
@@ -530,6 +538,9 @@ try {
   await hear(late,"après-demain");
   await hear(late,"sans fin");
   await hear(late,"continuer");
+  assert.equal(await current(late),"ok");
+  assert.equal((await settings(late)).canal,"whatsapp");
+  await hear(late,"modifier le mode de réception");
   await hear(late,"téléphone");
   assert.equal((await settings(late)).delai,"10");
   await hear(late,"réessayer 1 fois");

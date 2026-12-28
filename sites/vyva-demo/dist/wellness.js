@@ -85,7 +85,8 @@ function groupedWellness(core){
  let custom=new Set(), inputError='', invalidKey=''
  let lastEarliest='',lastToday=''
  const data=()=>settings()
- const steps=()=>wellnessGroups.filter(([id])=>id!=='position'||['ecran','duo'].includes(data().mode))
+ const steps=()=>wellnessGroups.filter(([id])=>
+  (id!=='contact'||screen==='contact')&&(id!=='position'||['ecran','duo'].includes(data().mode)))
  const exerciseCount=(mode,x=data())=>selected(x).filter(g=>g[2]===mode).length
 
  function keys(id,x){
@@ -300,7 +301,14 @@ function groupedWellness(core){
  function submit(p,key,focusSelector=''){
   const previous=data()
   // The scheduling API still requires a pace. Keep an existing preference or use Gentle.
-  const error=apply(p.mode!=null&&!previous.rythme&&p.rythme==null?{...p,rythme:'modere'}:p)
+  const changes={...p}
+  if(p.mode){
+   if(!previous.rythme&&p.rythme==null)changes.rythme='modere'
+   // Match Brain Coach. Retain the review choice until the format changes.
+   if(!p.canal&&(p.mode!==previous.mode||!previous.canal))
+    changes.canal=p.mode==='ecran'?'whatsapp':'appel'
+  }
+  const error=apply(changes)
   if(error){
    invalidKey=key;inputError=error
    if(key==='debut')box.querySelector('[data-first-session]')?.remove()
@@ -358,6 +366,7 @@ function groupedWellness(core){
   if(!button)return
   if(button.hasAttribute('data-exit')){hide();page=0;show();return}
   if(button.hasAttribute('data-back')){
+   if(screen==='contact'){advance();sync();return}
    const list=steps()
    move(list[list.findIndex(([id])=>id===screen)-1][0]);sync();return
   }
@@ -412,7 +421,11 @@ function wellnessHeard(sentence){
  if(/^(continuer|suivant|suivante|c est tout|je confirme|terminer|enregistrer|valider mon programme)$/.test(msg))
   return click(holder.querySelector('[data-next]'))
  if(/^(retour|en arriere)$/.test(msg))return click(holder.querySelector('[data-back]'))
- if(holder.dataset.screen==='ok')return wellness.info()
+ if(holder.dataset.screen==='ok'){
+  if(/^(modifier le mode de reception|modifier le contact|modifier le rappel)$/.test(msg))
+   return click(holder.querySelector('[data-edit="contact"]'))
+  return wellness.info()
+ }
  const options=[...holder.querySelectorAll('button[data-key="'+key+'"]')].filter(b=>!b.disabled)
  const aliases={mode:{voix:['a voix haute','par la voix','voix','audio'],ecran:['ecran','video'],duo:['duo','voix et ecran']},
   position:{assis:['assis','assise','sur une chaise'],appui:['debout','avec appui'],mixte:['mixte']},
