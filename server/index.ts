@@ -1,3 +1,4 @@
+import { accountBooking } from "./lib/consumerTrial.mjs";
 import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
@@ -275,17 +276,29 @@ app.post(
   brainWhatsAppResults,
 );
 // Same-origin account bookings. The frame never receives a session token or an entitlement.
-app.post("/api/account/activities/med/confirm",
-  rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"48kb"}), authMiddleware, requireUser,
+app.post("/api/account/activities/:activity/confirm",
+  rateLimit({ windowMs:60000,limit:10 }), (req,res,next)=>express.json({limit:req.params.activity==="med"?"48kb":"2kb"})(req,res,next), authMiddleware, requireUser,
   async (req,res) => {
     res.set("Cache-Control","private, no-store");
-    if (process.env.MED_REMINDERS_ENABLED !== "true" ||
-        process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
+    if (process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
         !req.user?.authProvider || !req.is("application/json")) return res.sendStatus(403);
     const profile=req.get("X-VYVA-Profile");
     if (!profile || profile.length>128) return res.sendStatus(400);
     try {
-      return await accountMed(req,res);
+      // Med Manager has its own trial and verifies the paid period and destination server-side.
+      if (req.params.activity==="med") {
+        if (process.env.MED_REMINDERS_ENABLED !== "true") return res.sendStatus(403);
+        return await accountMed(req,res);
+      }
+      const booking=process.env.B2C_PUBLIC_TRIAL === 'true' ? await accountBooking(pool,req.user.id,profile,req.body?.phone) : {};
+      if (!booking) return res.sendStatus(403);
+      res.locals.accountBooking=booking;
+      switch (req.params.activity) {
+        case "brain": return await confirmBrain(req,res);
+        case "wellness": return await confirmWellness(req,res);
+        case "checkin": return await requestWeeklyCheckin(req,res);
+        default: return res.sendStatus(404);
+      }
     } catch { return res.sendStatus(503); }
   });
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
