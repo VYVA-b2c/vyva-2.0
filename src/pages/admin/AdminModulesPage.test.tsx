@@ -60,11 +60,11 @@ it("shows super admin access only in Platform", () => {
     "/admin/users",
   );
 });
-it("keeps business application and setup links for all eight solutions", () => {
+it("keeps business application and setup links for the six website solutions", () => {
   open("?area=business");
   fireEvent.click(screen.getByText("Business console"));
-  expect(screen.getAllByText("Applications")).toHaveLength(8);
-  expect(screen.getAllByText("Set Up")).toHaveLength(8);
+  expect(screen.getAllByText("Applications")).toHaveLength(6);
+  expect(screen.getAllByText("Set Up")).toHaveLength(6);
   expect(screen.getAllByText("Workspaces")[1].closest("a")).toHaveAttribute(
     "href", "/admin?module=workspaces&vertical=post_discharge",
   );
