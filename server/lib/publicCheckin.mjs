@@ -1,3 +1,4 @@
+import { keepSchedule, trialUnavailable, activateTrial, reserve, trialVoice, settle } from "./consumerTrial.mjs";
 import {appointmentCredential} from "./checkinCredential.mjs";
 import {propose,hasWriterConsent} from "../memory/memoryWriter.mjs";
 
@@ -244,7 +245,7 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     return specific;
   }
   if(now-stamp>3600000)return true;
-  const prior=await db.query("select metadata->>'receipt' as receipt,(metadata->>'stamp')::bigint as stamp from communications_log where id=$1 and purpose=$2",[id,purpose]);
+  const prior=await db.query("select metadata->>'phase' as phase,metadata->>'trial' as trial,metadata->>'receipt' as receipt,(metadata->>'stamp')::bigint as stamp from communications_log where id=$1 and purpose=$2",[id,purpose]);
   if(Number(prior.rows[0]?.stamp)>=stamp){
     if(prior.rows[0]?.receipt===hash(m.id))await acknowledge(db,id,m,reply);
     return true;
@@ -252,6 +253,10 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   const p=parseRequest(m);
   if(!p){
     await reply(m.from,"VYVA · Vérifiez le numéro et renvoyez le message sans modification. / Comprueba el número y envía el mensaje sin cambios.");
+    return true;
+  }
+  if(process.env.B2C_PUBLIC_TRIAL==="true" && prior.rows[0]?.phase==="active" && !prior.rows[0].trial){
+    await reply(m.from,keepSchedule[p.language]);
     return true;
   }
   const due=nextDue(p,now);
@@ -267,7 +272,9 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...plan,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
+  const trial=await activateTrial(db,m.from,due);
+  if(!trial){await reply(m.from,trialUnavailable[p.language]);return true;}
+  const data={...plan,...trial,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
   await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
     values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
     on conflict(id) do update set metadata=excluded.metadata ||
@@ -276,6 +283,8 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
         then '{"forget":true}'::jsonb else '{}'::jsonb end ||
       jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
     where communications_log.purpose=$3 and communications_log.recipient=$2 and
+      (excluded.metadata->>'trial' is null or communications_log.metadata->>'phase' is distinct from 'active'
+       or communications_log.metadata->>'trial'=excluded.metadata->>'trial') and
       (communications_log.metadata->>'stamp')::bigint < $5 returning id`,[id,recipient,purpose,JSON.stringify(data),stamp]);
   await acknowledge(db,id,m,reply);
   return true;
@@ -306,6 +315,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           const result=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
             and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
           if(!go||!result.rows.length||!fresh())continue;
+          if(!await reserve(db,p,phone,"check:"+appointment))continue;
           const messageId=await sendMessage(phone,p.language);
           if(!messageId)throw Error("Missing message receipt");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('messageId',$4::text,'messageOutcome','sent')
@@ -344,6 +354,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           participant_first_name:firstName(contact?.participant_first_name??form?.preferred_name),
           trusted_contact_first_name:firstName(contact?.nom)
         });
+        if(!await trialVoice(db,p,phone,appointment,agent,undefined,body.conversation_initiation_client_data)||!fresh())continue;
         const result=await send(body);
           if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
@@ -376,6 +387,7 @@ export async function finish(db,key,route,event,now=Date.now(),reconciling=false
   if(!p||(!fail&&d.conversation_initiation_client_data?.dynamic_variables?.appointment_id!==p.call))return;
   if(p.sender!==route.phoneId||p.line!==route.line)return;
   const contact=p.trusted?JSON.parse(reveal(key,p.trusted)):null;
+  await settle(db,p,fail?0:d.metadata?.call_duration_secs);
   const patch=afterCall(p,fail?{status:"failed",failure_reason:d.failure_reason}:d,contact,now);
   // Reconciliation can see a completed call before the analysis webhook arrives.
   if(reconciling && patch.disposition==="unknown" && d.status==="done" && !d.analysis?.data_collection_results?.checkin_disposition && now-p.claim<600000)return;
@@ -536,7 +548,17 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...p,...(proche?{trusted:protect(key,JSON.stringify(proche))}:{}),...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
+  if(process.env.B2C_PUBLIC_TRIAL==="true"){
+    const current=await db.query(`select metadata#>>'{subscriber,binding}' as binding from communications_log
+      where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'trial' is null`,[id,purpose]);
+    if(current.rows.length && (!p.subscriber || current.rows[0].binding!==p.subscriber.binding)){
+      await reply(m.from,keepSchedule[p.language]);
+      return;
+    }
+  }
+  const trial=await activateTrial(db,m.from,due,p.subscriber);
+  if(!trial){await reply(m.from,trialUnavailable[p.language]);return;}
+  const data={...p,...trial,...(proche?{trusted:protect(key,JSON.stringify(proche))}:{}),...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
 
   // Consume the invitation and update the schedule atomically. An intervening STOP wins.
   await db.query(`with decision as (
@@ -550,7 +572,10 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
         then '{"forget":true}'::jsonb else '{}'::jsonb end ||
       jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
     where communications_log.purpose=$7 and communications_log.recipient=$6 and
+      ($11::boolean = false or communications_log.metadata->>'phase' is distinct from 'active'
+        or communications_log.metadata->>'trial' is not null
+        or communications_log.metadata#>>'{subscriber,binding}'=excluded.metadata#>>'{subscriber,binding}') and
       (communications_log.metadata->>'stamp')::bigint < $9`,
-    [pendingId,invitePurpose,JSON.stringify(v),receipt,id,recipient,purpose,JSON.stringify(data),Math.floor(v.created/1000)*1000,Math.max(now,Date.now())]);
+    [pendingId,invitePurpose,JSON.stringify(v),receipt,id,recipient,purpose,JSON.stringify(data),Math.floor(v.created/1000)*1000,Math.max(now,Date.now()),process.env.B2C_PUBLIC_TRIAL==="true"]);
   await acknowledge(db,id,m,reply);
 }

@@ -32,7 +32,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
     if (!id || window.top !== window) { setStatus("error"); return; }
     const controller = new AbortController();
     const headers = {"X-VYVA-Profile": id};
-    let connected = false, saving = false, revision = "";
+    let confirming = false, connected = false, saving = false, revision = "";
     const fail = () => {
       if (frame.current) frame.current.style.visibility = "hidden";
       controller.abort();
@@ -73,6 +73,19 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
         } else if (event.data?.type === "activities:loaded" && revision) {
           window.clearTimeout(timer);
           setStatus("ready");
+        } else if (event.data?.type === "activities:confirm" && revision && !confirming) {
+          const {activity, requestId, payload} = event.data;
+          if (!["checkin","brain","wellness","med"].includes(activity) ||
+              typeof requestId !== "string" || requestId.length > 64 || payload?.consent !== true) return;
+          confirming = true;
+          try {
+            const response = await apiFetch("/api/account/activities/"+activity+"/confirm", {
+              method:"POST", headers, redirect:"error", signal:controller.signal, body:JSON.stringify(payload)
+            });
+            const pending = response.status === 202 && (await response.json()).status === "pending";
+            if (!controller.signal.aborted && getToken() === token)
+              child.postMessage({type:"activities:confirmed",requestId,status:response.status,pending},wizard);
+          } finally { confirming = false; }
         } else if (event.data?.type === "activities:save" && revision && !saving) {
           saving = true;
           timer = window.setTimeout(fail, 15000);

@@ -1,0 +1,108 @@
+// Run in a disposable install with @electric-sql/pglite.
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { accountBooking, trialBranch, activateTrial, reserve, trialVoice, settle } from "../server/lib/consumerTrial.mjs";
+const db = new PGlite();
+await db.exec(await readFile(new URL("consumer-trial.sql",import.meta.url),"utf8"));
+const phone="+33600000000", other="+34600000000", due=Date.now()+60000;
+process.env.B2C_TRIAL_KEY="a".repeat(64);
+process.env.B2C_PUBLIC_TRIAL="false";
+assert.deepEqual(await activateTrial(db,phone,due),{});
+assert(await reserve(db,{},phone,"legacy"));
+process.env.B2C_PUBLIC_TRIAL="true";
+assert.equal(await activateTrial(db,phone,due+604800000),null);
+assert.equal((await db.query("select * from vyva_private.consumer_trial")).rows.length,0);
+const p=await activateTrial(db,phone,due);
+const read=async()=> (await db.query("select * from vyva_private.consumer_trial where subject=$1",[p.trial])).rows[0];
+const first=await read();
+assert(Math.abs(+first.ends_at-Date.now()-604800000)<5000);
+assert.deepEqual(await activateTrial(db,phone,due),p);
+assert.equal(+(await read()).ends_at,+first.ends_at);
+assert.equal(await reserve(db,p,other,"a"),false);
+assert(await reserve(db,p,phone,"a"));
+assert(!await reserve(db,p,phone,"a"));
+const results=await Promise.all(Array.from({length:60},(_,i)=>reserve(db,p,phone,"activity"+i)));
+assert.equal(results.filter(Boolean).length,49);
+const voice=(call,seconds)=>trialVoice(db,p,phone,call,"agent",{agent_id:"agent",conversation_config:{conversation:{max_duration_seconds:seconds}}});
+for(const n of [301,0,undefined,-1,300.5]) assert(!await voice("bad",n));
+assert(await voice("one",300));
+assert(!await voice("one",300));
+assert(await voice("two",300));
+assert(!await voice("three",1));
+await settle(db,{...p,call:"one"},101.5);
+await settle(db,{...p,call:"one"},1);
+assert.equal((await read()).seconds,402);
+assert(!await voice("three",199));
+assert(await voice("three",198));
+assert.equal((await read()).messages,50);
+const q=await activateTrial(db,other,due);
+assert(await reserve(db,q,other,"a"));
+const sip = {branch_id:"live",conversation_config_override:{agent:{language:"fr"}}};
+const info = {
+  agent_id:"agent", branch_id:"live",
+  conversation_config:{conversation:{max_duration_seconds:2400}},
+  platform_settings:{overrides:{conversation_config_override:{conversation:{max_duration_seconds:false}}}},
+};
+const dial=(call,data)=>trialVoice(db,{...q,branchId:"live"},other,call,"agent",info,data);
+assert(!await dial("disabled",sip));
+info.platform_settings.overrides.conversation_config_override.conversation.max_duration_seconds=true;
+assert(!await dial("media"));
+assert(!await dial("wrong",{branch_id:"other"}));
+assert(await trialVoice(db,{},other,"legacy","agent",info,sip));
+assert.deepEqual(sip.conversation_config_override,{agent:{language:"fr"}});
+assert(await dial("first",sip));
+assert.deepEqual(sip.conversation_config_override,{agent:{language:"fr"},conversation:{max_duration_seconds:300}});
+assert(!await dial("first",sip));
+await settle(db,{...q,call:"first"},170);
+assert(await dial("second",sip));
+assert(await dial("third",sip));
+assert.equal(sip.conversation_config_override.conversation.max_duration_seconds,130);
+await settle(db,{...q,call:"third"},80);
+assert(!await dial("short",sip));
+await db.exec("update vyva_private.consumer_trial set ends_at=clock_timestamp()+interval '60 seconds'");
+assert(!await reserve(db,q,other,"too-long",61));
+await db.exec("update vyva_private.consumer_trial set ends_at=clock_timestamp()");
+assert.equal(await activateTrial(db,other,due),null);
+assert(!await reserve(db,q,other,"b"));
+assert(!await reserve(db,q,other,"c",1));
+await db.exec(`
+ create table users(id text primary key,active_profile_id text);
+ create table profiles(id text primary key,phone_number text,whatsapp_number text,subscription_tier text,
+ subscription_status text,stripe_subscription_id text,account_status text,disabled_at timestamp);
+ create table profile_memberships(user_id text,profile_id text,role text,status text);
+ insert into users values('owner','elder');
+ insert into profiles values('elder','+33 6 00 00 00 00',null,'premium','active','sub_Test123','enabled',null);
+ insert into profile_memberships values('owner','elder','elder','active');`);
+const lookup=(actor="owner",target="elder",number=phone)=>accountBooking(db,actor,target,number);
+assert.equal(await lookup("other"),null);
+assert.equal(await lookup("owner","elder",other),null);
+const paid=await lookup();
+assert(paid.subscriber);
+assert.deepEqual(await activateTrial(db,phone,due,paid.subscriber),paid);
+assert(await reserve(db,paid,phone,"paid"));
+assert(await trialVoice(db,paid,phone,"paid","agent"));
+assert(!await reserve(db,paid,other,"substitution"));
+assert(!await reserve(db,{...paid,...p},phone,"mixed"));
+await db.exec("update users set active_profile_id='different'");
+assert.equal(await activateTrial(db,phone,due,paid.subscriber),null);
+await db.exec("update users set active_profile_id='elder';update profile_memberships set status='revoked'");
+assert(!await reserve(db,paid,phone,"revoked"));
+await db.exec("update profile_memberships set status='active';update profiles set subscription_status='cancelled'");
+assert(!await trialVoice(db,paid,phone,"cancelled","agent"));
+await db.exec("update profiles set subscription_status='active',stripe_subscription_id='sub_New'");
+assert(!await reserve(db,paid,phone,"old"));
+await db.exec("update profiles set subscription_tier='free',stripe_subscription_id=null");
+assert.deepEqual(await lookup(),{});
+for (const agent of ["agent_1701mac6v9ezew4anvyf6ftya8pd","agent_1801mac6p95fexzszqv43jd2qza9"]) {
+  const branch=trialBranch(q,agent);
+  assert(branch && !trialBranch(paid,agent));
+  const provider={agent_id:agent,branch_id:branch,conversation_config:{conversation:{max_duration_seconds:300}}};
+  const data={};
+  await db.exec("update vyva_private.consumer_trial set seconds=0,ends_at=clock_timestamp()+interval '1 hour'");
+  assert(!await trialVoice(db,q,other,agent,agent,{...provider,branch_id:"main"},data));
+  assert(await trialVoice(db,q,other,agent,agent,provider,data));
+  assert.equal(data.branch_id,branch);
+}
+await db.close();
+console.log("Offline trial checks passed");

@@ -30,7 +30,7 @@ const copy={
  "Agrandir le texte": ["Larger text","Ampliar texto","Text vergrößern","Aumentar texto"],
  "Réduire le texte": ["Smaller text","Reducir texto","Text verkleinern","Diminuir texto"],
  "Parler à VYVA": ["Speak to VYVA","Hablar con VYVA","Mit VYVA sprechen","Falar com a VYVA"],
- "Mes rendez-vous": ["Companion","Mi acompañante","Mein Begleiter","O meu companheiro"],
+ "Mes rendez-vous": ["Companion & Check-ins","Acompañante y llamadas periódicas","Begleitung & regelmäßige Anrufe","Companhia e chamadas regulares"],
  "Comment prendre de vos nouvelles ?": ["How should VYVA check in with you?","¿Cómo quiere que contactemos con usted?","Wie sollen wir uns bei Ihnen melden?","Como quer que entremos em contacto?"],
  "Par téléphone": ["By phone","Por teléfono","Per Telefon","Por telefone"],
  "Par WhatsApp": ["By WhatsApp","Por WhatsApp","Per WhatsApp","Por WhatsApp"],
@@ -453,7 +453,7 @@ const copy={
  "Si vous recevez une invitation de VYVA sur": ["If you receive a VYVA invitation on","Si recibe una invitación de VYVA por","Wenn Sie eine VYVA-Einladung erhalten über","Se receber um convite da VYVA pelo"],
  ", confirmez votre participation dans le message.": [", confirm in the message.",", confirme en el mensaje.",", bestätigen Sie bitte in der Nachricht.",", confirme na mensagem."],
  "Pour l’instant, aucune séance n’est programmée.": ["No sessions are scheduled yet.","Aún no hay sesiones programadas.","Noch sind keine Termine geplant.","Ainda não há sessões agendadas."],
- "Prendre de mes nouvelles": ["Companion","Mi acompañante","Mein Begleiter","O meu companheiro"],
+ "Prendre de mes nouvelles": ["Companion & Check-ins","Acompañante y llamadas periódicas","Begleitung & regelmäßige Anrufe","Companhia e chamadas regulares"],
  "Jeux de mémoire": ["Brain Coach","Entrenador mental","Gedächtnistrainer","Treinador mental"],
  "Brain Coach": ["Brain Coach","Entrenador mental","Gedächtnistrainer","Treinador mental"],
  "Mon point santé": ["Health Assistant","Asistente de salud","Gesundheitsassistent","Assistente de saúde"],
@@ -670,7 +670,7 @@ function messages(){
 }
 function format(s,inWellness=false){
  if(!s)return s
- if(index<0)return ({'Brain Coach':'Coach mémoire','Bien-être':'Coach bien-être','Mes rendez-vous':'Mon compagnon','Prendre de mes nouvelles':'Mon compagnon','Jeux de mémoire':'Coach mémoire','Mon point santé':'Assistant santé','Un coup de main':'Conciergerie'})[s]||s
+ if(index<0)return ({'Brain Coach':'Coach mémoire','Bien-être':'Coach bien-être','Mes rendez-vous':'Compagnon et appels réguliers','Prendre de mes nouvelles':'Compagnon et appels réguliers','Jeux de mémoire':'Coach mémoire','Mon point santé':'Assistant santé','Un coup de main':'Conciergerie'})[s]||s
  const {map,wellness}=messages()
  if(inWellness&&wellness.has(s))return wellness.get(s)
  if(map.has(s))return map.get(s)
