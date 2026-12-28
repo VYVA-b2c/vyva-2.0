@@ -3,7 +3,7 @@ import { sameOwner, stillPaid } from "./medPaid.mjs";
 import { localDay, localStamp, validZone, wallTime } from "./scheduleZone.mjs";
 import { scheduleStore } from "./brainSchedule.mjs";
 import { activateMed, atomic, reserveMed, tracked } from "./medTrial.mjs";
-import { reveal } from "./publicCheckin.mjs";
+import { protect, reveal } from "./publicCheckin.mjs";
 
 export const purpose = "vyva_b2c_med_reminder_v1";
 const day = 86400000;
@@ -78,6 +78,11 @@ export async function medTemplatesReady(c, language, initial, graph) {
 }
 
 export function nextMed(p,now) {
+  if (p.schedules) {
+    // One generic notification for all medicines due in the same local minute.
+    const slots = p.schedules.map(row => nextMed({...row,timeZone:p.timeZone},now)).filter(Number.isFinite);
+    return slots.length ? Math.min(...slots) : null;
+  }
   const today = Date.parse(localDay(now,p.timeZone)+"T00:00Z");
   const anchor = Date.parse(p.start+"T00:00Z");
   // A spring-forward gap can skip an entire recurrence. Look one cycle further.
@@ -96,10 +101,10 @@ export function nextMed(p,now) {
   return null;
 }
 
-export function medPlan(b,now=Date.now(),subscriber=false){
+function singlePlan(b,now,subscriber,maxTimes){
   if(!b || b.consent!==true || typeof b.language!=="string" || !Object.hasOwn(copy,b.language) || typeof b.phone!=="string" ||
      !/^\+(?:33[67]|34[67])\d{8}$/.test(b.phone) || !validZone(b.timeZone) ||
-     !Array.isArray(b.times) || !b.times.length || b.times.length>4 ||
+     !Array.isArray(b.times) || !b.times.length || b.times.length>maxTimes ||
      b.times.some(t=>typeof t!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
      new Set(b.times).size!==b.times.length ||
      Object.keys(b).some(k=>!["phone","timeZone","consent","language","times","interval","start","days","trialOffers","firstName"].includes(k))) return;
@@ -126,10 +131,39 @@ export function medPlan(b,now=Date.now(),subscriber=false){
   if(due && (subscriber || due<now+7*day)) return p;
 }
 
+const shortText=(s,max)=>typeof s==="string" && s.trim().length>0 && s.length<=max && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(s);
+
+export function medPlan(b,now=Date.now(),subscriber=false) {
+  if (!b || !Object.hasOwn(b,"medicines")) return singlePlan(b,now,subscriber,4);
+  const {medicines,...common}=b;
+  if (!Array.isArray(medicines) || !medicines.length || medicines.length>12 ||
+      Object.keys(common).some(k=>!["phone","timeZone","consent","language","trialOffers","firstName"].includes(k))) return;
+  const schedules=[], details=[], distinct=new Set();
+  let plan;
+  for (const item of medicines) {
+    if (!item || !shortText(item.name,180) || !shortText(item.dosage,100) ||
+        (item.instructions!==undefined && !shortText(item.instructions,320))) return;
+    const {name,dosage,instructions,...row}=item;
+    if (Object.keys(row).some(k=>!["times","days","interval","start"].includes(k))) return;
+    const parsed=singlePlan({...common,...row},now,subscriber,6);
+    if (!parsed) return;
+    const {days,interval,start,times,...shared}=parsed;
+    plan=shared;
+    schedules.push({times,start,...(interval?{interval}:{days})});
+    details.push({name:name.trim(),dosage:dosage.trim(),instructions:instructions?.trim()});
+    times.forEach(t=>distinct.add(t));
+  }
+  // Reject excess slots before requesting WhatsApp confirmation.
+  if (distinct.size>(subscriber?6:4)) return;
+  return {...plan,schedules,details,times:[...distinct].sort()};
+}
+
 export function message(phone,p,nonce){
   const l=p.language, components=[];
   if(nonce){
-    const days=p.interval ? ({
+    const days=p.schedules ? ({
+      en:"your saved schedule",fr:"votre programme",es:"tu horario",de:"Ihren Zeitplan",pt:"o seu horário"
+    })[l] : p.interval ? ({
       en:"every "+p.interval+" days from ", fr:"tous les "+p.interval+" jours à partir du ",
       es:"cada "+p.interval+" días desde ", de:"alle "+p.interval+" Tage ab ", pt:"a cada "+p.interval+" dias desde "
     })[l]+p.start : [...p.days].map(d=>new Intl.DateTimeFormat(l,{weekday:"short",timeZone:"UTC"})
@@ -181,7 +215,11 @@ const base=scheduleStore({
 export const store = {
   ...base,
   request(db,key,route,phone,p,send,now) {
-    return base.request(db,key,route,phone,p,
+    // Only recurrence rules are needed by the dispatcher. Protect the matching
+    // record in the same order, including after the pending envelope is opened.
+    const {details,...schedule}=p;
+    if (details) schedule.sealedMedicines=protect(key,JSON.stringify(details));
+    return base.request(db,key,route,phone,schedule,
       body=>tracked(db,route,phone,"schedule",body,send),now);
   },
   async receive(db,key,route,m,reply,now) {
@@ -266,7 +304,7 @@ export async function dispatchMed({id,metadata:old},{db,key,routeFor,eligible,se
   const fresh=()=>clock()-p.due<60000 && (!!p.paid || clock()<p.trialEndsAt);
   const date=localDay(p.due,p.timeZone);
   const count=p.day===date ? p.count : 0;
-  const ok=fresh() && (!p.paid || count<4) && await eligible(c,phone,p);
+  const ok=fresh() && (!p.paid || count<(p.schedules?6:4)) && await eligible(c,phone,p);
   const due=nextMed(p,clock());
   const claim={...old,active:{...p,day:date,count:count+Number(!!ok),due:p.paid || (due && due<p.trialEndsAt) ? due : null,
     expires:p.trialEndsAt,last:p.due,outcome:!fresh()?"missed":ok?"claimed":"blocked"}};
