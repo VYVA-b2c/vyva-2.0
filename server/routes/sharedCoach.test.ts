@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { createHmac } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import { publicStep } from "../lib/brainCoach/voiceSessions.js";
 import { exposurePayload, reviewedAnswer, sharedCoach } from "./sharedCoach.js";
@@ -11,8 +14,16 @@ const story = vi.hoisted(() => ({
   questions: [{ id: "detail_1", question: "Que croque Leo?" }],
 }));
 
+const trainStory = vi.hoisted(() => ({
+  id: "train-story", content_version: "1", activity_key: "immediate_story_recall", level: 1,
+  scorer_key: "role_responses", locale: "en-GB", max_points: 1,
+  prompt: "A mural at the station showed some trains.", editorial_id: "train-editorial",
+  questions: [{ id: "detail_1", question: "What did the artist paint on the wall?" }],
+}));
+const trainKey = vi.hoisted(() => ({ details: [{ id: "detail_1", variants: ["trains"] }] }));
+
 vi.mock("../db.js",()=>({pool:{
-  query:async(_:string,args:string[])=>({rows:[args[1]==="immediate_story_recall" ? story : args[1]==="word_order"
+  query:async(_:string,args:string[])=>({rows:[args[3]===trainStory.id ? trainStory : args[1]==="immediate_story_recall" ? story : args[1]==="word_order"
     ? {id:"word",content_version:"1",activity_key:"word_order",level:1,scorer_key:"accepted_phrase",
       max_points:1,prompt:"cat, boat, jacket. Which word is in position 2?",editorial_id:"word-order",questions:[]}
     : args[1]==="curious_minds"
@@ -23,9 +34,12 @@ vi.mock("../db.js",()=>({pool:{
     : {id:"v",content_version:"1",activity_key:"opposites",level:1,
       scorer_key:"accepted_phrase",prompt:"Opposite of hot?",editorial_id:"sample",questions:[]}]}),
   connect:async()=>({release(){},query:async(sql:string,args:string[])=>({rows:[sql.startsWith("select answer_key from")
-    ? {answer_key:{primary:args[0]==="riddle"?"raincoat":"cold"}} : args[0] === story.editorial_id
+    ? {answer_key:args[0] === trainStory.editorial_id ? trainKey : {primary:args[0]==="riddle"?"raincoat":"cold"}}
+    : args[0] === trainStory.editorial_id
+      ? { points: JSON.parse(args[1]).detail_1?.toLowerCase() === "trains" ? 1 : null }
+      : args[0] === story.editorial_id
       ? { points: JSON.parse(args[1]).detail_1 === "livres" ? 1 : 0 }
-      : {points:["cold","boat"].includes(args[1])?1:args[1]==="past"?null:0}]})})
+      : {points:["cold","boat"].includes(args[1]?.toLowerCase())?1:args[1]==="past"?null:0}]})})
 }}));
 vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:{
   getActivity:async()=>({isActive:true,supportsScreen:true,area:"memory"}),
@@ -36,7 +50,7 @@ vi.mock("../lib/brainCoach/index.js",()=>({createBrainCoachEngine:()=>({storage:
   getLevelParams:async()=>({response_window_ms:500})
 }})}));
 const secret="synthetic-only-secret-for-local-test";
-async function request(body:object,valid=true){
+async function request(body:object,valid=true,headers?:Headers){
   vi.stubEnv("BRAIN_COACH_ENGINE_ENABLED","true");
   vi.stubEnv("BRAIN_COACH_ENGINE_SECRET",secret);
   vi.stubEnv("BRAIN_COACH_ENGINE_ACTIVITIES","word_recall,opposites,curious_minds,remember_later,listen_closely,spoken_riddles,memory_match,word_order,immediate_story_recall");
@@ -45,9 +59,9 @@ async function request(body:object,valid=true){
   let status=200;
   const res={set(){},status(n:number){status=n;return this;},sendStatus(n:number){return {status:n};},
     json(value:object){return {status,...value};}};
-  return await sharedCoach({body,get:(name:string)=>name==="x-coach-time"?stamp:valid?signature:""} as never,res as never) as unknown as {status:number;slots:unknown[]};
+  return await sharedCoach({body,get:(name:string)=>headers ? headers.get(name) : name==="x-coach-time"?stamp:valid?signature:""} as never,res as never) as unknown as {status:number;slots:unknown[]};
 }
-afterEach(()=>vi.unstubAllEnvs());
+afterEach(()=>{ vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 it("rejects unsigned requests and unavailable activities",async()=>{
   const body={action:"prepare",mode:"touch",language:"en",slots:[{activity:"word_recall",level:1}]};
   expect((await request(body,false)).status).toBe(403);
@@ -196,3 +210,85 @@ it("rephrases console story questions while preserving stored questions, role ID
       .toMatchObject({ correct, possible: 1 });
   }
 });
+
+it.each([
+  ["Train.", 1], ["trains", 1], ["a train", 1], ["not a train", 0],
+  ["train or tram", 0], ["tram", 0], ["Train?", 0], ["two trains", 0],
+])("scores English story recall %s against the pinned role", async (answer, correct) => {
+  const score = await request({ action: "score", mode: "voice", language: "en", slots: [{
+    activity: trainStory.activity_key, level: 1, id: trainStory.id, version: "1", raw: { answers: { detail_1: answer } },
+  }] });
+  expect(score.slots[0]).toMatchObject({ correct, possible: 1 });
+});
+
+const consoleCheckout = process.env.BC_TEST_CONSOLE_CHECKOUT;
+const pgliteEntry = process.env.BC_TEST_PGLITE_ENTRY;
+it.skipIf(!consoleCheckout || !pgliteEntry)("saves a 2/3 scheduled report and preserves it when the result is retried", async () => {
+  const load = (file: string) => import(/* @vite-ignore */ pathToFileURL(file).href);
+  const { scoreShared } = await load(join(consoleCheckout!, "lib/brain-coach/shared-provider.mjs"));
+  const { BRAIN_COACH_PRACTICE_VERSION: version } = await load(join(consoleCheckout!, "lib/brain-coach-practice.mjs"));
+  const { PGlite } = await load(pgliteEntry!);
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    expect(url).toBe("https://coach.example.test/api/shared-coach/v1");
+    const result = await request(JSON.parse(String(init.body)), true, new Headers(init.headers));
+    return Response.json(result, { status: result.status });
+  });
+  const items = ["Opposite of hot?", "What means the reverse of hot?", trainStory.prompt].map((prompt, index) => {
+    const storyItem = index === 2;
+    return {
+      id: String(index),
+      activity: storyItem ? trainStory.activity_key : "opposites",
+      prompt,
+      step: { content: {
+        id: storyItem ? trainStory.id : "v",
+        content_version: "1",
+        payload: storyItem ? { answer_kind: "questions", questions: trainStory.questions } : { answer_kind: "phrase" },
+      } },
+    };
+  });
+  const snapshot = { version, provider: "shared-v1", mode: "voice", language: "en", difficulty: 1, cursor: 0, items };
+  const responses = ["Cold", "Far", "Train."];
+  const evidence = { version, items: responses.map((response, i) => ({ id: String(i), status: "answered", responses: [response] })) };
+  const transcript = [
+    { role: "agent", message: items[0].prompt }, { role: "user", message: responses[0] },
+    { role: "agent", message: items[1].prompt }, { role: "user", message: responses[1] },
+    { role: "agent", message: trainStory.prompt }, { role: "agent", message: trainStory.questions[0].question },
+    { role: "user", message: responses[2] },
+  ];
+  const result = await scoreShared({
+    BRAIN_COACH_ENGINE_ENABLED: "true", BRAIN_COACH_ENGINE_ORIGIN: "https://coach.example.test",
+    BRAIN_COACH_ENGINE_WORKSPACES: "workspace", BRAIN_COACH_ENGINE_SECRET: secret,
+  }, "workspace", snapshot, evidence, "completed", transcript);
+
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE cognitive_practice_records(id text primary key,account_id text,workspace_id text,person_id text,
+        programme_id text,source_revision timestamptz,mode text,snapshot_json jsonb,result_json jsonb,completed_at timestamptz);
+      CREATE FUNCTION cognitive_practice_source_current(text,text,text,text,timestamptz) RETURNS boolean LANGUAGE sql AS 'SELECT true';
+    `);
+    for (const migration of ["20261214193000_brain_coach_scheduled_notices", "20261227110000_brain_coach_voice_report_delivery"]) {
+      await db.exec(await readFile(join(consoleCheckout!, "supabase/migrations", migration + ".sql"), "utf8"));
+    }
+    const session = "00000000-0000-4000-8000-000000000001";
+    const occurrence = "a".repeat(64);
+    await db.query(`INSERT INTO brain_coach_scheduled_notices(account_id,workspace_id,person_id,assignment_id,revision,
+      execution_id,expires_at,destination_hash,voice_hash,state,voice_snapshot,studio_session,message_id,call_id,call_state)
+      VALUES ('account','workspace','person','assignment',now(),'flowx_fixture',now()+interval '1 hour','hash',$1,
+        'accepted',$2,$3,'message','wacid.fixture','accepted')`, [occurrence, JSON.stringify(snapshot), session]);
+    for (const score of [result, { ...result, records: [] }]) {
+      const saved = await db.query("SELECT save_scheduled_voice_result($1,$2,$3) AS saved", [session, occurrence, JSON.stringify(score)]);
+      expect(saved.rows).toEqual([{ saved: true }]);
+    }
+    const saved = await db.query(`SELECT p.result_json, n.voice_report_due_at IS NOT NULL AS queued
+      FROM brain_coach_scheduled_notices n JOIN cognitive_practice_records p ON p.id='bcwa_'||n.studio_session
+      WHERE n.studio_session=$1`, [session]);
+    expect(saved.rows).toHaveLength(1);
+    expect(saved.rows[0].queued).toBe(true);
+    const records: { correct: number; possible: number }[] = saved.rows[0].result_json.records;
+    expect(records.map(({ correct, possible }) => [correct, possible])).toEqual([[1, 1], [0, 1], [1, 1]]);
+    expect(records.reduce((sum, record) => sum + record.correct, 0)).toBe(2);
+    expect(records.reduce((sum, record) => sum + record.possible, 0)).toBe(3);
+  } finally { await db.close(); }
+}, 30_000);
