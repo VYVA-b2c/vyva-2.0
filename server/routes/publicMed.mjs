@@ -1,3 +1,4 @@
+import {clockInbound,clockReceipt,clockTick} from "./medClock.mjs";
 import { blocked, medChoice } from "../lib/medChoice.mjs";
 import { dispatchNotices, noticesEnabled } from "../lib/medNoticeDelivery.mjs";
 import { handleAccountMed } from "./accountMed.mjs";
@@ -33,6 +34,7 @@ export function confirmMed(req,res) {
 export function inboundMed(payload,secret,handled) {
   // STOP must still work when new bookings or delivery are disabled.
   return inboundSchedule(payload,secret,handled,async(db,k,route,m,reply)=>{
+    if(await clockInbound(db,k,route,m))return true;
     const choice=await medChoice(db,k,route,m);
     if(choice?.allow)return true;
     if (m.payload?.endsWith(":yes") && m.payload.startsWith("med:") && enabled()) {
@@ -41,10 +43,10 @@ export function inboundMed(payload,secret,handled) {
     }
     if (m.payload?.startsWith("med:") && !m.payload.startsWith("med:later:") && !enabled()) return true;
     return store.receive(db,k,route,m,reply);
-  }, enabled() ? medReceipt : undefined);
+  }, enabled() ? medReceipt : clockReceipt);
 }
 export async function runMed() {
-  if (!enabled()) return;
+  if (!enabled()) return clockTick();
   const events=await maintainMed(pool);
   const deps={db:pool,key:key(),routeFor:forPhone,eligible,send};
   const results=await Promise.allSettled([

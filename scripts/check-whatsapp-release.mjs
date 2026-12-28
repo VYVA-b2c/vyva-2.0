@@ -15,3 +15,5 @@ if (process.env.VERCEL_ENV === "production" &&
     await import("./med-release-readiness.mjs");
   } catch { console.info("MED_CHECK unavailable"); }
 }
+
+if(process.env.VERCEL_ENV==="production" && (process.env.MED_REMINDERS_ENABLED!=="false" || process.env.MED_TRIAL_NOTICES_ENABLED==="true")) throw Error("Test requires customer delivery disabled");
