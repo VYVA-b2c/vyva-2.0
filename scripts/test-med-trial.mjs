@@ -78,7 +78,7 @@ await db.exec(await readFile(new URL("consumer-trial.sql",import.meta.url),"utf8
 await db.exec("create table communications_log(id uuid primary key,channel text,recipient text,purpose text,status text,metadata jsonb)");
 const route={accountId:"account",prefix:"+33",phoneId:"test",line:"test-line"},now=Date.now();
 let invite;
-const p=medPlan(input,now);
+const p=medPlan({...input,firstName:"Camille",trialOffers:true},now);
 assert.equal(p.start,localDay(now,input.timeZone));
 assert(await store.request(db,key,route,phone,p,async b=>{invite=b;return "wamid.example"},now));
 const {id}=store.owner(key,phone);
@@ -188,7 +188,7 @@ assert.equal(resumed.trialEndsAt,record.active.trialEndsAt);
 assert.equal((await db.query("select reminders from vyva_private.med_trial")).rows[0].reminders,1);
 const [warning]=await maintainMed(db,resumed.trialEndsAt-86400000);
 assert.equal(warning.send,false);
-assert.match(warning.draft,/24 heures/);
+assert.match(warning.draft,/demain/);
 assert.deepEqual(await maintainMed(db,resumed.trialEndsAt-86000000),[]);
 assert.equal((await read()).medEndingAt,resumed.trialEndsAt);
 assert.match((await maintainMed(db,resumed.trialEndsAt))[0].draft,/terminé/);

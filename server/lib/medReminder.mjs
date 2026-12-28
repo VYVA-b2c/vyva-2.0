@@ -1,3 +1,4 @@
+import { validName, notices, dismissNotice } from "./medNotices.mjs";
 import { sameOwner, stillPaid } from "./medPaid.mjs";
 import { localDay, localStamp, validZone, wallTime } from "./scheduleZone.mjs";
 import { scheduleStore } from "./brainSchedule.mjs";
@@ -101,9 +102,14 @@ export function medPlan(b,now=Date.now(),subscriber=false){
      !Array.isArray(b.times) || !b.times.length || b.times.length>4 ||
      b.times.some(t=>typeof t!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
      new Set(b.times).size!==b.times.length ||
-     Object.keys(b).some(k=>!["phone","timeZone","consent","language","times","interval","start","days"].includes(k))) return;
+     Object.keys(b).some(k=>!["phone","timeZone","consent","language","times","interval","start","days","trialOffers","firstName"].includes(k))) return;
   const today=localDay(now,b.timeZone);
   const p={language:b.language,timeZone:b.timeZone,times:[...b.times].sort(),start:today};
+  if (Object.hasOwn(b,"trialOffers") || Object.hasOwn(b,"firstName")) {
+    if (subscriber || b.trialOffers!==true || !validName(b.firstName)) return;
+    p.firstName=b.firstName;
+    p.trialOffers=true;
+  }
   if(b.days!==undefined){
     if(typeof b.days!=="string" || !/^[1-7]{1,7}$/.test(b.days) ||
        new Set(b.days).size!==b.days.length || b.interval!==undefined || b.start!==undefined) return;
@@ -178,6 +184,10 @@ export const store = {
       body=>tracked(db,route,phone,"schedule",body,send),now);
   },
   async receive(db,key,route,m,reply,now) {
+    if (m.payload?.startsWith("med:later:")) {
+      await dismissNotice(db,base.owner(key,m.from).id,purpose,m,route);
+      return true;
+    }
     if (!m.payload?.startsWith("med:")) return base.receive(db,key,route,m,reply,now);
     // A competing cancellation, replacement or duplicate tap must not start
     // the trial unless its matching activation commits in the same transaction.
@@ -192,31 +202,28 @@ export const store = {
   }
 };
 
-// Drafts for review only. No transport consumes these records.
-export const medNoticeDrafts = {
-  en:["Your Med Manager trial ends in 24 hours. Reminders will stop automatically.","Your Med Manager trial has ended. Reminders have stopped."],
-  fr:["Votre essai Med Manager se termine dans 24 heures. Les rappels s’arrêteront automatiquement.","Votre essai Med Manager est terminé. Les rappels ont cessé."],
-  es:["Tu prueba de Med Manager termina en 24 horas. Los recordatorios se detendrán automáticamente.","Tu prueba de Med Manager ha terminado. Ya no recibirás recordatorios."],
-  de:["Ihr Med Manager-Test endet in 24 Stunden. Die Erinnerungen enden automatisch.","Ihr Med Manager-Test ist beendet. Die Erinnerungen wurden gestoppt."],
-  pt:["O período experimental do Med Manager termina dentro de 24 horas. Os lembretes serão interrompidos automaticamente.","O período experimental do Med Manager terminou. Os lembretes foram desativados."],
-};
-
-// Local milestones only. No outbound notice templates have been approved.
+// Local milestones only. No outbound transport or jobs are enabled.
 export async function maintainMed(db,now=Date.now()) {
   await db.query(`update vyva_private.med_delivery set state='unknown'
     where state in ('reserved','accepted','sent') and changed_at < clock_timestamp()-interval '24 hours'`);
-  const { rows }=await db.query(`update communications_log set metadata=
-    case when (metadata->'active'->>'trialEndsAt')::bigint <= $2
-      then (metadata-'active') || jsonb_build_object('medEndedAt',metadata->'active'->'trialEndsAt',
-        'medNoticeLanguage',metadata->'active'->'language')
-      else jsonb_set(metadata,'{medEndingAt}',metadata->'active'->'trialEndsAt') end
-    where purpose=$1 and (metadata->'active'->>'trialEndsAt')::bigint <= $3
-      and ((metadata->'active'->>'trialEndsAt')::bigint <= $2 or not (metadata ? 'medEndingAt'))
-    returning id, metadata->>'medEndedAt' as ended,
-      coalesce(metadata->'active'->>'language',metadata->>'medNoticeLanguage') as language`,
+  const { rows }=await db.query(`with due as (
+      select id,metadata->'active' as plan from communications_log
+      where purpose=$1 and (metadata->'active'->>'trialEndsAt')::bigint <= $3
+        and ((metadata->'active'->>'trialEndsAt')::bigint <= $2 or not (metadata ? 'medEndingAt'))
+      for update
+    )
+    update communications_log c set metadata=
+      case when (due.plan->>'trialEndsAt')::bigint <= $2
+        then (c.metadata-'active') || jsonb_build_object('medEndedAt',due.plan->'trialEndsAt')
+        else jsonb_set(c.metadata,'{medEndingAt}',due.plan->'trialEndsAt') end
+    from due where c.id=due.id
+    returning c.id,due.plan,c.metadata ? 'medEndedAt' as ended`,
     [purpose,now,now+day]);
-  return rows.map(({id,language,ended})=>({id,language,send:false,
-    draft:medNoticeDrafts[language][ended ? 1 : 0]}));
+  return rows.filter(({plan})=>plan.trial && !plan.paid && plan.trialOffers && plan.sealedFirstName)
+    .map(({id,plan,ended})=>{
+      const kind=ended?"ended":"ending";
+      return {id,plan,kind,at:now,language:plan.language,send:false,draft:notices[plan.language][kind]};
+    });
 }
 
 export async function dispatchMed({id,metadata:old},{db,key,routeFor,eligible,send,clock=Date.now}){

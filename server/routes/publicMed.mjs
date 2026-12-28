@@ -26,7 +26,7 @@ export function confirmMed(req,res) {
 export function inboundMed(payload,secret,handled) {
   // STOP must still work when new bookings or delivery are disabled.
   return inboundSchedule(payload,secret,handled,async(db,k,route,m,reply)=>{
-    if (m.payload?.startsWith("med:") && !enabled()) return true;
+    if (m.payload?.startsWith("med:") && !m.payload.startsWith("med:later:") && !enabled()) return true;
     return store.receive(db,k,route,m,reply);
   }, enabled() ? medReceipt : undefined);
 }
