@@ -205,12 +205,14 @@ export async function confirmBrain(req, res) {
 export async function confirmSchedule(req, res, plan, eligible, request) {
   res.set("Cache-Control", "no-store");
   if (
-    req.get("origin") !== "https://vyva-demo.mokadigital.chatgpt.site" ||
+    (!res.locals?.accountBooking && req.get("origin") !== "https://vyva-demo.mokadigital.chatgpt.site") ||
     !req.is("application/json")
   )
     return res.sendStatus(403);
   const p = plan(req.body);
   if (!p) return res.sendStatus(400);
+  delete p.subscriber;
+  if (res.locals?.accountBooking?.subscriber) p.subscriber = res.locals.accountBooking.subscriber;
   const phone = req.body.phone,
     c = forPhone(phone);
   try {
