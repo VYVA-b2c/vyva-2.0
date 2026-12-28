@@ -356,6 +356,37 @@ try {
     await localized.context().close();
   }
 
+  for(const language of ["en","fr","es","pt","de"]){
+    const page=await pageAt(390);
+    await welcome(page,language);
+    const picker=page.frameLocator("#activities56");
+    await picker.locator('.card[data-id="check"]').click();
+    await picker.locator("#next").click();
+    await page.evaluate(()=>{
+      journey.voiceUpdate(0,{canal:"whatsapp",jours:"1",heure:"10:00"});
+      journey.voiceUpdate(0,{action:"confirmer"});
+    });
+    await page.locator(".prefs [data-prefnext]").click();
+    const tel=page.locator("#userPhone"),next=page.locator("#journey .contactNav .medok");
+    await tel.fill("+447700900000");
+    assert.ok(await next.isDisabled());
+    await page.locator("#journey-telephone-msg").filter({hasText:"+33"}).waitFor();
+    assert.equal(await tel.getAttribute("aria-invalid"),"true");
+    for(const [input,number] of [["0033612345678","+33612345678"],["06 12 34 56 78","+33612345678"],["+34600000000","+34600000000"],["600000000","+34600000000"]]){
+      await tel.fill(input);
+      assert.ok(await next.isEnabled(),input);
+      assert.equal(await page.evaluate(()=>contacts.phone()),number);
+    }
+    await tel.fill("1234");
+    await tel.blur();
+    assert.ok(await next.isDisabled());
+    await tel.fill("+33612345678");
+    await next.click();
+    await page.locator("#journey .publicSchedule button.primary").waitFor();
+    assert.equal(await page.evaluate(()=>contacts.phone()),"+33612345678");
+    await page.context().close();
+  }
+
   const contactMode=await pageAt(390);
   await open(contactMode);
   await walkthrough(contactMode,{mode:"voix",channel:"whatsapp",stopAtContact:true});

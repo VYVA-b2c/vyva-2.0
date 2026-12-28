@@ -17,12 +17,12 @@ const contacts=(()=>{
   if(!topicsChosen.has(0)||!value)return ''
   const parsed=phones.parse(value,country)
   if(!parsed)return ''
-  return parsed.country==='ES'&&/^\+34[6789]\d{8}$/.test(parsed.number)?'':'Les rendez-vous sont disponibles uniquement pour les numéros espagnols (+34).'
+  return /^(?:\+33[1-9]|\+34[6789])\d{8}$/.test(parsed.number)?'':'Utilisez un numéro français (+33) ou espagnol (+34).'
  }
  function valid(k,v=''){
   if(k==='nom')return !v.trim()||v.length<=45&&!/[<>\x00-\x1f]/.test(v)
   if(!v.trim()||v.length>fields[k][2]||/[<>\x00-\x1f]/.test(v))return false
-  if(k==='telephone')return !!normalize(v)
+  if(k==='telephone')return !!normalize(v)&&!availability(v)
   return v.trim().length>=6&&/\p{L}/u.test(v)&&/\d/.test(v)
  }
  const missing=b=>keys(b).find(k=>!valid(k,data[k]))
@@ -70,7 +70,7 @@ const contacts=(()=>{
    el.setAttribute('aria-describedby',msg.id)
    function check(){
     const bad=!valid(k,el.value)
-    msg.textContent=bad?errors[k]:''
+    msg.textContent=bad?(k==='telephone'&&availability(el.value)||errors[k]):''
     el.setAttribute('aria-invalid',String(bad))
    }
    if(el.value)check()
@@ -94,17 +94,17 @@ const contacts=(()=>{
     select.value=language()
     select.onchange=()=>{data.language=select.value}
     pref.append(select);panel.append(pref)
-    const note=document.createElement('small')
-    note.setAttribute('role','status')
-    function showCountry(){
-     note.textContent=availability(el.value)
-     note.hidden=!note.textContent
-    }
-    row.append(note)
     phones.picker(el,country,c=>{country=c;select.value=language()})
-    el.addEventListener('input',showCountry)
-    el.addEventListener('change',showCountry)
-    showCountry()
+    el.addEventListener('input',()=>{
+     if(!topicsChosen.has(0))return
+     const raw=el.value.trim().replace(/[\s.()-]/g,'').replace(/^00/,'+')
+     if(!raw)return
+     if((raw.startsWith('+')&&raw.length>=3&&!/^\+(33|34)/.test(raw))||
+        (!raw.startsWith('+')&&!['FR','ES'].includes(country))){
+      msg.textContent='Utilisez un numéro français (+33) ou espagnol (+34).'
+      el.setAttribute('aria-invalid','true')
+     }else if(raw.length>=9||/[^+0-9]/.test(raw))check()
+    })
    }
   }
   panel.onchange=panel.onclick=e=>e.stopPropagation()
@@ -147,7 +147,7 @@ const contacts=(()=>{
   for(const k of keys(b)){
    if(typeof p[k]!=='string'||!p[k].trim())continue
    const v=p[k].trim()
-   if(!valid(k,v))return errors[k]+' '+fields[k][1]
+   if(!valid(k,v))return (k==='telephone'&&availability(v)||errors[k])+' '+fields[k][1]
   }
   for(const k of keys(b))if(typeof p[k]==='string'&&p[k].trim())data[k]=k==='telephone'?normalize(p[k]):p[k].trim()
   if(p.telephone?.trim())country=phones.parse(data.telephone,country)?.country||country
