@@ -111,7 +111,9 @@ it("selects a sender by market, checks its own templates and never implicitly fa
   vi.stubGlobal("fetch", graph);
   const preflight = { type: "preflight", template: { mode: "voice", language: "de" } };
   expect((await post({ ...preflight, market: "FR", transitionalMarket: "ES" })).body).toMatchObject({ senderRoute: "fr_sender" });
-  expect((await post({ ...preflight, market: "DE" })).status).toBe(503);
+  const unavailable = await post({ ...preflight, market: "DE" });
+  expect(unavailable.status).toBe(503);
+  expect(unavailable.headers["x-vyva-relay-error-code"]).toBe("sender_unavailable");
   expect((await post({ type: "route", market: "ES" })).body).toMatchObject({ senderRoute: "health227" });
   expect(graph).toHaveBeenCalledTimes(2);
 });
@@ -143,7 +145,9 @@ it("preflights DRK-only renewed consent without sending and honors a later stop"
   vi.stubGlobal("fetch", graph);
   const input = { type: "preflight", template: { mode: "dual", language: "en_GB" },
     market: "DE", transitionalMarket: "ES", phone, workspaceId: drk };
-  expect((await post({ ...input, workspaceId: "workspace_other_fixture" })).body).toEqual({ code: "recipient_opted_out" });
+  const refused = await post({ ...input, workspaceId: "workspace_other_fixture" });
+  expect(refused.body).toEqual({ code: "recipient_opted_out" });
+  expect(refused.headers["x-vyva-relay-error-code"]).toBe("recipient_opted_out");
   expect(graph).not.toHaveBeenCalled();
   const ready = await post(input);
   expect(ready.status, ready.text).toBe(200);
@@ -179,7 +183,9 @@ it("sends exactly once through the market sender and commits the sender with the
   const graph = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ messages: [{ id: "wamid.fixture", message_status: "accepted" }] }));
   vi.stubGlobal("fetch", graph);
   const payload = { type: "invite", market: "FR", senderRoute: "fr_sender", occurrence: "a".repeat(64), phone: "+15555550123", template: { mode: "voice", language: "en_GB" }, voice: "b".repeat(64) };
-  expect((await post({ ...payload, senderRoute: "health227" })).status).toBe(503);
+  const mismatched = await post({ ...payload, senderRoute: "health227" });
+  expect(mismatched.status).toBe(503);
+  expect(mismatched.headers["x-vyva-relay-error-code"]).toBe("sender_route_mismatch");
   expect(graph).not.toHaveBeenCalled();
   expect((await post(payload)).status).toBe(200);
   expect(String(graph.mock.calls[0][0])).toBe("https://graph.facebook.com/v27.0/654321/messages");
@@ -283,4 +289,22 @@ it("uses the approved market report template and reconciles an accepted report w
   expect(graph.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
   expect(values).toHaveBeenCalledTimes(1);
   expect((await post({ ...payload, parameters: ["8", "8/9", "x\ny", "Continuez."] })).status).toBe(400);
+});
+
+it("classifies relay database-pool exhaustion without exposing private error details or submitting an invite", async () => {
+  marketFixture();
+  const privateValue = "private-fixture-detail";
+  database.execute.mockRejectedValueOnce(new Error("EMAXCONNSESSION " + privateValue));
+  const graph = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", graph);
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const response = await post({ type: "invite", market: "FR", senderRoute: "fr_sender",
+      occurrence: "a".repeat(64), phone: "+15555550123", template: { mode: "voice", language: "en_GB" }, voice: "b".repeat(64) });
+    expect(response.status).toBe(503);
+    expect(response.headers["x-vyva-relay-error-code"]).toBe("database_pool_exhausted");
+    expect(graph).not.toHaveBeenCalled();
+    expect(JSON.stringify(warning.mock.calls)).not.toContain(privateValue);
+    expect(JSON.stringify(warning.mock.calls)).not.toContain("15555550123");
+  } finally { warning.mockRestore(); }
 });
