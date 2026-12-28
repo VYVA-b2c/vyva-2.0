@@ -1,4 +1,4 @@
-import {confirmMed} from "./routes/publicMed.mjs";
+import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
@@ -287,13 +287,14 @@ app.post("/api/account/activities/:activity/confirm",
     const profile=req.get("X-VYVA-Profile");
     if (!profile || profile.length>128) return res.sendStatus(400);
     try {
+      // Med Manager has its own trial and verifies the paid period and destination server-side.
+      if (req.params.activity==="med") return await accountMed(req,res);
       const booking=process.env.B2C_PUBLIC_TRIAL === 'true' ? await accountBooking(pool,req.user.id,profile,req.body?.phone) : {};
       if (!booking) return res.sendStatus(403);
       res.locals.accountBooking=booking;
       switch (req.params.activity) {
         case "brain": return await confirmBrain(req,res);
         case "wellness": return await confirmWellness(req,res);
-        case "med": return await confirmMed(req,res);
         case "checkin": return await requestWeeklyCheckin(req,res);
         default: return res.sendStatus(404);
       }
@@ -500,6 +501,7 @@ app.get("/api/admin/advisor/readiness", rateLimit({ windowMs: 60000, limit: 30 }
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
+app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);
