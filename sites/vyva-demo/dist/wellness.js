@@ -135,7 +135,7 @@ function groupedWellness(core){
  }
  function dates(x){
   const first=earliestStart(x),today=tomorrow(0)
-  const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine'],[14,'Dans deux semaines']]
+  const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine']]
   if(first===today)presets.unshift([0,'Aujourd’hui'])
   const startPresets=presets.map(([n,label])=>{
    const date=tomorrow(n)

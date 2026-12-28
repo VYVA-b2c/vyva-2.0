@@ -278,6 +278,7 @@ try {
     const formatDate=(iso,style='long')=>localized.evaluate(([locale,date,style])=>
       new Intl.DateTimeFormat(locale,{weekday:style,day:"numeric",month:style,year:"numeric",timeZone:"UTC"})
         .format(new Date(date+"T12:00:00Z")),[locale,iso,style]);
+    assert.equal(await box(localized).locator('button[data-key="debut"][data-v="2029-01-17"]').count(),0);
     const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
     const preview=box(localized).locator("[data-first-session]");
     assert.equal(await box(localized).locator('[data-key="debut"] small, [data-start-date]').count(),0);
@@ -288,6 +289,9 @@ try {
     assert.equal((await settings(localized)).debut,"2029-01-04");
     await box(localized).locator('[data-custom="debut"]').click();
     const customDate=box(localized).locator('input[data-key="debut"]');
+    await customDate.fill("2029-01-17");
+    assert.equal((await settings(localized)).debut,"2029-01-17");
+    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-20","short"));
     await customDate.fill("2029-01-06");
     assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-06","short"));
     await customDate.fill("2029-01-08");
