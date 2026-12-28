@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 
 // Never accept trial identity or entitlement from wizard inputs.
-function subject(phone) {
+export function subject(phone) {
   const key = process.env.B2C_TRIAL_KEY;
   if (!/^[a-f0-9]{64}$/.test(key ?? "") || !/^\+[1-9]\d{7,14}$/.test(phone))
     throw Error("Trial identity unavailable");
@@ -40,10 +40,18 @@ export async function accountBooking(db, actor, profile, phone, initial = true) 
   if (rows.length !== 1) return null;
   const row=rows[0];
   const number=String(row.phone ?? "").replace(/[\s().-]/g,"").replace(/^00/,"+");
-  if (row.subscription_tier === "free" && !row.stripe_subscription_id) return {};
+  if (!row.stripe_subscription_id && (row.subscription_tier === "free" || row.subscription_status==="trial")) return {};
   if (number !== phone || row.subscription_status !== "active" ||
-      !["premium","unlimited"].includes(row.subscription_tier) ||
+      !["essential","plus","premium","unlimited"].includes(row.subscription_tier) ||
       !/^sub_[A-Za-z0-9]+$/.test(row.stripe_subscription_id ?? "")) return null;
+  if (["essential","plus"].includes(row.subscription_tier)) {
+    const {rows:paid}=await db.query(`select 1 from vyva_package_checkouts c join vyva_package_periods b
+      on b.subscription_id=c.subscription_id and b.profile_id=c.profile_id
+      where c.account_id=$1 and c.profile_id=$2 and c.status='paid' and c.subscription_id=$3
+      and b.plan_id=$4 and b.period_start<=now() and b.period_end>now() limit 1`,
+      [actor,profile,row.stripe_subscription_id,row.subscription_tier]);
+    if (!paid.length) return null;
+  }
   const binding=createHmac("sha256",subject(phone))
     .update(JSON.stringify([actor,profile,row.stripe_subscription_id])).digest("hex");
   return { subscriber: { actor, profile, binding } };
@@ -59,18 +67,31 @@ export function trialBranch(plan, agent) {
   return plan.trial ? branches.get(agent) : undefined;
 }
 
+// Keep legacy Med hashes only for usage, receipts and the pre-upgrade deadline.
+// There is no reversible phone mapping to backfill. Reconcile under the same
+// unique key on first use, regardless of which service is confirmed first.
+export function medUsageId(phone) {
+  subject(phone);
+  return createHmac("sha256",process.env.B2C_TRIAL_KEY).update("med-trial-v1:"+phone).digest("hex");
+}
+
+export async function sharedWindow(db,phone,due) {
+  if (!Number.isSafeInteger(due) || due >= Date.now()+604800000) return null;
+  const trial=subject(phone);
+  const {rows}=await db.query(`insert into vyva_private.consumer_trial as c(subject,ends_at)
+    values ($1,least(clock_timestamp()+interval '168 hours',
+      (select ends_at from vyva_private.med_trial where subject=$2)))
+    on conflict(subject) do update set ends_at=least(c.ends_at,excluded.ends_at)
+    returning floor(extract(epoch from ends_at)*1000)::bigint as deadline,
+      ends_at > greatest(clock_timestamp(),to_timestamp($3::float8/1000)) as available`,
+    [trial,medUsageId(phone),due]);
+  return rows[0]?.available ? {trial,trialEndsAt:Number(rows[0].deadline)} : null;
+}
+
 export async function activateTrial(db, phone, due, subscriber = null) {
   if (subscriber) return await stillPaid(db,subscriber,phone,true) ? { subscriber } : null;
   if (process.env.B2C_PUBLIC_TRIAL !== "true") return {};
-  if (!Number.isSafeInteger(due) || due >= Date.now() + 604800000) return null;
-  const id = subject(phone);
-  const { rows } = await db.query(
-    `insert into vyva_private.consumer_trial(subject) values ($1)
-     on conflict(subject) do update set subject=excluded.subject
-     returning ends_at > greatest(clock_timestamp(),to_timestamp($2::float8/1000)) as available`,
-    [id, due],
-  );
-  return rows[0]?.available ? { trial: id } : null;
+  return sharedWindow(db,phone,due);
 }
 
 // A conditional UPDATE serializes competing schedulers on the same number.

@@ -33,7 +33,7 @@ export async function deliverNotice(event,deps) {
   // Read the owning WABA, not a cached status or a name-only translation.
   const expected=registration(p.language,kind);
   const result=await graph(c,c.route.accountId+
-    "/message_templates?name_or_content=vyva_med_&fields=id,name,language,category,status,components&limit=100");
+    "/message_templates?name="+expected.name+"&fields=id,name,language,category,status,components&limit=100");
   if (!Array.isArray(result?.data) || result.paging?.next) return false;
   const matches=result.data.filter(r=>r?.name===expected.name && r.language===expected.language);
   if (matches.length!==1) return false;

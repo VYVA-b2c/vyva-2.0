@@ -56,6 +56,9 @@ try {
       },interval);
       assert.match(result.invalid,/HH:MM/);
       assert.match(result.initial,/28/);
+      assert.match(result.initial,/VYVA/);
+      assert.doesNotMatch(result.initial,/own 7 days|propre essai|propia prueba|eigene Testphase|experimental próprio/);
+      if (interval) assert.equal(result.sent[1][1].trialOfferName,"Camille");
       assert.match(result.initial,/STOP MED/);
       assert.equal(result.initial.includes("50"),interval);
       assert.equal(result.sent.length,interval?2:1);

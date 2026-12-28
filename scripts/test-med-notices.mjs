@@ -69,7 +69,7 @@ for(const [accountId,market] of Object.entries(noticeIds)){
         graph:async(c,path,...rest)=>{
           assert.equal(rest.length,0);
           assert.equal(c.route,route);
-          assert.equal(path,accountId+"/message_templates?name_or_content=vyva_med_&fields=id,name,language,category,status,components&limit=100");
+          assert.equal(path,accountId+"/message_templates?name="+approved.name+"&fields=id,name,language,category,status,components&limit=100");
           return {data:[approved]};
         },
         send:async(c,body)=>{

@@ -1,29 +1,32 @@
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { subject as sharedId, sharedWindow, medUsageId } from "./consumerTrial.mjs";
 import { localDay } from "./scheduleZone.mjs";
 
 function subject(phone) {
   const key = process.env.B2C_TRIAL_KEY;
   if (!/^[a-f0-9]{64}$/.test(key ?? "") || !/^\+(?:33[67]|34[67])\d{8}$/.test(phone))
     throw Error("Med trial identity unavailable");
-  return createHmac("sha256", key).update("med-trial-v1:" + phone).digest("hex");
+  return medUsageId(phone);
 }
 
 export async function activateMed(db, phone, due, plan) {
   if (!Number.isSafeInteger(due) || due >= Date.now() + 168 * 3600000) return null;
   const trial = subject(phone);
+  const window=await sharedWindow(db,phone,due);
+  if (!window) return null;
   const { rows } = await db.query(
-    `insert into vyva_private.med_trial(subject,zone) values ($1,$2)
-     on conflict(subject) do update set subject=excluded.subject
+    `insert into vyva_private.med_trial as m(subject,zone,ends_at) values ($1,$2,to_timestamp($3::float8/1000))
+     on conflict(subject) do update set ends_at=least(m.ends_at,excluded.ends_at)
      returning zone, reminders, floor(extract(epoch from ends_at)*1000)::bigint as deadline`,
-    [trial, plan.timeZone]);
+    [trial, plan.timeZone,window.trialEndsAt]);
   const trialEndsAt = Number(rows[0].deadline);
   if (rows[0].reminders >= 28 || trialEndsAt <= Math.max(Date.now(),due)) return null;
-  return { trial, trialEndsAt, trialZone: rows[0].zone };
+  return { trial:window.trial, trialEndsAt, trialZone: rows[0].zone };
 }
 
 // Pin the daily allowance to the first confirmed zone, even across edits.
 export async function reserveMed(db, p, phone, now) {
-  if (p.trial !== subject(phone) || !Number.isSafeInteger(p.due) ||
+  if ((p.trial !== sharedId(phone) && p.trial !== subject(phone)) || !Number.isSafeInteger(p.due) ||
       p.due > now || now >= p.trialEndsAt || now - p.due >= 60000) return false;
   const day = localDay(p.due, p.trialZone);
   const { rows } = await db.query(
@@ -33,7 +36,9 @@ export async function reserveMed(db, p, phone, now) {
      where subject=$1 and zone=$4 and reminders<28 and not (slots ? $2)
        and coalesce((days->>$3)::int,0)<4
        and ends_at > greatest(clock_timestamp(), to_timestamp($5::float8/1000))
-     returning reminders`, [p.trial,String(p.due),day,p.trialZone,now]);
+       and not exists(select 1 from vyva_private.consumer_trial where subject=$6
+         and ends_at <= greatest(clock_timestamp(),to_timestamp($5::float8/1000)))
+     returning reminders`, [subject(phone),String(p.due),day,p.trialZone,now,sharedId(phone)]);
   return rows.length === 1;
 }
 
@@ -93,7 +98,10 @@ export async function medReceipt(db, route, event) {
 export async function canBookMed(db, phone, due) {
   if (!due) return false;
   const { rows } = await db.query(
-    `select reminders < 28 and ends_at > greatest(clock_timestamp(),to_timestamp($2::float8/1000))
-      as available from vyva_private.med_trial where subject=$1`,[subject(phone),due]);
-  return !rows.length || rows[0].available;
+    `select not exists(select 1 from vyva_private.med_trial where subject=$1 and
+        (reminders>=28 or ends_at<=greatest(clock_timestamp(),to_timestamp($2::float8/1000))))
+      and not exists(select 1 from vyva_private.consumer_trial where subject=$3 and
+        ends_at<=greatest(clock_timestamp(),to_timestamp($2::float8/1000))) as available`,
+    [subject(phone),due,sharedId(phone)]);
+  return rows[0]?.available===true;
 }

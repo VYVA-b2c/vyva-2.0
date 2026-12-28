@@ -1,3 +1,5 @@
+import {validName} from "../lib/medNotices.mjs";
+import {protect} from "../lib/publicCheckin.mjs";
 import {inboundMed} from "./publicMed.mjs";
 import {inboundWellness} from "./publicWellness.mjs";
 import {inboundBrain,finishBrain} from './publicBrain.mjs';
@@ -191,6 +193,8 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
   res.set("Cache-Control","no-store");
   if((!res.locals?.accountBooking&&req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site")||!req.is("application/json"))return res.sendStatus(403);
   const p=schedule(req.body);
+  const name=req.body?.trialOfferName;
+  if(name!==undefined && (!validName(name)||res.locals?.accountBooking))return res.sendStatus(400);
   if(!p)return res.sendStatus(400);
   Reflect.deleteProperty(p,"subscriber");
   if(res.locals?.accountBooking?.subscriber) Object.assign(p,{subscriber:res.locals.accountBooking.subscriber});
@@ -198,6 +202,7 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
   if(!c)return res.sendStatus(503);
   try{
     const phone=req.body.phone;
+    if(name!==undefined) Object.assign(p,{trialOffers:true,sealedFirstName:protect(c.key,name)});
     if("proche" in p && p.proche){
       const contact=p.proche;
       for(const leg of contact.canal==="les_deux"?["whatsapp","phone"]:[contact.canal==="appel"?"phone":"whatsapp"]){

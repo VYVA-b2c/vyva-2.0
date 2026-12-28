@@ -1,5 +1,5 @@
 import { blocked, medChoice } from "../lib/medChoice.mjs";
-import { dispatchNotices, noticesEnabled } from "../lib/medNoticeDelivery.mjs";
+import { dueNotices, sendShared, dismissShared } from "../lib/sharedNotices.mjs";
 import { handleAccountMed } from "./accountMed.mjs";
 import { medReceipt, canBookMed } from "../lib/medTrial.mjs";
 import { graph } from "./privateAppointment.js";
@@ -33,6 +33,7 @@ export function confirmMed(req,res) {
 export function inboundMed(payload,secret,handled) {
   // STOP must still work when new bookings or delivery are disabled.
   return inboundSchedule(payload,secret,handled,async(db,k,route,m,reply)=>{
+    if(m.payload?.startsWith("med:later:") && process.env.B2C_TRIAL_KEY) await dismissShared(db,route,m);
     const choice=await medChoice(db,k,route,m);
     if(choice?.allow)return true;
     if (m.payload?.endsWith(":yes") && m.payload.startsWith("med:") && enabled()) {
@@ -43,18 +44,37 @@ export function inboundMed(payload,secret,handled) {
     return store.receive(db,k,route,m,reply);
   }, enabled() ? medReceipt : undefined);
 }
+const offersEnabled=()=>process.env.VYVA_TRIAL_NOTICES_ENABLED==="true" &&
+  process.env.B2C_PUBLIC_TRIAL==="true" && !!key() && !!process.env.CRON_SECRET &&
+  !!liveScheduledRelayKey() && ["true","1"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED);
+
 export async function runMed() {
-  if (!enabled()) return;
-  const events=await maintainMed(pool);
-  const deps={db:pool,key:key(),routeFor:forPhone,eligible,send};
-  const results=await Promise.allSettled([
-    runSchedule(purpose,row=>dispatchMed(row,deps)),
-    dispatchNotices(events,{...deps,graph,
-      enabled:()=>noticesEnabled(process.env,enabled),
-      optedOut:(phone,created)=>denied(forPhone(phone),phone,created)
-    })
-  ]);
-  if (results.some(r=>r.status==="rejected")) throw Error("Med dispatch incomplete");
+  const deps={db:pool,key:key(),routeFor:forPhone,eligible,send,graph};
+  let failures=0;
+  try {
+    if (offersEnabled()) {
+      const events=await dueNotices(pool,Date.now());
+      const pending=events.values();
+      await Promise.all(Array.from({length:Math.min(4,events.length)},async()=>{
+        for (const event of pending) {
+          try {
+            await sendShared(event,{...deps,enabled:offersEnabled,
+              optedOut:async(phone,created,source)=>{
+                const relay=liveScheduledRelayKey();
+                if(!relay || await scheduledContactOptedOut(relay,phone)!==false)return true;
+                return source===purpose ? denied(forPhone(phone),phone,created) : false;
+              }});
+          } catch { failures++; }
+        }
+      }));
+    }
+  } finally {
+    if(enabled()) {
+      await maintainMed(pool);
+      await runSchedule(purpose,row=>dispatchMed(row,deps));
+    }
+  }
+  if(failures)throw Error("VYVA trial notice delivery incomplete");
 }
 
 export function accountMed(req,res) {

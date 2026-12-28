@@ -9,7 +9,7 @@ create table if not exists vyva_private.consumer_trial (
 );
 revoke all on vyva_private.consumer_trial from public;
 
--- Independent of consumer_trial. Keep usage on STOP and schedule replacement.
+-- Med usage counters only. consumer_trial owns the common deadline. Keep usage on STOP and schedule replacement.
 create table if not exists vyva_private.med_trial (
   subject text primary key,
   zone text not null,
