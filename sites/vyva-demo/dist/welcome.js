@@ -4,6 +4,12 @@ const supported=k=>Object.hasOwn(words,k)
 select.value=[new URLSearchParams(parent.location.search).get('lang'),navigator.language.slice(0,2),'en'].find(supported)
 function translate(){
  const w=words[select.value]
+ if(parent.location.hash!=='#account-activities'){
+  const offer={"en":["Try VYVA free for 7 days","10 voice minutes · 50 WhatsApp messages · No card needed"],"fr":["Essayez VYVA gratuitement pendant 7 jours","10 min d’appel · 50 messages WhatsApp · Sans carte bancaire"],"es":["Prueba VYVA gratis durante 7 días","10 min de llamadas · 50 mensajes de WhatsApp · Sin tarjeta"],"de":["VYVA 7 Tage kostenlos testen","10 Gesprächsminuten · 50 WhatsApp-Nachrichten · Ohne Kreditkarte"],"pt":["Experimente a VYVA grátis durante 7 dias","10 min de chamadas · 50 mensagens WhatsApp · Sem cartão"]}[select.value]
+  el('trial').hidden=false
+  el('trial').firstElementChild.textContent=offer[0]
+  el('trial').lastElementChild.textContent=offer[1]
+ }
  document.documentElement.lang=select.value
  document.title='VYVA · '+w[0]
  ;['hello','voice','manual'].forEach((key,i)=>el(key).textContent=w[i])

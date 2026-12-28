@@ -1,3 +1,4 @@
+import {inboundMed} from "./publicMed.mjs";
 import {inboundWellness} from "./publicWellness.mjs";
 import {inboundBrain,finishBrain} from './publicBrain.mjs';
 import {manage} from "../lib/manageCheckin.mjs";
@@ -78,6 +79,7 @@ function eligibility(c:Context){
 
 // Both Meta endpoints verify the raw signature before invoking this function.
 export async function receiveCheckins(payload:unknown,secret:string,handled:Set<string>){
+  await inboundMed(payload,secret,handled);
   await inboundWellness(payload,secret,handled);
   await inboundBrain(payload,secret,handled);
   for(const c of contexts()){
@@ -187,9 +189,11 @@ export async function voiceChange(header:string|undefined,body:unknown){
 }
 export async function requestWeeklyCheckin(req:Request,res:Response){
   res.set("Cache-Control","no-store");
-  if(req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site"||!req.is("application/json"))return res.sendStatus(403);
+  if((!res.locals?.accountBooking&&req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site")||!req.is("application/json"))return res.sendStatus(403);
   const p=schedule(req.body);
   if(!p)return res.sendStatus(400);
+  Reflect.deleteProperty(p,"subscriber");
+  if(res.locals?.accountBooking?.subscriber) Object.assign(p,{subscriber:res.locals.accountBooking.subscriber});
   const c=active(checkinMarket(req.body.phone));
   if(!c)return res.sendStatus(503);
   try{

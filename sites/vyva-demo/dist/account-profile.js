@@ -49,7 +49,23 @@
    if(Object.hasOwn(copy,data.language)){
     document.getElementById('welcome59')?.contentWindow?.showWelcome?.(data.language,false)
    }
-   window.accountProfile={restore,review}
+   function confirm(activity,payload,signal){
+    return new Promise((resolve,reject)=>{
+     const requestId=crypto.randomUUID()
+     function clear(){removeEventListener('message',receive);signal.removeEventListener('abort',expired)}
+     function expired(){clear();reject(Error('Confirmation timed out'))}
+     function receive(e){
+      if(e.origin!==app||e.source!==parent||e.data?.type!=='activities:confirmed'||e.data.requestId!==requestId)return
+      clear()
+      resolve({status:e.data.status,json:async()=>({status:e.data.pending?'pending':'unknown'})})
+     }
+     if(signal.aborted)return expired()
+     addEventListener('message',receive)
+     signal.addEventListener('abort',expired,{once:true})
+     send('confirm',{activity,payload,requestId})
+    })
+   }
+   window.accountProfile={restore,review,confirm}
    send('loaded')
   }else if(data?.type==='activities:saved'&&pending){
    saved=data.topics;pending=null

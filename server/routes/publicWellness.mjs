@@ -1,3 +1,4 @@
+import { trialVoice, reserve, settle } from "../lib/consumerTrial.mjs";
 import { pool } from "../db.js";
 import { agent as checkin, hash } from "../lib/privateAppointment.mjs";
 import { reveal } from "../lib/publicCheckin.mjs";
@@ -63,9 +64,12 @@ async function current(id, p) {
 }
 async function dial(id, c, phone, p, deadline) {
   if (!(await current(id, p)) || Date.now() >= deadline) return;
+  const body = callBody(p, c.route, phone);
+  if (!await trialVoice(pool,{...p,branchId:branch},phone,p.call,wellnessAgent,undefined,body.conversation_initiation_client_data) ||
+      (p.trial && (Date.now() >= deadline || !await current(id,p)))) return;
   const result = await voice(
     "sip-trunk/outbound-call",
-    callBody(p, c.route, phone),
+    body,
   );
   if (result.success !== true || !result.conversation_id)
     throw Error("Missing voice receipt");
@@ -85,6 +89,7 @@ async function notify(id, c, phone, old, p, deadline) {
   if (!(await store.change(pool, id, old, { ...old, active: state })))
     return false;
   if (!(await current(id, state)) || Date.now() >= deadline) return true;
+  if (!await reserve(pool,state,phone,"wellness:"+state.call+":"+state.ticket)) return;
   const receipt = await send(c, body);
   await updateCall(
     id,
@@ -169,6 +174,7 @@ export async function finishWellness(event) {
     if (!matches(c, p)) return true;
     const state = finish(p, event, c.route, phone, Date.now());
     if (!state) return true;
+    await settle(pool,p,event.type === "call_initiation_failure" ? 0 : d.metadata?.call_duration_secs);
     if (state.linkPending) {
       const relay = liveScheduledRelayKey();
       if (

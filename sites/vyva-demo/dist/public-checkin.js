@@ -1,6 +1,12 @@
 const checkinInvite=(()=>{
+ function confirmActivity(activity,options){
+  if(location.hash!=='#account-activities')return fetch('https://v2.vyva.life/api/public/'+activity+'/confirm',options)
+  if(!window.accountProfile?.confirm)throw Error('Missing account')
+  return window.accountProfile.confirm(activity,JSON.parse(options.body),options.signal)
+ }
  const wellnessLive=()=>typeof wellnessScheduling!=="undefined"&&wellnessScheduling
- const active=()=>topicsChosen.has(0)||topicsChosen.has(1)||wellnessLive()&&topicsChosen.has(5)
+ const medSelected=()=>location.hash!=='#account-activities'&&topicsChosen.has(2)
+ const active=()=>medSelected()||topicsChosen.has(0)||topicsChosen.has(1)||wellnessLive()&&topicsChosen.has(5)
  const names={es:'espagnol',fr:'français',de:'allemand',en:'anglais',pt:'portugais'}
  if(/^#checkin(-once)?=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)
  let sending=false
@@ -9,21 +15,26 @@ const checkinInvite=(()=>{
   const timeZone=vyvaZone.id
   const hasCheck=topicsChosen.has(0),hasBrain=topicsChosen.has(1)
   const w=wellnessLive()&&topicsChosen.has(5)?wellness.settings():null
-  const total=Number(hasCheck)+Number(hasBrain)+Number(!!w)
+  const hasMed=medSelected(), reminder=hasMed&&med.done?med.schedule():null
+  const total=Number(hasMed)+Number(hasCheck)+Number(hasBrain)+Number(!!w)
   const b=hasBrain?brain.settings():null
   const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
-  const channel=({appel:'phone',whatsapp:'whatsapp'})[p.canal]
+  const channel=({appel:'phone',whatsapp:'whatsapp'})[p?.canal]||(!p&&hasMed?'whatsapp':null)
   const panel=document.createElement('section')
   panel.className='nextSteps publicSchedule'
   box.append(panel)
   function line(tag,copy){
    const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
   }
+  if(location.hash!=='#account-activities'){
+   line('p',{"en":"Your 7 days start with the first WhatsApp confirmation. All activities share 10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages. Confirmations are free. One trial per number. No automatic charge.","fr":"Les 7 jours commencent à la première confirmation WhatsApp. Toutes activités confondues, 10 min d’appel (5 max. par appel) et 50 messages WhatsApp envoyés, hors confirmations. Un essai par numéro, sans débit automatique.","es":"Los 7 días empiezan con la primera confirmación por WhatsApp. En total, 10 min de llamadas (máx. 5 por llamada) y 50 mensajes de WhatsApp enviados, sin contar confirmaciones. Una prueba por número, sin cobro automático.","de":"Die 7 Tage beginnen mit der ersten WhatsApp-Bestätigung. Insgesamt 10 Gesprächsminuten (max. 5 je Anruf) und 50 ausgehende WhatsApp-Nachrichten ohne Bestätigungen. Ein Test pro Nummer. Keine automatische Abbuchung.","pt":"Os 7 dias começam na primeira confirmação por WhatsApp. No total, 10 min de chamadas (máx. 5 por chamada) e 50 mensagens WhatsApp enviadas, sem contar confirmações. Uma experiência por número, sem cobrança automática."}[language])
+   if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
+  }
   if(!phone||contacts.availability()){
    line('p',contacts.availability()||'Vérifiez votre numéro de téléphone.')
    return true
   }
-  if(w&&!wellness.done||!channel||(hasCheck&&!checkin.done)||(hasBrain&&!brain.done)||!p.jours||!p.heure||!names[language]||channel==='phone'&&!p.tentatives){
+  if(hasMed&&!reminder||w&&!wellness.done||!channel||(hasCheck&&!checkin.done)||(hasBrain&&!brain.done)||p&&(!p.jours||!p.heure)||!names[language]||channel==='phone'&&!p.tentatives){
    line('p','Vérifiez votre mode de contact et votre horaire.')
    return true
   }
@@ -34,7 +45,7 @@ const checkinInvite=(()=>{
    voiceLevel:Number(b.niveau_voix)||null,touchLevel:Number(b.niveau_ecran)||null,
    channel:b.canal==='appel'?'phone':'whatsapp',retries:b.canal==='appel'?Number(b.tentatives||1)-1:0,delay:b.canal==='appel'?Number(b.delai)||0:0,
    ...(b.canal==='whatsapp'&&b.mode!=='ecran'?{whatsappVoiceCall:true}:{})}
-  let requested=false,wellnessSent=false
+  let medSent=false,requested=false,wellnessSent=false
   const message=channel==='whatsapp'
   const controls={}
   const snapshot=personal.forCheckin()
@@ -67,6 +78,13 @@ const checkinInvite=(()=>{
    enhanced=true
   }
   line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
+  if(hasMed)line('small',({
+   fr:'Rappels WhatsApp pendant l’essai uniquement. Ils remplacent vos rappels Med Manager précédents. Pour arrêter, envoyez STOP MED.',
+   en:'WhatsApp reminders last only during the trial and replace your previous Med Manager schedule. Send STOP MED to stop.',
+   de:'WhatsApp-Erinnerungen gelten nur im Testzeitraum und ersetzen den bisherigen Med Manager-Plan. Zum Beenden STOP MED senden.',
+   es:'Los recordatorios por WhatsApp solo duran durante la prueba y sustituyen los anteriores de Med Manager. Envía STOP MED para parar.',
+   pt:'Os lembretes do WhatsApp só duram durante a experiência e substituem os anteriores do Med Manager. Envie STOP MED para parar.'
+  })[language])
   const action=line('button','Recevoir la confirmation')
   action.type='button';action.className='primary'
   const note=line('p','')
@@ -84,7 +102,7 @@ const checkinInvite=(()=>{
   }
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -106,7 +124,7 @@ const checkinInvite=(()=>{
    action.textContent='Envoi en cours…'
    try{
     if(brainPayload&&!requested){
-     const result=await fetch('https://v2.vyva.life/api/public/brain/confirm',{
+     const result=await confirmActivity('brain',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(brainPayload),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
@@ -117,7 +135,7 @@ const checkinInvite=(()=>{
      requested=true
     }
     if(w&&!wellnessSent){
-     const result=await fetch('https://v2.vyva.life/api/public/wellness/confirm',{
+     const result=await confirmActivity('wellness',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,phone,language,timeZone,consent:true}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
@@ -127,8 +145,20 @@ const checkinInvite=(()=>{
      }
      wellnessSent=true
     }
+    if(hasMed&&!medSent){
+     const result=await confirmActivity('med',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true}),
+      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+     })
+     if(result.status!==202||(await result.json()).status!=='pending'){
+      note.textContent=({fr:'Rappel non confirmé. Vérifiez le numéro mobile, les horaires et WhatsApp.',en:'Reminder not confirmed. Check your mobile number, times and WhatsApp.',de:'Erinnerung nicht bestätigt. Bitte prüfen Sie Mobilnummer, Uhrzeiten und WhatsApp.',es:'Recordatorio sin confirmar. Revisa el móvil, los horarios y WhatsApp.',pt:'Lembrete por confirmar. Verifique o número de telemóvel, os horários e o WhatsApp.'})[language]
+      return
+     }
+     medSent=true
+     line('small','Med Manager · WhatsApp ✓')
+    }
     if(hasCheck){
-    const res=await fetch('https://v2.vyva.life/api/public/checkin/confirm',{
+    const res=await confirmActivity('checkin',{
      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
     })
@@ -142,7 +172,7 @@ const checkinInvite=(()=>{
     box.replaceChildren(title,panel)
     panel.replaceChildren();panel.className='nextSteps'
     line('p','VYVA a envoyé '+(total>1?total+' demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')
-    if(w||hasBrain)line('p',total>1?'Confirmez chaque programme séparément dans WhatsApp.':w?'Confirmez le message pour activer vos séances bien-être.':'Confirmez dans le message pour activer Brain Coach.')
+    if(w||hasBrain||total>1)line('p',total>1?'Confirmez chaque programme séparément dans WhatsApp.':w?'Confirmez le message pour activer vos séances bien-être.':'Confirmez dans le message pour activer Brain Coach.')
     else line('p','Appuyez sur « '+({fr:'Confirmer',es:'Confirmar',en:'Confirm',de:'Bestätigen',pt:'Confirmar'})[language]+' » dans le message pour activer '+(channel==='phone'?'vos appels.':'vos messages WhatsApp.'))
     if(topicsChosen.has(5)){if(!w)line('p','Les séances bien-être ne sont pas programmées automatiquement.');practice.links(panel)}
     line('small','La demande expire dans 24 h.')
