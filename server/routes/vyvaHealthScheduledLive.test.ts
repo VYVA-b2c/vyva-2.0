@@ -124,6 +124,7 @@ it("preflights DRK-only renewed consent without sending and honors a later stop"
   const phone = "+12025550123";
   const renewedAt = new Date(Date.now() - 60000);
   let stoppedAgain = false;
+  let frenchConsentEnds = 0;
   database.execute.mockImplementation(async query => {
     const parsed = new PgDialect().sqlToQuery(query);
     return { rows: [{ blocked: !parsed.params.includes(renewedAt.toISOString()) || stoppedAgain }] };
@@ -131,7 +132,13 @@ it("preflights DRK-only renewed consent without sending and honors a later stop"
   database.select.mockImplementation(() => ({ from: () => ({ where: condition => {
     const { params } = new PgDialect().sqlToQuery(condition);
     return {
-      orderBy: () => ({ limit: async () => params.includes(drk) && params.includes("1415540394986232") ? [{ createdAt: renewedAt }] : [] }),
+      orderBy: () => ({ limit: async () => {
+        const healthConsent = params.includes("1415540394986232");
+        const frenchConsent = params.includes("654321") &&
+          condition && new PgDialect().sqlToQuery(condition).sql.includes("scheduled_brain_coach_session") &&
+          params.some(value => typeof value === "number" && value < frenchConsentEnds);
+        return params.includes(drk) && (healthConsent || frenchConsent) ? [{ createdAt: renewedAt }] : [];
+      } }),
       limit: async () => [],
     };
   } }) }));
@@ -156,6 +163,17 @@ it("preflights DRK-only renewed consent without sending and honors a later stop"
   stoppedAgain = true;
   expect((await post(input)).body).toEqual({ code: "recipient_opted_out" });
   expect(graph).toHaveBeenCalledTimes(2);
+  stoppedAgain = false;
+  const french = { ...input, market: "FR", transitionalMarket: undefined };
+  expect((await post(french)).body).toEqual({ code: "recipient_opted_out" });
+  frenchConsentEnds = Date.now() + 60000;
+  expect((await post({ ...french, workspaceId: "workspace_other_fixture" })).body).toEqual({ code: "recipient_opted_out" });
+  expect((await post(french)).body).toEqual({ ready: true, senderRoute: "fr_sender" });
+  expect(graph.mock.calls.slice(-2).every(([, options]) =>
+    (options?.headers as Record<string,string>).authorization === "Bearer fixture-fr-token")).toBe(true);
+  frenchConsentEnds = Date.now() - 1;
+  expect((await post(french)).body).toEqual({ code: "recipient_opted_out" });
+  expect(graph).toHaveBeenCalledTimes(4);
 });
 
 it("uses the sender pinned to the original invite for hangup even after its market is reassigned", async () => {

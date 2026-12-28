@@ -73,12 +73,16 @@ export async function scheduledContactOptedOut(key: string, phone: string,
   scope?: { workspaceId: string; sender: WhatsAppSender }) {
   const db = scheduledRelayDatabase();
   if (await healthContactOptedOut(phone, undefined, db)) {
-    if (!scope || scope.sender.id !== legacyHealthSender.id) return true;
+    if (!scope) return true;
+    const temporaryConsent = sql`${communicationsLog.metadata}->>'consentScope'='scheduled_brain_coach_session'
+      and case when jsonb_typeof(${communicationsLog.metadata}->'expiresEpochMs')='number'
+        then (${communicationsLog.metadata}->>'expiresEpochMs')::numeric > ${Date.now()} else false end`;
     const [consent] = await db.select({ createdAt: communicationsLog.created_at }).from(communicationsLog).where(and(
       eq(communicationsLog.purpose, optInPurpose), eq(communicationsLog.status, "accepted"),
       eq(communicationsLog.recipient, recipientHash(key, phone)),
       sql`${communicationsLog.metadata}->>'workspaceId'=${scope.workspaceId}`,
-      sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${scope.sender.phoneId}`
+      sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${scope.sender.phoneId}`,
+      scope.sender.id === legacyHealthSender.id ? undefined : temporaryConsent
     )).orderBy(desc(communicationsLog.created_at)).limit(1);
     if (!consent || await healthContactOptedOut(phone, consent.createdAt, db)) return true;
   }
