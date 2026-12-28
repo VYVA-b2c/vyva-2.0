@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Stripe and PostgreSQL test doubles intentionally model partial provider payloads */
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
+import {paidOwner,stillPaid,bindPaid} from "../lib/medPaid.mjs";
 import Stripe from "stripe";
 import express from "express";
 import request from "supertest";
@@ -37,7 +38,11 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
     }
     await pool.query(`drop schema public cascade; create schema public;
       do $$ begin if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if; if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if; end $$;
-      create table profiles(id text primary key,full_name text,stripe_customer_id text,stripe_subscription_id text,subscription_tier text default 'free',subscription_status text default 'active',trial_ends_at timestamptz,updated_at timestamptz);
+      create table users(id text primary key,active_profile_id text);
+      create table profile_memberships(user_id text,profile_id text,role text,status text);
+      insert into users values('account-a','profile-a');
+      insert into profile_memberships values('account-a','profile-a','elder','active');
+      create table profiles(id text primary key,account_status text default 'enabled',disabled_at timestamptz,whatsapp_number text,phone_number text default '+34600000000',full_name text,stripe_customer_id text,stripe_subscription_id text,subscription_tier text default 'free',subscription_status text default 'active',trial_ends_at timestamptz,updated_at timestamptz);
       create table subscription_plans(plan_id text primary key,name text,description text,price_eur integer,price_gbp integer,billing_interval text,trial_days integer,stripe_price_id_eur text,features text[],is_active boolean,is_public boolean,sort_order integer,updated_at timestamptz);
       create table tier_entitlements(tier text primary key,display_name text,description text,voice_assistant boolean,medication_tracking boolean,symptom_check boolean,concierge boolean,caregiver_dashboard boolean,custom_features jsonb,is_active boolean,updated_at timestamptz);`);
     await pool.query(readFileSync("supabase/migrations/20261206204849_vyva_package_account_allowances.sql","utf8"));
@@ -63,6 +68,21 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
     expect(await packageAllowance("profile-a")).toMatchObject({plan_id:planId,allowance_minutes:plan.minutes});
     expect(await packageAllowance("profile-b")).toBeNull();
     expect((await pool.query("select subscription_tier from profiles where id='profile-a'")).rows[0].subscription_tier).toBe(planId);
+  });
+  it.each(Object.entries(PACKAGE_PLANS))("binds Med Manager only after paid %s conversion and revokes on cancellation",async(planId,plan)=>{
+    const owner=()=>paidOwner(pool,"account-a","profile-a");
+    expect(await owner()).toBeNull();
+    sub.items.data[0].price.id=plan.priceId;
+    await pool.query("update vyva_package_checkouts set plan_id=$1",[planId]);
+    await reconcilePackageSubscription(sub.id,provider);
+    const current=await owner();
+    expect(current).toMatchObject({subscription:sub.id,phone:"+34600000000"});
+    const key="d".repeat(64), bound=bindPaid(key,current,{});
+    expect(await stillPaid(pool,key,current.phone,bound)).toBe(true);
+    expect(await stillPaid(pool,key,"+34600000001",bound)).toBe(false);
+    sub.status="canceled";
+    await reconcilePackageSubscription(sub.id,provider);
+    expect(await stillPaid(pool,key,current.phone,bound)).toBe(false);
   });
   it("retries/concurrent deliveries grant the same period once",async()=>{
     await Promise.all(Array.from({length:5},()=>reconcilePackageSubscription(sub.id,provider)));
