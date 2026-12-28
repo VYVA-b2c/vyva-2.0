@@ -1,3 +1,4 @@
+import {rehearse,target} from "../lib/medRehearsal.mjs";
 import { dispatchNotices, noticesEnabled } from "../lib/medNoticeDelivery.mjs";
 import { handleAccountMed } from "./accountMed.mjs";
 import { medReceipt, canBookMed } from "../lib/medTrial.mjs";
@@ -27,9 +28,10 @@ export function confirmMed(req,res) {
 export function inboundMed(payload,secret,handled) {
   // STOP must still work when new bookings or delivery are disabled.
   return inboundSchedule(payload,secret,handled,async(db,k,route,m,reply)=>{
+    if (await rehearse(db,k,route,m,graph,send)) return true;
     if (m.payload?.startsWith("med:") && !m.payload.startsWith("med:later:") && !enabled()) return true;
     return store.receive(db,k,route,m,reply);
-  }, enabled() ? medReceipt : undefined);
+  }, enabled() ? medReceipt : async(db,route,event)=>{if(target(route,event.recipient))await medReceipt(db,route,event)});
 }
 export async function runMed() {
   if (!enabled()) return;
