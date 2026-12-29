@@ -7,20 +7,29 @@ import { overrides, readInterests, validTopics, type Section } from "../lib/comp
 
 type Owner = {
   id: string; nickname: string | null; phone: string | null;
-  language: string; section: Section | null;
+  language: string; country_code: string | null; section: Section | null;
 };
 
 // Explicit, active self membership only. Never resolve a person from contact data.
 export function ownerQuery(actor: string, expected: string) {
   return sql`select p.id, coalesce(nullif(p.preferred_name,''),split_part(trim(p.full_name),' ',1)) as nickname,
     coalesce(nullif(p.phone_number,''),p.whatsapp_number) as phone,
-    coalesce(p.language_preference,p.language) as language,
+    coalesce(p.language_preference,p.language) as language, p.country_code,
     p.data_sharing_consent->'hobbies' as section
     from users u join profiles p on p.id=u.active_profile_id
     join profile_memberships m on m.user_id=u.id and m.profile_id=p.id
     where u.id=${actor} and p.id=${expected} and p.account_status='enabled'
       and p.disabled_at is null and m.status='active' and m.role='elder'
     for update of u,p,m`;
+}
+
+// Only disclose the supported catalogue, never the address or free-form country text.
+function medicineCountry(country: string | null) {
+  switch (country?.trim().toUpperCase()) {
+    case "ES": case "ESP": case "SPAIN": case "ESPAÑA": case "ESPAGNE": case "SPANIEN": case "ESPANHA": return "ES";
+    case "FR": case "FRA": case "FRANCE": case "FRANCIA": case "FRANKREICH": case "FRANÇA": return "FR";
+    default: return "";
+  }
 }
 
 function version(row: Owner) {
@@ -61,6 +70,7 @@ export async function companionPreferences(req: Request, res: Response) {
       }
       return {status: 200, data: {
         ...readInterests(row.section ?? {}), revision: version(row),
+        medicineCountry: medicineCountry(row.country_code),
         nickname: row.nickname ?? "", language: row.language, phone: row.phone ?? "",
       }};
     });
