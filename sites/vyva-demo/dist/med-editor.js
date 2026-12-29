@@ -104,6 +104,16 @@ const lexicon = {
  }
  function go(n){stage=n;draw();wizard.top(box)}
  function identity(panel){
+   if(index<0&&!scheduleCurrent)medicineScan.attach(panel,{
+     translate,button,el,
+     canStart:()=>!draft.name&&!draft.dosage&&!draft.instructions,
+     remaining:()=>12-records.length-pending.length,
+     accept:values=>{
+       const additions=values.map(value=>({...blank(),...value}))
+       draft=additions.pop();pending.push(...additions);draw()
+       box.querySelector(draft.dosage?'.rxNext':'[data-rx=dosage]').focus()
+     }
+   })
    for(const [i,item] of pending.entries()){
      const row=el(panel,'div','','rxCard')
      el(row,'strong',shown(item)+' · '+item.dosage)
@@ -299,6 +309,7 @@ const lexicon = {
    done=true
  }
  function draw(){
+   medicineScan.clear()
    box.replaceChildren()
    const title=el(box,'div','','medtop')
    const icon=el(title,'img');icon.src='pill.svg';icon.alt=''
@@ -307,6 +318,7 @@ const lexicon = {
    wizard.progress(box,stage,4)
    const panel=el(box,'div','','rxPanel');panel.dataset.verbatim=''
    if(stage===1||stage===2)el(panel,'strong',shown(draft)+' · '+draft.dosage,'rxSchedule')
+   if((stage===1||stage===2)&&draft.instructions)el(panel,'small',draft.instructions)
    ;[identity,frequency,times,list][stage](panel)
    const msg=el(panel,'div','','rxError');msg.tabIndex=-1;msg.setAttribute('role','alert')
    const actions=el(box,'div','','stepActions')
@@ -320,7 +332,7 @@ const lexicon = {
    button(actions,t(stage===2?19:22)+' →',advance,'primary rxNext')
    journey.decorate(box,false)
  }
- function hide(){box.hidden=true;box.replaceChildren();visible=false;$('main').classList.remove('medonly','medvoice')}
+ function hide(){medicineScan.clear();box.hidden=true;box.replaceChildren();visible=false;$('main').classList.remove('medonly','medvoice')}
  function open(voice){
    for(const other of [concierge,health,brain,checkin,wellness])if(other.visible)other.hide()
    topicsChosen.delete(topics.length);topicsChosen.add(2)
@@ -340,3 +352,4 @@ const lexicon = {
    revise(){done=false;stage=records.length?3:0},
    get visible(){return visible},get done(){return done}}
 })()
+
