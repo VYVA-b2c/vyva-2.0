@@ -56,6 +56,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { VyvaWordmark } from "@/components/VyvaWordmark";
+import { solutions, workspacePath } from "./workspaceAdmin";
 import "./admin-light.css";
 export type Tool = {
   label: string;
@@ -363,6 +364,17 @@ const groups: (Tool & { tools: Tool[] })[] = [
         path: "/admin/users",
       },
     ],
+  },
+  {
+    label: "Workspaces",
+    icon: Layers,
+    description: "Manage workspaces by solution",
+    path: "/admin?area=workspaces",
+    tools: solutions.map(({ key, label, icon }) => ({
+      label, icon,
+      description: "Workspaces, setup and access",
+      path: workspacePath(key),
+    })),
   },
   {
     label: "Business",

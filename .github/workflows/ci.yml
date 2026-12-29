@@ -15,6 +15,27 @@ permissions:
   contents: read
 
 jobs:
+  shared-trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/med" --ignore-scripts @electric-sql/pglite@0.5.10
+          mkdir -p node_modules/@electric-sql
+          ln -s "$RUNNER_TEMP/med/node_modules/@electric-sql/pglite" node_modules/@electric-sql/pglite
+      - name: Shared trial and isolated provider simulations
+        run: |
+          for test in consumer-trial shared-trial med-trial med-list med-choice med-paid med-notices; do
+            node --import tsx --import ./scripts/med-offline-guard.mjs scripts/test-$test.mjs
+          done
+      - run: node scripts/test-med-wizard.mjs && node scripts/test-med-account.mjs
+        env:
+          MED_TEST_BROWSER: chrome
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -113,7 +134,7 @@ jobs:
     services:
       postgres:
         # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -170,6 +191,10 @@ jobs:
           node ./scripts/run-vitest.mjs \
             --testTimeout=180000 \
             server/engagement/preventiveWebPushStore.postgres.test.ts
+
+      - name: Verify Personal Advisor on disposable PostgreSQL
+        # Uses its own schema on this disposable service. Provider and letter reader are mocked.
+        run: node ./scripts/run-vitest.mjs --testTimeout=180000 server/routes/personalAdvisor.postgres.test.ts
 
       - name: Verify account-change audit on disposable PostgreSQL
         # Account audit proof uses only this disposable PostgreSQL service.
@@ -245,7 +270,7 @@ jobs:
     services:
       postgres:
         # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -337,7 +362,7 @@ jobs:
     services:
       postgres:
         # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -429,7 +454,7 @@ jobs:
     services:
       postgres:
         # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: public.ecr.aws/docker/library/postgres:16
+        image: docker.io/library/postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

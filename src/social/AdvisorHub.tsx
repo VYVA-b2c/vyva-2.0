@@ -16,6 +16,7 @@ import {
   getAdvisorHubTitle,
   getAdvisorPresentation,
 } from "./advisorPresentation";
+import { PersonalAdvisorLink } from "@/components/PersonalAdvisorLink";
 import SocialStyles from "./SocialStyles";
 import "./AdvisorHub.css";
 import {
@@ -158,6 +159,7 @@ export default function AdvisorHub({ preview = false }: { preview?: boolean }) {
         )}
       >
         <section className="advisor-team-container" aria-label={shellContract.headerTitle}>
+          {!preview && <PersonalAdvisorLink />}
           <div className="advisor-team-grid" data-testid="advisor-list">
             {!preview && query.isLoading ? (
               <div className="rounded-[24px] border border-[#E8E2F0] bg-white px-5 py-6 font-body text-[16px] font-bold text-vyva-text-2">

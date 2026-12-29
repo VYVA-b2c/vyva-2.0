@@ -28,14 +28,19 @@ const checkinInvite=(()=>{
   }
   const payload=hasCheck?{phone,language,channel,days:p.jours.split(',').map(Number),time:p.heure,
    retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}:null
-  const brainPayload=b&&{phone,language,consent:true,mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
+  const brainPayload=b&&{phone,language,consent:true,firstName:contacts.firstName(),mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
    games:b.jeux,days:Array.from(b.jours,Number),time:b.heure,start:b.debut,end:b.fin==='sans_fin'?null:b.fin,
    voiceLevel:Number(b.niveau_voix)||null,touchLevel:Number(b.niveau_ecran)||null,
-   channel:b.canal==='appel'?'phone':'whatsapp',retries:Number(b.tentatives||1)-1,delay:Number(b.delai)||0}
+   channel:b.canal==='appel'?'phone':'whatsapp',retries:b.canal==='appel'?Number(b.tentatives||1)-1:0,delay:b.canal==='appel'?Number(b.delai)||0:0,
+   ...(b.canal==='whatsapp'&&b.mode!=='ecran'?{whatsappVoiceCall:true}:{})}
   let requested=false,wellnessSent=false
   const message=channel==='whatsapp'
   const controls={}
-  const profile=personal.forCheckin().profil||{}
+  const snapshot=personal.forCheckin()
+  const profile=snapshot.profil||{}
+  if(hasCheck&&!message&&snapshot.proche){
+   payload.proche={...snapshot.proche,participant_first_name:contacts.firstName().slice(0,100)}
+  }
   let enhanced=false
   function fields(flags){
    const input=(key,title,value='')=>{
@@ -72,6 +77,7 @@ const checkinInvite=(()=>{
   const note=line('p','')
   if(total>1)line('small','Une confirmation par programme.')
   if(w)line('small','Bien-être · '+(w.canal==='appel'?'Appel automatique. ':'')+(w.mode!=='voix'?'Lien vidéo sur WhatsApp. ':'')+'Pour arrêter, envoyez STOP WELLNESS.')
+  if(brainPayload?.whatsappVoiceCall)line('small','À l’heure choisie, ouvrez le message Brain Coach et touchez le bouton pour appeler sur WhatsApp.')
   if(b)line('small',(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
   if(hasCheck)line('small','Pour tout arrêter, envoyez STOP VYVA.')
   note.setAttribute('role','status')
@@ -83,7 +89,7 @@ const checkinInvite=(()=>{
   }
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
    if(enhanced)payload.form={
@@ -132,6 +138,7 @@ const checkinInvite=(()=>{
      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
     })
+    if(res.status===422){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Impossible d’activer les alertes. Vérifiez les coordonnées de votre proche et vos choix.';return}
     if(res.status===429){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Vérifiez WhatsApp ou réessayez dans une minute.';return}
     if(res.status!==202||(await res.json()).status!=='pending')throw Error()
     }

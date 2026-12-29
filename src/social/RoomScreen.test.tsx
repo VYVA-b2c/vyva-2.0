@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -615,12 +617,12 @@ describe("RoomScreen movement room", () => {
 
   it("steps through a Movement exercise guide page with step-specific photos in a language without narrated assets", async () => {
     vi.useFakeTimers();
-    languageMock.language = "es";
+    languageMock.language = "it";
     renderRoom({ pathname: "/social-rooms/morning-movement/exercises/ankle-mobility", state: { autoStartVoiceGuide: true } });
 
     const ankleMobilitySession = MOVEMENT_EXERCISE_SESSIONS["ankle-mobility"];
-    expect(screen.getByTestId("movement-exercise-guide")).toHaveTextContent("Movilidad de tobillos");
-    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.es[0]);
+    expect(screen.getByTestId("movement-exercise-guide")).toHaveTextContent("Mobilita delle caviglie");
+    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.it[0]);
     expect(screen.getByTestId("movement-guide-step-intro")).toBeInTheDocument();
     expect(screen.queryByTestId("movement-guide-step-intro-icon")).not.toBeInTheDocument();
 
@@ -639,12 +641,12 @@ describe("RoomScreen movement room", () => {
     expect(firstStepVideo).toHaveAttribute("poster", getMovementStepImage("ankle-mobility", 0, ankleMobilitySession.visuals[0]));
     expect(firstStepVideo).toHaveAttribute(
       "aria-label",
-      "Movilidad de tobillos: Seated tall with foot ready",
+      "Mobilita delle caviglie: Seated tall with foot ready",
     );
 
     await advanceMovementGuideVisualStep();
 
-    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.es[1]);
+    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.it[1]);
     expect(screen.getByTestId("movement-guide-step-intro")).toBeInTheDocument();
     await advanceMovementGuideIntro();
     expect(screen.getByTestId("movement-exercise-step-visual")).toHaveAttribute("data-motion", "foot-lift");
@@ -658,7 +660,7 @@ describe("RoomScreen movement room", () => {
     await advanceMovementGuideVisualStep();
     await advanceMovementGuideIntro();
 
-    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.es[2]);
+    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.it[2]);
     expect(screen.getByTestId("movement-exercise-step-visual")).toHaveAttribute("data-motion", "toe-flex");
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("src", getMovementStepVideo("ankle-mobility", 2, ankleMobilitySession.visuals[2]));
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("poster", getMovementStepImage("ankle-mobility", 2, ankleMobilitySession.visuals[2]));
@@ -666,7 +668,7 @@ describe("RoomScreen movement room", () => {
     await advanceMovementGuideVisualStep();
     await advanceMovementGuideIntro();
 
-    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.es[3]);
+    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(ankleMobilitySession.steps.it[3]);
     expect(screen.getByTestId("movement-exercise-step-visual")).toHaveAttribute("data-motion", "foot-change");
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("src", getMovementStepVideo("ankle-mobility", 3, ankleMobilitySession.visuals[3]));
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("data-playback-mode", "silent-loop");
@@ -832,7 +834,7 @@ describe("RoomScreen movement room", () => {
 
   it("keeps guided step visuals video-backed and free of circle cues", async () => {
     vi.useFakeTimers();
-    languageMock.language = "es";
+    languageMock.language = "it";
     renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await flushAsyncEffects();
@@ -841,6 +843,7 @@ describe("RoomScreen movement room", () => {
     expect(screen.getByTestId("movement-exercise-step-visual")).toHaveAttribute("data-motion", "chair-behind");
     expect(screen.getByTestId("movement-exercise-step-media-frame")).toHaveClass("aspect-video");
     expect(screen.getByTestId("movement-exercise-step-media-frame")).toHaveClass("sm:aspect-auto");
+    expect(screen.getByTestId("movement-exercise-step-media-frame").className).toContain("(orientation:landscape)_and_(max-height:500px)]:!h-");
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("src", getMovementStepVideo("heel-raises", 0, "chair-behind"));
     expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute("data-playback-mode", "silent-loop");
     expect((screen.getByTestId("movement-exercise-step-video") as HTMLVideoElement).loop).toBe(true);
@@ -930,7 +933,7 @@ describe("RoomScreen movement room", () => {
 
   it("looks up approved narrated assets without replacing silent fallbacks", () => {
     expect(getNarratedMovementStepVideo("chair-yoga", 0, "seated-tall", "en")).toBe(
-      "/assets/movement/narrated/chair-yoga-step-01-seated-tall.mp4",
+      "/assets/movement/narrated/chair-yoga-step-01-seated-tall-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("chair-yoga", 0, "shoulder-roll", "en")).toBeUndefined();
     expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "en")).toBe(
@@ -940,7 +943,7 @@ describe("RoomScreen movement room", () => {
       "/assets/movement/narrated/chair-yoga-step-03-overhead-reach.mp4",
     );
     expect(getNarratedMovementStepVideo("chair-yoga", 3, "side-change", "en")).toBe(
-      "/assets/movement/narrated/chair-yoga-step-04-side-change.mp4",
+      "/assets/movement/narrated/chair-yoga-step-04-side-change-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("tai-chi", 0, "standing-support", "en")).toBe(
       "/assets/movement/narrated/tai-chi-step-01-standing-support.mp4",
@@ -958,16 +961,16 @@ describe("RoomScreen movement room", () => {
       "/assets/movement/narrated/seated-strength-step-01-chair-front.mp4",
     );
     expect(getNarratedMovementStepVideo("sit-to-stand", 1, "feet-under", "en")).toBe(
-      "/assets/movement/narrated/sit-to-stand-step-02-feet-under.mp4",
+      "/assets/movement/narrated/sit-to-stand-step-02-feet-under-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("sit-to-stand", 2, "stand-up", "en")).toBe(
-      "/assets/movement/narrated/sit-to-stand-step-03-stand-up.mp4",
+      "/assets/movement/narrated/sit-to-stand-step-03-stand-up-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("sit-to-stand", 3, "sit-down", "en")).toBe(
       "/assets/movement/narrated/sit-to-stand-step-04-sit-down.mp4",
     );
     expect(getNarratedMovementStepVideo("heel-raises", 0, "chair-behind", "en")).toBe(
-      "/assets/movement/narrated/heel-raises-step-01-chair-behind.mp4",
+      "/assets/movement/narrated/heel-raises-step-01-chair-behind-v2.mp4",
     );
     expect(getNarratedMovementStepVideo("heel-raises", 1, "chair-hold", "en")).toBe(
       "/assets/movement/narrated/heel-raises-step-02-chair-hold.mp4",
@@ -991,10 +994,42 @@ describe("RoomScreen movement room", () => {
       "/assets/movement/narrated/wall-push-ups-step-04-wall-press.mp4",
     );
     expect(getNarratedMovementGuide("ankle-mobility", "en")?.video).toBe("/assets/movement/narrated/ankle-mobility-short-guide-en-v2.mp4");
-    expect(getNarratedMovementGuide("ankle-mobility", "es")).toBeUndefined();
+    expect(getNarratedMovementGuide("ankle-mobility", "it")).toBeUndefined();
     expect(getNarratedMovementStepVideo("ankle-mobility", 0, "ankle-seat", "en")).toBeUndefined();
-    expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "es")).toBeUndefined();
+    expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "it")).toBeUndefined();
+    expect(getNarratedMovementStepVideo("chair-yoga", 1, "shoulder-roll", "fr")).toBe(
+      "/assets/movement/narrated/fr/chair-yoga-step-02-shoulder-roll.mp4",
+    );
+    expect(getNarratedMovementStepVideo("chair-yoga", 0, "shoulder-roll", "fr")).toBeUndefined();
+    expect(getNarratedMovementStepVideo("tai-chi", 1, "soft-knees", "fr")).toBe(
+      "/assets/movement/narrated/fr/tai-chi-step-02-soft-knees.mp4",
+    );
+    expect(getNarratedMovementGuide("ankle-mobility", "fr")).toMatchObject({
+      video: "/assets/movement/narrated/fr/ankle-mobility-short-guide-fr-v1.mp4",
+      durationMs: 72_000,
+      instruction: expect.stringContaining("Suivez le petit guide"),
+    });
     expect(getMovementStepVideo("chair-yoga", 1, "shoulder-roll")).toBe("/assets/movement/chair-yoga-step-02-shoulder-roll.mp4");
+  });
+
+  it.each(movementExerciseIds)("ships every narrated video for %s in all five narrated languages", (exerciseId) => {
+    const { visuals } = MOVEMENT_EXERCISE_SESSIONS[exerciseId];
+    const videosFor = (language: "en" | "fr" | "es" | "de" | "pt") => {
+      const guide = getNarratedMovementGuide(exerciseId, language)?.video;
+      return guide ? [guide] : visuals.map((motion, index) => getNarratedMovementStepVideo(exerciseId, index, motion, language));
+    };
+    const englishVideos = videosFor("en");
+    for (const video of englishVideos) expect(existsSync(resolve(process.cwd(), `public${video}`))).toBe(true);
+    for (const language of ["fr", "es", "de", "pt"] as const) {
+      const guide = getNarratedMovementGuide(exerciseId, language);
+      expect(guide?.durationMs).toBe(getNarratedMovementGuide(exerciseId, "en")?.durationMs);
+      const videos = videosFor(language);
+      expect(videos).toHaveLength(englishVideos.length);
+      for (const video of videos) {
+        expect(video).toContain(`/narrated/${language}/`);
+        expect(existsSync(resolve(process.cwd(), `public${video}`))).toBe(true);
+      }
+    }
   });
 
   it.each(movementExerciseIds)("renders step-specific media for the %s guide", async (exerciseId) => {
@@ -1047,13 +1082,13 @@ describe("RoomScreen movement room", () => {
   });
 
   it("auto-starts VYVA guide with exercise-specific storyboard context", async () => {
-    languageMock.language = "es";
+    languageMock.language = "it";
     renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await flushAsyncEffects();
     expect(voiceMock.startVoice).toHaveBeenCalled();
     expect(voiceMock.startVoice).toHaveBeenCalledWith(
-      expect.stringContaining("Guide the user through Elevacion de talones."),
+      expect.stringContaining("Guide the user through Sollevamenti sui talloni."),
       undefined,
       expect.objectContaining({
         agentSlug: "wellness",
@@ -1064,27 +1099,27 @@ describe("RoomScreen movement room", () => {
           guidance_mode: "app_guided_visual_routine",
           timer_authority: "app",
           app_controls: "visuals,timer,step_advancement,pause_resume,completion_logging",
-          activity_language: "es",
-          language: "es",
+          activity_language: "it",
+          language: "it",
           exercise_id: "heel-raises",
-          exercise_title: "Elevacion de talones",
-          exercise_benefit: "Tobillos estables",
+          exercise_title: "Sollevamenti sui talloni",
+          exercise_benefit: "Caviglie stabili",
           wellness_routine: "heel-raises",
           routine_id: "heel-raises",
-          routine_title: "Elevacion de talones",
+          routine_title: "Sollevamenti sui talloni",
           routine_type: "HeelRaises",
           duration_seconds: 600,
           step_duration_seconds: 150,
-          current_step: "Ponte detras de una silla estable.",
+          current_step: "Stai dietro a una sedia stabile.",
           current_step_index: 0,
-          visual_step_label: "Paso 1 de 4",
+          visual_step_label: "Passo 1 di 4",
           current_step_number: 1,
           current_step_total: 4,
           is_final_step: false,
           visual_motion: "chair-behind",
           visual_scene: "Standing behind a stable chair",
-          next_visual_action: "Siguiente",
-          safety_line: "Muevete con suavidad. Para si sientes dolor, mareo o falta de aire.",
+          next_visual_action: "Avanti",
+          safety_line: "Muoviti con dolcezza. Fermati se senti dolore, capogiri o mancanza di respiro.",
           audio_role: "agent_spoken_guidance_only",
         }),
       }),
@@ -1100,7 +1135,7 @@ describe("RoomScreen movement room", () => {
       expect.any(Object),
     );
     expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(
-      expect.stringContaining("\"current_step\":\"Ponte detras de una silla estable.\""),
+      expect.stringContaining("\"current_step\":\"Stai dietro a una sedia stabile.\""),
     );
     expect(voiceMock.setMicrophoneMuted).toHaveBeenCalledWith(true);
     expect(voiceMock.sendText).not.toHaveBeenCalled();
@@ -1125,7 +1160,7 @@ describe("RoomScreen movement room", () => {
   });
 
   it("keeps a direct visit idle until the user starts the guide", async () => {
-    languageMock.language = "es";
+    languageMock.language = "it";
     renderRoom("/social-rooms/morning-movement/exercises/heel-raises");
     await flushAsyncEffects();
     expect(voiceMock.startVoice).not.toHaveBeenCalled();
@@ -1135,18 +1170,18 @@ describe("RoomScreen movement room", () => {
   });
 
   it("keeps the existing conversation when opening a routine while connected", async () => {
-    languageMock.language = "es";
+    languageMock.language = "it";
     voiceMock.status = "connected";
     renderRoom({ pathname: "/social-rooms/morning-movement/exercises/ankle-mobility", state: { autoStartVoiceGuide: true } });
     await flushAsyncEffects();
-    expect(screen.getByText(MOVEMENT_EXERCISE_SESSIONS["ankle-mobility"].steps.es[0])).toBeInTheDocument();
+    expect(screen.getByText(MOVEMENT_EXERCISE_SESSIONS["ankle-mobility"].steps.it[0])).toBeInTheDocument();
     expect(voiceMock.startVoice).not.toHaveBeenCalled();
     expect(voiceMock.stopVoice).not.toHaveBeenCalled();
   });
 
   it("sends updated voice context when advancing a connected guide", async () => {
     vi.useFakeTimers();
-    languageMock.language = "es";
+    languageMock.language = "it";
     voiceMock.startVoice.mockImplementationOnce(async () => { voiceMock.status = "connected"; });
     renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
@@ -1156,12 +1191,12 @@ describe("RoomScreen movement room", () => {
     voiceMock.sendText.mockClear();
     await advanceMovementGuideStep();
 
-    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent("Sujeta la silla suavemente.");
+    expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent("Tieni la sedia con leggerezza.");
     await advanceMovementGuideIntro();
     expect(screen.getByTestId("movement-exercise-step-visual")).toHaveAttribute("data-motion", "chair-hold");
     expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("Authoritative movement routine state from the app"));
     expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("\"wellness_routine\":\"heel-raises\""));
-    expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("\"current_step\":\"Sujeta la silla suavemente."));
+    expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("\"current_step\":\"Tieni la sedia con leggerezza."));
     expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("\"current_step_number\":2"));
     expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("\"current_step_total\":4"));
     expect(voiceMock.sendContextUpdate).toHaveBeenCalledWith(expect.stringContaining("\"timer_authority\":\"app\""));
@@ -1190,17 +1225,17 @@ describe("RoomScreen movement room", () => {
   });
 
   it("shows a single Begin fallback if automatic audio start is blocked", async () => {
-    languageMock.language = "es";
+    languageMock.language = "it";
     voiceMock.startVoice.mockRejectedValueOnce(new Error("audio blocked"));
     renderRoom({ pathname: "/social-rooms/morning-movement/exercises/heel-raises", state: { autoStartVoiceGuide: true } });
 
     await waitFor(() => expect(screen.getByTestId("movement-guide-audio-fallback")).toBeInTheDocument());
-    expect(screen.getByTestId("movement-guide-audio-fallback")).toHaveTextContent("El audio no esta disponible ahora.");
-    expect(screen.getByTestId("button-movement-guide-begin-fallback")).toHaveTextContent("Iniciar guia");
+    expect(screen.getByTestId("movement-guide-audio-fallback")).toHaveTextContent("L'audio non e disponibile ora.");
+    expect(screen.getByTestId("button-movement-guide-begin-fallback")).toHaveTextContent("Avvia guida");
     expect(screen.queryByTestId("button-movement-guide-start-audio")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("button-movement-guide-begin-fallback"));
-    await waitFor(() => expect(screen.getByTestId("movement-guide-status")).toHaveTextContent("La guia esta activa"));
+    await waitFor(() => expect(screen.getByTestId("movement-guide-status")).toHaveTextContent("La guida e attiva"));
   });
 
   it("handles invalid Movement exercise IDs safely", async () => {
@@ -1353,6 +1388,16 @@ describe("RoomScreen movement room", () => {
     await flushAsyncEffects();
     expect(screen.getByTestId("movement-exercise-guide")).toHaveTextContent(wall);
     expect(screen.getByTestId("movement-exercise-guide-step")).toHaveTextContent(step);
+
+    if (language !== "it") {
+      // Narrated videos wait for the member to press Start. Italian still has silent clips.
+      fireEvent.click(screen.getByTestId("button-movement-guide-pause"));
+      await flushAsyncEffects();
+      expect(screen.getByTestId("movement-exercise-step-video")).toHaveAttribute(
+        "src",
+        `/assets/movement/narrated/${language}/wall-push-ups-step-01-wall-ready.mp4`,
+      );
+    }
 
     await completeMovementGuide();
     vi.useRealTimers();

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 export const HEALTH_PHONE_ID = "1415540394986232";
 export type HealthInbound = { payload?: string; id: string; from: string; receivedAt: string; text: string; type: string; replyTo: string | null };
-export type HealthDelivery = { id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
+export type HealthDelivery = { callback?: string; id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function validHealthSignature(raw: Buffer, signature: string, secret: string) {
   if (!secret || !/^sha256=[a-f0-9]{64}$/.test(signature)) return false;
@@ -24,7 +24,7 @@ export function healthInboundMessages(payload: unknown, phoneId = HEALTH_PHONE_I
         if (typeof m.id !== "string" || !/^wamid\.[A-Za-z0-9_+=/.-]{1,400}$/.test(m.id) || typeof m.from !== "string" || !/^\d{8,15}$/.test(m.from) || !Number.isFinite(time)) continue;
         const type = typeof m.type === "string" ? m.type : "unknown";
         const text = type === "text" ? record(m.text).body : type === "interactive" ? record(record(m.interactive).button_reply).title || record(record(m.interactive).list_reply).title : type === "button" ? record(m.button).text : "";
-        result.push({ ...(type==="button"&&typeof record(m.button).payload==="string"&&/^(?:(?:weekly|brain|wellness):|vyva_call_me$)/.test(String(record(m.button).payload))?{payload:String(record(m.button).payload)}:{}), id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof record(m.context).id === "string" ? String(record(m.context).id) : null });
+        result.push({ ...(type==="button"&&typeof record(m.button).payload==="string"&&/^(?:(?:weekly|brain|wellness|med):|vyva_call_me$)/.test(String(record(m.button).payload))?{payload:String(record(m.button).payload)}:{}), id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof record(m.context).id === "string" ? String(record(m.context).id) : null });
       }
     }
   }
@@ -46,7 +46,7 @@ export function healthDeliveryStatuses(payload: unknown, phoneId = HEALTH_PHONE_
           const e = record(error);
           return {code: typeof e.code === "number" ? e.code : 0, title: String(e.title || "").slice(0,500), details: String(record(e.error_data).details || "").slice(0,1500)};
         });
-        result.push({id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
+        result.push({...(typeof s.biz_opaque_callback_data === "string" ? {callback:s.biz_opaque_callback_data} : {}),id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
       }
     }
   }

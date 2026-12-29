@@ -221,12 +221,16 @@ export function exercisePrompt(activity: string, prompt: string, id: string, lan
   }
   return prompt;
 }
-export function publicStep(q: Row, index: number, language: string) {
+// `wording` may rephrase the delivered prompt and story questions only. It never
+// reaches the scorer, which matches answers by question ID.
+export function publicStep(q: Row, index: number, language: string,
+  wording: (activity: string, prompt: string, language: string) => string = (_activity, prompt) => prompt) {
   const script = voiceLines[language.split("-")[0]!] ?? voiceLines.en!;
   return { step_index: index, activity_key: q.activity_key, area: q.area, level: q.level, completed: false,
     params: {}, assets: [], content: { id: q.id, content_version: q.content_version, language, payload: {
-      prompt: exercisePrompt(q.activity_key,q.prompt,q.id,language), answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : q.scorer_key === "engagement_only" ? "reflection" : "short_answer",
-      questions: q.questions ?? [],
+      prompt: wording(q.activity_key,exercisePrompt(q.activity_key,q.prompt,q.id,language),language), answer_kind: q.scorer_key === "role_responses" ? "questions" : q.scorer_key === "ordered_tokens" ? "digits" : q.scorer_key === "spoken_count" ? "count" : q.scorer_key === "numeric_match" ? "number" : q.scorer_key === "engagement_only" ? "reflection" : "short_answer",
+      questions: (q.questions ?? []).map((item: Row) => typeof item?.question === "string"
+        ? { ...item, question: wording(q.activity_key, item.question, language) } : item),
       voice_lines: script,
     } } };
 }
