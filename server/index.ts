@@ -286,7 +286,10 @@ app.post("/api/account/activities/:activity/confirm",
     if (!profile || profile.length>128) return res.sendStatus(400);
     try {
       // Med Manager shares the trial and verifies the paid period and destination server-side.
-      if (req.params.activity==="med") return await accountMed(req,res);
+      if (req.params.activity==="med") {
+        if (process.env.MED_REMINDERS_ENABLED !== "true") return res.sendStatus(403);
+        return await accountMed(req,res);
+      }
       const booking=process.env.B2C_PUBLIC_TRIAL === 'true' ? await accountBooking(pool,req.user.id,profile,req.body?.phone) : {};
       if (!booking) return res.sendStatus(403);
       res.locals.accountBooking=booking;
