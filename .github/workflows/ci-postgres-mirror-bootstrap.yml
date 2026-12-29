@@ -5,80 +5,47 @@ on:
       - codex/ci-postgres-mirror-20261229
     paths:
       - .github/workflows/ci-postgres-mirror-bootstrap.yml
-
 permissions: {}
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      digest: ${{ steps.mirror.outputs.digest }}
-      image-id: ${{ steps.mirror.outputs.image-id }}
-    steps:
-      - name: Mirror previously validated official PostgreSQL 16 image
-        id: mirror
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_DIGEST: sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
-          DEST: ghcr.io/vyva-b2c/vyva-ci-postgres
-        run: |
-          set -euo pipefail
-          # Never pull an unpinned tag or any third-party mirror.
-          source=""
-          for registry in public.ecr.aws/docker/library/postgres docker.io/library/postgres; do
-            if docker pull --platform linux/amd64 "$registry@$SOURCE_DIGEST"; then
-              source="$registry@$SOURCE_DIGEST"
-              break
-            fi
-          done
-          test -n "$source"
-          image_id="$(docker image inspect "$source" --format '{{.Id}}')"
-          test -n "$image_id"
-          docker run --rm --network none --entrypoint postgres "$source" --version | grep -E 'PostgreSQL\) 16\.16([[:space:]]|$)'
-          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag "$source" "$DEST:16.16-ci"
-          docker push "$DEST:16.16-ci" | tee /tmp/postgres-push.log
-          digest="$(grep -Eo 'digest: sha256:[0-9a-f]{64}' /tmp/postgres-push.log | tail -1 | cut -d ' ' -f2)"
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "image-id=$image_id" >> "$GITHUB_OUTPUT"
-          echo "Verified source manifest: $SOURCE_DIGEST"
-          echo "Mirror manifest: $digest"
-          echo "Source image config: $image_id"
-      - name: Require private package visibility
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          visibility="$(gh api /orgs/VYVA-b2c/packages/container/vyva-ci-postgres --jq .visibility)"
-          test "$visibility" = private
-          echo "Package visibility: $visibility"
   verify:
-    needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       packages: read
     steps:
-      - name: Pull mirrored image with read-only workflow token
+      - name: Verify source and mirror platform manifests and real PostgreSQL version
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DIGEST: ${{ needs.publish.outputs.digest }}
-          EXPECTED_ID: ${{ needs.publish.outputs.image-id }}
-          DEST: ghcr.io/vyva-b2c/vyva-ci-postgres
+          SOURCE_DIGEST: sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+          MIRROR: ghcr.io/vyva-b2c/vyva-ci-postgres@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
         run: |
           set -euo pipefail
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker pull --platform linux/amd64 "$DEST@$DIGEST"
-          test "$(docker image inspect "$DEST@$DIGEST" --format '{{.Id}}')" = "$EXPECTED_ID"
-          docker run --rm --network none --entrypoint postgres "$DEST@$DIGEST" --version | grep -E 'PostgreSQL\) 16\.16([[:space:]]|$)'
-          echo "Read-only mirror verification: $DEST@$DIGEST"
+          docker buildx imagetools inspect --raw "$MIRROR" > /tmp/target-manifest.json
+          source=""
+          for registry in public.ecr.aws/docker/library/postgres docker.io/library/postgres; do
+            if docker buildx imagetools inspect --raw "$registry@$SOURCE_DIGEST" > /tmp/source-index.json; then
+              source="$registry"
+              break
+            fi
+          done
+          test -n "$source"
+          if jq -e 'has("manifests")' /tmp/source-index.json >/dev/null; then
+            platform_digest="$(jq -er '[.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest] | if length==1 then .[0] else error("Expected one AMD64 manifest") end' /tmp/source-index.json)"
+            docker buildx imagetools inspect --raw "$source@$platform_digest" > /tmp/source-manifest.json
+          else
+            cp /tmp/source-index.json /tmp/source-manifest.json
+          fi
+          for kind in source target; do
+            jq -e '.config.digest and (.layers|length>0)' "/tmp/$kind-manifest.json" >/dev/null
+            jq -S '{config: .config.digest, layers: [.layers[].digest]}' "/tmp/$kind-manifest.json" > "/tmp/$kind-content.json"
+          done
+          cmp /tmp/source-content.json /tmp/target-content.json
+          echo "AMD64 source and mirror config and ordered layer digests match:"
+          cat /tmp/target-content.json
+          docker pull --platform linux/amd64 "$MIRROR"
+          docker run --rm --network none --entrypoint postgres "$MIRROR" --version | grep -E 'PostgreSQL\) 16\.16([[:space:]]|$)'
+          echo "Read-only mirror verification: $MIRROR"
