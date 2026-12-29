@@ -47,6 +47,7 @@ import {
   type ShowVyvaPastePayload,
   type ShowVyvaUseCaseId,
 } from "../../shared/showVyvaFlow";
+import { normalizeHomeRiskLevel } from "../../shared/checkLevels";
 import { showVyvaReviewContractFromSafeHomeResult, type ShowVyvaReviewContract } from "../../shared/showVyvaReviewContract";
 import { buildShowVyvaActionExecutionPlan } from "../../shared/showVyvaActionExecutor";
 import { buildWorkflowReceiptMoment } from "../../shared/workflowReceiptMoments";
@@ -99,17 +100,15 @@ const RISK_COLORS: Record<string, { bg: string; text: string; icon: typeof Check
   "safe":      { bg: "#DCFCE7", text: "#15803D", icon: CheckCircle,  labelKey: "safeHome.riskLabel.safe" },
   "low risk":  { bg: "#FEF9C3", text: "#A16207", icon: AlertTriangle, labelKey: "safeHome.riskLabel.lowRisk" },
   "high risk": { bg: "#FEE2E2", text: "#B91C1C", icon: ShieldAlert,   labelKey: "safeHome.riskLabel.highRisk" },
+  "unknown":   { bg: "#F1F5F9", text: "#475569", icon: AlertTriangle, labelKey: "safeHome.riskLabel.unknown" },
 };
 
 function getRiskColors(riskLevel: string) {
-  return RISK_COLORS[riskLevel.toLowerCase()] ?? RISK_COLORS["safe"];
+  return RISK_COLORS[normalizeHomeRiskLevel(riskLevel).toLowerCase()];
 }
 
 function riskLabelKey(riskLevel: string): string {
-  const normalized = riskLevel.toLowerCase();
-  if (normalized === "high risk") return "safeHome.riskLabel.highRisk";
-  if (normalized === "low risk") return "safeHome.riskLabel.lowRisk";
-  return "safeHome.riskLabel.safe";
+  return getRiskColors(riskLevel).labelKey;
 }
 
 function safeHomeScanSummary(scan: SafeHomeActionScan) {
@@ -426,7 +425,7 @@ const SafeHomeScreen = () => {
     setAnalyzing(true);
 
     const errorFallback = {
-      riskLevel: "Low",
+      riskLevel: "Unknown",
       resultTitle: t("safeHome.errorTitle", "Analysis Unavailable"),
       hazards: [] as string[],
       advice: t("safeHome.errorAdvice", "We could not analyse the image. Please try again with a clearer photo."),

@@ -52,6 +52,7 @@ import {
   type ShowVyvaPastePayload,
   type ShowVyvaUseCaseId,
 } from "../../shared/showVyvaFlow";
+import { normalizeScamRiskLevel } from "../../shared/checkLevels";
 import { showVyvaReviewContractFromScamResult, type ShowVyvaReviewContract } from "../../shared/showVyvaReviewContract";
 import type { ShowVyvaFollowUpAction } from "../../shared/showVyvaFollowUp";
 import { buildShowVyvaActionExecutionPlan } from "../../shared/showVyvaActionExecutor";
@@ -102,17 +103,15 @@ const RISK_COLORS: Record<string, { bg: string; text: string; border: string; ic
   safe:       { bg: "#DCFCE7", text: "#15803D", border: "#A7F3D0", icon: CheckCircle  },
   suspicious: { bg: "#FEF9C3", text: "#A16207", border: "#FDE68A", icon: AlertTriangle },
   scam:       { bg: "#FEE2E2", text: "#B91C1C", border: "#FECACA", icon: ShieldAlert   },
+  unknown:    { bg: "#F1F5F9", text: "#475569", border: "#CBD5E1", icon: AlertTriangle },
 };
 
 function getRiskColors(level: string) {
-  return RISK_COLORS[level.toLowerCase()] ?? RISK_COLORS["safe"];
+  return RISK_COLORS[normalizeScamRiskLevel(level).toLowerCase()];
 }
 
 function riskLabelKey(level: string): string {
-  const n = level.toLowerCase();
-  if (n === "scam") return "scamGuard.riskLabel.scam";
-  if (n === "suspicious") return "scamGuard.riskLabel.suspicious";
-  return "scamGuard.riskLabel.safe";
+  return `scamGuard.riskLabel.${normalizeScamRiskLevel(level).toLowerCase()}`;
 }
 
 export function scamGuardContextSummary(context: ScamGuardActionContext) {
@@ -558,7 +557,7 @@ const ScamGuardScreen = () => {
     setAnalyzing(true);
 
     const errorFallback: ScamCheckResult = {
-      riskLevel: "Safe",
+      riskLevel: "Unknown",
       resultTitle: t("scamGuard.errorTitle", "Analysis Unavailable"),
       explanation: t("scamGuard.errorExplanation", "We could not analyse this document. If you are concerned, do not share personal information and call 0808 250 5050 (free UK scam helpline)."),
       steps: [

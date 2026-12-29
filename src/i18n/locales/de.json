@@ -1131,7 +1131,8 @@
       "severityLabel": {
         "minor": "Leicht",
         "moderate": "Mittel",
-        "serious": "Schwer"
+        "serious": "Schwer",
+        "unknown": "Nicht geprüft"
       },
       "advice": "VYVA kann sichtbare Merkmale beschreiben und vorsichtig markieren, was geprüft werden sollte. Alles Auffällige sollte von einer qualifizierten Fachperson angesehen werden.",
       "disclaimer": "Nur assistive Beschreibung, keine medizinische Beratung oder Diagnose. Alles Auffällige sollte von einer qualifizierten Fachperson geprüft werden.",
@@ -2064,7 +2065,8 @@
     "riskLabel": {
       "safe": "Sicher",
       "lowRisk": "Geringes Risiko",
-      "highRisk": "Hohes Risiko"
+      "highRisk": "Hohes Risiko",
+      "unknown": "Nicht geprüft"
     },
     "hazardsFound": "Erkannte Gefahren",
     "advice": "Sicherheitstipps",
@@ -2242,7 +2244,8 @@
     "riskLabel": {
       "safe": "Sicher",
       "suspicious": "Verdächtig",
-      "scam": "Betrug"
+      "scam": "Betrug",
+      "unknown": "Nicht geprüft"
     },
     "explanation": "Beurteilung",
     "steps": "Was tun",

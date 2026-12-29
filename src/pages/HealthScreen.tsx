@@ -352,6 +352,7 @@ const SCAN_SEVERITY_COLORS: Record<string, { bg: string; text: string; dot: stri
   Minor:    { bg: "#D1FAE5", text: "#065F46", dot: "#10B981" },
   Moderate: { bg: "#FEF3C7", text: "#92400E", dot: "#F59E0B" },
   Serious:  { bg: "#FEE2E2", text: "#991B1B", dot: "#EF4444" },
+  Unknown:  { bg: "#F1F5F9", text: "#475569", dot: "#94A3B8" },
 };
 
 const MOCK_SPECIALISTS: Record<string, { name: string; rating: number; waitN: number; waitUnit: "day" | "week" }[]> = {
@@ -624,7 +625,8 @@ export function visualScanServiceActionKindsFor(
 ): VisualScanActionKind[] {
   const text = normalizeForMatching(visualScanReviewText(result));
   const needsClinicalReview = /\b(doctor|clinician|clinical|healthcare|professional|radiologist|review|appointment|clinic|urgent|emergency|medico|medecin|arzt|dottore|medico)\b/.test(text);
-  if (!needsClinicalReview && result.severity !== "Serious" && result.severity !== "Moderate") return [];
+  // Only a real "Minor" result can go without a route to a clinician.
+  if (!needsClinicalReview && result.severity === "Minor") return [];
   return [
     ...(contacts.hasGpPhone ? ["call_gp" as const] : []),
     ...(contacts.hasGpEmail ? ["email_gp" as const] : []),
@@ -2079,7 +2081,7 @@ const HealthScreen = () => {
     setWoundAnalyzing(true);
 
     const errorFallback: VisualScanResult = {
-      severity: "Minor",
+      severity: "Unknown",
       imageType: "unclear",
       resultTitle: t("health.scanWound.errorTitle"),
       visibleObservations: [],
@@ -3587,7 +3589,7 @@ const HealthScreen = () => {
                       <p className="font-body text-[13px] text-vyva-text-2 text-center py-4">{t("health.pastScans.empty", "No saved scans yet")}</p>
                     ) : (
                       pastScans.map((scan) => {
-                        const colors = SCAN_SEVERITY_COLORS[scan.severity] ?? SCAN_SEVERITY_COLORS["Minor"];
+                        const colors = SCAN_SEVERITY_COLORS[scan.severity] ?? SCAN_SEVERITY_COLORS["Unknown"];
                         const isExpanded = expandedScanId === scan.id;
                         const date = new Date(scan.scanned_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
                         const dateTime = new Date(scan.scanned_at).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

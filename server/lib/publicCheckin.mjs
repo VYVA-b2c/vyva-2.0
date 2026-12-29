@@ -1,3 +1,4 @@
+import { keepSchedule, trialUnavailable, activateTrial, reserve, trialVoice, settle } from "./consumerTrial.mjs";
 import {appointmentCredential} from "./checkinCredential.mjs";
 import {propose,hasWriterConsent} from "../memory/memoryWriter.mjs";
 
@@ -98,23 +99,10 @@ export function isUtility(t,language){
    &&buttons?.length===2&&buttons.every((b,i)=>b.type==="QUICK_REPLY"&&b.text===labels[language][i]);
 }
 const clock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
-export function nextDue(p,now){
-  const first=Date.parse(clock.format(now).slice(0,10)+"T12:00Z");
-  for(let i=0;i<8;i++){
-    const date=new Date(first+i*86400000);
-    if(!p.days.includes(date.getUTCDay()||7))continue;
-    const local=date.toISOString().slice(0,10)+" "+p.time;
-    // Paris repeats 02:xx in autumn. Use only its first occurrence.
-    // In spring the missing hour moves forward by the DST gap.
-    const iso=local.replace(" ","T")+":00";
-    const summer=Date.parse(iso+"+02:00");
-    const at=clock.format(summer)===local?summer:Date.parse(iso+"+01:00");
-    if(at>now)return at;
-  }
-  throw Error("Invalid schedule");
-}
+import { weeklyDue, localDay, validZone, legacyZone } from "./scheduleZone.mjs";
+export const nextDue = weeklyDue;
 export function parseRequest(m){
-  if(m.type!=="text"||!/^\+34[6789]\d{8}$/.test(m.from))return;
+  if(m.type!=="text"||!checkinMarket(m.from))return;
   const parts=m.text.trim().split(/\r?\n/);
   const tag=parts.pop(),[title,when,retry,line]=parts;
   const form=enabled()&&parts.length===4?choices(line):undefined;
@@ -182,8 +170,8 @@ async function acknowledge(db,id,m,reply){
   const wa=p.channel==="whatsapp"?labels[p.language]:null;
   let body=wa?wa[3]:words[6];
   if(p.phase==="active"){
-    const first=new Intl.DateTimeFormat(p.language,{timeZone:"Europe/Paris",dateStyle:"full",timeStyle:"short"}).format(p.due);
-    body=(wa?wa[2]:words[4])+" · "+first+" (Paris). "+words[5];
+    const first=new Intl.DateTimeFormat(p.language,{timeZone:p.timeZone??legacyZone,dateStyle:"full",timeStyle:"short"}).format(p.due);
+    body=(wa?wa[2]:words[4])+" · "+first+" ("+(p.timeZone||"Paris")+"). "+words[5];
   }
   try{await reply(m.from,body)}
   catch(error){
@@ -192,13 +180,22 @@ async function acknowledge(db,id,m,reply){
   }
   await db.query("update communications_log set metadata=metadata||jsonb_build_object('ackSent',true) where id=$1 and metadata->>'receipt'=$2",[id,receipt]);
 }
+export function checkinMarket(phone){
+  if(typeof phone!=="string")return;
+  if(/^\+33[1-9]\d{8}$/.test(phone))return "FR";
+  if(/^\+34[6789]\d{8}$/.test(phone))return "ES";
+}
+function matchesRoute(route,phone){
+  const country=checkinMarket(phone);
+  return !!country && country===(route.country??"ES");
+}
 export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   if(m.type==="button"&&m.payload?.startsWith("weekly:trusted:")){
     await acknowledgeAlert(db,purpose,key,route,m,reveal);
     return true;
   }
   if(m.type==="button"&&m.payload?.startsWith("weekly:")){
-    if(/^\+34[6789]\d{8}$/.test(m.from))await decideInvite(db,key,route,m,allowed,reply,now);
+    if(matchesRoute(route,m.from))await decideInvite(db,key,route,m,allowed,reply,now);
     return true;
   }
   const stamp=Date.parse(m.receivedAt),stop=m.type==="text"&&/^(stop|baja|arrêt|arreter|cancelar|annuler)( vyva)?[.!]?$/i.test(m.text.trim());
@@ -208,7 +205,7 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
   const withdraw=enabled()&&m.type==="text"&&/^FORGET VYVA$/i.test(m.text.trim());
   if(!stop&&!button&&!request&&!withdraw&&!pause)return false;
 
-  if(!/^\+34[6789]\d{8}$/.test(m.from))return false;
+  if(!checkinMarket(m.from)||(!stop&&!pause&&!withdraw&&!matchesRoute(route,m.from)))return false;
   const {id,recipient}=identity(key,m.from);
   if(!Number.isFinite(stamp)||stamp>now+60000)return request;
   if(button){
@@ -248,7 +245,7 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     return specific;
   }
   if(now-stamp>3600000)return true;
-  const prior=await db.query("select metadata->>'receipt' as receipt,(metadata->>'stamp')::bigint as stamp from communications_log where id=$1 and purpose=$2",[id,purpose]);
+  const prior=await db.query("select metadata->>'phase' as phase,metadata->>'trial' as trial,metadata->>'receipt' as receipt,(metadata->>'stamp')::bigint as stamp from communications_log where id=$1 and purpose=$2",[id,purpose]);
   if(Number(prior.rows[0]?.stamp)>=stamp){
     if(prior.rows[0]?.receipt===hash(m.id))await acknowledge(db,id,m,reply);
     return true;
@@ -258,8 +255,12 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
     await reply(m.from,"VYVA · Vérifiez le numéro et renvoyez le message sans modification. / Comprueba el número y envía el mensaje sin cambios.");
     return true;
   }
+  if(process.env.B2C_PUBLIC_TRIAL==="true" && prior.rows[0]?.phase==="active" && !prior.rows[0].trial){
+    await reply(m.from,keepSchedule[p.language]);
+    return true;
+  }
   const due=nextDue(p,now);
-  if(!await allowed(m.from,due,false,0,p.language,p.channel)){
+  if(!await allowed(m.from,due,false,0,p.language,p.channel,p.timeZone)){
     await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
     return true;
   }
@@ -271,7 +272,9 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...plan,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
+  const trial=await activateTrial(db,m.from,due);
+  if(!trial){await reply(m.from,trialUnavailable[p.language]);return true;}
+  const data={...plan,...trial,...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:hash(m.id),consent:true,number:protect(key,m.from),attempt:0};
   await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
     values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
     on conflict(id) do update set metadata=excluded.metadata ||
@@ -280,6 +283,8 @@ export async function receive(db,key,route,m,allowed,reply,now=Date.now()){
         then '{"forget":true}'::jsonb else '{}'::jsonb end ||
       jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
     where communications_log.purpose=$3 and communications_log.recipient=$2 and
+      (excluded.metadata->>'trial' is null or communications_log.metadata->>'phase' is distinct from 'active'
+       or communications_log.metadata->>'trial'=excluded.metadata->>'trial') and
       (communications_log.metadata->>'stamp')::bigint < $5 returning id`,[id,recipient,purpose,JSON.stringify(data),stamp]);
   await acknowledge(db,id,m,reply);
   return true;
@@ -295,21 +300,22 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
       const {id,metadata:p}=queue.shift();
       try{
         const phone=reveal(key,p.number);
-        if(identity(key,phone).id!==id||p.line!==route.line||p.sender!==route.phoneId||!p.consent||!["es","fr","en","de","pt"].includes(p.language))continue;
+        if(!matchesRoute(route,phone)||identity(key,phone).id!==id||p.line!==route.line||p.sender!==route.phoneId||!p.consent||!["es","fr","en","de","pt"].includes(p.language))continue;
         if(p.channel&&!["phone","whatsapp"].includes(p.channel))continue;
         const wa=p.channel==="whatsapp";
         const callback=wa&&p.callbackAt>0&&p.callbackAt<=now;
         const message=wa&&!callback;
         const at=callback?p.callbackAt:p.due;
-        const date=clock.format(at).slice(0,10),count=p.lastDate===date?Number(p.count):0;
+        const date=localDay(at,p.timeZone),count=p.lastDate===date?Number(p.count):0;
         const fresh=()=>Math.max(Date.now(),now)-at<120000;
-        const go=fresh()&&await allowed(phone,at,p.attempt>0,count,p.language,message?"whatsapp":"phone")&&fresh();
+        const go=fresh()&&await allowed(phone,at,p.attempt>0,count,p.language,message?"whatsapp":"phone",p.timeZone)&&fresh();
         const appointment=randomUUID(),patch=callback?{callbackAt:null}:{due:nextDue(p,now),attempt:0};
         if(message){
           Object.assign(patch,{callbackAt:null,messageId:null,messageDue:p.due,requested:false,well:false,messageOutcome:go?"sending":"skipped"});
           const result=await db.query(`update communications_log set metadata=metadata||$4::jsonb where id=$1 and purpose=$2
             and (metadata-'ackSent'-'ackAt')=($3::jsonb-'ackSent'-'ackAt') returning id`,[id,purpose,JSON.stringify(p),JSON.stringify(patch)]);
           if(!go||!result.rows.length||!fresh())continue;
+          if(!await reserve(db,p,phone,"check:"+appointment))continue;
           const messageId=await sendMessage(phone,p.language);
           if(!messageId)throw Error("Missing message receipt");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('messageId',$4::text,'messageOutcome','sent')
@@ -348,6 +354,7 @@ export async function dispatch(db,key,route,allowed,send,now=Date.now(),sendMess
           participant_first_name:firstName(contact?.participant_first_name??form?.preferred_name),
           trusted_contact_first_name:firstName(contact?.nom)
         });
+        if(!await trialVoice(db,p,phone,appointment,agent,undefined,body.conversation_initiation_client_data)||!fresh())continue;
         const result=await send(body);
           if(result?.success!==true||!result.conversation_id)throw Error("Unconfirmed");
           await db.query(`update communications_log set metadata=metadata||jsonb_build_object('conversation',$3::text,'outcome','dispatched')
@@ -380,6 +387,7 @@ export async function finish(db,key,route,event,now=Date.now(),reconciling=false
   if(!p||(!fail&&d.conversation_initiation_client_data?.dynamic_variables?.appointment_id!==p.call))return;
   if(p.sender!==route.phoneId||p.line!==route.line)return;
   const contact=p.trusted?JSON.parse(reveal(key,p.trusted)):null;
+  await settle(db,p,fail?0:d.metadata?.call_duration_secs);
   const patch=afterCall(p,fail?{status:"failed",failure_reason:d.failure_reason}:d,contact,now);
   // Reconciliation can see a completed call before the analysis webhook arrives.
   if(reconciling && patch.disposition==="unknown" && d.status==="done" && !d.analysis?.data_collection_results?.checkin_disposition && now-p.claim<600000)return;
@@ -432,7 +440,7 @@ const languages={
   pt:["chamada telefónica","mensagem WhatsApp","Confirmar","Cancelar"]
 };
 export function schedule(input){
-  if(!input||input.consent!==true||typeof input.phone!=="string"||!/^\+34[6789]\d{8}$/.test(input.phone))return;
+  if(!input||input.consent!==true||typeof input.phone!=="string"||!checkinMarket(input.phone))return;
   const {channel,language,days,time,retries,delay}=input;
   if(typeof language!=="string"||!Object.hasOwn(languages,language)||!["phone","whatsapp"].includes(channel))return;
   if(!Array.isArray(days)||!days.length||days.length>7||days.some(d=>!Number.isInteger(d)||d<1||d>7)||new Set(days).size!==days.length)return;
@@ -441,7 +449,8 @@ export function schedule(input){
   if(retries?![10,15,30].includes(delay):delay!==0)return;
   const proche=trustedContact(input);
   if(input.proche!==undefined&&!proche)return;
-  const extra=proche?{proche}:{};
+  if(input.timeZone!==undefined&&!validZone(input.timeZone))return;
+  const extra={...(proche?{proche}:{}),...(input.timeZone?{timeZone:input.timeZone}:{})};
   if(input.form!==undefined){
     if(channel!=="phone"||!enabled())return;
     const form=choices("VYVA2 "+JSON.stringify(input.form));
@@ -450,8 +459,23 @@ export function schedule(input){
   }
   return {...extra,channel,language,days:[...days].sort(),time,retries,delay};
 }
-export function readyInvite(t,lang){
-  if(t?.name!==inviteName||t.language!==locale(lang)||t.category!=="UTILITY"||t.status!=="APPROVED")return false;
+// The original Utility wording explicitly says Paris. Never reuse it for another zone.
+export const inviteFor = zone => !zone || zone===legacyZone ? inviteName : "vyva_weekly_local_v1";
+export function readyInvite(t,lang,zone=legacyZone,route){
+  if(t?.name!==inviteFor(zone)||t.language!==locale(lang)||t.status!=="APPROVED")return false;
+  // Meta classified only this French sender's Portuguese confirmation as Marketing.
+  if(t.category!=="UTILITY"){
+    if(t.category!=="MARKETING" || t.id!=="1181993971366648" ||
+       route?.country!=="FR" || route.accountId!=="1851759699426948" ||
+       route.phoneId!=="1496194196912976" || lang!=="pt" || t.language!=="pt_PT" ||
+       zone===legacyZone || !validZone(zone) || t.name!=="vyva_weekly_local_v1" ||
+       !Array.isArray(t.components) || t.components.length!==2 ||
+       t.components.find(x=>x?.type==="BODY")?.text!=="Pediu uma sessão semanal da VYVA por {{1}}, nos dias {{2}} às {{3}}. Confirme para ativar o plano.")return false;
+  }
+  if(zone!==legacyZone){
+    const body=t.components?.find(x=>x.type==="BODY")?.text;
+    if(!body||/par[ií]s/i.test(body)||body.match(/{{\d+}}/g)?.join()!=="{{1}},{{2}},{{3}}")return false;
+  }
   const b=t.components?.find(x=>x.type==="BUTTONS")?.buttons;
   return b?.length===2&&b.every((x,i)=>x.type==="QUICK_REPLY"&&x.text===languages[lang][2+i]);
 }
@@ -464,13 +488,14 @@ export function inviteBody(phone,p,nonce){
   const label=languages[p.language][p.channel==="phone"?0:1]+(p.form?.memory&&p.form?.ai_memory?optIn[p.language]:"")+(p.form?.mood?tone[p.language]:"")+contact;
   const days=p.days.map(n=>copy[p.language][1].split(" ")[n-1]).join(", ");
   return {messaging_product:"whatsapp",to:phone.slice(1),type:"template",template:{
-    name:inviteName,language:{code:locale(p.language)},components:[
-      {type:"body",parameters:[label,days,p.time].map(text=>({type:"text",text}))},
+    name:inviteFor(p.timeZone),language:{code:locale(p.language)},components:[
+      {type:"body",parameters:[label,days,inviteFor(p.timeZone)===inviteName?p.time:p.time+" ("+p.timeZone+")"].map(text=>({type:"text",text}))},
       ...["yes","no"].map((choice,i)=>({type:"button",sub_type:"quick_reply",index:String(i),
         parameters:[{type:"payload",payload:"weekly:"+nonce+":"+choice}]}))
     ]}};
 }
 export async function invite(db,key,route,phone,p,send,now=Date.now()){
+  if(!matchesRoute(route,phone))throw Error('Check-in market mismatch');
   const id=invitationId(key,phone),{recipient}=identity(key,phone);
   const nonce=randomUUID(),fingerprint=createHmac("sha256",key).update(JSON.stringify(p)).digest("hex");
   const pending={nonce,fingerprint,created:now,expires:now+86400000,phase:"sending",sealed:protect(key,JSON.stringify(p)),sender:route.phoneId};
@@ -512,7 +537,7 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
     return;
   }
   const due=nextDue(p,now);
-  if(!await allowed(m.from,due,false,0,p.language,p.channel)){
+  if(!await allowed(m.from,due,false,0,p.language,p.channel,p.timeZone)){
     await reply(m.from,p.channel==="whatsapp"?labels[p.language][4]:copy[p.language][7]);
     return;
   }
@@ -523,7 +548,17 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
       proof=ownerProof(owner,recipient);
     }catch{ /* no identity proof means form-only calls */ }
   }
-  const data={...p,...(proche?{trusted:protect(key,JSON.stringify(proche))}:{}),...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
+  if(process.env.B2C_PUBLIC_TRIAL==="true"){
+    const current=await db.query(`select metadata#>>'{subscriber,binding}' as binding from communications_log
+      where id=$1 and purpose=$2 and metadata->>'phase'='active' and metadata->>'trial' is null`,[id,purpose]);
+    if(current.rows.length && (!p.subscriber || current.rows[0].binding!==p.subscriber.binding)){
+      await reply(m.from,keepSchedule[p.language]);
+      return;
+    }
+  }
+  const trial=await activateTrial(db,m.from,due,p.subscriber);
+  if(!trial){await reply(m.from,trialUnavailable[p.language]);return;}
+  const data={...p,...trial,...(proche?{trusted:protect(key,JSON.stringify(proche))}:{}),...(proof?{ownerProof:proof}:{}),...(form?{choices:protect(key,JSON.stringify(form)),memory:form.memory,mood:form.mood===true&&process.env.CHECKIN_MOOD_ENABLED==='true'}:{}),stamp,due,line:route.line,sender:route.phoneId,phase:"active",receipt:receipt,consent:true,number:protect(key,m.from),attempt:0};
 
   // Consume the invitation and update the schedule atomically. An intervening STOP wins.
   await db.query(`with decision as (
@@ -537,7 +572,10 @@ async function decideInvite(db,key,route,m,allowed,reply,now){
         then '{"forget":true}'::jsonb else '{}'::jsonb end ||
       jsonb_build_object('lastDate',communications_log.metadata->>'lastDate','count',communications_log.metadata->'count')
     where communications_log.purpose=$7 and communications_log.recipient=$6 and
+      ($11::boolean = false or communications_log.metadata->>'phase' is distinct from 'active'
+        or communications_log.metadata->>'trial' is not null
+        or communications_log.metadata#>>'{subscriber,binding}'=excluded.metadata#>>'{subscriber,binding}') and
       (communications_log.metadata->>'stamp')::bigint < $9`,
-    [pendingId,invitePurpose,JSON.stringify(v),receipt,id,recipient,purpose,JSON.stringify(data),Math.floor(v.created/1000)*1000,Math.max(now,Date.now())]);
+    [pendingId,invitePurpose,JSON.stringify(v),receipt,id,recipient,purpose,JSON.stringify(data),Math.floor(v.created/1000)*1000,Math.max(now,Date.now()),process.env.B2C_PUBLIC_TRIAL==="true"]);
   await acknowledge(db,id,m,reply);
 }

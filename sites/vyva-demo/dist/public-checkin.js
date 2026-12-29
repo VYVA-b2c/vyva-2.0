@@ -1,0 +1,229 @@
+const checkinInvite=(()=>{
+ function confirmActivity(activity,options){
+  if(location.hash!=='#account-activities')return fetch('https://v2.vyva.life/api/public/'+activity+'/confirm',options)
+  if(!window.accountProfile?.confirm)throw Error('Missing account')
+  return window.accountProfile.confirm(activity,JSON.parse(options.body),options.signal)
+ }
+ const wellnessLive=()=>typeof wellnessScheduling!=="undefined"&&wellnessScheduling
+ const medSelected=()=>location.hash!=='#account-activities'&&topicsChosen.has(2)
+ const active=()=>medSelected()||topicsChosen.has(0)||topicsChosen.has(1)||wellnessLive()&&topicsChosen.has(5)
+ const names={es:'espagnol',fr:'français',de:'allemand',en:'anglais',pt:'portugais'}
+ if(/^#checkin(-once)?=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)
+ const medText={
+  en:['Med Manager includes up to 28 reminders, 4 per day. Confirming replaces your reminder schedule. STOP MED stops reminders.',
+   'I want Med Manager reminders on WhatsApp.','Request confirmation','Check WhatsApp','Med Manager is awaiting confirmation. Tap Confirm within 24 hours to start or update reminders, or Cancel to keep your current settings.','Confirm each activity separately.','Review my choices','Other activities'],
+  fr:['Med Manager comprend jusqu’à 28 rappels, 4 par jour. La confirmation remplace vos horaires. STOP MED arrête les rappels.',
+   'Je souhaite recevoir mes rappels Med Manager sur WhatsApp.','Recevoir la confirmation','Vérifiez WhatsApp','Med Manager attend votre confirmation. Appuyez sur Confirmer sous 24 h pour activer ou modifier vos rappels, ou sur Annuler pour conserver vos réglages.','Confirmez chaque activité séparément.','Revoir mes choix','Autres activités'],
+  es:['Med Manager incluye hasta 28 recordatorios, 4 al día. Al confirmar sustituyes tu horario. STOP MED detiene los recordatorios.',
+   'Quiero recibir recordatorios de Med Manager por WhatsApp.','Solicitar confirmación','Revisa WhatsApp','Med Manager espera tu confirmación. Pulsa Confirmar en 24 horas para activar o cambiar tus recordatorios, o Cancelar para conservar tu configuración.','Confirma cada actividad por separado.','Revisar mis opciones','Otras actividades'],
+  de:['Med Manager umfasst bis zu 28 Erinnerungen, 4 pro Tag. Mit der Bestätigung ersetzen Sie Ihren Zeitplan. STOP MED beendet die Erinnerungen.',
+   'Ich möchte Med Manager-Erinnerungen per WhatsApp erhalten.','Bestätigung anfordern','WhatsApp prüfen','Die Bestätigung für Med Manager steht aus. Tippen Sie innerhalb von 24 Stunden auf Bestätigen, um Erinnerungen zu starten oder zu ändern, oder auf Abbrechen, um Ihre Einstellungen zu behalten.','Bestätigen Sie jede Aktivität einzeln.','Auswahl prüfen','Andere Aktivitäten'],
+  pt:['O Med Manager inclui até 28 lembretes, 4 por dia. A confirmação substitui o horário. STOP MED interrompe os lembretes.',
+   'Quero receber lembretes do Med Manager pelo WhatsApp.','Pedir confirmação','Verifique o WhatsApp','O Med Manager aguarda confirmação. Toque em Confirmar em 24 horas para ativar ou alterar os lembretes ou em Cancelar para manter as definições.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
+ }
+ let sending=false
+ function render(box){
+  if(!active())return false
+  const timeZone=vyvaZone.id
+  const hasCheck=topicsChosen.has(0),hasBrain=topicsChosen.has(1)
+  const w=wellnessLive()&&topicsChosen.has(5)?wellness.settings():null
+  const hasMed=medSelected(), reminder=hasMed&&med.done?med.schedule():null
+  const total=Number(hasMed)+Number(hasCheck)+Number(hasBrain)+Number(!!w)
+  const b=hasBrain?brain.settings():null
+  const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
+  const words=hasMed?medText[language]:null
+  if(hasMed&&!words)return true
+  const channel=({appel:'phone',whatsapp:'whatsapp'})[p?.canal]||(!p&&hasMed?'whatsapp':null)
+  const panel=document.createElement('section')
+  panel.className='nextSteps publicSchedule'
+  box.append(panel)
+  function line(tag,copy){
+   const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
+  }
+  if(location.hash!=='#account-activities'){
+   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[language])
+   if(hasMed)line('p',words[0])
+   if(hasMed&&total>1)line('strong',words[7])
+   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[language])
+   if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
+  }
+  if(!phone||contacts.availability()){
+   line('p',contacts.availability()||'Vérifiez votre numéro de téléphone.')
+   return true
+  }
+  if(hasMed&&!reminder||w&&!wellness.done||!channel||(hasCheck&&!checkin.done)||(hasBrain&&!brain.done)||p&&(!p.jours||!p.heure)||!names[language]||channel==='phone'&&!p.tentatives){
+   line('p','Vérifiez votre mode de contact et votre horaire.')
+   return true
+  }
+  const payload=hasCheck?{phone,language,timeZone,channel,days:p.jours.split(',').map(Number),time:p.heure,
+   retries:channel==='phone'?p.tentatives-1:0,delay:channel==='phone'&&p.tentatives>1?p.delai:0,consent:true}:null
+  const brainPayload=b&&{phone,language,timeZone,consent:true,firstName:contacts.firstName(),mode:({voix:'voice',ecran:'touch',duo:'dual'})[b.mode],
+   games:b.jeux,days:Array.from(b.jours,Number),time:b.heure,start:b.debut,end:b.fin==='sans_fin'?null:b.fin,
+   voiceLevel:Number(b.niveau_voix)||null,touchLevel:Number(b.niveau_ecran)||null,
+   channel:b.canal==='appel'?'phone':'whatsapp',retries:b.canal==='appel'?Number(b.tentatives||1)-1:0,delay:b.canal==='appel'?Number(b.delai)||0:0,
+   ...(b.canal==='whatsapp'&&b.mode!=='ecran'?{whatsappVoiceCall:true}:{})}
+  let medSent=false,requested=false,wellnessSent=false
+  const message=channel==='whatsapp'
+  const controls={}
+  const snapshot=personal.forCheckin()
+  const profile=snapshot.profil||{}
+  if(hasCheck&&!message&&snapshot.proche){
+   payload.proche={...snapshot.proche,participant_first_name:contacts.firstName().slice(0,100)}
+  }
+  let enhanced=false
+  function fields(flags){
+   const input=(key,title,value='')=>{
+    const label=line('label',title+' ')
+    panel.insertBefore(label,action);label.style.display='block'
+    const el=document.createElement('input')
+    el.maxLength=key==="preferred_name"?40:100
+    if(key==='memory'||key==='mood'){el.type='checkbox';el.checked=false;label.className='memoryChoice';label.style.display='flex';label.textContent=''}
+    else el.value=value
+    if(el.type==='checkbox')label.append(el,title)
+    else {label.style.cssText='display:grid;gap:6px;text-align:left;width:min(100%,32rem)';el.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #bba8ce;border-radius:12px;background:white;color:#302339';label.append(el)}
+    controls[key]=el
+   }
+   input('preferred_name','Prénom ou surnom',profile.surnom?.trim()||contacts.firstName())
+   input('memory','Facultatif · J’accepte qu’un service d’intelligence artificielle lise ma conversation après masquage des coordonnées pour écrire de courtes notes. Je souhaite que VYVA retienne mes préférences et mes centres d’intérêt pour les prochains appels et les partage avec mes assistants VYVA. Une courte note sera conservée 60 jours maximum.')
+   if(flags.mood===true)input('mood','Facultatif · Je souhaite que VYVA adapte le ton des appels selon mes échanges récents. Seuls une indication de ton et sa date seront conservées pendant 30 jours maximum, sans évaluation médicale. Envoyez FORGET VYVA pour retirer les deux accords.')
+
+   const info=line('details','')
+   panel.insertBefore(info,action)
+   const summary=document.createElement('summary')
+   summary.textContent='Gérer ma mémoire VYVA'
+   info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
+   enhanced=true
+  }
+  let consent,trialOffers
+  const firstName=contacts.firstName()
+  if(hasMed){
+   const label=line('label','')
+   consent=document.createElement('input')
+   consent.type='checkbox'
+   label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
+  }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
+  if(location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
+    const opt=line('label','')
+    trialOffers=document.createElement('input')
+    trialOffers.type='checkbox'
+    opt.append(trialOffers,' '+({
+      en:'Optional · Send me two personalised WhatsApp messages about the end of my trial and VYVA subscription options.',
+      fr:'Facultatif · Je souhaite recevoir deux messages WhatsApp personnalisés sur la fin de mon essai et les abonnements VYVA.',
+      es:'Opcional · Quiero recibir dos mensajes personalizados por WhatsApp sobre el fin de mi prueba y las suscripciones de VYVA.',
+      de:'Optional · Ich möchte zwei persönliche WhatsApp-Nachrichten zum Ende meiner Testphase und zu VYVA-Abos erhalten.',
+      pt:'Opcional · Quero receber duas mensagens personalizadas pelo WhatsApp sobre o fim do período experimental e as subscrições da VYVA.'
+    })[language])
+   }
+  const offers=()=>trialOffers?.checked?{trialOfferName:firstName}:{}
+  const action=line('button',words?.[2]||'Recevoir la confirmation')
+  action.type='button';action.className='primary'
+  const note=line('p','')
+  if(total>1)line('small','Une confirmation par programme.')
+  if(w)line('small','Bien-être · '+(w.canal==='appel'?'Appel automatique. ':'')+(w.mode!=='voix'?'Lien vidéo sur WhatsApp. ':'')+'Pour arrêter, envoyez STOP WELLNESS.')
+  if(brainPayload?.whatsappVoiceCall)line('small','À l’heure choisie, ouvrez le message Brain Coach et touchez le bouton pour appeler sur WhatsApp.')
+  if(b)line('small',(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
+  if(hasCheck)line('small','Pour tout arrêter, envoyez STOP VYVA.')
+  note.setAttribute('role','status')
+  if(hasCheck&&!message){
+   action.disabled=true
+   fetch('https://v2.vyva.life/api/public/checkin/memory-enabled',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(4500)})
+    .then(r=>r.ok?r.json():null).then(flags=>{if(flags?.enabled===true&&panel.isConnected)fields(flags)})
+    .catch(()=>{}).finally(()=>{action.disabled=false})
+  }
+  action.onclick=async()=>{
+   if(sending||action.disabled)return
+   if(hasMed&&!consent.checked){note.textContent=words[1];consent.focus();return}
+   if(trialOffers?.checked&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+    note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
+   }
+   if(enhanced)payload.form={
+    preferred_name:controls.preferred_name.value,topics:profile.sujets||[],
+    // The existing confirmation API requires all three keys, even when unset.
+    other_topic:'',style:'',avoid_topics:'',
+    memory:controls.memory.checked,ai_memory:controls.memory.checked,...(controls.mood?{mood:controls.mood.checked}:{})
+   }
+   if(enhanced){
+    const v=payload.form.preferred_name,limit=40
+    if(v.length>limit||/[\p{C}\p{Zl}\p{Zp}{}@]|https?:|www\.|[\p{L}\d_-]+\.[\p{L}]{2,}/iu.test(v)||/(?:^|[^\p{L}])(?:ignore\p{L}*|disregard|instructions?|prompt|system|assistant|override|forget|reveal|execute|send|call|tell|remember|oublie\p{L}*|révèle|appelle|envoie|olvida|envía|llama|revela|instrucciones|ignora\p{L}*|anweisung\p{L}*|vergiss|dimentica|istruzioni|esqueça|instruções|تجاهل|تعليمات|اتصل)(?!\p{L})/iu.test(v)||(v&&!/^[\p{L}\p{M} .’'-]+$/u.test(v))){
+     note.textContent='Ce champ ne peut pas être enregistré. Utilisez '+limit+' caractères maximum, sans lien ni consigne.'
+     controls.preferred_name.focus?.();return
+    }
+   }
+   sending=true
+   const locked=[...box.querySelectorAll('button:enabled,input:enabled,select:enabled')]
+   locked.forEach(b=>b.disabled=true)
+   action.textContent='Envoi en cours…'
+   try{
+    if(brainPayload&&!requested){
+     const result=await confirmActivity('brain',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...brainPayload,...offers()}),
+      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+     })
+     if(result.status!==202||(await result.json()).status!=='pending'){
+      note.textContent=result.status===400?'Vérifiez les dates et les horaires de Brain Coach.':result.status===429?'Vérifiez WhatsApp ou réessayez dans une minute.':'Brain Coach indisponible pour ce programme. Aucune séance activée.'
+      return
+     }
+     requested=true
+    }
+    if(w&&!wellnessSent){
+     const result=await confirmActivity('wellness',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,...offers(),phone,language,timeZone,consent:true}),
+      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+     })
+     if(result.status!==202||(await result.json()).status!=='pending'){
+      note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+(result.status===400?'Vérifiez votre programme bien-être.':'Confirmation bien-être indisponible. Vérifiez WhatsApp avant de réessayer.')
+      return
+     }
+     wellnessSent=true
+    }
+    if(hasMed&&!medSent){
+     const result=await confirmActivity('med',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true,...(trialOffers?.checked?{firstName,trialOffers:true}:{})}),
+      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+     })
+     if(result.status!==202||(await result.json()).status!=='pending'){
+      note.textContent=({fr:'Rappel non confirmé. Vérifiez le numéro mobile, les horaires et WhatsApp.',en:'Reminder not confirmed. Check your mobile number, times and WhatsApp.',de:'Erinnerung nicht bestätigt. Bitte prüfen Sie Mobilnummer, Uhrzeiten und WhatsApp.',es:'Recordatorio sin confirmar. Revisa el móvil, los horarios y WhatsApp.',pt:'Lembrete por confirmar. Verifique o número de telemóvel, os horários e o WhatsApp.'})[language]
+      return
+     }
+     medSent=true
+     line('small',words[4])
+    }
+    if(hasCheck){
+    const res=await confirmActivity('checkin',{
+     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,...offers()}),
+     credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+    })
+    if(res.status===422){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Impossible d’activer les alertes. Vérifiez les coordonnées de votre proche et vos choix.';return}
+    if(res.status===429){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Vérifiez WhatsApp ou réessayez dans une minute.';return}
+    if(res.status!==202||(await res.json()).status!=='pending')throw Error()
+    }
+    if(!box.contains(panel))return
+    const title=document.createElement('h2')
+    title.textContent=words?.[3]||'Vérifiez WhatsApp'
+    box.replaceChildren(title,panel)
+    panel.replaceChildren();panel.className='nextSteps'
+    if(hasMed){
+     line('p',words[4])
+     if(total>1)line('p',words[5])
+    }else{
+    line('p','VYVA a envoyé '+(total>1?total+' demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')
+    if(w||hasBrain||total>1)line('p',total>1?'Confirmez chaque programme séparément dans WhatsApp.':w?'Confirmez le message pour activer vos séances bien-être.':'Confirmez dans le message pour activer Brain Coach.')
+    else line('p','Appuyez sur « '+({fr:'Confirmer',es:'Confirmar',en:'Confirm',de:'Bestätigen',pt:'Confirmar'})[language]+' » dans le message pour activer '+(channel==='phone'?'vos appels.':'vos messages WhatsApp.'))
+    }
+    if(topicsChosen.has(5)){if(!w)line('p','Les séances bien-être ne sont pas programmées automatiquement.');practice.links(panel)}
+    if(!hasMed)line('small','La demande expire dans 24 h.')
+    const back=line('button',words?.[6]||'Revoir mes choix')
+    back.onclick=()=>journey.start(false)
+    title.tabIndex=-1;title.focus()
+   }catch{
+    note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.'
+   }finally{
+    sending=false
+    locked.forEach(b=>b.disabled=false)
+    action.textContent=words?.[2]||'Recevoir la confirmation'
+   }
+  }
+  return true
+ }
+ return {active,render,locked:()=>sending}
+})()

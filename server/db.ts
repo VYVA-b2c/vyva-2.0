@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "../shared/schema.js";
+import { databasePoolOptions } from "./db-pool-options.js";
 
 const { Pool } = pg;
 
@@ -37,5 +38,8 @@ function normalizeDatabaseUrl(value: string): string {
 
 const databaseUrl = normalizeDatabaseUrl(rawDatabaseUrl);
 
-export const pool = new Pool({ connectionString: databaseUrl });
+export const pool = new Pool({
+  connectionString: databaseUrl,
+  ...databasePoolOptions(databaseUrl, process.env.VERCEL === "1"),
+});
 export const db = drizzle(pool, { schema });

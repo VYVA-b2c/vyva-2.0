@@ -1,3 +1,4 @@
+import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
@@ -83,6 +84,7 @@ import resendWebhooksRouter from "./routes/resendWebhooks.js";
 import { authRouter } from "./routes/auth.js";
 import { accountAuditRequestContext } from "./lib/accountAuditContext.js";
 import { accountAuditRouter } from "./routes/accountAudit.js";
+import { consoleHandoff } from "./routes/consoleHandoff.js";
 import { authMiddleware, requireAdminUser, requireUser } from "./middleware/auth.js";
 import { getVyvaHealthCallingDiagnostic } from "./routes/vyvaHealthCallingDiagnostic.js";
 import { getPrivateCallingChallenge, postPrivateCallingEvent, getMarketCallingChallenge, postMarketCallingEvent } from "./routes/vyvaHealthPrivateCalling.js";
@@ -159,6 +161,8 @@ import specialistsRouter from "./routes/specialists.js";
 import careFinderRouter from "./routes/careFinder.js";
 import expertCareRouter from "./routes/expertCare.js";
 import offersRouter, { analyzeOfferDocumentHandler } from "./routes/offers.js";
+import personalAdvisorRouter, { advisorReadinessHandler } from "./routes/personalAdvisor.js";
+import { advisorBridgeRouter, advisorToolsRouter } from "./routes/personalAdvisorTools.js";
 import { readDocumentHelpHandler } from "./routes/documentHelpReader.js";
 import utilitiesRouter from "./routes/utilities.js";
 import checkinsRouter, { analyzeCheckinHandler, checkinHistoryHandler, sharedCheckinReportHandler } from "./routes/checkins.js";
@@ -171,7 +175,8 @@ import learningRouter from "./routes/learning.js";
 import { learningImageHandler } from "./routes/learningImages.js";
 import motivationRouter from "./routes/motivation.js";
 import { dbHealthHandler } from "./routes/dbHealth.js";
-import { db } from "./db.js";
+import { db, pool } from "./db.js";
+import { accountBooking } from "./lib/consumerTrial.mjs";
 import vyvaDemoRouter from "./routes/vyvaDemo.js";
 import { getGooglePlacesApiKey, getGooglePlacesApiKeySource } from "./lib/googlePlacesKey.js";
 import { googlePlaceDetailsUrl } from "./lib/googlePlacesUrl.js";
@@ -272,7 +277,31 @@ app.post(
   express.raw({ type: "application/json", limit: "32kb" }),
   brainWhatsAppResults,
 );
+// Same-origin account bookings. The frame never receives a session token or an entitlement.
+app.post("/api/account/activities/:activity/confirm",
+  rateLimit({ windowMs:60000,limit:10 }), (req,res,next)=>express.json({limit:req.params.activity==="med"?"48kb":"2kb"})(req,res,next), authMiddleware, requireUser,
+  async (req,res) => {
+    res.set("Cache-Control","private, no-store");
+    if (process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
+        !req.user?.authProvider || !req.is("application/json")) return res.sendStatus(403);
+    const profile=req.get("X-VYVA-Profile");
+    if (!profile || profile.length>128) return res.sendStatus(400);
+    try {
+      // Med Manager shares the trial and verifies the paid period and destination server-side.
+      if (req.params.activity==="med") return await accountMed(req,res);
+      const booking=process.env.B2C_PUBLIC_TRIAL === 'true' ? await accountBooking(pool,req.user.id,profile,req.body?.phone) : {};
+      if (!booking) return res.sendStatus(403);
+      res.locals.accountBooking=booking;
+      switch (req.params.activity) {
+        case "brain": return await confirmBrain(req,res);
+        case "wellness": return await confirmWellness(req,res);
+        case "checkin": return await requestWeeklyCheckin(req,res);
+        default: return res.sendStatus(404);
+      }
+    } catch { return res.sendStatus(503); }
+  });
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
+app.post("/api/public/med/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"48kb"}), confirmMed);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
 app.post("/api/public/brain/session/preview", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), previewBrain);
@@ -347,6 +376,15 @@ const sharedCoachLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
 app.post("/api/shared-coach/v1", sharedCoachLimiter, express.json({limit:"64kb"}), sharedCoach);
+const advisorMachineLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 300,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+app.use("/api/public/advisor", advisorMachineLimiter, advisorToolsRouter);
+app.use("/api/internal/advisor", advisorMachineLimiter, advisorBridgeRouter);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
@@ -413,6 +451,7 @@ app.use("/api/integrations/care-operations/whatsapp-private-checkins", careOpera
 app.use("/api/integrations/website-leads", websiteLeadIntegrationRouter);
 app.use("/api/contact-policy", contactPolicyRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/admin/console-handoff", consoleHandoff);
 app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
@@ -458,9 +497,11 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 app.get("/api/health/db", authMiddleware, requireAdminUser, dbHealthHandler);
+app.get("/api/admin/advisor/readiness", rateLimit({ windowMs: 60000, limit: 30 }), authMiddleware, requireAdminUser, advisorReadinessHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
+app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);
@@ -476,6 +517,13 @@ app.use("/api/social", authMiddleware, socialRoomsRouter);
 app.get("/api/senior-home-finder/shared/:token", sharedSeniorHomeFinderReportHandler);
 app.post("/api/advisors/sabio/share", authMiddleware, requireUser, createSeniorHomeFinderShareHandler);
 app.use("/api/advisors", authMiddleware, requireUser, advisorsRouter);
+app.use("/api/advisor", rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+}), authMiddleware, requireUser, requireEntitlement("voice_assistant"), personalAdvisorRouter);
 app.use("/api/benefits", authMiddleware, requireUser, benefitsRouter);
 app.use("/api/meds/adherence-report", authMiddleware, requireUser, requireEntitlement("medication_tracking"), medsAdherenceRouter);
 app.use("/api/meds/refill-notifications", authMiddleware, requireUser, requireEntitlement("medication_tracking"), medicationRefillPushRouter);

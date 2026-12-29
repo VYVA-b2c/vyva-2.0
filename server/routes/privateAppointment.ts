@@ -98,10 +98,10 @@ export async function handlePrivateReplies(payload:unknown,secret:string) {
   return handled;
 }
 
-export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string,check?:(info:unknown)=>boolean){
+export async function isolatedLine(c:Pick<Booking,'route'>,key:string,language:string,check?:(info:unknown)=>boolean,pin=process.env.PRIVATE_CHECKIN_TRUNK_HASH){
   const response=await fetch("https://api.elevenlabs.io/v1/convai/phone-numbers",{...opts(),headers:{"xi-api-key":key}});
   if(!response.ok)return false;
-  if(!separateTrunk(await response.json(),c,process.env.PRIVATE_CHECKIN_TRUNK_HASH))return false;
+  if(!separateTrunk(await response.json(),c,pin))return false;
   const info=await fetch("https://api.elevenlabs.io/v1/convai/agents/"+agent,{...opts(),headers:{"xi-api-key":key}});
   if(!info.ok)return false;
   const config=await info.json();
