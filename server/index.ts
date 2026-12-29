@@ -3,6 +3,7 @@ import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
+import { activityRateLimit } from "./lib/activityRateLimit.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import cors from "cors";
 import { sql } from "drizzle-orm";
@@ -277,7 +278,7 @@ app.post(
 );
 // Same-origin account bookings. The frame never receives a session token or an entitlement.
 app.post("/api/account/activities/:activity/confirm",
-  rateLimit({ windowMs:60000,limit:10 }), (req,res,next)=>express.json({limit:req.params.activity==="med"?"48kb":"2kb"})(req,res,next), authMiddleware, requireUser,
+  activityRateLimit(10), (req,res,next)=>express.json({limit:req.params.activity==="med"?"48kb":"2kb"})(req,res,next), authMiddleware, requireUser,
   async (req,res) => {
     res.set("Cache-Control","private, no-store");
     if (process.env.ACCOUNT_ACTIVITIES_ENABLED !== "true" || req.get("origin") !== "https://v2.vyva.life" ||
@@ -302,7 +303,7 @@ app.post("/api/account/activities/:activity/confirm",
     } catch { return res.sendStatus(503); }
   });
 app.post("/api/public/brain/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmBrain);
-app.post("/api/public/med/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"48kb"}), confirmMed);
+app.post("/api/public/med/confirm", activityRateLimit(10), express.json({limit:"48kb"}), confirmMed);
 app.post("/api/public/wellness/confirm", rateLimit({ windowMs:60000,limit:10 }), express.json({limit:"2kb"}), confirmWellness);
 app.post("/api/public/brain/session", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), playBrain);
 app.post("/api/public/brain/session/preview", rateLimit({ windowMs:60000,limit:30 }), express.json({limit:"1kb"}), previewBrain);
@@ -492,7 +493,7 @@ app.get("/api/health/db", authMiddleware, requireAdminUser, dbHealthHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
-app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
+app.get("/api/profile/med", activityRateLimit(30), authMiddleware, requireUser, accountMed);
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);
