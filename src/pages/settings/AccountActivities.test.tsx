@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({getToken:()=>"test-token"}));
 vi.mock("@/i18n", () => ({useLanguage:()=>({language:"en"})}));
 
 const origin = "https://vyva-demo.mokadigital.chatgpt.site";
-const result = {nickname:"Alex", topics:["lecture"],completed:true,language:"fr",phone:"",revision:"opaque"};
+const result = {nickname:"Alex", topics:["lecture"],completed:true,language:"fr",medicineCountry:"ES",phone:"",revision:"opaque"};
 function open() {
   render(<MemoryRouter><AccountActivities /></MemoryRouter>);
   const child = (screen.getByTitle("My activities") as HTMLIFrameElement).contentWindow!;
@@ -36,7 +36,7 @@ it("limits disclosure to the exact wizard and keeps consent out of explicit save
   await send("ready",origin,window);
   expect(api).not.toHaveBeenCalled();
   await send("ready");
-  expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],completed:true,language:"fr",phone:""},origin);
+  expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],completed:true,language:"fr",medicineCountry:"ES",phone:""},origin);
   await send("loaded");
   await send("save");
   expect(api.mock.calls.map(([url])=>url)).toEqual(["/api/profile/companion","/api/profile/med","/api/profile/companion"]);
@@ -58,6 +58,6 @@ it("discloses only the paid destination suffix, never the subscription revision"
   const {send,post}=open();
   await send("ready");
   expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],
-    completed:true,language:"fr",phone:"",medLastFour:"1234"},origin);
+    completed:true,language:"fr",medicineCountry:"ES",phone:"",medLastFour:"1234"},origin);
   expect(api.mock.calls[1][1].headers).toEqual({"X-VYVA-Profile":"owner"});
 });

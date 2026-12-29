@@ -40,3 +40,11 @@ it("rejects consent, phone lookup, scheduling and stale writes", async () => {
   expect((await request("actor","owner",{topics:[],revision:"old"})).sendStatus).toHaveBeenCalledWith(409);
   expect(execute).toHaveBeenCalledTimes(1);
 });
+
+it.each([["fr","FR"],["Spain","ES"],["España","ES"],["FR","FR"],["Other",""],[null,""]])("uses only the active profile country %s for the medicine catalogue", async (country_code, expected) => {
+  execute.mockResolvedValueOnce({rows:[{id:"owner", country_code, language:"en", phone:"+34600000000",section:null}]});
+  const response = await request("actor","owner");
+  const data = response.json.mock.calls[0][0];
+  expect(data.medicineCountry).toBe(expected);
+  expect(data).not.toHaveProperty("country_code");
+});
