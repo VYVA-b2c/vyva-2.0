@@ -18,7 +18,12 @@ modulesRouter.use(rateLimit({
   message: { error: "Too many requests. Try again shortly." },
 }));
 
-const enabled = () => process.env.MODULE_CHOICE_ENABLED === "true";
+// A private rollout is restricted to the signed-in owner's direct profile.
+// A configured restriction takes precedence over the public switch.
+const testOwner = () => process.env.MODULE_CHOICE_TEST_OWNER?.trim();
+const enabled = (req: Request) => process.env.MODULE_CHOICE_TEST_OWNER !== undefined
+  ? Boolean(testOwner()) && req.user?.id === testOwner()
+  : process.env.MODULE_CHOICE_ENABLED === "true";
 const keys = MODULES.map((module) => module.key) as [ModuleKey, ...ModuleKey[]];
 const choiceSchema = z.object({ on: z.array(z.enum(keys)).max(keys.length) }).strict();
 
@@ -31,6 +36,9 @@ async function chooser(req: Request, res: Response) {
   res.set("Cache-Control", "private, no-store");
   if (!req.user?.authProvider) return void res.sendStatus(401);
   const context = await getActiveProfileContext(req.user.id);
+  if (testOwner() && (context.profileId !== testOwner() || context.role !== "elder")) {
+    return void res.sendStatus(403);
+  }
   if (!context.profileId) return void res.status(409).json({ error: "No care profile selected" });
   if (context.role && !["elder", "caregiver"].includes(context.role)) return void res.sendStatus(403);
   return { profileId: context.profileId, role: context.role };
@@ -45,7 +53,8 @@ function present(rows: Saved[]) {
 }
 
 modulesRouter.get("/", async (req, res) => {
-  if (!enabled()) return void res.json({ enabled: false, modules: [] });
+  res.set("Cache-Control", "private, no-store");
+  if (!enabled(req)) return void res.json({ enabled: false, modules: [] });
   try {
     const person = await chooser(req, res);
     if (person) res.json({ enabled: true, modules: present(await saved(person.profileId)) });
@@ -56,7 +65,7 @@ modulesRouter.get("/", async (req, res) => {
 });
 
 modulesRouter.put("/", async (req, res) => {
-  if (!enabled()) return void res.sendStatus(404);
+  if (!enabled(req)) return void res.sendStatus(404);
   const choice = choiceSchema.safeParse(req.body);
   if (!choice.success) return void res.sendStatus(400);
   try {
@@ -84,7 +93,7 @@ modulesRouter.put("/", async (req, res) => {
 });
 
 modulesRouter.post("/life-book/open", async (req, res) => {
-  const config = enabled() ? lifeBookConfig() : null;
+  const config = enabled(req) ? lifeBookConfig() : null;
   if (!config) return void res.sendStatus(404);
   try {
     const person = await chooser(req, res);

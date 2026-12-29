@@ -77,6 +77,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test("private rollout allows only the direct elder, even if the global switch changes", async () => {
+  vi.stubEnv("MODULE_CHOICE_ENABLED", "false");
+  vi.stubEnv("MODULE_CHOICE_TEST_OWNER", "user_1");
+  state.profileId = "user_1";
+  await choose("life_stories").expect(200);
+  await open().expect(200);
+  vi.stubEnv("MODULE_CHOICE_ENABLED", "true");
+  await call("get").set("x-test-user", "other").expect(200, { enabled: false, modules: [] });
+  await choose().set("x-test-user", "other").expect(404);
+  await open().set("x-test-user", "other").expect(404);
+  state.role = "caregiver";
+  await open().expect(403);
+  state.role = "elder";
+  state.profileId = "other";
+  await call("get").expect(403);
+  await choose().expect(403);
+  await open().expect(403);
+  vi.stubEnv("MODULE_CHOICE_TEST_OWNER", " ");
+  await open().expect(404);
+  expect(os).toHaveBeenCalledTimes(1);
+});
+
 test("nothing is offered or saved while module choice is off", async () => {
   vi.stubEnv("MODULE_CHOICE_ENABLED", "false");
   await call("get").expect(200, { enabled: false, modules: [] });
