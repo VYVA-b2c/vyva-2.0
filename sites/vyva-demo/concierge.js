@@ -78,7 +78,7 @@ const concierge=(()=>{
  function update(p){
   if(p.action==='fermer'){topicsChosen.delete(4);reset();return 'Conciergerie fermée.'}
   if(box.hidden)open(true)
-  if(p.activites)for(const v of p.activites.split(',')){let i=['discussion','memoire','medicaments','sante'].indexOf(v.trim());if(i>=0)topicsChosen.add(i)}
+  if(p.activites)for(const v of p.activites.split(',')){let i=['discussion','memoire','medicaments','sante','concierge','bien_etre','conseil'].indexOf(v.trim());if(i>=0)topicsChosen.add(i)}
   const err=apply(p)
   if(err){$('#coError').textContent=err;return err}
   edit='';draw();return info()

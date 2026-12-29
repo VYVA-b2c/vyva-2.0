@@ -1,8 +1,8 @@
 const journey=(()=>{
- const modules=[checkin,brain,med,health,concierge,wellness],ids=['check','brain','med','health','concierge','wellness']
+ const modules=[checkin,brain,med,health,concierge,wellness,advisor],ids=['check','brain','med','health','concierge','wellness','conseil']
  const names=topics.map(topic=>topic[1])
- const codes=['discussion','memoire','medicaments','sante','concierge','bien_etre']
- const tools=['appels_bouygues','brain_coach_bouygues','med_manager_bouygues','assistant_sante_bouygues','concierge_bouygues','bien_etre_bouygues']
+ const codes=['discussion','memoire','medicaments','sante','concierge','bien_etre','conseil']
+ const tools=['appels_bouygues','brain_coach_bouygues','med_manager_bouygues','assistant_sante_bouygues','concierge_bouygues','bien_etre_bouygues','conseils_bouygues']
  const box=document.createElement('div')
  box.id='journey';box.hidden=true;$('main').append(box)
  let phase='',spoken=false,send=()=>{}
@@ -22,6 +22,7 @@ const journey=(()=>{
   const btn=b.querySelector('.medok')
   if(btn&&['check','med'].includes(b.id))btn.textContent='Continuer →'
   if(review&&btn&&i===5&&list().length===1){btn.textContent='Voir mon programme →';return}
+  if(review&&btn&&onlyAdvisor()){btn.textContent='Voir ma demande →';return}
   if(review&&btn){
    const n=list().find(j=>j!==i&&!modules[j].done)
    btn.textContent=((i===0||n===undefined)&&!personal.hasProfile)?'Continuer →':n!==undefined?'Suite · '+names[n]+' →':contacts.ready(box)?'Voir mon récapitulatif →':'Passer aux coordonnées →'
@@ -33,11 +34,13 @@ const journey=(()=>{
  }
  function intro(i){
   if(i===5)return 'Bien-être. L’écran interprète la réponse. Posez cette question sans utiliser les outils des autres activités. '+wellness.info()
+  if(i===6&&!advisorVoice)return advisor.info()
   return progress(i)+' · '+names[i]+' déjà ouverte. Utilisez '+tools[i]+'. '+modules[i].info()+' '+personal.context()
  }
  function open(i,edit=false){
   close()
 
+  if(i!==6&&advisor.visible)advisor.hide()
   if(edit)modules[i].revise()
   modules[i].open(spoken)
   return intro(i)
@@ -66,8 +69,10 @@ const journey=(()=>{
   return personal.update(p)
  }
  function onlyWellness(){return !wellnessScheduling&&list().length===1&&list()[0]===5}
+ // On demand, so Personal Advisor alone needs no profile, phone number or address.
+ function onlyAdvisor(){return list().length===1&&list()[0]===6}
  function route(){
-  if(onlyWellness()&&wellness.done)return showEnd('review')
+  if(onlyWellness()&&wellness.done||onlyAdvisor()&&advisor.done)return showEnd('review')
   const n=pending()
   if(list().length&&(n===undefined||list().includes(0)&&checkin.done)){
    if(!personal.hasProfile)return prefs('profil')
@@ -92,6 +97,7 @@ const journey=(()=>{
  }
  function confirmChoices(){
   if(onlyWellness())return 'Votre programme bien-être est visible. Aucune séance automatique.'
+  if(onlyAdvisor())return 'La demande d’exemple est visible. Aucune recherche effectuée.'
   if(checkinInvite.active())return contacts.availability()||'Vérifiez le récapitulatif. Appuyez sur « Recevoir la confirmation ». Confirmez ensuite dans le message WhatsApp de VYVA.'
   if(phase!=='review'||pending()!==undefined||!contacts.ready(box))return 'Vérifiez vos choix.'
   return showEnd('finished')
@@ -149,6 +155,17 @@ const journey=(()=>{
     box.querySelector('h2').textContent='Mon programme bien-être'
     button(box,'Revoir mes activités',()=>{home();return 'Retour à la sélection.'})
     focus();return note.textContent
+   }
+  }
+  if(list().includes(6)){
+   const add=(tag,text,cls)=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;box.append(el)}
+   if(advisor.warning())add('p',advisor.warning(),'advisorAlert')
+   if(onlyAdvisor())add('blockquote','« '+advisor.example()+' »','advisorExample')
+   add('p','Conseils personnalisés · '+advisor.notice,'advisorNote')
+   if(onlyAdvisor()){
+    box.querySelector('h2').textContent='Ma demande'
+    button(box,'Revoir mes activités',()=>{home();return 'Retour à la sélection.'})
+    focus();return advisor.notice
    }
   }
   personal.review(box,k=>{const message=prefs(k);if(spoken)send(message)},list().includes(0)&&!checkin.message())
