@@ -98,6 +98,9 @@ it("stores market and health STOP requests on the dedicated webhook while calls 
   vi.stubEnv("META_FR_SECRET", "fixture-fr-app");
   vi.stubEnv("BC_WHATSAPP_SENDERS", JSON.stringify({fr_sender:{accountId:"123456",phoneId:"654321",tokenEnv:"META_FR_TOKEN",appSecretEnv:"META_FR_SECRET",verifyTokenEnv:"META_FR_VERIFY"}}));
   const values = vi.fn().mockResolvedValue(undefined);
+  // No check-in was sent to this person, so nothing is passed on as an answer to one.
+  const none = vi.fn().mockResolvedValue([]);
+  database.select.mockReturnValue({from:()=>({where:()=>({limit:none,orderBy:()=>({limit:none})})})});
   database.transaction.mockImplementation(async fn=>fn({execute:vi.fn(),select:()=>({from:()=>({where:()=>({limit:vi.fn().mockResolvedValue([])})})}),insert:()=>({values})}));
   function stop(account:string,phone:string,messageId:string,secret:string) {
     const payload={object:"whatsapp_business_account",entry:[{id:account,changes:[{field:"messages",value:{metadata:{phone_number_id:phone},messages:[{id:messageId,from:tester,timestamp:String(Math.floor(Date.now()/1000)),type:"text",text:{body:"STOP"}}]}}]}]};
