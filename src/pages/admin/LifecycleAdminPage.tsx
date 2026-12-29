@@ -312,6 +312,7 @@ function loginAccountDeleteNoticeFor(intake: Intake, result: JsonRecord): AdminA
       releasedContacts.length ? `Released: ${releasedContacts.join(", ")}.` : "Released the login contact.",
       disabledProfileIds.length ? `Closed ${disabledProfileIds.length} owned profile${disabledProfileIds.length === 1 ? "" : "s"}.` : "No owned app profile needed closing.",
       `${revokedMembershipCount} care-team membership${revokedMembershipCount === 1 ? "" : "s"} revoked; ${resetInviteCount + revokedInviteCount} invitation${resetInviteCount + revokedInviteCount === 1 ? "" : "s"} updated.`,
+      ...(numberValue(result.deleted_life_book_count) > 0 ? ["Their Life Book was deleted."] : []),
     ],
   };
 }
@@ -1456,7 +1457,7 @@ export default function LifecycleAdminPage() {
     }
 
     const loginLabel = mapping.login_email || mapping.login_phone || mapping.login_uid;
-    const confirmation = window.prompt(`Delete login account ${loginLabel}? This frees its email/mobile for a new signup and revokes this login's access. Type DELETE LOGIN to continue.`);
+    const confirmation = window.prompt(`Delete login account ${loginLabel}? This frees its email/mobile for a new signup and revokes this login's access. If they have a Life Book, all their stories, recordings and books are deleted for good, so make sure they have downloaded any copy they want. Type DELETE LOGIN to continue.`);
     if (confirmation !== "DELETE LOGIN") return;
 
     setBusyAction(`delete-login:${mapping.login_uid}`);
