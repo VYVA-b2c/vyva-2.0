@@ -16,6 +16,52 @@ const medicineHub=(()=>{
  }
  const css=document.createElement('style')
  css.textContent='.mh{color:#291841;font:500 18px/1.4 Inter,system-ui;overflow-wrap:anywhere}.mh [hidden]{display:none!important}.mh nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.mh :is(button,a,input,select,textarea){display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#562093;border:1px solid #d6c6eb;border-radius:14px;min-height:48px;min-width:0;padding:10px;font:inherit;text-decoration:none;text-align:center;cursor:pointer;box-sizing:border-box;white-space:normal;width:100%;margin:0}.mh :is(input,textarea,select){text-align:left;color:#241733;cursor:text}.mh button:hover,.mh a:hover{background:#f6eeff}.mh button.main,.mh a.main{color:white;background:#6823ad;font-weight:700}.mh svg{flex:none}.mh :focus-visible{outline:3px solid #923fe0;outline-offset:2px}.mh label,.mh p,.mh a,.mh>button{margin:10px 0;display:block}.mh>button,.mh a{display:flex}.mh label{font-weight:600}.mh h2{font:700 1.4em/1.2 Inter,system-ui;margin:0 0 16px}.mh small{display:block;color:#61536d;font-size:16px}.mh dialog,dialog.mh{width:min(94vw,560px);max-height:88dvh;overflow:auto;background:white;border:none;border-radius:24px;padding:24px;box-sizing:border-box;margin:auto}dialog.mh::backdrop{background:#24133288}.mh [role=alert]{color:#883700}.mh :invalid:user-invalid{border-color:#a33900}.mh .entry{padding:10px;border-radius:12px;background:#f6f1fc;margin:8px 0}.mh button:disabled{opacity:.6}@media(max-width:520px){.mh{font-size:16px}.mh nav>*{flex-direction:column;padding:8px 4px}dialog.mh{padding:18px}}'
+ css.textContent+=` 
+   .mh{font-family:inherit;font-size:1rem}
+   .mh h2{font-family:inherit}
+   dialog.mh h2{font-family:var(--display,Georgia,serif);font-size:1.55rem;letter-spacing:-.02em}
+   .tools:has(.mhVoice) #speak{display:none!important}
+   body main header .tools button.mhVoice{display:inline-flex;flex:none;align-items:center;justify-content:center;width:46px;height:46px;padding:0;margin:0;border:0;border-radius:50%;background:#6826ae;color:white}
+   body main header .tools button.mhVoice:hover{background:#501989}
+   .mhVoice svg{width:26px;height:26px}
+   #med .mh{container-type:inline-size;margin:4px 0 0;width:100%}
+   #med .mh .mhLinks{box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:none;gap:0;padding:4px;margin:0;border:0;border-radius:16px;background:#f8f5fc}
+   #med .mh .mhLinks button{position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:48px;color:#422563;font:inherit;font-size:1rem;font-weight:600;line-height:1.25;letter-spacing:-.015em;border:0;background:transparent;padding:9px 6px;border-radius:12px}
+   #med .mh .mhLinks button svg{color:#702bb4;width:21px;height:21px;stroke-linecap:round;stroke-linejoin:round}
+   #med .mh .mhLinks button+button:before{content:"";position:absolute;left:0;height:28px;width:1px;background:#e4d8f1}
+   #med .mh .mhLinks button:hover,#med .mh .mhLinks button:focus-visible{background:#eee5fb;color:#551994}
+
+   #med .mh .mhLinks button{margin:0;width:100%;box-sizing:border-box;font-family:inherit;min-width:0;align-self:stretch}
+   #med .rxPanel .rxScan button{margin:0;display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.25}
+   #med .rxPanel .rxScan button svg{flex:none}
+   #med .rxPanel .rxScan{margin:0 0 4px;gap:12px;align-items:stretch}
+   #med .rxPanel .rxHint:empty,#med .rxPanel .rxSource:empty,#med .rxPanel .rxMatches:empty{display:none!important}
+   #med .rxPanel .rxField{margin:0}
+   #med .mh .mhLinks button span{min-width:0;overflow-wrap:normal;hyphens:auto}
+   #med .mh .mhLinks button:focus-visible{outline:3px solid #923fe0}
+   @container (max-width:48rem){
+    #med .mh .mhLinks button{flex-direction:column;justify-content:center;gap:6px;padding:10px 4px;font-size:.96rem}
+    #med .mh .mhLinks button+button:before{top:calc(50% - 14px)}
+   }
+   @container (max-width:37rem){
+    #med .mh .mhLinks{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #med .mh .mhLinks button{flex-direction:row;justify-content:flex-start;gap:8px;padding:8px;text-align:left}
+    #med .mh .mhLinks button:nth-child(3):before{display:none}
+   }
+   @container (max-width:23rem){
+    #med .mh .mhLinks button{padding:7px;gap:6px}
+    #med .mh .mhLinks button svg{width:18px;height:18px}
+   }
+   @container (max-width:20rem){
+    #med .mh .mhLinks button{flex-direction:column;text-align:center;justify-content:center}
+   }
+   @container (max-width:17rem){
+    #med .mh .mhLinks{grid-template-columns:1fr}
+    #med .mh .mhLinks button{flex-direction:row;justify-content:flex-start;text-align:left}
+    #med .mh .mhLinks button:before{display:none}
+   }
+   @media (max-width:510px){#med .rxPanel .rxScan button svg{display:none}}
+`
  document.head.append(css)
  const icons=['M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3','M3 3v18h18M7 16l5-6 4 3 5-8','M3 4h18v5H3zM5 9v12h14V9M10 13h4','M12 2l9 4v6q0 6-9 10Q3 18 3 12V6zM12 8v7M9 11.5h6','M3 4q6-1 9 2 3-3 9-2v15q-6-1-9 2-3-3-9-2zM12 6v15']
  const node=(p,k,v='',c='')=>{const n=document.createElement(k);n.textContent=v;n.className=c;p.append(n);return n}
@@ -27,8 +73,8 @@ const medicineHub=(()=>{
  const link=(p,v,url)=>{const a=node(p,'a',v);a.href=url;a.rel='noopener noreferrer';a.target='_blank';return a}
  const notes=[]
  let close=()=>{}
- function clear(){close();notes.length=0}
- window.addEventListener('pagehide',clear)
+ function clear(){close();notes.length=0;document.querySelector('.tools .mhVoice')?.remove()}
+ window.addEventListener('pagehide',()=>{close();notes.length=0})
  function mount(parent,lang,context){
    const t=(copy[lang]||copy.en).split('|')
    const words=fold(numerals[Object.keys(copy).indexOf(lang)]||numerals[0]).split(' ')
@@ -41,9 +87,17 @@ const medicineHub=(()=>{
      return numbers.length===1?String(numbers[0]):''
    }
    const root=node(parent,'div','','mh');root.dataset.verbatim=''
-   btn(root,t[0],()=>open(0),'main',0)
-   const nav=node(root,'nav')
-   for(let i=1;i<=4;i++)btn(nav,t[i],()=>open(i),'',i)
+   document.querySelector('.tools .mhVoice')?.remove()
+   const tools=document.querySelector('main header .tools')
+   const micButton=btn(tools||root,tools?'':t[0],()=>open(0),tools?'mhVoice':'main',0)
+   micButton.title=t[0];micButton.setAttribute('aria-label',t[0])
+   micButton.setAttribute('aria-haspopup','dialog');micButton.dataset.verbatim=''
+   micButton.querySelector('svg').setAttribute('stroke-linecap','round')
+   const nav=node(root,'div','','mhLinks');nav.lang=lang;nav.setAttribute('role','group')
+   for(let i=1;i<=4;i++){
+     const item=btn(nav,'',()=>open(i),'',i)
+     node(item,'span',t[i])
+   }
    function open(start){
      close()
      const ctx=context(),d=node(document.body,'dialog','','mh');d.dataset.verbatim=''
@@ -601,6 +655,13 @@ const lexicon = {
    if(stage===1||stage===2)el(panel,'strong',shown(draft)+' · '+draft.dosage,'rxSchedule')
    if((stage===1||stage===2)&&draft.instructions)el(panel,'small',draft.instructions)
    ;[identity,frequency,times,list][stage](panel)
+   panel.querySelectorAll('.rxScan button').forEach((b,i)=>{
+     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+     for(const [k,v] of Object.entries({width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(k,v)
+     const path=document.createElementNS(svg.namespaceURI,'path')
+     path.setAttribute('d',i?'M6 2h8l5 5v15H5V2zM14 2v6h5M9 12h6M9 16h4':'M3 8V4h4M17 4h4v4M3 16v4h4M17 20h4v-4M7 9l5-3 5 3v6l-5 3-5-3zM7 9l5 3 5-3M12 12v6')
+     svg.append(path);b.prepend(svg)
+   })
    const msg=el(panel,'div','','rxError');msg.tabIndex=-1;msg.setAttribute('role','alert')
    const actions=el(box,'div','','stepActions')
    button(actions,'← '+t(stage===3||!stage&&!records.length?24:stage?23:37),()=>{
