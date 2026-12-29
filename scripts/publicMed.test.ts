@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { confirmMed, runMed } from "../server/routes/publicMed.mjs";
+import * as brain from "../server/routes/publicBrain.mjs";
+import * as reminders from "../server/lib/medReminder.mjs";
+import * as notices from "../server/lib/sharedNotices.mjs";
+import { confirmMed, runMed, inboundMed } from "../server/routes/publicMed.mjs";
 import { copy, names } from "../server/lib/medReminder.mjs";
 import { marketSender } from "../server/lib/brainCoachWhatsAppRoutes.js";
 
@@ -39,6 +42,9 @@ beforeEach(() => {
   vi.stubEnv("B2C_CHECKIN_SCHEDULE_KEY", "a".repeat(64));
   vi.stubEnv("B2C_TRIAL_KEY", "b".repeat(64));
   vi.stubEnv("MED_REMINDERS_ENABLED", "true");
+  vi.stubEnv("MED_REMINDERS_ES_ENABLED","true");
+  vi.stubEnv("MED_REMINDERS_FR_ENABLED","true");
+  vi.stubEnv("VYVA_TRIAL_NOTICES_ENABLED","false");
   vi.stubEnv("B2C_PUBLIC_TRIAL", "true");
   vi.stubEnv("CRON_SECRET", "fixture");
   vi.stubEnv("META_VYVA_HEALTH_SEND_ENABLED", "1");
@@ -62,6 +68,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   expect(fetchMock).not.toHaveBeenCalled();
@@ -78,6 +85,11 @@ for (const country of ["FR", "ES"] as const) {
   const phone = country === "FR" ? "+33600000000" : "+34600000000";
   for (const language of ["en","es","pt","fr","de"] as const) {
     it(`routes ${language} requests to the ${country} account and blocks pending reminders`, async () => {
+      vi.stubEnv(country==="ES"?"MED_REMINDERS_FR_ENABLED":"MED_REMINDERS_ES_ENABLED","false");
+      const other=country==="ES"?"+33600000000":"+34600000000";
+      expect((await request(other,language)).sendStatus).toHaveBeenCalledWith(409);
+      expect(query).not.toHaveBeenCalled();
+      expect(graph).not.toHaveBeenCalled();
       const sender = marketSender(country)!;
       const pair=ids[country==="ES"?"1154439700568227":"1851759699426948"][language];
       const locale = language === "en" ? "en_GB" : language === "pt" ? "pt_PT" : language;
@@ -123,5 +135,66 @@ it.each([{ rows: [] }, { rows: [{ available: false }] }])("blocks missing or den
   expect((await request("+34600000000","es")).sendStatus).toHaveBeenCalledWith(409);
   expect(query.mock.calls[1][0]).toContain("vyva_private.consumer_trial");
   expect(query.mock.calls[1][0]).toContain("vyva_private.med_trial");
+  expect(graph).not.toHaveBeenCalled();
+});
+
+it("requires explicit country opt-in even with the global switch on",async()=>{
+  vi.stubEnv("MED_REMINDERS_ES_ENABLED",undefined);
+  vi.stubEnv("MED_REMINDERS_FR_ENABLED","1");
+  expect((await request("+34600000000","es")).sendStatus).toHaveBeenCalledWith(503);
+  await runMed();
+  expect(query).not.toHaveBeenCalled();
+  expect(graph).not.toHaveBeenCalled();
+});
+
+it("isolates scheduled jobs, shared notices and the final provider call",async()=>{
+  const es="+34600000000",fr="+33600000000";
+  vi.stubEnv("MED_REMINDERS_FR_ENABLED","false");
+  vi.stubEnv("VYVA_TRIAL_NOTICES_ENABLED","true");
+  vi.stubEnv("VYVA_TRIAL_NOTICES_ES_ENABLED","true");
+  vi.stubEnv("VYVA_TRIAL_NOTICES_FR_ENABLED","false");
+  vi.spyOn(brain,"runSchedule").mockImplementation(async (_,dispatch)=>{
+    await dispatch({id:"synthetic",metadata:{active:{}}});
+  });
+  vi.spyOn(reminders,"maintainMed").mockResolvedValue([]);
+  const scheduled=vi.spyOn(reminders,"dispatchMed").mockResolvedValue(undefined);
+  vi.spyOn(notices,"dueNotices").mockResolvedValue([{purpose:reminders.purpose},{purpose:"vyva_b2c_brain_weekly_v1"}]);
+  const shared=vi.spyOn(notices,"sendShared").mockResolvedValue(false);
+  await runMed();
+  expect(scheduled).toHaveBeenCalledTimes(1);
+  expect(shared).toHaveBeenCalledTimes(2);
+  for(const deps of [scheduled.mock.calls[0][1],...shared.mock.calls.map(call=>call[1])]){
+    const sender=deps.routeFor(es);
+    expect(sender.route.prefix).toBe("+34");
+    expect(deps.routeFor(fr)).toBeUndefined();
+    expect(deps.routeFor("+44600000000")).toBeUndefined();
+    expect(()=>deps.send(sender,{to:fr.slice(1)})).toThrow("Destination disabled");
+    expect(()=>deps.send({...sender,route:{...sender.route,accountId:"1851759699426948"}},{to:es.slice(1)})).toThrow();
+  }
+  vi.stubEnv("VYVA_TRIAL_NOTICES_FR_ENABLED","true");
+  expect(shared.mock.calls[0][1].routeFor(fr)).toBeUndefined();
+  expect(shared.mock.calls[1][1].routeFor(fr).route.prefix).toBe("+33");
+  vi.stubEnv("MED_REMINDERS_ES_ENABLED","false");
+  const deps=scheduled.mock.calls[0][1];
+  expect(()=>deps.send(brain.forPhone(es),{to:es.slice(1)})).toThrow();
+  expect(graph).not.toHaveBeenCalled();
+});
+
+it("ignores disabled-market confirmation but processes STOP without replying",async()=>{
+  vi.stubEnv("MED_REMINDERS_FR_ENABLED","false");
+  const from="+33600000000",c=brain.forPhone(from),reply=vi.fn();
+  const receive=vi.spyOn(reminders.store,"receive").mockImplementation(async (_db,_key,_route,_m,respond)=>{
+    await respond("ack");
+    return true;
+  });
+  vi.spyOn(brain,"inboundSchedule").mockImplementation(async (_body,_secret,_handled,handler)=>{
+    await handler({query},c.key,c.route,{from,payload:"med:synthetic:yes"},reply);
+    expect(receive).not.toHaveBeenCalled();
+    await handler({query},c.key,c.route,{id:"stop",from,type:"text",text:"STOP MED",receivedAt:new Date().toISOString()},reply);
+  });
+  await inboundMed({},"fixture",new Set());
+  expect(receive).toHaveBeenCalledTimes(1);
+  expect(query.mock.calls[0][0]).toContain("insert into communications_log");
+  expect(reply).not.toHaveBeenCalled();
   expect(graph).not.toHaveBeenCalled();
 });

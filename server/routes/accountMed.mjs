@@ -13,7 +13,7 @@ export async function handleAccountMed(req,res,{pool,key,enabled,forPhone,eligib
     const owner=await paidProfile(pool,req.user.id,profile);
     if (!owner) return res.sendStatus(403);
     // A current subscription can edit locally without any delivery capability.
-    if (!enabled() || !owner.phone || !key()) {
+    if (!enabled(owner.phone) || !owner.phone || !key()) {
       if (req.method==="GET") return res.json({deliveryEnabled:false,needsPhone:!owner.phone});
       return res.sendStatus(503);
     }
@@ -28,7 +28,7 @@ export async function handleAccountMed(req,res,{pool,key,enabled,forPhone,eligib
     const paid=bindPaid(key(),owner,plan);
     const c=forPhone(owner.phone);
     if (!c || !await eligible(c,owner.phone,paid,true)) return res.sendStatus(409);
-    if (!enabled()) return res.sendStatus(503);
+    if (!enabled(owner.phone)) return res.sendStatus(503);
     if (!await store.request(pool,c.key,c.route,owner.phone,paid,body=>send(c,body)))
       return res.sendStatus(429);
     return res.status(202).json({status:"pending"});

@@ -146,6 +146,12 @@ assert.deepEqual(access,{deliveryEnabled:true,lastFour:"0000",revision:paidRevis
 const body={...input,revision:access.revision};
 delete body.phone;
 const off=()=>false;
+const spainOnly=phone=>phone==="+34600000000";
+assert.deepEqual((await accountRequest("GET",null,{},spainOnly)).value,access);
+await db.exec("update profiles set whatsapp_number='+33600000000'");
+assert.deepEqual((await accountRequest("GET",null,{},spainOnly)).value,{deliveryEnabled:false,needsPhone:false});
+assert.equal((await accountRequest("POST",body,{},spainOnly)).code,503);
+await db.exec("update profiles set whatsapp_number='+34600000000'");
 assert.deepEqual((await accountRequest("GET",null,{},off)).value,{deliveryEnabled:false,needsPhone:false});
 assert.equal((await accountRequest("GET",null,{get:()=>"other"},off)).code,403);
 assert.equal((await accountRequest("POST",body,{},off)).code,503);
