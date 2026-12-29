@@ -61,11 +61,15 @@ const medicineScan=(()=>{
      }))
    }
    // A container volume alone is not a strength. Preserve printed concentrations.
-   const unit=String.raw`(?:mcg|[μµu]g|mg|g|iu|ui|ie|%)`
+   const unit=String.raw`(?:mcg|[μµu]g|mg|g|iu|ui|ie|%|(?:micro|mikro|milli|mili)?(?:grams?|grammes?|gramos?|gramas?|gramm))`
    const amount=String.raw`\d+(?:[.,]\d+)?\s*`
    const measure=amount+unit+'(?:\\s*\\/\\s*(?:'+amount+')?(?:ml|l|g|mg))?'
    const strength=new RegExp('\\b'+measure+'(?:\\s*[+/]\\s*'+measure+')*(?![\\p{L}\\d])','iu')
    const all=Array.from(lines.values())
+   // A brand and strength may be followed by the dosage form and a standalone ingredient.
+   // Keep ambiguous or conflicting products out of the review.
+   const form=/^(?:colirio|collyre|eye drops|augentropfen|comprimidos?|comprimes?|tablets?|tabletten|capsulas?|capsules?|kapseln)\b/u
+   let afterForm=false
    for(let i=0;i<all.length;i++){
      const row=all[i]
      const next=all[i+1]
@@ -92,7 +96,14 @@ const medicineScan=(()=>{
        const volume=/\b\d+(?:[.,]\d+)?\s*ml\b/iu.exec(value)
        const cut=match?.index??volume?.index??value.length
        const name=value.slice(0,cut).replace(/[®™,:;\s-]+$/gu,'').trim()
+       if(box&&rows.length===1&&rows[0].strength&&form.test(fold(text))){
+         const product=fold(rows[0].name+' '+rows[0].strength+' '+text)
+         afterForm=[window.vyvaMedicineNames,window.vyvaFrenchNames].some(list=>list?.some(n=>fold(n).replace(/, /g,' ').startsWith(product)))
+       }
        if(idx===0||((box||match)&&known(name))){
+         if(box&&afterForm&&idx<0&&!match&&!volume&&/^\p{L}+$/u.test(name)&&rows.length===1){
+           rows[0].weak=true;afterForm=false;continue
+         }
          if(!plausible(name)){current=null;continue}
          // Copy only what was printed. Never fill a strength from a catalogue.
          const tail=match?value.slice(match.index+match[0].length).trim():''
