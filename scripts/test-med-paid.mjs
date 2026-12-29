@@ -126,11 +126,11 @@ await store.receive(db,key,route,{from:phone,type:"text",text:"STOP MED",
 assert(!(await read()).active);
 await db.exec('delete from communications_log');
 // Actual account handler, with an in-memory pool and fake delivery adapter.
-const accountRequest=async(method,body,options={})=>{
+const accountRequest=async(method,body,options={},enabled=()=>true)=>{
   const req={method,body,user:{id:"account",authProvider:"test"},get:()=>"profile",is:()=>true,...options};
   const res={code:200,set(){},status(code){this.code=code;return this},
     sendStatus(code){this.code=code},json(value){this.value=value}};
-  await handleAccountMed(req,res,{pool:db,key:()=>key,enabled:()=>true,
+  await handleAccountMed(req,res,{pool:db,key:()=>key,enabled,
     forPhone:()=>({route,key}),eligible:async()=>true,send:async(c,b)=>{
       assert.equal(b.to,phone.slice(1));return "wamid.account";
     }});
@@ -142,9 +142,21 @@ process.env.ACCOUNT_ACTIVITIES_ENABLED="true";
 assert.equal((await accountRequest("GET",null,{user:null})).code,401);
 assert.equal((await accountRequest("GET",null,{get:()=>"wrong"})).code,403);
 const {value:access}=await accountRequest("GET");
-assert.deepEqual(access,{lastFour:"0000",revision:paidRevision(key,owner)});
+assert.deepEqual(access,{deliveryEnabled:true,lastFour:"0000",revision:paidRevision(key,owner)});
 const body={...input,revision:access.revision};
 delete body.phone;
+const off=()=>false;
+assert.deepEqual((await accountRequest("GET",null,{},off)).value,{deliveryEnabled:false,needsPhone:false});
+assert.equal((await accountRequest("GET",null,{get:()=>"other"},off)).code,403);
+assert.equal((await accountRequest("POST",body,{},off)).code,503);
+let gate=0;
+assert.equal((await accountRequest("POST",body,{},()=>++gate===1)).code,503);
+await db.exec("update profiles set whatsapp_number=null,phone_number=null");
+assert.deepEqual((await accountRequest("GET")).value,{deliveryEnabled:false,needsPhone:true});
+assert.equal((await accountRequest("POST",body)).code,503);
+assert.equal(await paidOwner(db,"account","profile"),null);
+await db.exec("update profiles set whatsapp_number='+34600000000',phone_number='+33600000000'");
+assert.equal((await db.query("select count(*)::int as n from communications_log")).rows[0].n,0);
 for (const extra of [{phone:"+33600000000"},{profile:"other"},{paid:true},{consent:false},{dose:"private"}])
   assert.equal((await accountRequest("POST",{...body,...extra})).code,400);
 assert.equal((await accountRequest("POST",{...body,revision:"stale"})).code,409);

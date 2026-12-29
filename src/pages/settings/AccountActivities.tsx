@@ -40,7 +40,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
     if (!id || window.top !== window) { setStatus("error"); return; }
     const controller = new AbortController();
     const headers = {"X-VYVA-Profile": id};
-    let medRevision = "", lastFour = "", medBusy = false;
+    let medRevision = "", lastFour = "", medBusy = false, medPreview = false, needsPhone = false;
     let confirming = false, connected = false, saving = false, revision = "";
     const fail = () => {
       if (frame.current) frame.current.style.visibility = "hidden";
@@ -83,7 +83,9 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
               signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)])});
             if (access.ok) {
               const med=await access.json();
-              if (/^[0-9a-f]{64}$/.test(med.revision) && /^\d{4}$/.test(med.lastFour)) {
+              medPreview=med.deliveryEnabled===false;
+              needsPhone=med.needsPhone===true;
+              if (med.deliveryEnabled===true && /^[0-9a-f]{64}$/.test(med.revision) && /^\d{4}$/.test(med.lastFour)) {
                 medRevision=med.revision;
                 lastFour=med.lastFour;
               }
@@ -91,11 +93,11 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
           } catch { /* Optional feature. Keep the existing interests flow available. */ }
           if (controller.signal.aborted || getToken()!==token) return;
           revision = version;
-          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
+          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, ...(medPreview ? {medPreview:true,needsPhone} : lastFour ? {medLastFour:lastFour} : {})}, wizard);
         } else if (event.data?.type === "activities:loaded" && revision) {
           window.clearTimeout(timer);
           setStatus("ready");
-        } else if (event.data?.type === "activities:med" && revision && medRevision && !medBusy) {
+        } else if (event.data?.type === "activities:med" && revision && !medPreview && medRevision && !medBusy) {
           const {times,days,start,interval,timeZone,language,requestId,medicines} = event.data;
           const entries:unknown[]|null=Array.isArray(medicines)?medicines:null;
           if (medicines!==undefined && (!entries || !entries.length || entries.length>12 ||

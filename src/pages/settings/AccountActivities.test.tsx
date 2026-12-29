@@ -17,9 +17,9 @@ function open() {
   render(<MemoryRouter><AccountActivities /></MemoryRouter>);
   const child = (screen.getByTitle("My activities") as HTMLIFrameElement).contentWindow!;
   const post = vi.spyOn(child,"postMessage").mockImplementation(()=>{});
-  async function send(type:string, from=origin, source=child) {
+  async function send(type:string, from=origin, source=child, extra={}) {
     await act(async () => {
-      window.dispatchEvent(new MessageEvent("message",{origin:from,source,data:{type:"activities:"+type,topics:["sport"],memory:true}}));
+      window.dispatchEvent(new MessageEvent("message",{origin:from,source,data:{type:"activities:"+type,topics:["sport"],memory:true,...extra}}));
     });
   }
   return {post,send};
@@ -52,9 +52,22 @@ it("clears an open frame after access is revoked without waiting for focus",asyn
   expect(screen.queryByTitle("My activities")).toBeNull();
 });
 
+it.each([false,undefined])("cannot confirm with delivery flag %s",async deliveryEnabled=>{
+  api.mockResolvedValueOnce({ok:true,json:async()=>result})
+    .mockResolvedValueOnce({ok:true,json:async()=>({deliveryEnabled,revision:"d".repeat(64),lastFour:"1234"})});
+  const {send,post}=open();
+  await send("ready");
+  await send("loaded");
+  const payload=post.mock.calls[0][0];
+  expect(payload.medPreview).toBe(deliveryEnabled===false?true:undefined);
+  expect(payload.medLastFour).toBeUndefined();
+  await send("med",origin,undefined,{language:"en",requestId:"test",times:["09:00"],days:127,timeZone:"Europe/Madrid"});
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
 it("discloses only the paid destination suffix, never the subscription revision",async()=>{
   api.mockResolvedValueOnce({ok:true,json:async()=>result})
-    .mockResolvedValueOnce({ok:true,json:async()=>({revision:"d".repeat(64),lastFour:"1234"})});
+    .mockResolvedValueOnce({ok:true,json:async()=>({deliveryEnabled:true,revision:"d".repeat(64),lastFour:"1234"})});
   const {send,post}=open();
   await send("ready");
   expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],

@@ -3,7 +3,7 @@ import { protect, reveal } from "./publicCheckin.mjs";
 
 // Match packageBilling's reconciled checkout and current paid period. The
 // active profile selector is relevant only at booking, not on every cron tick.
-export async function paidOwner(db, actor, profile, booking = true) {
+export async function paidProfile(db, actor, profile, booking = true) {
   if (!actor || !profile) return null;
   const { rows } = await db.query(`
     select p.stripe_subscription_id as subscription,
@@ -19,8 +19,14 @@ export async function paidOwner(db, actor, profile, booking = true) {
       and p.subscription_status='active' and p.subscription_tier in ('essential','plus','premium')
     limit 1`, [actor,profile,booking]);
   const phone=rows[0]?.phone?.replace(/[\s().-]/g,"").replace(/^00/,"+");
-  if (!rows[0]?.subscription || !/^\+(?:33[67]|34[67])\d{8}$/.test(phone)) return null;
+  if (!rows[0]?.subscription) return null;
+  if (!/^\+(?:33[67]|34[67])\d{8}$/.test(phone)) return {actor,profile,subscription:rows[0].subscription,phone:null};
   return {actor,profile,subscription:rows[0].subscription,phone};
+}
+
+export async function paidOwner(db,actor,profile,booking=true) {
+  const owner=await paidProfile(db,actor,profile,booking);
+  return owner?.phone ? owner : null;
 }
 
 export function paidRevision(key, owner) {
