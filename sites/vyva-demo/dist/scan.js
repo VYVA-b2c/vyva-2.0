@@ -5,7 +5,7 @@ const medicineScan=(()=>{
  required:'Check each name and enter each prescribed dose before adding multiple medicines.|Vérifiez les noms et saisissez les doses prescrites avant d’ajouter plusieurs médicaments.|Revise cada nombre e introduzca cada dosis prescrita para añadir varios medicamentos.|Bei mehreren Medikamenten bitte jeden Namen prüfen und die verordnete Dosis angeben.|Confira cada nome e introduza cada dose prescrita para adicionar vários medicamentos.',
  box:'Scan box|Scanner la boîte|Escanear caja|Packung scannen|Ler caixa',
  rx:'Scan prescription|Scanner l’ordonnance|Escanear receta|Rezept scannen|Ler receita',
- privacy:'Printed text only. Photos stay on this device. VYVA keeps no copy.|Texte imprimé uniquement. La photo reste sur cet appareil. VYVA ne garde aucune copie.|Solo texto impreso. La foto queda en este dispositivo. VYVA no guarda copias.|Nur Druckschrift. Das Foto bleibt auf diesem Gerät. VYVA speichert keine Kopie.|Apenas texto impresso. A foto fica neste dispositivo. A VYVA não guarda cópias.',
+ privacy:'Your photo stays on this device.|Votre photo reste sur cet appareil.|Tu foto se queda en este dispositivo.|Ihr Foto bleibt auf diesem Gerät.|A sua foto fica neste dispositivo.',
  reading:'Reading photo…|Lecture de la photo…|Leyendo la foto…|Foto wird gelesen…|A ler a foto…',
  cancel:'Cancel|Annuler|Cancelar|Abbrechen|Cancelar',
  check:'Check each medicine|Vérifiez chaque médicament|Revise cada medicamento|Jedes Medikament prüfen|Confira cada medicamento',
@@ -105,7 +105,9 @@ const medicineScan=(()=>{
    function start(box){
      if(!canStart()){note.textContent=t('save');return}
      close()
-     let active=true,reader,timeout,lang=window.onboardingLanguage||'fr'
+     const country=window.accountProfile?.medicineCountry
+     let lang=country==='FR'?'fr':country==='ES'?'es':(window.onboardingLanguage||'fr')
+     let active=true,reader,timeout,failed=false
      const dialog=el(document.body,'dialog','','rxDialog')
      dialog.dataset.verbatim=''
      dialog.setAttribute('aria-label',t(box?'box':'rx'))
@@ -127,9 +129,12 @@ const medicineScan=(()=>{
        section(box?'box':'rx')
        if(msg)el(dialog,'p',t(msg),'warning').setAttribute('role','alert')
        el(dialog,'p',t('privacy'))
-       const picker=el(el(dialog,'label',t('language')),'select')
-       for(const [id,title] of Object.entries({en:'English',fr:'Français',es:'Español',de:'Deutsch',pt:'Português'}))el(picker,'option',title).value=id
-       picker.value=lang;picker.onchange=()=>{lang=picker.value}
+       if(msg==='fail')failed=true
+       if(failed){
+         const picker=el(el(dialog,'label',t('language')),'select')
+         for(const [id,title] of Object.entries({en:'English',fr:'Français',es:'Español',de:'Deutsch',pt:'Português'}))el(picker,'option',title).value=id
+         picker.value=lang;picker.onchange=()=>{lang=picker.value}
+       }
        for(const key of ['camera','upload']){
          const input=el(dialog,'input');input.type='file';input.hidden=true
          input.accept='image/*'
@@ -233,4 +238,3 @@ const medicineScan=(()=>{
  }
  return {attach,clear:()=>close()}
 })()
-
