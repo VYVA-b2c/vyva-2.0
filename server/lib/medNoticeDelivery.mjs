@@ -25,7 +25,7 @@ export async function deliverNotice(event,deps) {
   if (!c || !phone.startsWith(c.route.prefix) || c.route.phoneId!==p.sender ||
       c.route.line!==p.line || !noticeIds[c.route.accountId]?.[p.language]?.[kind]) return false;
   const current=async()=>{
-    if (!enabled() || !timely() || await optedOut(phone)!==false) return false;
+    if (!enabled() || !timely() || await optedOut(phone,p.confirmed)!==false) return false;
     const metadata=await store.read(db,id);
     return noticeCurrent(metadata,event) && enabled() && timely();
   };
