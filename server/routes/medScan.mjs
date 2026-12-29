@@ -1,4 +1,5 @@
-// Transcription only. No account lookup, storage, analytics, scheduling or tool calls.
+import {reserveScan,validRequest} from "../lib/medScanBudget.mjs";
+// Transcription only. No account lookup, content storage, analytics, scheduling or tool calls.
 const keys = ["name", "strength", "dose", "freq", "instructions"];
 const limits = [150, 80, 100, 100, 320];
 const fields = Object.fromEntries(keys.map(k => [k, {type:"string"}]));
@@ -59,6 +60,10 @@ function clean(result,source){
       item[k]=v.trim();
     }
     if(!/\p{L}{3}/u.test(item.name)||/^(de|du|des|the|colirio|collyre|drops|solution|envases?|unidosis)$/iu.test(item.name))return null;
+    if(/\d\s*(?:mg|g|mcg|µg|ml|%)(?:\b|$)/iu.test(item.name))return null;
+    if(/[?¿�]|\b(?:unknown|unclear|illegible|illisible|desconocido|ilegible|unleserlich|ilegível|unbekannt)\b/iu.test(item.name))return null;
+    // Keep only an unambiguous printed strength. Never complete a missing unit.
+    if(!/^\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|[µμu]g|%|iu|ui|ie|microgram(?:os|mes|as|s)|mikrogramm)(?:\s*\/\s*(?:\d+(?:[.,]\d+)?\s*)?(?:ml|g|l))?$/iu.test(item.strength))item.strength="";
     if(source==="box"&&(item.dose||item.freq||item.instructions))return null;
     if(/^\d+(?:[.,]\d+)?\s*(ml|l)\b/iu.test(item.strength))item.strength="";
     if([item.name,item.strength].join(" ").trim().length>180 ||
@@ -73,7 +78,8 @@ function clean(result,source){
 
 export function scanGate(req,res,next){
   res.set("Cache-Control","private, no-store");
-  if(req.get("origin")!=="https://start.vyva.life" || req.get("x-med-consent")!=="cloud-v1")return res.sendStatus(403);
+  if(req.get("origin")!=="https://start.vyva.life" || req.get("x-med-consent")!=="cloud-v2")return res.sendStatus(403);
+  if(!validRequest(req.get("x-med-request")))return res.sendStatus(400);
   if(!["box","prescription"].includes(req.get("x-med-source")) ||
      !["en","fr","es","de","pt"].includes(req.get("x-med-language")) ||
      req.get("content-type")!=="image/jpeg")return res.sendStatus(400);
@@ -82,20 +88,25 @@ export function scanGate(req,res,next){
   return next();
 }
 
-export async function scanMedicine(req,res){
+export async function scanMedicine(req,res,pool){
   const photo=req.body;
-  if(!jpeg(photo))return res.sendStatus(400);
+  if(!jpeg(photo)){if(Buffer.isBuffer(photo))photo.fill(0);return res.sendStatus(400);}
   const source=req.get("x-med-source");
   const abort=new AbortController();
   const cancel=()=>abort.abort();
   const timer=setTimeout(cancel,28000);
   res.once("close",cancel);
   try{
+    if(res.destroyed)return;
+    const status=await reserveScan(pool,req.get("x-med-request"));
+    if(status!==200)return res.sendStatus(status);
+    // Never refund an ambiguous failure or replay a provider call.
+    if(res.destroyed||abort.signal.aborted)return;
     const response=await fetch("https://api.openai.com/v1/chat/completions",{
       method:"POST",redirect:"error",signal:abort.signal,
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.MED_SCAN_OPENAI_KEY},
       body:JSON.stringify({
-        model:"gpt-4.1-mini",store:false,temperature:0,max_completion_tokens:2400,
+        model:"gpt-5.4-mini-2026-03-17",store:false,reasoning_effort:"low",service_tier:"default",max_completion_tokens:2400,
         messages:[{role:"system",content:instructions},{role:"user",content:[
           {type:"text",text:"Expected source: "+source+". Interface: "+req.get("x-med-language")},
           {type:"image_url",image_url:{detail:"high",url:"data:image/jpeg;base64,"+photo.toString("base64")}}

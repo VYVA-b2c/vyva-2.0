@@ -227,7 +227,7 @@ async function fileExists(filePath: string) {
 const medScanPath = "/api/public/med/scan";
 const medScanCors = cors({
   origin: "https://start.vyva.life",
-  methods: ["POST"], allowedHeaders: ["Content-Type","X-Med-Consent","X-Med-Source","X-Med-Language"],
+  methods: ["POST"], allowedHeaders: ["Content-Type","X-Med-Consent","X-Med-Source","X-Med-Language","X-Med-Request"],
 });
 app.options(medScanPath, medScanCors);
 const medScanImage = express.raw({ type:"image/jpeg", limit:2800000, inflate:false });
@@ -236,7 +236,7 @@ app.post(medScanPath, medScanCors, scanGate,
   (req,res,next) => medScanImage(req,res,(error?: unknown) => {
     if (error) { res.sendStatus(413); return; }
     next();
-  }), scanMedicine);
+  }), (req,res) => scanMedicine(req,res,pool));
 app.use(cors());
 app.use(languageMiddleware);
 
