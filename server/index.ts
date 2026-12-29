@@ -1,3 +1,4 @@
+import { scanGate, scanMedicine } from "./routes/medScan.mjs";
 import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
@@ -232,6 +233,20 @@ async function fileExists(filePath: string) {
   }
 }
 
+// Isolate consent and body handling from the ordinary JSON routes.
+const medScanPath = "/api/public/med/scan";
+const medScanCors = cors({
+  origin: "https://start.vyva.life",
+  methods: ["POST"], allowedHeaders: ["Content-Type","X-Med-Consent","X-Med-Source","X-Med-Language","X-Med-Request"],
+});
+app.options(medScanPath, medScanCors);
+const medScanImage = express.raw({ type:"image/jpeg", limit:2800000, inflate:false });
+app.post(medScanPath, medScanCors, scanGate,
+  rateLimit({ windowMs:60000, limit:5 }),
+  (req,res,next) => medScanImage(req,res,(error?: unknown) => {
+    if (error) { res.sendStatus(413); return; }
+    next();
+  }), (req,res) => scanMedicine(req,res,pool));
 app.use(cors());
 app.use(languageMiddleware);
 

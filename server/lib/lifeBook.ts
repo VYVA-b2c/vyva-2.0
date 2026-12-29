@@ -5,7 +5,7 @@ type Env = Record<string, string | undefined>;
 
 /** Off until every value is set. VYVA OS has its own switch as well. */
 export function lifeBookConfig(env: Env = process.env) {
-  const secret = env.CONSUMER_BRIDGE_JWT_SECRET ?? "";
+  const secret = env.LIFE_BOOK_SIGNING_SECRET ?? "";
   if (env.LIFE_BOOK_ENABLED !== "true" || !env.LIFE_BOOK_URL || !env.LIFE_BOOK_ACCOUNT_ID || secret.length < 32) return null;
   try {
     const url = new URL(env.LIFE_BOOK_URL);

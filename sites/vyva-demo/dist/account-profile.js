@@ -98,7 +98,7 @@
     })
    }
    const lastFour=/^\d{4}$/.test(data.medLastFour)?data.medLastFour:''
-   window.accountProfile={restore,review,confirm,paidMed:!!lastFour,reviewMed:box=>reviewMed(box,lastFour)}
+   window.accountProfile={restore,review,confirm,medicineCountry:['ES','FR'].includes(data.medicineCountry)?data.medicineCountry:'',paidMed:!!lastFour,reviewMed:box=>reviewMed(box,lastFour)}
    send('loaded')
   }else if(data?.type==='activities:medResult'&&medRequest&&data.requestId===medRequest.requestId){
    medRequest.finish(data.result)
@@ -112,3 +112,4 @@
  if(document.readyState==='complete')ready()
  else addEventListener('load',ready,{once:true})
 })()
+

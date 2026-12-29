@@ -31,3 +31,34 @@
 #med .rxQuick button[aria-pressed=true]:before{display:none}
 @media(max-width:440px){#med .rxQuick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #med .rxPanel button[aria-pressed=true]{opacity:1}
+
+#med .rxMatches small,#med .rxOrigin strong{display:block;margin-top:4px}
+#med .rxOrigin{font-size:.92em;color:#58496a}
+#med .rxOrigin:empty{display:none}
+#med .rxOrigin summary{cursor:pointer;color:#62249c;padding:10px 0}
+
+#med .rxScan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}
+#med .rxScan button{background:#f6f0ff;font-weight:600;min-height:56px}
+#med .rxHint:empty,.rxDialog .warning:empty{display:none}
+.rxDialog{box-sizing:border-box;width:min(94vw,560px);max-width:96vw;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:22px;padding:clamp(16px,4vw,32px);background:white;color:#281840;font:inherit;font-size:max(18px,1em);line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.rxDialog::backdrop{background:#24103888}
+.rxDialog h2{color:#281840;margin:0;font-size:1.4em;outline:none}
+.rxDialog p{margin:12px 0}
+.rxDialog select,.rxDialog button,.rxDialog input[type=text]{box-sizing:border-box;display:block;width:100%;min-width:0;min-height:50px;margin:6px 0 12px;padding:10px 12px;font:inherit;background:white;border:1px solid #977bb5;border-radius:12px;color:#251939;white-space:normal}
+.rxDialog button{color:#6323a2;font-weight:600;margin:12px 0 0;cursor:pointer}
+.rxDialog .rxUse{background:#6926b1;color:white}
+.rxDialog button:disabled{background:#ebe5f2;color:#655978;cursor:default}
+.rxDialog .rxCancel{background:transparent;border:0;text-decoration:underline}
+.rxDialog .rxRead{background:#faf7ff;border:1px solid #e6daf7;padding:14px;border-radius:15px;margin-top:12px}
+.rxDialog .rxCheck{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
+.rxDialog input[type=checkbox]{width:28px;height:28px;flex-shrink:0;accent-color:#6926b1}
+.rxDialog .warning{color:#893e08;font-weight:600}
+.rxDialog input.rxFlag{background:#fff5e3;border-color:#a36915}
+.rxDialog input::placeholder{color:#745225;opacity:1}
+.rxDialog :focus-visible{outline:3px solid #7034af;outline-offset:2px}
+
+.rxDialog .rxRead>label:not(.rxCheck),.rxDialog>label{display:block;width:100%;min-width:0;box-sizing:border-box;overflow-wrap:normal;word-break:normal;text-align:left}
+.rxDialog .rxRead>label input[type=text]{min-width:0;width:100%;max-width:100%}
+
+.rxDialog.brief{max-width:min(94vw,480px);padding:clamp(16px,4vw,24px);font-size:18px}.rxDialog.brief .strip{display:flex;align-items:center;justify-content:center;gap:18px;margin:12px 0}.rxDialog.brief .strip button{width:auto;min-width:0;margin:0}.rxDialog.brief small{font-size:16px;margin:10px 0}.rxDialog.brief label.rxCheck{display:flex;min-height:44px;margin:6px 0}.rxDialog.brief .rxCancel{margin:0;padding:6px;min-height:44px}.rxDialog.brief .rxRead{background:white;padding:0}.rxDialog.brief .rxRead input[type=text]{margin-bottom:8px}.brief>canvas{margin:10px auto!important}.boxTerms{margin-top:6px;font-size:17px}.boxTerms summary,.boxTerms a{cursor:pointer;color:#6323a2;text-decoration:underline;text-underline-offset:3px;padding:10px 0;min-height:44px}.boxTerms a{display:inline-block}.rxDialog.brief .boxTerms small{margin:0}.rxDialog.brief .rxRead+.rxRead{border-top:1px solid #d6c6e8;padding-top:16px}.rxDialog.brief .count{display:block;color:#6825ac;text-align:right;font-size:16px}
+.rxDialog canvas{border-radius:8px}.rxDialog .rxRead{margin-bottom:14px}
