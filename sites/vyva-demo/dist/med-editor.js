@@ -34,7 +34,47 @@ const lexicon = {
  const presets=['1234567','12345','67']
  const weekdays=()=>Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(language(),{weekday:'short',timeZone:'UTC'}).format(Date.UTC(2024,0,i+1)))
  const normalize=s=>s.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase()
- let catalogue
+ const lists={}
+ const translate=values=>values.split('|')[['en','fr','es','de','pt'].indexOf(language())]||values.split('|')[0]
+ const forms=[
+   'comprimidos efervescentes|comprime effervescent|Effervescent tablets|Comprimés effervescents|Comprimidos efervescentes|Brausetabletten|Comprimidos efervescentes',
+   'comprimidos recubiertos con pelicula|comprime pellicule|Film-coated tablets|Comprimés pelliculés|Comprimidos recubiertos con película|Filmtabletten|Comprimidos revestidos por película',
+   'comprimidos|comprime|Tablets|Comprimés|Comprimidos|Tabletten|Comprimidos',
+   'capsulas duras|gelule|Hard capsules|Gélules|Cápsulas duras|Hartkapseln|Cápsulas duras',
+   'capsulas blandas|capsule molle|Soft capsules|Capsules molles|Cápsulas blandas|Weichkapseln|Cápsulas moles',
+   'comprimidos de liberacion prolongada|comprime a liberation prolongee|Prolonged-release tablets|Comprimés à libération prolongée|Comprimidos de liberación prolongada|Retardtabletten|Comprimidos de libertação prolongada',
+   'comprimidos bucodispersables|comprime orodispersible|Orodispersible tablets|Comprimés orodispersibles|Comprimidos bucodispersables|Schmelztabletten|Comprimidos orodispersíveis',
+   'comprimidos gastrorresistentes|comprime gastro-resistant|Gastro-resistant tablets|Comprimés gastro-résistants|Comprimidos gastrorresistentes|Magensaftresistente Tabletten|Comprimidos gastrorresistentes',
+   'capsulas duras gastrorresistentes|gelule gastro-resistante|Gastro-resistant capsules|Gélules gastro-résistantes|Cápsulas duras gastrorresistentes|Magensaftresistente Hartkapseln|Cápsulas gastrorresistentes',
+   'solucion oral|solution buvable|Oral solution|Solution buvable|Solución oral|Lösung zum Einnehmen|Solução oral',
+   'solucion inyectable|solution injectable|Solution for injection|Solution injectable|Solución inyectable|Injektionslösung|Solução injetável',
+   'solucion inyectable en jeringa precargada|solution injectable en seringue preremplie|Solution for injection in a pre-filled syringe|Solution injectable en seringue préremplie|Solución inyectable en jeringa precargada|Injektionslösung in einer Fertigspritze|Solução injetável em seringa pré-cheia',
+   'solucion para perfusion|solution pour perfusion|Solution for infusion|Solution pour perfusion|Solución para perfusión|Infusionslösung|Solução para perfusão',
+   'jarabe|sirop|Syrup|Sirop|Jarabe|Sirup|Xarope',
+   'crema|creme|Cream|Crème|Crema|Creme|Creme',
+   'pomada|pommade|Ointment|Pommade|Pomada|Salbe|Pomada',
+   'comprimidos ranurados|comprime secable|Scored tablets|Comprimés sécables|Comprimidos ranurados|Tabletten mit Bruchkerbe|Comprimidos com ranhura',
+   'comprimidos recubiertos con pelicula ranurados|comprime pellicule secable|Scored film-coated tablets|Comprimés pelliculés sécables|Comprimidos recubiertos con película ranurados|Filmtabletten mit Bruchkerbe|Comprimidos revestidos por película com ranhura'
+ ].map(row=>row.split('|'))
+ function describe(name,country){
+   const fr=country==='FR'
+   const raw=fr?name.trim():name.trim().replace(/ EFG$/i,'')
+   const key=normalize(raw)
+   for(const [esTerm,frTerm,...labels] of forms){
+     const suffix=fr?', '+frTerm:' '+esTerm
+     if(!key.endsWith(suffix))continue
+     const title=raw.slice(0,-suffix.length).replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase()).replace(/(\d\s*)(MG|G|ML)\b/g,(_,n,u)=>n+u.toLowerCase())
+     if(title)return [title,translate(labels.join('|'))]
+   }
+   return [name,'']
+ }
+ function shown(record){
+   return record.market?describe(record.name,record.market).filter(Boolean).join(' · '):record.name
+ }
+ function profileMarket(){
+   const code=window.accountProfile?.medicineCountry
+   return code==='ES'||code==='FR'?code:''
+ }
  function el(parent,tag,text='',cls=''){
    const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n
  }
@@ -59,9 +99,19 @@ const lexicon = {
  }
  function go(n){stage=n;draw();wizard.top(box)}
  function identity(panel){
+   if(index<0&&!scheduleCurrent&&!draft.name&&!draft.dosage&&!draft.instructions)medicineScan.attach(panel,{
+     translate,button,el,
+     canStart:()=>!draft.name&&!draft.dosage&&!draft.instructions,
+     remaining:()=>12-records.length-pending.length,
+     accept:values=>{
+       const additions=values.map(value=>({...blank(),...value}))
+       draft=additions.pop();pending.push(...additions);draw()
+       box.querySelector(draft.dosage?'.rxNext':'[data-rx=dosage]').focus()
+     }
+   })
    for(const [i,item] of pending.entries()){
      const row=el(panel,'div','','rxCard')
-     el(row,'strong',item.name+' · '+item.dosage)
+     el(row,'strong',shown(item)+' · '+item.dosage)
      const tools=el(row,'div','','rxWrap')
      button(tools,t(21),()=>{
        if(!draft.name&&!draft.dosage&&!draft.instructions)pending.splice(i,1)
@@ -72,24 +122,54 @@ const lexicon = {
      })
      button(tools,t(18),()=>{if(confirm(t(39))){pending.splice(i,1);draw()}})
    }
+   const countries={ES:translate('Spain|Espagne|España|Spanien|Espanha'),FR:translate('France|France|Francia|Frankreich|França')}
    const field=input(panel,'name',t(2))
    field.placeholder=t(3)
    const results=el(panel,'div','','rxMatches')
-   const source=el(panel,'small')
+   const source=el(panel,'div','','rxOrigin')
    source.setAttribute('aria-live','polite')
-   field.addEventListener('keydown',e=>{if(e.key==='Escape'){results.replaceChildren();source.textContent=''}})
-   field.addEventListener('input',()=>{
+   const origin=code=>code==='FR'?'France · Base de données publique des médicaments · 30/11/2026':t(25)
+   function selected(){
+     if(!draft.market)return
+     const [title,form]=describe(draft.name,draft.market)
+     field.value=title
+     source.replaceChildren()
+     if(form)el(source,'strong',form)
+     const details=el(source,'details')
+     el(details,'summary',translate('Name on pack|Nom sur la boîte|Nombre en el envase|Packungsname|Nome na embalagem'))
+     el(details,'div',draft.name)
+     el(details,'small',origin(draft.market))
+   }
+   selected()
+   field.onfocus=()=>{if(draft.market){field.value=draft.name;field.select()}}
+   field.onblur=()=>{if(draft.market)field.value=describe(draft.name,draft.market)[0]}
+   field.addEventListener('keydown',e=>{if(e.key==='Escape'){results.replaceChildren();if(!draft.market)source.textContent=''}})
+   function search(){
      const q=normalize(field.value)
      results.replaceChildren();source.textContent=''
      if(q.length<2)return
-     catalogue??=(window.vyvaMedicineNames||[]).map(name=>[name,normalize(name)])
-     const matches=catalogue.filter(([,k])=>k.startsWith(q)).slice(0,5)
-     source.textContent=matches.length?t(25):t(41)
-     for(const [name] of matches)button(results,name,()=>{
-       draft.name=field.value=name;results.replaceChildren();source.textContent=t(25)
-       panel.querySelector('[data-rx=dosage]').focus()
+     const market=profileMarket()
+     const markets=market?[market]:['ES','FR']
+     const groups=markets.map(code=>{
+       const data=code==='FR'?window.vyvaFrenchNames:window.vyvaMedicineNames
+       if(!data)return []
+       lists[code]??=data.filter(name=>name.length<=180&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name)).map(name=>[name,normalize(name)])
+       return lists[code].filter(([,k])=>k.startsWith(q)).slice(0,5).map(([name])=>({name,code}))
      })
-   })
+     const matches=Array.from({length:5},(_,i)=>groups.map(group=>group[i])).flat().filter(Boolean).slice(0,5)
+     source.textContent=matches.length?markets.map(origin).join(' · '):t(41)
+     for(const {name,code} of matches){
+       const [title,form]=describe(name,code)
+       const option=button(results,title,()=>{
+         draft.name=name;draft.market=code
+         results.replaceChildren();selected()
+         panel.querySelector('[data-rx=dosage]').focus()
+       })
+       option.title=name
+       if(form||!market)el(option,'small',[form,!market&&countries[code]].filter(Boolean).join(' · '))
+     }
+   }
+   field.addEventListener('input',()=>{delete draft.market;search()})
    input(panel,'dosage',t(4),'text',100).placeholder=t(5)
    input(panel,'instructions',t(6),'text',320)
    if(index<0&&records.length+pending.length<11){
@@ -166,7 +246,7 @@ const lexicon = {
  function list(panel){
    for(const [i,r] of records.entries()){
      const card=el(panel,'section','','rxCard')
-     el(card,'strong',r.name)
+     el(card,'strong',shown(r))
      el(card,'div',r.dosage)
      el(card,'div',summary(r),'rxSchedule')
      if(r.instructions)el(card,'div',r.instructions)
@@ -215,6 +295,7 @@ const lexicon = {
    done=true
  }
  function draw(){
+   medicineScan.clear()
    box.replaceChildren()
    const title=el(box,'div','','medtop')
    const icon=el(title,'img');icon.src='pill.svg';icon.alt=''
@@ -222,7 +303,8 @@ const lexicon = {
    el(box,'h2',t([1,7,15,30][stage]))
    wizard.progress(box,stage,4)
    const panel=el(box,'div','','rxPanel');panel.dataset.verbatim=''
-   if(stage===1||stage===2)el(panel,'strong',draft.name+' · '+draft.dosage,'rxSchedule')
+   if(stage===1||stage===2)el(panel,'strong',shown(draft)+' · '+draft.dosage,'rxSchedule')
+   if((stage===1||stage===2)&&draft.instructions)el(panel,'small',draft.instructions)
    ;[identity,frequency,times,list][stage](panel)
    const msg=el(panel,'div','','rxError');msg.tabIndex=-1;msg.setAttribute('role','alert')
    const actions=el(box,'div','','stepActions')
@@ -236,7 +318,7 @@ const lexicon = {
    button(actions,t(stage===2?19:22)+' →',advance,'primary rxNext')
    journey.decorate(box,false)
  }
- function hide(){box.hidden=true;box.replaceChildren();visible=false;$('main').classList.remove('medonly','medvoice')}
+ function hide(){medicineScan.clear();box.hidden=true;box.replaceChildren();visible=false;$('main').classList.remove('medonly','medvoice')}
  function open(voice){
    for(const other of [concierge,health,brain,checkin,wellness])if(other.visible)other.hide()
    topicsChosen.delete(topics.length);topicsChosen.add(2)
@@ -252,7 +334,8 @@ const lexicon = {
  function reset(){scheduleCurrent=false;pending=[];records=[];draft=null;stage=0;index=-1;done=false;hide()}
  return {schedule,open,hide,reset,info,connect(){},update:info,
    recap:()=>records.map(summary).join(' — '),
-   recapRows:()=>records.map(r=>({text:[r.name,r.dosage,summary(r),r.instructions].filter(Boolean).join(' · ')})),
+   recapRows:()=>records.map(r=>({text:[shown(r),r.dosage,summary(r),r.instructions].filter(Boolean).join(' · ')})),
    revise(){done=false;stage=records.length?3:0},
    get visible(){return visible},get done(){return done}}
 })()
+
