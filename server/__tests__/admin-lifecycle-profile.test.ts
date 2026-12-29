@@ -365,7 +365,7 @@ describe("Admin lifecycle profile updates", () => {
     vi.stubEnv("LIFE_BOOK_ENABLED", "true");
     vi.stubEnv("LIFE_BOOK_URL", "https://os.example");
     vi.stubEnv("LIFE_BOOK_ACCOUNT_ID", "b2c");
-    vi.stubEnv("CONSUMER_BRIDGE_JWT_SECRET", "fixture-consumer-bridge-secret-for-tests");
+    vi.stubEnv("LIFE_BOOK_SIGNING_SECRET", "fixture-consumer-bridge-secret-for-tests");
     const os = vi.fn(async () => Response.json({ error: "unavailable" }, { status: 403 }));
     vi.stubGlobal("fetch", os);
     try {
