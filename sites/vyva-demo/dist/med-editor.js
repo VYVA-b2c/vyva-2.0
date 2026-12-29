@@ -99,7 +99,7 @@ const lexicon = {
  }
  function go(n){stage=n;draw();wizard.top(box)}
  function identity(panel){
-   if(index<0&&!scheduleCurrent)medicineScan.attach(panel,{
+   if(index<0&&!scheduleCurrent&&!draft.name&&!draft.dosage&&!draft.instructions)medicineScan.attach(panel,{
      translate,button,el,
      canStart:()=>!draft.name&&!draft.dosage&&!draft.instructions,
      remaining:()=>12-records.length-pending.length,
