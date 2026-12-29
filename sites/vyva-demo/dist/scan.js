@@ -97,7 +97,7 @@ const medicineScan=(()=>{
        const cut=match?.index??volume?.index??value.length
        const name=value.slice(0,cut).replace(/[®™,:;\s-]+$/gu,'').trim()
        if(box&&rows.length===1&&rows[0].strength&&form.test(fold(text))){
-         const product=fold(rows[0].name+' '+rows[0].strength+' '+text)
+         const product=fold(rows[0].name+' '+rows[0].strength+' '+form.exec(fold(text))[0])
          afterForm=[window.vyvaMedicineNames,window.vyvaFrenchNames].some(list=>list?.some(n=>fold(n).replace(/, /g,' ').startsWith(product)))
        }
        if(idx===0||((box||match)&&known(name))){
