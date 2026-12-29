@@ -7,13 +7,31 @@ const state = vi.hoisted(() => ({
   profileId: "profile_1" as string | null,
   profile: { name: "Isabel", phone: "+34 600 000 000" as string | null, timezone: "Europe/Madrid", confirmed: true },
   rows: [] as { module_key: string; selected: boolean; opened_at: Date | null }[],
-  dropDuringOpen: false,
+  beforeLock: null as null | (() => void),
+  lock: Promise.resolve(),
 }));
 const book = () => state.rows.find((row) => row.module_key === "life_stories");
 
-vi.mock("../db.js", () => ({
-  pool: {
-    query: async (sql: string, values: unknown[]) => {
+// One lock for everyone is enough here: every test has one person.
+vi.mock("../db.js", () => {
+  const pool = {
+    connect: async () => {
+      let free = () => {};
+      return {
+        query: async (sql: string, values: unknown[]) => {
+          if (sql.includes("pg_advisory_xact_lock")) {
+            state.beforeLock?.();
+            const before = state.lock;
+            state.lock = new Promise<void>((done) => { free = done; });
+            await before;
+          }
+          if (/^(commit|rollback)/.test(sql)) free();
+          return /^(begin|commit|rollback|set local|select pg_)/.test(sql) ? { rows: [] } : pool.query(sql, values);
+        },
+        release: () => undefined,
+      };
+    },
+    query: async (sql: string, values: unknown[]): Promise<{ rows?: unknown[]; rowCount?: number }> => {
       if (sql.startsWith("select module_key")) return { rows: state.rows };
       if (sql.includes("insert into profile_modules")) {
         const [, keys, on] = values as [string, string[], string[]];
@@ -25,14 +43,15 @@ vi.mock("../db.js", () => ({
       }
       if (sql.includes("update profile_modules set opened_at")) {
         const row = book();
-        if (state.dropDuringOpen || !row?.selected) return { rowCount: 0 };
+        if (!row?.selected) return { rowCount: 0 };
         row.opened_at ??= new Date();
         return { rowCount: 1 };
       }
       return { rows: [{ ...state.profile, selected: book()?.selected ?? null }] };
     },
-  },
-}));
+  };
+  return { pool };
+});
 vi.mock("../lib/profileAccess.js", () => ({
   getActiveProfileContext: async () => ({ profileId: state.profileId, role: state.role }),
 }));
@@ -59,7 +78,7 @@ const sent = () => os.mock.calls.map(([, options]) => JSON.parse(options.body));
 
 beforeEach(() => {
   Object.assign(state, {
-    role: "elder", profileId: "profile_1", rows: [], dropDuringOpen: false,
+    role: "elder", profileId: "profile_1", rows: [], beforeLock: null, lock: Promise.resolve(),
     profile: { name: "Isabel", phone: "+34 600 000 000" as string | null, timezone: "Europe/Madrid", confirmed: true },
   });
   vi.stubEnv("MODULE_CHOICE_ENABLED", "true");
@@ -163,7 +182,15 @@ test("the book stays closed when not chosen, not yet confirmed, unnamed or unava
   state.profile.name = "Isabel";
   os.mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 403 }));
   await open().expect(503);
-  expect(book()?.opened_at).toBeNull();
+});
+
+test("a book whose opening was never confirmed is still turned off in VYVA OS", async () => {
+  await choose("life_stories");
+  os.mockRejectedValueOnce(new Error("answer lost"));
+  await open().expect(503);
+  expect(book()?.opened_at).not.toBeNull();
+  await choose().expect(200);
+  expect(sent().map((body) => body.on)).toEqual([true, false]);
 });
 
 test("turning the book off reaches VYVA OS first, and is not saved if that fails", async () => {
@@ -177,11 +204,28 @@ test("turning the book off reaches VYVA OS first, and is not saved if that fails
   expect(sent().at(-1)).toEqual({ subject: "profile_1", on: false });
 });
 
-test("turning it off while it is opening closes it again", async () => {
+test("a book turned off just before it opens stays closed", async () => {
   await choose("life_stories");
-  state.dropDuringOpen = true;
+  state.beforeLock = () => { book()!.selected = false; };
   await open().expect(409, { code: "NOT_CHOSEN" });
-  expect(sent().map((body) => body.on)).toEqual([true, false]);
+  expect(os).not.toHaveBeenCalled();
+});
+
+test("opening waits while the book is being turned off, and then stays closed", async () => {
+  await choose("life_stories");
+  await open().expect(200);
+  os.mockClear();
+  let answer = () => {};
+  os.mockImplementationOnce(() => new Promise((done) => { answer = () => done(Response.json({ on: false })); }));
+  const off = choose().then((reply) => reply.status);
+  await vi.waitFor(() => expect(os).toHaveBeenCalledTimes(1));
+  const waiting = new Promise<void>((done) => { state.beforeLock = done; });
+  const opening = open().then((reply) => reply.status);
+  await waiting;
+  answer();
+  expect(await Promise.all([off, opening])).toEqual([200, 409]);
+  expect(sent().map((body) => body.on)).toEqual([false]);
+  expect(book()?.selected).toBe(false);
 });
 
 test.each([["LIFE_BOOK_ENABLED", "false"], ["LIFE_BOOK_URL", "http://os.example"], ["LIFE_BOOK_ACCOUNT_ID", ""], ["CONSUMER_BRIDGE_JWT_SECRET", "short"]])(
@@ -204,11 +248,13 @@ test("one person's repeated requests are limited without affecting anyone else",
 test("closing an account deletes only that person's opened Life Book, and stops if VYVA OS does not confirm", async () => {
   let opened = ["profile_1", "profile_2"], table = true;
   const query = async (sql: string, values: unknown[]) => {
+    if (/^(begin|commit|rollback|set local|select pg_)/.test(sql)) return { rows: [] };
     if (sql.includes("to_regclass")) return { rows: table ? [{ profile_id: "1" }] : [] };
     if (sql.startsWith("delete")) { opened = opened.filter((id) => id !== values[0]); return { rows: [] }; }
     return { rows: opened.filter((id) => (values[0] as string[]).includes(id)).map((profile_id) => ({ profile_id })) };
   };
-  const close = (closing = ["profile_1", "profile_2"]) => closeLifeBooks(query, closing, ["profile_1"]);
+  const db = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as Parameters<typeof closeLifeBooks>[0];
+  const close = (closing = ["profile_1", "profile_2"]) => closeLifeBooks(db, closing, ["profile_1"]);
   const reply = (erased: boolean) => async (_url: string, options: RequestInit) => {
     const body = JSON.parse(String(options.body));
     return Response.json(body.erase ? { erased } : { on: body.on });
