@@ -71,7 +71,7 @@ function profileResponse(overrides = {}) {
 function renderAccountSettings(initialPath = "/settings/account") {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialPath]}>
+      <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route path="/settings/account" element={<AccountSettings />} />
           <Route path="/dev/home-master/profile/account" element={<AccountSettings />} />
@@ -109,6 +109,18 @@ describe("AccountSettings", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     queryClient.clear();
+  });
+
+  it("opens the missing phone field before submitting a collapsed form", async () => {
+    queryClient.setQueryData(["/api/profile"], profileResponse({ phone: "" }));
+    const { container } = renderAccountSettings();
+    expect(await screen.findByDisplayValue("Assad")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("account-region"));
+    fireEvent.click(screen.getByTestId("button-account-save"));
+    expect(screen.getByTestId("account-contact")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("account-region")).toHaveAttribute("aria-expanded", "false");
+    expect(container.querySelector("#phone")).toBeVisible();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
   it("keeps a successful account save when optional follow-up work fails", async () => {

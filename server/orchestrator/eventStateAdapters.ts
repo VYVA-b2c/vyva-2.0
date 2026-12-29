@@ -84,7 +84,7 @@ export async function emitRuntimeInteractionEvent(input: {
   }
 
   const normalized = normalizeRuntimeInteractionEvent(inertInput.rawEvent);
-  if (!normalized.ok) {
+  if (normalized.ok === false) {
     return { ok: false, error: normalized.error, persistenceOutcome: "not_attempted" };
   }
 
@@ -104,7 +104,7 @@ export async function emitRuntimeInteractionEvent(input: {
     }
 
     const projection = projectRuntimeFlowState(inertInput.flowProjection);
-    if (!projection.ok) {
+    if (projection.ok === false) {
       return { ok: false, error: projection.error, persistenceOutcome: "rejected" };
     }
 

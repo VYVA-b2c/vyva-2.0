@@ -22,7 +22,7 @@ function provider(
 ): PreventiveOutboundCallProvider {
   return {
     start: vi.fn(async () => result),
-    cancel: vi.fn(async () => cancelResult ?? { outcome: "cancel_requested" }),
+    cancel: vi.fn(async () => cancelResult ?? { outcome: "cancel_requested" as const }),
   };
 }
 

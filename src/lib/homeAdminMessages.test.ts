@@ -14,6 +14,7 @@ function managedHomeMessage(patch: Partial<HeroMessageResult> = {}): HeroMessage
     messageId: "home-activity",
     reason: "evergreen",
     surface: "home_voice",
+    language: "en",
     source: "managed",
     priority: 30,
     ...patch,

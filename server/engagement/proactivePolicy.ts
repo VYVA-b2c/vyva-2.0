@@ -435,7 +435,7 @@ function eligibleChannel(input: ProactiveEngagementEvaluationInput, evaluatedAt:
   const chain = orderedChannelChain(input);
   const candidates = new Map(input.channelCandidates
     .filter((candidate) => candidate.purposeId === input.purposeId)
-    .map((candidate) => [candidate.channel, candidate]));
+    .map((candidate) => [candidate.channel, candidate] as const));
   let lastConsentStatus = purposeConsentStatus;
   let channelLimitBlocked = false;
   let policyInvalid = false;
@@ -446,7 +446,7 @@ function eligibleChannel(input: ProactiveEngagementEvaluationInput, evaluatedAt:
     if (!voiceFallbackAllowed(input, channel)) continue;
     const consent = channelConsentEvaluation(input, channel, purposeConsentStatus);
     lastConsentStatus = consent.status;
-    if (!consent.ok) {
+    if (consent.ok === false) {
       if (consent.reason === "policy_configuration_invalid") policyInvalid = true;
       continue;
     }
@@ -567,7 +567,7 @@ export function evaluateParsedProactiveEngagementPolicy(
     return { ok: true, input, decision, decisionDigest: decisionDigest(decision), idempotencyKey };
   }
   const consent = consentEvaluation(input);
-  if (!consent.ok) {
+  if (consent.ok === false) {
     const decision = makeDecision({
       source: input,
       decision: "block",
@@ -597,7 +597,7 @@ export function evaluateParsedProactiveEngagementPolicy(
     return { ok: true, input, decision, decisionDigest: decisionDigest(decision), idempotencyKey };
   }
   const limits = globalLimitStatus(input, evaluatedAt, evaluatedParts);
-  if (!limits.ok) {
+  if (limits.ok === false) {
     const decision = makeDecision({
       source: input,
       decision: "block",

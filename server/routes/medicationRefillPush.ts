@@ -19,7 +19,7 @@ function providerConfig() {
     supported: true,
     enabled: provider.ok,
     publicKey: provider.ok ? provider.config.publicKey : null,
-    reason: provider.ok ? "available" : provider.reason,
+    reason: provider.ok === true ? "available" : provider.reason,
   };
 }
 
@@ -47,7 +47,7 @@ router.post("/subscriptions", async (req, res) => {
   const parsed = subscriptionSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid subscription request" });
   const normalized = normalizePreventiveWebPushSubscription(parsed.data.subscription);
-  if (!normalized.ok) {
+  if (normalized.ok === false) {
     return res.status(400).json({ error: "Invalid push subscription", reason: normalized.reason });
   }
   const userId = req.user!.id;

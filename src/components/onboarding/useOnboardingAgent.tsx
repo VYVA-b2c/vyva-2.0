@@ -215,8 +215,9 @@ export function OnboardingAgentProvider({
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || !isMode(event.newValue)) return;
-      setState((current) => ({ ...current, mode: event.newValue }));
+      const mode = event.newValue;
+      if (event.key !== STORAGE_KEY || !isMode(mode)) return;
+      setState((current) => ({ ...current, mode }));
     };
 
     const handleGuidanceChange = (event: Event) => {
@@ -358,8 +359,9 @@ function useStandaloneAgent(
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || !isMode(event.newValue)) return;
-      setState((current) => ({ ...current, mode: event.newValue }));
+      const mode = event.newValue;
+      if (event.key !== STORAGE_KEY || !isMode(mode)) return;
+      setState((current) => ({ ...current, mode }));
     };
 
     const handleGuidanceChange = (event: Event) => {

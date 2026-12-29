@@ -1,10 +1,12 @@
+import { companionPreferences } from "./companionPreferences.js";
 import { withAccountAudit } from '../lib/accountAudit.js';
 import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq, count, inArray, or } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../db.js";
+import { db, pool } from "../db.js";
+import { exportAdvisorData } from "../lib/personalAdvisor/store.js";
 import {
   profiles,
   profileMemberships,
@@ -74,6 +76,8 @@ const SUPPORTED_PROFILE_LANGUAGES = ["es", "en", "fr", "de", "it", "pt"] as cons
 type ProfileLanguage = (typeof SUPPORTED_PROFILE_LANGUAGES)[number];
 
 const router = Router();
+router.get("/companion", companionPreferences);
+router.patch("/companion", companionPreferences);
 
 function normalizeProfileLanguage(value: unknown): ProfileLanguage {
   if (typeof value !== "string") return "es";
@@ -226,7 +230,7 @@ const scheduledEventBodySchema = z.object({
   recurrence: z.string().min(1).default("none"),
   status: z.string().min(1).default("upcoming"),
   source: z.string().min(1).default("app"),
-  metadata: z.record(z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 const contactChannelSchema = z.enum(["voice_outbound", "whatsapp_outbound", "voice_app"]);
@@ -896,6 +900,7 @@ router.get("/export", async (req: Request, res: Response) => {
       billing: {
         billing_events: [],
       },
+      personal_advisor: { preferences: [], comparisons: [], sessions: [] },
     });
 
     const safeRows = async <T>(section: string, query: PromiseLike<T[]>): Promise<T[]> => {
@@ -927,7 +932,7 @@ router.get("/export", async (req: Request, res: Response) => {
 
     if (!databaseAvailable) {
       const databaseMessage = preflightError ?? "Database did not respond in time";
-      if (IS_PROD) {
+      if (process.env.NODE_ENV === "production") {
         return res.status(503).json({
           error: "Profile database is temporarily unavailable. Please try again shortly.",
         });
@@ -994,6 +999,7 @@ router.get("/export", async (req: Request, res: Response) => {
       scheduledInteractionRows,
       interactionLogRows,
       consentAuditRows,
+      [personalAdvisor],
     ] = await Promise.all([
       accountUserId
         ? safeRows("account", db.select({
@@ -1067,6 +1073,7 @@ router.get("/export", async (req: Request, res: Response) => {
       safeRows("scheduled_interactions", db.select().from(scheduledInteractions).where(inArray(scheduledInteractions.user_id, userIds))),
       safeRows("interaction_logs", db.select().from(interactionLogs).where(inArray(interactionLogs.user_id, userIds))),
       safeRows("consent_audit_logs", db.select().from(consentAuditLogs).where(inArray(consentAuditLogs.user_id, userIds))),
+      safeRows("personal_advisor", exportAdvisorData(pool, profileId).then((data) => [data])),
     ]);
 
     const exportPayload = {
@@ -1143,6 +1150,7 @@ router.get("/export", async (req: Request, res: Response) => {
         billing: {
           billing_events: billingRows,
         },
+        personal_advisor: personalAdvisor ?? { preferences: [], comparisons: [], sessions: [] },
       },
     };
 
@@ -1760,7 +1768,7 @@ router.post("/scheduled-events", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const parsed = scheduledEventBodySchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message ?? "Invalid scheduled event" });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid scheduled event" });
 
   try {
     const data = parsed.data;
@@ -1789,7 +1797,7 @@ router.post("/scheduled-events", async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/scheduled-events/:id", async (req: Request, res: Response) => {
+router.patch("/scheduled-events/:id", async (req: Request<{ id: string }>, res: Response) => {
   const userId = await resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const parsed = scheduledEventBodySchema.partial().safeParse(req.body);
@@ -1824,7 +1832,7 @@ router.patch("/scheduled-events/:id", async (req: Request, res: Response) => {
 });
 
 for (const [action, status] of [["pause", "paused"], ["resume", "upcoming"], ["cancel", "cancelled"]] as const) {
-  router.post(`/scheduled-events/:id/${action}`, async (req: Request, res: Response) => {
+  router.post(`/scheduled-events/:id/${action}`, async (req: Request<{ id: string }>, res: Response) => {
     const userId = await resolveUserId(req);
     if (!userId) return res.status(401).json({ error: "Not authenticated" });
     if (req.params.id.startsWith("medication:")) return res.status(400).json({ error: "Medication reminders are edited from Medications" });

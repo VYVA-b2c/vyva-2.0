@@ -21,7 +21,7 @@ import { serviceGateTranslations } from "./serviceGate";
 import { sharedControls } from "./sharedControls";
 import { voicePracticeTranslations } from "./voicePractice";
 
-type TranslationValue = string | number | boolean | null | undefined | TranslationTree;
+type TranslationValue = string | number | boolean | null | undefined | TranslationTree | readonly TranslationValue[];
 type TranslationTree = { [key: string]: TranslationValue };
 type TranslationParams = Record<string, string | number | boolean | null | undefined>;
 
@@ -51,12 +51,12 @@ const overrides: DictionaryMap = {
 };
 
 const baseDictionaries: DictionaryMap = {
-  es: legacyEs as TranslationTree,
-  en: legacyEn as TranslationTree,
-  fr: legacyFr as TranslationTree,
-  de: legacyDe as TranslationTree,
-  it: legacyIt as TranslationTree,
-  pt: legacyPt as TranslationTree,
+  es: legacyEs,
+  en: legacyEn,
+  fr: legacyFr,
+  de: legacyDe,
+  it: legacyIt,
+  pt: legacyPt,
 };
 
 function isObject(value: TranslationValue): value is TranslationTree {

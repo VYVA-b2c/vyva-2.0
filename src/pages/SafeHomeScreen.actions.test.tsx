@@ -100,7 +100,7 @@ function LocationProbe() {
 
 function renderSafeHome() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/safe-home"]}>
+    <MemoryRouter initialEntries={["/safe-home"]}>
       <Routes>
         <Route path="/safe-home" element={<SafeHomeScreen />} />
         <Route path="/concierge" element={<LocationProbe />} />

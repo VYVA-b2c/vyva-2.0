@@ -4,6 +4,9 @@ import App from "./App.tsx";
 import "./index.css";
 import "./i18n/index.ts";
 import { registerServiceWorker } from "./registerServiceWorker.ts";
+import { installDynamicImportRecovery } from "./dynamicImportRecovery.ts";
+
+installDynamicImportRecovery();
 
 const root = createRoot(document.getElementById("root")!);
 if (location.pathname === "/shared-coach-frame") {

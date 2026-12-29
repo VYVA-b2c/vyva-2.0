@@ -145,7 +145,7 @@ function LocationProbe() {
 
 function renderChat(initialPath: string | { pathname: string; state?: unknown } = "/social-rooms/experts/nora") {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialPath]}>
+    <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/social-rooms/experts" element={<LocationProbe />} />
         <Route path="/social-rooms/experts/:agentSlug" element={<><AdvisorChat /><LocationProbe /></>} />

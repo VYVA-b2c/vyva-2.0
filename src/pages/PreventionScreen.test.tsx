@@ -62,7 +62,7 @@ function renderPrevention() {
 
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <LongevityScreen />
       </MemoryRouter>
     </QueryClientProvider>,

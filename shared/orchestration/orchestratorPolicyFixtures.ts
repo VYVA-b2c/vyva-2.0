@@ -13,6 +13,7 @@ import {
 import type {
   SpecialistRequest,
   SpecialistResponse,
+  SpecialistToolDescriptor,
 } from "./specialist";
 import type {
   OrchestratorPolicyDecision,
@@ -803,7 +804,7 @@ export const needsInformationSpecialistResponseFixture: SpecialistResponse = {
     sceneId: preventiveChoicePresentation.sceneId,
     payload: {
       prompt: "When would you like to continue?",
-      options: preventiveChoicePresentation.expectedInput!.options!.map(
+      options: (preventiveChoicePresentation.expectedInput?.answerKind === "option" ? preventiveChoicePresentation.expectedInput.options : []).map(
         (option) => ({ id: option.id, label: option.label }),
       ),
     },
@@ -953,7 +954,7 @@ OrchestratorPolicyDecision = {
   },
 };
 
-const task4ToolDescriptor = {
+const task4ToolDescriptor: SpecialistToolDescriptor = {
   toolId: "tool_task4_followup",
   description: "Prepare a non-executing follow-up request.",
   inputSchemaId: "schema_task4_followup_input",
@@ -961,7 +962,7 @@ const task4ToolDescriptor = {
   requiresConfirmation: true,
   requiresConsent: true,
   idempotencyRequired: true,
-  allowedRiskLevels: ["none", "low"] as const,
+  allowedRiskLevels: ["none", "low"],
 };
 
 export const toolSpecialistRequestFixture: SpecialistRequest = {

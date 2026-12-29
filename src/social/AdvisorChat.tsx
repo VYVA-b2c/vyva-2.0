@@ -7,12 +7,7 @@ import { apiFetch } from "@/lib/queryClient";
 import { useVyvaVoice, type TranscriptEntry } from "@/hooks/useVyvaVoice";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { recordAgentContextUpdate } from "@/lib/agentAppContext";
-import {
-  routineIdFromWellnessToolParameters,
-  subscribeWellnessVoiceTools,
-  type WellnessVoiceToolName,
-  type WellnessVoiceToolResult,
-} from "@/lib/wellnessVoiceBridge";
+import WellnessPlayer from "./WellnessPlayer";
 import type {
   AdvisorMessage,
   AdvisorMessageResponse,
@@ -36,6 +31,7 @@ import { getAdvisorPresentation } from "./advisorPresentation";
 import SocialStyles from "./SocialStyles";
 
 type AdvisorVoiceControls = {
+  sendContextUpdate: (s:string)=>boolean;
   startVoice: ReturnType<typeof useVyvaVoice>["startVoice"];
   stopVoice: ReturnType<typeof useVyvaVoice>["stopVoice"];
   status: "idle" | "connecting" | "connected";
@@ -272,51 +268,12 @@ export default function AdvisorChat({ preview = false }: { preview?: boolean }) 
       path: `/social-rooms/morning-movement/exercises/${exerciseId}`,
     });
     navigate(`/social-rooms/morning-movement/exercises/${exerciseId}`, {
-      state: { autoStartVoiceGuide: true, returnTo: location.pathname },
+      state: { autoStartVoiceGuide: source === 'touch' && voice.status === 'idle', returnTo: location.pathname },
     });
     return routine;
-  }, [location.pathname, navigate, wellnessRoutineCards]);
+  }, [location.pathname, navigate, wellnessRoutineCards, voice.status]);
 
-  const handleWellnessVoiceTool = useCallback((name: WellnessVoiceToolName, parameters: Record<string, unknown>): WellnessVoiceToolResult => {
-    if (!isMovementCoach) {
-      return { ok: false, code: "not_on_wellness_hub", activity: "wellness_routine" };
-    }
 
-    if (name === "pause_wellness_routine" || name === "resume_wellness_routine" || name === "stop_wellness_routine") {
-      return {
-        ok: true,
-        code: "wellness_hub_idle",
-        activity: "wellness_routine",
-        session_state: "routine_picker",
-      };
-    }
-
-    let routineId = routineIdFromWellnessToolParameters(parameters, language);
-    const adaptation = typeof parameters.adaptation === "string" ? parameters.adaptation.trim().toLowerCase() : "";
-    if (!routineId && name === "adapt_wellness_routine") {
-      if (adaptation.includes("calm") || adaptation.includes("breath")) routineId = "calm-breathing";
-      else if (adaptation.includes("seated") || adaptation.includes("easy") || adaptation.includes("easier")) routineId = "chair-yoga";
-    }
-    if (!routineId) {
-      return {
-        ok: false,
-        code: "routine_not_recognized",
-        activity: "wellness_routine",
-        session_state: "routine_picker",
-      };
-    }
-
-    const routine = openWellnessRoutine(routineId, "voice");
-    return {
-      ok: true,
-      code: name === "select_wellness_routine" ? "routine_selected" : "routine_started",
-      activity: "wellness_routine",
-      routine_id: routineId,
-      routine_title: routine?.title ?? routineId,
-      session_state: "routine_opening",
-      ...(adaptation ? { adaptation } : {}),
-    };
-  }, [isMovementCoach, language, openWellnessRoutine]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -330,10 +287,7 @@ export default function AdvisorChat({ preview = false }: { preview?: boolean }) 
     return () => window.clearTimeout(timer);
   }, [shareStatus]);
 
-  useEffect(() => {
-    if (!isMovementCoach) return undefined;
-    return subscribeWellnessVoiceTools(handleWellnessVoiceTool);
-  }, [handleWellnessVoiceTool, isMovementCoach]);
+
 
   const startVoiceForAdvisor = () => {
     if (!apiSlug || !advisor || preview) return;
@@ -511,6 +465,7 @@ export default function AdvisorChat({ preview = false }: { preview?: boolean }) 
   return (
     <>
       <SocialStyles />
+      {isMovementCoach && voice.status==="connected" && <WellnessPlayer language={language} notify={voice.sendContextUpdate}/>}
       <main
         className={`advisor-chat-theme vyva-page flex min-h-[calc(100vh-90px)] flex-col ${isDark ? "bg-[radial-gradient(circle_at_50%_0%,#2C1E58_0%,#160F24_52%,#080611_100%)] text-[#F7F0FF]" : "vyva-light-surface"} ${showWellnessHub || showIntro ? "pb-[120px]" : "pb-[200px]"}`}
         data-testid="advisor-chat-screen"

@@ -22,6 +22,8 @@ function severityReplies() {
   return Array.from({ length: 11 }, (_, score) => ({
     id: `severity_${score}`,
     kind: "severity" as const,
+    icon: "activity" as const,
+    tone: "purple" as const,
     label: String(score),
     value: `The symptom feels ${score} out of 10.`,
   }));

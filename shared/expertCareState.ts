@@ -213,7 +213,11 @@ export function updateExpertCareVerification(
             languages: verifiedProfile.languages,
             remoteCareRegions: verifiedProfile.remoteCareRegions,
             expertiseEvidence: verifiedProfile.expertiseEvidence,
-            contactData: verifiedProfile.contactData,
+            contactData: {
+              website: verifiedProfile.contactData.website ?? null,
+              phone: verifiedProfile.contactData.phone ?? null,
+              email: verifiedProfile.contactData.email ?? null,
+            },
             websiteUrl: verifiedProfile.contactData.website,
             availability: verifiedProfile.availability,
             timezone: verifiedProfile.timezone,

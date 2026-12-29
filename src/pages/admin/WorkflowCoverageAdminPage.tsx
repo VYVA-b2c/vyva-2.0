@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, CircleDashed, Filter, Route, Search } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import {
   WORKFLOW_DEFINITIONS,
@@ -880,7 +879,6 @@ export default function WorkflowCoverageAdminPage() {
           subtitle="Track every user-facing action, the workflow it belongs to, and what remains before it feels complete."
         />
 
-        <AdminMenu />
 
         <section className="mt-5 grid gap-3 md:grid-cols-4" aria-label="Workflow summary">
           <SummaryCard label="Workflows" value={summary.workflows.total} />

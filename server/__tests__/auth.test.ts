@@ -31,10 +31,11 @@ async function cleanupEmail(email: string) {
       .limit(1);
     if (user) {
       const memberships = await db
-        .select({ profile_id: profileMemberships.profile_id })
+        .select({ profile_id: profileMemberships.profile_id, relationship: profileMemberships.relationship })
         .from(profileMemberships)
         .where(eq(profileMemberships.user_id, user.id));
-      const profileIds = Array.from(new Set([user.id, ...memberships.map((membership) => membership.profile_id)]));
+      const ownedProfileIds = memberships.filter((membership) => membership.relationship === "setup_initiator").map((membership) => membership.profile_id);
+      const profileIds = Array.from(new Set([user.id, ...ownedProfileIds]));
       await db.delete(teamInvitations).where(or(
         eq(teamInvitations.senior_id, user.id),
         eq(teamInvitations.accepted_user_id, user.id),
@@ -243,7 +244,7 @@ describe("Auth endpoints", () => {
         full_name: `Care profile ${index + 1}`,
         language: "en",
       })));
-      await db.insert(profileMemberships).values(profileIds.map((id, index) => ({
+      await db.insert(profileMemberships).values(profileIds.map((id, index): typeof profileMemberships.$inferInsert => ({
         user_id: user.id,
         profile_id: id,
         role: index === 0 ? "elder" : "caregiver",
@@ -366,10 +367,10 @@ describe("Care-team invite claim flow", () => {
   let inviteId: string;
   let inviteToken: string;
 
-  async function register(email: string) {
+  async function register(email: string, setupFor?: "self") {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ email, password })
+      .send({ email, password, ...(setupFor ? { setup_for: setupFor } : {}) })
       .expect(201);
     return { id: res.body.userId as string, token: res.body.token as string };
   }
@@ -379,7 +380,7 @@ describe("Care-team invite claim flow", () => {
     await cleanupEmail(caregiverEmail);
     await cleanupEmail(otherEmail);
 
-    const senior = await register(seniorEmail);
+    const senior = await register(seniorEmail, "self");
     const caregiver = await register(caregiverEmail);
     const other = await register(otherEmail);
 
@@ -592,7 +593,7 @@ describe("Care-team invite claim flow", () => {
         role: "caregiver",
         relationship: "son",
         invite_token: newInviteToken,
-        invite_channel: "email",
+        invite_channel: "admin_template",
         status: "pending",
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         can_receive_safety_alerts: true,
@@ -663,7 +664,7 @@ describe("Care-team invite claim flow", () => {
         role: "caregiver",
         relationship: "daughter",
         invite_token: mismatchInviteToken,
-        invite_channel: "email",
+        invite_channel: "admin_template",
         status: "pending",
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       });

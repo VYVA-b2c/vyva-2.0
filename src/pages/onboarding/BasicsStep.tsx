@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { OnboardingStepLayout } from "@/components/onboarding/OnboardingStepLayout";
 import { Input } from "@/components/ui/input";
-import { ChipSelector } from "@/components/onboarding/ChipSelector";
 import { apiFetch, queryClient } from "@/lib/queryClient";
 import { friendlyError } from "@/lib/apiError";
 import { getToken } from "@/lib/auth";
@@ -133,16 +132,15 @@ const BasicsStep = () => {
       back={{ testId: "button-basics-back", onClick: () => navigate("/onboarding/who-for") }}
       contentClassName="space-y-4"
       error={{ testId: "text-basics-error", message: error }}
-      eyebrow={t("onboarding.basics.eyebrow", "Profile basics")}
-      progressPercent={20}
-      stepLabel={t("onboarding.basics.stepLabel", "Step 1 of 5")}
+      step={1}
+      stepLabel={t("onboarding.basics.stepLabel", "Step 1 of 3")}
       subtitle={
         isCaregiverSetup
           ? t(
               "onboarding.basics.subtitleCaregiver",
               "Tell VYVA who will receive support. You can add more health and care details after this.",
             )
-          : t("onboarding.basics.subtitleSelf", "Start with the essentials. You can update your profile any time.")
+          : ""
       }
       title={
         isCaregiverSetup
@@ -151,12 +149,12 @@ const BasicsStep = () => {
       }
     >
           <div>
-            <label className="mb-1.5 block font-body text-[13px] font-bold text-vyva-text-2">
+            <label htmlFor="input-basics-full-name" className="mb-1.5 block font-body text-[16px] font-bold text-vyva-text-2">
               {isCaregiverSetup
                 ? t("onboarding.basics.fullNameCaregiver", "Their full name")
                 : t("onboarding.basics.fullNameSelf", "Full name")} <span className="text-vyva-red">*</span>
             </label>
-            <Input
+            <Input id="input-basics-full-name"
               data-testid="input-basics-full-name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -166,28 +164,28 @@ const BasicsStep = () => {
           </div>
 
           <div>
-            <label className="mb-1.5 block font-body text-[13px] font-bold text-vyva-text-2">
+            <label htmlFor="input-basics-preferred-name" className="mb-1.5 block font-body text-[16px] font-bold text-vyva-text-2">
               {isCaregiverSetup
                 ? t("onboarding.basics.preferredNameCaregiver", "What should VYVA call them?")
                 : t("onboarding.basics.preferredNameSelf", "What should VYVA call you?")}
             </label>
-            <Input
+            <Input id="input-basics-preferred-name"
               data-testid="input-basics-preferred-name"
               value={preferredName}
               onChange={(e) => setPreferredName(e.target.value)}
               placeholder={t("onboarding.basics.preferredNamePlaceholder", "e.g. Margaret, Maggie...")}
               className="h-[52px] rounded-[20px] border-vyva-border bg-white px-4 shadow-vyva-input focus-visible:ring-1 focus-visible:ring-vyva-purple/60 focus-visible:ring-offset-1 sm:h-[54px]"
             />
-            <p className="mt-1 font-body text-[12px] leading-snug text-vyva-text-2/75">
+            <p className="mt-1 font-body text-[15px] leading-snug text-vyva-text-2/75">
               {t("onboarding.basics.preferredNameHint", "Optional - defaults to the first name")}
             </p>
           </div>
 
           <div>
-            <label className="mb-1.5 block font-body text-[13px] font-bold text-vyva-text-2">
-              {t("onboarding.basics.dateOfBirth", "Date of birth")}
+            <label htmlFor="input-basics-dob" className="mb-1.5 block font-body text-[16px] font-bold text-vyva-text-2">
+              {t("onboarding.basics.dateOfBirth", "Date of birth")} ({t("onboarding.consent.optional")})
             </label>
-            <Input
+            <Input id="input-basics-dob"
               data-testid="input-basics-dob"
               type="date"
               value={dob}
@@ -197,15 +195,13 @@ const BasicsStep = () => {
           </div>
 
           <div>
-            <label className="mb-2 block font-body text-[13px] font-bold text-vyva-text-2">
+            <label htmlFor="basics-language" className="mb-2 block font-body text-[16px] font-bold text-vyva-text-2">
               {t("onboarding.basics.preferredLanguage", "Preferred language")}
             </label>
-            <ChipSelector
-              options={ONBOARDING_LANGUAGE_OPTIONS}
-              selected={languages}
-              onChange={handleLanguageChange}
-              multi={false}
-            />
+            <select id="basics-language" data-testid="select-basics-language" aria-label={t("onboarding.basics.preferredLanguage")}
+              value={languages[0]} onChange={event => handleLanguageChange([event.target.value])}>
+              {ONBOARDING_LANGUAGE_OPTIONS.map(label => <option key={label}>{label}</option>)}
+            </select>
           </div>
     </OnboardingStepLayout>
   );

@@ -146,7 +146,7 @@ describe("Bluetooth vitals parsers", () => {
     });
 
     await expect(readStandardBluetoothDevice(vitalsDeviceById("thermometer"))).rejects.toEqual(
-      expect.objectContaining<BluetoothReadError>({ code: "user_cancelled" }),
+      expect.objectContaining<Pick<BluetoothReadError, "code">>({ code: "user_cancelled" }),
     );
   });
 
@@ -164,7 +164,7 @@ describe("Bluetooth vitals parsers", () => {
     });
 
     await expect(readStandardBluetoothDevice(vitalsDeviceById("thermometer"))).rejects.toEqual(
-      expect.objectContaining<BluetoothReadError>({ code: "service_unavailable" }),
+      expect.objectContaining<Pick<BluetoothReadError, "code">>({ code: "service_unavailable" }),
     );
   });
 
@@ -186,7 +186,7 @@ describe("Bluetooth vitals parsers", () => {
     });
 
     await expect(readStandardBluetoothDevice(vitalsDeviceById("thermometer"))).rejects.toEqual(
-      expect.objectContaining<BluetoothReadError>({ code: "empty_measurement" }),
+      expect.objectContaining<Pick<BluetoothReadError, "code">>({ code: "empty_measurement" }),
     );
   });
 });

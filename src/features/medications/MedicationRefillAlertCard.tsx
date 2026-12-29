@@ -51,7 +51,7 @@ export default function MedicationRefillAlertCard({
     >
       <div className="medication-refill-header bg-[linear-gradient(135deg,#FBF6FF_0%,#FFF4D5_100%)] p-5">
         <div className="flex items-start gap-3">
-          <CanonicalFlowIcon icon={urgent ? AlertTriangle : PackageOpen} goldAccent={urgent ? "warning" : "package"} />
+          <CanonicalFlowIcon icon={urgent ? AlertTriangle : PackageOpen} />
           <div className="min-w-0 flex-1">
             <p className="medication-refill-kicker font-body text-[11px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
               {urgent

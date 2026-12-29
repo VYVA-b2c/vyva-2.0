@@ -15,6 +15,7 @@ function fastHelpNudge(
     kind,
     journey: {
       id: "journey-1",
+      impressionId: null,
       actionId: kind === "transport_provider" ? "book-ride" : "find-care",
       destinationPath: "/concierge",
       destinationState: null,

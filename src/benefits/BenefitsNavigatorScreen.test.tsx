@@ -55,7 +55,7 @@ function LocationProbe() {
 
 function renderScreen() {
   return render(
-    <MemoryRouter initialEntries={["/benefits"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={["/benefits"]}>
       <Routes>
         <Route path="/benefits" element={<><BenefitsNavigatorScreen /><LocationProbe /></>} />
         <Route path="/social-rooms/experts/ines" element={<LocationProbe />} />

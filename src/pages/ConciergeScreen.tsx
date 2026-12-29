@@ -547,7 +547,7 @@ function routeStringRecord(value: unknown): Record<string, string> {
 
 function routeStringList(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return value.filter((item): item is string => typeof item === "string" && item.trim()).map((item) => item.trim());
+    return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim());
   }
   return typeof value === "string" && value.trim() ? splitRoutePayloadList(value) : [];
 }
@@ -1344,7 +1344,7 @@ interface OfferProtectionSummary {
   action_guardrail: string;
 }
 
-interface OffersSearchResponse {
+type OffersSearchResponse = {
   category: string;
   options: OfferOption[];
   decision_explanation: string;
@@ -1356,7 +1356,7 @@ interface OffersSearchResponse {
   best_fit_provider_id?: string | null;
   recommendation_confident?: boolean;
   recommendation_explanation?: string;
-}
+};
 
 type WebSearchActionResult = {
   query: string;
@@ -3794,7 +3794,7 @@ function appointmentConfirmationItems(params: {
   isSpanish: boolean;
 }) {
   const { providerName, providerTrustNote, contactRoute, isMedical, hasCoverageInfo, homeAddress, homeAccessNotes, toolReadiness, isSpanish } = params;
-  const items = [
+  const items: Array<{ label: string; helper?: string }> = [
     {
       label: isSpanish ? `Proveedor: ${providerName}` : `Provider: ${providerName}`,
       helper: providerTrustNote,
@@ -3975,7 +3975,7 @@ function transportConfirmationItems(params: {
     : (params.isSpanish ? "VYVA compara opciones seguras disponibles" : "VYVA compares safe available options");
   const criteria = providerCriterionLabels(TRANSPORT_PROVIDER_QUALITY_CRITERIA, params.isSpanish).join(", ");
 
-  const items = [
+  const items: Array<{ label: string; helper?: string }> = [
     {
       label: params.isSpanish ? `Destino: ${destination}` : `Destination: ${destination}`,
       helper: params.isSpanish ? `Recogida: ${pickup}` : `Pickup: ${pickup}`,
@@ -4159,7 +4159,7 @@ function otcPharmacyConfirmationItems(params: {
     ? (params.isSpanish ? "Recoger" : "Pickup")
     : (params.isSpanish ? "Entrega" : "Delivery");
   const criteria = providerCriterionLabels(OTC_PHARMACY_QUALITY_CRITERIA, params.isSpanish).join(", ");
-  const items = [
+  const items: Array<{ label: string; helper?: string }> = [
     {
       label: params.isSpanish ? `Farmacia: ${params.pharmacyName}` : `Pharmacy: ${params.pharmacyName}`,
       helper: params.isSpanish ? "Proveedor guardado en el perfil" : "Saved provider from profile",
@@ -4284,7 +4284,7 @@ function payloadString(payload: Record<string, unknown> | null | undefined, keys
   return "";
 }
 
-function isWebSearchPendingAction(item: ConciergePendingItem | null | undefined): item is ConciergePendingItem {
+function isWebSearchPendingAction(item: ConciergePendingItem | null | undefined): boolean {
   if (!item || item.status !== "pending") return false;
   const toolText = [
     payloadString(item.action_payload, ["requested_tool"]),
@@ -4491,7 +4491,7 @@ function dryRunOutcomePayload(item: ConciergePendingItem): Record<string, unknow
   };
 }
 
-function isManualReviewOutcomePendingAction(item: ConciergePendingItem | null | undefined): item is ConciergePendingItem {
+function isManualReviewOutcomePendingAction(item: ConciergePendingItem | null | undefined): boolean {
   if (!item || (item.status !== "pending" && item.status !== "calling")) return false;
   if (isWebSearchPendingAction(item)) return false;
   if (isPhoneCallPendingAction(item)) return false;
@@ -4681,7 +4681,7 @@ function whatsAppDraftHref(draft: ConciergeWhatsAppDraft): string {
 }
 
 function stringList(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim()).map((entry) => entry.trim()) : [];
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0).map((entry) => entry.trim()) : [];
 }
 
 function getFormAutomationPlan(item: ConciergePendingItem): { adapterLabel: string | null; missingFields: string[]; nextStep: string | null; prefilledUrl: string | null } | null {
@@ -5096,12 +5096,12 @@ function isConciergeLiveHandoffState(value: string): value is ConciergeLiveHando
   return ["ready", "sent_or_called", "waiting", "completed", "failed", "needs_human_help"].includes(value);
 }
 
-function isRideLiveHandoffAction(item: ConciergePendingItem | null | undefined): item is ConciergePendingItem {
+function isRideLiveHandoffAction(item: ConciergePendingItem | null | undefined): boolean {
   if (!item) return false;
   return item.use_case === "book_ride" || payloadString(item.action_payload, ["flow_reference"]) === TRANSPORT_BOOKING_FLOW_REFERENCE;
 }
 
-function isReusableLiveHandoffAction(item: ConciergePendingItem | null | undefined): item is ConciergePendingItem {
+function isReusableLiveHandoffAction(item: ConciergePendingItem | null | undefined): boolean {
   if (!item) return false;
   if (isRideLiveHandoffAction(item)) return true;
   if (item.use_case === "order_medicine" || item.use_case === "book_appointment" || isHomeServicePendingAction(item)) return true;
@@ -6303,7 +6303,7 @@ function PendingActionReviewCard({
   );
 }
 
-function isVerifiedProviderContactHandoff(item: ConciergePendingItem | null | undefined): item is ConciergePendingItem {
+function isVerifiedProviderContactHandoff(item: ConciergePendingItem | null | undefined): boolean {
   return item?.action_payload?.live_handoff_flow === "verified_provider_contact_v1";
 }
 
@@ -9210,7 +9210,7 @@ function providerFollowUpPrompt(item: ConciergePendingItem, isSpanish: boolean, 
     : `Prepare a short follow-up for ${actionLabel} with ${provider}. Ask whether they can confirm this request. Keep it polite and concise, and do not send anything until I confirm.`;
 }
 
-function isProviderSearchPendingAction(item: ConciergePendingItem | null | undefined): item is ConciergePendingItem {
+function isProviderSearchPendingAction(item: ConciergePendingItem | null | undefined): boolean {
   return item?.use_case === "find_provider";
 }
 
@@ -11699,7 +11699,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
   });
 
   const providerReplyCompletionMutation = useMutation({
-    mutationFn: ({ item, form }: { item: ConciergePendingItem; form: ProviderReplyForm }) => {
+    mutationFn: async ({ item, form }: { item: ConciergePendingItem; form: ProviderReplyForm }) => {
       if (isHomeServicePendingAction(item)) {
         return saveConfirmedHomeServiceFromProviderReply({
           item,
@@ -11729,8 +11729,8 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
     onSuccess: async (result, { item }) => {
       setProviderReplyMode(null);
       setProviderReplyForm(EMPTY_PROVIDER_REPLY_FORM);
-      const completionStatus = isRecord(result) && typeof result.completionStatus === "string" ? result.completionStatus : "";
-      const savedFlow = isRecord(result) && typeof result.savedFlow === "string" ? result.savedFlow : "";
+      const completionStatus = isRecord(result) && "completionStatus" in result && typeof result.completionStatus === "string" ? result.completionStatus : "";
+      const savedFlow = isRecord(result) && "savedFlow" in result && typeof result.savedFlow === "string" ? result.savedFlow : "";
       setProviderReplyNotice(completionStatus === "review_pending"
         ? savedFlow === "home_service"
           ? (isSpanish
@@ -11937,7 +11937,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
   });
 
   const phoneCallOutcomeMutation = useMutation({
-    mutationFn: ({ item, form }: { item: ConciergePendingItem; form: PhoneCallOutcomeForm }) => {
+    mutationFn: async ({ item, form }: { item: ConciergePendingItem; form: PhoneCallOutcomeForm }) => {
       const outcomeSummary = phoneCallOutcomeSummary(item, form, isSpanish);
       const outcomePayload = phoneCallOutcomePayload(item, form, isSpanish);
       if (form.status === "confirmed" || form.status === "cancelled") {
@@ -12255,9 +12255,6 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
       destinationAddress: transportDestination,
       requestedTime: transportTime,
       mobilityNeeds: transportMobilityNeeds,
-      hasSavedMobilityInfo: hasSavedTransportMobilityInfo,
-      hasSavedTransportProvider,
-      savedTransportProviderName: savedTransportProvider,
       locale,
     }),
     onMutate: () => {
@@ -13332,7 +13329,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
     const requestedTime = typeof preferences.requested_time === "string" ? preferences.requested_time : "";
     const accessNotes = typeof preferences.home_access_or_safety_notes === "string" ? preferences.home_access_or_safety_notes : "";
     const photoName = typeof preferences.photo_name === "string" ? preferences.photo_name : "";
-    const answers = {
+    const answers: Record<string, string> = {
       ...intake.answers,
       ...(requestedTime ? { requested_time: requestedTime } : {}),
       ...(accessNotes ? { access_notes: accessNotes } : {}),
@@ -16037,7 +16034,7 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
     };
     const result = await providerReplyCompletionMutation.mutateAsync({ item: activeAction, form });
     if (signal.aborted) throw new DOMException("Provider reply save cancelled", "AbortError");
-    const completionStatus = isRecord(result) && typeof result.completionStatus === "string"
+    const completionStatus = isRecord(result) && "completionStatus" in result && typeof result.completionStatus === "string"
       ? result.completionStatus
       : "reply_received";
     return {
@@ -17570,9 +17567,6 @@ const ConciergeScreen = ({ mode = "legacy", previewBasePath }: ConciergeScreenPr
       destinationAddress: draft.destination,
       requestedTime,
       mobilityNeeds: transportMobilityNeeds,
-      hasSavedMobilityInfo: hasSavedTransportMobilityInfo,
-      hasSavedTransportProvider: hasSavedTransportProvider || Boolean(draft.providerName),
-      savedTransportProviderName: draft.providerName || savedTransportProvider,
       locale,
     });
     if (signal.aborted) throw new DOMException("Ride request cancelled", "AbortError");

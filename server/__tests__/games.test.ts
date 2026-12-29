@@ -121,12 +121,13 @@ describe("brain game API routes", () => {
       { id: "garden", category: "nature" },
     ];
 
-    expect(pickScentMemoryPrompt(rows, [{ promptId: "bread" }], [], () => 0)?.id).toBe("garden");
+    expect(pickScentMemoryPrompt(rows, [{ promptId: "bread" }], [], () => 0)?.id).toBe("cake");
 
     expect(pickScentMemoryPrompt(
       rows,
-      [{ promptId: "bread" }, { promptId: "garden" }],
+      [{ promptId: "bread" }, { promptId: "cake" }, { promptId: "garden" }],
       [
+        { promptId: "cake", playedAt: "2026-06-21T10:00:00.000Z" },
         { promptId: "bread", playedAt: "2026-06-20T10:00:00.000Z" },
         { promptId: "garden", playedAt: "2026-06-19T10:00:00.000Z" },
       ],

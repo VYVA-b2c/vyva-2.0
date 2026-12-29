@@ -43,6 +43,7 @@ describe("Listen Closely data and scoring", () => {
         distractor_events: [],
         response_window_ms: 1000,
       },
+      durationSeconds: 18,
       tapTimesMs: [1200, 2500, 3200, 5200],
     });
 
@@ -67,6 +68,7 @@ describe("Listen Closely data and scoring", () => {
         second_target_event_times: [2000],
         response_window_ms: 1500,
       },
+      durationSeconds: 18,
       comparisonChoice: "tap",
     });
 

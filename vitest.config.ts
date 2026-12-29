@@ -34,9 +34,13 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
         name: "brain-coach-core",
         environment: "node",
         include: [
+          "server/routes/consoleHandoff.test.ts",
+          "server/memory/callerBrief.test.ts",
           "server/memory/concierge.test.ts",
           "server/lib/brainCoach/qa.test.ts",
           "server/lib/brainCoach/replenish.test.ts",
+          "server/lib/brainCoach/consoleWording.test.ts",
+          "server/lib/brainCoach/spokenCalls.test.ts",
           "server/lib/brainCoach/core/**/*.test.ts",
           // Asserts that the activity's `scoring_type` metadata is not what
           // gates serving — a string and tracked-tree check, no connection.
@@ -63,6 +67,18 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
           "server/routes/vyvaHealthScheduledLive.test.ts",
           "server/lib/brainCoachWhatsAppRoutes.test.ts",
           "server/routes/vyvaHealthPrivateCalling.test.ts",
+          // Mocked manual messaging tests run without any provider or database access.
+          "server/__tests__/marketingWhatsapp.test.ts",
+          "server/services/vyvaHealthInbound.test.ts",
+          // A failed scam, home or wound check must never read as "Safe" or
+          // "Minor". Model and database are mocked.
+          "server/routes/scamCheck.test.ts",
+          "server/routes/scanFailures.test.ts",
+          "server/routes/vyvaHealthWebhook.test.ts",
+          // Personal Advisor tool credentials, bridge and refusals, plus the migration check.
+          // Storage and provider are mocked; the PostgreSQL cases run in their own CI step.
+          "server/routes/personalAdvisorTools.test.ts",
+          "server/routes/personalAdvisor.postgres.test.ts",
         ],
       },
     }]
@@ -101,6 +117,14 @@ export default defineConfig({
           name: "scheduled-app-checkins",
           environment: "node",
           include: ["server/routes/scheduledCheckins.test.ts"],
+        },
+      }] : []),
+      ...(!process.env.DATABASE_URL ? [{
+        extends: true,
+        test: {
+          name: "module-choice",
+          environment: "node",
+          include: ["server/routes/modules.test.ts"],
         },
       }] : []),
       ...(!process.env.DATABASE_URL ? [{

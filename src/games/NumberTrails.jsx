@@ -506,7 +506,7 @@ function TrailCanvas({
 
 export default function NumberTrails({
   userId,
-  onExit,
+  onExit = undefined,
   engineStep = null,
   onEngineTrace = null,
   assessmentPractice = null,

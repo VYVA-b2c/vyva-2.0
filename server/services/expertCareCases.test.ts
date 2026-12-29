@@ -36,7 +36,7 @@ describe("Expert Care case persistence", () => {
 
   it("uses optimistic revisions and persists dependency invalidation", async () => {
     const current = attachExpertCareEvidence(createExpertCareState("en"), evidence);
-    const saved = { ...current, revision: current.revision + 1, evidence: null, context: { ...current.context, specialty: "neurology" } };
+    const saved: ReturnType<typeof createExpertCareState> = { ...current, revision: current.revision + 1, evidence: null, context: { ...current.context, specialty: "neurology" } };
     db.query.mockResolvedValueOnce({ rows: [row(current)] }).mockResolvedValueOnce({ rows: [row(saved)] });
 
     const result = await updateExpertCareCase({ id: caseId, userId: "user-1", expectedRevision: current.revision, patch: { specialty: "neurology" } });

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Bot, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Clock3, Download, ExternalLink, Globe2, MapPin, Plus, RefreshCw, Save, Search, ShieldCheck, Tags, Trash2, Upload } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { PHONE_COUNTRY_OPTIONS } from "@/lib/profileIdentity";
 import { apiFetch } from "@/lib/queryClient";
@@ -2153,7 +2152,7 @@ export default function CuratedActivitiesAdminPage() {
       const { candidates, skipped } = uniqueDiscoveryCandidates(discoveredCandidates);
       const rejected = Array.isArray(data.rejected) ? data.rejected.length : 0;
       const serverDuplicateCount = Array.isArray(data.rejected)
-        ? data.rejected.filter((candidate: { reason?: unknown }) => cleanText(candidate.reason).toLowerCase().includes("duplicate")).length
+        ? data.rejected.filter((candidate: { reason?: unknown }) => typeof candidate.reason === "string" && cleanText(candidate.reason).toLowerCase().includes("duplicate")).length
         : 0;
       const hiddenRepeats = skipped + serverDuplicateCount;
       setDiscoveryCandidates(candidates.map((candidate, index) => ({
@@ -2334,7 +2333,6 @@ export default function CuratedActivitiesAdminPage() {
           {message && <span className="rounded-2xl bg-purple-50 px-4 py-3 text-purple-800">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <section className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-[1.5rem] border border-[#eadfd5] bg-white p-4 shadow-sm">

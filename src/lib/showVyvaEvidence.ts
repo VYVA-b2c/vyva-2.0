@@ -146,7 +146,7 @@ async function renderPdfFirstPage(file: File): Promise<string> {
   canvas.height = Math.max(1, Math.round(viewport.height));
   const context = canvas.getContext("2d");
   if (!context) throw new Error("document_processing_unavailable");
-  await page.render({ canvasContext: context, viewport }).promise;
+  await page.render({ canvas, canvasContext: context, viewport }).promise;
   return canvas.toDataURL("image/jpeg", 0.88);
 }
 

@@ -7,6 +7,8 @@ import {
 } from "../../shared/documentHelpReading.js";
 import { extractPdfText } from "./offers.js";
 
+const DOCUMENT_DATA_URL = /^data:((?:image\/[a-zA-Z+.-]+)|application\/pdf);base64,(.+)$/;
+
 type ReaderKind = "insurance-letter" | "claim" | "government-form" | "call-email" | "not-sure";
 
 const KIND_FOCUS: Record<ReaderKind, string> = {
@@ -61,21 +63,15 @@ export function buildDocumentHelpPrompt(locale: unknown, kind: unknown, today: D
   ].join("\n");
 }
 
-export async function readDocumentHelpHandler(req: Request, res: Response) {
-  const { image, locale = "es", kind } = (req.body ?? {}) as { image?: unknown; locale?: unknown; kind?: unknown };
-
-  if (typeof image !== "string" || !image) {
-    return res.status(400).json({ error: "image or PDF (base64 data URL) is required" });
-  }
-  const match = image.match(/^data:((?:image\/[a-zA-Z+.-]+)|application\/pdf);base64,(.+)$/);
-  if (!match) {
-    return res.status(400).json({ error: "document must be an image or PDF base64 data URL" });
-  }
+/** Reads one photo or PDF and keeps no copy. Null means the input is not a supported file. */
+export async function readDocumentHelp(image: unknown, locale: unknown, kind: unknown): Promise<DocumentHelpReading | null> {
+  const match = typeof image === "string" ? image.match(DOCUMENT_DATA_URL) : null;
+  if (!match) return null;
 
   const apiKey = process.env.OPENAI_API_KEY ?? "";
   if (!apiKey) {
     console.warn("[document-help/read] OPENAI_API_KEY not set");
-    return res.json(emptyDocumentHelpReading("unavailable"));
+    return emptyDocumentHelpReading("unavailable");
   }
 
   const [, mimeType, base64Data] = match;
@@ -104,12 +100,23 @@ export async function readDocumentHelpHandler(req: Request, res: Response) {
       parsed = JSON.parse(raw);
     } catch {
       console.error("[document-help/read] Failed to parse model JSON");
-      return res.json(emptyDocumentHelpReading("unreadable"));
+      return emptyDocumentHelpReading("unreadable");
     }
-    const reading: DocumentHelpReading = normaliseDocumentHelpReading(parsed);
-    return res.json(reading);
+    return normaliseDocumentHelpReading(parsed);
   } catch (err) {
     console.error("[document-help/read] Reader error:", err instanceof Error ? err.message : err);
-    return res.json(emptyDocumentHelpReading("unavailable"));
+    return emptyDocumentHelpReading("unavailable");
   }
+}
+
+export async function readDocumentHelpHandler(req: Request, res: Response) {
+  const { image, locale = "es", kind } = (req.body ?? {}) as { image?: unknown; locale?: unknown; kind?: unknown };
+
+  if (typeof image !== "string" || !image) {
+    return res.status(400).json({ error: "image or PDF (base64 data URL) is required" });
+  }
+  const reading = await readDocumentHelp(image, locale, kind);
+  return reading
+    ? res.json(reading)
+    : res.status(400).json({ error: "document must be an image or PDF base64 data URL" });
 }

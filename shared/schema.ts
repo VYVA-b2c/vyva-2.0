@@ -24,7 +24,7 @@ import {
   text, integer, boolean, real, timestamp, uuid, jsonb, date, time, numeric, customType, check
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { createInsertSchema } from "drizzle-zod";
+import { createInsertSchema } from "./insertSchema.js";
 import { z } from "zod";
 import type { TriageScanResult } from "./triageScans.js";
 import type { BenefitsEligibilityRule, BenefitsLocalizedText, BenefitsScreeningAnswers } from "./benefits.js";
@@ -315,6 +315,15 @@ export const profileMemberships = pgTable("profile_memberships", {
 export const insertProfileMembershipSchema = createInsertSchema(profileMemberships).omit({ id: true, created_at: true, updated_at: true });
 export type InsertProfileMembership = z.infer<typeof insertProfileMembershipSchema>;
 export type ProfileMembership = typeof profileMemberships.$inferSelect;
+
+/** Modules chosen in onboarding or Settings. See migrations/20261225090000_profile_modules.sql. */
+export const profileModules = pgTable("profile_modules", {
+  profile_id: text("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  module_key: text("module_key").notNull(),
+  selected:   boolean("selected").notNull(),
+  opened_at:  timestamp("opened_at", { withTimezone: true }),
+  updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.profile_id, t.module_key] })]);
 
 export const caregiverDashboardNotes = pgTable("caregiver_dashboard_notes", {
   id:                uuid("id").primaryKey().defaultRandom(),

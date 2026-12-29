@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db.js";
 import { learningLessonImages } from "../../shared/schema.js";
 
-export async function learningImageHandler(req: Request, res: Response) {
+export async function learningImageHandler(req: Request<{ id: string }>, res: Response) {
   try {
     const [image] = await db
       .select()

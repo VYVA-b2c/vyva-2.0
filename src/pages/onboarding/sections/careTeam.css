@@ -184,3 +184,8 @@
   .ct-avatar { width: 36px; height: 36px; border-radius: 12px; }
   .ct-badge { padding: 4px 6px; }
 }
+
+.ct-invite-start .ct-role { min-height: 80px; border-radius: 17px; font-size: 18px; }
+.ct-invite-start h2 { font-size: 28px; font-weight: 800; }
+.ct-invite-start .ct-note { font-size: 16px; }
+.ct-invite-start .ct-primary { min-height: 58px; font-size: 19px; margin-top: auto; }

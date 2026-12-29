@@ -27,7 +27,7 @@ function LocationProbe() {
 
 function renderPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/memory-games"]}>
+    <MemoryRouter initialEntries={["/memory-games"]}>
       <Routes>
         <Route path="/memory-games" element={<MemoryGamesPage />} />
         <Route path="/mind-memory" element={<LocationProbe />} />
@@ -61,13 +61,13 @@ describe("MemoryGamesPage", () => {
     expect(screen.queryByText("More exercises")).not.toBeInTheDocument();
 
     expect(screen.queryByRole("button", { name: "Remember Later" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "More games", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More games" })).not.toBeInTheDocument();
 
     resolveRecommendation({
       gameType: "memory_match",
       level: 1,
       variantId: "memory_match-l1-v1",
-      reason: "recommended",
+      reasonLabel: "recommended",
     });
 
     const activity = await screen.findByRole("button", { name: "Remember Later" });
@@ -92,7 +92,7 @@ describe("MemoryGamesPage", () => {
     expect(within(choices as HTMLElement).queryByText("Number Memory")).not.toBeInTheDocument();
     expect(within(choices as HTMLElement).getAllByRole("button")).toHaveLength(5);
 
-    const more = screen.getByRole("button", { name: "More games", exact: true });
+    const more = screen.getByRole("button", { name: "More games" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
     expect(within(choices as HTMLElement).getByRole("button", { name: "Story Recall" })).toHaveFocus();
@@ -146,7 +146,7 @@ describe("MemoryGamesPage", () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "More games", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "More games" }));
     fireEvent.click(screen.getByTestId("brain-coach-activity-spatial-navigator"));
 
     expect(screen.getByTestId("current-route")).toHaveTextContent("/brain-coach/activity/spatial_navigator");

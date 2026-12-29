@@ -70,14 +70,23 @@ async function getLegacyAuthenticatedAccount(userId: string): Promise<{
       : { email: account.email };
   } catch (error) {
     console.error("[auth] legacy token account lookup failed:", error);
-    return null;
+    // An unavailable database does not establish that the credential is invalid.
+    throw error;
   }
 }
 
 declare global {
   namespace Express {
+    interface User {
+      id: string;
+      email?: string | null;
+      role?: string;
+      authProvider?: "legacy" | "supabase";
+      [key: string]: unknown;
+    }
+
     interface Request {
-      user?: { id: string; role?: string; authProvider?: "legacy" | "supabase"; [key: string]: unknown };
+      user?: User;
     }
   }
 }
@@ -103,11 +112,18 @@ export async function authMiddleware(
 ): Promise<void> {
   const authHeader = req.headers["authorization"] as string | undefined;
   const cookieToken = readAuthSessionCookie(req);
+  let accountLookupFailed = false;
 
   async function applyToken(token: string): Promise<boolean> {
     const userId = await verifyToken(token);
     if (userId) {
-      const account = await getLegacyAuthenticatedAccount(userId);
+      let account;
+      try {
+        account = await getLegacyAuthenticatedAccount(userId);
+      } catch {
+        accountLookupFailed = true;
+        return false;
+      }
       if (!account) return false;
       req.user = {
         id: userId,
@@ -136,12 +152,20 @@ export async function authMiddleware(
       return next();
     }
 
+    if (accountLookupFailed) {
+      res.status(503).json({ error: "Account verification is temporarily unavailable. Please try again.", code: "AUTH_DATABASE_UNAVAILABLE" });
+      return;
+    }
     res.status(401).json({ error: "Invalid or expired token" });
     return;
   }
 
   if (cookieToken && await applyToken(cookieToken)) {
     return next();
+  }
+  if (accountLookupFailed) {
+    res.status(503).json({ error: "Account verification is temporarily unavailable. Please try again.", code: "AUTH_DATABASE_UNAVAILABLE" });
+    return;
   }
 
   // Dev/test fallback: trust x-user-id header only outside production.

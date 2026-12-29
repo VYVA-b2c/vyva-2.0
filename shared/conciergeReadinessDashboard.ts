@@ -124,6 +124,7 @@ const FLOW_LEVEL_LABELS: Record<ConciergeFlowLevel, string> = {
 
 const SAVED_DATA_LABELS: Record<ConciergeSavedDataKey, string> = {
   trusted_provider: "Trusted provider",
+  trusted_contact: "Trusted contact",
   coverage: "Insurance / coverage",
   mobility_preferences: "Mobility preferences",
   home_address: "Home address",

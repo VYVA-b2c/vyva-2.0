@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BellRing, CalendarClock, Moon } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { ContactChannelPicker } from "@/components/ContactChannelPicker";
 import { OnboardingStepLayout } from "@/components/onboarding/OnboardingStepLayout";
 import { Input } from "@/components/ui/input";
@@ -9,24 +9,6 @@ import { apiFetch, queryClient } from "@/lib/queryClient";
 import { friendlyError } from "@/lib/apiError";
 import { contactChannelNeedsPhone, DEFAULT_CONTACT_CHANNEL, type ContactChannelId } from "@/lib/contactChannels";
 import { useLanguage } from "@/i18n";
-
-const PREFERENCE_PREVIEW = [
-  {
-    icon: CalendarClock,
-    titleKey: "onboarding.channel.defaults.reminder.title",
-    textKey: "onboarding.channel.defaults.reminder.text",
-  },
-  {
-    icon: Moon,
-    titleKey: "onboarding.channel.defaults.quiet.title",
-    textKey: "onboarding.channel.defaults.quiet.text",
-  },
-  {
-    icon: BellRing,
-    titleKey: "onboarding.channel.defaults.fallback.title",
-    textKey: "onboarding.channel.defaults.fallback.text",
-  },
-];
 
 const ChannelStep = () => {
   const navigate = useNavigate();
@@ -85,9 +67,8 @@ const ChannelStep = () => {
       }}
       back={{ testId: "button-channel-back", onClick: () => navigate("/onboarding/basics") }}
       error={{ testId: "text-channel-error", message: error }}
-      eyebrow={t("onboarding.channel.eyebrow", "Daily support")}
-      progressPercent={40}
-      stepLabel={t("onboarding.channel.stepLabel", "Step 2 of 5")}
+      step={2}
+      stepLabel={t("onboarding.channel.stepLabel", "Step 2 of 3")}
       subtitle={
         isCaregiverSetup
           ? t(
@@ -113,53 +94,23 @@ const ChannelStep = () => {
         testIdPrefix="button-channel-option"
       />
 
-      <div className="mt-5 rounded-[24px] border border-[#EFE7DB] bg-[#FFFCF7] p-4">
-        <p className="font-body text-[12px] font-extrabold uppercase tracking-[0.16em] text-vyva-purple/70">
-          {t("onboarding.channel.defaults.eyebrow", "Smart defaults")}
-        </p>
-        <div className="mt-3 space-y-3">
-          {PREFERENCE_PREVIEW.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.titleKey} className="flex gap-3">
-                <span className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[14px] bg-white text-vyva-purple shadow-[0_8px_20px_rgba(72,44,18,0.06)]">
-                  <Icon size={17} />
-                </span>
-                <span>
-                  <span className="block font-body text-[13px] font-extrabold text-vyva-text-1">
-                    {t(item.titleKey)}
-                  </span>
-                  <span className="block font-body text-[12px] leading-[1.45] text-vyva-text-2">
-                    {t(item.textKey)}
-                  </span>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {needsPhone && (
         <div className="mt-5">
-          <label className="mb-1.5 block font-body text-[13px] font-bold text-vyva-text-2">
+          <label htmlFor="channel-phone" className="mb-1.5 block font-body text-[16px] font-bold text-vyva-text-2">
             {t("onboarding.channel.phoneLabel", "Best contact number")} <span className="text-vyva-red">*</span>
           </label>
           <Input
             data-testid="input-channel-phone"
-            type="tel"
+            type="tel" id="channel-phone"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+34 600 000 000"
             className="h-[56px] rounded-[20px] border-vyva-border bg-white px-4 shadow-vyva-input"
           />
-          <p className="mt-2 font-body text-[12px] leading-[1.45] text-vyva-text-2">
-            {t(
-              "onboarding.channel.phoneHint",
-              "We'll use this for the default channel now. More detailed notification preferences live in Settings.",
-            )}
-          </p>
+
         </div>
       )}
+      <p className="setup-note"><Settings2 />{t("onboarding.channel.phoneHint")}</p>
     </OnboardingStepLayout>
   );
 };

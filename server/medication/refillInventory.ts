@@ -51,7 +51,7 @@ export function calculateRefillInventory(input: {
   const dailyFrequency = input.dailyFrequency ?? 0;
   const events = input.events
     .filter((event) => Number.isFinite(event.quantity) && event.occurredOn <= today)
-    .toSorted((left, right) => left.occurredOn.localeCompare(right.occurredOn) || String(left.createdAt ?? "").localeCompare(String(right.createdAt ?? "")));
+    .sort((left, right) => left.occurredOn.localeCompare(right.occurredOn) || String(left.createdAt ?? "").localeCompare(String(right.createdAt ?? "")));
 
   if (unitsPerDose <= 0 || dailyFrequency <= 0 || events.length === 0) {
     return {

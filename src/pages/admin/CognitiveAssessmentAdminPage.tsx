@@ -17,7 +17,6 @@ import {
   type CognitiveAssessmentReadinessResponse,
   type CognitiveAssessmentReadinessRequirement,
 } from "../../../shared/cognitiveAssessmentReadiness";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 
 type BulkUploadResponse = {
@@ -729,7 +728,6 @@ export default function CognitiveAssessmentAdminPage() {
           title="Cognitive assessment"
           subtitle="Upload Cognitive Compass content batches and monitor readiness."
         />
-        <AdminMenu />
         <CognitiveReadinessPanel />
         <CognitiveBulkUploadPanel />
       </div>

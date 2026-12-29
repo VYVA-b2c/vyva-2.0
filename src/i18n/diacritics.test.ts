@@ -3,7 +3,6 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// @ts-expect-error The committed restoration script is intentionally plain ESM JavaScript.
 import { AUTO_REPLACEMENTS, TRANSLATION_FILES, replaceStringValue } from "../../scripts/i18n/restore-diacritics.mjs";
 
 type StringEntry = { key: string; value: string };

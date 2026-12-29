@@ -117,7 +117,7 @@ describe("SymptomCheck intro chips", () => {
 
   it("presents warning signs as readable single-column choices without a false selected state", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <SymptomWarningSignsPreviewScreen />
       </MemoryRouter>,
     );
@@ -151,7 +151,7 @@ describe("SymptomCheck intro chips", () => {
 
   it("keeps numeric voice severity focused on the scale without a competing text composer", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VoiceTriageLivePanel
           session={{
             conversation_id: "voice-severity",
@@ -187,7 +187,7 @@ describe("SymptomCheck intro chips", () => {
 
   it("retains the typed fallback for open voice questions", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VoiceTriageLivePanel
           session={{
             conversation_id: "voice-onset",

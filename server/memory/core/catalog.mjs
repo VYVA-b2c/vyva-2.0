@@ -137,6 +137,7 @@ function entry(label, read, options = {}) {
   return { label, read, write: read, ...options }
 }
 export const agents = {
+  phone_checkin: entry('Phone check-in', [...base, 'daily_routines', 'interests_and_hobbies', 'social_preferences']),
   garden: entry('Breath Garden', garden, {
     shared: true,
 

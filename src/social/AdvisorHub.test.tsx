@@ -69,7 +69,7 @@ function LocationProbe() {
 
 function renderHub() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/social-rooms/experts"]}>
+    <MemoryRouter initialEntries={["/social-rooms/experts"]}>
       <Routes>
         <Route path="/" element={<LocationProbe />} />
         <Route path="/social-rooms" element={<LocationProbe />} />
@@ -82,7 +82,7 @@ function renderHub() {
 
 function renderPreviewHub() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/dev/home-master/community-team"]}>
+    <MemoryRouter initialEntries={["/dev/home-master/community-team"]}>
       <Routes>
         <Route path="/dev/home-master" element={<LocationProbe />} />
         <Route path="/dev/home-master/community-team" element={<><AdvisorHub preview /><LocationProbe /></>} />

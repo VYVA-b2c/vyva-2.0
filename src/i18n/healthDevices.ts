@@ -1,6 +1,6 @@
 import type { LanguageCode } from "./languages";
 
-type HealthDeviceCopy = Record<string, unknown>;
+type HealthDeviceCopy = Record<string, string | Record<string, string>>;
 
 export const healthDeviceTranslations: Record<LanguageCode, HealthDeviceCopy> = {
   en: {

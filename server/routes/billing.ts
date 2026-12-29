@@ -16,7 +16,7 @@ import {
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { syncProfileEntitlement } from "../lib/entitlementSync.js";
 import { packagePlan, type PackagePlanId } from "../lib/packagePlans.js";
-import { createPackageCheckout, packageAllowance } from "../services/packageBilling.js";
+import { createPackageCheckout, packageAllowance, packagePortalStripe } from "../services/packageBilling.js";
 
 let _stripe: Stripe | null = null;
 function getStripe(): Stripe {
@@ -152,6 +152,8 @@ router.post("/create-checkout", async (req, res) => {
   if (!plan) return res.status(404).json({ error: "Plan not found" });
   if (packagePlan(plan.plan_id)) return res.status(400).json({error:"Choose Essential, Plus or Premium directly to use account-bound checkout"});
 
+  if (process.env.B2C_PUBLIC_TRIAL === "true" && plan.trial_days)
+    return res.status(409).json({error:"Choose a VYVA package to continue your shared trial services."});
   const price = planPrice(plan, currency);
   if (price === 0) {
     const trialEndsAt = plan.trial_days ? new Date(Date.now() + plan.trial_days * 86400000) : null;
@@ -219,12 +221,16 @@ router.get("/portal", async (req, res) => {
     return res.status(400).json({ error: "No billing account found" });
   }
 
-  const session = await getStripe().billingPortal.sessions.create({
-    customer: profile.stripe_customer_id,
-    return_url: `${appUrl()}/settings/subscription`,
-  });
-
-  return res.json({ url: session.url });
+  try {
+    const stripe = await packagePortalStripe(userId, profile.id, profile.stripe_subscription_id) ?? getStripe();
+    const session = await stripe.billingPortal.sessions.create({
+      customer: profile.stripe_customer_id,
+      return_url: `${appUrl()}/settings/subscription`,
+    });
+    return res.json({ url: session.url });
+  } catch {
+    return res.status(503).json({ error: "Billing management is unavailable for this account." });
+  }
 });
 
 // POST /api/billing/webhook

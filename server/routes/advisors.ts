@@ -55,7 +55,7 @@ const memoryStates = new Map<string, StateSnapshot>();
 const memorySessions = new Map<string, MemorySession>();
 const memoryMessages = new Map<string, AdvisorMessage[]>();
 
-function requestLanguage(req: Request): string {
+function requestLanguage(req: Request) {
   const queryLanguage = typeof req.query.lang === "string" ? req.query.lang : null;
   return normalizeAdvisorLanguage(queryLanguage ?? (req as RequestWithLanguage).language ?? req.get("x-vyva-language") ?? "en");
 }
@@ -486,7 +486,7 @@ router.get("/", async (req: Request, res: Response) => {
   });
 });
 
-router.get("/:slug/session", async (req: Request, res: Response) => {
+router.get("/:slug/session", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const slug = req.params.slug;
@@ -508,7 +508,7 @@ router.get("/:slug/session", async (req: Request, res: Response) => {
   return res.json(response);
 });
 
-router.post("/:slug/sessions", async (req: Request, res: Response) => {
+router.post("/:slug/sessions", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const slug = req.params.slug;
@@ -524,7 +524,7 @@ router.post("/:slug/sessions", async (req: Request, res: Response) => {
   });
 });
 
-router.post("/:slug/messages", async (req: Request, res: Response) => {
+router.post("/:slug/messages", async (req: Request<{ slug: string }>, res: Response) => {
   const userId = resolveUserId(req);
   if (!userId) return res.status(401).json({ error: "Not authenticated" });
   const slug = req.params.slug;

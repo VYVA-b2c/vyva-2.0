@@ -159,6 +159,7 @@ function refillItem(key: string, state: RefillCanvasState, isSpanish: boolean): 
     flow: "refill",
     step: state.step,
     resumePath: "/meds/refills",
+    resumeCanvas: "refill",
     isSpanish,
     details: [{
       label: isSpanish ? "Origen" : "Source",

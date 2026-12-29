@@ -88,7 +88,7 @@ async function runBoundedTask7Emission(input: {
   channel?: string;
 }> {
   const normalized = normalizeShellDeliveryEvent(input.rawEvent);
-  if (!normalized.ok) {
+  if (normalized.ok === false) {
     return { outcome: "rejected", errorClassification: normalized.error };
   }
 

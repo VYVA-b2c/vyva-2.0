@@ -373,7 +373,7 @@ adminRouter.get("/proxy-pending", async (req: Request, res: Response) => {
 // Manually sets elder_confirmed_at for the given profile.
 // ============================================================
 
-adminRouter.post("/proxy-confirm/:userId", async (req: Request, res: Response) => {
+adminRouter.post("/proxy-confirm/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { userId } = req.params;
@@ -410,7 +410,7 @@ adminRouter.post("/proxy-confirm/:userId", async (req: Request, res: Response) =
 // clears the legacy proxy marker that keeps it in the admin list.
 // ============================================================
 
-adminRouter.delete("/proxy-caregiver/:userId", async (req: Request, res: Response) => {
+adminRouter.delete("/proxy-caregiver/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { userId } = req.params;
@@ -506,7 +506,7 @@ const flagSchema = z.object({
   reason: z.string().min(1).max(500).optional(),
 });
 
-adminRouter.post("/proxy-flag/:userId", async (req: Request, res: Response) => {
+adminRouter.post("/proxy-flag/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { userId } = req.params;

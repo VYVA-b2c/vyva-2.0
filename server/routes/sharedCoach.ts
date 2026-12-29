@@ -4,6 +4,7 @@ import { pool } from "../db.js";
 import { createBrainCoachEngine } from "../lib/brainCoach/index.js";
 import { scoreStep, hasScorer } from "../lib/brainCoach/core/scoring/index.js";
 import { ACTIVE_VOICE_QUESTION_SQL, market, publicStep, VoiceSessions } from "../lib/brainCoach/voiceSessions.js";
+import { consoleWording } from "../lib/brainCoach/consoleWording.js";
 import { redactPayload } from "../lib/brainCoach/publicPayload.js";
 
 // The catalogue is used for per-member exposure fingerprints only. Pinning
@@ -113,7 +114,7 @@ export async function sharedCoach(req: Request, res: Response) {
         // through a performance scorer. The caller records participation only.
         if (!q || (pinned && version!==q.content_version) || (scoring && q.scorer_key==="engagement_only")) throw Error();
         if (action==="check") output.push(entry);
-        else if (!scoring) output.push(publicStep(q,index,locale));
+        else if (!scoring) output.push(publicStep(q,index,locale,consoleWording));
         else {
           const client = await pool.connect();
           try {

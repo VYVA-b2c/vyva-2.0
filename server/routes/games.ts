@@ -1414,9 +1414,9 @@ export async function breathGardenSessionHandler(req: Request, res: Response) {
         breathTaps: data.breathTaps,
         sessionDurationSeconds: data.sessionDurationSeconds,
         breathCycleCount: data.breathCycleCount,
-        avgBreathCycleSeconds: data.avgBreathCycleSeconds ?? null,
-        breathConsistencyIndex: data.breathConsistencyIndex ?? null,
-        finalPaceBreathsPerMin: data.finalPaceBreathsPerMin ?? null,
+        avgBreathCycleSeconds: data.avgBreathCycleSeconds?.toString() ?? null,
+        breathConsistencyIndex: data.breathConsistencyIndex?.toString() ?? null,
+        finalPaceBreathsPerMin: data.finalPaceBreathsPerMin?.toString() ?? null,
         gardenTheme: data.gardenTheme,
         bloomLevelReached: data.bloomLevelReached,
         targetDurationSeconds: data.targetDurationSeconds,
@@ -1425,7 +1425,7 @@ export async function breathGardenSessionHandler(req: Request, res: Response) {
         completionReason,
         completed: data.completed,
         abandoned: data.abandoned,
-      } as typeof breathGardenSessions.$inferInsert)
+      })
       .returning();
 
     let nextState: ReturnType<typeof normalizeBreathGardenState> | null = null;
@@ -1707,8 +1707,8 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         completed: data.completed,
         abandoned: data.abandoned,
         score: data.score,
-        accuracyPct: data.accuracyPct ?? null,
-        speedPct: data.speedPct ?? null,
+        accuracyPct: data.accuracyPct?.toString() ?? null,
+        speedPct: data.speedPct?.toString() ?? null,
         durationSeconds: data.durationSeconds,
         playedAt: coerceDate(data.playedAt),
         language: data.language,
@@ -1717,7 +1717,7 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         sourceSessionId: data.sourceSessionId ?? null,
         clientResultId: data.clientResultId ?? null,
         metadata: data.metadata,
-      } as typeof cognitiveSessionIndex.$inferInsert)
+      })
       .returning();
 
     await syncSessionToDailyPlan(ctx, req.user!.id, session).catch((error) => {

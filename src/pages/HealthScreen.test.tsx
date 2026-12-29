@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { TFunction } from "i18next";
+import { Activity } from "lucide-react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n";
@@ -13,8 +13,8 @@ import {
 } from "./HealthScreen";
 import { SHOW_VYVA_USE_CASE_IDS } from "../../shared/showVyvaFlow";
 
-const spanishT = ((key: string, fallback?: string) => translate("es", key, fallback)) as TFunction;
-const englishT = ((key: string, fallback?: string) => translate("en", key, fallback)) as TFunction;
+const spanishT = (key: string, fallback?: string) => translate("es", key, fallback);
+const englishT = (key: string, fallback?: string) => translate("en", key, fallback);
 
 describe("DailyCheckinCard", () => {
   it("uses localized Spanish copy instead of English API status copy", () => {
@@ -179,11 +179,11 @@ describe("VisualScanResultPanel", () => {
         t={englishT}
         onClose={vi.fn()}
         actions={[
-          { kind: "call_gp", label: "Call GP", Icon: vi.fn(() => null), href: "tel:+34612345678" },
-          { kind: "email_gp", label: "Email GP", Icon: vi.fn(() => null), href: "mailto:gp@example.com" },
-          { kind: "doctor_help", label: "Doctor help", Icon: vi.fn(() => null), onClick: doctorHelp },
-          { kind: "schedule_appointment", label: "Appointment", Icon: vi.fn(() => null), onClick: appointment },
-          { kind: "book_ride", label: "Find transport", Icon: vi.fn(() => null), onClick: ride },
+          { kind: "call_gp", label: "Call GP", Icon: Activity, href: "tel:+34612345678" },
+          { kind: "email_gp", label: "Email GP", Icon: Activity, href: "mailto:gp@example.com" },
+          { kind: "doctor_help", label: "Doctor help", Icon: Activity, onClick: doctorHelp },
+          { kind: "schedule_appointment", label: "Appointment", Icon: Activity, onClick: appointment },
+          { kind: "book_ride", label: "Find transport", Icon: Activity, onClick: ride },
         ]}
         result={{
           severity: "Moderate",

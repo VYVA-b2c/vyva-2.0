@@ -517,6 +517,21 @@
     "home": {
       "title": "Paramètres",
       "subtitle": "Gérez votre compte, vos notifications, votre confidentialité et votre abonnement.",
+      "help": {
+        "title": "Aide et assistance",
+        "email": "Écrire à l’assistance",
+        "copy": "Copier l’adresse e-mail",
+        "copied": "Adresse copiée",
+        "failed": "Sélectionnez l’adresse ci-dessus pour la copier.",
+        "voice": "Parler à VYVA",
+        "questions": "Questions fréquentes",
+        "account": "Comment modifier mes informations ?",
+        "accountAnswer": "Ouvrez Mon compte, modifiez vos informations et enregistrez les changements.",
+        "alerts": "Comment modifier mes alertes ?",
+        "alertsAnswer": "Dans Notifications, choisissez vos alertes, vos moyens de contact et vos heures de tranquillité.",
+        "plan": "Où trouver mon forfait ?",
+        "planAnswer": "Dans Forfait et facturation, consultez votre forfait et comparez les autres offres."
+      },
       "sections": {
         "account": "Compte",
         "privacy": "Confidentialité",
@@ -1127,7 +1142,8 @@
       "severityLabel": {
         "minor": "Légère",
         "moderate": "Modérée",
-        "serious": "Grave"
+        "serious": "Grave",
+        "unknown": "Non vérifié"
       },
       "advice": "VYVA peut décrire ce qui est visible et signaler ce qui peut mériter une revue. Un professionnel de santé qualifie doit vérifier tout element inquiétant.",
       "disclaimer": "Description assistée uniquement, pas un avis médical ni un diagnostic. Un professionnel qualifie doit vérifier tout element inquiétant.",
@@ -2060,7 +2076,8 @@
     "riskLabel": {
       "safe": "Sûr",
       "lowRisk": "Risque Faible",
-      "highRisk": "Risque Élevé"
+      "highRisk": "Risque Élevé",
+      "unknown": "Non vérifié"
     },
     "hazardsFound": "Dangers Détectés",
     "advice": "Conseils de Sécurité",
@@ -2238,7 +2255,8 @@
     "riskLabel": {
       "safe": "Sûr",
       "suspicious": "Suspect",
-      "scam": "Arnaque"
+      "scam": "Arnaque",
+      "unknown": "Non vérifié"
     },
     "explanation": "Évaluation",
     "steps": "Que faire",

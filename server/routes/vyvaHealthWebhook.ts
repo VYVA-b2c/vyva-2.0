@@ -1,3 +1,5 @@
+import {receiveCheckins} from "./publicCheckin.js";
+import { handlePrivateReplies } from "./privateAppointment.js";
 import { responses, bridge } from "../lib/bouyguesMedication.mjs";
 import type { Request, Response } from "express";
 import { healthDeliveryStatuses, healthInboundMessages, validHealthSignature } from "../lib/vyvaHealthInbound.js";
@@ -25,7 +27,7 @@ export async function postVyvaHealthWebhook(req: Request, res: Response) {
   try {
     for (const receipt of receipts) await saveHealthDelivery(receipt);
     // Only after the existing Meta signature check. Keep medication replies out of marketing drafts.
-    const handled = new Set<string>();
+    const handled = await handlePrivateReplies(payload,secret); await receiveCheckins(payload,secret,handled);
     const events = responses(payload);
     for (const event of events) if (event.op === "reply") handled.add(event.messageId);
     for (const message of messages) if (!handled.has(message.id)) await saveHealthInbound(message);

@@ -14,7 +14,7 @@ const dbMock = vi.hoisted(() => {
     return tableName(table);
   }
 
-  function rowDefaults(value: Record<string, unknown>) {
+  function rowDefaults<T extends Record<string, unknown>>(value: T) {
     return {
       id: `00000000-0000-4000-8000-${String(idCounter++).padStart(12, "0")}`,
       created_at: new Date("2026-07-05T10:00:00.000Z"),
@@ -227,6 +227,14 @@ describe("admin marketing router", () => {
       .expect((response) => {
         expect(response.body.error).toBe("Only the super admin can send due scheduled marketing emails.");
       });
+    expect(dispatchMock.dispatchCommunicationsByIds).not.toHaveBeenCalled();
+  });
+
+  it("requires super-admin access and explicit confirmation before activating a journey", async () => {
+    const path = "/api/admin/marketing/journeys/00000000-0000-4000-8000-000000000001/activate";
+
+    await request(buildApp("ops@example.com")).post(path).send({ confirm: true }).expect(403);
+    await request(buildApp("karim.assad@mokadigital.net")).post(path).send({ confirm: false }).expect(400);
     expect(dispatchMock.dispatchCommunicationsByIds).not.toHaveBeenCalled();
   });
 

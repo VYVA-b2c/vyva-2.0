@@ -1,3 +1,4 @@
+import { checkinAccess } from './checkin.mjs'
 import { scheduledFact, preferenceCode } from './scheduled-facts.mjs'
 import { randomUUID } from 'node:crypto'
 
@@ -15,6 +16,7 @@ function expire(state) {
     if (!i.deleted && i.expires && Date.parse(i.expires) <= Date.now()) {
       i.deleted = true
       delete i.text
+      delete i.note
       if (['ready', 'queued', 'skipped'].includes(i.stage))
         i.stage = i.ids.length ? 'removing' : 'removed'
       state.revision++
@@ -297,6 +299,7 @@ export function service(tx, flags, provider) {
         'update shared_memory.sessions set revoked_at=now() where tenant=$1 and person=$2',
         [tenant, link.person],
       )
+      if (tenant==='consumer') delete state.ideaHistory
       if (tenant==='scheduled_voice') state.scheduledVoice=null
       state.grants = state.grants.filter((g) => g.tenant !== tenant)
       state.revision++
@@ -382,5 +385,6 @@ export function service(tx, flags, provider) {
     })
     return true
   }
-  return { run, work, link, verify, revokeSession, unlink, scheduled, bindScheduled }
+  const checkin = checkinAccess({tx,flags,provider,lookup,load,linksFor,persist,audit,expire})
+  return { checkin, run, work, link, verify, revokeSession, unlink, scheduled, bindScheduled }
 }

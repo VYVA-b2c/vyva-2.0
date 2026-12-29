@@ -92,7 +92,7 @@ function renderPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/cognitive-assessment"]}>
+      <MemoryRouter initialEntries={["/admin/cognitive-assessment"]}>
         <CognitiveAssessmentAdminPage />
       </MemoryRouter>
     </QueryClientProvider>,

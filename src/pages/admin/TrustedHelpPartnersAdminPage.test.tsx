@@ -20,7 +20,7 @@ vi.mock("@/lib/queryClient", () => ({
 
 function renderPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/trusted-help-partners"]}>
+    <MemoryRouter initialEntries={["/admin/trusted-help-partners"]}>
       <TrustedHelpPartnersAdminPage />
     </MemoryRouter>,
   );

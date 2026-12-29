@@ -1,3 +1,4 @@
+import ScheduledWellness from "./pages/ScheduledWellness";
 import MemberLink from "./pages/MemberLink";
 import ScheduledTouch from "./pages/ScheduledTouch";
 import React, { lazy, Suspense } from "react";
@@ -246,6 +247,8 @@ const WhoForStep = lazy(() => import("./pages/onboarding/WhoForStep"));
 const BasicsStep = lazy(() => import("./pages/onboarding/BasicsStep"));
 const ChannelStep = lazy(() => import("./pages/onboarding/ChannelStep"));
 const DataConsentStep = lazy(() => import("./pages/onboarding/DataConsentStep"));
+const ModulesPage = lazy(() => import("./pages/ModulesPage"));
+const LifeBookPage = lazy(() => import("./pages/LifeBookPage"));
 const ActivationStep = lazy(() => import("./pages/onboarding/ActivationStep"));
 const ProfileOverview = lazy(() => import("./pages/onboarding/ProfileOverview"));
 const ProfileGroupPage = lazy(() => import("./pages/onboarding/ProfileGroupPage"));
@@ -281,10 +284,12 @@ const HistoryScreen = lazy(() => import("./pages/HistoryScreen"));
 const SubscriptionSettings = lazy(() => import("./pages/settings/SubscriptionSettings"));
 const PackageCheckout = lazy(() => import("./pages/PackageCheckout"));
 const PackageBillingSetup = lazy(() => import("./pages/admin/PackageBillingSetup"));
+const HelpSupport = lazy(() => import("./pages/settings/HelpSupport"));
 const SettingsHome = lazy(() => import("./pages/settings/SettingsHome"));
 const AccountSettings = lazy(() => import("./pages/settings/AccountSettings"));
 const HealthDevicesSettings = lazy(() => import("./pages/settings/HealthDevicesSettings"));
 const NotificationsSettings = lazy(() => import("./pages/settings/NotificationsSettings"));
+const AccountActivities = lazy(() => import("./pages/settings/AccountActivities"));
 const ScheduledSupportSettings = lazy(() => import("./pages/settings/ScheduledSupportSettings"));
 const TrustedHelpSettings = lazy(() => import("./pages/settings/TrustedHelpSettings"));
 const CaregiverDashboardPage = lazy(() => import("./pages/CaregiverDashboardPage"));
@@ -293,6 +298,7 @@ const SocialRoomsOnlyScreen = lazy(() => import("./social/SocialRoomsOnlyScreen"
 const CommunityActivitiesScreen = lazy(() => import("./social/CommunityActivitiesScreen"));
 const ShareStoriesScreen = lazy(() => import("./social/ShareStoriesScreen"));
 const AdvisorHub = lazy(() => import("./social/AdvisorHub"));
+const PersonalAdvisorPage = lazy(() => import("./pages/PersonalAdvisorPage"));
 const AdvisorChat = lazy(() => import("./social/AdvisorChat"));
 const BenefitsNavigatorScreen = lazy(() => import("./benefits/BenefitsNavigatorScreen"));
 const MovementExerciseGuideScreen = lazy(() => import("./social/MovementExerciseGuideScreen"));
@@ -300,6 +306,7 @@ const RoomScreen = lazy(() => import("./social/RoomScreen"));
 const MovementLibraryPreview = lazy(() => import("./social/MovementLibraryPreview"));
 const MovementLibraryScreen = lazy(() => import("./social/MovementLibraryScreen"));
 const ScreenContactSheet = lazy(() => import("./pages/dev/ScreenContactSheet"));
+const AdminMenu = lazy(() => import("./pages/admin/AdminMenu"));
 const AdminModulesPage = lazy(() => import("./pages/admin/AdminModulesPage"));
 const ProxyPendingPage = lazy(() => import("./pages/admin/ProxyPendingPage"));
 const LifecycleAdminPage = lazy(() => import("./pages/admin/LifecycleAdminPage"));
@@ -328,11 +335,6 @@ const LearningLibraryAdminPage = lazy(() => import("./pages/admin/LearningLibrar
 const CuratedActivitiesAdminPage = lazy(() => import("./pages/admin/CuratedActivitiesAdminPage"));
 const AdminContentIndexPage = lazy(() => import("./pages/admin/AdminContentIndexPage"));
 const RoomPromptsAdminPage = lazy(() => import("./pages/admin/RoomPromptsAdminPage"));
-
-const routerFutureFlags = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-} as const;
 
 const SECTION_MAP: Record<string, React.ElementType> = {
   allergies: AllergiesSection,
@@ -701,7 +703,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (isLoading) return <AdminLoadingScreen message="Checking admin access" />;
-  if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
   if (user.role !== "admin") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f7f2eb] px-6 text-center text-[#2f2135]">
@@ -725,7 +727,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return (
     <AdminRouteErrorBoundary>
       <Suspense fallback={<AdminLoadingScreen />}>
-        {children}
+        <AdminMenu>{children}</AdminMenu>
       </Suspense>
     </AdminRouteErrorBoundary>
   );
@@ -1324,7 +1326,7 @@ const App = () => (
           <TooltipProvider>
             <Toaster />
             <Sonner />
-            <BrowserRouter future={routerFutureFlags}>
+            <BrowserRouter>
               <LanguageFrameBoundary>
                 {showDevelopmentPreviewRoutes ? <HomeMasterPreviewLanguageSync /> : null}
                 <VyvaVoiceProvider>
@@ -1335,6 +1337,7 @@ const App = () => (
                       <Routes>
                 <Route path="/" element={<RootRoute />} />
                 <Route path="/brain-coach/link" element={<MemberLink />} />
+                <Route path="/wellness/scheduled" element={<ScheduledWellness />} />
                 <Route path="/brain-coach/scheduled" element={<ScheduledTouch />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/caregiver/login" element={<LoginPage />} />
@@ -1421,7 +1424,7 @@ const App = () => (
                     <Route path="/dev/dual-task-result" element={<DualTaskWalkResultPreviewRoute />} />
                     <Route path="/dev/trusted-help" element={<TrustedHelpSettings />} />
                     <Route path="/dev/trusted-help-partners" element={<TrustedHelpPartnersAdminPage />} />
-                    <Route path="/dev/admin-modules" element={<AdminModulesPage />} />
+                    <Route path="/dev/admin-modules" element={<AdminMenu><AdminModulesPage /></AdminMenu>} />
                   </>
                 ) : null}
                 <Route path="/admin" element={<AdminRoute><AdminModulesPage /></AdminRoute>} />
@@ -1466,6 +1469,9 @@ const App = () => (
                     <Route path="/onboarding/elder-confirm" element={<ElderConfirmStep />} />
                     <Route path="/onboarding/consent" element={<DataConsentStep />} />
                   </Route>
+                  <Route path="/onboarding/modules" element={<ModulesPage onboarding />} />
+                  <Route path="/settings/modules" element={<ModulesPage />} />
+                  <Route path="/life-book" element={<LifeBookPage />} />
                   <Route path="/onboarding/activation" element={<ActivationStep />} />
                   <Route path="/onboarding/profile" element={<ProfileOverview />} />
                   <Route path="/onboarding/profile/group/:groupId" element={<ProfileGroupPage />} />
@@ -1476,9 +1482,11 @@ const App = () => (
                   <Route path="/settings/privacy" element={<PrivacySettings />} />
                   <Route path="/settings/subscription" element={<AppShell><SubscriptionSettings /></AppShell>} />
                   <Route path="/settings" element={<SettingsHome />} />
+                  <Route path="/settings/help" element={<HelpSupport />} />
                   <Route path="/settings/account" element={<AppShell><AccountSettings /></AppShell>} />
                   <Route path="/settings/health-devices" element={<AppShell><HealthDevicesSettings /></AppShell>} />
                   <Route path="/settings/notifications" element={<AppShell><NotificationsSettings /></AppShell>} />
+                  {import.meta.env.VITE_ACCOUNT_ACTIVITIES === "true" && <Route path="/settings/activities" element={<AccountActivities />} />}
                   <Route path="/settings/scheduled-support" element={<AppShell><ScheduledSupportSettings /></AppShell>} />
                   <Route path="/settings/trusted-help" element={<AppShell><TrustedHelpSettings /></AppShell>} />
                   <Route path="/chat" element={<AppShell><ServiceGateRoute service="chat"><ChatScreen /></ServiceGateRoute></AppShell>} />
@@ -1508,6 +1516,7 @@ const App = () => (
                   <Route path="/social-rooms/morning-movement" element={<AppShell><MovementLibraryScreen /></AppShell>} />
                   <Route path="/social-rooms/join-in" element={<AppShell><SocialRoomsOnlyScreen /></AppShell>} />
                   <Route path="/social-rooms/participate" element={<Navigate to="/social-rooms/experts" replace />} />
+                  <Route path="/personal-advisor" element={<AppShell><PersonalAdvisorPage /></AppShell>} />
                   <Route path="/social-rooms/experts" element={<AppShell><AdvisorHub /></AppShell>} />
                   <Route path="/social-rooms/experts/:agentSlug" element={<AppShell><AdvisorChat /></AppShell>} />
                   <Route path="/benefits" element={<AppShell><BenefitsNavigatorScreen /></AppShell>} />

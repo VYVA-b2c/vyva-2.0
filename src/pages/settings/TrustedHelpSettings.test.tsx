@@ -38,7 +38,7 @@ vi.mock("@/lib/queryClient", () => ({
 
 function renderTrustedHelp() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings/trusted-help"]}>
+    <MemoryRouter initialEntries={["/settings/trusted-help"]}>
       <Routes>
         <Route path="/settings/trusted-help" element={<TrustedHelpSettings />} />
         <Route path="/settings" element={<div data-testid="settings-route">Settings</div>} />

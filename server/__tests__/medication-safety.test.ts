@@ -15,6 +15,7 @@ import {
   myMedicines,
   myMedicinesChangeLog,
   userMedications,
+  profiles,
 } from "../../shared/schema.js";
 import {
   buildMedicationSafetyCaseExport,
@@ -149,6 +150,7 @@ describe("medication safety routes", () => {
       await request(app).get("/api/meds/safety").set("x-user-id", TEST_USER_ID).expect(200);
       medicationSafetyDbAvailable = true;
       await cleanupUser(TEST_USER_ID);
+      await db.insert(profiles).values({ id: TEST_USER_ID });
     } catch (err) {
       medicationSafetyDbAvailable = false;
       console.warn("[medication-safety.test] DB-backed route tests skipped:", err instanceof Error ? err.message : err);
@@ -156,7 +158,10 @@ describe("medication safety routes", () => {
   });
 
   afterAll(async () => {
-    if (medicationSafetyDbAvailable) await cleanupUser(TEST_USER_ID);
+    if (medicationSafetyDbAvailable) {
+      await cleanupUser(TEST_USER_ID);
+      await db.delete(profiles).where(eq(profiles.id, TEST_USER_ID));
+    }
   });
 
   it("requires authentication", async () => {

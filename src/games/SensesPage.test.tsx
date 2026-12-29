@@ -16,7 +16,7 @@ describe("SensesPage", () => {
 
   it("shows only the Calm & Notice activities", () => {
     const { container } = render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/senses"]}>
+      <MemoryRouter initialEntries={["/senses"]}>
         <Routes>
           <Route path="/senses" element={<SensesPage />} />
         </Routes>
@@ -35,7 +35,7 @@ describe("SensesPage", () => {
 
   it("opens Scent Memory from the Sharpen Senses hub", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/senses"]}>
+      <MemoryRouter initialEntries={["/senses"]}>
         <Routes>
           <Route path="/senses" element={<SensesPage />} />
           <Route path="/brain-coach/activity/scent_memory" element={<LocationProbe />} />
@@ -50,7 +50,7 @@ describe("SensesPage", () => {
 
   it("opens Breath Garden from the Sharpen Senses hub", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/senses"]}>
+      <MemoryRouter initialEntries={["/senses"]}>
         <Routes>
           <Route path="/senses" element={<SensesPage />} />
           <Route path="/brain-coach/activity/breath_garden" element={<LocationProbe />} />

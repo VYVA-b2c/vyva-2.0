@@ -69,8 +69,8 @@ type GooglePlaceDetails = {
 
 const DEFAULT_LOCATION = "Marbella, Malaga, Spain";
 
-function cleanText(value: string | null | undefined): string {
-  return (value ?? "").replace(/\s+/g, " ").trim();
+function cleanText(value: unknown): string {
+  return (typeof value === "string" ? value : "").replace(/\s+/g, " ").trim();
 }
 
 function normalize(value: string | null | undefined): string {
@@ -80,7 +80,7 @@ function normalize(value: string | null | undefined): string {
     .toLowerCase();
 }
 
-function safeUrl(value: string | null | undefined): string | null {
+function safeUrl(value: unknown): string | null {
   const trimmed = cleanText(value);
   if (!trimmed) return null;
   try {

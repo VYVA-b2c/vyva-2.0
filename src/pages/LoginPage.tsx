@@ -1,4 +1,5 @@
-﻿import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+﻿import "@/components/onboarding/lightSetup.css";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -341,7 +342,7 @@ const LOGIN_COPY: Record<LanguageCode, LoginCopy> = {
     language: "Language",
     createTab: "Sign up",
     signInTab: "Sign in",
-    titles: { register: "Sign up", login: "Login", forgot: "Reset access", magic: "Magic link" },
+    titles: { register: "Sign up", login: "Welcome back", forgot: "Reset access", magic: "Magic link" },
     subtitles: {
       register: "Just a few quick things to get started.",
       login: "Hello, welcome back.",
@@ -368,7 +369,7 @@ const LOGIN_COPY: Record<LanguageCode, LoginCopy> = {
     or: "or",
     sendResetLink: "Send reset link",
     sendMagicLink: "Send magic link",
-    signInWithMagicLink: "Sign in with magic link",
+    signInWithMagicLink: "Email me a sign-in link",
     continueWithGoogle: "Continue with Google",
     usePasswordInstead: "Use password instead",
     profilePrivate: "Your profile stays private.",
@@ -914,8 +915,10 @@ const CALLBACK_MODAL_COPY = {
     eyebrow: "Solicitud de llamada",
     title: "Programa una llamada con VYVA",
     subtitle: "Dinos para quién es la llamada y dónde podemos contactar.",
-    fullName: "Nombre completo",
-    fullNamePlaceholder: "p. ej. Margaret Collins",
+    firstName: "Nombre",
+    firstNamePlaceholder: "p. ej. Margaret",
+    lastName: "Apellidos",
+    lastNamePlaceholder: "p. ej. Collins",
     phone: "Número de teléfono",
     phonePlaceholder: "p. ej. +34 612 345 678",
     callFor: "¿Para quién es esta llamada?",
@@ -931,8 +934,10 @@ const CALLBACK_MODAL_COPY = {
     eyebrow: "Demande de rappel",
     title: "Planifier un appel avec VYVA",
     subtitle: "Indiquez pour qui est l'appel et où vous joindre.",
-    fullName: "Nom complet",
-    fullNamePlaceholder: "ex. Margaret Collins",
+    firstName: "Prénom",
+    firstNamePlaceholder: "ex. Margaret",
+    lastName: "Nom",
+    lastNamePlaceholder: "ex. Collins",
     phone: "Numéro de téléphone",
     phonePlaceholder: "ex. +33 6 12 34 56 78",
     callFor: "Pour qui est cet appel ?",
@@ -948,8 +953,10 @@ const CALLBACK_MODAL_COPY = {
     eyebrow: "Rückrufanfrage",
     title: "Anruf mit VYVA planen",
     subtitle: "Sagen Sie uns, für wen der Anruf ist und wie wir Sie erreichen.",
-    fullName: "Vollständiger Name",
-    fullNamePlaceholder: "z. B. Margaret Collins",
+    firstName: "Vorname",
+    firstNamePlaceholder: "z. B. Margaret",
+    lastName: "Nachname",
+    lastNamePlaceholder: "z. B. Collins",
     phone: "Telefonnummer",
     phonePlaceholder: "z. B. +49 151 23456789",
     callFor: "Für wen ist dieser Anruf?",
@@ -965,8 +972,10 @@ const CALLBACK_MODAL_COPY = {
     eyebrow: "Richiesta di richiamata",
     title: "Prenota una chiamata con VYVA",
     subtitle: "Dicci per chi è la chiamata e dove possiamo contattarti.",
-    fullName: "Nome completo",
-    fullNamePlaceholder: "es. Margaret Collins",
+    firstName: "Nome",
+    firstNamePlaceholder: "es. Margaret",
+    lastName: "Cognome",
+    lastNamePlaceholder: "es. Collins",
     phone: "Numero di telefono",
     phonePlaceholder: "es. +39 312 345 6789",
     callFor: "Per chi è questa chiamata?",
@@ -982,8 +991,10 @@ const CALLBACK_MODAL_COPY = {
     eyebrow: "Pedido de chamada",
     title: "Agendar uma chamada com a VYVA",
     subtitle: "Diga-nos para quem é a chamada e onde podemos contactar.",
-    fullName: "Nome completo",
-    fullNamePlaceholder: "ex. Margaret Collins",
+    firstName: "Nome próprio",
+    firstNamePlaceholder: "ex. Margaret",
+    lastName: "Apelido",
+    lastNamePlaceholder: "ex. Collins",
     phone: "Número de telefone",
     phonePlaceholder: "ex. +351 912 345 678",
     callFor: "Para quem é esta chamada?",
@@ -2300,14 +2311,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
         </PurpleModal>
       )}
 
-      <div className="relative min-h-screen overflow-x-hidden bg-[#D9C8EF] text-vyva-text-1">
-        {!adminOnly && (
-          <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden bg-[#D9C8EF]">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_8%,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0)_29%),radial-gradient(circle_at_88%_88%,rgba(176,224,215,0.58)_0%,rgba(176,224,215,0)_34%),linear-gradient(135deg,#DDCEF2_0%,#ECE4F7_48%,#D7E8ED_100%)]" />
-            <div className="absolute -right-28 top-16 h-96 w-96 rounded-full bg-[#A981DD]/30 blur-3xl motion-safe:animate-pulse [animation-duration:7s]" />
-            <div className="absolute -bottom-36 left-[12%] h-[28rem] w-[28rem] rounded-full bg-[#8FC9BE]/24 blur-3xl motion-safe:animate-pulse [animation-delay:1.5s] [animation-duration:8s]" />
-          </div>
-        )}
+      <div className={adminOnly ? "relative min-h-screen overflow-x-hidden bg-[#faf9fd] text-vyva-text-1" : "light-auth"}>
         <header className="relative z-10 mx-auto flex w-full max-w-[1160px] items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5 lg:px-10 lg:py-6">
           <VyvaWordmark className="h-auto w-[102px] sm:w-[118px]" />
           <div className="flex items-center gap-2">
@@ -2348,32 +2352,9 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
         <main className="relative z-10 mx-auto flex min-h-[calc(100vh-92px)] w-full max-w-[1160px] items-start justify-center px-5 pb-8 pt-2 sm:px-8 md:min-h-[calc(100vh-100px)] md:items-center md:pt-0 lg:px-10 lg:pb-10">
           <section
             data-testid="auth-layout"
-            className="grid w-full max-w-[540px] gap-8 lg:max-w-[1040px] lg:grid-cols-[minmax(300px,0.82fr)_minmax(420px,480px)] lg:items-center lg:gap-16"
+            className={adminOnly ? "w-full max-w-[460px]" : "grid w-full max-w-[540px] gap-8 lg:max-w-[1040px] lg:grid-cols-[minmax(300px,0.82fr)_minmax(420px,480px)] lg:items-center lg:gap-16"}
           >
-            {adminOnly ? (
-              <div className="rounded-[28px] border border-[#E7DCD2] bg-[#FFFCF8] p-6 text-center shadow-[0_18px_50px_rgba(47,24,63,0.08)] md:text-left lg:p-8">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-[#F2E8FF] text-vyva-purple md:mx-0">
-                  <ShieldCheck size={30} />
-                </div>
-                <p className="mt-6 font-body text-[11px] font-extrabold uppercase tracking-[0.26em] text-vyva-purple/70">
-                  {heroEyebrow}
-                </p>
-                <h1 className="mt-3 font-display text-[38px] leading-[1.02] text-[#2E1642] sm:text-[48px]">
-                  {heroTitle}
-                </h1>
-                <p className="mx-auto mt-4 max-w-[410px] font-body text-[15px] font-semibold leading-[1.65] text-vyva-text-2 md:mx-0">
-                  {heroSubtitle}
-                </p>
-                <div className="mt-7 grid gap-3" aria-label="Admin security notes">
-                  {audienceCopy.trustItems.map((item) => (
-                    <div key={item} className="flex items-start gap-3 rounded-[18px] border border-[#E8DDF3] bg-white px-4 py-3 text-left">
-                      <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-vyva-purple" />
-                      <span className="font-body text-[13px] font-bold leading-5 text-[#6E6275]">{item}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
+            {!adminOnly && (
               <div
                 data-testid="auth-hero-panel"
                 className="relative hidden min-h-[360px] overflow-hidden rounded-[30px] border border-white/70 bg-[#FCF9FF]/82 p-9 shadow-[0_28px_70px_rgba(79,43,116,0.12)] backdrop-blur-xl lg:flex lg:flex-col lg:justify-between"
@@ -2419,11 +2400,8 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
 
             <div
               data-testid="auth-card"
-              className="relative w-full overflow-hidden rounded-[28px] border border-white/90 bg-[linear-gradient(180deg,rgba(253,249,255,0.98)_0%,rgba(255,255,255,0.97)_35%,rgba(255,255,255,0.97)_100%)] p-5 shadow-[0_30px_80px_rgba(64,30,94,0.18),0_2px_8px_rgba(79,43,116,0.06)] backdrop-blur-xl sm:p-7"
+              className={adminOnly ? "w-full rounded-3xl border border-purple-100 bg-white p-6 shadow-sm sm:p-8" : "relative w-full overflow-hidden rounded-[28px] border border-white/90 bg-[linear-gradient(180deg,rgba(253,249,255,0.98)_0%,rgba(255,255,255,0.97)_35%,rgba(255,255,255,0.97)_100%)] p-5 shadow-[0_30px_80px_rgba(64,30,94,0.18),0_2px_8px_rgba(79,43,116,0.06)] backdrop-blur-xl sm:p-7"}
             >
-              {!adminOnly && (
-                <div aria-hidden="true" className="absolute inset-x-8 top-0 h-1 rounded-b-full bg-[linear-gradient(90deg,#7130C7_0%,#A968D5_45%,#10B981_75%,#F2C94C_100%)] opacity-90" />
-              )}
               {!adminOnly && view !== "forgot" && view !== "magic" && (
                 <div className="mb-6 grid grid-cols-2 rounded-[16px] border border-[#E9DFF0] bg-[#F0E8F5] p-1.5" role="tablist" aria-label="Authentication mode">
                   {(["login", "register"] as const).map((tab) => {
@@ -2450,8 +2428,8 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
               )}
 
               <div className="mb-5">
-                <h2 className="font-body text-[34px] font-black leading-tight tracking-[-0.035em] text-[#2F183F]">{authTitle}</h2>
-                <p className="mt-1 font-body text-[14px] font-medium leading-6 text-vyva-text-2">{authSubtitle}</p>
+                <h2 className="font-body text-[34px] font-black leading-tight tracking-[-0.035em] text-[#2F183F]">{isCaregiverEntryRoute && language === "en" && (activeView === "login" || activeView === "register") ? (activeView === "login" ? "Caregiver sign in" : "Create a caregiver account") : !adminOnly && activeView === "register" ? copy.createAccount : !adminOnly && activeView === "login" ? copy.titles.login : authTitle}</h2>
+                {(adminOnly || activeView === "magic" || activeView === "forgot") && <p className="mt-1 text-base">{authSubtitle}</p>}
               </div>
 
               {view === "forgot" ? (
@@ -2599,8 +2577,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
                       className="mt-2 h-[58px] rounded-[16px] border border-[#DED2E6] bg-white px-4 text-[16px] font-semibold text-[#2F183F] shadow-[0_6px_18px_rgba(62,35,78,0.07)] transition focus-visible:border-vyva-purple focus-visible:ring-4 focus-visible:ring-vyva-purple/10"
                       autoComplete={contactAutocomplete}
                     />
-                    <span className="mt-2 block font-body text-[12px] font-medium leading-5 text-vyva-text-3">
-                      {contactFormatHint}
+                    <span className={adminOnly || view === "magic" ? "mt-2 block text-sm" : "sr-only"}>{contactFormatHint}
                     </span>
                   </label>
 
@@ -2777,7 +2754,7 @@ export default function LoginPage({ adminOnly = false }: { adminOnly?: boolean }
                     </>
                   )}
 
-                  <div className="flex flex-col items-center justify-center gap-1 border-t border-[#EEE4D8] px-2 pt-4 text-center sm:flex-row sm:gap-2">
+                  <div className="auth-privacy flex flex-col items-center justify-center gap-1 border-t border-[#EEE4D8] px-2 pt-4 text-center sm:flex-row sm:gap-2">
                     <span className="inline-flex items-center justify-center gap-2">
                       <ShieldCheck size={15} className="text-vyva-purple" />
                       <span className="font-body text-[12px] font-bold text-vyva-text-2">{copy.profilePrivate}</span>

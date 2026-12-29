@@ -16,7 +16,7 @@ function task(overrides: Partial<ConciergeExecutionTask> = {}): Partial<Concierg
     channel_readiness: {
       version: 1,
       tool: "operator_review",
-      channel: "operator_review",
+      channel: null,
       label: "VYVA review",
       status: "ready",
       ready: true,
@@ -108,9 +108,9 @@ describe("concierge canvas state machine", () => {
         external_action_allowed: true,
         channel_readiness: {
           version: 1,
-          tool: "web_search",
-          channel: "web_search",
-          label: "Web search",
+          tool: "booking_link",
+          channel: "form_application",
+          label: "Forms / applications",
           status: "ready",
           ready: true,
           admin_enabled: true,
@@ -141,7 +141,7 @@ describe("concierge canvas state machine", () => {
         channel_readiness: {
           version: 1,
           tool: "phone_call",
-          channel: "phone",
+          channel: "phone_call",
           label: "Phone calls",
           status: "ready",
           ready: true,

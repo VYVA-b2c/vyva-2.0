@@ -299,7 +299,7 @@ async function loadVitalsSummaryForUser(userId: string) {
   return { summary, compliance_days: complianceDays };
 }
 
-router.get("/caregiver/:profileId", requireUser, async (req: Request, res: Response) => {
+router.get("/caregiver/:profileId", requireUser, async (req: Request<{ profileId: string }>, res: Response) => {
   try {
     const profileId = await resolveProfileParam(req, res, req.params.profileId);
     if (!profileId) return;

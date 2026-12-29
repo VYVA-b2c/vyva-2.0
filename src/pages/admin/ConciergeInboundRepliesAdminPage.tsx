@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Link2, Loader2, Mail, RefreshCw, X } from "lucide-react";
 import { apiFetch } from "@/lib/queryClient";
 import type { ConciergeInboundReplyReviewItem } from "../../../shared/conciergeInboundReplies";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 
 type ReviewResponse = {
@@ -93,7 +92,6 @@ export default function ConciergeInboundRepliesAdminPage() {
           </button>
         </AdminPageHeader>
 
-        <AdminMenu />
 
         {message ? (
           <div className="mt-4 rounded-[8px] border border-purple-100 bg-white px-4 py-3 text-sm font-bold" role="status">
@@ -127,7 +125,7 @@ export default function ConciergeInboundRepliesAdminPage() {
               {items.map((item) => {
                 const saving = savingId === item.id;
                 return (
-                  <article key={item.id} className="rounded-[8px] border border-[#e4d8cd] bg-white p-4 shadow-sm">
+                  <article id={"review-" + item.id} key={item.id} className="rounded-[8px] border border-[#e4d8cd] bg-white p-4 shadow-sm">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 text-sm font-bold text-purple-700">

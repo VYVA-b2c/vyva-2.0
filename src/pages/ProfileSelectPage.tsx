@@ -109,7 +109,7 @@ export default function ProfileSelectPage() {
       navigate("/onboarding/who-for", { replace: true });
       return;
     }
-    if (data.profiles.length <= 1 && !data.needsProfileSelection) {
+    if (data.profiles.length <= 1 && !data.needsProfileSelection && !new URLSearchParams(window.location.search).has("switch")) {
       if(checkoutReturn) {void continueToApp();return;}
       if (isCaregiverProfileRole(data.profiles[0]?.role)) {
         navigate(CAREGIVER_DASHBOARD_ROUTE, { replace: true });
@@ -120,19 +120,19 @@ export default function ProfileSelectPage() {
   }, [continueToApp, data, isLoading, navigate,checkoutReturn]);
 
   return (
-    <main className="min-h-screen bg-[#f7f2eb] px-5 py-8 text-[#2f2135]">
-      <section className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-xl flex-col justify-center">
-        <div className="rounded-[2rem] border border-[#eadfd5] bg-white p-6 shadow-sm sm:p-8">
-          <VyvaWordmark className="h-auto w-[132px]" />
+    <main className="min-h-screen bg-[#faf7fd] px-5 py-8 text-[#2f2135]">
+      <section className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-xl flex-col justify-start">
+        <div className="rounded-[2rem] border border-[#e3d8ef] bg-white p-6 shadow-sm sm:p-8">
+          <VyvaWordmark className="h-auto w-[105px]" />
           <p className="mt-8 text-sm font-bold uppercase tracking-[0.22em] text-purple-700">Choose profile</p>
-          <h1 className="mt-2 font-serif text-4xl leading-tight">Who are you caring for today?</h1>
+          <h1 className="mt-2 font-body font-extrabold text-3xl leading-tight">Who are you supporting?</h1>
           <p className="mt-3 text-base leading-relaxed text-[#7d6b65]">
-            Pick the profile you want to use. You can switch again from settings later.
+            Choose a profile to see the care information shared with you.
           </p>
 
           <div className="mt-7 space-y-3">
             {isLoading ? (
-              <div className="flex items-center gap-3 rounded-3xl border border-[#eadfd5] bg-[#fffaf4] p-4 text-[#7d6b65]">
+              <div className="flex items-center gap-3 rounded-3xl border border-[#e3d8ef] bg-[#faf7fd] p-4 text-[#7d6b65]">
                 <Loader2 className="h-5 w-5 animate-spin text-purple-700" />
                 Loading profiles
               </div>
@@ -145,7 +145,7 @@ export default function ProfileSelectPage() {
                     key={profile.profileId}
                     type="button"
                     onClick={() => selectProfile(profile.profileId)}
-                    className="flex w-full items-center gap-4 rounded-3xl border border-[#eadfd5] bg-white p-4 text-left transition hover:border-purple-300 hover:bg-purple-50 disabled:opacity-70"
+                    className="flex w-full items-center gap-4 rounded-3xl border border-[#e3d8ef] bg-white p-4 text-left transition hover:border-purple-300 hover:bg-purple-50 disabled:opacity-70"
                     disabled={Boolean(savingProfileId)}
                   >
                     <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-purple-100 text-purple-700">
@@ -157,7 +157,7 @@ export default function ProfileSelectPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg font-bold text-[#2f2135]">{profileName(profile)}</span>
-                      <span className="mt-1 block text-sm text-[#7d6b65]">
+                      <span className="mt-1 block text-base text-[#574d65]">
                         {roleLabel(profile.role)}
                         {profile.relationship ? ` - ${profile.relationship}` : ""}
                       </span>

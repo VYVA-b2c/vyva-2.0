@@ -994,7 +994,7 @@ function useLatestRef(value) {
 }
 
 export default function RememberLater({
-  userId,
+  userId = undefined,
   onExit,
   engineStep = null,
   onEngineTrace = null,

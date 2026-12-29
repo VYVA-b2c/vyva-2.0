@@ -73,7 +73,7 @@ export default function MovementStepAnimation({
       aria-label={`${stepLabel}: ${instruction}`}
     >
       <div
-        className="relative aspect-video w-full overflow-hidden bg-[#EEF7F9] sm:aspect-auto sm:h-[460px] lg:h-[500px]"
+        className="relative aspect-video w-full overflow-hidden bg-[#EEF7F9] sm:aspect-auto sm:h-[460px] lg:h-[500px] [@media(orientation:landscape)_and_(max-height:500px)]:aspect-auto [@media(orientation:landscape)_and_(max-height:500px)]:!h-[max(180px,calc(100dvh-150px))]"
         data-testid="movement-exercise-step-media-frame"
       >
         {video ? (

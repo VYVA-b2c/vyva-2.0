@@ -98,7 +98,7 @@ describe("ShoppingVoiceCanvas", () => {
         window.dispatchEvent(
           new CustomEvent<VoiceUserMessageDetail>(
             VYVA_VOICE_USER_MESSAGE_EVENT,
-            { detail: { text, transcriptEntry: { from: "user", text } } },
+            { detail: { text, transcriptEntry: { timestamp: 1, from: "user", text } } },
           ),
         ),
       );

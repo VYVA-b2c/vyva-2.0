@@ -27,12 +27,13 @@ it("explains German ordered recall and marks selection order",()=>{
 });
 it("instructs reverse recall in Portuguese",()=>{
   show("sequence_memory","pt",{reverse:true});
-  expect(screen.getByText(/ordem inversa/)).toBeTruthy();
+  expect(screen.getByText("Memorize a ordem e depois inverta-a.")).toBeTruthy();
 });
 it("shows one picture at a time and lets the player review or undo taps before submitting",async()=>{
   vi.useFakeTimers();
   const onTrace=show("sequence_memory","en",{tiles:[{id:"car",emoji:"🚗",label:"car"},{id:"boat",emoji:"⛵",label:"boat"}],sequence:["car","boat"],tempo_ms:600});
-  expect(screen.getByText(/Watch the pictures. Then tap them in order./)).toBeTruthy();
+  expect(screen.getByText("Remember the order.")).toBeTruthy();
+  expect(screen.queryAllByTestId(/^engine-sequence-tile-/)).toHaveLength(0);
   fireEvent.click(screen.getByTestId("button-engine-sequence-start"));
   expect(screen.getByTestId("engine-sequence-spotlight").textContent).toContain("car");
   await act(async()=>{await vi.advanceTimersByTimeAsync(600);});

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, CSSProperties } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback, CSSProperties } from "react";
 import { CARE_FINDER_PATH } from "@/lib/careFinderNavigation";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -342,26 +342,6 @@ export type SpecialistProvider = {
   score: number;
 };
 
-type BrowserSpeechRecognition = {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-};
-
-type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
-
-declare global {
-  interface Window {
-    SpeechRecognition?: BrowserSpeechRecognitionConstructor;
-    webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
-  }
-}
-
 const SEVERITY_COLORS: Record<string, { bg: string; text: string }> = {
   minor:    { bg: "#DCFCE7", text: "#15803D" },
   moderate: { bg: "#FEF9C3", text: "#A16207" },
@@ -372,6 +352,7 @@ const SCAN_SEVERITY_COLORS: Record<string, { bg: string; text: string; dot: stri
   Minor:    { bg: "#D1FAE5", text: "#065F46", dot: "#10B981" },
   Moderate: { bg: "#FEF3C7", text: "#92400E", dot: "#F59E0B" },
   Serious:  { bg: "#FEE2E2", text: "#991B1B", dot: "#EF4444" },
+  Unknown:  { bg: "#F1F5F9", text: "#475569", dot: "#94A3B8" },
 };
 
 const MOCK_SPECIALISTS: Record<string, { name: string; rating: number; waitN: number; waitUnit: "day" | "week" }[]> = {
@@ -644,7 +625,8 @@ export function visualScanServiceActionKindsFor(
 ): VisualScanActionKind[] {
   const text = normalizeForMatching(visualScanReviewText(result));
   const needsClinicalReview = /\b(doctor|clinician|clinical|healthcare|professional|radiologist|review|appointment|clinic|urgent|emergency|medico|medecin|arzt|dottore|medico)\b/.test(text);
-  if (!needsClinicalReview && result.severity !== "Serious" && result.severity !== "Moderate") return [];
+  // Only a real "Minor" result can go without a route to a clinician.
+  if (!needsClinicalReview && result.severity === "Minor") return [];
   return [
     ...(contacts.hasGpPhone ? ["call_gp" as const] : []),
     ...(contacts.hasGpEmail ? ["email_gp" as const] : []),
@@ -1591,6 +1573,7 @@ const ScanFullScreenModal = ({
 
 const HealthScreen = () => {
   const { t } = useTranslation();
+  const translateHealth = useCallback<TFunction>((key, fallback) => fallback === undefined ? t(key) : t(key, fallback), [t]);
   const { language: appLanguage } = useLanguage();
   const { firstName, profile } = useProfile();
   const healthPresentation = useScreenPresentation({ screenId: "health" });
@@ -2098,7 +2081,7 @@ const HealthScreen = () => {
     setWoundAnalyzing(true);
 
     const errorFallback: VisualScanResult = {
-      severity: "Minor",
+      severity: "Unknown",
       imageType: "unclear",
       resultTitle: t("health.scanWound.errorTitle"),
       visibleObservations: [],
@@ -2434,7 +2417,6 @@ const HealthScreen = () => {
     recommendedAction === "capture_vitals" ? t("health.planLead.captureVitalsAction", "Capture vitals") :
     recommendedAction === "symptom_report" ? t("health.planLead.symptomAction", "Open report") :
     recommendedAction === "checkin" ? t("health.planLead.checkinAction", "Check in") :
-    recommendedAction === "checkin_history" ? t("health.planLead.checkinHistoryAction", "View check-ins") :
     canMarkNextMedicineTaken
       ? markDoseTakenMutation.isPending
         ? t("health.planLead.markTakenPending", "Marking...")
@@ -2451,16 +2433,8 @@ const HealthScreen = () => {
       navigate("/health/check-in");
       return;
     }
-    if (recommendedAction === "checkin_history") {
-      navigate("/health/check-ins");
-      return;
-    }
     if (recommendedAction === "symptom_report" && latestTriage) {
       navigate(`/informes/${latestTriage.id}`);
-      return;
-    }
-    if (recommendedAction === "symptom_check") {
-      guardPath("/health/symptom-check");
       return;
     }
     if (recommendedAction === "medication") {
@@ -2474,8 +2448,8 @@ const HealthScreen = () => {
     ? latestTriage.urgency === "urgent" || latestTriage.urgency === "routine"
     : true;
   const medicationNeedsAction = medicationDueSoonOrOverdue || missingMedicationSetup;
-  const showCheckinSignal = checkinNeedsAction && recommendedAction !== "checkin" && recommendedAction !== "checkin_history";
-  const showSymptomsSignal = symptomNeedsAction && recommendedAction !== "symptom_report" && recommendedAction !== "symptom_check";
+  const showCheckinSignal = checkinNeedsAction && recommendedAction !== "checkin";
+  const showSymptomsSignal = symptomNeedsAction && recommendedAction !== "symptom_report";
   const showMedicationSignal = medicationNeedsAction && recommendedAction !== "medication";
   const planStepCount = [
     !vitalsSnapshot.hasReading || vitalsSnapshot.needsReview,
@@ -2936,6 +2910,7 @@ const HealthScreen = () => {
     },
   ];
 
+  const PrimaryInsightIcon = healthOverview.primaryInsight.Icon;
   const showLegacyHealthSections = import.meta.env.MODE === "legacy-health-sections";
 
   return (
@@ -3082,7 +3057,7 @@ const HealthScreen = () => {
                   className="max-w-[58%] truncate rounded-full px-3 py-1 font-body text-[12px] font-black"
                   style={{ background: healthOverview.primaryInsight.tone.iconBg, color: healthOverview.primaryInsight.tone.text }}
                 >
-                  {planLeadBadge}
+                  {healthOverview.planStatus}
                 </span>
               </div>
               <div className="mt-3 flex items-start gap-3" data-testid="health-plan-primary-insight">
@@ -3259,8 +3234,8 @@ const HealthScreen = () => {
           </div>
 
           <div className="grid grid-cols-1 gap-3">
-            {FAST_HELP_ACTIONS.map((action) => {
-              const Icon = action.Icon;
+            {healthFastHelpActions.map((action) => {
+              const Icon = action.icon;
               const isVisualScanAction = action.id === "visual-scan";
               const visualScanExpanded = isVisualScanAction && (visualScanOpen || Boolean(woundResult));
               return (
@@ -3268,18 +3243,18 @@ const HealthScreen = () => {
                   key={action.id}
                   type="button"
                   data-testid={`button-health-fast-${action.id}`}
-                  onClick={action.action}
+                  onClick={action.onClick}
                   aria-expanded={isVisualScanAction ? visualScanExpanded : undefined}
                   aria-controls={isVisualScanAction ? "health-visual-scan-panel" : undefined}
                   className="vyva-tap flex min-h-[76px] w-full items-center gap-3 rounded-[20px] border bg-white px-3 py-3 text-left transition-transform hover:-translate-y-0.5 sm:min-h-[86px] sm:gap-4 sm:rounded-[22px] sm:px-4 sm:py-4"
                   style={{
-                    borderColor: action.border,
-                    boxShadow: `0 10px 24px ${action.shadow}`,
+                    borderColor: action.tone.border,
+                    boxShadow: "0 10px 24px rgba(60,38,20,0.07)",
                   }}
                 >
                   <span
                     className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-[16px] sm:h-14 sm:w-14 sm:rounded-[18px]"
-                    style={{ background: action.iconBg, color: action.iconColor }}
+                    style={{ background: action.tone.iconBg, color: action.tone.iconColor }}
                   >
                     <Icon size={22} strokeWidth={2.4} className="sm:h-6 sm:w-6" />
                   </span>
@@ -3288,10 +3263,7 @@ const HealthScreen = () => {
                       {action.label}
                     </span>
                     <span className="sr-only">
-                      {action.subMobile}
-                    </span>
-                    <span className="sr-only">
-                      {action.sub}
+                      {action.detail}
                     </span>
                   </span>
                   {isVisualScanAction ? (
@@ -3299,7 +3271,7 @@ const HealthScreen = () => {
                       className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-transform"
                       style={{
                         background: "#FFFBEB",
-                        color: action.iconColor,
+                        color: action.tone.iconColor,
                         transform: visualScanExpanded ? "rotate(180deg)" : "rotate(0deg)",
                       }}
                       aria-hidden="true"
@@ -3323,7 +3295,7 @@ const HealthScreen = () => {
             data-testid="section-health-visual-scan"
           >
             <VisualHealthScanCardContent
-              t={t}
+              t={translateHealth}
               analyzing={woundAnalyzing || visualCapturePreparing}
               onScanSource={openVisualScanFilePicker}
               onPasteReview={openShowVyvaConciergeReview}
@@ -3364,7 +3336,7 @@ const HealthScreen = () => {
             {woundResult && (
               <VisualScanResultPanel
                 result={woundResult}
-                t={t}
+                t={translateHealth}
                 reviewInput={visualScanReviewInput}
                 actions={visualScanActions}
                 onFollowUpSelect={handleVisualScanFollowUpSelect}
@@ -3533,7 +3505,7 @@ const HealthScreen = () => {
               style={{ background: "#FFFFFF", border: "1px solid #EDE5DB", boxShadow: "0 2px 10px rgba(0,0,0,0.05)" }}
             >
               <VisualHealthScanCardContent
-                t={t}
+                t={translateHealth}
                 analyzing={woundAnalyzing || visualCapturePreparing}
                 onScanSource={openVisualScanFilePicker}
                 onPasteReview={openShowVyvaConciergeReview}
@@ -3573,7 +3545,7 @@ const HealthScreen = () => {
               {woundResult && (
                 <VisualScanResultPanel
                   result={woundResult}
-                  t={t}
+                  t={translateHealth}
                   reviewInput={visualScanReviewInput}
                   actions={visualScanActions}
                   onFollowUpSelect={handleVisualScanFollowUpSelect}
@@ -3617,7 +3589,7 @@ const HealthScreen = () => {
                       <p className="font-body text-[13px] text-vyva-text-2 text-center py-4">{t("health.pastScans.empty", "No saved scans yet")}</p>
                     ) : (
                       pastScans.map((scan) => {
-                        const colors = SCAN_SEVERITY_COLORS[scan.severity] ?? SCAN_SEVERITY_COLORS["Minor"];
+                        const colors = SCAN_SEVERITY_COLORS[scan.severity] ?? SCAN_SEVERITY_COLORS["Unknown"];
                         const isExpanded = expandedScanId === scan.id;
                         const date = new Date(scan.scanned_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
                         const dateTime = new Date(scan.scanned_at).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -3776,7 +3748,7 @@ const HealthScreen = () => {
 
       {/* Full-screen visual scan image modal */}
       {fullScreenScan && (
-        <ScanFullScreenModal scan={fullScreenScan} onClose={() => setFullScreenScan(null)} t={t} />
+        <ScanFullScreenModal scan={fullScreenScan} onClose={() => setFullScreenScan(null)} t={translateHealth} />
       )}
     </>
   );

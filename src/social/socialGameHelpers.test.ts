@@ -326,7 +326,8 @@ describe("social games room helpers", () => {
             }
           } else {
             expect(round.interaction.actions?.length).toBeGreaterThan(0);
-            expect(round.interaction.actions?.some((action) => action.id === round.interaction.answerActionId)).toBe(true);
+            const answerActionId = round.interaction.answerActionId;
+            expect(round.interaction.actions?.some((action) => action.id === answerActionId)).toBe(true);
           }
         }
 
@@ -340,7 +341,8 @@ describe("social games room helpers", () => {
           }
           if (round.interaction.kind !== "bridgeAction") continue;
           expect(round.interaction.actions.length).toBeGreaterThan(0);
-          expect(round.interaction.actions.some((action) => action.id === round.interaction.answerActionId)).toBe(true);
+          const answerActionId = round.interaction.answerActionId;
+          expect(round.interaction.actions.some((action) => action.id === answerActionId)).toBe(true);
         }
       }
     }
@@ -365,7 +367,8 @@ describe("social games room helpers", () => {
         expect(round.interaction?.kind).toBe("chessMove");
         expect(round.visual?.kind).toBe("chessBoard");
         if (round.interaction?.kind !== "chessMove" || round.visual?.kind !== "chessBoard") continue;
-        const answerPiece = round.visual.pieces.find((piece) => piece.square === round.interaction.from)?.piece ?? "";
+        const from = round.interaction.from;
+        const answerPiece = round.visual.pieces.find((piece) => piece.square === from)?.piece ?? "";
         const answerPieceRole = answerPiece.replace(/^white|^black/, "");
         answerTargetCounts.set(round.interaction.to, (answerTargetCounts.get(round.interaction.to) ?? 0) + 1);
         answerPieceCounts.set(answerPieceRole, (answerPieceCounts.get(answerPieceRole) ?? 0) + 1);

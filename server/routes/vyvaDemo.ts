@@ -36,7 +36,7 @@ const weeklyAnswerSchema = z.object({
 
 const submitWeeklySchema = z.object({
   answers: z.array(weeklyAnswerSchema).min(1),
-  selectedReasons: z.record(z.string()).optional().default({}),
+  selectedReasons: z.record(z.string(), z.string()).optional().default({}),
 });
 
 const dailyAnswerSchema = z.object({
@@ -185,7 +185,7 @@ async function seniorOverview(profileId: string) {
   ]);
 
   const missedMedicationCount = medicationEvents.filter((event) =>
-    [MedicationEventStatus.MISSED, MedicationEventStatus.SKIPPED].includes(event.status),
+    event.status === MedicationEventStatus.MISSED || event.status === MedicationEventStatus.SKIPPED,
   ).length;
   const doneRoutineCount = routineEvents.filter((event) => event.status === RoutineEventStatus.DONE).length;
   const openAlerts = alerts.filter((alert) => alert.status === AlertStatus.OPEN);

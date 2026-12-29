@@ -105,60 +105,65 @@ describe("cognitive assessment readiness", () => {
     process.env.TWILIO_WHATSAPP_FROM = "whatsapp:+15550000000";
     delete process.env.TWILIO_WHATSAPP_MESSAGING_SERVICE_SID;
 
+    const queryFixture = async (sql: string) => {
+      if (sql.includes("from public.cc_program_enrollments") && sql.includes("where status = 'active'")) {
+        return { rows: [{ count: 7 }] };
+      }
+      if (sql.includes("coalesce(nullif(p.preferred_name")) {
+        return {
+          rows: [{
+            user_id: "00000000-0000-4000-8000-000000000101",
+            label: "Ada Reminder",
+            recipient: "+15550000001",
+            language: "en",
+            next_run_at: "2026-07-08T10:00:00.000Z",
+          }],
+        };
+      }
+      if (sql.includes("join public.scheduled_interactions")) {
+        return { rows: [{ count: 1 }] };
+      }
+      if (sql.includes("status in ('queued', 'sending')")) {
+        return { rows: [{ count: 2 }] };
+      }
+      if (sql.includes("and status = 'failed'")) {
+        return {
+          rows: [{
+            id: "communication-error",
+            channel: "whatsapp",
+            status: "failed",
+            recipient: "+15550000001",
+            created_at: "2026-07-05T11:35:00.000Z",
+            sent_at: null,
+            metadata: {
+              scheduled_for: "2026-07-05T11:30:00.000Z",
+              dispatch_error: "WhatsApp sender is not configured",
+            },
+          }],
+        };
+      }
+      if (sql.includes("purpose = 'cognitive_assessment_reminder'")) {
+        return {
+          rows: [{
+            id: "communication-queued",
+            channel: "whatsapp",
+            status: "sent",
+            recipient: "+15550000001",
+            created_at: "2026-07-05T11:30:00.000Z",
+            sent_at: "2026-07-05T11:31:00.000Z",
+            metadata: {
+              scheduled_for: "2026-07-05T11:30:00.000Z",
+            },
+          }],
+        };
+      }
+      return { rows: [] };
+    };
     const database = {
-      query: async (sql: string) => {
-        if (sql.includes("from public.cc_program_enrollments") && sql.includes("where status = 'active'")) {
-          return { rows: [{ count: 7 }] };
-        }
-        if (sql.includes("coalesce(nullif(p.preferred_name")) {
-          return {
-            rows: [{
-              user_id: "00000000-0000-4000-8000-000000000101",
-              label: "Ada Reminder",
-              recipient: "+15550000001",
-              language: "en",
-              next_run_at: "2026-07-08T10:00:00.000Z",
-            }],
-          };
-        }
-        if (sql.includes("join public.scheduled_interactions")) {
-          return { rows: [{ count: 1 }] };
-        }
-        if (sql.includes("status in ('queued', 'sending')")) {
-          return { rows: [{ count: 2 }] };
-        }
-        if (sql.includes("and status = 'failed'")) {
-          return {
-            rows: [{
-              id: "communication-error",
-              channel: "whatsapp",
-              status: "failed",
-              recipient: "+15550000001",
-              created_at: "2026-07-05T11:35:00.000Z",
-              sent_at: null,
-              metadata: {
-                scheduled_for: "2026-07-05T11:30:00.000Z",
-                dispatch_error: "WhatsApp sender is not configured",
-              },
-            }],
-          };
-        }
-        if (sql.includes("purpose = 'cognitive_assessment_reminder'")) {
-          return {
-            rows: [{
-              id: "communication-queued",
-              channel: "whatsapp",
-              status: "sent",
-              recipient: "+15550000001",
-              created_at: "2026-07-05T11:30:00.000Z",
-              sent_at: "2026-07-05T11:31:00.000Z",
-              metadata: {
-                scheduled_for: "2026-07-05T11:30:00.000Z",
-              },
-            }],
-          };
-        }
-        return { rows: [] };
+      async query<Row extends Record<string, unknown>>(sql: string) {
+        const result = await queryFixture(sql);
+        const rows: Record<string, unknown>[] = result.rows;
+        return { rows: rows as Row[] };
       },
     };
 

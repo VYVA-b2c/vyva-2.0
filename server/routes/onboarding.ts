@@ -18,7 +18,7 @@ import { z } from "zod";
 import { notifyElderOfProxySetup } from "../services/notifications.js";
 import { dispatchCommunicationsByIds } from "../services/communicationDispatcher.js";
 import { getActiveProfileContext, isMissingAccountProfileLinkColumnError, requireActiveProfileId } from "../lib/profileAccess.js";
-import { premiumTrialEndsAt, premiumTrialProfilePatch } from "../lib/premiumTrial.js";
+import { premiumTrialProfilePatch } from "../lib/premiumTrial.js";
 import { isRelationSchemaUnavailableError } from "../lib/dbCompatibility.js";
 import { selectProfileByDatabaseColumns } from "../lib/profileReadCompatibility.js";
 import {
@@ -75,7 +75,7 @@ async function requireStage(
   userId: string,
   minStage: OnboardingStage,
   res: Response
-): Promise<string | null> {
+): Promise<OnboardingStage | null> {
   const rows = await db
     .select({ current_stage: profiles.current_stage })
     .from(profiles)
@@ -241,7 +241,7 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
     const isSelf = parsed.data.setup_for === "self";
     const profileId = isSelf ? accountUserId : crypto.randomUUID();
     const now = new Date();
-    const trialEndsAt = premiumTrialEndsAt(now);
+    const trialPatch = premiumTrialProfilePatch(now);
 
     await upsertProfileToleratingMissingColumns({
       id: profileId,
@@ -252,7 +252,7 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
       language: parsed.data.language,
       language_preference: parsed.data.language,
       deployment: "standard",
-      subscription_status: "trial",
+      subscription_status: process.env.B2C_PUBLIC_TRIAL === "true" ? "active" : "trial",
       subscription_tier: "free",
       account_status: "enabled",
       role: "user",
@@ -268,8 +268,7 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
       language: parsed.data.language,
       language_preference: parsed.data.language,
       deployment: "standard",
-      subscription_status: "trial",
-      subscription_tier: "free",
+      ...(process.env.B2C_PUBLIC_TRIAL === "true" ? {} : {subscription_status:"trial", subscription_tier:"free"}),
       account_status: "enabled",
       role: "user",
       country_code: "ES",
@@ -280,15 +279,11 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
 
     await upsertOptionalProfileMetadata({
       id: profileId,
-      subscription_status: "trial",
-      subscription_tier: "premium",
-      trial_ends_at: trialEndsAt,
+      ...trialPatch,
       onboarding_channel: isSelf ? "web_form" : "proxy_web",
       current_stage: "stage_1_identity",
     }, {
-      subscription_status: "trial",
-      subscription_tier: "premium",
-      trial_ends_at: trialEndsAt,
+      ...(process.env.B2C_PUBLIC_TRIAL === "true" ? {} : trialPatch),
       onboarding_channel: isSelf ? "web_form" : "proxy_web",
       current_stage: "stage_1_identity",
       updated_at: now,
@@ -554,7 +549,7 @@ onboardingRouter.get("/careteam", async (req: Request, res: Response) => {
 // Body: { reason?: string }
 // ============================================================
 
-onboardingRouter.patch("/careteam/:id", async (req: Request, res: Response) => {
+onboardingRouter.patch("/careteam/:id", async (req: Request<{ id: string }>, res: Response) => {
   const accountUserId = requireUser(req, res);
   if (!accountUserId) return;
   const userId = await requireActiveProfileId(accountUserId, res);
@@ -606,7 +601,7 @@ onboardingRouter.patch("/careteam/:id", async (req: Request, res: Response) => {
 // for audit history.
 // ============================================================
 
-onboardingRouter.post("/careteam/:id/resend", async (req: Request, res: Response) => {
+onboardingRouter.post("/careteam/:id/resend", async (req: Request<{ id: string }>, res: Response) => {
   const accountUserId = requireUser(req, res);
   if (!accountUserId) return;
   const userId = await requireActiveProfileId(accountUserId, res);
@@ -754,7 +749,7 @@ onboardingRouter.post("/basics", async (req: Request, res: Response) => {
       .limit(1);
 
     const currentStage = existing[0]?.current_stage ?? "stage_1_identity";
-    const shouldInitializePremiumTrial = !hasText(existing[0]?.full_name);
+    const shouldInitializePremiumTrial = process.env.B2C_PUBLIC_TRIAL !== "true" && !hasText(existing[0]?.full_name);
     // Only advance to stage_2 if the user hasn't progressed further yet.
     const nextStage: OnboardingStage =
       stageIndex(currentStage) > stageIndex("stage_1_identity")
@@ -1035,7 +1030,7 @@ onboardingRouter.post("/proxy", async (req: Request, res: Response) => {
 //   frontend can render the confirmation screen.
 // ============================================================
 
-onboardingRouter.get("/confirm/:token", async (req: Request, res: Response) => {
+onboardingRouter.get("/confirm/:token", async (req: Request<{ token: string }>, res: Response) => {
   const { token } = req.params;
 
   try {
@@ -1070,7 +1065,7 @@ onboardingRouter.get("/confirm/:token", async (req: Request, res: Response) => {
 //   Sets elder_confirmed_at and clears the token (single-use).
 // ============================================================
 
-onboardingRouter.post("/confirm/:token", async (req: Request, res: Response) => {
+onboardingRouter.post("/confirm/:token", async (req: Request<{ token: string }>, res: Response) => {
   const { token } = req.params;
 
   try {
@@ -1582,7 +1577,7 @@ async function mergeSectionIntoConsent(
     .where(eq(profiles.id, userId));
 }
 
-onboardingRouter.post("/section/:sectionId", async (req: Request, res: Response) => {
+onboardingRouter.post("/section/:sectionId", async (req: Request<{ sectionId: string }>, res: Response) => {
   const accountUserId = requireUser(req, res);
   if (!accountUserId) return;
   const userId = await requireActiveProfileId(accountUserId, res);

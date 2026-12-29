@@ -66,7 +66,7 @@ const directory: AdminProviderDirectoryResponse = {
 
 function renderPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/providers"]}>
+    <MemoryRouter initialEntries={["/admin/providers"]}>
       <ProviderDirectoryAdminPage />
     </MemoryRouter>,
   );

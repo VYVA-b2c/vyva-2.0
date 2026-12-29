@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { AttentionPanel } from "@/components/brainCoachDashboard/AttentionPanel";
 import { ChangePanel } from "@/components/brainCoachDashboard/ChangePanel";
@@ -78,7 +77,6 @@ export default function BrainCoachDashboardPage() {
     <main className="min-h-screen bg-[#f7f2eb] px-4 py-6 text-[#2f2135] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1400px] space-y-4">
         <AdminPageHeader title="Brain Coach voice dashboard" subtitle="What is happening in voice sessions now, what members are practising, and where the team needs to act. Development preview." />
-        <AdminMenu />
 
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={feed.status} lastUpdated={feed.lastUpdated} error={feed.error} onRetry={feed.retry} />

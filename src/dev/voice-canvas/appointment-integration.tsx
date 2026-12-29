@@ -7,6 +7,13 @@ import "./gallery.css";
 import "./integration.css";
 
 const en: AppointmentCanvasCopy = {
+  agentPresence: {
+    idleLabel: "Voice ready", idleDescription: "Use voice or touch.",
+    listeningLabel: "Listening with you", listeningDescription: "Say or tap an appointment detail.",
+    speakingLabel: "VYVA is speaking", speakingDescription: "Follow the screen.",
+    thinkingLabel: "Thinking through appointment details", thinkingDescription: "Checking appointment details.",
+    accessibleLabel: "VYVA appointment voice status",
+  },
   listening: {
     status: "Listening",
     title: "Let's prepare your appointment",

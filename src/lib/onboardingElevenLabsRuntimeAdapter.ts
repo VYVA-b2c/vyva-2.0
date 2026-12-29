@@ -164,7 +164,7 @@ export function adaptOnboardingElevenLabsOutput(
   const validation: OnboardingElevenLabsOutputValidation = validateOnboardingElevenLabsOutput(
     normalizeOnboardingElevenLabsToolPayload(value),
   );
-  if (!validation.ok) return { ok: false, reason: validation.reason };
+  if (validation.ok === false) return { ok: false, reason: validation.reason };
 
   const effect = classifyOnboardingAgentEffect({
     source: "elevenlabs-agent",
@@ -188,16 +188,18 @@ export function adaptOnboardingElevenLabsOutput(
   }
 
   if (output.eventType === "command") {
+    const commandContext = {
+      section: output.sectionId,
+      ...(output.command.target ? { target: output.command.target } : {}),
+    };
     return {
       ok: true,
       event: {
         type: "command",
         sectionId: output.sectionId,
-        command: {
-          section: output.sectionId,
-          kind: output.command.kind,
-          ...(output.command.target ? { target: output.command.target } : {}),
-        },
+        command: output.command.kind === "confirm-locally"
+          ? { ...commandContext, kind: "confirm-locally" }
+          : { ...commandContext, kind: output.command.kind },
         output,
       },
     };

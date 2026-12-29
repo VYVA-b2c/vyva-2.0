@@ -64,7 +64,7 @@ describe("cross-app workflow completion audit", () => {
     );
 
     const surfaces = new Set(CROSS_APP_WORKFLOW_COMPLETION_AUDIT.map((entry) => entry.surface));
-    ["main_category", "sub_action", "fast_help", "voice_action", "review_action", "setup", "admin"]
+    (["main_category", "sub_action", "fast_help", "voice_action", "review_action", "setup", "admin"] as const)
       .forEach((surface) => expect(surfaces.has(surface)).toBe(true));
   });
 

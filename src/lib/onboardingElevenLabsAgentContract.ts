@@ -639,7 +639,8 @@ function isDraftRows(value: unknown): value is ProfileVoiceDraftRow[] {
       isRecord(row)
       && typeof row.id === "string"
       && typeof row.label === "string"
-      && typeof row.value === "string",
+      && typeof row.value === "string"
+      && (row.helper === undefined || typeof row.helper === "string"),
     );
 }
 
@@ -669,23 +670,42 @@ export function validateOnboardingElevenLabsOutput(
     if (!isRecord(value.draft) || !isDraftRows(value.draft.rows)) {
       return { ok: false, reason: "Draft output must include review rows." };
     }
-  }
-
-  if (value.eventType === "command") {
-    if (!isRecord(value.command) || typeof value.command.kind !== "string") {
-      return { ok: false, reason: "Command output must include a command kind." };
+    const draftKind = value.draft.kind;
+    if (!Object.values(SECTION_SCHEMAS).some((section) => section.draftKind === draftKind)
+        || (value.draft.title !== undefined && typeof value.draft.title !== "string")
+        || (value.draft.helper !== undefined && typeof value.draft.helper !== "string")
+        || (value.draft.values !== undefined && (!Array.isArray(value.draft.values) || !value.draft.values.every((item) => typeof item === "string")))
+        || (value.draft.metadata !== undefined && (!isRecord(value.draft.metadata) || !Object.values(value.draft.metadata).every((item) => typeof item === "string")))
+        || (value.voiceStatus !== undefined && !["idle", "listening", "speaking", "thinking", "error"].some((status) => status === value.voiceStatus))) {
+      return { ok: false, reason: "Draft output contains invalid review details." };
     }
   }
 
-  if (value.eventType === "clarification" && typeof value.question !== "string") {
-    return { ok: false, reason: "Clarification output must include a question." };
+  if (value.eventType === "command") {
+    const command = value.command;
+    if (!isRecord(command)
+        || !["remove", "try-again", "skip", "confirm-locally"].some((kind) => kind === command.kind)
+        || (command.target !== undefined && typeof command.target !== "string")) {
+      return { ok: false, reason: "Command output must include a supported command kind." };
+    }
+    if (value.lifecycle !== "listening" && value.lifecycle !== "corrected-draft" && value.lifecycle !== "confirmed-locally") {
+      return { ok: false, reason: "Invalid command lifecycle." };
+    }
   }
 
-  if (value.eventType === "status" && typeof value.voiceStatus !== "string") {
-    return { ok: false, reason: "Status output must include voiceStatus." };
+  if (value.eventType === "clarification" && (typeof value.question !== "string"
+      || value.lifecycle !== "needs-clarification"
+      || (value.missingFields !== undefined && (!Array.isArray(value.missingFields) || !value.missingFields.every((field) => typeof field === "string"))))) {
+    return { ok: false, reason: "Clarification output must include a question and valid details." };
   }
 
-  return { ok: true, output: value as OnboardingElevenLabsAgentOutput };
+  if (value.eventType === "status" && (!["listening", "thinking", "error"].some((status) => status === value.voiceStatus)
+      || (value.lifecycle !== "listening" && value.lifecycle !== "needs-clarification")
+      || (value.message !== undefined && typeof value.message !== "string"))) {
+    return { ok: false, reason: "Status output must include a supported voice status." };
+  }
+
+  return { ok: true, output: value as Record<string, unknown> & OnboardingElevenLabsAgentOutput };
 }
 
 export function classifyOnboardingAgentEffect(

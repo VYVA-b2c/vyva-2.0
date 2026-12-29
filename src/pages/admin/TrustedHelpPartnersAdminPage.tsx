@@ -8,7 +8,6 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import {
   trustedHelpCoverageOptions,
@@ -249,7 +248,6 @@ export default function TrustedHelpPartnersAdminPage() {
             Add partner
           </button>
         </AdminPageHeader>
-        <AdminMenu />
 
         <section className="grid min-w-0 gap-3 rounded-[16px] border border-[#eadfd5] bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
           {partnerCounts.map((service) => (

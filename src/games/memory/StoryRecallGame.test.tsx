@@ -49,7 +49,7 @@ function renderStoryRecall() {
   });
 
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <StoryRecallGame
       plan={{
         gameType: "story_recall",
@@ -72,10 +72,7 @@ function renderStoryRecall() {
           ],
         },
       }}
-      gameTitle="Short stories"
       gamePrompt="Read or listen to a short story."
-      accentColor="#92400E"
-      iconBg="#FEF3C7"
       cognitiveDomain="language"
       userId="user-1"
       language="en"

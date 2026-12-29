@@ -169,6 +169,7 @@ describe("Find specialist provider service actions", () => {
     mapsUrl: "https://maps.example.com/heart-clinic",
     sourceName: "Google Places",
     rationale: "Nearby cardiology option",
+    score: 1,
   };
 
   it("turns a specialist result into call, appointment, ride, and map actions", () => {
