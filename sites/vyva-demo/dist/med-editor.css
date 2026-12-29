@@ -31,3 +31,10 @@
 #med .rxQuick button[aria-pressed=true]:before{display:none}
 @media(max-width:440px){#med .rxQuick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #med .rxPanel button[aria-pressed=true]{opacity:1}
+
+#med .rxCountry{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+#med .rxCountry select{max-width:100%;min-height:48px;padding:8px 12px;border:1px solid #b497d2;border-radius:12px;font:inherit;color:#572497;background:white}
+#med .rxMatches small,#med .rxOrigin strong{display:block;margin-top:4px}
+#med .rxOrigin{font-size:.92em;color:#58496a}
+#med .rxOrigin:empty{display:none}
+#med .rxOrigin summary{cursor:pointer;color:#62249c;padding:10px 0}
