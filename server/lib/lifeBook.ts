@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
+import type { Pool, PoolClient } from "pg";
 
 type Env = Record<string, string | undefined>;
 
@@ -51,17 +52,38 @@ export async function switchLifeBook(config: Config, on: boolean, person: Partia
   if ((await tell(config, { ...person, on }, 8000))?.on !== on) throw new Error("Life Book unavailable");
 }
 
-type Query = (sql: string, values: unknown[]) => Promise<{ rows: { profile_id: string }[] }>;
+/**
+ * Opening, turning off and deleting one person's Life Book never overlap, so the
+ * last answer from VYVA OS always matches what is saved here. Use the given
+ * connection inside; another one may not be free.
+ */
+export async function withLifeBookLock<T>(pool: Pick<Pool, "connect">, subject: string, work: (cx: PoolClient) => Promise<T>) {
+  const cx = await pool.connect();
+  try {
+    await cx.query("begin");
+    await cx.query("set local lock_timeout = '10s'");
+    await cx.query("select pg_advisory_xact_lock(hashtext($1))", [`life-book:${subject}`]);
+    const result = await work(cx);
+    await cx.query("commit");
+    return result;
+  } catch (error) {
+    await cx.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    cx.release();
+  }
+}
+
 /**
  * A VYVA account is being closed. The person's own Life Book is deleted for good.
  * A book on another person's profile is only switched off, because its stories
  * belong to them. Throws unless VYVA OS confirms, so the account stays open and
  * the closure can be tried again. Repeating it is safe.
  */
-export async function closeLifeBooks(query: Query, closing: string[], own: string[]) {
-  const { rows: [table] } = await query("select 1 as profile_id where to_regclass('public.profile_modules') is not null", []);
+export async function closeLifeBooks(pool: Pick<Pool, "query" | "connect">, closing: string[], own: string[]) {
+  const { rows: [table] } = await pool.query("select 1 where to_regclass('public.profile_modules') is not null");
   if (!table || !closing.length) return 0;
-  const { rows } = await query(
+  const { rows } = await pool.query<{ profile_id: string }>(
     "select profile_id from profile_modules where profile_id = any($1::text[]) and module_key = 'life_stories' and opened_at is not null",
     [closing],
   );
@@ -70,13 +92,12 @@ export async function closeLifeBooks(query: Query, closing: string[], own: strin
   if (!config) throw new Error("Life Book is not configured");
   let deleted = 0;
   for (const { profile_id: subject } of rows) {
-    if (!own.includes(subject)) {
-      await switchLifeBook(config, false, { subject });
-      continue;
-    }
-    if ((await tell(config, { subject, erase: true }, 60_000))?.erased !== true) throw new Error("Life Book not deleted");
-    await query("delete from profile_modules where profile_id = $1 and module_key = 'life_stories'", [subject]);
-    deleted++;
+    await withLifeBookLock(pool, subject, async (cx) => {
+      if (!own.includes(subject)) return switchLifeBook(config, false, { subject });
+      if ((await tell(config, { subject, erase: true }, 60_000))?.erased !== true) throw new Error("Life Book not deleted");
+      await cx.query("delete from profile_modules where profile_id = $1 and module_key = 'life_stories'", [subject]);
+      deleted++;
+    });
   }
   return deleted;
 }

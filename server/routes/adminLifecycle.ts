@@ -3892,7 +3892,7 @@ adminLifecycleRouter.post("/users/:id/delete-login-account", adminUserRateLimite
     });
     let deletedLifeBooks = 0;
     try {
-      deletedLifeBooks = await closeLifeBooks((text, values) => pool.query(text, values), ownedProfileIdList, ownBooks);
+      deletedLifeBooks = await closeLifeBooks(pool, ownedProfileIdList, ownBooks);
     } catch (error) {
       console.error("[admin-lifecycle] Life Book not deleted, account left open", error);
       return res.status(503).json({ error: "Their Life Book could not be deleted, so the account was not closed. Please try again." });
