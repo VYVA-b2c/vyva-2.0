@@ -67,6 +67,7 @@ const medicineScan=(()=>{
    const measure=amount+unit+'(?:\\s*\\/\\s*(?:'+amount+')?(?:ml|l|g|mg))?'
    const strength=new RegExp('\\b'+measure+'(?:\\s*[+/]\\s*'+measure+')*(?![\\p{L}\\d])','iu')
    const all=Array.from(lines.values())
+   const printedAmounts=box?all.filter(row=>strength.test(row.text)).length:0
    // A brand and strength may be followed by the dosage form and a standalone ingredient.
    // Keep ambiguous or conflicting products out of the review.
    const form=/^(?:colirio|collyre|eye drops|augentropfen|comprimidos?|comprimes?|tablets?|tabletten|capsulas?|capsules?|kapseln)\b/u
@@ -117,6 +118,11 @@ const medicineScan=(()=>{
          current.weak||=row.weak
        }else if(text)current=null
      }
+   }
+   // An unmatched strength may belong to a brand the OCR missed.
+   if(box&&printedAmounts>rows.filter(r=>r.strength).length){
+     if(rows.some(r=>r.strength))conflict.multiple=true
+     return []
    }
    if(box&&rows.length>1){
      const distinct=new Set(rows.map(r=>fold(r.name)))
@@ -241,14 +247,15 @@ const medicineScan=(()=>{
          let rows=parse(first,box,conflict)
          if(box&&!rows.length&&!conflict.multiple){
            const hint=first.toLowerCase()
-           const other=manual?lang:/\b(colirio|envases?|unidosis|oftálmica|microgramos)\b/u.test(hint)?'es':
+           const detected=manual?lang:/\b(colirio|envases?|unidosis|oftálmica|microgramos)\b/u.test(hint)?'es':
              /\b(collyre|solution buvable|microgrammes|unidose)\b/u.test(hint)?'fr':lang
+           const other=manual||detected!==lang?detected:'en'
            try{
              const second=await recognize(other,true)
              if(!active)return
              rows=parse(second,true)
              if(rows.length)rows[0].weak=true
-             lang=other
+             lang=detected
            }catch{if(!active)return}
          }
          if(!rows.length){
