@@ -1,6 +1,7 @@
 // Read only printed text. Keep the image and OCR text out of storage and network requests.
 const medicineScan=(()=>{
  const words={
+ point:'Tap the medicine name in the photo.|Touchez le nom du médicament sur la photo.|Toque el nombre del medicamento en la foto.|Tippen Sie im Foto auf den Medikamentennamen.|Toque no nome do medicamento na foto.',
  language:'Printed language|Langue du texte|Idioma del texto|Sprache des Textes|Idioma do texto',
  required:'Check each name and enter each prescribed dose before adding multiple medicines.|Vérifiez les noms et saisissez les doses prescrites avant d’ajouter plusieurs médicaments.|Revise cada nombre e introduzca cada dosis prescrita para añadir varios medicamentos.|Bei mehreren Medikamenten bitte jeden Namen prüfen und die verordnete Dosis angeben.|Confira cada nome e introduza cada dose prescrita para adicionar vários medicamentos.',
  box:'Scan box|Scanner la boîte|Escanear caja|Packung scannen|Ler caixa',
@@ -35,7 +36,7 @@ const medicineScan=(()=>{
  'frequency|fréquence|frecuencia|häufigkeit|frequência|frequenz',
  'instructions?|consignes?|instrucciones|anweisungen|hinweise|instruções|indications'
  ].map(s=>new RegExp('^(?:'+s+')\\s*[:=]\\s*(.+)$','iu'))
- function parse(tsv,box){
+ function parse(tsv,box,conflict={}){
    const lines=new Map()
    for(const line of tsv.split('\n')){
      const parts=line.split('\t')
@@ -119,7 +120,7 @@ const medicineScan=(()=>{
    }
    if(box&&rows.length>1){
      const distinct=new Set(rows.map(r=>fold(r.name)))
-     if(distinct.size!==1||new Set(rows.map(r=>r.strength).filter(Boolean)).size>1)return []
+     if(distinct.size!==1||new Set(rows.map(r=>r.strength).filter(Boolean)).size>1){conflict.multiple=true;return []}
      return [rows.find(r=>r.strength)||rows[0]]
    }
    return rows
@@ -137,7 +138,7 @@ const medicineScan=(()=>{
      close()
      const country=window.accountProfile?.medicineCountry
      let lang=country==='FR'?'fr':country==='ES'?'es':(window.onboardingLanguage||'fr')
-     let active=true,reader,timeout,failed=false
+     let active=true,reader,timeout,failed=false,preview,manual=false
      const dialog=el(document.body,'dialog','','rxDialog')
      dialog.dataset.verbatim=''
      dialog.setAttribute('aria-label',t(box?'box':'rx'))
@@ -145,25 +146,42 @@ const medicineScan=(()=>{
      close=()=>{
        if(!active)return
        close=()=>{}
-       active=false;stop()
+       active=false;stop();if(preview)preview.width=0
        dialog.close();dialog.replaceChildren();dialog.remove()
      }
      dialog.oncancel=e=>{e.preventDefault();close()}
      dialog.showModal()
      const section=key=>{
+       if(preview){preview.width=0;preview=null}
        dialog.replaceChildren()
        const h=el(dialog,'h2',t(key));h.tabIndex=-1;h.focus()
        dialog.scrollTop=0
      }
-     function choose(msg){
+     function choose(msg,photo){
        section(box?'box':'rx')
-       if(msg)el(dialog,'p',t(msg),'warning').setAttribute('role','alert')
+       if(photo){
+         preview=photo
+         el(dialog,'p',t('point')).setAttribute('role','alert')
+         photo.style.cssText='display:block;max-height:42dvh;max-width:100%;margin:auto;cursor:crosshair'
+         photo.setAttribute('aria-label',t('point'))
+         dialog.append(photo)
+         photo.onclick=e=>{
+           if(!active||preview!==photo)return
+           const rect=photo.getBoundingClientRect()
+           const height=Math.min(photo.height,Math.max(photo.width*.095,photo.height*.068))
+           const top=Math.max(0,Math.min(photo.height-height,(e.clientY-rect.top)/rect.height*photo.height-height/2))
+           const strip=document.createElement('canvas')
+           strip.width=photo.width;strip.height=Math.round(height)
+           strip.getContext('2d').drawImage(photo,0,-top)
+           scan(strip,true)
+         }
+       }else if(msg)el(dialog,'p',t(msg),'warning').setAttribute('role','alert')
        el(dialog,'p',t('privacy'))
        if(msg==='fail')failed=true
        if(failed){
          const picker=el(el(dialog,'label',t('language')),'select')
          for(const [id,title] of Object.entries({en:'English',fr:'Français',es:'Español',de:'Deutsch',pt:'Português'}))el(picker,'option',title).value=id
-         picker.value=lang;picker.onchange=()=>{lang=picker.value}
+         picker.value=lang;picker.onchange=()=>{lang=picker.value;manual=true}
        }
        for(const key of ['camera','upload']){
          const input=el(dialog,'input');input.type='file';input.hidden=true
@@ -177,13 +195,16 @@ const medicineScan=(()=>{
        }
        button(dialog,t('cancel'),close,'rxCancel')
      }
-     async function scan(file){
+     async function scan(file,focused=false){
        section('reading')
        button(dialog,t('cancel'),close,'rxCancel')
        let image,canvas,gray
        try{
+         if(focused)image=file
+         else {
          if(file.size>20*1024*1024||!/^image\/(?:jpeg|png|webp|heic|heif|avif)$/i.test(file.type))throw Error()
          image=await createImageBitmap(file)
+         }
          file=null
          if(!active)return
          const scale=Math.min(2,1800/Math.max(image.width,image.height))
@@ -193,30 +214,52 @@ const medicineScan=(()=>{
          canvas.width=w;canvas.height=h
          const ctx=canvas.getContext('2d',{alpha:false})
          ctx.fillStyle='white';ctx.fillRect(0,0,w,h)
-         ctx.drawImage(image,0,0,w,h);image.close();image=null
+         ctx.drawImage(image,0,0,w,h);image.close?.();image=null
          const pixels=ctx.getImageData(0,0,w,h).data
          gray=new Uint8Array(w*h)
          for(let i=0;i<gray.length;i++)gray[i]=(pixels[4*i]*77+pixels[4*i+1]*150+pixels[4*i+2]*29)>>8
-         pixels.fill(0);canvas.width=0
+         pixels.fill(0);if(!box)canvas.width=0
+         const recognize=async (language,sparse)=>{
+         stop()
          reader=document.createElement('iframe');reader.hidden=true;reader.title='OCR'
          reader.src='reader/index.html'
          const read=new Promise((resolve,reject)=>{
            reader.onload=async()=>{
              if(!active)return
-             try{resolve(await reader.contentWindow.readPrint(lang,gray,w,h))}
+             try{resolve(await reader.contentWindow.readPrint(language,gray,w,h,sparse))}
              catch{reject(Error())}
            }
            reader.onerror=reject
            timeout=setTimeout(reject,60000)
            dialog.append(reader)
          })
-         const rows=parse(await read,box)
+         return await read
+         }
+         const first=await recognize(lang,false)
          if(!active)return
-         if(!rows.length)return choose('fail')
+         const conflict={}
+         let rows=parse(first,box,conflict)
+         if(box&&!rows.length&&!conflict.multiple){
+           const hint=first.toLowerCase()
+           const other=manual?lang:/\b(colirio|envases?|unidosis|oftálmica|microgramos)\b/u.test(hint)?'es':
+             /\b(collyre|solution buvable|microgrammes|unidose)\b/u.test(hint)?'fr':lang
+           try{
+             const second=await recognize(other,true)
+             if(!active)return
+             rows=parse(second,true)
+             if(rows.length)rows[0].weak=true
+             lang=other
+           }catch{if(!active)return}
+         }
+         if(!rows.length){
+           if(box&&!focused){choose('fail',canvas);canvas=null;return}
+           return choose('fail')
+         }
+         if(focused){rows[0].strength='';rows[0].weak=true}
          if(rows.length>remaining()||rows.some(r=>keys.some(k=>r[k]?.length>320)))return choose('limit')
          review(rows)
        }catch{if(active)choose('fail')}
-       finally{image?.close();if(canvas)canvas.width=0;gray?.fill(0);file=null;stop()}
+       finally{image?.close?.();if(canvas)canvas.width=0;gray?.fill(0);file=null;stop()}
      }
      function review(rows){
        section('check')

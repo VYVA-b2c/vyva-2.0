@@ -1,5 +1,5 @@
 // Disposable frame. Only model assets are loaded. No network access to photos.
-window.readPrint=async function(lang,gray,width,height){
+window.readPrint=async function(lang,gray,width,height,sparse=false){
  const code={fr:'fra',de:'deu',pt:'por',es:'spa',en:'eng'}[lang]
  if(!code)throw Error()
  await new Promise((ok,fail)=>{
@@ -17,7 +17,7 @@ window.readPrint=async function(lang,gray,width,height){
  const ptr=m._malloc(gray.length)
  try{
    if(api.Init('/',code,1)!==0)throw Error('init')
-   api.SetPageSegMode(6)
+   api.SetPageSegMode(sparse?11:6)
    m.HEAPU8.set(gray,ptr)
    api.SetImage(ptr,width,height,1,width)
    api.SetSourceResolution(200)
