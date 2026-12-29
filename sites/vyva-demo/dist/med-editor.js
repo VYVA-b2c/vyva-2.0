@@ -34,7 +34,6 @@ const lexicon = {
  const presets=['1234567','12345','67']
  const weekdays=()=>Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(language(),{weekday:'short',timeZone:'UTC'}).format(Date.UTC(2024,0,i+1)))
  const normalize=s=>s.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase()
- let chosenMarket
  const lists={}
  const translate=values=>values.split('|')[['en','fr','es','de','pt'].indexOf(language())]||values.split('|')[0]
  const forms=[
@@ -72,13 +71,9 @@ const lexicon = {
  function shown(record){
    return record.market?describe(record.name,record.market).filter(Boolean).join(' · '):record.name
  }
- function initialMarket(){
-   const phone=contacts.phone?.()||''
-   if(phone.startsWith('+33'))return 'FR'
-   if(phone.startsWith('+34'))return 'ES'
-   if(vyvaZone.id==='Europe/Paris')return 'FR'
-   if(['Europe/Madrid','Atlantic/Canary','Africa/Ceuta'].includes(vyvaZone.id))return 'ES'
-   return ''
+ function profileMarket(){
+   const code=window.accountProfile?.medicineCountry
+   return code==='ES'||code==='FR'?code:''
  }
  function el(parent,tag,text='',cls=''){
    const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n
@@ -127,12 +122,7 @@ const lexicon = {
      })
      button(tools,t(18),()=>{if(confirm(t(39))){pending.splice(i,1);draw()}})
    }
-   const region=el(panel,'label','','rxCountry')
-   el(region,'span',translate('Medicine from|Médicament de|Medicamento de|Arzneimittel aus|Medicamento de'))
-   const country=el(region,'select')
    const countries={ES:translate('Spain|Espagne|España|Spanien|Espanha'),FR:translate('France|France|Francia|Frankreich|França')}
-   for(const [code,label] of Object.entries({'':translate('Both countries|Les deux pays|Ambos países|Beide Länder|Ambos os países'),...countries}))el(country,'option',label).value=code
-   country.value=draft.market??chosenMarket??initialMarket()
    const field=input(panel,'name',t(2))
    field.placeholder=t(3)
    const results=el(panel,'div','','rxMatches')
@@ -158,7 +148,8 @@ const lexicon = {
      const q=normalize(field.value)
      results.replaceChildren();source.textContent=''
      if(q.length<2)return
-     const markets=country.value?[country.value]:['ES','FR']
+     const market=profileMarket()
+     const markets=market?[market]:['ES','FR']
      const groups=markets.map(code=>{
        const data=code==='FR'?window.vyvaFrenchNames:window.vyvaMedicineNames
        if(!data)return []
@@ -170,18 +161,13 @@ const lexicon = {
      for(const {name,code} of matches){
        const [title,form]=describe(name,code)
        const option=button(results,title,()=>{
-         draft.name=name;draft.market=chosenMarket=country.value=code
+         draft.name=name;draft.market=code
          results.replaceChildren();selected()
          panel.querySelector('[data-rx=dosage]').focus()
        })
        option.title=name
-       if(form||!country.value)el(option,'small',[form,!country.value&&countries[code]].filter(Boolean).join(' · '))
+       if(form||!market)el(option,'small',[form,!market&&countries[code]].filter(Boolean).join(' · '))
      }
-   }
-   country.onchange=()=>{
-     chosenMarket=country.value
-     if(draft.market){field.value=draft.name;delete draft.market}
-     search()
    }
    field.addEventListener('input',()=>{delete draft.market;search()})
    input(panel,'dosage',t(4),'text',100).placeholder=t(5)
@@ -345,7 +331,7 @@ const lexicon = {
    times:[...r.times],...(r.frequency==='interval'?{interval:Number(r.interval),start:r.start}:{days:r.days})
  }))})
  const info=()=>t(33)
- function reset(){chosenMarket=undefined;scheduleCurrent=false;pending=[];records=[];draft=null;stage=0;index=-1;done=false;hide()}
+ function reset(){scheduleCurrent=false;pending=[];records=[];draft=null;stage=0;index=-1;done=false;hide()}
  return {schedule,open,hide,reset,info,connect(){},update:info,
    recap:()=>records.map(summary).join(' — '),
    recapRows:()=>records.map(r=>({text:[shown(r),r.dosage,summary(r),r.instructions].filter(Boolean).join(' · ')})),
