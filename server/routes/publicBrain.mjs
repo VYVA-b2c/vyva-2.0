@@ -1,3 +1,4 @@
+import { validName } from "../lib/medNotices.mjs";
 import { trialBranch, trialVoice, reserve, settle } from "../lib/consumerTrial.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
@@ -210,7 +211,13 @@ export async function confirmSchedule(req, res, plan, eligible, request) {
     !req.is("application/json")
   )
     return res.sendStatus(403);
-  const p = plan(req.body);
+  const {trialOfferName,...body} = req.body ?? {};
+  const p = plan(body);
+  if (trialOfferName !== undefined) {
+    if (!p || res.locals?.accountBooking || !validName(trialOfferName)) return res.sendStatus(400);
+    p.trialOffers=true;
+    p.firstName=trialOfferName;
+  }
   if (!p) return res.sendStatus(400);
   delete p.subscriber;
   if (res.locals?.accountBooking?.subscriber) p.subscriber = res.locals.accountBooking.subscriber;

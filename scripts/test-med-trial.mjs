@@ -115,7 +115,7 @@ await db.query("update communications_log set metadata=$1::jsonb",[JSON.stringif
 assert.equal((await db.query("select * from vyva_private.med_trial")).rows.length,0);
 let acknowledgements=0;
 const confirm=()=>store.receive(db,key,route,verified,text=>{
-  assert.match(text,/Fin de l’essai Med Manager/);acknowledgements++;
+  assert.match(text,/Fin de l’essai VYVA/);acknowledgements++;
 },now);
 await Promise.all([confirm(),confirm()]);
 assert.equal(acknowledgements,1);
@@ -124,13 +124,13 @@ assert(record.active.trial && !record.pending);
 assert(!JSON.stringify(record).includes(phone));
 await receive(m);
 assert.deepEqual(await read(),record);
-assert.equal((await db.query("select * from vyva_private.consumer_trial")).rows.length,0);
+assert.equal((await db.query("select * from vyva_private.consumer_trial")).rows.length,1);
 process.env.B2C_PUBLIC_TRIAL="true";
 const shared = await activateTrial(db,phone,now+60000);
-assert.notEqual(shared.trial,record.active.trial);
+assert.equal(shared.trial,record.active.trial); assert.equal(shared.trialEndsAt,record.active.trialEndsAt);
 for(let i=0;i<50;i++) assert(await reserve(db,shared,phone,"other:"+i));
 assert(!await reserve(db,shared,phone,"other:51"));
-assert(!await reserveMed(db,{...record.active,trial:shared.trial},phone,record.active.due));
+assert(!await reserveMed(db,{...record.active,trial:"wrong"},phone,record.active.due));
 let sends=0;
 const deps={db,key,routeFor:()=>({route}),eligible:async()=>true,
   send:async(c,b)=>{assert.equal(b.template.name,names[1]);sends++;return "wamid.reminder"},clock:()=>record.active.due};

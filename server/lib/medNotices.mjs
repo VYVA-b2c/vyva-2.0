@@ -6,49 +6,49 @@ export const notices = {
   "en": {
     "language": "en_GB",
     "example": "Alex",
-    "continue": "Continue with VYVA",
+    "continue": "Explore plans",
     "dismiss": "Not now",
-    "ending": "Hi {{1}} 👋\n\nJust a little reminder that your free Med Manager trial ends tomorrow.\n\nIf you'd like to keep receiving your medication reminders, you can continue with a VYVA subscription.\n\nOtherwise, your reminders will stop automatically when your trial ends. You won’t be charged.\n\n💜 Your VYVA team",
-    "ended": "Hi {{1}} 👋\n\nYour free Med Manager trial has now ended, and your medication reminders have stopped.\n\nWe hope they made your daily routine a little easier.\n\nWhenever you're ready, you can continue with VYVA and set up your reminders again.\n\n💜 Your VYVA team"
+    "ending": "Hi {{1}} 👋\n\nYour free VYVA trial ends tomorrow.\n\nWe hope VYVA has made your everyday life a little easier.\n\nWith one subscription, you can continue enjoying your VYVA services, including medication reminders, companionship and much more.\n\nIf you decide not to continue, your services will pause automatically. You won’t be charged.\n\n💜 Your VYVA team",
+    "ended": "Hi {{1}} 👋\n\nYour free VYVA trial has come to an end, and your services have been paused.\n\nWe've loved being part of your day. Whenever you're ready, you can pick up where you left off with a VYVA subscription.\n\nOne subscription, all your favourite VYVA services.\n\n💜 Your VYVA team"
   },
   "es": {
     "language": "es",
     "example": "Ana",
-    "continue": "Continuar con VYVA",
+    "continue": "Ver planes",
     "dismiss": "Ahora no",
-    "ending": "Hola, {{1}} 👋\n\nSolo queríamos recordarte que tu prueba gratuita de Med Manager termina mañana.\n\nSi quieres seguir recibiendo tus recordatorios de medicación, puedes continuar con una suscripción a VYVA.\n\nSi no, los recordatorios se detendrán automáticamente al terminar la prueba. No se te cobrará nada.\n\n💜 Tu equipo de VYVA",
-    "ended": "Hola, {{1}} 👋\n\nTu prueba gratuita de Med Manager ha terminado y tus recordatorios de medicación se han detenido.\n\nEsperamos que te hayan hecho el día a día un poco más fácil.\n\nCuando quieras, puedes continuar con VYVA y volver a configurar tus recordatorios.\n\n💜 Tu equipo de VYVA"
+    "ending": "Hola, {{1}} 👋\n\nTu prueba gratuita de VYVA termina mañana.\n\nEsperamos que VYVA te haya hecho el día a día un poco más fácil.\n\nCon una sola suscripción, puedes seguir disfrutando de los servicios de VYVA, como los recordatorios de medicación, la compañía y mucho más.\n\nSi decides no continuar, tus servicios se pausarán automáticamente. No se te cobrará nada.\n\n💜 Tu equipo de VYVA",
+    "ended": "Hola, {{1}} 👋\n\nTu prueba gratuita de VYVA ha terminado y tus servicios se han pausado.\n\nNos ha encantado acompañarte en tu día a día. Cuando quieras, puedes retomar tus servicios con una suscripción a VYVA.\n\nUna sola suscripción para todos tus servicios favoritos de VYVA.\n\n💜 Tu equipo de VYVA"
   },
   "fr": {
     "language": "fr",
     "example": "Camille",
-    "continue": "Continuer avec VYVA",
+    "continue": "Voir les offres",
     "dismiss": "Pas maintenant",
-    "ending": "Bonjour {{1}} 👋\n\nUn petit rappel pour vous dire que votre essai gratuit de Med Manager se termine demain.\n\nSi vous souhaitez continuer à recevoir vos rappels de médicaments, vous pouvez souscrire un abonnement VYVA.\n\nSinon, vos rappels s’arrêteront automatiquement à la fin de votre essai. Rien ne vous sera facturé.\n\n💜 Votre équipe VYVA",
-    "ended": "Bonjour {{1}} 👋\n\nVotre essai gratuit de Med Manager est terminé et vos rappels de médicaments se sont arrêtés.\n\nNous espérons qu’ils vous ont facilité un peu la vie au quotidien.\n\nQuand vous le souhaitez, vous pouvez continuer avec VYVA et reconfigurer vos rappels.\n\n💜 Votre équipe VYVA"
+    "ending": "Bonjour {{1}} 👋\n\nVotre essai gratuit de VYVA se termine demain.\n\nNous espérons que VYVA vous a facilité un peu le quotidien.\n\nAvec un seul abonnement, vous pouvez continuer à profiter des services VYVA, comme les rappels de médicaments, les moments de compagnie et bien plus encore.\n\nSi vous décidez de ne pas continuer, vos services seront automatiquement suspendus. Rien ne vous sera facturé.\n\n💜 Votre équipe VYVA",
+    "ended": "Bonjour {{1}} 👋\n\nVotre essai gratuit de VYVA est terminé et vos services sont en pause.\n\nNous avons aimé partager votre quotidien. Dès que vous le souhaitez, vous pouvez reprendre vos activités avec un abonnement VYVA.\n\nUn seul abonnement pour tous vos services VYVA préférés.\n\n💜 Votre équipe VYVA"
   },
   "de": {
     "language": "de",
     "example": "Lena",
-    "continue": "Weiter mit VYVA",
+    "continue": "Tarife ansehen",
     "dismiss": "Jetzt nicht",
-    "ending": "Hallo {{1}} 👋\n\nEine kleine Erinnerung für Sie. Ihr kostenloser Test von Med Manager endet morgen.\n\nWenn Sie weiterhin an Ihre Medikamente erinnert werden möchten, können Sie ein VYVA-Abo abschließen.\n\nAndernfalls enden Ihre Erinnerungen automatisch mit dem Testzeitraum. Es entstehen Ihnen keine Kosten.\n\n💜 Ihr VYVA-Team",
-    "ended": "Hallo {{1}} 👋\n\nIhr kostenloser Test von Med Manager ist beendet und Sie erhalten keine Medikamentenerinnerungen mehr.\n\nWir hoffen, dass die Erinnerungen Ihren Alltag ein wenig erleichtert haben.\n\nSie können jederzeit mit VYVA weitermachen und Ihre Erinnerungen wieder einrichten.\n\n💜 Ihr VYVA-Team"
+    "ending": "Hallo {{1}} 👋\n\nIhre kostenlose VYVA-Testphase endet morgen.\n\nWir hoffen, dass VYVA Ihren Alltag ein wenig leichter gemacht hat.\n\nMit einem einzigen Abo können Sie Ihre VYVA-Dienste weiter nutzen, darunter Medikamentenerinnerungen, persönliche Gespräche und vieles mehr.\n\nWenn Sie sich dagegen entscheiden, werden Ihre Dienste automatisch pausiert. Es entstehen Ihnen keine Kosten.\n\n💜 Ihr VYVA-Team",
+    "ended": "Hallo {{1}} 👋\n\nIhre kostenlose VYVA-Testphase ist vorbei und Ihre Dienste wurden pausiert.\n\nWir haben Sie gerne durch den Alltag begleitet. Mit einem VYVA-Abo können Sie jederzeit dort weitermachen, wo Sie aufgehört haben.\n\nEin Abo für alle Ihre liebsten VYVA-Dienste.\n\n💜 Ihr VYVA-Team"
   },
   "pt": {
     "language": "pt_PT",
     "example": "Rita",
-    "continue": "Continuar com a VYVA",
+    "continue": "Ver planos",
     "dismiss": "Agora não",
-    "ending": "Olá, {{1}} 👋\n\nSó queríamos lembrar que o período experimental gratuito do Med Manager termina amanhã.\n\nSe quiser continuar a receber os seus lembretes de medicação, pode fazê-lo com uma subscrição da VYVA.\n\nCaso contrário, os lembretes serão interrompidos automaticamente no fim do período experimental. Não lhe será cobrado qualquer valor.\n\n💜 A sua equipa VYVA",
-    "ended": "Olá, {{1}} 👋\n\nO período experimental gratuito do Med Manager terminou e os seus lembretes de medicação foram interrompidos.\n\nEsperamos que tenham tornado o seu dia a dia um pouco mais fácil.\n\nQuando quiser, pode continuar com a VYVA e voltar a configurar os seus lembretes.\n\n💜 A sua equipa VYVA"
+    "ending": "Olá, {{1}} 👋\n\nO seu período experimental gratuito da VYVA termina amanhã.\n\nEsperamos que a VYVA tenha tornado o seu dia a dia um pouco mais fácil.\n\nCom uma única subscrição, pode continuar a desfrutar dos serviços da VYVA, incluindo lembretes de medicação, companhia e muito mais.\n\nSe decidir não continuar, os seus serviços serão suspensos automaticamente. Não lhe será cobrado qualquer valor.\n\n💜 A sua equipa VYVA",
+    "ended": "Olá, {{1}} 👋\n\nO seu período experimental gratuito da VYVA terminou e os seus serviços foram suspensos.\n\nAdorámos fazer parte do seu dia a dia. Quando quiser, pode retomar os seus serviços com uma subscrição da VYVA.\n\nUma única subscrição para todos os seus serviços favoritos da VYVA.\n\n💜 A sua equipa VYVA"
   }
 };
 
 export function registration(language,kind) {
   const copy=notices[language];
   if (!Object.hasOwn(notices,language) || !["ending","ended"].includes(kind)) throw Error("Unknown Med notice");
-  return {name:"vyva_med_trial_"+kind+"_v1",language:copy.language,category:"MARKETING",components:[
+  return {name:"vyva_trial_"+kind+"_v1",language:copy.language,category:"MARKETING",components:[
     {type:"BODY",text:copy[kind],example:{body_text:[[copy.example]]}},
     {type:"BUTTONS",buttons:[
       {type:"URL",text:copy.continue,url:plans},
@@ -113,47 +113,47 @@ export async function dismissNotice(db,id,purpose,m,route) {
 
 export const noticeIds = {
   "1851759699426948": {
-    "es": {
-      "ending": "1515632877299622",
-      "ended": "1101703236219048"
-    },
     "en": {
-      "ending": "1171604759127607",
-      "ended": "1042921694918592"
+      "ending": "1259395950394166",
+      "ended": "2720088105176706"
+    },
+    "es": {
+      "ending": "1008848228650375",
+      "ended": "1188774813508031"
     },
     "fr": {
-      "ending": "1875591446978504",
-      "ended": "1488808402789736"
+      "ending": "1178446668311190",
+      "ended": "967162196362319"
     },
     "de": {
-      "ending": "1195828506247592",
-      "ended": "1181332051265119"
+      "ending": "1932642944524147",
+      "ended": "1170608465687428"
     },
     "pt": {
-      "ending": "1874109710541091",
-      "ended": "2236432136970738"
+      "ending": "1725520332585268",
+      "ended": "916019208256721"
     }
   },
   "1154439700568227": {
-    "es": {
-      "ending": "1176057991796138",
-      "ended": "1202093508837250"
-    },
     "en": {
-      "ending": "1171475268922327",
-      "ended": "1157730210636691"
+      "ending": "1695690978721892",
+      "ended": "1002588376012898"
+    },
+    "es": {
+      "ending": "1642158327233394",
+      "ended": "1917538069596567"
     },
     "fr": {
-      "ending": "2170090933876350",
-      "ended": "1321576416832551"
+      "ending": "1535872881766176",
+      "ended": "2943527269351178"
     },
     "de": {
-      "ending": "2229062281156461",
-      "ended": "1056769334136266"
+      "ending": "1699846048553793",
+      "ended": "1769419288194978"
     },
     "pt": {
-      "ending": "1557126393145023",
-      "ended": "1542735767719498"
+      "ending": "1661814221915646",
+      "ended": "1695819382031265"
     }
   }
 };

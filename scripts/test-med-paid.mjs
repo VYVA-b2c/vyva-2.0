@@ -27,6 +27,13 @@ process.env.B2C_TRIAL_KEY="b".repeat(64);
 const lookup=()=>paidOwner(db,"account","profile");
 const route={phoneId:"test",line:"test-line",accountId:"test-account"};
 const owner=await lookup();
+const {accountBooking}=await import("../server/lib/consumerTrial.mjs");
+for (const tier of ["essential","plus","premium"]) {
+  await db.query("update profiles set subscription_tier=$1",[tier]);
+  await db.query("update vyva_package_periods set plan_id=$1",[tier]);
+  assert((await accountBooking(db,"account","profile","+33600000000")).subscriber);
+}
+await db.exec("update profiles set subscription_tier='essential';update vyva_package_periods set plan_id='essential'");
 assert.equal(owner.phone,phone);
 assert.equal(await paidOwner(db,"wrong","profile"),null);
 assert.equal(await paidOwner(db,"account","other"),null);
