@@ -1,3 +1,4 @@
+import {clockInbound,clockReceipt,clockTick} from "./medClock.mjs";
 import { blocked, medChoice } from "../lib/medChoice.mjs";
 import { dueNotices, sendShared, dismissShared } from "../lib/sharedNotices.mjs";
 import { handleAccountMed } from "./accountMed.mjs";
@@ -33,6 +34,7 @@ export function confirmMed(req,res) {
 export function inboundMed(payload,secret,handled) {
   // STOP must still work when new bookings or delivery are disabled.
   return inboundSchedule(payload,secret,handled,async(db,k,route,m,reply)=>{
+    if(await clockInbound(db,k,route,m))return true;
     if(m.payload?.startsWith("med:later:") && process.env.B2C_TRIAL_KEY) await dismissShared(db,route,m);
     const choice=await medChoice(db,k,route,m);
     if(choice?.allow)return true;
@@ -42,13 +44,14 @@ export function inboundMed(payload,secret,handled) {
     }
     if (m.payload?.startsWith("med:") && !m.payload.startsWith("med:later:") && !enabled()) return true;
     return store.receive(db,k,route,m,reply);
-  }, enabled() ? medReceipt : undefined);
+  }, enabled() ? medReceipt : clockReceipt);
 }
 const offersEnabled=()=>process.env.VYVA_TRIAL_NOTICES_ENABLED==="true" &&
   process.env.B2C_PUBLIC_TRIAL==="true" && !!key() && !!process.env.CRON_SECRET &&
   !!liveScheduledRelayKey() && ["true","1"].includes(process.env.META_VYVA_HEALTH_SEND_ENABLED);
 
 export async function runMed() {
+  if(!enabled()&&!offersEnabled())return clockTick();
   const deps={db:pool,key:key(),routeFor:forPhone,eligible,send,graph};
   // Slow Graph reads must not delay a time-sensitive reminder.
   const reminders=enabled() ? runSchedule(purpose,row=>{
