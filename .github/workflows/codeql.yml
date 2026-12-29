@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '17 3 * * 1'
 
+# Cancel obsolete PR runs while allowing each push and scheduled scan to finish.
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
   packages: read

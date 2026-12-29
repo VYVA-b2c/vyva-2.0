@@ -316,12 +316,16 @@ describe("MedsScreen medication home and detail screens", () => {
     expect(screen.getByTestId("text-meds-priority-sub")).toHaveTextContent("Add medicines to start tracking today.");
     expect(screen.getByTestId("button-meds-dashboard-add-empty")).toHaveTextContent("Add your first medicine");
     expect(screen.queryByRole("button", { name: /^Add$/ })).not.toBeInTheDocument();
+    const reminders = screen.getByTestId("button-meds-primary-reminders");
+    expect(reminders).toBeEnabled();
+    fireEvent.click(reminders);
+    expect(mocks.navigate).toHaveBeenCalledWith("/settings/scheduled-support", { state: { from: "/meds" } });
     for (const button of screen.getByRole("region", { name: "Medication tools" }).querySelectorAll("button")) {
+      if (button === reminders) continue;
       expect(button).toBeDisabled();
       fireEvent.click(button);
     }
-    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "guidance" })));
-    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).not.toHaveBeenCalled();
 
     expect(screen.queryByTestId("section-my-medicines")).not.toBeInTheDocument();
     expect(screen.queryByTestId("section-check-interactions")).not.toBeInTheDocument();
@@ -379,6 +383,10 @@ describe("MedsScreen medication home and detail screens", () => {
     expect(screen.queryByTestId("panel-my-medicines-add-choice")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Metformin/i }));
+    fireEvent.click(screen.getByTestId("button-my-medicine-discontinue"));
+    expect(screen.getByRole("group", { name: /Mark Metformin as discontinued/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(apiFetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/discontinue"), expect.anything());
     fireEvent.click(screen.getByTestId("button-my-medicine-edit"));
     expect(screen.getByTestId("panel-my-medicine-edit")).toHaveTextContent("Copy the label wording");
     expect(screen.getByTestId("panel-my-medicine-edit")).toHaveTextContent("does not change or recommend a dose");
@@ -432,9 +440,12 @@ describe("MedsScreen medication home and detail screens", () => {
 
     fireEvent.click(await screen.findByTestId("button-my-medicines-add"));
     fireEvent.click(await screen.findByText("Manual"));
-    fireEvent.change(screen.getByPlaceholderText("e.g. little white heart pill"), { target: { value: "Amlodipine" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Medicine name on the label" }), { target: { value: "Amlodipine" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
+    fireEvent.click(within(screen.getByTestId("panel-my-medicines-add")).getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("textbox", { name: "Medicine name on the label" })).toHaveValue("Amlodipine");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.change(screen.getByPlaceholderText("e.g. for blood pressure"), { target: { value: "Blood pressure" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 

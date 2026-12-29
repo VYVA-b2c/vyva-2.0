@@ -356,10 +356,6 @@ export function buildCrossPillarHandoff(input: CrossPillarHandoffInput): CrossPi
   const spanish = isSpanish(input.locale);
   const status = missingProvider || blockedExternalExecution
     ? "setup_required"
-    : blockedExternalExecution
-      ? (spanish
-        ? "Configura la ayuda necesaria o pide ayuda manual. Tu tarea seguira guardada."
-        : "Set up the required help or request manual support. Your task will stay saved.")
     : kind === "route"
       ? "opened"
       : "prepared";
@@ -367,6 +363,10 @@ export function buildCrossPillarHandoff(input: CrossPillarHandoffInput): CrossPi
     ? (spanish
       ? "Añade tu proveedor habitual o busca opciones. Después volverás a esta tarea."
       : "Add your usual provider or find options. You will then return to this task.")
+    : blockedExternalExecution
+      ? (spanish
+        ? "Configura la ayuda necesaria o pide ayuda manual. Tu tarea seguira guardada."
+        : "Set up the required help or request manual support. Your task will stay saved.")
     : kind === "route"
       ? (spanish ? "Continúa en la pantalla que se ha abierto." : "Continue on the screen that opened.")
       : (spanish

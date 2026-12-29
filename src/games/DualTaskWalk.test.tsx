@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "@/i18n";
-import DualTaskWalk, { isDualTaskRoundComplete, isGreatDualTaskResult } from "./DualTaskWalk";
+import DualTaskWalk, { engineSequence, isDualTaskRoundComplete, isGreatDualTaskResult } from "./DualTaskWalk";
 
 const gameDataMock = vi.hoisted(() => {
   const query: Record<string, unknown> = {
@@ -44,6 +44,8 @@ describe("DualTaskWalk", () => {
 
     expect(await screen.findByTestId("dual-task-intro")).toBeInTheDocument();
     expect(screen.getByTestId("dual-task-walk-flow-shell").querySelector("h1")).toHaveTextContent("Dual Task");
+    expect(screen.getByText("Subtract 7 each time. Tap ✓ to confirm.")).toBeVisible();
+    expect(screen.getByText("Tap = when the symbols match.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Start exercise" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "How it works" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Instructions" })).not.toBeInTheDocument();
@@ -68,4 +70,13 @@ describe("DualTaskWalk", () => {
     expect(isDualTaskRoundComplete(4, 4, false)).toBe(false);
     expect(isDualTaskRoundComplete(4, 4, true)).toBe(true);
   });
+});
+
+it("keeps the math picker and symbol feedback active with the public engine payload", () => {
+  const payload = { start_number: 51, answer_count: 4, symbol_stream: ["A","B","B","C","C"] };
+  const round = engineSequence({ level: 1, content: { id: "shared", payload } });
+  expect(round?.expected_answers).toEqual([44,37,30,23]);
+  expect(round?.match_indices).toEqual([2,4]);
+  expect(payload).not.toHaveProperty("expected_answers");
+  expect(isDualTaskRoundComplete(0, round?.expected_answers.length, true)).toBe(false);
 });

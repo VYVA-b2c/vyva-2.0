@@ -83,7 +83,7 @@ function renderPage() {
   apiFetchMock.mockResolvedValue(jsonResponse({ users: callers }));
 
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/phone-onboarding"]}>
+    <MemoryRouter initialEntries={["/admin/phone-onboarding"]}>
       <PhoneOnboardingPage />
     </MemoryRouter>,
   );

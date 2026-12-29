@@ -1,3 +1,4 @@
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Camera, CheckCircle2, ChevronDown, Mic, User } from "lucide-react";
@@ -147,6 +148,7 @@ function Toggle({
 
 export default function BasicsSection() {
   const navigate = useNavigate();
+  const { isDark } = useHomeMasterTheme();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -479,16 +481,11 @@ export default function BasicsSection() {
 
   const FieldSkeleton = () => <Skeleton className="h-11 w-full rounded-lg" />;
 
-  const greetingName = form.preferredName.trim() || form.firstName.trim();
-  const greeting = greetingName
-    ? `Hi, ${greetingName}!`
-    : "Hi there!";
-
   return (
-    <div className="min-h-screen bg-vyva-cream flex flex-col">
+    <div data-home-master-theme={isDark ? "dark" : "light"} className="home-master-profile-frame min-h-screen flex flex-col">
       <ProfileStandaloneHeader title="Account details" backTestId="button-basics-back" onBack={() => navigate(window.location.pathname.startsWith("/dev/profile-overview/") ? "/dev/profile-overview/group/account" : "/onboarding/profile/group/account")} />
 
-      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col space-y-7 overflow-y-auto px-4 pb-8 sm:px-5">
+      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col space-y-4 overflow-y-auto px-4 pb-8 sm:px-5">
         <OnboardingCompanionModeChip
           compactLabel="VYVA mode"
           voiceLabel="Voice"
@@ -509,7 +506,7 @@ export default function BasicsSection() {
           icon={User}
           title="About you"
           kicker="Personal setup"
-          description="Add the basics VYVA needs to speak to you properly, use the right language, and keep contact details clear."
+          description="Update your name, contact details and language."
           badges={[
             { label: "Your name", color: "purple" },
             { label: "Language", color: "blue" },
@@ -551,23 +548,18 @@ export default function BasicsSection() {
             />
           </OnboardingCompanionTarget>
         ) : null}
-        {/* Avatar + greeting card */}
-        <div className="bg-white rounded-[22px] border border-vyva-border px-5 py-5 flex flex-col items-center gap-3"
-             style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+        <div className="rounded-[20px] border border-vyva-border bg-white">
           <button
             data-testid="button-basics-avatar"
             type="button"
             onClick={handleAvatarClick}
-            className="relative w-[88px] h-[88px] rounded-full bg-vyva-warm2 flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-vyva-purple/20 hover:ring-vyva-purple/50 transition-all"
+            disabled={avatarMutation.isPending}
+            className="flex w-full items-center gap-4 rounded-[20px] px-4 py-3 text-left"
           >
-            {form.avatarUrl ? (
-              <img src={form.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-            ) : (
-              <Camera size={28} className="text-vyva-text-3" />
-            )}
-            <span className="absolute inset-0 flex items-end justify-center pb-2 bg-gradient-to-t from-black/20 to-transparent opacity-0 hover:opacity-100 transition-opacity">
-              <span className="font-body text-[10px] text-white font-medium">Change</span>
+            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[#F1E8FF] text-[#6B21A8]">
+              {form.avatarUrl ? <img src={form.avatarUrl} alt="" className="h-full w-full object-cover" /> : <Camera size={24} />}
             </span>
+            <span className="text-[17px] font-bold text-vyva-text-1">{form.avatarUrl ? "Change photo" : "Add a photo"}</span>
           </button>
           <input
             ref={fileInputRef}
@@ -578,14 +570,6 @@ export default function BasicsSection() {
             onChange={handleAvatarFile}
             disabled={avatarMutation.isPending}
           />
-          <div className="text-center">
-            <p className="font-display text-[18px] font-semibold text-vyva-text-1">
-              {greeting}
-            </p>
-            <p className="font-body text-[13px] text-vyva-text-2 mt-0.5">
-              Let's get your basics set up.
-            </p>
-          </div>
         </div>
 
         {/* About you */}
@@ -818,8 +802,9 @@ export default function BasicsSection() {
           <button
             type="button"
             data-testid="button-basics-social-expand"
+            aria-expanded={socialExpanded}
             onClick={() => setSocialExpanded((v) => !v)}
-            className="w-full flex items-center justify-between px-1 mb-1.5"
+            className="w-full min-h-11 flex items-center justify-between px-1 mb-1.5"
           >
             <span className="font-body text-[11px] font-semibold text-vyva-text-3 uppercase tracking-wider">
               Let VYVA speak for you (optional)

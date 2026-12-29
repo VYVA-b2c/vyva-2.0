@@ -1399,7 +1399,7 @@ function actionSheetFromContent(
   selected: FocusCandidate,
 ): PreventionActionSheet {
   const actionableRoutes = entry.actionRoutes.filter((item) => item.route !== "recipes");
-  const primaryRoute = actionableRoutes[0] ?? route("Ask VYVA", "vyva.chat", "voice");
+  const primaryRoute: PreventionContentRoute = actionableRoutes[0] ?? { label: "Ask VYVA", route: "vyva.chat", type: "voice" };
   const secondaryRoutes = actionableRoutes.slice(1);
   return {
     title: entry.title,

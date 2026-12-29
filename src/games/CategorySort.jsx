@@ -1,3 +1,4 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleHelp, Layers, Palette, Ruler, Shapes } from "lucide-react";
 import { useLanguage } from "@/i18n";
@@ -40,12 +41,12 @@ const LEVEL_DOWN_ACCURACY_PCT = 45;
 const LOCAL_STATE_PREFIX = "vyva_category_sort_user_state";
 
 const RULE_LABELS = {
-  color: { es: "Color", en: "Colour", fr: "Couleur", de: "Farbe" },
-  shape: { es: "Forma", en: "Shape", fr: "Forme", de: "Form" },
-  size: { es: "Tamano", en: "Size", fr: "Taille", de: "Grosse" },
-  semantic_living: { es: "Vivo", en: "Living", fr: "Vivant", de: "Lebendig" },
-  semantic_food: { es: "Comida", en: "Food", fr: "Aliment", de: "Essen" },
-  semantic_group: { es: "Categoria", en: "Category", fr: "Categorie", de: "Kategorie" },
+  color: { es: "Color", en: "Colour", fr: "Couleur", de: "Farbe", pt: "Cor" },
+  shape: { es: "Forma", en: "Shape", fr: "Forme", de: "Form", pt: "Forma" },
+  size: { es: "Tamaño", en: "Size", fr: "Taille", de: "Größe", pt: "Tamanho" },
+  semantic_living: { es: "Vivo", en: "Living", fr: "Vivant", de: "Lebendig", pt: "Ser vivo" },
+  semantic_food: { es: "Comida", en: "Food", fr: "Aliment", de: "Essen", pt: "Alimento" },
+  semantic_group: { es: "Categoría", en: "Category", fr: "Catégorie", de: "Kategorie", pt: "Categoria" },
 };
 
 function labelForRule(rule, language) {
@@ -358,6 +359,7 @@ export default function CategorySort({
   onAssessmentPracticeReturn = null,
 }) {
   const engineMode = Boolean(engineStep);
+  const sharedPractice = typeof window !== "undefined" && window.location.pathname === "/shared-coach-frame";
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
   const text = useMemo(() => ({
@@ -1054,7 +1056,6 @@ export default function CategorySort({
   const currentSequence = sequence ?? FALLBACK_SEQUENCE;
   const currentCard = cards[currentCardIndex];
   const currentRule = currentSequence.rules[currentRuleIndex] ?? currentSequence.rules[0];
-  const currentBand = getBrainCoachLevelBand(currentSequence.difficulty_tier ?? 1);
   const categories = getCategoriesForRule(currentRule, cards);
   const progress = cards.length ? ((currentCardIndex + 1) / cards.length) * 100 : 0;
   const RuleIcon = iconForRule(currentRule);
@@ -1129,66 +1130,33 @@ export default function CategorySort({
         sceneKind="intro"
         sceneLayout="rule_preview"
       >
-        <div className="pb-6" data-testid="category-sort-intro">
-        <div className="mx-auto grid w-full max-w-[760px] gap-5 rounded-[28px] border border-[#EEE8F1] bg-white p-5 shadow-vyva-card sm:p-6">
-          <header className="flex shrink-0 justify-center">
-            <div className="flex min-h-[48px] shrink-0 items-center rounded-full bg-[#FEF3C7] px-4 text-[18px] font-bold text-[#92400E] sm:min-h-[58px] sm:px-5 sm:text-[21px]">
-              {text.level} {currentSequence.difficulty_tier} - {currentBand.label}
-            </div>
-          </header>
-
-          <main className="flex min-h-0 flex-col justify-start gap-4 sm:gap-5">
-            <div className="text-center">
-              <p className="mx-auto max-w-[34ch] text-[19px] font-bold leading-[1.3] sm:text-[23px]" style={{ color: BRAND.muted }}>{text.subtitle}</p>
-              {loadNote && (
-                <p className="mx-auto mt-3 inline-flex max-w-full rounded-full bg-[#FFF7ED] px-4 py-2 text-center text-[17px] font-bold leading-[1.15] text-[#9A3412] sm:text-[20px]">
-                  {loadNote}
-                </p>
-              )}
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-3 sm:gap-3" data-testid="category-sort-rule-strip">
-              {currentSequence.rules.slice(0, 3).map((rule, index) => {
-                const Icon = iconForRule(rule);
-                return (
-                  <div
-                    key={`${rule.rule}-${index}`}
-                    className="grid min-h-[58px] grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[22px] border bg-white px-3 py-2 shadow-vyva-card sm:min-h-[104px] sm:grid-cols-1 sm:items-start sm:p-4"
-                    style={{ borderColor: BRAND.border }}
-                    data-testid="category-sort-rule-card"
-                  >
-                    <Icon className="h-7 w-7 sm:h-9 sm:w-9" style={{ color: index === 1 ? BRAND.gold : BRAND.purple }} />
-                    <p className="min-w-0 text-[19px] font-extrabold leading-[1.08] [overflow-wrap:anywhere] sm:mt-2 sm:text-[22px]">{ruleLabel(rule, gameLanguage)}</p>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-black sm:hidden" style={{ background: BRAND.softPurple, color: BRAND.purple }}>
-                      {index + 1}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </main>
-
-          <footer className="grid shrink-0 gap-2 pb-1 sm:grid-cols-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={startRound}
-              data-testid="button-category-sort-start"
-              className="min-h-[62px] rounded-full px-5 text-[22px] font-bold text-white shadow-vyva-card sm:min-h-[72px] sm:px-6 sm:text-[26px]"
-              style={{ background: BRAND.purple }}
-            >
-              {text.start}
-            </button>
-            <button
-              type="button"
-              onClick={() => setScreen("tutorial")}
-              className="min-h-[58px] rounded-full border bg-white px-5 text-[21px] font-bold shadow-vyva-card sm:min-h-[72px] sm:px-6 sm:text-[26px]"
-              style={{ borderColor: BRAND.border, color: BRAND.purple }}
-            >
+        <CoachIntro
+          testId="category-sort-intro"
+          level={currentSequence.difficulty_tier}
+          action={text.start}
+          onStart={startRound}
+          startTestId="button-category-sort-start"
+          notice={loadNote}
+          secondary={
+            <button type="button" onClick={() => setScreen("tutorial")} className="mt-1 min-h-11 w-full text-center text-[17px] font-bold text-[#6B21A8]">
               {text.example}
             </button>
-          </footer>
-        </div>
-        </div>
+          }
+        >
+          <p className="text-balance text-center text-[19px] font-bold leading-snug">{text.subtitle}</p>
+          <div data-testid="category-sort-rule-strip" className="space-y-2">
+            {currentSequence.rules.slice(0, 3).map((rule, index) => {
+              const Icon = iconForRule(rule);
+              return (
+                <div key={index} data-testid="category-sort-rule-card" className="flex items-center gap-3 rounded-2xl bg-[#F3E8FF] px-3 py-2">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-[#6B21A8]"><Icon size={24} aria-hidden="true" /></span>
+                  <span className="flex-1 text-[18px] font-extrabold leading-tight">{ruleLabel(rule, gameLanguage)}</span>
+                  <span className="text-[16px] font-bold text-[#715589]">{index + 1}</span>
+                </div>
+              );
+            })}
+          </div>
+        </CoachIntro>
       </BrainCoachActivityShell>
     );
   }
@@ -1200,6 +1168,7 @@ export default function CategorySort({
     const tutorialCard = tutorialCards[tutorialCardIndex % tutorialCards.length];
     const tutorialCategories = getCategoriesForRule(tutorialRule, tutorialCards);
     const TutorialRuleIcon = iconForRule(tutorialRule);
+    const tutorialHint = tutorialRuleIndex === 0 ? text.tutorialColorHint : text.tutorialShapeHint;
 
     return (
       <BrainCoachActivityShell
@@ -1212,9 +1181,9 @@ export default function CategorySort({
         sceneKind="tutorial"
         sceneLayout="rule_example"
       >
-        <div className="relative pb-6">
+        <div className="category-sort-board relative pb-6">
         {tutorialOverlay && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
+          <div className="category-sort-rule-change absolute inset-0 z-30 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
             <div>
               <Shapes className="mx-auto h-20 w-20 text-white" />
               <p className="mt-6 text-[38px] font-black leading-[1.08] text-white">
@@ -1225,27 +1194,29 @@ export default function CategorySort({
         )}
 
         <div className="mx-auto flex h-full w-full max-w-[820px] flex-col">
-          <header className="flex min-h-[52px] shrink-0 items-center gap-3 border-b-2" style={{ borderColor: BRAND.border }}>
+          <header className={sharedPractice ? "sr-only" : "flex min-h-[52px] shrink-0 items-center gap-3 border-b-2"} style={{ borderColor: BRAND.border }}>
             <h1 className="min-w-0 text-[22px] font-bold leading-[1.1] sm:text-[26px]">{text.tutorialTitle}</h1>
           </header>
 
           <main className="flex min-h-0 flex-1 flex-col justify-center gap-2 py-2">
-            <div className="rounded-[22px] border px-3 py-2 text-center shadow-vyva-card" style={{ borderColor: BRAND.border, background: BRAND.gold }}>
+            <div className="category-sort-rule rounded-[22px] border px-3 py-2 text-center shadow-vyva-card" style={{ borderColor: BRAND.border, background: BRAND.gold }}>
               <p className="inline-flex items-center gap-3 text-[22px] font-black leading-[1.1] text-white sm:text-[24px]">
                 <TutorialRuleIcon size={30} />
-                {text.sortBy}: {ruleLabel(tutorialRule, gameLanguage)}
+                {sharedPractice ? tutorialHint : `${text.sortBy}: ${ruleLabel(tutorialRule, gameLanguage)}`}
               </p>
             </div>
 
-            <div className="mx-auto flex h-[clamp(116px,22dvh,176px)] min-h-0 w-full max-w-[380px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+            <div className="category-sort-card mx-auto flex h-[clamp(116px,22dvh,176px)] min-h-0 w-full max-w-[380px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
               <CardFace card={tutorialCard} language={gameLanguage} showLabel={false} compact />
             </div>
 
-            <p className="text-center text-[20px] font-bold leading-[1.15] sm:text-[22px]" style={{ color: BRAND.muted }}>
-              {tutorialRuleIndex === 0 ? text.tutorialColorHint : text.tutorialShapeHint}
-            </p>
+            {!sharedPractice && (
+              <p className="text-center text-[20px] font-bold leading-[1.15] sm:text-[22px]" style={{ color: BRAND.muted }}>
+                {tutorialHint}
+              </p>
+            )}
 
-            <div className="grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
+            <div className="category-sort-options grid shrink-0 grid-cols-2 gap-2 sm:gap-3">
               {tutorialCategories.map((category) => (
                 <CategoryButton
                   key={category.value}
@@ -1287,9 +1258,9 @@ export default function CategorySort({
         sceneKind="playing"
         sceneLayout="sorting_board"
       >
-        <div className="relative pb-6">
+        <div className="category-sort-board relative pb-6">
         {showRuleChange && ruleChangeRule && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
+          <div className="category-sort-rule-change absolute inset-0 z-40 flex items-center justify-center px-6 text-center" style={{ background: BRAND.gold }}>
             <div>
               <RuleChangeIcon className="mx-auto h-20 w-20 text-white" />
               <p className="mt-6 text-[38px] font-black leading-[1.08] text-white">
@@ -1304,27 +1275,25 @@ export default function CategorySort({
             <div className="h-2 overflow-hidden rounded-full bg-[#EDE6F4]">
               <div className="h-full transition-[width] duration-300" style={{ width: `${progress}%`, background: BRAND.purple }} />
             </div>
-            <p className="mt-1 text-center text-[18px] font-bold sm:text-[20px]" style={{ color: BRAND.muted }}>
-              {text.card} {Math.min(currentCardIndex + 1, cards.length)} {text.of} {cards.length}
-            </p>
+            <p className="sr-only">{text.card} {Math.min(currentCardIndex + 1, cards.length)} {text.of} {cards.length}</p>
           </header>
 
           <main className="flex min-h-0 flex-1 flex-col gap-2">
-            <section className="rounded-[22px] border px-4 py-3 text-center shadow-vyva-card" style={{ borderColor: "#D97706", background: BRAND.gold }}>
-              <p className="inline-flex items-center justify-center gap-3 text-[22px] font-black leading-[1.1] text-white sm:text-[24px]">
+            <section className="category-sort-rule rounded-[22px] border px-4 py-3 text-center shadow-vyva-card" style={{ borderColor: "#E7D8F3", background: "#F3E8FF" }}>
+              <p className="inline-flex items-center justify-center gap-2 text-[21px] font-extrabold leading-tight text-[#6B21A8] sm:text-[24px]">
                 <RuleIcon size={30} />
                 {text.sortBy}: {ruleLabel(currentRule, gameLanguage)}
               </p>
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
-              <div data-testid={`category-sort-card-${currentCard?.id ?? "missing"}`} className="flex h-[clamp(116px,22dvh,178px)] min-h-0 w-full max-w-[400px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+              <div data-testid={`category-sort-card-${currentCard?.id ?? "missing"}`} className="category-sort-card flex h-[clamp(116px,22dvh,178px)] min-h-0 w-full max-w-[400px] items-center justify-center rounded-[24px] border bg-white p-3 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
                 <CardFace card={currentCard} language={gameLanguage} showLabel={showSemanticLabel} compact />
               </div>
 
-              <div className="flex min-h-[clamp(26px,4dvh,42px)] items-center justify-center text-center">
+              <div className="flex min-h-7 items-center justify-center text-center">
                 {lastFeedback === "correct" && (
-                  <p className="inline-flex items-center gap-2 text-[22px] font-black text-[#15803D] sm:text-[24px]">
+                  <p className="inline-flex items-center gap-2 text-[18px] font-black text-[#15803D] sm:text-[24px]">
                     <Check size={30} />
                     {text.correct}
                   </p>
@@ -1335,7 +1304,7 @@ export default function CategorySort({
               </div>
             </section>
 
-            <section className="grid shrink-0 grid-cols-2 gap-2 pb-1 sm:gap-3">
+            <section className="category-sort-options grid shrink-0 grid-cols-2 gap-2 pb-1 sm:gap-3">
               {categories.map((category) => (
                 <CategoryButton
                   key={category.value}
@@ -1349,7 +1318,7 @@ export default function CategorySort({
             </section>
           </main>
 
-          <footer className="shrink-0 text-center text-[18px] font-bold sm:text-[20px]" style={{ color: BRAND.muted }}>
+          <footer className="sr-only" style={{ color: BRAND.muted }}>
             {text.streak}: {consecutiveCorrect}
           </footer>
         </div>
@@ -1373,6 +1342,7 @@ export default function CategorySort({
     >
       <div className="min-h-[100dvh]" style={shellStyle}>
         <BrainGameCompletionDialog
+          gameName={text.title}
           title={result.score >= 600 ? text.resultGreat : text.resultGood}
           summary={resultSummary}
           metrics={[
@@ -1459,7 +1429,7 @@ function CategoryButton({ category, rule, onClick, disabled, compact = false }) 
       onClick={() => onClick(category.value)}
       disabled={disabled}
       data-testid={`option-category-sort-${category.value}`}
-      className={`flex w-full items-center rounded-[20px] border bg-white text-left font-black leading-[1.08] shadow-vyva-card transition-transform active:scale-[0.99] disabled:opacity-70 ${compact ? "gap-3 px-3 py-2 text-[20px] sm:px-4 sm:text-[22px]" : "min-h-[72px] gap-4 px-5 py-3 text-[24px]"}`}
+      className={`category-sort-option flex w-full items-center rounded-[20px] border bg-white text-left font-black leading-[1.08] shadow-vyva-card transition-transform active:scale-[0.99] disabled:opacity-70 ${compact ? "gap-3 px-3 py-2 text-[20px] sm:px-4 sm:text-[22px]" : "min-h-[72px] gap-4 px-5 py-3 text-[24px]"}`}
       style={{
         borderColor: BRAND.border,
         color: BRAND.ink,
@@ -1467,7 +1437,7 @@ function CategoryButton({ category, rule, onClick, disabled, compact = false }) 
       }}
     >
       <CategoryMarker category={category} rule={rule} compact={compact} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{category.label}</span>
+      <span className="category-sort-label min-w-0 [overflow-wrap:anywhere]">{category.label}</span>
     </button>
   );
 }

@@ -59,7 +59,7 @@ function renderPage(cards = [baseCard]) {
   });
 
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/home-cards"]}>
+    <MemoryRouter initialEntries={["/admin/home-cards"]}>
       <HomeCardsAdminPage />
     </MemoryRouter>,
   );

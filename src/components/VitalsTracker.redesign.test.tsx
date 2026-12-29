@@ -36,7 +36,7 @@ const previewData: VitalsTrackerPreviewData = {
 
 function renderTracker(onVoiceStateChange?: Parameters<typeof VitalsTracker>[0]["onVoiceStateChange"]) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <VitalsTracker userId="preview-user" userConditions={[]} language="en" previewData={previewData} onVoiceStateChange={onVoiceStateChange} />
     </MemoryRouter>,
   );
@@ -57,7 +57,7 @@ describe("VitalsTracker redesign", () => {
     expect(screen.getByTestId("vitals-risk-score")).toHaveTextContent("Risk score");
     expect(screen.getByTestId("vitals-risk-score")).toHaveTextContent("16");
     expect(screen.getByTestId("vitals-risk-score")).toHaveTextContent("All good · Lower is better");
-    expect(screen.getByTestId("button-vitals-hero-add")).toHaveAccessibleName("Capture latest vitals");
+    expect(screen.getByTestId("button-vitals-hero-add")).toHaveAccessibleName("Add reading");
     expect(screen.queryByTestId("daily-safety-check")).not.toBeInTheDocument();
   });
 
@@ -77,7 +77,7 @@ describe("VitalsTracker redesign", () => {
       latest_alert: null,
     };
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VitalsTracker userId="preview-user" userConditions={["Type 2 diabetes"]} language="en" previewData={diabeticPreview} />
       </MemoryRouter>,
     );
@@ -118,8 +118,8 @@ describe("VitalsTracker redesign", () => {
     expect(screen.queryByText("Heart rate variability")).not.toBeInTheDocument();
     expect(screen.queryByText("Steps")).not.toBeInTheDocument();
     expect(screen.getAllByText("Blood pressure")).toHaveLength(2);
-    expect(screen.queryByText("Blood pressure top number")).not.toBeInTheDocument();
-    expect(screen.queryByText("Blood pressure bottom number")).not.toBeInTheDocument();
+    expect(screen.getByTestId("button-vital-bp_systolic")).toHaveTextContent("Top number");
+    expect(screen.getByTestId("button-vital-bp_diastolic")).toHaveTextContent("Bottom number");
     expect(screen.getByRole("button", { name: "Systolic blood pressure mmHg" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Diastolic blood pressure mmHg" })).toBeVisible();
 
@@ -225,7 +225,7 @@ describe("VitalsTracker redesign", () => {
     };
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VitalsTracker
           userId="preview-user"
           userConditions={[]}
@@ -240,7 +240,7 @@ describe("VitalsTracker redesign", () => {
 
     expect(screen.queryByText("Vos constantes aujourd'hui")).not.toBeInTheDocument();
     expect(screen.getByTestId("vitals-risk-score")).toHaveTextContent("Score de risque");
-    expect(screen.getByTestId("button-vitals-hero-add")).toHaveAccessibleName("Relever les constantes");
+    expect(screen.getByTestId("button-vitals-hero-add")).toHaveAccessibleName("Ajouter une mesure");
     expect(screen.queryByText(/VYVA noticed|Rapport de symptômes|Aide médicale|Prendre rendez-vous|Trouver un transport/i)).not.toBeInTheDocument();
   });
 });

@@ -4,8 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient, apiFetch } from "@/lib/queryClient";
 import { friendlyError } from "@/lib/apiError";
-import { CheckCircle2, UserCheck } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CheckCircle2, UserCheck, Sparkles, ShieldCheck } from "lucide-react";
+import { OnboardingChrome } from "@/components/onboarding/OnboardingChrome";
 import { useLanguage } from "@/i18n";
 
 export default function ElderConfirmStep() {
@@ -15,9 +15,10 @@ export default function ElderConfirmStep() {
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery<{
+  const { data, isLoading, isError } = useQuery<{
     profile: {
-      proxy_initiator_id?: string | null;
+      full_name?: string | null;
+      city?: string | null;
       elder_confirmed_at?: string | null;
     } | null;
   }>({
@@ -25,7 +26,6 @@ export default function ElderConfirmStep() {
   });
 
   const profile = data?.profile;
-  const proxyName = profile?.proxy_initiator_id ?? null;
   const alreadyConfirmed = !!profile?.elder_confirmed_at || confirmed;
 
   const handleConfirm = async () => {
@@ -52,110 +52,40 @@ export default function ElderConfirmStep() {
 
   if (alreadyConfirmed) {
     return (
-      <div className="min-h-screen bg-vyva-cream flex flex-col items-center justify-center px-6 text-center gap-6">
-        <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center">
-          <CheckCircle2 size={44} className="text-green-600" />
-        </div>
-        <div>
-          <h1 className="font-display text-[24px] font-semibold text-vyva-text-1 mb-2">
-            {t("onboarding.elderConfirm.confirmedTitle", "Account confirmed!")}
-          </h1>
-          <p className="font-body text-[15px] text-vyva-text-2">
-            {t("onboarding.elderConfirm.confirmedSubtitle", "VYVA is now set up and ready for you.")}
-          </p>
-        </div>
-        <button
-          data-testid="button-elder-confirm-go-consent"
-          onClick={() => navigate("/onboarding/consent")}
-          className="w-full max-w-xs py-4 rounded-full font-body text-[17px] font-semibold text-white"
-          style={{ background: "#6B21A8" }}
-        >
-          {t("onboarding.elderConfirm.continueSetup", "Continue to set up")}
-        </button>
-      </div>
+      <OnboardingChrome>
+        <section className="text-center">
+          <div className="setup-halo"><CheckCircle2 /><Sparkles /></div>
+          <h1>{t("onboarding.elderConfirm.confirmedTitle")}</h1>
+          <p className="mt-3">{t("onboarding.elderConfirm.confirmedSubtitle")}</p>
+        </section>
+        <button className="setup-primary mt-auto" data-testid="button-elder-confirm-go-consent"
+          onClick={() => navigate("/onboarding/consent")}>{t("onboarding.elderConfirm.continueSetup")}</button>
+      </OnboardingChrome>
     );
   }
 
   return (
-    <div className="min-h-screen bg-vyva-cream flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-6 py-12">
-        <div className="w-20 h-20 rounded-full bg-purple-100 flex items-center justify-center">
-          <UserCheck size={44} className="text-[#6B21A8]" />
-        </div>
-
-        {isLoading ? (
-          <div className="space-y-3 w-full max-w-xs">
-            <Skeleton className="h-7 w-full rounded" />
-            <Skeleton className="h-14 w-full rounded" />
-          </div>
-        ) : (
-          <div className="max-w-xs">
-            <h1 className="font-display text-[24px] font-semibold text-vyva-text-1 mb-3">
-              {t("onboarding.elderConfirm.title", "Someone set up VYVA for you")}
-            </h1>
-            <p className="font-body text-[15px] text-vyva-text-2">
-              {proxyName ? (
-                <>
-                  <strong>{proxyName}</strong>{" "}
-                  {t(
-                    "onboarding.elderConfirm.proxyBody",
-                    "has filled in your health profile and set up your VYVA account.",
-                  )}
-                </>
-              ) : (
-                <>
-                  {t(
-                    "onboarding.elderConfirm.defaultBody",
-                    "Someone close to you has filled in your health profile and set up your VYVA account.",
-                  )}
-                </>
-              )}
-            </p>
-            <p className="font-body text-[14px] text-vyva-text-3 mt-3">
-              {t(
-                "onboarding.elderConfirm.confirmPrompt",
-                "Please confirm this is your account and you're happy for VYVA to use this information.",
-              )}
-            </p>
-          </div>
-        )}
-
-        <div className="bg-amber-50 border border-amber-200 rounded-[14px] px-4 py-3 max-w-xs w-full text-left">
-          <p className="font-body text-[13px] text-amber-800">
-            {t(
-              "onboarding.elderConfirm.reviewNote",
-              "You can review and edit everything in your profile at any time. Nothing is shared without your consent.",
-            )}
-          </p>
-        </div>
-
-        {error && (
-          <p data-testid="text-elder-confirm-error" className="font-body text-[13px] text-red-600">
-            {error}
-          </p>
-        )}
-      </div>
-
-      <div className="px-5 py-6 flex flex-col gap-3">
-        <button
-          data-testid="button-elder-confirm-yes"
-          onClick={handleConfirm}
-          disabled={confirming || isLoading}
-          className="w-full py-4 rounded-full font-body text-[17px] font-semibold text-white disabled:opacity-40"
-          style={{ background: "#6B21A8" }}
-        >
-          {confirming
-            ? t("onboarding.elderConfirm.confirming", "Confirming...")
-            : t("onboarding.elderConfirm.yesAccount", "Yes, this is my account")}
+    <OnboardingChrome>
+      <section className="text-center">
+        <div className="setup-halo"><UserCheck /><Sparkles /></div>
+        <h1>{t("onboarding.elderConfirm.title")}</h1>
+        <p className="mt-3">{t("onboarding.elderConfirm.defaultBody")}</p>
+      </section>
+      {profile?.full_name && <div className="setup-panel">
+        <UserCheck className="shrink-0 text-vyva-purple" />
+        <div><strong>{profile.full_name}</strong>{profile.city && <p>{profile.city}</p>}</div>
+      </div>}
+      <p className="setup-note"><ShieldCheck />{t("onboarding.elderConfirm.confirmPrompt")}</p>
+      {isError && <p role="alert" className="text-red-700">{t("onboarding.consent.error")}</p>}
+      {error && <p role="alert" data-testid="text-elder-confirm-error" className="text-red-700">{error}</p>}
+      <div className="mt-auto">
+        <button className="setup-primary" data-testid="button-elder-confirm-yes"
+          disabled={confirming || isLoading || !profile} onClick={handleConfirm}>
+          {t(confirming ? "onboarding.elderConfirm.confirming" : "onboarding.elderConfirm.yesAccount")}
         </button>
-        <button
-          data-testid="button-elder-confirm-dismiss"
-          onClick={() => navigate("/onboarding/profile")}
-          className="w-full py-3 font-body text-[15px] text-vyva-text-3 text-center"
-        >
-          {t("onboarding.elderConfirm.reviewFirst", "Review my profile first")}
-        </button>
+        <button className="setup-secondary" data-testid="button-elder-confirm-dismiss"
+          onClick={() => navigate("/onboarding/profile")}>{t("onboarding.elderConfirm.reviewFirst")}</button>
       </div>
-    </div>
+    </OnboardingChrome>
   );
 }

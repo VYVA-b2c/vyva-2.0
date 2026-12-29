@@ -27,3 +27,11 @@ export async function openStudioVoice(env: NodeJS.ProcessEnv, sdp:string) {
   if (typeof reply.sdp!=='string' || !reply.sdp.startsWith('v=0')) throw new Error('Voice session unavailable');
   return reply;
 }
+
+
+export async function testCoachText(env: NodeJS.ProcessEnv, intent: "programme" | "result", facts: object) {
+  if (!productionCoachEnabled(env)) throw new Error("Published coach unavailable");
+  const reply = await callStudio(env, { intent, output: "text", facts });
+  if (typeof reply.message !== "string" || !reply.message.trim()) throw new Error("Empty coach response");
+  return reply.message;
+}

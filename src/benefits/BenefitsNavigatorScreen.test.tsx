@@ -55,7 +55,7 @@ function LocationProbe() {
 
 function renderScreen() {
   return render(
-    <MemoryRouter initialEntries={["/benefits"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={["/benefits"]}>
       <Routes>
         <Route path="/benefits" element={<><BenefitsNavigatorScreen /><LocationProbe /></>} />
         <Route path="/social-rooms/experts/ines" element={<LocationProbe />} />
@@ -87,7 +87,7 @@ describe("BenefitsNavigatorScreen", () => {
   it("uses Inés for the permanent voice and chat entry point", () => {
     renderScreen();
 
-    expect(screen.getByTestId("benefits-navigator-screen")).toHaveAttribute("data-home-master-theme", "dark");
+    expect(screen.getByTestId("benefits-navigator-screen")).toHaveAttribute("data-home-master-theme", "light");
     expect(canonicalVoiceButtonMock).toHaveBeenCalledWith(expect.objectContaining({
       agentSlug: "ines",
       dynamicVariables: expect.objectContaining({ app_entrypoint: "benefits_navigator" }),

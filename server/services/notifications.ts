@@ -83,7 +83,7 @@ export async function notifyElderOfProxySetup(
   }
 
   // Log outcome with enough context to diagnose problems in production.
-  if (!result.ok) {
+  if (result.ok === false) {
     if (result.channel === "none") {
       console.warn(
         `[notifications] elder=${elderId} proxy_setup — no outbound delivery: ${result.reason}`,

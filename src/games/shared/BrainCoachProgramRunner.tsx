@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useLanguage } from "@/i18n";
+import BrainGameCompletionDialog from "./BrainGameCompletionDialog";
 import { useEngineProgram } from "./useEngineProgram";
 import type { EngineStep } from "./engineSession";
 
@@ -7,6 +8,9 @@ const NumberTrails = lazy(() => import("../NumberTrails"));
 const FaceNameMatch = lazy(() => import("../FaceNameMatch"));
 const EngineMemoryGame = lazy(() => import("../memory/EngineMemoryGame"));
 const CategorySort = lazy(() => import("../CategorySort"));
+const RememberLater = lazy(() => import("../RememberLater"));
+const DualTaskWalk = lazy(() => import("../DualTaskWalk"));
+const ListenClosely = lazy(() => import("../ListenClosely"));
 
 /**
  * Runs a Brain Coach program through the engine.
@@ -42,17 +46,9 @@ export const WIRED: Record<string, (props: ActivityProps) => JSX.Element> = {
   word_recall: (props) => <EngineMemoryGame {...props} />,
   sequence_memory: (props) => <EngineMemoryGame {...props} />,
   category_sort: (props) => <CategorySort {...props} />,
-  // remember_later is deliberately NOT registered yet, though the component
-  // now takes these props and its trace is correct. Its content does not fit
-  // what the activity currently tells the member: of 400 items in
-  // Development, 240 carry a second intention the intro never renders and 80
-  // more carry a time target it never states, so 320 of 640 served intentions
-  // are timed and none of their targets reach the screen. The scorer counts
-  // every served intention, so a member who performs the one they were told
-  // about scores 50% on a dual round, and sustained 50% is what moves a level
-  // down. The copy is part of the instrument: how a time target should be
-  // shown to a member is a product decision, not a wiring detail, so the
-  // activity stays on its own page until that is settled.
+  remember_later: (props) => <RememberLater {...props} />,
+  dual_task_walk: (props) => <DualTaskWalk {...props} />,
+  listen_closely: (props) => <ListenClosely {...props} />,
 };
 
 export default function BrainCoachProgramRunner({
@@ -105,14 +101,13 @@ export default function BrainCoachProgramRunner({
 
   if (program.status === "completed" || !program.step) {
     return frame(
-      <>
-        <p className="text-xl text-[#2F2F2F]">
-          {t("brainCoach.runner.done", "That is your session done. Nicely kept up.")}
-        </p>
-        <button type="button" onClick={exit} className="underline text-[#4A4A4A]" data-testid="button-runner-exit">
-          {t("brainCoach.runner.back", "Go back")}
-        </button>
-      </>,
+      <BrainGameCompletionDialog
+        embedded
+        title={t("brainGames.resultActions.sessionComplete", "Session complete")}
+        continueLabel={t("brainCoach.runner.back", "Go back")}
+        continueTestId="button-runner-exit"
+        onContinue={exit}
+      />,
       "runner-complete",
     );
   }

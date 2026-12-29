@@ -1,129 +1,82 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
-import { VyvaIcon, type VyvaBrandGlyph, type VyvaIconAccent } from "@/components/brand/VyvaIcon";
-import { cn } from "@/lib/utils";
-import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
-import { BRAIN_COACH_SHELL_CONTRACT } from "./brainCoachPresentation";
+import { useId, type Ref } from "react";
+import { ChevronRight, Clock3, Play, Sparkles } from "lucide-react";
+import { VyvaIcon } from "@/components/brand/VyvaIcon";
 import { CANONICAL_MENU_ITEM_TITLE_CLASS } from "@/design/canonicalMenuTypography";
+import { getBrainCoachActivityDisplay, type BrainCoachActivityDefinition } from "@/games/brainCoachCatalog";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
+import { useLanguage } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { BRAIN_COACH_SHELL_CONTRACT } from "./brainCoachPresentation";
 
-type CanonicalBrainCoachActivityCardProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title"> & {
-  title: ReactNode;
-  description?: ReactNode;
-  icon: LucideIcon;
-  brandIcon?: VyvaBrandGlyph;
-  iconAccent?: VyvaIconAccent;
-  iconBg?: string;
-  iconColor?: string;
-  badge?: ReactNode;
-  badgeBg?: string;
-  badgeColor?: string;
-  meta?: ReactNode;
-  actionLabel?: ReactNode;
-  variant?: "default" | "featured" | "compact";
-  borderColor?: string;
-  dense?: boolean;
-  showArrow?: boolean;
-  tile?: boolean;
+type ActivityCardProps = {
+  activity: BrainCoachActivityDefinition;
+  title?: string;
+  featured?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onClick: () => void;
 };
 
-export function CanonicalBrainCoachActivityCard({
-  title,
-  description,
-  icon: Icon,
-  brandIcon,
-  iconAccent,
-  iconBg = "#F1EAFF",
-  iconColor = "#7C3AED",
-  badge,
-  badgeBg,
-  badgeColor,
-  meta,
-  actionLabel,
-  variant = "default",
-  borderColor: _borderColor,
-  dense = false,
-  showArrow = true,
-  tile = false,
-  className,
-  disabled,
-  type = "button",
-  style,
-  ...props
-}: CanonicalBrainCoachActivityCardProps) {
+export function CanonicalBrainCoachActivityCard({ activity, title, featured, buttonRef, onClick }: ActivityCardProps) {
+  const { t } = useLanguage();
   const { isDark } = useHomeMasterTheme();
-  const iconTileId = brandIcon ?? iconAccent ?? "utility";
-  const isFeatured = variant === "featured";
+  const copy = getBrainCoachActivityDisplay(activity, t);
+  const descriptionId = useId();
+  const testId = featured ? "memory-recommended-card" : activity.testId;
 
   return (
     <button
-      type={type}
-      disabled={disabled}
-      className={cn(
-        "vyva-tap group grid min-h-[96px] w-full min-w-0 grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-4 rounded-[26px] border px-4 text-left shadow-[0_14px_30px_rgba(36,28,48,0.07)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:-translate-y-0.5 disabled:opacity-60",
-        dense
-          ? "lg:min-h-[104px]"
-          : "lg:min-h-[148px] lg:grid-cols-[64px_minmax(0,1fr)_auto] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-y-3 lg:p-5",
-        isDark
-          ? "border-white/[0.14] bg-white/[0.08] text-[#F9F4FF] shadow-[0_16px_40px_rgba(0,0,0,0.18)]"
-          : "border-[#EEE8F1] bg-white text-[#241C30]",
-        isFeatured && (isDark ? "ring-2 ring-white/[0.14]" : "ring-2 ring-[#E9DDF8]"),
-        tile && "min-h-[144px] grid-cols-1 justify-items-center gap-3 rounded-lg p-4 text-center shadow-sm lg:min-h-[144px]",
-        className,
-      )}
-      style={style}
+      type="button"
+      onClick={onClick}
+      ref={buttonRef}
+      data-testid={testId}
       data-scene-kind="activity_card"
-      data-card-variant={variant}
-      data-card-density={dense ? "dense" : "standard"}
-      data-vyva-card-layout="canonical-health-hub-action"
+      data-card-variant={featured ? "featured" : "compact"}
+      data-card-density="dense"
+      data-vyva-card-layout="canonical-menu"
       data-container-contract={BRAIN_COACH_SHELL_CONTRACT.containerId}
-      {...props}
+      aria-label={title ?? copy.title}
+      aria-describedby={[featured && `${descriptionId}-pick`, descriptionId, `${descriptionId}-detail`].filter(Boolean).join(" ")}
+      className={cn(
+        "vyva-tap group flex min-h-[78px] scroll-mt-24 scroll-mb-32 [@media(max-height:640px)]:min-h-[64px] [@media(max-height:640px)]:py-2 w-full min-w-0 items-center gap-3 rounded-[22px] border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vyva-purple sm:gap-4 sm:p-4",
+        featured
+          ? "min-h-[104px] [@media(max-height:640px)]:min-h-[86px] border-transparent bg-[#6B21A8] text-white shadow-[0_8px_20px_rgba(107,33,168,0.16)] hover:bg-[#5D1B96] md:col-span-2"
+          : isDark
+            ? "border-white/15 bg-white/[0.065] text-[#FFF8FF] hover:bg-white/10"
+            : "border-[#E9E0F0] bg-white text-[#241C30] shadow-[0_4px_14px_rgba(54,35,78,0.05)] hover:border-[#BE9DDE]",
+      )}
     >
       <span
-        className={cn(
-          "relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-[20px] transition-[background-color,transform] duration-200 group-hover:scale-[1.03] group-focus-visible:scale-[1.03]",
-          !dense && "lg:row-span-2 lg:h-16 lg:w-16 lg:self-start",
-          isDark ? "bg-[#493267] group-hover:bg-[#543874]" : "bg-[#F1E8FF] group-hover:bg-[#ECE0FF]",
-        )}
-        data-vyva-icon-tile={iconTileId}
         aria-hidden="true"
+        data-vyva-icon-tile={activity.iconAccent}
+        data-testid={`${testId}-icon`}
+        className="grid size-[50px] shrink-0 place-items-center rounded-[17px] sm:size-14 [@media(max-height:640px)]:size-11"
+        style={{ backgroundColor: featured ? "#FFFFFF" : activity.iconBg }}
       >
-        <VyvaIcon
-          icon={Icon}
-          glyph={brandIcon}
-          accent={iconAccent}
-          size={brandIcon ? 44 : 29}
-          strokeWidth={2.55}
-          tone="brand"
-        />
+        <VyvaIcon icon={activity.icon} accent={activity.iconAccent} size={28} strokeWidth={2.4} tone="brand" />
       </span>
-
-      <span className={cn("min-w-0 self-center", !dense && "lg:col-span-3 lg:row-start-3 lg:self-start")}>
-        <span className={cn("block", tile ? "font-display text-[18px] font-semibold leading-tight tracking-normal [overflow-wrap:anywhere]" : CANONICAL_MENU_ITEM_TITLE_CLASS)}>
-          {title}
-        </span>
-        {description ? (
-          <span className="sr-only">
-            {description}
+      <span className="min-w-0 flex-1">
+        {featured && (
+          <span id={`${descriptionId}-pick`} className="mb-1 flex items-center gap-1.5 text-[14px] font-bold leading-tight text-[#FFE7A3]">
+            <Sparkles size={16} className="shrink-0 max-[360px]:hidden" aria-hidden="true" />
+            {t("memory.recommendedToday", "Recommended today")}
           </span>
-        ) : null}
-        {meta ? <span className="sr-only">{meta}</span> : null}
-        {actionLabel ? <span className="sr-only">{actionLabel}</span> : null}
+        )}
+        <span data-testid={`${testId}-title`} className={cn("block [overflow-wrap:anywhere]", CANONICAL_MENU_ITEM_TITLE_CLASS, "leading-tight")}>
+          {title ?? copy.title}
+        </span>
+        <span id={descriptionId} className={cn("mt-1 flex items-center gap-1.5 text-[15px] font-semibold leading-tight", featured ? "text-[#F3E8FF]" : isDark ? "text-[#DCCFEF]" : "text-[#695975]")}>
+          <Clock3 size={15} aria-hidden="true" />
+          {copy.duration}
+        </span>
+        <span id={`${descriptionId}-detail`} className="sr-only">{copy.description}</span>
       </span>
-
-      {badge ? (
-        <span
-          className="self-center whitespace-nowrap rounded-full px-3 py-1.5 font-body text-[11px] font-black leading-none lg:self-start lg:text-[12px]"
-          style={{ background: badgeBg ?? iconBg, color: badgeColor ?? iconColor }}
-        >
-          {badge}
+      {featured ? (
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-vyva-purple">
+          <Play size={19} fill="currentColor" className="ml-0.5" />
         </span>
-      ) : null}
-
-      {showArrow ? (
-        <span className="hidden opacity-70 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:col-start-3 lg:row-start-2 lg:block lg:self-end lg:justify-self-end" aria-hidden="true">
-          <VyvaIcon icon={ArrowUpRight} size={20} strokeWidth={2.35} tone="muted" />
-        </span>
-      ) : null}
+      ) : (
+        <ChevronRight className={cn("shrink-0", isDark ? "text-[#DCCFEF]" : "text-vyva-purple")} size={21} strokeWidth={2.5} aria-hidden="true" />
+      )}
     </button>
   );
 }

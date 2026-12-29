@@ -214,7 +214,7 @@ you nothing about which slot will serve it.
 The code's copy of the member-facing mapping is
 `shared/brainCoachDashboard.ts` — `VOICE_ACTIVITIES`, `TOUCH_ACTIVITIES`,
 `CATEGORY_LABEL`, `categoryOf()`. Keep it in step with `bc_activities.category`;
-all 18 registered rows carry the right value.
+all 21 registered rows carry the right value.
 
 **The internal keys and the member-facing labels differ, and that is
 deliberate.** Karim's final mapping (7 Dec 2026) is applied: `CATEGORY_LABEL`
@@ -229,20 +229,21 @@ Which means: don't "fix" an apparent mismatch between a `logic` key and a
 one of the 232 server tests CI does not run, so change it locally with the
 server project enabled or nothing will tell you it broke.
 
-### Shared engine: 18 registered, 18 active — not the whole website catalogue
+### Shared engine: 21 registered, 21 active — not the whole website catalogue
 
-The six that were registered-but-inactive were all released over 8–10 Dec by
-migrations `0137`–`0142`, so `bc_activities` now holds **18 rows, every one
+The six that were registered-but-inactive were released over 8–10 Dec by
+migrations `0137`–`0142`; the controlled Touch memory batch later added three
+more registrations. `bc_activities` now holds **21 rows, every one
 `is_active = true`**, and only `breath_garden` has no content (procedural by
 design).
 
-Do not describe those 18 rows as the complete product catalogue. The website
-Brain Coach catalogue separately has 16 active Touch-side experiences. Eight
-of them — `memory_match`, `association_memory`, `word_recall`, `story_recall`,
-`number_memory`, `sequence_memory`, `spatial_navigator` and `scent_memory` —
-are not in `bc_activities`. `curious_minds` is present there as Voice-capable.
-Only `face_name_match` and `number_trails` are currently wired into the shared
-Touch program runner. The canonical reconciliation is
+Do not describe those 21 rows as the complete product catalogue. The website
+Brain Coach catalogue separately has 16 active Touch-side experiences. Five
+of them — `association_memory`, `story_recall`, `number_memory`,
+`spatial_navigator` and `scent_memory` — are not in `bc_activities`.
+`curious_minds` is present there as Voice-capable. Nine of the ten registered
+Touch activities are wired into the shared Touch program runner; Breath Garden
+is the exception. The canonical reconciliation is
 `docs/brain-coach-dashboard/touch-catalog-reconciliation.md`.
 
 **`docs/brain-coach-dashboard/content-library-status.md` is the canonical
@@ -348,12 +349,14 @@ wrong content.
 **That exposure is real but so far unexercised, and the session rows are not
 evidence of it.** `studio_story_rehearsal_v1` is `is_active = false` with zero
 sessions. `voice_practice_en_v1` is active with 19 sessions, 5 completed — and
-**all 19 are synthetic, across two synthetic profiles.** The 14 incomplete ones
+**all 19 were synthetic, across two synthetic profiles.** The 14 incomplete ones
 were abandoned deliberately during testing, 10 at `reverse_digits` and 4 at
 `target_count`; story recall ran and completed in the 5 that finished and never
 appeared in the 14 that did not. At level 1 English, 21 of 38 active story
-recall pointers are drifted, so an unpinned slot there would hit one 55% of the
-time — but none was served in those abandoned sessions.
+recall pointers were drifted, so an unpinned slot there would have hit one 55%
+of the time — but none was served in those abandoned sessions. Migration 0160
+later retired those shadow pointers; this is historical pilot context, not the
+current content inventory.
 
 Do not read 19/5 as a completion rate or 74% as dropout. It was misread that
 way once already, as a product signal with a drift cause, and both halves were
@@ -371,15 +374,18 @@ and `opposites` now declare `accepted_phrase` and `target_count` declares
 before being corrected, which is the right order: because nothing reads the
 column, a mismatch was never a runtime bug, only a lie in the metadata.
 
-### The voice library — `bc_editorial`, and nothing reads it
+### The Voice library — editorial source behind a release gate
 
-The largest content store in the project, and the only one no application code
-touches. Verified 6 Dec 2026.
+The largest content store in the project. Application code never reads it as a
+standalone bank: `server/lib/brainCoach/voiceSessions.ts` reaches an editorial
+row only through its active `public.bc_content_items` pointer and the complete
+activity, version, level, locale, delivery and scorer gates.
 
-**Query `bc_editorial.voice_practice_current` for the count — never the base
-table, never a version, and never this file.** As of 10 Dec it holds **2,986
-current items** out of 5,816 rows, because cumulative loads were never retired,
-alongside 20,906 scorer test cases.
+**Query `bc_editorial.voice_practice_current` for authored-current supply and
+the release-gated join in the canonical ledger for runtime supply. Never treat
+the base table as availability.** At the 13 Dec 2026 reconciliation the view
+held 5,688 current source rows out of 9,887 base rows, while the Voice reader
+could serve 5,326 active pointer rows.
 
 **No figure for this library belongs in this file.** Three different totals
 have been written here in a week — 1,625, then 1,598, then 1,625 again — and
@@ -393,16 +399,12 @@ Run the query, and say which of those four things you are counting.
 Per-activity supply, released state and locales live in
 `docs/brain-coach-dashboard/content-library-status.md`.
 
-**Why nothing reads it.** Not a permissions problem. The schema has no `USAGE`
+**Why browsers cannot read it.** Not a runtime problem. The schema has no `USAGE`
 for `anon`, `authenticated` or `service_role` — deliberate, so the Supabase
 REST API can never expose answer keys, and it should stay that way — but
-Express connects through `pg.Pool` as the schema owner and can already read it.
-The actual blockers: no code references the schema at all; `voice_rotation_sessions`
-is keyed by `request_id` with **no member identity**, because the session API
-(`start_voice_rehearsal`, `voice_rehearsal_next`, `voice_rehearsal_submit`,
-`voice_rehearsal_score`) was built as a studio rehearsal harness; and none of
-these activities is registered in `bc_activity_levels`, which knows only the
-seven touch activities.
+Express connects through `pg.Pool` as the schema owner and reads only released
+rows through the gated session query. All eleven Voice activities have level
+rows and active runtime pointers across five locales.
 
 **To wire it, promote into `public.bc_content_items`** — don't serve from
 `bc_editorial`. That table is already wired, has levels and languages, and

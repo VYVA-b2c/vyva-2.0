@@ -60,21 +60,18 @@ export default function ProxySetupStep() {
         disabled: !canContinue || saving,
         onClick: handleContinue,
       }}
-      back={{ testId: "button-proxy-back", onClick: () => navigate("/onboarding/channel") }}
+      back={{ testId: "button-proxy-back", onClick: () => navigate("/onboarding/who-for") }}
       contentClassName="space-y-5"
       error={{ testId: "text-proxy-error", message: error }}
-      eyebrow="Family setup"
-      progressPercent={40}
-      stepLabel={t("onboarding.proxySetup.stepLabel")}
       subtitle={t("onboarding.proxySetup.description")}
       title={t("onboarding.proxySetup.heading")}
     >
           <div className="space-y-1.5">
-            <Label className="font-body text-[13px] font-bold text-vyva-text-2">
+            <Label htmlFor="proxy-name" className="font-body text-[16px] font-bold text-vyva-text-2">
               {t("onboarding.proxySetup.labelName")} <span className="text-vyva-red">*</span>
             </Label>
             <Input
-              data-testid="input-proxy-name"
+              id="proxy-name" data-testid="input-proxy-name"
               placeholder={t("onboarding.proxySetup.placeholderName")}
               value={proxyName}
               onChange={(e) => setProxyName(e.target.value)}
@@ -83,11 +80,11 @@ export default function ProxySetupStep() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="font-body text-[13px] font-bold text-vyva-text-2">
+            <Label className="font-body text-[16px] font-bold text-vyva-text-2">
               {t("onboarding.proxySetup.labelRelationship")} <span className="text-vyva-red">*</span>
             </Label>
             <Select value={relationship} onValueChange={setRelationship}>
-              <SelectTrigger data-testid="select-proxy-relationship" className="h-[56px] rounded-[20px] border-vyva-border bg-white px-4 shadow-vyva-input">
+              <SelectTrigger aria-label={t("onboarding.proxySetup.labelRelationship")} data-testid="select-proxy-relationship" className="h-[56px] rounded-[20px] border-vyva-border bg-white px-4 shadow-vyva-input">
                 <SelectValue placeholder={t("onboarding.proxySetup.placeholderRelationship")} />
               </SelectTrigger>
               <SelectContent>
@@ -100,11 +97,6 @@ export default function ProxySetupStep() {
             </Select>
           </div>
 
-          <div className="rounded-[20px] border border-[#E8DDF3] bg-[#F5F3FF] px-4 py-3">
-            <p className="font-body text-[13px] leading-[1.55] text-vyva-purple">
-              {t("onboarding.proxySetup.infoBox")}
-            </p>
-          </div>
     </OnboardingStepLayout>
   );
 }

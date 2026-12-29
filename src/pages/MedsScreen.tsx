@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Check, Clock, AlertCircle, Link as LinkIcon, Mic, Leaf, ShoppingCart, Sparkles, Pencil, Trash2, Square, Loader2, ShieldCheck, ChevronLeft, ChevronRight, FileText, Download, Phone, Store, Footprints, Pill, Plus, CircleHelp, type LucideIcon } from "lucide-react";
+import { BellRing, Check, Clock, AlertCircle, Link as LinkIcon, Mic, Leaf, ShoppingCart, Sparkles, Pencil, Trash2, Square, Loader2, ShieldCheck, ChevronLeft, ChevronRight, FileText, Download, Phone, Store, Footprints, Pill, Plus, CircleHelp, type LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import VoiceActionFulfillmentPanel from "@/components/VoiceActionFulfillmentPanel";
 import ProviderSetupFallbackPanel from "@/components/ProviderSetupFallbackPanel";
@@ -1430,11 +1430,19 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
       testId: "button-meds-primary-my-medicines",
     },
     {
+      id: "reminders",
+      icon: BellRing,
+      label: t("meds.primary.reminders", "My Reminders"),
+      sub: "",
+      onClick: () => navigate("/settings/scheduled-support", { state: { from: "/meds" } }),
+      testId: "button-meds-primary-reminders",
+    },
+    {
       id: "interactions",
       icon: LinkIcon,
       label: t("meds.check.title", "Check my medicines"),
       sub: medicineCheckSummary?.totalFlagCount
-        ? t("meds.check.homeCount", { count: medicineCheckSummary.totalFlagCount, defaultValue: "{{count}} to ask" })
+        ? t("meds.check.hasQuestions.title", { count: medicineCheckSummary.totalFlagCount, defaultValue: "{{count}} to ask" })
         : t("meds.check.askSub", "Ask the pharmacist"),
       onClick: () => navigate(`${routeBase}/interactions`),
       testId: "button-meds-primary-interactions",
@@ -1459,6 +1467,7 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
     },
   ];
 
+  const [medicineList, ...medicineTools] = medicationShortcutCards;
   const medicationMasterCards: MasterDashboardCard[] = medicationShortcutCards.map((card) => ({
     id: card.id,
     icon: card.icon,
@@ -1550,20 +1559,6 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, [medicationScreenMode]);
-
-  const emptyGuidanceShown = useRef(false);
-  useEffect(() => {
-    if (medicationScreenMode !== "home" || todayLoading || !todayData || displayMeds.length > 0 || emptyGuidanceShown.current) return;
-    const timer = window.setTimeout(() => {
-      emptyGuidanceShown.current = true;
-      toast({
-        title: t("meds.dashboard.priorityEmptyTitle", "No medicine plan yet"),
-        description: t("meds.dashboard.emptySetupGuidance", "Add your first medicine to use reminders, refills and reports."),
-        variant: "guidance",
-      });
-    }, 1);
-    return () => window.clearTimeout(timer);
-  }, [medicationScreenMode, todayLoading, todayData, displayMeds.length, toast, t]);
 
   const voiceMedicineReviewModal = pendingVoiceMedicine ? (
     <PurpleModal
@@ -1700,7 +1695,6 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
       <>
       <CanonicalDetailFlowShell
         shellContract={medicationFlowShellContract(t("meds.myMedicines.title", "My medicines"))}
-        appearance="light"
         onBack={() => navigate(routeBase)}
         headerAction={medicationHeaderVoiceAction}
         shellTestId="meds-my-medicines-screen"
@@ -1724,7 +1718,6 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
       <>
       <CanonicalDetailFlowShell
         shellContract={medicationFlowShellContract(t("meds.check.title", "Check my medicines"))}
-        appearance="light"
         onBack={() => navigate(routeBase)}
         headerAction={medicationHeaderVoiceAction}
         shellTestId="meds-interactions-screen"
@@ -1742,13 +1735,12 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
     <>
       <CanonicalDetailFlowShell
         shellContract={medicationFlowShellContract(profileContext ? t("meds.profile.title", "My Medication") : t("meds.master.heroEyebrow", "Medication"))}
-        appearance="light"
         onBack={() => navigate(backPath)}
         headerAction={medicationHeaderVoiceAction}
         shellTestId="meds-canonical-screen"
         contentTestId="meds-canonical-content"
       >
-      <div className="medication-canonical-page mx-auto flex w-full min-w-0 max-w-[760px] flex-1 flex-col gap-4 px-1 py-1 sm:px-2 lg:px-0" data-testid="meds-master-layout">
+      <div className="medication-canonical-page mx-auto flex w-full min-w-0 max-w-[760px] flex-1 flex-col gap-3 py-1" data-testid="meds-master-layout">
         <span className="sr-only" data-testid="meds-master-hero">
           {t("meds.master.todayTitle", "Your medicines today")}
         </span>
@@ -1759,47 +1751,44 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
           data-accent-contract="semantic-status"
           aria-live="polite"
         >
-          <div className="px-[22px] pb-5 pt-6 sm:pb-6 sm:pt-7">
-            {!nextMedication ? <div className="flex items-start gap-3 text-left">
+          <div className="p-4 sm:p-5">
+            {!nextMedication ? <div data-testid={displayMeds.length > 0 && !totalRemainingDoseCount ? "status-meds-dashboard-done" : undefined} className="flex items-start gap-3 text-left">
               <CanonicalFlowIcon
                 icon={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? Check : Clock}
                 tone={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? "green" : "amber"}
                 goldAccent={totalRemainingDoseCount === 0 && displayMeds.length > 0 ? "check" : "status"}
               />
               <div className="min-w-0 flex-1">
-                <p className="medication-hub-kicker font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
-                  {t("meds.master.focusNow", "What needs attention now")}
-                </p>
-                <h2 className="medication-hub-title mt-1 font-body text-[28px] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#241238] sm:text-[31px]" data-testid="text-meds-priority-title">
+                <h2 className="medication-hub-title font-display text-[23px] font-bold leading-tight text-[#241238]" data-testid="text-meds-priority-title">
                   {dashboardPriorityTitle}
                 </h2>
                 <p className="medication-hub-muted mt-2 font-body text-[15px] font-semibold leading-[1.42] text-[#746A72]" data-testid="text-meds-priority-sub">
-                  {dashboardPrioritySub}
+                  {adherencePrioritySub}
                 </p>
               </div>
             </div> : null}
 
             {nextMedication ? (
               <div data-testid="section-meds-next">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="medication-hub-kicker font-body text-[12px] font-black uppercase tracking-[0.1em] text-[#854F0B]">
-                      {t("meds.dashboard.nextMedicine", "Next dose")}
-                    </p>
-                    <h3 className="medication-hub-title mt-1 font-body text-[28px] font-black leading-tight text-vyva-text-1">
-                      {nextMedication.displayName}
-                    </h3>
-                    <p className="medication-hub-muted mt-1 font-body text-[15px] font-bold leading-snug text-vyva-text-2">
-                      {nextMedication.displayNote || t("meds.dashboard.dailyRoutine", "Daily routine")}
-                    </p>
-                    <p className="medication-hub-status mt-2 inline-flex rounded-full bg-[#FFF8E7] px-3 py-1 font-body text-[14px] font-black text-[#854F0B]">
-                      {formatRelativeDoseTime(nextMedication.scheduledTimeForApi, new Date(), language)}
-                    </p>
-                  </div>
-                  <span className="medication-hub-status shrink-0 rounded-full bg-[#FFF4CF] px-3 py-1.5 font-body text-[13px] font-black text-[#854F0B]" data-testid="metric-meds-due">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-body text-[15px] font-bold">
+                  <span className="medication-hub-title flex items-center gap-2 text-vyva-text-1">
+                    <Clock size={19} aria-hidden="true" />
+                    {t("meds.dashboard.nextMedicine", "Next dose")}
+                  </span>
+                  <span className="medication-hub-status rounded-full bg-[#FFF4CF] px-3 py-1 text-[14px] text-[#854F0B]" data-testid="metric-meds-due">
                     {t("meds.hub.dosesLeft", { count: totalRemainingDoseCount })}
                   </span>
                 </div>
+                <h2 className="medication-hub-title mt-2 break-words font-display text-[25px] font-bold leading-tight text-vyva-text-1">
+                  {nextMedication.displayName}
+                </h2>
+                <p className="medication-hub-muted mt-1 break-words font-body text-[16px] font-semibold leading-snug text-vyva-text-2">
+                  {nextMedication.displayNote || t("meds.dashboard.dailyRoutine", "Daily routine")}
+                </p>
+                <p className="medication-hub-kicker mt-1 font-body text-[15px] font-bold text-[#854F0B]">
+                  {/^\d{1,2}:\d{2}$/.test(nextMedication.scheduledTimeForApi) && <time>{nextMedication.scheduledTimeForApi} · </time>}
+                  {formatRelativeDoseTime(nextMedication.scheduledTimeForApi, new Date(), language)}
+                </p>
 
                 {doseDeferred ? (
                   <div className="medication-hub-status mt-4 rounded-[18px] border border-[#F2DDAA] bg-[#FFF8E7] px-4 py-3" data-testid="status-dose-deferred">
@@ -1809,38 +1798,34 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
                   </div>
                 ) : null}
 
-                <button
-                  data-testid="button-confirm-next-med"
-                  type="button"
-                  onClick={() => confirmMutation.mutate(nextMedication)}
-                  disabled={confirmMutation.isPending}
-                  className="vyva-tap mt-4 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] bg-vyva-purple px-5 font-body text-[17px] font-black text-white shadow-[0_10px_22px_rgba(112,36,196,0.18)] disabled:opacity-60"
-                >
-                  {confirmMutation.isPending ? <Loader2 size={18} strokeWidth={2.35} className="animate-spin" aria-hidden="true" /> : <Check size={18} strokeWidth={2.35} aria-hidden="true" />}
-                  {t("meds.dashboard.confirmNext", "Mark as taken")}
-                </button>
-                <button
-                  type="button"
-                  data-testid="button-meds-dashboard-not-now"
-                  onClick={() => {
-                    setDoseDeferred(true);
-                    toast({
-                      title: t("meds.dashboard.snoozedTitle", "Snoozed for now"),
-                      description: t("meds.dashboard.notNowDescription", "Nothing was recorded or changed."),
-                    });
-                  }}
-                  className="medication-secondary-action vyva-tap mt-3 min-h-[50px] w-full rounded-[17px] border border-[#DED3E2] bg-white px-3 font-body text-[15px] font-black text-vyva-purple"
-                >
-                  {t("meds.dashboard.snooze", "Snooze")}
-                </button>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    data-testid="button-confirm-next-med"
+                    type="button"
+                    onClick={() => confirmMutation.mutate(nextMedication)}
+                    disabled={confirmMutation.isPending}
+                    className="vyva-tap inline-flex min-h-[50px] flex-auto items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 font-body text-[17px] font-black text-white shadow-[0_10px_22px_rgba(112,36,196,0.18)] disabled:opacity-60"
+                  >
+                    {confirmMutation.isPending ? <Loader2 size={18} strokeWidth={2.35} className="animate-spin" aria-hidden="true" /> : <Check size={18} strokeWidth={2.35} aria-hidden="true" />}
+                    {t("meds.dashboard.confirmNext", "Mark as taken")}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="button-meds-dashboard-not-now"
+                    onClick={() => {
+                      setDoseDeferred(true);
+                      toast({
+                        title: t("meds.dashboard.snoozedTitle", "Snoozed for now"),
+                        description: t("meds.dashboard.notNowDescription", "Nothing was recorded or changed."),
+                      });
+                    }}
+                    className="medication-secondary-action vyva-tap min-h-11 flex-auto rounded-full bg-[#F3E8FF] px-3 font-body text-[15px] font-black text-vyva-purple"
+                  >
+                    {t("meds.dashboard.snooze", "Snooze")}
+                  </button>
+                </div>
               </div>
-            ) : displayMeds.length > 0 ? (
-              <div className="medication-hub-success mt-5 rounded-[22px] border border-[#BDEBD8] bg-[#F0FDFA] p-4" data-testid="status-meds-dashboard-done">
-                <p className="font-body text-[20px] font-black text-[#0F4C45]">
-                  {t("meds.dashboard.allDoneSub", "Your medicine routine is complete for today.")}
-                </p>
-              </div>
-            ) : !todayLoading ? (
+            ) : !todayLoading && displayMeds.length === 0 ? (
               <button
                 type="button"
                 data-testid="button-meds-dashboard-add-empty"
@@ -1867,42 +1852,38 @@ const MedsScreen = ({ backPath = "/health", routeBase = "/meds", profileContext 
           </section>
         ) : null}
 
-        <section className="medication-hub-card rounded-[26px] border border-[#E6DCEB] bg-white p-5 shadow-[0_12px_32px_rgba(63,45,75,0.06)]" aria-labelledby="medication-list-heading" data-testid="section-medication-list-summary">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="medication-list-heading" className="medication-hub-title font-body text-[23px] font-black text-[#241238]">{t("meds.myMedicines.title", "My medicines")}</h2>
-            {displayMeds.length > 0 && <button type="button" onClick={() => navigate(`${routeBase}/my-medicines`, { state: { startAdd: true } })} className="medication-secondary-action vyva-tap inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F3E8FF] px-4 font-body text-[14px] font-black text-vyva-purple">
+        <section className="medication-hub-card flex flex-wrap items-center gap-2 rounded-[22px] border border-[#E6DCEB] bg-white px-4 py-3 shadow-sm" data-testid="section-medication-list-summary">
+          <button type="button" onClick={medicineList.onClick} data-testid={medicineList.testId}
+            className="vyva-tap flex min-h-12 min-w-[55%] flex-1 items-center gap-3 text-left">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#D7FAEE] text-vyva-purple"><Pill size={21} aria-hidden="true" /></span>
+            <span className="min-w-0 break-words font-body">
+              <strong className="medication-hub-title block text-[17px] text-vyva-text-1">{t("meds.myMedicines.title", "My medicines")}</strong>
+              <span className="medication-hub-muted block text-[14px] font-semibold leading-snug text-vyva-text-2">
+                {displayMeds.length > 0 && displayMeds.length <= 2 ? displayMeds.map(med => med.displayName).join(", ") : medicineList.sub}
+              </span>
+            </span>
+          </button>
+          {displayMeds.length > 0 && (
+            <button type="button" onClick={() => navigate(`${routeBase}/my-medicines`, { state: { startAdd: true } })}
+              className="medication-secondary-action vyva-tap inline-flex min-h-11 items-center gap-1 rounded-full bg-[#F3E8FF] px-3 font-body text-[15px] font-bold text-vyva-purple">
               <Plus size={17} aria-hidden="true" /> {t("meds.hub.add", "Add")}
-            </button>}
-          </div>
-          {displayMeds.length > 0 ? (
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {displayMeds.map((med) => (
-                <button key={med.id} type="button" onClick={() => navigate(`${routeBase}/my-medicines`)} className="medication-summary-card vyva-tap flex min-h-[76px] items-center gap-3 rounded-[18px] border border-[#E8DED4] bg-[#FCFAFD] p-3 text-left">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[#F3E8FF] text-vyva-purple"><Pill size={20} aria-hidden="true" /></span>
-                  <span className="min-w-0 flex-1">
-                    <strong className="medication-hub-title block truncate font-body text-[16px] text-vyva-text-1">{med.displayName}</strong>
-                    <span className="medication-hub-muted mt-0.5 block truncate font-body text-[13px] font-semibold text-vyva-text-2">{med.displayNote || t("meds.hub.scheduleReady", "Schedule ready")}</span>
-                  </span>
-                  <ChevronRight size={18} className="text-vyva-purple" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="medication-hub-muted mt-4 font-body text-[15px] font-semibold leading-relaxed text-vyva-text-2">{t("meds.hub.addDescription", "Add a medicine by voice, photo, or typing. You can review every detail before it is saved.")}</p>
+            </button>
           )}
         </section>
 
-        <section className="medication-hub-card rounded-[26px] border border-[#E6DCEB] bg-white p-3 shadow-[0_10px_26px_rgba(63,45,75,0.05)]" aria-labelledby="medication-tools-heading">
+        <section className="medication-hub-card rounded-[26px] border border-[#E6DCEB] bg-white px-4 py-1 shadow-sm" aria-labelledby="medication-tools-heading">
           <h2 id="medication-tools-heading" className="sr-only">{t("meds.hub.tools", "Medication tools")}</h2>
           <div className="divide-y divide-[#E6DCEB]">
-            {medicationShortcutCards.filter((card) => card.id !== "my-medicines").map((card) => {
+            {medicineTools.map((card) => {
               const Icon = card.icon;
               return (
-                <button key={card.id} type="button" disabled={todayLoading || displayMeds.length === 0} onClick={card.onClick} data-testid={card.testId} className="vyva-tap flex min-h-[68px] w-full items-center gap-3 px-2 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50">
+                <button key={card.id} type="button" disabled={card.id !== "reminders" && (todayLoading || displayMeds.length === 0)} onClick={card.onClick} data-testid={card.testId} className="vyva-tap flex min-h-[58px] w-full items-center gap-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-50">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[#F3E8FF] text-vyva-purple"><Icon size={20} aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
                     <strong className="medication-hub-title block font-body text-[16px] text-vyva-text-1">{card.label}</strong>
-                    <span className="medication-hub-muted mt-0.5 block font-body text-[13px] font-semibold leading-snug text-vyva-text-2">{card.sub}</span>
+                    {displayMeds.length > 0 && (card.id === "adherence" || (card.id === "interactions" && Boolean(medicineCheckSummary?.totalFlagCount))) && (
+                      <span className="medication-hub-muted block font-body text-[14px] font-semibold text-vyva-text-2">{card.sub}</span>
+                    )}
                   </span>
                   <ChevronRight size={18} className="shrink-0 text-vyva-purple" aria-hidden="true" />
                 </button>

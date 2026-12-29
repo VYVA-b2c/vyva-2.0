@@ -50,7 +50,7 @@ function jsonResponse(body: unknown, status = 200) {
 function renderCareTeamFlow() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <CareTeamFlow />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -71,7 +71,6 @@ function renderCareTeamFlowWithReturnState(state: Record<string, unknown>) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
         initialEntries={[{ pathname: "/onboarding/careteam", state }]}
       >
         <LocationProbe />
@@ -90,7 +89,7 @@ describe("CareTeamFlow", () => {
     vi.unstubAllGlobals();
   });
 
-  it("allows continuing with name and phone when optional email is blank", async () => {
+  it("requires a name, phone and valid email before choosing sharing permissions", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ members: [] })));
     vi.stubGlobal("ResizeObserver", class {
       observe() {}
@@ -112,7 +111,48 @@ describe("CareTeamFlow", () => {
       target: { value: "+34671442638" },
     });
 
-    await waitFor(() => expect(continueButton).not.toBeDisabled());
+    const email = screen.getByTestId("input-careteam-email");
+    expect(continueButton).toBeDisabled();
+    fireEvent.change(email, { target: { value: "invalid" } });
+    expect(continueButton).toBeDisabled();
+    fireEvent.change(email, { target: { value: "ana@example.com" } });
+    expect(continueButton).not.toBeDisabled();
+    fireEvent.click(continueButton);
+    const journal = screen.getByRole("button", { name: "onboarding.careTeam.step3.toggleJournalTitle" });
+    expect(journal).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(journal);
+    expect(screen.queryByText("onboarding.careTeam.step3.toggleAppointmentsTitle")).toBeNull();
+    expect(screen.queryByText("onboarding.careTeam.step3.toggleInactivityTitle")).toBeNull();
+    fireEvent.click(screen.getByText("onboarding.careTeam.step3.confirm"));
+    expect(screen.getByText("ana@example.com")).toBeVisible();
+    expect(screen.getByText("onboarding.careTeam.step3.toggleJournalTitle")).toBeVisible();
+    expect(screen.queryByText("onboarding.careTeam.step3.toggleVitalSignsTitle")).toBeNull();
+  });
+
+  it("reports failed delivery and only sends supported permission fields", async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "POST" ? jsonResponse({ delivery: { failed: 1 } }) : jsonResponse({ members: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("ResizeObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    renderCareTeamFlow();
+    fireEvent.click(await screen.findByTestId("button-careteam-step1-continue"));
+    fireEvent.change(screen.getByTestId("input-careteam-name"), { target: { value: "Maya Helper" } });
+    fireEvent.change(screen.getByTestId("input-careteam-phone"), { target: { value: "+34600000004" } });
+    fireEvent.change(screen.getByTestId("input-careteam-email"), { target: { value: "maya@example.com" } });
+    fireEvent.click(screen.getByTestId("button-careteam-step2-continue"));
+    fireEvent.click(screen.getByRole("button", { name: "onboarding.careTeam.step3.toggleJournalTitle" }));
+    fireEvent.click(screen.getByText("onboarding.careTeam.step3.confirm"));
+    fireEvent.click(screen.getByText("onboarding.careTeam.step4.sendInvitation"));
+    expect(await screen.findByText("onboarding.careTeam.deliveryIssue")).toBeVisible();
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+    const { consent } = JSON.parse(String(post?.[1]?.body));
+    expect(consent.cognitive_results).toBe(true);
+    expect(consent).not.toHaveProperty("appointments");
+    expect(consent).not.toHaveProperty("inactivity_alerts");
   });
 
   it("returns to Concierge with setup-help context after sending a helper invite", async () => {
@@ -140,6 +180,7 @@ describe("CareTeamFlow", () => {
     fireEvent.change(screen.getByTestId("input-careteam-phone"), {
       target: { value: "+34671442638" },
     });
+    fireEvent.change(screen.getByTestId("input-careteam-email"), { target: { value: "maya@example.com" } });
     fireEvent.click(screen.getByTestId("button-careteam-step2-continue"));
     fireEvent.click(screen.getByText("onboarding.careTeam.step3.confirm"));
     fireEvent.click(screen.getByText("onboarding.careTeam.step4.sendInvitation"));

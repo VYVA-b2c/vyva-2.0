@@ -62,7 +62,12 @@ const i18n = vi.hoisted(() => ({
   // t() is called both with and without a fallback in this tree. Returning the
   // fallback alone hands the no-fallback callers undefined, and NumberTrails
   // then crashes formatting it.
-  useLanguage: () => ({ language: "en", t: (key: string, fallback?: string) => fallback ?? key }),
+  t: (key: string, fallback?: string, params?: Record<string, unknown>) =>
+    Object.entries(params ?? {}).reduce(
+      (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+      fallback ?? key,
+    ),
+  useLanguage: () => ({ language: "en", t: i18n.t }),
   setLanguage: vi.fn(),
   default: {},
 }));
@@ -132,6 +137,8 @@ type Fixture = {
   /** Runs before mount, for state the activity reads at construction. */
   before?: () => void;
   phases: Phase[];
+  /** Exact raw trace for activities whose new wiring is under review. */
+  expectedTrace?: unknown;
 };
 
 /** Test ids present for a prefix, in document order. */
@@ -152,6 +159,22 @@ async function studySecondsOnScreen(): Promise<number> {
   const match = await screen.findByText(/^\d+s$/);
   return Number(match.textContent?.replace("s", ""));
 }
+
+vi.mock("./listenCloselyAudio", () => ({
+  canUseListenCloselyAudio: () => true,
+  createListenCloselyAudioContext: () => ({
+    currentTime: 0,
+    state: "running",
+    resume: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+  }),
+  scheduleListenCloselySoundscape: (ctx:{currentTime:number}, p:{target_sound_character:string}) => {
+    expect(["ring","drip"]).toContain(p.target_sound_character);
+    setTimeout(()=>{ctx.currentTime=19;},100);
+    return true;
+  },
+  playListenCloselySound: vi.fn(),
+}));
 
 const FIXTURES: Record<string, Fixture> = {
   face_name_match: {
@@ -356,8 +379,7 @@ const FIXTURES: Record<string, Fixture> = {
     phases: [
       {
         name: "ready",
-        shows: ["Repeat only the served sequence."],
-        exactly: { prefix: "engine-sequence-tile-", ids: ["copper", "indigo"] },
+        shows: ["Remember the order.", "Show sequence"],
       },
       {
         name: "recall",
@@ -366,12 +388,15 @@ const FIXTURES: Record<string, Fixture> = {
           await act(async () => { await vi.advanceTimersByTimeAsync(650); });
         },
         shows: ["Your turn"],
+        exactly: { prefix: "engine-sequence-tile-", ids: ["copper", "indigo"] },
       },
       {
         name: "submitted",
         enter: async () => {
           fireEvent.click(await screen.findByTestId("engine-sequence-tile-copper"));
           fireEvent.click(await screen.findByTestId("engine-sequence-tile-indigo"));
+          const submit=await screen.findByTestId("button-engine-sequence-submit");
+          await act(async()=>{fireEvent.click(submit);});
         },
       },
     ],
@@ -421,6 +446,159 @@ const FIXTURES: Record<string, Fixture> = {
       },
     ],
   },
+  remember_later: {
+    step: {
+      step_index: 0,
+      activity_key: "remember_later",
+      area: "memory",
+      level: 4,
+      params: { round_type: "event_based", filler_item_interval_ms: 1550 },
+      completed: false,
+      content: {
+        id: "fixture-remember-later",
+        content_version: "v1",
+        language: null,
+        payload: {
+          ongoing_task_rule: "shape_triangle",
+          filler_stream: [
+            { type: "icon", value: "cue", icon: "cue", cue: true },
+            { type: "icon", value: "cue", icon: "cue", cue: true },
+            { type: "shape", value: "triangle" },
+          ],
+          intentions: [
+            { type: "event", cue_icon: "key", cue_position_index: 0, response_window_items: 0 },
+            { type: "event", cue_icon: "bell", cue_position_index: 1, response_window_items: 1 },
+          ],
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "complete served instructions",
+        shows: ["Tap when you see the key", "Tap when you see the bell"],
+        exactly: { prefix: "remember-later-intention-", ids: ["0", "1"] },
+        absent: ["Later in the round", "At about 3 seconds"],
+      },
+      {
+        name: "playing",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("button-rl-start"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+        },
+        shows: ["Reminder due? Touch this button"],
+      },
+      {
+        name: "completed raw trace",
+        enter: async () => {
+          fireEvent.click(await screen.findByTestId("button-rl-intention"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(6500); });
+        },
+      },
+    ],
+  },
+  dual_task_walk: {
+    step: {
+      step_index: 0,
+      activity_key: "dual_task_walk",
+      area: "focus",
+      level: 1,
+      params: { round_duration_ms: 600, symbol_count: { min: 2, max: 2 } },
+      completed: false,
+      content: {
+        id: "fixture-dual-task",
+        content_version: "v1",
+        language: "en",
+        payload: {
+          start_number: 113,
+          expected_answers: [106],
+          symbol_stream: ["§", "¤"],
+          match_indices: [1],
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "served round",
+        enter: async () => { fireEvent.click(await screen.findByTestId("button-dual-task-start")); },
+        absent: ["★", "●", "▲", "■", "♦"],
+        check: async () => {
+          expect(await screen.findByTestId("dual-task-current-symbol")).toHaveTextContent("§");
+          expect(screen.getByTestId("dual-task-math-controls")).toHaveTextContent("113");
+        },
+      },
+      {
+        name: "raw answers submitted",
+        enter: async () => {
+          const decrease = screen.getByRole("button", { name: "brainGames.dualTask.decreaseNumber" });
+          for (let index = 0; index < 7; index += 1) fireEvent.click(decrease);
+          fireEvent.click(screen.getByTestId("button-dual-task-confirm"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+          fireEvent.click(screen.getByTestId("button-dual-task-tap"));
+          await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+        },
+      },
+    ],
+    expectedTrace: { serial_answers: [106], match_taps: [1] },
+  },
+  listen_closely: {
+    step: {
+      step_index: 0,
+      activity_key: "listen_closely",
+      area: "focus",
+      level: 1,
+      params: { duration_seconds: { min: 8, max: 8 }, response_window_ms: 1500 },
+      completed: false,
+      content: {
+        id: "fixture-listen-closely",
+        content_version: "v1",
+        language: null,
+        payload: {
+          mode: "count_compare",
+          ambient_layer: { type: "soft_room", intensity: "low" },
+          distractor_events: [],
+          target_sound_character: "ring",
+          target_event_times: [1000, 3000],
+          second_target_sound_character: "chime",
+          second_target_event_times: [2000],
+        },
+      },
+      assets: [],
+    },
+    phases: [
+      {
+        name: "served soundscape",
+        shows: ["ring", "chime", "Count how often you hear each sound."],
+        absent: ["drip", "whoosh"],
+      },
+      {
+        name: "listening",
+        enter: async () => {
+          const start = await screen.findByTestId("button-listen-closely-start");
+          await act(async () => {
+            fireEvent.click(start);
+            await Promise.resolve();
+          });
+        },
+        shows: ["ring", "chime", "Count how often you hear each sound."],
+      },
+      {
+        name: "raw counts submitted",
+        enter: async () => {
+          // Audio-enabled sessions add a 650ms lead-in before the eight-second
+          // round, plus a short completion cushion.
+          await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+          await act(async () => {
+            fireEvent.change(await screen.findByTestId("listen-count-ring"), { target: { value: "2" } });
+            fireEvent.change(await screen.findByTestId("listen-count-chime"), { target: { value: "1" } });
+          });
+          await act(async () => { fireEvent.click(screen.getByTestId("button-listen-counts-submit")); });
+        },
+      },
+    ],
+    expectedTrace: { counts: { ring: 2, chime: 1 } },
+  },
 };
 
 beforeEach(() => {
@@ -431,6 +609,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   cleanup();
   window.localStorage.clear();
@@ -546,7 +725,28 @@ describe.each(Object.keys(FIXTURES))("%s on the engine path", (activity) => {
         `${activity} put a verdict in its trace. The server scores from the content it served and throws this away; sending it means the component still thinks it marks the work.`,
       ).toEqual([]);
     }
+    if (fixture.expectedTrace !== undefined) {
+      expect(traces).toEqual([fixture.expectedTrace]);
+    }
   });
+});
+
+it("returns the reported count for each served sound without marking the answer", async () => {
+  FIXTURES.listen_closely.before?.();
+  const post = vi.fn();
+  render(<Suspense fallback={null}>{WIRED.listen_closely({
+    userId:"synthetic-contract-test",onExit:vi.fn(),onEngineTrace:post,
+    engineStep:{step_index:2,activity_key:"listen_closely",params:{duration_seconds:{min:8,max:8}},
+      content:{payload:{mode:"count_compare",target_sound_character:"drip",target_event_times:[500],
+        second_target_sound_character:"chime",second_target_event_times:[900]}}} as never,
+  })}</Suspense>);
+  fireEvent.click(await screen.findByText("Start"));
+  await act(async()=>{ await vi.advanceTimersByTimeAsync(9000); });
+  fireEvent.change(await screen.findByTestId("listen-count-drip"), { target: { value: "5" } });
+  fireEvent.change(screen.getByTestId("listen-count-chime"), { target: { value: "2" } });
+  fireEvent.click(screen.getByTestId("button-listen-counts-submit"));
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith({counts:{drip:5,chime:2}});
 });
 
 describe("the verdict detector itself", () => {

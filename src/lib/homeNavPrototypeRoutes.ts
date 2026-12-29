@@ -7,7 +7,17 @@ export const LONGEVITY_ROUTE = "/health/longevity";
 export const LEGACY_PREVENTION_ROUTE = "/health/prevention";
 export const LONGEVITY_FOCUS_API_ROUTE = "/api/health/longevity";
 
+const SETTINGS_DETAIL_ROUTES = [
+  "/settings/notifications",
+  "/settings/scheduled-support",
+  "/settings/health-devices",
+  "/settings/subscription",
+  "/settings/trusted-help",
+];
+
 const HOME_NAV_PROTOTYPE_DOCK_ROUTES = new Set([
+  ...SETTINGS_DETAIL_ROUTES,
+  "/health/check-ins",
   "/",
   "/dev/home-master",
   "/dev/home-master/menu",
@@ -78,8 +88,10 @@ const HOME_NAV_PROTOTYPE_TOPBAR_ROUTES = new Set([
   "/dev/home-master/profile/accessibility",
   "/dev/home-master/symptom-report",
   "/dev/home-master/medicines",
+  ...SETTINGS_DETAIL_ROUTES,
   "/settings/account",
   "/health/check-in",
+  "/health/check-ins",
   "/meds",
   "/meds/my-medicines",
   "/meds/interactions",

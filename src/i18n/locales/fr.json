@@ -256,6 +256,9 @@
       "aria": "Demander à VYVA par où commencer"
     },
     "mode": {
+      "profileLabel": "Profil",
+      "menuLabel": "Menu",
+      "voiceCta": "Parler à VYVA",
       "switchToTouch": "Passer au tactile",
       "switchToVoice": "Passer à la voix"
     },
@@ -332,6 +335,19 @@
     ]
   },
   "voiceHero": {
+    "mute": "Couper le micro",
+    "unmute": "Activer le micro",
+    "endCallShort": "Terminer",
+    "minimize": "Réduire l’appel",
+    "typeInsteadShort": "Écrire",
+    "backToApp": "Retour à l’application",
+    "retryCall": "Réessayer",
+    "listeningMain": "À votre écoute",
+    "listeningSupport": "Dites-moi ce dont vous avez besoin.",
+    "micOffMain": "Micro coupé",
+    "connectingMain": "Connexion",
+    "microphoneError": "Micro bloqué",
+    "microphoneErrorHelp": "Autorisez VYVA à utiliser le micro, puis réessayez.",
     "talkToVyva": "Discuter",
     "speaking": "VYVA parle...",
     "speakingStatus": "VYVA parle",
@@ -353,6 +369,13 @@
     "africaMiddleEast": "Afrique / Moyen-Orient"
   },
   "chat": {
+    "title": "Chat avec VYVA",
+    "welcome": "Comment puis-je vous aider ?",
+    "plan": "Aidez-moi à planifier ma journée",
+    "write": "Aidez-moi à écrire un message",
+    "placeholder": "Écrivez un message",
+    "replying": "VYVA répond…",
+    "settings": "Réglages",
     "started": "Chat démarré",
     "sendMessage": "Envoyer un message",
     "connecting": "Connexion…",
@@ -494,6 +517,21 @@
     "home": {
       "title": "Paramètres",
       "subtitle": "Gérez votre compte, vos notifications, votre confidentialité et votre abonnement.",
+      "help": {
+        "title": "Aide et assistance",
+        "email": "Écrire à l’assistance",
+        "copy": "Copier l’adresse e-mail",
+        "copied": "Adresse copiée",
+        "failed": "Sélectionnez l’adresse ci-dessus pour la copier.",
+        "voice": "Parler à VYVA",
+        "questions": "Questions fréquentes",
+        "account": "Comment modifier mes informations ?",
+        "accountAnswer": "Ouvrez Mon compte, modifiez vos informations et enregistrez les changements.",
+        "alerts": "Comment modifier mes alertes ?",
+        "alertsAnswer": "Dans Notifications, choisissez vos alertes, vos moyens de contact et vos heures de tranquillité.",
+        "plan": "Où trouver mon forfait ?",
+        "planAnswer": "Dans Forfait et facturation, consultez votre forfait et comparez les autres offres."
+      },
       "sections": {
         "account": "Compte",
         "privacy": "Confidentialité",
@@ -502,6 +540,7 @@
         "dangerZone": "Zone de danger"
       },
       "rows": {
+        "darkMode": "Mode sombre",
         "myAccount": "Mon compte",
         "myAccountSub": "Nom, téléphone, langue, mot de passe",
         "notifications": "Notifications et contact",
@@ -549,6 +588,13 @@
       "quietHoursHint": "VYVA évitera les contacts sortants pendant cette plage.",
       "from": "De",
       "until": "À",
+      "browserAlerts": "Alertes du navigateur",
+      "immediate": "Ces changements sont immédiats.",
+      "contactPreferences": "Préférences de contact",
+      "calls": "Appels",
+      "preventiveWebPush": "Bilan quotidien",
+      "medicationRefillPush": "Renouvellement des médicaments",
+      "conciergeUpdates": "Infos de la conciergerie",
       "frequencyLimits": "Limites de fréquence",
       "maxCalls": "Appels max par jour",
       "maxWhatsapp": "Max WhatsApp/jour",
@@ -568,6 +614,14 @@
     },
     "privacy": {
       "title": "Confidentialité et consentement",
+      "teamTitle": "Partage avec mon équipe",
+      "coachTitle": "Accès à Brain Coach",
+      "dataTitle": "Utilisation des données",
+      "dataHint": "Vous ne pouvez pas modifier ici les réglages d’analyse d’utilisation ou d’amélioration de l’IA.",
+      "allowed": "Autorisé",
+      "blocked": "Non autorisé",
+      "reviewHint": "Ces réglages proviennent de l’invitation. Ils sont en lecture seule.",
+      "coachHint": "Chaque autorisation inclut le résumé. Le désactiver retire à cette personne tout accès à Brain Coach.",
       "vyvaDataUse": "UTILISATION DES DONNÉES VYVA",
       "whatIShare": "CE QUE JE PARTAGE ET AVEC QUI",
       "analyticsLabel": "Analyses d'utilisation",
@@ -1088,7 +1142,8 @@
       "severityLabel": {
         "minor": "Légère",
         "moderate": "Modérée",
-        "serious": "Grave"
+        "serious": "Grave",
+        "unknown": "Non vérifié"
       },
       "advice": "VYVA peut décrire ce qui est visible et signaler ce qui peut mériter une revue. Un professionnel de santé qualifie doit vérifier tout element inquiétant.",
       "disclaimer": "Description assistée uniquement, pas un avis médical ni un diagnostic. Un professionnel qualifie doit vérifier tout element inquiétant.",
@@ -1679,7 +1734,7 @@
         "labelPhone": "Leur numéro de téléphone",
         "labelWhatsapp": "Leur WhatsApp (si différent)",
         "placeholderWhatsapp": "Laisser vide si identique au téléphone",
-        "labelEmail": "Leur e-mail (facultatif)",
+        "labelEmail": "E-mail",
         "continue": "Continuer",
         "placeholderName": "ex. Pierre Dupont",
         "placeholderPhone": "+33 6 12 34 56 78",
@@ -1688,7 +1743,7 @@
       "step3": {
         "heading": "Que peut voir {{name}} ?",
         "subtitle": "Vous décidez. Activez ce que vous êtes à l'aise de partager. Modifiable à tout moment dans Paramètres.",
-        "sectionUpdates": "💬 Mises à jour et résumés",
+        "sectionUpdates": "Actualités et alertes",
         "sectionHealth": "🏥 Informations de santé",
         "sectionSafety": "🆘 Alertes de sécurité",
         "sectionDashboard": "📊 Accès au tableau de bord",
@@ -1700,7 +1755,7 @@
         "toggleAppointmentsDesc": "Rendez-vous médicaux et rappels importants",
         "toggleMedicationTitle": "Alertes de médicaments",
         "toggleMedicationDesc": "Notifié si vous oubliez une dose",
-        "toggleHealthReportsTitle": "Rapports de santé",
+        "toggleHealthReportsTitle": "Rapports et alertes de santé",
         "toggleHealthReportsDesc": "Résumés de santé détaillés incluant les conditions et les constantes vitales",
         "toggleVitalSignsTitle": "Données des constantes vitales",
         "toggleVitalSignsDesc": "Fréquence cardiaque, tension artérielle, niveaux d'oxygène de vos appareils",
@@ -1713,11 +1768,13 @@
         "toggleDashboardTitle": "Voir mon tableau de bord de soins",
         "toggleDashboardDesc": "{{name}} peut se connecter pour voir un résumé de votre santé et de vos activités",
         "footerNote": "Modifiez ces paramètres à tout moment dans Paramètres → Confidentialité et consentement",
-        "confirm": "Confirmer et continuer"
+        "confirm": "Confirmer et continuer",
+        "toggleJournalTitle": "Résumés du journal",
+        "toggleJournalDesc": "Résumés du journal et des suivis"
       },
       "step4": {
-        "heading": "{{name}} inviter à se connecter",
-        "subtitle": "Nous enverrons à {{name}} un message expliquant VYVA et ce que vous avez choisi de partager. Ils doivent accepter avant que quoi que ce soit ne soit visible.",
+        "heading": "Vérifier l’invitation",
+        "subtitle": "VYVA enverra un lien par SMS et e-mail. Le partage commence après acceptation.",
         "channelWhatsapp": "Message WhatsApp",
         "channelSms": "Message SMS",
         "channelTo": "À {{contact}}",
@@ -1736,7 +1793,15 @@
       },
       "nameFallbackSubject": "eux",
       "nameFallbackObject": "eux",
-      "nameFallbackGreeting": "vous"
+      "nameFallbackGreeting": "vous",
+      "manageSharing": "Gérer le partage",
+      "failed": "Problème d’envoi",
+      "deliveryIssue": "Vérifiez l’envoi",
+      "retryDelivery": "Ouvrez l’invitation dans votre équipe pour la renvoyer.",
+      "checkEmail": "Saisissez une adresse e-mail valide.",
+      "moreDetails": "Détails facultatifs",
+      "shared": "Partage",
+      "none": "Aucune mise à jour sélectionnée"
     },
     "proxySetup": {
       "relationships": {
@@ -2011,7 +2076,8 @@
     "riskLabel": {
       "safe": "Sûr",
       "lowRisk": "Risque Faible",
-      "highRisk": "Risque Élevé"
+      "highRisk": "Risque Élevé",
+      "unknown": "Non vérifié"
     },
     "hazardsFound": "Dangers Détectés",
     "advice": "Conseils de Sécurité",
@@ -2189,7 +2255,8 @@
     "riskLabel": {
       "safe": "Sûr",
       "suspicious": "Suspect",
-      "scam": "Arnaque"
+      "scam": "Arnaque",
+      "unknown": "Non vérifié"
     },
     "explanation": "Évaluation",
     "steps": "Que faire",
@@ -2317,14 +2384,16 @@
   },
   "healthHub": {
     "title": "Ma santé",
+    "checkinsTitle": "Mes bilans",
+    "checkinsDetail": "Comment vous vous sentez aujourd’hui",
     "askTitle": "Demander au Dr AI",
-    "askSubtitle": "Douleurs ou changements",
+    "askSubtitle": "Vérifiez vos symptômes",
     "start": "Commencer",
     "longevityTitle": "Longévité",
-    "longevitySubtitle": "Mieux vaut prévenir que guérir",
+    "longevitySubtitle": "Activités santé du jour",
     "today": "Aujourd’hui",
     "vitalsTitle": "Mes constantes",
-    "vitalsSubtitle": "Mesures et tendances",
+    "vitalsSubtitle": "Voir ou ajouter des mesures",
     "medicationTitle": "Médicaments",
     "medicationSubtitle": "Doses et rappels"
   },

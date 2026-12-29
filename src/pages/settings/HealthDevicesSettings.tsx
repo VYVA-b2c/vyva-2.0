@@ -18,6 +18,7 @@ import {
   Watch,
   type LucideIcon,
 } from "lucide-react";
+import "./settings.css";
 import { PhoneFrame } from "@/components/onboarding/PhoneFrame";
 import { PurpleModal, VYVA_MODAL_PRIMARY_ACTION_CLASS, VYVA_MODAL_SECONDARY_ACTION_CLASS } from "@/components/vyva-ui";
 import { useLanguage } from "@/i18n";
@@ -172,8 +173,8 @@ function DeviceSetupModal({
 
         <div className="mb-4 rounded-[20px] border border-[#E9D5FF] bg-[#FAF5FF] px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-full px-2.5 py-1 font-body text-[10px] font-black uppercase tracking-[0.08em] ${model ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#F3E8FF] text-[#6B21A8]"}`}>
-              {model ? t("settings.healthDevices.pilotCandidate", "Pilot candidate") : t("settings.healthDevices.experimental", "Experimental")}
+            <span className={`rounded-full px-2.5 py-1 font-body text-[12px] font-black uppercase tracking-[0.08em] ${model ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#F3E8FF] text-[#6B21A8]"}`}>
+              {model ? t("settings.healthDevices.pilotCandidate", "In testing") : t("settings.healthDevices.experimental", "Experimental")}
             </span>
             <span className="font-body text-[12px] font-bold text-vyva-text-2">
               {model
@@ -324,19 +325,14 @@ export default function HealthDevicesSettings() {
   };
 
   return (
-    <PhoneFrame subtitle={t("settings.healthDevices.subtitle", "Health devices")} showBack onBack={() => navigate("/settings")}>
-      <div className="flex flex-col gap-4 px-1 pb-6 pt-5 sm:px-2 md:px-3" data-testid="health-devices-settings">
-        <section className="rounded-[24px] border border-[#EFE4D5] bg-white p-4 shadow-[0_10px_26px_rgba(53,28,87,0.055)]" data-testid="health-devices-summary">
-          <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-text-2">
-            {t("settings.healthDevices.compactKicker", "Device setup")}
-          </p>
-          <p className="mt-1 font-body text-[15px] font-bold leading-snug text-vyva-text-1">
-            {t("settings.healthDevices.compactBody", "Set up devices here. Add readings in Vitals.")}
-          </p>
+    <PhoneFrame layout="settings" className="settings-page" subtitle={t("settings.healthDevices.subtitle", "Health devices")} showBack onBack={() => navigate("/settings")}>
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 pb-5" data-testid="health-devices-settings">
+        <section className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-vyva-border bg-white px-3 py-2" data-testid="health-devices-summary">
+          <p className="settings-help">{t("settings.healthDevices.compactBody", "Add readings in Vitals.")}</p>
           <button
             type="button"
             onClick={() => navigate("/health/vitals")}
-            className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[16px] bg-[#6B21A8] px-4 font-body text-[15px] font-black text-white shadow-[0_10px_22px_rgba(107,33,168,0.16)]"
+            className="flex min-h-11 items-center gap-1 rounded-full bg-vyva-purple px-3 text-[14px] font-bold text-white"
             data-testid="button-health-devices-open-vitals"
           >
             {t("settings.healthDevices.openVitals", "Open Vitals")}
@@ -347,15 +343,15 @@ export default function HealthDevicesSettings() {
         <section className="rounded-[24px] border border-[#EFE4D5] bg-white p-4 shadow-[0_10px_26px_rgba(53,28,87,0.055)]" data-testid="bluetooth-pilot-devices-section">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-text-2">
-                {t("settings.healthDevices.pilotSection", "Bluetooth pilot devices")}
+              <p className="settings-heading">
+                {t("settings.healthDevices.pilotSection", "Bluetooth devices")}
               </p>
-              <p className="mt-1 font-body text-[12px] font-bold leading-snug text-vyva-text-2">
-                {t("settings.healthDevices.pilotBody", "The first models selected for physical VYVA compatibility testing.")}
+              <p className="settings-help mt-1">
+                {t("settings.healthDevices.pilotBody", "These models are still being tested.")}
               </p>
             </div>
             <span className={`flex-shrink-0 rounded-full px-3 py-1 font-body text-[11px] font-black ${bluetoothSupported ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#B45309]"}`}>
-              {isLoading ? t("common.loading", "Loading") : bluetoothSupported ? t("settings.healthDevices.supported", "Supported") : t("settings.healthDevices.limited", "Limited")}
+              {isLoading ? t("common.loading", "Loading") : bluetoothSupported ? t("settings.healthDevices.supported", "Browser ready") : t("settings.healthDevices.limited", "Limited")}
             </span>
           </div>
 
@@ -383,22 +379,22 @@ export default function HealthDevicesSettings() {
                       <Icon size={19} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-1">
                         <div>
                           <p className="font-body text-[15px] font-black leading-tight text-vyva-text-1">{model.label}</p>
-                          <p className="mt-0.5 font-body text-[11px] font-bold text-vyva-text-2">{device.label}</p>
+                          <p className="mt-0.5 text-[14px] font-medium text-vyva-text-2">{device.label}</p>
                         </div>
                         <span
-                          className={`flex-shrink-0 rounded-full px-2 py-0.5 font-body text-[10px] font-black ${isThisModelReady ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FEF3C7] text-[#92400E]"}`}
+                          className={`flex-shrink-0 rounded-full px-2 py-0.5 font-body text-[12px] font-black ${isThisModelReady ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FEF3C7] text-[#92400E]"}`}
                           data-testid={`health-device-model-status-${model.id}`}
                         >
-                          {isThisModelReady ? t("settings.healthDevices.ready", "Ready") : t("settings.healthDevices.pilotCandidate", "Pilot candidate")}
+                          {isThisModelReady ? t("settings.healthDevices.ready", "Ready") : t("settings.healthDevices.pilotCandidate", "In testing")}
                         </span>
                       </div>
                       <p className="mt-1 hidden font-body text-[12px] font-semibold leading-snug text-vyva-text-2 sm:block">{device.helper}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="sr-only">
                         {device.signals.map((signal) => (
-                          <span key={signal} className="rounded-full px-2 py-0.5 font-body text-[10px] font-black" style={{ color: device.accent, background: device.bg }}>
+                          <span key={signal} className="rounded-full px-2 py-0.5 font-body text-[12px] font-black" style={{ color: device.accent, background: device.bg }}>
                             {signalLabel(signal)}
                           </span>
                         ))}
@@ -414,7 +410,7 @@ export default function HealthDevicesSettings() {
                     <button
                       type="button"
                       onClick={() => setSelectedSetup({ device, model })}
-                      className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[15px] bg-white font-body text-[13px] font-black text-[#6B21A8] shadow-[inset_0_0_0_1px_#DDD6FE]"
+                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] bg-white font-body text-[13px] font-black text-[#6B21A8] shadow-[inset_0_0_0_1px_#DDD6FE]"
                       data-testid={`button-health-device-model-setup-${model.id}`}
                     >
                       <Bluetooth size={15} />
@@ -424,7 +420,7 @@ export default function HealthDevicesSettings() {
                       <button
                         type="button"
                         onClick={() => removeDevice(device.id)}
-                        className="min-h-[42px] rounded-[15px] px-3 font-body text-[12px] font-black text-vyva-text-2 shadow-[inset_0_0_0_1px_#E8DED4]"
+                        className="min-h-11 rounded-[15px] px-3 font-body text-[12px] font-black text-vyva-text-2 shadow-[inset_0_0_0_1px_#E8DED4]"
                         data-testid={`button-health-device-remove-${device.id}`}
                       >
                         {t("common.remove", "Remove")}
@@ -442,13 +438,11 @@ export default function HealthDevicesSettings() {
           )}
         </section>
 
-        <section className="rounded-[24px] border border-[#EFE4D5] bg-white p-4 shadow-[0_10px_26px_rgba(53,28,87,0.055)]" data-testid="bluetooth-experimental-devices-section">
+        <details className="rounded-[22px] border border-vyva-border bg-white p-4" data-testid="bluetooth-experimental-devices-section">
+          <summary className="settings-heading py-2">{t("settings.healthDevices.experimentalSection", "Other Bluetooth devices")}</summary>
           <div className="mb-3">
-            <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-text-2">
-              {t("settings.healthDevices.experimentalSection", "Other standard Bluetooth devices")}
-            </p>
-            <p className="mt-1 font-body text-[12px] font-bold leading-snug text-vyva-text-2">
-              {t("settings.healthDevices.experimentalBody", "Experimental: these may work when they expose a standard Bluetooth health service.")}
+            <p className="settings-help mt-1">
+              {t("settings.healthDevices.experimentalBody", "Experimental setup for devices with a standard Bluetooth health service.")}
             </p>
           </div>
           <div className="grid gap-2">
@@ -463,7 +457,7 @@ export default function HealthDevicesSettings() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-body text-[15px] font-black text-vyva-text-1">{device.label}</p>
-                        <span className={`rounded-full px-2 py-0.5 font-body text-[10px] font-black ${isExperimentalReady ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#F3E8FF] text-[#6B21A8]"}`} data-testid={`health-device-status-${device.id}`}>
+                        <span className={`rounded-full px-2 py-0.5 font-body text-[12px] font-black ${isExperimentalReady ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#F3E8FF] text-[#6B21A8]"}`} data-testid={`health-device-status-${device.id}`}>
                           {isExperimentalReady ? t("settings.healthDevices.ready", "Ready") : t("settings.healthDevices.experimental", "Experimental")}
                         </span>
                       </div>
@@ -471,21 +465,21 @@ export default function HealthDevicesSettings() {
                     </div>
                   </div>
                   <div className={`mt-3 grid gap-2 ${isExperimentalReady ? "grid-cols-[1fr_auto]" : ""}`}>
-                    <button type="button" onClick={() => setSelectedSetup({ device })} className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[15px] bg-white font-body text-[13px] font-black text-[#6B21A8] shadow-[inset_0_0_0_1px_#DDD6FE]" data-testid={`button-health-device-setup-${device.id}`}>
+                    <button type="button" onClick={() => setSelectedSetup({ device })} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] bg-white font-body text-[13px] font-black text-[#6B21A8] shadow-[inset_0_0_0_1px_#DDD6FE]" data-testid={`button-health-device-setup-${device.id}`}>
                       <Bluetooth size={15} />
                       {isExperimentalReady ? t("settings.healthDevices.testAgain", "Test again") : t("settings.healthDevices.tryExperimental", "Try experimental setup")}
                     </button>
-                    {isExperimentalReady && <button type="button" onClick={() => removeDevice(device.id)} className="min-h-[42px] rounded-[15px] px-3 font-body text-[12px] font-black text-vyva-text-2 shadow-[inset_0_0_0_1px_#E8DED4]">{t("common.remove", "Remove")}</button>}
+                    {isExperimentalReady && <button type="button" onClick={() => removeDevice(device.id)} className="min-h-11 rounded-[15px] px-3 font-body text-[12px] font-black text-vyva-text-2 shadow-[inset_0_0_0_1px_#E8DED4]">{t("common.remove", "Remove")}</button>}
                   </div>
                 </article>
               );
             })}
           </div>
-        </section>
+        </details>
 
-        <section className="rounded-[24px] border border-[#EFE4D5] bg-white p-4 shadow-[0_10px_26px_rgba(53,28,87,0.055)]" data-testid="wearables-apps-section">
+        <section className="rounded-[22px] border border-vyva-border bg-white p-4" data-testid="wearables-apps-section">
           <div className="mb-3">
-            <p className="font-body text-[12px] font-black uppercase tracking-[0.1em] text-vyva-text-2">
+            <p className="settings-heading">
               {t("settings.healthDevices.providersSection", "Wearables & apps")}
             </p>
             <p className="mt-1 font-body text-[13px] font-bold leading-snug text-vyva-text-2">
@@ -506,17 +500,17 @@ export default function HealthDevicesSettings() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-body text-[15px] font-black text-vyva-text-1">{provider.label}</p>
-                        <span className={`rounded-full px-2 py-0.5 font-body text-[10px] font-black ${connected ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#F7F1E9] text-vyva-text-2"}`} data-testid={`provider-status-${provider.id}`}>
+                        <span className={`rounded-full px-2 py-0.5 font-body text-[12px] font-black ${connected ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#F7F1E9] text-vyva-text-2"}`} data-testid={`provider-status-${provider.id}`}>
                           {connected ? t("settings.healthDevices.connectedPreview", "Connected demo") : t("settings.healthDevices.notConnected", "Not connected")}
                         </span>
                       </div>
                       <p className="mt-1 font-body text-[12px] font-semibold leading-snug text-vyva-text-2">{provider.helper}</p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        {provider.signals.map((signal) => <span key={signal} className="rounded-full px-2 py-0.5 font-body text-[10px] font-black" style={{ color: provider.accent, background: provider.bg }}>{signalLabel(signal)}</span>)}
+                        {provider.signals.map((signal) => <span key={signal} className="rounded-full px-2 py-0.5 font-body text-[12px] font-black" style={{ color: provider.accent, background: provider.bg }}>{signalLabel(signal)}</span>)}
                       </div>
                     </div>
                   </div>
-                  <button type="button" onClick={() => previewProviderConnection(provider.id)} className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[15px] bg-white font-body text-[13px] font-black text-[#6B21A8] shadow-[inset_0_0_0_1px_#DDD6FE]" data-testid={`button-provider-preview-${provider.id}`}>
+                  <button type="button" onClick={() => previewProviderConnection(provider.id)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-[15px] bg-white font-body text-[13px] font-black text-[#6B21A8] shadow-[inset_0_0_0_1px_#DDD6FE]" data-testid={`button-provider-preview-${provider.id}`}>
                     {connected ? <Check size={15} /> : <ChevronRight size={15} />}
                     {connected ? t("settings.healthDevices.disconnectDemo", "Reset demo") : t("settings.healthDevices.previewConnected", "Preview connected state")}
                   </button>

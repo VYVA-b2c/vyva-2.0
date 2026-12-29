@@ -2,7 +2,8 @@ import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, AlertCircle, RefreshCw, ClipboardCheck, Flame, ShieldCheck, TriangleAlert, Sparkles, Clock3, Target, LockKeyhole, LogIn, ShoppingCart, PhoneCall, Mail, Stethoscope, Calendar, Car, ChevronRight, type LucideIcon } from "lucide-react";
+import { Check, X, Minus, Share2, Pill, AlertCircle, RefreshCw, ClipboardCheck, TriangleAlert, Sparkles, Clock3, Target, LockKeyhole, LogIn, ShoppingCart, PhoneCall, Mail, Stethoscope, Calendar, Car, ChevronDown, type LucideIcon } from "lucide-react";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useToast } from "@/hooks/use-toast";
 import VoiceActionFulfillmentPanel from "@/components/VoiceActionFulfillmentPanel";
 import { useVoiceActionFulfillment } from "@/hooks/useVoiceActionFulfillment";
@@ -65,65 +66,12 @@ type AdherenceReportLocationState = {
   resumeCanvas?: "refill" | boolean;
 } | null;
 
-function AdherenceDot({ status, title }: { status: DailyStatus; title: string }) {
-  if (status === "taken") {
-    return (
-      <div
-        className="w-8 h-8 rounded-full flex items-center justify-center"
-        style={{ background: "#ECFDF5" }}
-        title={title}
-      >
-        <div className="w-3.5 h-3.5 rounded-full" style={{ background: "#0A7C4E" }} />
-      </div>
-    );
-  }
-  if (status === "missed") {
-    return (
-      <div
-        className="w-8 h-8 rounded-full flex items-center justify-center"
-        style={{ background: "#FEF2F2" }}
-        title={title}
-      >
-        <div className="w-3.5 h-3.5 rounded-full" style={{ background: "#DC2626" }} />
-      </div>
-    );
-  }
-  return (
-    <div
-      className="w-8 h-8 rounded-full flex items-center justify-center"
-      style={{ background: "#F3F4F6" }}
-      title={title}
-    >
-      <div className="w-3.5 h-3.5 rounded-full" style={{ background: "#D1D5DB" }} />
-    </div>
-  );
-}
+const statusKeys = ["taken", "missed", "none"] as const;
 
-function PctRing({ pct, label }: { pct: number; label: string }) {
-  const color = pct >= 80 ? "#0A7C4E" : pct >= 50 ? "#C9890A" : "#DC2626";
-  const bg = pct >= 80 ? "#ECFDF5" : pct >= 50 ? "#FEF3C7" : "#FEF2F2";
-  return (
-    <div className="flex flex-col items-center gap-2 flex-1">
-      <div
-        className="w-20 h-20 rounded-full flex items-center justify-center flex-col"
-        style={{ background: bg, border: `3px solid ${color}` }}
-        data-testid={`stat-adherence-${label.replace(/\s/g, "-").toLowerCase()}`}
-      >
-        <span className="font-body text-[22px] font-bold" style={{ color }}>{pct}%</span>
-      </div>
-      <span className="font-body text-[13px] text-vyva-text-2 text-center">{label}</span>
-    </div>
-  );
-}
-
-function miniStatTone(value: number, positiveWhenHigh = true) {
-  if ((positiveWhenHigh && value >= 1) || (!positiveWhenHigh && value === 0)) {
-    return { bg: "#ECFDF5", color: "#0A7C4E" };
-  }
-  if ((positiveWhenHigh && value === 0) || (!positiveWhenHigh && value <= 1)) {
-    return { bg: "#FEF3C7", color: "#C9890A" };
-  }
-  return { bg: "#FEF2F2", color: "#DC2626" };
+function AdherenceMark({ status }: { status: DailyStatus }) {
+  const Mark = status === "taken" ? Check : status === "missed" ? X : Minus;
+  const tone = status === "taken" ? "bg-emerald-100 text-emerald-900" : status === "missed" ? "bg-rose-100 text-rose-900" : "bg-slate-100 text-slate-700";
+  return <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full ${tone}`}><Mark size={16} strokeWidth={2.6} /></span>;
 }
 
 function SkeletonRow() {
@@ -167,9 +115,10 @@ const AdherenceReportScreen = () => {
     start.setDate(start.getDate() - 29);
     return start.toISOString().slice(0, 10);
   });
+  const validRange = progressPeriod !== "custom" || Boolean(customStartDate && customEndDate && customStartDate <= customEndDate && customEndDate <= todayDateKey);
   const progressQuery = useQuery<AdherenceReport, ApiError>({
     queryKey: ["/api/meds/adherence-report", "progress", progressPeriod, customStartDate, customEndDate],
-    enabled: progressPeriod !== "weekly",
+    enabled: progressPeriod !== "weekly" && validRange,
     queryFn: async () => {
       const params = new URLSearchParams({ period: progressPeriod });
       if (progressPeriod === "custom") {
@@ -212,9 +161,6 @@ const AdherenceReportScreen = () => {
   const todayStillDueMeds = medications.filter(
     (med) => med.dailyStatus[med.dailyStatus.length - 1] === "none"
   );
-  const todayCompletedCount = medications.filter(
-    (med) => med.dailyStatus[med.dailyStatus.length - 1] === "taken"
-  ).length;
   const todayStillDueCount = todayStillDueMeds.length;
   const onTrackCount = medications.length - medicationsNeedingAttention.length;
   const bestStreak = medications.reduce((best, med) => Math.max(best, med.streak), 0);
@@ -260,7 +206,7 @@ const AdherenceReportScreen = () => {
     if (aMissed !== bMissed) return bMissed - aMissed;
     return a.name.localeCompare(b.name);
   });
-  const progressData = progressPeriod === "weekly" ? data : progressQuery.data ?? data;
+  const progressData = progressPeriod === "weekly" ? data : progressQuery.data;
   const progressMedications = progressData?.perMedication ?? [];
   const sortedProgressMedications = [...progressMedications].sort((a, b) => {
     const aMissed = a.dailyStatus.filter((status) => status === "missed").length;
@@ -269,19 +215,25 @@ const AdherenceReportScreen = () => {
     return a.name.localeCompare(b.name);
   });
   const progressPeriodOptions: Array<{ value: AdherencePeriod; label: string }> = [
-    { value: "weekly", label: "Weekly" },
-    { value: "monthly", label: "Monthly" },
-    { value: "quarterly", label: "Quarterly" },
-    { value: "custom", label: "Custom" },
+    { value: "weekly", label: t("reportUI.seven", "7 days") },
+    { value: "monthly", label: t("reportUI.thirty", "30 days") },
+    { value: "quarterly", label: t("reportUI.ninety", "90 days") },
+    { value: "custom", label: t("reportUI.custom", "Custom") },
   ];
-  const progressPeriodLabel =
-    progressPeriod === "weekly"
-      ? "Last 7 days"
-      : progressPeriod === "monthly"
-        ? "Last 30 days"
-        : progressPeriod === "quarterly"
-          ? "Last 90 days"
-          : `${customStartDate} to ${customEndDate}`;
+  const doseTotals = progressMedications.reduce((sum, med) => ({
+    taken: sum.taken + med.taken,
+    total: sum.total + med.scheduled,
+  }), { taken: 0, total: 0 });
+  const statusLabels = {
+    taken: t("meds.adherence.statusTaken"),
+    missed: t("meds.adherence.statusMissed"),
+    none: t("reportUI.unrecorded", "No record"),
+  };
+  const { isDark } = useHomeMasterTheme();
+  const accent = isDark ? "text-[#E0CEFF]" : "text-vyva-purple";
+  const card = `rounded-[22px] border shadow-sm ${isDark ? "border-white/15 bg-[#2B2038]" : "border-[#EADDF4] bg-white"}`;
+  const primary = "vyva-tap flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#6B21A8] px-4 py-2 text-[18px] font-bold text-white";
+  const heading = "flex min-h-[52px] cursor-pointer list-none items-center gap-2 py-3 text-[17px] font-bold leading-tight [&::-webkit-details-marker]:hidden";
   const selectedPeriodPct = progressData?.periodPct ?? (
     progressPeriod === "monthly" ? progressData?.monthPct : progressData?.weekPct
   ) ?? 0;
@@ -342,35 +294,6 @@ const AdherenceReportScreen = () => {
     },
   ];
 
-  const summaryTone =
-    medicationsNeedingAttention.length === 0
-      ? {
-          icon: ShieldCheck,
-          iconBg: "#ECFDF5",
-          iconColor: "#0A7C4E",
-          title: t("meds.adherence.overviewAllTaken"),
-          subtitle: t("meds.adherence.overviewAllTakenSub"),
-        }
-      : medicationsNeedingAttention.length <= 2
-        ? {
-            icon: TriangleAlert,
-            iconBg: "#FEF3C7",
-            iconColor: "#C9890A",
-            title: t("meds.adherence.overviewSomeMissed"),
-            subtitle: t("meds.adherence.overviewSomeMissedSub", {
-              count: medicationsNeedingAttention.length,
-            }),
-          }
-        : {
-            icon: TriangleAlert,
-            iconBg: "#FEF2F2",
-            iconColor: "#DC2626",
-            title: t("meds.adherence.overviewManyMissed"),
-            subtitle: t("meds.adherence.overviewManyMissedSub", {
-              count: medicationsNeedingAttention.length,
-            }),
-          };
-  const SummaryIcon = summaryTone.icon;
   const adherenceDoctorNote = [
     t("meds.adherenceService.doctorNoteTitle", "VYVA medication adherence report"),
     `${t("meds.adherence.thisWeek")}: ${data?.weekPct ?? 0}%`,
@@ -569,7 +492,8 @@ const AdherenceReportScreen = () => {
         title: t("meds.adherence.shareCopied"),
         description: t("meds.adherence.shareCopiedDesc"),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
       navigator.clipboard
         .writeText(text)
         .then(() => {
@@ -589,16 +513,15 @@ const AdherenceReportScreen = () => {
 
   return (
     <CanonicalDetailFlowShell
-      appearance="light"
       shellContract={{
         shellId: "home.production",
         headerId: "detail.voice-touch",
-        headerTitle: t("meds.primary.adherence", "History & progress"),
+        headerTitle: t("reportUI.medicines", "Medicines"),
         containerId: "flow.rounded-card",
         bottomNavId: "home-sos-reports",
         composer: "hidden",
       }}
-      onBack={() => navigate("/meds")}
+      onBack={() => navigate(location.state?.fromReports ? "/informes" : "/meds")}
       backTestId="button-back-to-meds"
       shellTestId="meds-adherence-canonical-screen"
       contentTestId="meds-adherence-canonical-content"
@@ -613,7 +536,7 @@ const AdherenceReportScreen = () => {
         />
       )}
     >
-      <div className="mx-auto w-full max-w-[760px] px-4 py-3 sm:px-5 lg:px-0">
+      <div className="mx-auto w-full max-w-[760px] font-body [overflow-wrap:anywhere]">
 
         <VoiceActionFulfillmentPanel
           domain="meds"
@@ -745,110 +668,155 @@ const AdherenceReportScreen = () => {
 
         {!isLoading && !isError && hasData && data && (
           <>
-            <section
-              className="mb-4 overflow-hidden rounded-[28px] border border-[#E8DED4] bg-white shadow-[0_14px_34px_rgba(63,45,35,0.08)]"
-              data-testid="card-adherence-do-now"
-              data-accent-contract="ask-dr-ai-surface"
-            >
-              <div className="border-b border-[#EFE5DA] bg-[#FFFCF8] p-3 sm:p-4">
-                <p className="font-body text-[12px] font-extrabold uppercase tracking-[0.1em] text-[#854F0B]">
-                  {t("meds.adherence.overviewTitle")}
-                </p>
-                <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex items-start gap-3">
-                      <CanonicalFlowIcon
-                        icon={SummaryIcon}
-                        tone={medicationsNeedingAttention.length === 0 ? "green" : medicationsNeedingAttention.length <= 2 ? "amber" : "red"}
-                        goldAccent={medicationsNeedingAttention.length === 0 ? "check" : "status"}
-                      />
-                      <span className="min-w-0">
-                        <span className="block font-body text-[20px] font-black leading-tight text-vyva-text-1 sm:text-[24px]">
-                          {summaryTone.title}
-                        </span>
-                        <span className="mt-1.5 block font-body text-[14px] font-bold leading-snug text-vyva-text-2 sm:mt-2 sm:text-[15px] sm:leading-relaxed">
-                          {summaryTone.subtitle}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
+            <section className="space-y-2" data-testid="adherence-weekly-details">
+              <div role="group" aria-label={t("reportUI.history", "Medicine history")} data-testid="adherence-period-filter"
+                className={`grid grid-cols-4 gap-1 rounded-[20px] p-1 [@media(max-width:360px)]:grid-cols-2 ${isDark ? "bg-white/10" : "bg-[#EEE4F7]"}`}>
+                {progressPeriodOptions.map(({ value, label }) => (
                   <button
+                    key={value}
                     type="button"
-                    onClick={() => navigate("/meds")}
-                    data-testid="button-adherence-return-today"
-                    className="vyva-tap inline-flex min-h-[50px] flex-shrink-0 items-center justify-center gap-2 rounded-[16px] bg-vyva-purple px-4 text-center font-body text-[15px] font-black leading-tight text-white shadow-[0_10px_22px_rgba(112,36,196,0.18)] sm:min-h-[54px] sm:rounded-[18px] sm:text-[16px]"
+                    aria-pressed={progressPeriod === value}
+                    onClick={() => setProgressPeriod(value)}
+                    className={`vyva-tap min-h-11 rounded-[16px] px-1 py-2 text-[15px] font-bold leading-tight ${progressPeriod === value ? "bg-[#6B21A8] text-white" : accent}`}
+                    data-testid={`button-adherence-period-${value}`}
                   >
-                    <Clock3 size={18} strokeWidth={2.35} aria-hidden="true" />
-                    {todayStillDueCount > 0
-                      ? t("meds.adherenceService.reviewToday", "Review today's medicine")
-                      : t("meds.adherenceService.backToMedicines", "Back to medicines")}
+                    {label}
                   </button>
-                </div>
+                ))}
               </div>
 
-              <details className="group border-t border-[#EFE5DA] bg-white" data-testid="adherence-overview-details">
-                <summary className="vyva-tap flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 sm:px-4">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <CanonicalFlowIcon icon={Target} size="compact" goldAccent="target" />
-                    <span className="min-w-0">
-                      <span className="block font-body text-[15px] font-black text-vyva-text-1">
-                        {t("meds.adherence.overviewDetails", "This week's progress")}
-                      </span>
-                      <span className="mt-0.5 block font-body text-[12px] font-bold text-vyva-text-3">
-                        {todayStillDueCount > 0
-                          ? t("meds.adherence.todayNeedsAttention", { count: todayStillDueCount })
-                          : t("meds.adherence.todayAllCovered")}
-                      </span>
-                    </span>
-                  </span>
-                  <ChevronRight className="flex-shrink-0 text-vyva-purple transition-transform group-open:rotate-90" size={18} strokeWidth={2.35} aria-hidden="true" />
-                </summary>
-                <div className="grid gap-3 border-t border-[#EFE5DA] p-3 sm:p-4">
-                  <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-[18px] px-3 py-3" style={{ background: miniStatTone(onTrackCount).bg }}>
-                    <p className="font-body text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: miniStatTone(onTrackCount).color }}>
-                      {t("meds.adherence.statOnTrack")}
-                    </p>
-                    <p className="mt-1 font-body text-[22px] font-bold" style={{ color: miniStatTone(onTrackCount).color }}>
-                      {onTrackCount}
-                    </p>
+              {progressPeriod === "custom" && (
+                <div className={`grid gap-3 p-4 sm:grid-cols-2 ${card}`} data-testid="adherence-custom-range">
+                  <label className="min-w-0 text-[16px] font-bold">
+                    {t("reportUI.from", "From")}
+                    <input type="date" value={customStartDate} max={customEndDate} onChange={(event) => setCustomStartDate(event.target.value)}
+                      className="mt-1 block min-h-12 w-full min-w-0 rounded-xl border border-[#DFD3EB] bg-white px-2 text-[#241C30]"
+                      data-testid="input-adherence-custom-start" />
+                  </label>
+                  <label className="min-w-0 text-[16px] font-bold">
+                    {t("reportUI.to", "To")}
+                    <input type="date" value={customEndDate} min={customStartDate} max={todayDateKey} onChange={(event) => setCustomEndDate(event.target.value)}
+                      className="mt-1 block min-h-12 w-full min-w-0 rounded-xl border border-[#DFD3EB] bg-white px-2 text-[#241C30]"
+                      data-testid="input-adherence-custom-end" />
+                  </label>
+                </div>
+              )}
+
+              {!validRange ? (
+                <p role="status" className="p-3 text-center">{t("reportUI.chooseRange", "Choose a start and end date.")}</p>
+              ) : progressPeriod !== "weekly" && progressQuery.isError ? (
+                <div className={`space-y-2 p-4 text-center ${card}`} role="alert">
+                  <p>{t("meds.adherence.errorTitle")}</p>
+                  <button type="button" className={primary} onClick={() => progressQuery.refetch()}>{t("meds.adherence.retry")}</button>
+                </div>
+              ) : !progressData ? (
+                <p className={`p-6 text-center ${card}`} role="status">{t("meds.adherence.loadingTitle")}</p>
+              ) : (
+                <>
+                  <div className="rounded-[24px] bg-gradient-to-br from-[#7627B7] to-[#491582] p-4 text-white shadow-vyva-card"
+                    data-testid="card-adherence-do-now" aria-live="polite">
+                    {doseTotals.total > 0 ? (
+                      <>
+                        <div className="flex items-center gap-4">
+                          <strong className="text-[34px] font-extrabold leading-tight tabular-nums">{selectedPeriodPct}%</strong>
+                          <p className="text-[17px] font-semibold leading-tight">{t("reportUI.doseCount", "{{taken}} of {{total}} doses taken", doseTotals)}</p>
+                        </div>
+                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/25" aria-hidden="true">
+                          <div className="h-full rounded-full bg-[#FFD575]" style={{ width: `${Math.min(100, Math.max(0, selectedPeriodPct))}%` }} />
+                        </div>
+                      </>
+                    ) : <p className="text-center text-[17px] font-semibold">{t("reportUI.noDoses", "No doses scheduled")}</p>}
                   </div>
-                  <div className="rounded-[18px] px-3 py-3" style={{ background: miniStatTone(medicationsNeedingAttention.length, false).bg }}>
-                    <p className="font-body text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: miniStatTone(medicationsNeedingAttention.length, false).color }}>
-                      {t("meds.adherence.statNeedsAttention")}
-                    </p>
-                    <p className="mt-1 font-body text-[22px] font-bold" style={{ color: miniStatTone(medicationsNeedingAttention.length, false).color }}>
-                      {medicationsNeedingAttention.length}
-                    </p>
-                  </div>
-                  <div className="rounded-[18px] px-3 py-3" style={{ background: "#F5F3FF" }}>
-                    <p className="font-body text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: "#6B21A8" }}>
-                      {t("meds.adherence.statBestStreak")}
-                    </p>
-                    <div className="mt-1 flex items-center gap-1">
-                      <Flame size={15} style={{ color: "#6B21A8" }} />
-                      <p className="font-body text-[22px] font-bold" style={{ color: "#6B21A8" }}>
-                        {bestStreak}
-                      </p>
-                    </div>
-                  </div>
-                  </div>
-                  {attentionNames.length > 0 && (
-                    <div className="rounded-[16px] border border-[#F1E8DE] bg-[#FFFCF8] p-3 sm:rounded-[20px]">
-                      <p className="font-body text-[12px] font-semibold uppercase tracking-[0.08em] text-vyva-text-2 mb-1">
-                        {t("meds.adherence.attentionTitle")}
-                      </p>
-                      <p className="font-body text-[14px] text-vyva-text-1">
-                        {t("meds.adherence.attentionSubtitle", { names: attentionNames.join(", ") })}
-                      </p>
+                  {sortedProgressMedications.length > 0 && (
+                    <div className={`divide-y px-4 ${card} ${isDark ? "divide-white/15" : "divide-[#EEE6F5]"}`}>
+                      {sortedProgressMedications.map((med, i) => {
+                        const missed = med.dailyStatus.includes("missed");
+                        const dates = progressData.rangeDates ?? progressData.sevenDayDates;
+                        return (
+                          <details key={progressPeriod + med.name + i} className="group" data-testid={`card-med-adherence-${i}`}
+                            open={focusedMedication?.name === med.name || undefined}>
+                            <summary className={heading}>
+                              <span className={`grid size-10 shrink-0 place-items-center rounded-full ${missed ? "bg-amber-100 text-amber-900" : "bg-[#F5F3FF] text-vyva-purple"}`}>
+                                {missed ? <TriangleAlert size={20} aria-hidden="true" /> : <Pill size={21} aria-hidden="true" />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[18px] font-bold">{med.name}</span>
+                                {med.dosage && <span className="mt-1 block text-[15px] font-medium opacity-85">{med.dosage}</span>}
+                                {missed && <span className={`mt-1 block text-[15px] font-semibold ${isDark ? "text-amber-200" : "text-amber-900"}`}>{t("reportUI.attention", "Review needed")}</span>}
+                              </span>
+                              <span className="text-[17px] font-bold tabular-nums">
+                                <span aria-hidden="true">{med.taken} / {med.scheduled}</span>
+                                <span className="sr-only">{t("reportUI.doseCount", "{{taken}} of {{total}} doses taken", { taken: med.taken, total: med.scheduled })}</span>
+                              </span>
+                              <ChevronDown className="shrink-0 group-open:rotate-180" size={19} aria-hidden="true" />
+                            </summary>
+                            <div className="space-y-3 pb-4 text-[16px]">
+                              {progressPeriod === "weekly" ? (
+                                <>
+                                  <div className="grid grid-cols-7 gap-1">
+                                    {med.dailyStatus.map((status, index) => {
+                                      const date = dates?.[index];
+                                      const label = date && !Number.isNaN(Date.parse(date))
+                                        ? new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" }).format(new Date(date))
+                                        : dayLabels[index];
+                                      return (
+                                        <span key={index} className="flex min-w-0 flex-col items-center gap-1 text-[13px] font-bold">
+                                          {label}
+                                          <AdherenceMark status={status} />
+                                          <span className="sr-only">{date} {statusLabels[status]}</span>
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                  <div className="flex flex-wrap gap-2 text-[14px] font-medium">
+                                    {statusKeys.filter((status) => med.dailyStatus.includes(status)).map((status) => (
+                                      <span className="flex items-center gap-1" key={status}><AdherenceMark status={status} />{statusLabels[status]}</span>
+                                    ))}
+                                  </div>
+                                  {med.streak > 0 && <p>{t("meds.adherence.streak", { days: med.streak })}</p>}
+                                </>
+                              ) : (
+                                <p>{t("reportUI.doseCount", "{{taken}} of {{total}} doses taken", { taken: med.taken, total: med.scheduled })}</p>
+                              )}
+                            </div>
+                          </details>
+                        );
+                      })}
                     </div>
                   )}
-                </div>
-              </details>
+                </>
+              )}
+              <button type="button" onClick={() => navigate("/meds")} data-testid="button-adherence-return-today" className={primary}>
+                <Pill size={20} aria-hidden="true" />{t("reportUI.review", "Review medicines")}
+              </button>
             </section>
 
+            <details className={`group mt-2 px-4 ${card}`} data-testid="adherence-overview-details">
+              <summary className={heading}>
+                <ClipboardCheck className={accent} size={22} />
+                {t("reportUI.weekDetails", "Weekly summary")}
+                <ChevronDown className="ml-auto shrink-0 group-open:rotate-180" size={20} />
+              </summary>
+              <dl className="space-y-2 pb-3 text-[16px]">
+                {[
+                  [t("meds.adherence.thisWeek"), data.weekPct + "%"],
+                  [t("meds.adherence.last30Days"), data.monthPct + "%"],
+                  [t("meds.adherence.statOnTrack"), onTrackCount],
+                  [t("meds.adherence.statNeedsAttention"), medicationsNeedingAttention.length],
+                  [t("meds.adherence.statBestStreak"), bestStreak],
+                ].map(([label, value]) => (
+                  <div className="flex justify-between gap-2" key={label}><dt>{label}</dt><dd className="font-bold">{value}</dd></div>
+                ))}
+              </dl>
+              {attentionNames.length > 0 && (
+                <p className="pb-4 text-[16px] font-semibold leading-snug">
+                  {t("reportUI.attention", "Review needed")} · {attentionNames.join(", ")}
+                </p>
+              )}
+            </details>
+
             <section
-              className="mb-4 rounded-[22px] border border-[#E8DED4] bg-white p-3 shadow-[0_8px_22px_rgba(63,45,35,0.05)]"
+              className={`mt-2 px-4 ${card}`}
               data-testid="panel-adherence-service-actions"
             >
               <details
@@ -856,38 +824,27 @@ const AdherenceReportScreen = () => {
                 data-testid="adherence-more-help"
                 open={shouldResumeRefillCanvas && !refillCanvasEnabled}
               >
-                <summary className="vyva-tap flex cursor-pointer list-none items-center justify-between gap-3 font-body text-vyva-text-1">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <CanonicalFlowIcon icon={Sparkles} goldAccent="spark" />
-                    <span className="min-w-0">
-                      <span className="block text-[16px] font-black leading-tight">
-                        {t("meds.adherenceService.moreHelpTitle", "More medication help")}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[12px] font-bold text-vyva-text-3">
-                        {t("meds.adherenceService.moreHelp", "Refills, doctor contact, and appointment help")}
-                      </span>
-                    </span>
-                  </span>
-                  <ChevronRight className="flex-shrink-0 text-vyva-purple transition-transform group-open:rotate-90" size={18} strokeWidth={2.35} aria-hidden="true" />
+                <summary className={heading}>
+                  <Sparkles className={accent} size={22} />
+                  {t("reportUI.help", "Medicine help")}
+                  <ChevronDown className="ml-auto shrink-0 group-open:rotate-180" size={20} />
                 </summary>
-                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[#EADFD5] pt-3">
+                <div className="grid gap-2 pb-4 sm:grid-cols-2">
                 {serviceActions.map((action) => {
                   const ActionIcon = action.icon;
                   const content = (
                     <>
                       <CanonicalFlowIcon icon={ActionIcon} goldAccent="spark" />
                       <span className="min-w-0 flex-1 text-left">
-                        <span className="block font-body text-[15px] font-bold leading-tight text-vyva-text-1">
+                        <span className="block font-body text-[16px] font-bold leading-tight text-inherit">
                           {action.label}
                         </span>
-                        <span className="mt-1 block font-body text-[13px] font-medium leading-snug text-vyva-text-2">
-                          {action.sub}
-                        </span>
+
                       </span>
                     </>
                   );
 
-                  const className = "vyva-tap flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-[#F1E8DE] bg-[#FFFCF8] px-3 py-2.5 text-left transition hover:border-[#B99BCE] hover:bg-white";
+                  const className = `vyva-tap flex min-h-[54px] w-full items-center gap-3 rounded-[16px] border px-3 py-2 text-left ${isDark ? "border-white/15" : "border-[#EADDF4]"}`;
                   if (action.href) {
                     return (
                       <a
@@ -915,260 +872,11 @@ const AdherenceReportScreen = () => {
                 </div>
               </details>
             </section>
-
-            <section className="mb-4 rounded-[22px] border border-[#E8DED4] bg-white p-3 shadow-[0_8px_22px_rgba(63,45,35,0.05)]" data-testid="adherence-weekly-details">
-              <div className="flex items-center gap-3 font-body text-vyva-text-1">
-                <span className="flex min-w-0 items-center gap-3">
-                  <CanonicalFlowIcon icon={ClipboardCheck} goldAccent="check" />
-                  <span className="min-w-0">
-                    <span className="block text-[16px] font-black leading-tight">
-                      {t("meds.adherence.progressDetails", "Progress and medicine details")}
-                    </span>
-                    <span className="mt-0.5 block text-[12px] font-bold text-vyva-text-3">
-                      {progressPeriodLabel}
-                    </span>
-                  </span>
-                </span>
-              </div>
-              <div
-                className="mt-3 grid grid-cols-2 gap-2 border-t border-[#EADFD5] pt-3 sm:grid-cols-4"
-                role="group"
-                aria-label="Progress period"
-                data-testid="adherence-period-filter"
-              >
-                {progressPeriodOptions.map((option) => {
-                  const selected = progressPeriod === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setProgressPeriod(option.value)}
-                      className={`vyva-tap min-h-[44px] rounded-[14px] border px-3 font-body text-[13px] font-black transition ${
-                        selected
-                          ? "border-vyva-purple bg-vyva-purple text-white shadow-[0_7px_16px_rgba(107,33,168,0.16)]"
-                          : "border-[#DED2E7] bg-[#FBF8FD] text-vyva-purple hover:border-[#B99BCE] hover:bg-white"
-                      }`}
-                      data-testid={`button-adherence-period-${option.value}`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {progressPeriod === "custom" && (
-                <div className="mt-3 grid grid-cols-1 gap-3 rounded-[16px] border border-[#E8DED4] bg-[#FFFCF8] p-3 sm:grid-cols-2" data-testid="adherence-custom-range">
-                  <label className="font-body text-[12px] font-bold uppercase tracking-[0.06em] text-vyva-text-2">
-                    Start date
-                    <input
-                      type="date"
-                      value={customStartDate}
-                      max={customEndDate}
-                      onChange={(event) => setCustomStartDate(event.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[#DED2E7] bg-white px-3 font-body text-[14px] font-semibold normal-case tracking-normal text-vyva-text-1 outline-none focus:border-vyva-purple focus:ring-2 focus:ring-violet-100"
-                      data-testid="input-adherence-custom-start"
-                    />
-                  </label>
-                  <label className="font-body text-[12px] font-bold uppercase tracking-[0.06em] text-vyva-text-2">
-                    End date
-                    <input
-                      type="date"
-                      value={customEndDate}
-                      min={customStartDate}
-                      max={todayDateKey}
-                      onChange={(event) => setCustomEndDate(event.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[#DED2E7] bg-white px-3 font-body text-[14px] font-semibold normal-case tracking-normal text-vyva-text-1 outline-none focus:border-vyva-purple focus:ring-2 focus:ring-violet-100"
-                      data-testid="input-adherence-custom-end"
-                    />
-                  </label>
-                </div>
-              )}
-              <div className="mt-3">
-            {progressQuery.isFetching && progressPeriod !== "weekly" && (
-              <p className="mb-3 font-body text-[12px] font-bold text-vyva-purple" role="status">Updating progress…</p>
-            )}
-            <div
-              className="mb-[14px] overflow-hidden rounded-[18px] border border-vyva-border bg-[#FCFBF8]"
-            >
-              <div className="border-b border-vyva-border px-[16px] py-[13px]">
-                <span className="font-body text-[12px] font-semibold uppercase tracking-[0.08em] text-vyva-text-2">{t("meds.adherence.overallStats")}</span>
-              </div>
-              <div className="flex justify-around px-[18px] py-[22px]">
-                <PctRing pct={selectedPeriodPct} label={progressPeriodLabel} />
-                <PctRing
-                  pct={progressPeriod === "weekly" ? data.monthPct : data.weekPct}
-                  label={progressPeriod === "weekly" ? t("meds.adherence.last30Days") : t("meds.adherence.thisWeek")}
-                />
-              </div>
-            </div>
-
-            <div
-              className="mb-[14px] overflow-hidden rounded-[18px] border border-vyva-border bg-[#FCFBF8]"
-            >
-              <div className="border-b border-vyva-border px-[16px] py-[13px]">
-                <span className="font-body text-[12px] font-semibold uppercase tracking-[0.08em] text-vyva-text-2">
-                  {t("meds.adherence.insightsTitle")}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2 px-3 py-3">
-                {insights.map((item, index) => {
-                  const InsightIcon = item.icon;
-                  return (
-                    <div
-                      key={index}
-                      className="flex items-start gap-3 rounded-[18px] border border-vyva-border bg-white px-4 py-4"
-                    >
-                      <CanonicalFlowIcon
-                        icon={InsightIcon}
-                        tone={index === 0 ? "amber" : index === 1 ? "green" : "purple"}
-                        goldAccent={index === 1 ? "check" : "spark"}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-body text-[13px] font-semibold text-vyva-text-1">
-                          {item.title}
-                        </p>
-                        <p className="font-body text-[14px] text-vyva-text-2 mt-1">
-                          {item.body}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {progressMedications.length > 0 && (
-              <div
-                className="mb-[14px] overflow-hidden rounded-[18px] border border-vyva-border bg-[#FCFBF8]"
-              >
-                <div className="border-b border-vyva-border px-[16px] py-[13px]">
-                  <span className="font-body text-[12px] font-semibold uppercase tracking-[0.08em] text-vyva-text-2">{t("meds.adherence.perMedication")}</span>
-                </div>
-                {sortedProgressMedications.map((med, i) => {
-                  const streakLabel =
-                    med.streak === 0
-                      ? t("meds.adherence.streakZero")
-                      : t("meds.adherence.streak", { days: med.streak });
-                  const missedCount = med.dailyStatus.filter((status) => status === "missed").length;
-                  const adherencePct = med.scheduled > 0 ? Math.round((med.taken / med.scheduled) * 100) : 0;
-                  const pctTone =
-                    adherencePct >= 80
-                      ? { bg: "#ECFDF5", color: "#0A7C4E", bar: "#0A7C4E" }
-                      : adherencePct >= 50
-                        ? { bg: "#FEF3C7", color: "#C9890A", bar: "#C9890A" }
-                        : { bg: "#FEF2F2", color: "#DC2626", bar: "#DC2626" };
-
-                  return (
-                    <div
-                      key={i}
-                      className={`px-[18px] py-[16px] border-b border-vyva-border last:border-b-0 ${focusedMedication?.name === med.name ? "bg-emerald-50 ring-2 ring-inset ring-emerald-200" : ""}`}
-                      data-testid={`card-med-adherence-${i}`}
-                    >
-                      <div className="flex items-start justify-between gap-3 mb-3">
-                        <div className="flex-1 min-w-0">
-                          <p className="font-body text-[16px] font-semibold text-vyva-text-1 leading-tight">{med.name}</p>
-                          {med.dosage && (
-                            <p className="font-body text-[13px] text-vyva-text-2 mt-0.5">{med.dosage}</p>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                          <span
-                            className="font-body text-[12px] font-medium px-2.5 py-1 rounded-full"
-                            style={{ background: "#EDE9FE", color: "#6B21A8" }}
-                          >
-                            {streakLabel}
-                          </span>
-                          <span
-                            className="font-body text-[12px] font-semibold px-2.5 py-1 rounded-full"
-                            style={{ background: pctTone.bg, color: pctTone.color }}
-                          >
-                            {adherencePct}%
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="font-body text-[13px] text-vyva-text-2">
-                          {med.taken} {t("meds.adherence.taken")} / {med.scheduled} {t("meds.adherence.scheduled")}
-                        </span>
-                        {missedCount > 0 && (
-                          <span className="font-body text-[12px] font-medium" style={{ color: "#DC2626" }}>
-                            {missedCount} {t("meds.adherence.statusMissed").toLowerCase()}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="w-full h-[8px] rounded-full mb-4" style={{ background: "#F3F4F6" }}>
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.min(100, adherencePct)}%`,
-                            background: pctTone.bar,
-                          }}
-                        />
-                      </div>
-
-                      {progressPeriod === "weekly" ? (
-                      <div>
-                        <p className="font-body text-[12px] text-vyva-text-2 mb-2 font-medium uppercase tracking-wide">
-                          {t("meds.adherence.weeklyView")}
-                        </p>
-                        <div className="flex items-center justify-between gap-1">
-                          {med.dailyStatus.map((status, di) => {
-                            const dotTitle =
-                              status === "taken"
-                                ? t("meds.adherence.statusTaken")
-                                : status === "missed"
-                                ? t("meds.adherence.statusMissed")
-                                : t("meds.adherence.statusNoSchedule");
-                            return (
-                              <div key={di} className="flex flex-col items-center gap-1">
-                                <AdherenceDot status={status} title={dotTitle} />
-                                <span className="font-body text-[10px] text-vyva-text-2">{dayLabels[di] ?? di}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <div className="flex items-center gap-3 mt-3 flex-wrap">
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#0A7C4E" }} />
-                            <span className="font-body text-[11px] text-vyva-text-2">{t("meds.adherence.statusTaken")}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#DC2626" }} />
-                            <span className="font-body text-[11px] text-vyva-text-2">{t("meds.adherence.statusMissed")}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#D1D5DB" }} />
-                            <span className="font-body text-[11px] text-vyva-text-2">{t("meds.adherence.statusNoSchedule")}</span>
-                          </div>
-                        </div>
-                      </div>
-                      ) : (
-                        <div className="rounded-[14px] bg-[#F7F2FA] px-3 py-2.5">
-                          <p className="font-body text-[12px] font-bold uppercase tracking-[0.06em] text-vyva-purple">
-                            {progressPeriodLabel}
-                          </p>
-                          <p className="mt-1 font-body text-[13px] font-medium text-vyva-text-2">
-                            {med.taken} doses recorded from {med.scheduled} scheduled doses.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-              <button
-                data-testid="button-adherence-share"
-                onClick={handleShare}
-                className="vyva-tap flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[18px] bg-vyva-purple px-4 font-body text-[15px] font-black text-white shadow-[0_10px_22px_rgba(107,33,168,0.18)]"
-              >
-                <Copy size={18} aria-hidden="true" />
-                {t("meds.adherence.shareButton")}
-              </button>
-              </div>
-            </section>
+            <button type="button" className={`vyva-tap mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-[17px] font-bold ${accent}`}
+              data-testid="button-adherence-share" onClick={handleShare}>
+              <Share2 size={19} aria-hidden="true" />
+              {t("meds.adherence.shareButton")}
+            </button>
           </>
         )}
       </div>

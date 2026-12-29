@@ -1,42 +1,44 @@
 import crypto from "node:crypto";
 
 export const HEALTH_PHONE_ID = "1415540394986232";
-export type HealthInbound = { id: string; from: string; receivedAt: string; text: string; type: string; replyTo: string | null };
-export type HealthDelivery = { id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
+export type HealthInbound = { payload?: string; id: string; from: string; receivedAt: string; text: string; type: string; replyTo: string | null };
+export type HealthDelivery = { callback?: string; id: string; recipient: string; status: "sent" | "delivered" | "read" | "failed"; at: string; errors: Array<{ code: number; title: string; details: string }> };
 export const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function validHealthSignature(raw: Buffer, signature: string, secret: string) {
   if (!secret || !/^sha256=[a-f0-9]{64}$/.test(signature)) return false;
   const expected = crypto.createHmac("sha256", secret).update(raw).digest();
   return crypto.timingSafeEqual(expected, Buffer.from(signature.slice(7), "hex"));
 }
-export function healthInboundMessages(payload: unknown): HealthInbound[] {
+export function healthInboundMessages(payload: unknown, phoneId = HEALTH_PHONE_ID, accountId?: string): HealthInbound[] {
   const root = record(payload);
   if (root.object !== "whatsapp_business_account") return [];
   const result: HealthInbound[] = [];
   for (const entry of Array.isArray(root.entry) ? root.entry : []) {
+    if (accountId && record(entry).id !== accountId) continue;
     for (const change of Array.isArray(record(entry).changes) ? record(entry).changes as unknown[] : []) {
       const value = record(record(change).value);
-      if (record(change).field !== "messages" || record(value.metadata).phone_number_id !== HEALTH_PHONE_ID) continue;
+      if (record(change).field !== "messages" || record(value.metadata).phone_number_id !== phoneId) continue;
       for (const item of Array.isArray(value.messages) ? value.messages : []) {
         const m = record(item);
         const time = typeof m.timestamp === "string" && /^\d{10}$/.test(m.timestamp) ? Number(m.timestamp) * 1000 : NaN;
         if (typeof m.id !== "string" || !/^wamid\.[A-Za-z0-9_+=/.-]{1,400}$/.test(m.id) || typeof m.from !== "string" || !/^\d{8,15}$/.test(m.from) || !Number.isFinite(time)) continue;
         const type = typeof m.type === "string" ? m.type : "unknown";
         const text = type === "text" ? record(m.text).body : type === "interactive" ? record(record(m.interactive).button_reply).title || record(record(m.interactive).list_reply).title : type === "button" ? record(m.button).text : "";
-        result.push({ id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof record(m.context).id === "string" ? String(record(m.context).id) : null });
+        result.push({ ...(type==="button"&&typeof record(m.button).payload==="string"&&/^(weekly|brain|wellness|med):/.test(String(record(m.button).payload))?{payload:String(record(m.button).payload)}:{}), id: m.id, from: `+${m.from}`, receivedAt: new Date(time).toISOString(), text: typeof text === "string" ? text.slice(0, 4000) : "", type, replyTo: typeof record(m.context).id === "string" ? String(record(m.context).id) : null });
       }
     }
   }
   return result;
 }
-export function healthDeliveryStatuses(payload: unknown): HealthDelivery[] {
+export function healthDeliveryStatuses(payload: unknown, phoneId = HEALTH_PHONE_ID, accountId?: string): HealthDelivery[] {
   const root = record(payload);
   if (root.object !== "whatsapp_business_account") return [];
   const result: HealthDelivery[] = [];
   for (const entry of Array.isArray(root.entry) ? root.entry : []) {
+    if (accountId && record(entry).id !== accountId) continue;
     for (const change of Array.isArray(record(entry).changes) ? record(entry).changes as unknown[] : []) {
       const value = record(record(change).value);
-      if (record(change).field !== "messages" || record(value.metadata).phone_number_id !== HEALTH_PHONE_ID) continue;
+      if (record(change).field !== "messages" || record(value.metadata).phone_number_id !== phoneId) continue;
       for (const item of Array.isArray(value.statuses) ? value.statuses : []) {
         const s = record(item);
         if (typeof s.id !== "string" || !/^wamid\.[A-Za-z0-9_+=/.-]{1,400}$/.test(s.id) || typeof s.recipient_id !== "string" || !/^\d{8,15}$/.test(s.recipient_id) || typeof s.timestamp !== "string" || !/^\d{10}$/.test(s.timestamp) || !["sent","delivered","read","failed"].includes(String(s.status))) continue;
@@ -44,7 +46,7 @@ export function healthDeliveryStatuses(payload: unknown): HealthDelivery[] {
           const e = record(error);
           return {code: typeof e.code === "number" ? e.code : 0, title: String(e.title || "").slice(0,500), details: String(record(e.error_data).details || "").slice(0,1500)};
         });
-        result.push({id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
+        result.push({...(typeof s.biz_opaque_callback_data === "string" ? {callback:s.biz_opaque_callback_data} : {}),id:s.id, recipient:`+${s.recipient_id}`, status:s.status as HealthDelivery["status"], at:new Date(Number(s.timestamp)*1000).toISOString(),errors});
       }
     }
   }

@@ -201,7 +201,7 @@ export function resolvePreventiveOutboundCallFlag(input: {
       });
     }
     const expiry = parseStrictUtcExpiry(input.env[PREVENTIVE_OUTBOUND_CALL_FLAG_ENV.expiresAt], input.now);
-    if (!expiry.ok) {
+    if (expiry.ok === false) {
       return disabled(
         requestedMode,
         expiry.reason === "expired" ? "preventive_outbound_call_expired" : "preventive_outbound_call_expiry_invalid",

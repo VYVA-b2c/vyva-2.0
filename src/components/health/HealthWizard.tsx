@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, MouseEventHandler, ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +14,7 @@ export function HealthWizardShell({ children, className, contentClassName, conte
   return (
     <div
       className={cn(
-        "min-h-full bg-[linear-gradient(180deg,var(--vyva-sky-a)_0%,var(--vyva-sky-b)_100%)]",
+        "min-h-full vyva-light-surface",
         className,
       )}
     >
@@ -174,7 +174,7 @@ type HealthWizardChoiceTileProps = {
   icon?: ReactNode;
   selected?: boolean;
   disabled?: boolean;
-  onClick?: () => void;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
   className?: string;
   testId?: string;
 };

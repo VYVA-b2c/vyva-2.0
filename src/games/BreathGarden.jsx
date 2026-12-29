@@ -1,3 +1,5 @@
+import { CoachMemoryLink } from "@/components/MemoryAccess";
+import BrainGameCompletionDialog from "./shared/BrainGameCompletionDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Headphones, Loader2, Pause, Play, Eye } from "lucide-react";
 import { useLanguage } from "@/i18n";
@@ -285,8 +287,8 @@ export default function BreathGarden({
   userId,
   onExit,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
 }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
@@ -659,14 +661,14 @@ export default function BreathGarden({
       <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col" style={{ color: BRAND.ink }}>
         {screen === "setup" ? (
           <section className="rounded-[28px] border border-[#EEE8F1] bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-6">
-            <div className="mx-auto h-[160px] w-full max-w-[590px] overflow-hidden rounded-[24px] sm:h-[190px]">
+            <div className="mx-auto h-[116px] w-full max-w-[590px] overflow-hidden rounded-[24px] sm:h-[190px]">
               <GardenVisual />
             </div>
             <h2 className="mt-4 font-display text-[25px] font-semibold leading-tight tracking-[-0.03em] sm:text-[28px]">
               {t("games.breathGarden.setupTitle", "A quiet moment to breathe")}
             </h2>
-            <p className="mx-auto mt-1.5 max-w-[470px] text-[14px] font-semibold leading-relaxed sm:text-[15px]" style={{ color: BRAND.muted }}>
-              {t("games.breathGarden.setupGuidance", "Breathe comfortably—there is no need to match the circle perfectly.")}
+            <p className="mx-auto mt-1.5 max-w-[470px] text-[16px] font-semibold leading-snug" style={{ color: BRAND.muted }}>
+              {t("games.breathGarden.setupGuidance", "Follow the circle at your own pace.")}
             </p>
             <fieldset className="mx-auto mt-4 max-w-[360px]">
               <legend className="mb-2 text-[13px] font-extrabold" style={{ color: BRAND.muted }}>
@@ -682,7 +684,7 @@ export default function BreathGarden({
               <legend className="mb-2 text-[13px] font-extrabold" style={{ color: BRAND.muted }}>
                 {t("games.breathGarden.chooseGuidance", "Guidance")}
               </legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 <GuidanceChoice
                   mode="guided"
                   selected={guidanceMode === "guided"}
@@ -714,28 +716,24 @@ export default function BreathGarden({
               <Play size={20} fill="currentColor" aria-hidden="true" />
               {t("common.start", "Start")}
             </button>
+            {!assessmentPractice && userId && <CoachMemoryLink />}
           </section>
         ) : null}
 
         {screen === "playing" ? (
-          <section className="flex flex-1 flex-col rounded-[28px] border border-[#EEE8F1] bg-white p-5 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-7">
-            <div className="flex items-center justify-between gap-4 px-1">
-              <span className="rounded-full bg-[#F6F1F8] px-3.5 py-2 text-[14px] font-extrabold" style={{ color: BRAND.muted }}>{formatClock(remainingSeconds)}</span>
-              <span className="text-[13px] font-bold" style={{ color: BRAND.muted }}>
-                {selectedDuration / 60} {selectedDuration === 60 ? t("games.breathGarden.minute", "minute") : t("games.breathGarden.minutes", "minutes")}
-              </span>
-            </div>
-            <div className="mx-auto mt-4 h-[300px] w-full max-w-[610px] overflow-hidden rounded-[28px] sm:h-[360px]">
+          <section className="flex flex-1 flex-col rounded-[28px] border border-[#EEE8F1] bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-7">
+            <p className="mx-auto rounded-full bg-[#F3E8FF] px-4 py-1 text-[18px] font-bold tabular-nums text-[#6B21A8]">{formatClock(remainingSeconds)}</p>
+            <div className="mx-auto mt-3 h-[clamp(196px,36dvh,300px)] w-full max-w-[610px] overflow-hidden rounded-[28px] sm:h-[360px]">
               <GardenVisual phase={paused ? "rest" : phase.phase} phaseProgress={phase.progress} reducedMotion={reducedMotion} />
             </div>
-            <div className="mt-5" aria-live="polite" aria-atomic="true">
+            <div className="mt-3" aria-live="polite" aria-atomic="true">
               <p className="font-display text-[31px] font-semibold leading-tight tracking-[-0.03em] sm:text-[36px]" style={{ color: paused ? BRAND.muted : BRAND.teal }}>{phaseLabel}</p>
               <div className="mx-auto mt-3 h-1.5 max-w-[320px] overflow-hidden rounded-full bg-[#EEE8F1]">
                 <div className="h-full rounded-full bg-[#6B21A8] transition-[width] duration-300 ease-linear" style={{ width: `${clamp((elapsedMs / (selectedDuration * 1000)) * 100, 0, 100)}%` }} />
               </div>
             </div>
             {guidanceMode === "guided" ? (
-              <p className="mt-3 text-[13px] font-bold" style={{ color: audioWarning ? "#92400E" : BRAND.muted }} role="status">
+              <p className="mt-3 text-[16px] font-bold" style={{ color: audioWarning ? "#92400E" : BRAND.muted }} role="status">
                 {audioWarning || (voiceMuted
                   ? t("games.breathGarden.guidanceMuted", "Voice guidance muted")
                   : audioStatus === "loading"
@@ -747,8 +745,8 @@ export default function BreathGarden({
                         : t("games.breathGarden.guidedByMarco", "Guided by VYVA"))}
               </p>
             ) : null}
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <button type="button" onClick={togglePause} className="vyva-tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-[#DCCBE9] bg-white px-5 text-[16px] font-extrabold text-[#6B21A8]">
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button type="button" onClick={togglePause} className="vyva-tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-[#DCCBE9] bg-white px-2 text-[16px] font-extrabold text-[#6B21A8]">
                 {paused ? <Play size={19} fill="currentColor" aria-hidden="true" /> : <Pause size={19} fill="currentColor" aria-hidden="true" />}
                 {paused ? t("games.breathGarden.resume", "Resume") : t("games.breathGarden.pause", "Pause")}
               </button>
@@ -760,29 +758,23 @@ export default function BreathGarden({
         ) : null}
 
         {screen === "completion" ? (
-          <section className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-[28px] border border-[#EEE8F1] bg-white p-6 text-center shadow-[0_18px_46px_rgba(54,35,78,0.09)] sm:p-9">
-            <div className="grid h-[76px] w-[76px] place-items-center rounded-[24px] bg-[#E8F8F3] text-[#0F766E] shadow-[0_12px_28px_rgba(15,118,110,0.12)]"><Check size={38} strokeWidth={2.6} aria-hidden="true" /></div>
-            <h2 className="mt-6 font-display text-[31px] font-semibold leading-tight tracking-[-0.03em] sm:text-[36px]">{t("games.breathGarden.completionTitle", "Breathing complete")}</h2>
-            <p className="mt-2 text-[17px] font-semibold" style={{ color: BRAND.muted }}>
-              {t("games.breathGarden.completionSummary", "{time} of calm breathing.", { time: formatCompletedTime(completedSeconds, t) })}
-            </p>
-            {completionReason === "finished_early" ? <p className="mt-2 text-[14px] font-bold" style={{ color: BRAND.teal }}>{t("games.breathGarden.earlyFinishNote", "A shorter pause still counts.")}</p> : null}
-            {saveWarning ? <p className="mt-4 text-[14px] font-bold text-[#92400E]">{saveWarning}</p> : null}
-            <div className="mt-8 w-full max-w-[520px] space-y-3">
-              <button type="button" onClick={() => {
-                if (agentGuidanceRef.current) voice?.stopVoice();
-                agentGuidanceRef.current = false;
-                onExit?.();
-              }} className="vyva-tap min-h-[56px] w-full rounded-full bg-[#6B21A8] px-6 text-[18px] font-extrabold text-white shadow-[0_14px_28px_rgba(107,33,168,0.20)]">
-                {assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : t("common.done", "Done")}
-              </button>
-              {!assessmentPractice ? (
-                <button type="button" onClick={breatheAgain} className="vyva-tap min-h-[52px] w-full rounded-full border border-[#DCCBE9] bg-white px-6 text-[17px] font-extrabold text-[#6B21A8]">{t("games.breathGarden.breatheAgain", "Breathe again")}</button>
-              ) : onAssessmentPracticeReturn ? (
-                <button type="button" onClick={onAssessmentPracticeReturn} className="vyva-tap min-h-[52px] w-full rounded-full border border-[#DCCBE9] bg-white px-6 text-[17px] font-extrabold text-[#6B21A8]">{t("common.done", "Done")}</button>
-              ) : null}
-            </div>
-          </section>
+          <BrainGameCompletionDialog
+            embedded
+            gameName={t("games.breathGarden.title", "Breath Garden")}
+            title={t("games.breathGarden.completionTitle", "Breathing complete")}
+            summary={t("games.breathGarden.completionSummary", "{time} of calm breathing.", { time: formatCompletedTime(completedSeconds, t) })}
+            notice={saveWarning || (completionReason === "finished_early" ? t("games.breathGarden.earlyFinishNote", "A shorter pause still counts.") : undefined)}
+            continueLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : t("common.done", "Done")}
+            onContinue={() => {
+              if (agentGuidanceRef.current) voice?.stopVoice();
+              agentGuidanceRef.current = false;
+              onExit?.();
+            }}
+            replayLabel={!assessmentPractice ? t("games.breathGarden.breatheAgain", "Breathe again") : undefined}
+            onReplay={!assessmentPractice ? breatheAgain : undefined}
+            anotherLabel={assessmentPractice ? t("common.done", "Done") : undefined}
+            onAnother={assessmentPractice ? onAssessmentPracticeReturn : undefined}
+          />
         ) : null}
       </div>
     </BrainCoachActivityShell>

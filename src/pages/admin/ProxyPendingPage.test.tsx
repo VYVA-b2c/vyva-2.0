@@ -160,7 +160,7 @@ function renderPage(data: TestAdminData = { pending: [], confirmed: [confirmedCa
 
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/proxy-pending"]}>
+      <MemoryRouter initialEntries={["/admin/proxy-pending"]}>
         <ProxyPendingPage />
       </MemoryRouter>
     </QueryClientProvider>,

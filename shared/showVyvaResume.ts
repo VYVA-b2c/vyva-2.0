@@ -19,7 +19,7 @@ function payloadStringList(payload: Record<string, unknown> | null | undefined, 
   for (const key of keys) {
     const value = payload[key];
     if (Array.isArray(value)) {
-      return value.filter((entry): entry is string => typeof entry === "string" && entry.trim()).map((entry) => entry.trim());
+      return value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0).map((entry) => entry.trim());
     }
   }
   return [];

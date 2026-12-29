@@ -1,7 +1,7 @@
 const copy = {
   "Home address": ["Dirección de casa", "Adresse du domicile", "Wohnadresse", "Indirizzo di casa", "Morada"],
   "Local help": ["Ayuda local", "Aide locale", "Hilfe vor Ort", "Aiuto locale", "Ajuda local"],
-  "VYVA uses your address for safety features, local services, and emergency support only when needed.": ["VYVA utiliza tu dirección para seguridad, servicios locales y ayuda urgente solo cuando sea necesario.", "VYVA utilise votre adresse pour la sécurité, les services locaux et les urgences uniquement si nécessaire.", "VYVA verwendet Ihre Adresse nur bei Bedarf für Sicherheit, lokale Dienste und Notfallhilfe.", "VYVA usa il tuo indirizzo per sicurezza, servizi locali ed emergenze solo quando necessario.", "A VYVA usa a sua morada para segurança, serviços locais e emergências apenas quando necessário."],
+  "VYVA uses this address for local services and safety or emergency support when needed.": ["VYVA utiliza tu dirección para seguridad, servicios locales y ayuda urgente solo cuando sea necesario.", "VYVA utilise votre adresse pour la sécurité, les services locaux et les urgences uniquement si nécessaire.", "VYVA verwendet Ihre Adresse nur bei Bedarf für Sicherheit, lokale Dienste und Notfallhilfe.", "VYVA usa il tuo indirizzo per sicurezza, servizi locali ed emergenze solo quando necessario.", "A VYVA usa a sua morada para segurança, serviços locais e emergências apenas quando necessário."],
   "Safety": ["Seguridad", "Sécurité", "Sicherheit", "Sicurezza", "Segurança"],
   "Local services": ["Servicios locales", "Services locaux", "Lokale Dienste", "Servizi locali", "Serviços locais"],
   "Private": ["Privado", "Privé", "Privat", "Privato", "Privado"],

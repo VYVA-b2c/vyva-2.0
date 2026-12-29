@@ -150,7 +150,7 @@ function renderCommunityActivities(initialEntry = "/social-rooms/activities") {
 
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initialEntry]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/social-rooms/activities" element={<CommunityActivitiesScreen />} />
           <Route path="/social-rooms" element={<LocationProbe />} />

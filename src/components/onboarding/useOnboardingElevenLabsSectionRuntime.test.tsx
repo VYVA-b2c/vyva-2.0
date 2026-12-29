@@ -52,7 +52,7 @@ describe("useOnboardingElevenLabsSectionRuntime", () => {
   it.each(PROFILE_ONBOARDING_AGENT_SECTION_IDS)(
     "starts the shared ElevenLabs onboarding agent for %s",
     async (sectionId) => {
-      let mode: OnboardingAgentMode = "touch";
+      let mode: OnboardingAgentMode = "tactile";
       const setCompanionMode = vi.fn((next: OnboardingAgentMode) => {
         mode = next;
       });

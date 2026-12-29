@@ -1422,7 +1422,6 @@ export default function LongevityScreen({ backPath = "/health" }: LongevityScree
           onClick={leavePrevention}
           testId="button-prevention-back"
           ariaLabel={t("health.prevention.back", "Back to My Health")}
-          variant="quiet"
         />
         <h1 className={["truncate text-center font-display text-[24px] font-semibold leading-tight tracking-[-0.03em]", isDark ? "text-[#FFF8FF]" : "text-[#241C30]"].join(" ")}>
           {t("health.prevention.title", "Longevity")}

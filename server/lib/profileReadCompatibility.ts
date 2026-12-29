@@ -169,7 +169,7 @@ export async function selectProfileByDatabaseColumns(
   const withStableKeys: CompatibleProfileRow = { id: row.id };
   for (const column of requestedColumns) {
     if (column === "id") continue;
-    withStableKeys[column] = null;
+    Object.assign(withStableKeys, { [column]: null });
   }
   return { ...withStableKeys, ...row };
 }

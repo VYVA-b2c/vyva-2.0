@@ -22,17 +22,17 @@ type WhoForCopy = {
 const COPY: Record<LanguageCode, WhoForCopy> = {
   en: {
     eyebrow: "Profile setup",
-    title: "Set up your VYVA profile",
-    subtitle: "One last setup detail so VYVA knows whose care profile to create.",
+    title: "Who is VYVA for?",
+    subtitle: "Choose whose profile to set up.",
     continue: "Continue",
     saving: "Setting up...",
     choices: {
       self: {
-        title: "For me",
+        title: "Me",
         subtitle: "Create a profile for my own health, reminders, and support.",
       },
       someone_else: {
-        title: "For someone I support",
+        title: "Someone I support",
         subtitle: "Create a profile for a family member or person I care for.",
       },
     },
@@ -200,14 +200,8 @@ export default function WhoForStep() {
         onClick: handleContinue,
       }}
       error={{ testId: "text-who-for-error", message: error }}
-      eyebrow={copy.eyebrow}
       headerAlign="center"
-      headerIcon={
-        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[24px] bg-[#F5F3FF] text-vyva-purple shadow-[0_16px_40px_rgba(107,33,168,0.12)]">
-          <HeartHandshake size={30} />
-        </div>
-      }
-      maxWidthClassName="max-w-[540px]"
+      headerIcon={<HeartHandshake />}
       subtitle={copy.subtitle}
       title={copy.title}
     >
@@ -220,6 +214,7 @@ export default function WhoForStep() {
               <button
                 key={choice.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelected(choice.id)}
                 data-testid={choice.testId}
                 className={`flex w-full items-center gap-4 rounded-[24px] border-2 p-4 text-left transition ${

@@ -634,8 +634,8 @@ const SPECIALIST_TO_ACTION_TYPE: Record<VoiceSpecialistTransferDomain, keyof typ
 };
 
 const REGISTRY_ENTRIES = Object.values(VOICE_ACTION_REGISTRY);
-const ACTION_ID_TO_ENTRY = new Map(REGISTRY_ENTRIES.map((entry) => [entry.id, entry]));
-const ROUTE_TO_ENTRY = new Map(REGISTRY_ENTRIES.map((entry) => [entry.route, entry]));
+const ACTION_ID_TO_ENTRY = new Map<string, VoiceActionRegistryEntry>(REGISTRY_ENTRIES.map((entry) => [entry.id, entry]));
+const ROUTE_TO_ENTRY = new Map<string, VoiceActionRegistryEntry>(REGISTRY_ENTRIES.map((entry) => [entry.route, entry]));
 const ACTION_TYPE_TO_ENTRY = (() => {
   const map = new Map<string, VoiceActionRegistryEntry>();
   REGISTRY_ENTRIES.forEach((entry) => {

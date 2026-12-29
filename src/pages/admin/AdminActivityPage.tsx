@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Filter, RefreshCw, Search, XCircle } from "lucide-react";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 import { apiFetch } from "@/lib/queryClient";
 
@@ -188,7 +187,6 @@ export default function AdminActivityPage() {
           {message && <span className="rounded-xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700">{message}</span>}
         </AdminPageHeader>
 
-        <AdminMenu />
 
         <section className="mt-5 grid gap-3 md:grid-cols-4">
           <SummaryCard label="Events loaded" value={summary.total} />
@@ -301,7 +299,7 @@ export default function AdminActivityPage() {
               <h2 className="mt-1 font-serif text-3xl leading-tight">Activity log</h2>
               <p className="mt-1 text-sm text-[#7d6b65]" data-testid="admin-activity-visible-count">{filteredItems.length} visible of {items.length} loaded events.</p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-[minmax(220px,360px)_180px_180px_auto]">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,360px)_180px_180px_auto]">
               <label className="relative block">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9b8b85]" size={16} />
                 <input

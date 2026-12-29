@@ -22,6 +22,7 @@ import type {
   ParticipationEventFormat,
   ParticipationEventRecommendation,
   ParticipationEventResponseAction,
+  ParticipationFitReason,
   ParticipationPulse,
   SocialLanguage,
 } from "./types";
@@ -43,13 +44,15 @@ type CuratedEventsExperienceProps = {
   afterEvents?: ReactNode;
 };
 
-function participationLanguage(language?: string | null): SocialLanguage {
+type ParticipationLanguage = Extract<SocialLanguage, "es" | "en" | "de">;
+
+function participationLanguage(language?: string | null): ParticipationLanguage {
   const base = language?.split("-")[0]?.toLowerCase();
   if (base === "es" || base === "de") return base;
   return "en";
 }
 
-const copyByLanguage: Record<SocialLanguage, {
+const copyByLanguage: Record<ParticipationLanguage, {
   back: string;
   loading: string;
   error: string;
@@ -187,7 +190,7 @@ const copyByLanguage: Record<SocialLanguage, {
   },
 };
 
-type CuratedActivitiesCopy = (typeof copyByLanguage)[SocialLanguage];
+type CuratedActivitiesCopy = (typeof copyByLanguage)[ParticipationLanguage];
 
 function uniqueEvents<T extends ParticipationEvent>(events: T[]): T[] {
   const seen = new Set<string>();

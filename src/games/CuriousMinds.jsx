@@ -1,3 +1,4 @@
+import { CoachIntro, CoachCue } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, Check, CircleHelp, MessageCircle, PartyPopper, RefreshCw, Sparkles } from "lucide-react";
 import { useLanguage } from "@/i18n";
@@ -131,8 +132,8 @@ export default function CuriousMinds({
   onExit,
   previewData = null,
   assessmentPractice = null,
-  onAssessmentPracticeComplete,
-  onAssessmentPracticeReturn,
+  onAssessmentPracticeComplete = null,
+  onAssessmentPracticeReturn = null,
 }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
@@ -405,37 +406,15 @@ export default function CuriousMinds({
     >
       <div className="mx-auto w-full max-w-[720px] pb-[calc(7rem+env(safe-area-inset-bottom))]" style={{ color: BRAND.ink }}>
         {screen === "tutorial" ? (
-          <section className="mt-6 rounded-[28px] border bg-white p-5 text-center shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <h2 className="font-display text-[36px] leading-tight sm:text-[42px]">{t("games.curiousMinds.tutorialTitle", "How it works")}</h2>
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {[
-                { Icon: Sparkles, label: t("games.curiousMinds.tutorialGuess", "Guess first"), bg: "#FAF7FF" },
-                { Icon: MessageCircle, label: t("games.curiousMinds.tutorialIdeas", "Share ideas"), bg: "#F0FDFA" },
-                { Icon: RefreshCw, label: t("games.curiousMinds.tutorialRemember", "Remember later"), bg: "#FFF7ED" },
-              ].map(({ Icon, label, bg }, index) => (
-                <div key={label} className="relative rounded-[22px] px-4 py-5" style={{ background: bg }}>
-                  <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-black text-white" style={{ background: BRAND.purple }}>
-                    {index + 1}
-                  </span>
-                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-vyva-purple">
-                    <Icon size={28} aria-hidden="true" />
-                  </span>
-                  <p className="mt-3 text-[20px] font-black leading-tight text-vyva-text-1">{label}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mx-auto mt-5 max-w-[28ch] text-[20px] font-bold leading-snug" style={{ color: BRAND.muted }}>
-              {t("games.curiousMinds.tutorialPace", "There are no wrong answers. Take your time.")}
-            </p>
-            <button
-              type="button"
-              onClick={closeTutorial}
-              className="mt-7 min-h-[72px] w-full rounded-full px-6 text-[24px] font-black text-white shadow-vyva-card"
-              style={{ background: BRAND.purple }}
-            >
-              {t("games.curiousMinds.tutorialUnderstand", "I understand")}
-            </button>
-          </section>
+          <CoachIntro
+            title={t("games.curiousMinds.tutorialTitle", "How it works")}
+            action={t("games.curiousMinds.tutorialUnderstand", "I understand")}
+            onStart={closeTutorial}
+          >
+            <CoachCue icon={<Sparkles size={27} />}>{t("games.curiousMinds.tutorialGuess", "Guess first")}</CoachCue>
+            <CoachCue icon={<MessageCircle size={27} />} gold>{t("games.curiousMinds.tutorialIdeas", "Share ideas")}</CoachCue>
+            <CoachCue icon={<RefreshCw size={27} />}>{t("games.curiousMinds.tutorialRemember", "Remember later")}</CoachCue>
+          </CoachIntro>
         ) : null}
 
         {screen === "error" ? (
@@ -455,20 +434,14 @@ export default function CuriousMinds({
         ) : null}
 
         {screen === "hook" ? (
-          <section className="mt-3 rounded-[28px] border bg-white p-5 text-center shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <div className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-[22px]" style={{ background: BRAND.softPurple, color: BRAND.purple }}>
-              <Sparkles size={40} aria-hidden="true" />
+          <section className="rounded-[26px] border bg-white p-4 text-center text-[#2B2233] shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            <div className="mx-auto flex size-14 items-center justify-center rounded-[22px]" style={{ background: BRAND.softPurple, color: BRAND.purple }}>
+              <Sparkles size={30} aria-hidden="true" />
             </div>
-            <p className="mt-3 text-[20px] font-black sm:text-[22px]" style={{ color: BRAND.purple }}>
-              {t("games.curiousMinds.hookIntro", "Here's something curious...")}
-            </p>
 
             {!hookRevealed ? (
               <>
-                <h1 className="mx-auto mt-4 max-w-[23ch] font-display text-[30px] leading-[1.12] sm:text-[34px]">{hook?.fact_prompt}</h1>
-                <p className="mt-3 text-[18px] font-bold sm:text-[20px]" style={{ color: BRAND.muted }}>
-                  {t("games.curiousMinds.guessFirst", "Try to guess before I tell you")}
-                </p>
+                <h1 className="mx-auto mt-4 max-w-[23ch] font-display text-balance text-[24px] font-semibold leading-tight sm:text-[34px]">{hook?.fact_prompt}</h1>
                 <div className="mt-4">
                   <DualInput
                     compact
@@ -497,7 +470,7 @@ export default function CuriousMinds({
                 <button
                   type="button"
                   onClick={() => setScreen("wonder")}
-                  className="mt-7 min-h-[72px] w-full rounded-full px-6 text-[24px] font-black text-white shadow-vyva-card"
+                  className="mt-5 min-h-[56px] w-full rounded-full px-4 text-[20px] font-black text-white shadow-vyva-card"
                   style={{ background: BRAND.purple }}
                 >
                   {t("common.continue", "Continue")}
@@ -508,16 +481,16 @@ export default function CuriousMinds({
         ) : null}
 
         {screen === "wonder" ? (
-          <section className="mt-3 rounded-[28px] border bg-white p-5 text-center shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <div className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-[22px]" style={{ background: "#FFF7ED", color: "#B45309" }}>
-              <BrainCircuit size={40} aria-hidden="true" />
+          <section className="rounded-[26px] border bg-white p-4 text-center text-[#2B2233] shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            <div className="mx-auto flex size-14 items-center justify-center rounded-[22px]" style={{ background: "#FFF7ED", color: "#B45309" }}>
+              <BrainCircuit size={30} aria-hidden="true" />
             </div>
-            <h1 className="mx-auto mt-4 max-w-[25ch] font-display text-[30px] leading-[1.12] sm:text-[34px]">{prompt?.prompt_text}</h1>
+            <h1 className="mx-auto mt-4 max-w-[25ch] font-display text-balance text-[24px] font-semibold leading-tight sm:text-[34px]">{prompt?.prompt_text}</h1>
 
             {ideas.length > 0 ? (
-              <div className="mt-6 flex flex-wrap justify-center gap-3" aria-live="polite">
+              <div className="mt-3 flex max-h-32 flex-wrap justify-center gap-2 overflow-y-auto" aria-live="polite">
                 {ideas.map((idea, index) => (
-                  <span key={`${idea.text}-${index}`} className="rounded-[18px] border border-[#D8B4FE] bg-[#F3E8FF] px-4 py-3 text-[22px] font-black text-[#4C1D95]">
+                  <span key={`${idea.text}-${index}`} className="rounded-[18px] border border-[#D8B4FE] bg-[#F3E8FF] px-3 py-2 text-[17px] font-bold text-[#4C1D95] [overflow-wrap:anywhere]">
                     {idea.text}
                   </span>
                 ))}
@@ -525,12 +498,12 @@ export default function CuriousMinds({
             ) : null}
 
             {lastEncouragement ? (
-              <p className="mt-5 text-[26px] font-black" style={{ color: BRAND.teal }}>
+              <p className="mt-3 text-[20px] font-black" style={{ color: BRAND.teal }}>
                 {lastEncouragement}
               </p>
             ) : null}
 
-            <div className="mt-6">
+            <div className="mt-3">
               <DualInput
                 compact
                 value={ideaText}
@@ -548,7 +521,7 @@ export default function CuriousMinds({
             <button
               type="button"
               onClick={() => setScreen("callback")}
-              className="mt-3 min-h-[64px] rounded-full px-5 font-body text-[22px] font-extrabold text-[#6B21A8] underline underline-offset-4"
+              className="mt-1 min-h-12 rounded-full px-4 font-body text-[17px] font-extrabold text-[#6B21A8] underline underline-offset-4"
             >
               {t("games.curiousMinds.doneIdeas", "I can't think of more")}
             </button>
@@ -556,17 +529,17 @@ export default function CuriousMinds({
         ) : null}
 
         {screen === "callback" ? (
-          <section className="mt-3 rounded-[28px] border bg-white p-5 text-center shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <div className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-[22px]" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
-              <RefreshCw size={40} aria-hidden="true" />
+          <section className="rounded-[26px] border bg-white p-4 text-center text-[#2B2233] shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            <div className="mx-auto flex size-14 items-center justify-center rounded-[22px]" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
+              <RefreshCw size={30} aria-hidden="true" />
             </div>
 
             {!callbackRevealed ? (
               <>
-                <h1 className="mx-auto mt-4 max-w-[25ch] font-display text-[30px] leading-[1.12] sm:text-[34px]">
+                <h1 className="mx-auto mt-4 max-w-[25ch] font-display text-balance text-[24px] font-semibold leading-tight sm:text-[34px]">
                   {t("games.curiousMinds.callbackPrompt", "Earlier I told you something curious. Do you remember what it was?")}
                 </h1>
-                <div className="mt-6">
+                <div className="mt-3">
                   <DualInput
                     compact
                     value={callbackText}
@@ -585,7 +558,7 @@ export default function CuriousMinds({
               </>
             ) : (
               <>
-                <p className="mt-5 text-[26px] font-black" style={{ color: BRAND.teal }}>
+                <p className="mt-3 text-[20px] font-black" style={{ color: BRAND.teal }}>
                   {callbackAttempted
                     ? t("games.curiousMinds.callbackAck", "That's it! Here's a reminder:")
                     : t("games.curiousMinds.callbackReminder", "No worries, here's a reminder:")}
@@ -595,7 +568,7 @@ export default function CuriousMinds({
                   type="button"
                   onClick={() => void completeSession()}
                   disabled={saving}
-                  className="mt-7 min-h-[72px] w-full rounded-full px-6 text-[24px] font-black text-white shadow-vyva-card disabled:opacity-50"
+                  className="mt-5 min-h-[56px] w-full rounded-full px-4 text-[20px] font-black text-white shadow-vyva-card disabled:opacity-50"
                   style={{ background: BRAND.purple }}
                 >
                   {t("common.continue", "Continue")}
@@ -607,15 +580,15 @@ export default function CuriousMinds({
 
         {screen === "close" ? (
           <BrainGameCompletionDialog
+            gameName={t("games.curiousMinds.title", "Curious Minds")}
             title={t("games.curiousMinds.closeTitle", "Thanks for thinking with me today!")}
-            summary={t("games.curiousMinds.closeSummary", "Today you came up with {n} different ideas.", { n: ideas.length })}
             metrics={[
               { label: t("games.curiousMinds.ideas", "Ideas"), value: ideas.length },
               { label: t("games.curiousMinds.streak", "Streak"), value: t("games.curiousMinds.streakLabel", "{n} days thinking together", { n: userState?.streak_days ?? 1 }) },
               { label: t("brainCoach.progression.milestone", "Milestone"), value: milestoneJourney.current.label },
               { label: t("brainCoach.progression.nextMilestone", "Next milestone"), value: nextMilestoneValue },
             ]}
-            details={saveWarning ? <p className="text-[15px] font-bold text-[#92400E]">{saveWarning}</p> : null}
+            notice={saveWarning}
             continueLabel={t("common.finish", "Finish")}
             replayLabel={t("common.playAgain", "Play again")}
             assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}

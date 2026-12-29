@@ -32,7 +32,7 @@ describe("Mem0 confirmed write adapter", () => {
   });
 
   it("returns the confirmed provider memory ID and forwards deterministic idempotency metadata", async () => {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_input: Parameters<typeof fetch>[0], _init?: RequestInit) => ({
       ok: true,
       json: async () => ({ id: "mem0-confirmed" }),
     }));

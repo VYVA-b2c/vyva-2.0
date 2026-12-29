@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HOME_MASTER_THEME_STORAGE_KEY } from "@/hooks/useHomeMasterTheme";
+import HelpSupport from "./HelpSupport";
 import SettingsHome from "./SettingsHome";
 
 const toastMock = vi.fn();
@@ -37,6 +39,7 @@ vi.mock("@/lib/queryClient", () => ({
 }));
 
 afterEach(() => {
+  window.localStorage.removeItem(HOME_MASTER_THEME_STORAGE_KEY);
   vi.useRealTimers();
   vi.restoreAllMocks();
   toastMock.mockClear();
@@ -44,9 +47,67 @@ afterEach(() => {
 });
 
 describe("SettingsHome action rows", () => {
+  it("opens Help from Settings and keeps support and feedback drafts separate", () => {
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <Routes>
+          <Route path="/settings" element={<SettingsHome />} />
+          <Route path="/settings/help" element={<HelpSupport />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId("button-settings-help"));
+    const support = screen.getByTestId("button-settings-contact-support");
+    const feedback = screen.getByTestId("button-settings-send-feedback");
+    expect(support.getAttribute("href")).toMatch(/^mailto:support@vyva\.life\?subject=VYVA%20support/);
+    expect(feedback.getAttribute("href")).toMatch(/^mailto:support@vyva\.life\?subject=VYVA%20app%20feedback/);
+    expect(screen.getByTestId("button-settings-privacy-policy")).toHaveAttribute("href", "https://vyva.life/privacypolicy");
+    expect(screen.getByTestId("button-settings-terms-of-service")).toHaveAttribute("href", "https://vyva.life/terms-of-service");
+  });
+
+  it("shows one answer at a time with the correct shortcut", () => {
+    render(<MemoryRouter><HelpSupport /></MemoryRouter>);
+    for (const [id, route] of [["account", "account"], ["alerts", "notifications"], ["plan", "subscription"]]) {
+      fireEvent.click(screen.getByTestId("help-question-" + id));
+      expect(screen.getByTestId("help-open-" + id)).toHaveAttribute("href", "/settings/" + route);
+      expect(screen.getByTestId("help-open-" + id)).toBeVisible();
+    }
+    expect(screen.getByTestId("help-open-account")).not.toBeVisible();
+    expect(screen.getByTestId("help-open-alerts")).not.toBeVisible();
+  });
+
+  it("offers manual copying if clipboard access fails", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("unavailable"));
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    try {
+      render(<MemoryRouter><HelpSupport /></MemoryRouter>);
+      fireEvent.click(screen.getByTestId("help-copy"));
+      expect(await screen.findByText("settings.home.help.failed")).toBeVisible();
+      expect(screen.getByText("support@vyva.life")).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("defaults to light and remembers an explicit theme after reopening Settings", () => {
+    const open = () => render(<MemoryRouter><SettingsHome /></MemoryRouter>);
+    const first = open();
+    const toggle = screen.getByRole("switch", { name: "Dark mode" });
+    expect(toggle).not.toBeChecked();
+    expect(window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY)).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    first.unmount();
+    open();
+    const saved = screen.getByRole("switch", { name: "Dark mode" });
+    expect(saved).toBeChecked();
+    fireEvent.click(saved);
+    expect(window.localStorage.getItem(HOME_MASTER_THEME_STORAGE_KEY)).toBe("light");
+  });
+
   it("uses the canonical Settings shell without the legacy profile hero", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <SettingsHome />
       </MemoryRouter>,
     );
@@ -57,7 +118,7 @@ describe("SettingsHome action rows", () => {
 
   it("does not duplicate Profile inside Settings", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <SettingsHome />
       </MemoryRouter>,
     );
@@ -72,7 +133,7 @@ describe("SettingsHome action rows", () => {
     Object.assign(navigator, { clipboard: { writeText: clipboardWrite } });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <SettingsHome />
       </MemoryRouter>,
     );
@@ -91,7 +152,7 @@ describe("SettingsHome action rows", () => {
 
   it("opens Health devices from Settings", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <Routes>
           <Route path="/settings" element={<SettingsHome />} />
           <Route path="/settings/health-devices" element={<div data-testid="health-devices-route">Health devices</div>} />
@@ -106,7 +167,7 @@ describe("SettingsHome action rows", () => {
 
   it("opens Trusted Help setup from Settings", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={["/settings"]}>
         <Routes>
           <Route path="/settings" element={<SettingsHome />} />
           <Route path="/settings/trusted-help" element={<div data-testid="trusted-help-route">Trusted Help</div>} />

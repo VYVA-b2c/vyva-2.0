@@ -40,7 +40,7 @@ const scheduleBodySchema = z.object({
   source_ref_id: z.string().trim().max(120).optional().nullable(),
   status: statusSchema.optional(),
   frequency_type: frequencyTypeSchema.optional(),
-  frequency_value: z.record(z.unknown()).optional().default({}),
+  frequency_value: z.record(z.string(), z.unknown()).optional().default({}),
   days_of_week: z.array(z.string()).optional(),
   times_of_day: z.array(z.string()).optional().default([]),
   timezone: z.string().trim().min(1).max(100).optional().default("Europe/Madrid"),

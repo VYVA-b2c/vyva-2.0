@@ -126,7 +126,7 @@ function flattenRoundsByKind(groups: GameRoundsByKind) {
   return gameKindOrder.flatMap((kind) => groups[kind] ?? []);
 }
 
-function fallbackGameTable(roomResponse: SocialRoomResponse) {
+function fallbackGameTable(roomResponse: SocialRoomResponse): SocialGameTable {
   const readyCount = Math.max(3, Math.min(roomResponse.room.participantCount, 9));
 
   return {

@@ -918,7 +918,8 @@ export function validateTrustedHelpPresentationMap(): string[] {
     }
   }
 
-  for (const service of TRUSTED_HELP_SERVICE_PRESENTATION_MAP) {
+  const services: readonly TrustedHelpServicePresentation[] = TRUSTED_HELP_SERVICE_PRESENTATION_MAP;
+  for (const service of services) {
     if (!flowReferences.has(service.flowReference)) {
       errors.push(`${service.serviceId} uses an unknown Concierge flow.`);
     }

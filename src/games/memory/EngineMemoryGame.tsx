@@ -1,3 +1,6 @@
+import { coachActionClass } from "../shared/CoachIntro";
+import MemoryMatchVisual from "./MemoryMatchVisual";
+import type { VisualMemoryVisual } from "./visualMemoryJourney";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EngineStep } from "../shared/engineSession";
 import { trace } from "../shared/engineSession";
@@ -9,7 +12,7 @@ type Props = {
   onExit: () => void;
 };
 
-type PairItem = { id: string; label?: string; emoji?: string; visual?: { kind?: string; glyph?: string } };
+type PairItem = { id: string; label?: string; emoji?: string; visual?: VisualMemoryVisual };
 type Tile = { id: string; emoji?: string; label?: string; color?: string };
 
 function stringArray(value: unknown): string[] {
@@ -26,23 +29,66 @@ function tiles(value: unknown): Tile[] {
   return value.filter((entry): entry is Tile => Boolean(entry && typeof entry === "object" && typeof (entry as Tile).id === "string"));
 }
 
+const studyPrompts = {
+  en: ["Remember these words.", "Remember these words and which came first.", "Remember the words in order."],
+  de: ["Merken Sie sich diese Wörter.", "Merken Sie sich alle Wörter und das erste Wort.", "Merken Sie sich die Wörter in der gezeigten Reihenfolge."],
+  es: ["Recuerda estas palabras.", "Recuerda las palabras y cuál aparece primero.", "Recuerda las palabras en orden."],
+  fr: ["Retenez ces mots.", "Retenez ces mots et repérez le premier.", "Retenez les mots dans l’ordre."],
+  it: ["Ricorda queste parole.", "Ricorda le parole e quale viene prima.", "Ricorda le parole in ordine."],
+  pt: ["Memorize estas palavras.", "Memorize as palavras e qual aparece primeiro.", "Memorize as palavras por ordem."],
+} as const;
+
+const labels = {
+  it: ["Trova le coppie","Ricorda le parole","Sequenze","Esci","Sono pronto","Fine","Mostra sequenza","Osserva","Tocca a te","Tocca due carte per trovare le coppie.","Tocca le parole che hai visto.","Seleziona tutte le parole iniziando dalla prima.","Tocca le parole in ordine."],
+  en: ["Memory Match","Word Recall","Sequence Memory","Exit","I’m ready","Finish","Show sequence","Watch carefully","Your turn","Tap two cards at a time. Find all the pairs.","Tap the words you saw.","Tap all the words you saw. Start with the first.","Tap the words in the same order."],
+  de: ["Paare finden","Wörter merken","Reihenfolge merken","Beenden","Ich bin bereit","Fertig","Folge zeigen","Genau hinsehen","Sie sind dran","Drehen Sie zwei Karten um. Finden Sie alle Paare.","Wählen Sie alle gezeigten Wörter aus.","Wählen Sie alle Wörter aus. Beginnen Sie mit dem ersten gezeigten Wort.","Wählen Sie die Wörter in der gezeigten Reihenfolge aus."],
+  es: ["Encontrar parejas","Recordar palabras","Recordar secuencias","Salir","Ya puedo responder","Terminar","Ver secuencia","Observe con atención","Su turno","Toca dos cartas para encontrar parejas.","Seleccione todas las palabras que vio.","Seleccione todas las palabras, empezando por la primera que vio.","Seleccione las palabras en el orden en que aparecieron."],
+  fr: ["Jeu de paires","Rappel de mots","Mémoire des séquences","Quitter","Je peux répondre","Terminer","Voir la séquence","Observez bien","À vous","Retournez deux cartes pour trouver les paires.","Sélectionnez tous les mots affichés.","Sélectionnez tous les mots en commençant par le premier affiché.","Sélectionnez les mots dans leur ordre d’apparition."],
+  pt: ["Encontrar pares","Recordar palavras","Recordar sequências","Sair","Já posso responder","Terminar","Ver sequência","Observe com atenção","A sua vez","Vire duas cartas para encontrar os pares.","Selecione todas as palavras que viu.","Selecione todas as palavras, começando pela primeira que viu.","Selecione as palavras pela ordem em que apareceram."],
+} as const;
+
+function copy(step: EngineStep) {
+  const language = step.content?.language?.split("-")[0] ?? "en";
+  const locale = Object.hasOwn(labels, language) ? language as keyof typeof labels : "en";
+  const [pairs, words, sequence, exit, ready, finish, start, watch, turn, match, recall, first, order] = labels[locale];
+  return { pairs, words, sequence, exit, ready, finish, start, watch, turn, match, recall, first, order, study: studyPrompts[locale] };
+}
+
+const sequenceGuides = {
+  it: { forward: "Ricorda l’ordine delle immagini.", reverse: "Ricorda l’ordine, poi invertilo.", tap: "Tocca in ordine.", tapReverse: "Tocca in ordine inverso.", undo: "Annulla", submit: "Controlla", selected: "Immagini scelte", error: "Salvataggio non riuscito. Riprova." },
+  en: { forward: "Remember the order.", reverse: "Remember the order, then reverse it.", tap: "Tap in the same order.", tapReverse: "Tap in reverse order.", undo: "Undo", submit: "Check answer", selected: "Pictures selected", error: "Could not save. Please try again." },
+  de: { forward: "Merken Sie sich die Reihenfolge.", reverse: "Merken Sie sich die Reihenfolge und kehren Sie sie um.", tap: "Tippen Sie in derselben Reihenfolge.", tapReverse: "Tippen Sie in umgekehrter Reihenfolge.", undo: "Rückgängig", submit: "Antwort prüfen", selected: "Bilder ausgewählt", error: "Speichern fehlgeschlagen. Bitte erneut versuchen." },
+  es: { forward: "Recuerde el orden de las imágenes.", reverse: "Recuerde el orden y luego inviértalo.", tap: "Toque en el mismo orden.", tapReverse: "Toque en orden inverso.", undo: "Deshacer", submit: "Comprobar respuesta", selected: "Imágenes seleccionadas", error: "No se pudo guardar. Inténtelo de nuevo." },
+  fr: { forward: "Retenez l'ordre des images.", reverse: "Retenez l'ordre, puis inversez-le.", tap: "Touchez dans le même ordre.", tapReverse: "Touchez dans l'ordre inverse.", undo: "Annuler", submit: "Vérifier la réponse", selected: "Images sélectionnées", error: "Impossible d'enregistrer. Veuillez réessayer." },
+  pt: { forward: "Memorize a ordem das imagens.", reverse: "Memorize a ordem e depois inverta-a.", tap: "Toque pela mesma ordem.", tapReverse: "Toque pela ordem inversa.", undo: "Desfazer", submit: "Verificar resposta", selected: "Imagens selecionadas", error: "Não foi possível guardar. Tente novamente." },
+} as const;
+
+function shuffled<T>(items: T[]) {
+  for (let i=items.length-1; i>0; i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
+  return items;
+}
+
 function titleFor(activity: string): string {
   if (activity === "memory_match") return "Memory Match";
   if (activity === "word_recall") return "Word Recall";
   return "Sequence Memory";
 }
 
-function Frame({ title, prompt, onExit, children }: { title: string; prompt?: string; onExit: () => void; children: React.ReactNode }) {
+function Frame({ exit = "Exit", title, prompt, onExit, children, compact = false }: { exit?: string; title: string; prompt?: string; onExit: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
-    <main className="min-h-screen bg-[#F8F4EF] px-5 py-8 text-[#2F2038]" data-testid="engine-memory-game">
-      <div className="mx-auto max-w-2xl space-y-6 rounded-3xl bg-white p-6 shadow-sm">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+    <main className="min-h-screen bg-[#F9F5FC] px-3 py-4 text-[#2F2038]" data-testid="engine-memory-game">
+      <div className="engine-memory-body mx-auto max-w-2xl space-y-4 rounded-[26px] border border-[#E7D8F3] bg-white p-4 shadow-vyva-card sm:p-6">
+        <div className="engine-memory-header flex items-start justify-between gap-4">
+          <div className={compact ? "min-w-0" : undefined}>
             <h1 className="text-2xl font-black">{title}</h1>
-            {prompt ? <p className="mt-2 text-base text-[#5D5163]">{prompt}</p> : null}
+            {!compact && prompt ? <p className="mt-2 text-balance text-[19px] font-bold leading-snug text-[#2B2233]">{prompt}</p> : null}
           </div>
-          <button type="button" className="rounded-full border px-4 py-2" onClick={onExit}>Exit</button>
+          <button type="button" className={compact ? "min-h-11 shrink-0 rounded-full border px-3 text-sm" : "engine-memory-exit rounded-full border px-4 py-2"} onClick={onExit}>{exit}</button>
         </div>
+        {compact && prompt ? <p className="text-lg font-semibold leading-snug">{prompt}</p> : null}
         {children}
       </div>
     </main>
@@ -50,15 +96,17 @@ function Frame({ title, prompt, onExit, children }: { title: string; prompt?: st
 }
 
 function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: Props["onEngineTrace"]; onExit: () => void }) {
+  const ui = copy(step);
   const payload = useMemo(() => step.content?.payload ?? {}, [step.content]);
   const items = useMemo(() => pairItems(payload.pair_items ?? payload.pairItems), [payload]);
-  const deck = useMemo(() => [
+  const deck = useMemo(() => shuffled([
     ...items.map((item) => ({ ...item, copy: "a" })),
     ...[...items].reverse().map((item) => ({ ...item, copy: "b" })),
-  ], [items]);
+  ]), [items]);
   const [open, setOpen] = useState<number[]>([]);
   const [matched, setMatched] = useState<string[]>([]);
   const reveals = useRef<string[]>([]);
+  const startedAt = useRef<number | null>(null);
   const [locked, setLocked] = useState(false);
 
   const reveal = (index: number) => {
@@ -67,6 +115,7 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
     setOpen(next);
     const id = deck[index]?.id;
     if (!id) return;
+    startedAt.current ??= performance.now();
     reveals.current.push(id);
     if (next.length < 2) return;
     const first = deck[next[0]]?.id;
@@ -76,7 +125,7 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
       if (first && first === second) {
         const nextMatched = [...matched, first];
         setMatched(nextMatched);
-        if (nextMatched.length === items.length) void onSubmit(trace.memoryMatch(reveals.current));
+        if (nextMatched.length === items.length) void onSubmit(trace.memoryMatch(reveals.current, Math.round(performance.now() - startedAt.current!)));
       }
       setOpen([]);
       setLocked(false);
@@ -84,7 +133,7 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
   };
 
   return (
-    <Frame title={titleFor(step.activity_key)} prompt={String(payload.prompt ?? "Find every matching pair.")} onExit={onExit}>
+    <Frame exit={ui.exit} title={ui.pairs} prompt={payload.source_variant_id ? ui.match : String(payload.prompt ?? ui.match)} onExit={onExit}>
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {deck.map((card, index) => {
           const visible = open.includes(index) || matched.includes(card.id);
@@ -93,11 +142,12 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
               key={`${card.id}-${card.copy}`}
               type="button"
               data-testid={`engine-memory-card-${card.id}-${card.copy}`}
-              className="min-h-24 rounded-2xl border-2 border-purple-200 bg-purple-50 p-3 text-center disabled:opacity-60"
+              aria-pressed={visible}
+              className={`min-h-20 min-w-0 rounded-2xl border-2 p-2 text-center font-bold [overflow-wrap:anywhere] disabled:border-emerald-300 disabled:bg-emerald-50 ${visible ? "border-purple-300 bg-white text-[#2F2038]" : "border-transparent bg-gradient-to-b from-[#8536BF] to-[#67209D] text-white"}`}
               disabled={matched.includes(card.id)}
               onClick={() => reveal(index)}
             >
-              {visible ? <><span className="block text-3xl">{card.visual?.glyph ?? card.emoji ?? "◆"}</span><span>{card.label ?? card.id}</span></> : <span className="text-2xl">?</span>}
+              {visible ? <>{card.visual ? <MemoryMatchVisual visual={card.visual} className="mx-auto block h-12 w-12 text-3xl" /> : <span className="block text-3xl">{card.emoji ?? "◆"}</span>}<span className={payload.show_labels === false ? "sr-only" : ""}>{card.label ?? card.id}</span></> : <span className="text-2xl">?</span>}
             </button>
           );
         })}
@@ -107,10 +157,11 @@ function MemoryMatch({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: P
 }
 
 function WordRecall({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: Props["onEngineTrace"]; onExit: () => void }) {
+  const ui = copy(step);
   const payload = useMemo(() => step.content?.payload ?? {}, [step.content]);
   const words = useMemo(() => stringArray(payload.words), [payload]);
   const distractors = useMemo(() => stringArray(payload.distractors), [payload]);
-  const choices = useMemo(() => [...words, ...distractors].filter((word, index, all) => all.indexOf(word) === index), [distractors, words]);
+  const choices = useMemo(() => shuffled([...new Set([...words, ...distractors])]), [distractors, words]);
   const [phase, setPhase] = useState<"study" | "recall">("study");
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -118,23 +169,29 @@ function WordRecall({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: Pr
     ? current.filter((entry) => entry !== word)
     : [...current, word]);
 
+  const study = payload.challenge_kind === "order" ? ui.study[2] : payload.challenge_kind === "first" ? ui.study[1] : ui.study[0];
+  const recall = payload.challenge_kind === "order" ? ui.order : payload.challenge_kind === "first" ? ui.first : ui.recall;
+  const prompt = !payload.source_variant_id && typeof payload.prompt === "string"
+    ? payload.prompt
+    : phase === "study" ? study : recall;
+
   return (
-    <Frame title={titleFor(step.activity_key)} prompt={String(payload.prompt ?? "Remember the words, then choose the ones you saw.")} onExit={onExit}>
+    <Frame exit={ui.exit} title={ui.words} prompt={prompt} onExit={onExit}>
       {phase === "study" ? (
         <>
           <div className="flex flex-wrap justify-center gap-3">
-            {words.map((word, index) => <span key={`${word}-${index}`} data-testid={`engine-word-study-${index}`} className="rounded-xl bg-amber-50 px-4 py-3 text-lg font-bold">{word}</span>)}
+            {words.map((word, index) => <span key={`${word}-${index}`} data-testid={`engine-word-study-${index}`} className="max-w-full rounded-2xl bg-[#FFF5DF] px-4 py-3 text-lg font-bold [overflow-wrap:anywhere]">{word}</span>)}
           </div>
-          <button type="button" data-testid="button-engine-word-recall" className="w-full rounded-xl bg-purple-700 px-5 py-3 font-bold text-white" onClick={() => setPhase("recall")}>I’m ready to recall</button>
+          <button type="button" data-testid="button-engine-word-recall" className={coachActionClass} onClick={() => setPhase("recall")}>{ui.ready}</button>
         </>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            {choices.map((word, index) => (
-              <button key={`${word}-${index}`} type="button" data-testid={`engine-word-choice-${index}`} aria-pressed={selected.includes(word)} className={`rounded-xl border p-3 ${selected.includes(word) ? "bg-purple-100" : "bg-white"}`} onClick={() => toggle(word)}>{word}</button>
+            {choices.map((word) => (
+              <button key={word} type="button" data-testid={`engine-word-choice-${[...words,...distractors].indexOf(word)}`} aria-pressed={selected.includes(word)} className={`min-h-14 rounded-2xl border p-2 text-lg font-bold [overflow-wrap:anywhere] ${selected.includes(word) ? "border-vyva-purple bg-vyva-purple text-white" : "border-purple-200 bg-white text-[#2F2038]"}`} onClick={() => toggle(word)}>{word}{selected.includes(word) && (payload.challenge_kind === "order" || payload.challenge_kind === "first") && <sup> {selected.indexOf(word)+1}</sup>}</button>
             ))}
           </div>
-          <button type="button" data-testid="button-engine-word-submit" className="w-full rounded-xl bg-purple-700 px-5 py-3 font-bold text-white" onClick={() => void onSubmit(trace.wordRecall(selected))}>Finish</button>
+          <button type="button" data-testid="button-engine-word-submit" className={coachActionClass} onClick={() => void onSubmit(trace.wordRecall(selected))}>{ui.finish}</button>
         </>
       )}
     </Frame>
@@ -142,12 +199,18 @@ function WordRecall({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: Pr
 }
 
 function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit: Props["onEngineTrace"]; onExit: () => void }) {
+  const ui = copy(step);
   const payload = useMemo(() => step.content?.payload ?? {}, [step.content]);
+  const language = step.content?.language?.split("-")[0] ?? "en";
+  const guide=sequenceGuides[Object.hasOwn(sequenceGuides,language)?language as keyof typeof sequenceGuides:"en"];
   const tileList = useMemo(() => tiles(payload.tiles), [payload]);
   const sequence = useMemo(() => stringArray(payload.sequence), [payload]);
   const [phase, setPhase] = useState<"ready" | "watch" | "recall">("ready");
   const [previewIndex, setPreviewIndex] = useState(-1);
   const [taps, setTaps] = useState<string[]>([]);
+  const [submitting,setSubmitting]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const submitted=useRef(false);
 
   useEffect(() => {
     if (phase !== "watch") return;
@@ -166,25 +229,59 @@ function SequenceMemory({ step, onSubmit, onExit }: { step: EngineStep; onSubmit
   }, [payload, phase, sequence.length]);
 
   const tap = (id: string) => {
-    if (phase !== "recall" || taps.length >= sequence.length) return;
-    const next = [...taps, id];
-    setTaps(next);
-    if (next.length === sequence.length) void onSubmit(trace.sequenceMemory(next));
+    if (phase !== "recall" || submitted.current) return;
+    setTaps(previous=>previous.length<sequence.length?[...previous,id]:previous);
   };
 
-  const active = phase === "watch" ? sequence[previewIndex] : null;
+  const finish = async () => {
+    if (submitted.current || taps.length !== sequence.length || !sequence.length) return;
+    submitted.current=true;
+    setSubmitting(true);
+    setFailed(false);
+    try { await onSubmit(trace.sequenceMemory(taps)); }
+    catch { submitted.current=false; setSubmitting(false); setFailed(true); }
+  };
+  const active = phase === "watch" ? tileList.find(tile=>tile.id===sequence[Math.max(previewIndex,0)]) : undefined;
+  const readyPrompt=payload.reverse===true?guide.reverse:guide.forward;
+  const tapPrompt=payload.reverse===true?guide.tapReverse:guide.tap;
   return (
-    <Frame title={titleFor(step.activity_key)} prompt={String(payload.prompt ?? "Watch the sequence, then repeat it.")} onExit={onExit}>
-      {phase === "ready" ? <button type="button" data-testid="button-engine-sequence-start" className="w-full rounded-xl bg-purple-700 px-5 py-3 font-bold text-white" onClick={() => setPhase("watch")}>Show sequence</button> : null}
-      {phase === "watch" ? <p className="text-center text-lg font-bold">Watch carefully</p> : null}
-      {phase === "recall" ? <p className="text-center text-lg font-bold">Your turn</p> : null}
-      <div className="grid grid-cols-2 gap-3">
-        {tileList.map((tile) => (
-          <button key={tile.id} type="button" data-testid={`engine-sequence-tile-${tile.id}`} disabled={phase !== "recall"} onClick={() => tap(tile.id)} className={`min-h-24 rounded-2xl border-2 p-4 text-3xl ${active === tile.id ? "scale-105 border-purple-700 bg-purple-100" : "border-purple-200 bg-white"}`}>
-            <span>{tile.emoji ?? tile.label ?? tile.id}</span>
-          </button>
-        ))}
-      </div>
+    <Frame compact exit={ui.exit} title={ui.sequence} prompt={phase==='ready'?readyPrompt:undefined} onExit={onExit}>
+      {phase === "ready" ? <button type="button" data-testid="button-engine-sequence-start" className={coachActionClass} onClick={()=>setPhase("watch")}>{ui.start}</button>
+      : phase === "watch" ? <div className="space-y-3" aria-live="polite">
+        <div className="flex items-center justify-between font-bold"><span>{ui.watch}</span><span>{Math.max(previewIndex+1,1)} / {sequence.length}</span></div>
+        <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-purple-700 bg-purple-50 p-4 text-center" data-testid="engine-sequence-spotlight">
+          <span className="text-6xl" aria-hidden={Boolean(active?.emoji&&active?.label)}>{active?.emoji ?? active?.label ?? active?.id}</span>
+          {active?.emoji&&active.label?<span className="text-lg font-bold capitalize">{active.label}</span>:null}
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-purple-100" aria-hidden="true"><div className="h-full rounded-full bg-purple-700 transition-all" style={{width:`${Math.max(previewIndex+1,1)/Math.max(sequence.length,1)*100}%`}}/></div>
+      </div> : <>
+        <div className="space-y-2">
+          <p className="sr-only">{ui.turn}</p>
+          <p className="rounded-xl bg-purple-50 px-2 py-2 text-center text-base font-bold leading-snug text-vyva-purple">{tapPrompt}</p>
+          <div className="sr-only" aria-live="polite"><span>{guide.selected}</span><strong>{taps.length} / {sequence.length}</strong></div>
+          <div className="flex min-h-12 flex-wrap justify-center gap-2" data-testid="engine-sequence-selection">
+            {Array.from({length:sequence.length},(_,index)=>{
+              const tile=tileList.find(value=>value.id===taps[index]);
+              return <span key={index} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-purple-200 bg-purple-50 px-2 text-lg font-bold" aria-label={`${index+1}: ${tile?.label??tile?.id??''}`}>
+                {tile?.emoji??tile?.label??index+1}
+              </span>;
+            })}
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {tileList.map((tile)=>(
+            <button key={tile.id} type="button" data-testid={`engine-sequence-tile-${tile.id}`} disabled={taps.length>=sequence.length||submitting} onClick={()=>tap(tile.id)} className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-2 border-purple-200 bg-white p-1 text-center focus-visible:ring-2 focus-visible:ring-purple-700" aria-label={tile.label??tile.id}>
+              <span className="text-3xl" aria-hidden={Boolean(tile.label)}>{tile.emoji??tile.label??tile.id}</span>
+              {tile.emoji&&tile.label?<span className="max-w-full break-words text-xs font-semibold capitalize">{tile.label}</span>:null}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" data-testid="button-engine-sequence-undo" disabled={!taps.length||submitting} className="rounded-full border border-purple-200 px-4 py-3 font-bold disabled:opacity-50" onClick={()=>setTaps(previous=>previous.slice(0,-1))}>{guide.undo}</button>
+          <button type="button" data-testid="button-engine-sequence-submit" disabled={submitting||taps.length!==sequence.length||!sequence.length} className="min-h-14 flex-1 rounded-full bg-vyva-purple px-4 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void finish()}>{guide.submit}</button>
+        </div>
+        {failed?<p role="alert" className="text-sm font-bold text-red-700">{guide.error}</p>:null}
+      </>}
     </Frame>
   );
 }

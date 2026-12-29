@@ -188,19 +188,20 @@ test.describe("onboarding responsive layout", () => {
     await page.goto("/onboarding/basics", { waitUntil: "domcontentloaded" });
 
     await expect(page.getByTestId("select-onboarding-language")).toHaveValue("en");
-    await expect(page.getByTestId("chip-english")).toHaveClass(/bg-vyva-purple/);
+    const preferredLanguage = page.getByTestId("select-basics-language");
+    await expect(preferredLanguage).toHaveValue("English");
 
-    await page.getByTestId("chip-espa\u00f1ol").click();
+    await preferredLanguage.selectOption({ label: "Español" });
     await expect(page.getByTestId("select-onboarding-language")).toHaveValue("es");
     await expect(page.getByRole("heading", { name: "Sobre ti" })).toBeVisible();
     await expect(page.getByText("Nombre completo")).toBeVisible();
     await expect(page.getByTestId("button-basics-continue")).toHaveText(/Continuar/);
 
-    await page.getByTestId("chip-français").click();
+    await preferredLanguage.selectOption({ label: "Français" });
     await expect(page.getByTestId("select-onboarding-language")).toHaveValue("fr");
-    await expect(page.getByTestId("chip-français")).toHaveClass(/bg-vyva-purple/);
+    await expect(preferredLanguage).toHaveValue("Français");
     await expect(page.getByRole("heading", { name: "A propos de vous" })).toBeVisible();
-    await expect(page.getByTestId("chip-espa\u00f1ol")).not.toHaveClass(/bg-vyva-purple/);
+    await expect(preferredLanguage.locator("option:checked")).toHaveCount(1);
 
     const persistedLanguage = await page.evaluate(() => ({
       language: localStorage.getItem("vyva_lang"),
@@ -213,19 +214,19 @@ test.describe("onboarding responsive layout", () => {
 
     await expect(page).toHaveURL(/\/onboarding\/channel$/);
     await expect(page.getByTestId("select-onboarding-language")).toHaveValue("fr");
-    await expect(page.getByRole("heading", { name: "Choisissez votre contact par défaut" })).toBeVisible();
-    await expect(page.getByText("Soutien quotidien")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Comment vous joindre ?" })).toBeVisible();
+    await expect(page.getByText("Étape 2 sur 3")).toBeVisible();
     await expect(page.getByTestId("button-channel-continue")).toHaveText(/Continuer/);
     await page.getByTestId("button-channel-continue").click();
 
     await expect(page).toHaveURL(/\/onboarding\/consent$/);
-    await expect(page.getByRole("heading", { name: "Vos données, votre choix" })).toBeVisible();
-    await expect(page.getByText("Confidentialité et consentement")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Votre vie privée" })).toBeVisible();
+    await expect(page.getByText("Étape 3 sur 3")).toBeVisible();
     await expect(page.getByTestId("button-consent-agree")).toHaveText(/Accepter et continuer/);
     await page.getByTestId("button-consent-agree").click();
 
     await expect(page).toHaveURL(/\/onboarding\/activation$/);
-    await expect(page.getByRole("heading", { name: "Tout est prêt !" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tout est prêt, Karim !" })).toBeVisible();
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({
       full_name: "Karim Assad",
@@ -241,22 +242,22 @@ test.describe("onboarding responsive layout", () => {
     const steps = [
       {
         route: "/onboarding/who-for",
-        heading: "Set up your VYVA profile",
+        heading: "Who is VYVA for?",
         cta: "button-who-for-continue",
       },
       {
         route: "/onboarding/channel",
-        heading: "Choose your default contact",
+        heading: "How should VYVA reach you?",
         cta: "button-channel-continue",
       },
       {
         route: "/onboarding/consent",
-        heading: "Your data, your choice",
+        heading: "Your privacy",
         cta: "button-consent-agree",
       },
       {
         route: "/onboarding/proxy-setup",
-        heading: "Who is setting this up?",
+        heading: "Who’s helping?",
         cta: "button-proxy-continue",
       },
     ];

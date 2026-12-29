@@ -116,7 +116,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -241,7 +241,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -294,7 +294,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -370,7 +370,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -404,7 +404,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -451,7 +451,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -495,7 +495,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -555,7 +555,7 @@ describe("LearningLibraryAdminPage", () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+      <MemoryRouter initialEntries={["/admin/learning-library"]}>
         <LearningLibraryAdminPage />
       </MemoryRouter>,
     );
@@ -575,7 +575,7 @@ describe("LearningLibraryAdminPage", () => {
   });
 
   it("downloads a learning library template with the current categories", async () => {
-    const createObjectUrl = vi.fn(() => "blob:learning-template");
+    const createObjectUrl = vi.fn((_object: Blob) => "blob:learning-template");
     const revokeObjectUrl = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const originalCreateObjectUrl = URL.createObjectURL;
@@ -591,7 +591,7 @@ describe("LearningLibraryAdminPage", () => {
 
     try {
       render(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/admin/learning-library"]}>
+        <MemoryRouter initialEntries={["/admin/learning-library"]}>
           <LearningLibraryAdminPage />
         </MemoryRouter>,
       );
@@ -603,7 +603,7 @@ describe("LearningLibraryAdminPage", () => {
       expect(click).toHaveBeenCalledTimes(1);
       expect(revokeObjectUrl).toHaveBeenCalledWith("blob:learning-template");
 
-      const blob = createObjectUrl.mock.calls[0][0] as Blob;
+      const blob = createObjectUrl.mock.calls[0][0];
       const template = JSON.parse(await blob.text());
       expect(template.schema_version).toBe("learning_content_pack_v1");
       expect(template.supported_languages).toEqual(["en", "es", "fr", "de", "it", "pt"]);

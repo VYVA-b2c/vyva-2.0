@@ -1,14 +1,21 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authMiddleware, requireAdminUser } from "../middleware/auth.js";
 import socialRoomsRouter from "../routes/socialRooms.js";
+import { createSocialProfileFixture } from "./socialProfileFixture.js";
+
 import adminSocialRoomsRouter from "../routes/adminSocialRooms.js";
 import { summarizePollVoteState } from "../lib/socialRoomPulse.js";
+
+const socialProfiles = createSocialProfileFixture();
+beforeAll(() => socialProfiles.seed("admin-test-user"));
+afterAll(() => socialProfiles.cleanup());
 
 function buildSocialApp() {
   const app = express();
   app.use(express.json());
+  app.use("/api/social", socialProfiles.middleware);
   app.use("/api/social", authMiddleware, socialRoomsRouter);
   return app;
 }
@@ -327,7 +334,7 @@ describe("Together Room safe haven API", () => {
     expect(unsafe.body.safetyFlags).toContain("money");
   });
 
-  it("excludes hidden Reading Room users from fallback matching", async () => {
+  it("excludes hidden Reading Room users from matching", async () => {
     await request(socialApp)
       .post("/api/social/rooms/reading-room/enter")
       .set("x-user-id", "reading-hidden-poetry-candidate")
@@ -354,6 +361,7 @@ describe("Together Room safe haven API", () => {
   });
 
   it("matches Reading Room companions from reader profile preferences and sends a protected greeting", async () => {
+    await socialProfiles.seed("reading-profile-candidate", { discoverable: true });
     await request(socialApp)
       .post("/api/social/rooms/reading-room/enter")
       .set("x-user-id", "reading-profile-candidate")

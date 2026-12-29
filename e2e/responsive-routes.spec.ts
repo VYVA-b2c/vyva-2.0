@@ -1122,9 +1122,32 @@ async function expectResponsiveRoute(
     )
     .catch(() => undefined);
 
+  if (route.path === "/onboarding/profile/emergency" || route.path === "/dev/home-master/profile/emergency") {
+    const contact = page.getByTestId("card-emergency-saved");
+    await expect(contact.getByRole("heading", { name: "Ana" })).toBeVisible();
+    await expect(contact.getByText("+34 600 300 400", { exact: true })).toBeVisible();
+    await expect(contact.getByRole("button", { name: "Edit contact" })).toBeEnabled();
+  }
+
+  if (route.path === "/dev/home-master/profile/accessibility" || route.path === "/dev/home-master/profile/preferences") {
+    const textSize = page.getByTestId("profile-accessibility-text-size");
+    const theme = page.getByTestId("profile-accessibility-theme");
+    await expect(textSize).toBeVisible();
+    await expect(textSize).toHaveAccessibleName(/Text size.*Currently (Large|Normal).*Change/i);
+    await expect(theme).toBeVisible();
+    await expect(theme).toHaveAccessibleName(/Theme.*Currently (Light|Dark).*Change/i);
+  }
+
+  if (route.path === "/dev/curious-minds") {
+    for (const cue of ["Guess first", "Share ideas", "Remember later"]) {
+      await expect(page.getByText(cue, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "I understand", exact: true })).toBeEnabled();
+  }
+
   if (route.path === "/memory-games") {
     const choices = page.locator("#memory-game-choices");
-    const more = choices.getByRole("button", { name: "More", exact: true });
+    const more = choices.getByRole("button", { name: "More games", exact: true });
     await expect(more).toBeVisible();
     await expect(choices.getByRole("button")).toHaveCount(5);
     await more.click();
@@ -1279,7 +1302,7 @@ const onboardingRoutes: ResponsiveRoute[] = [
   { name: "profile diet", path: "/onboarding/profile/diet" },
   { name: "profile hobbies", path: "/onboarding/profile/hobbies" },
   { name: "profile cognitive", path: "/onboarding/profile/cognitive" },
-  { name: "profile emergency", path: "/onboarding/profile/emergency" },
+  { name: "profile emergency", path: "/onboarding/profile/emergency", minTextLength: 60 },
   { name: "profile section complete", path: "/onboarding/complete/basics", minTextLength: 70 },
   { name: "care team flow", path: "/onboarding/careteam" },
 ];
@@ -1433,7 +1456,7 @@ const remainingStaticRoutes: ResponsiveRoute[] = [
   { name: "breath garden preview", path: "/dev/breath-garden" },
   { name: "concierge canonical preview", path: "/dev/concierge-canonical-preview" },
   { name: "connections preview", path: "/dev/connections" },
-  { name: "curious minds preview", path: "/dev/curious-minds" },
+  { name: "curious minds preview", path: "/dev/curious-minds", minTextLength: 70 },
   { name: "dual task result preview", path: "/dev/dual-task-result", requiresInteractive: false },
   { name: "home master", path: "/dev/home-master" },
   { name: "home master doctor", path: "/dev/home-master/ask-dr-ai" },
@@ -1450,13 +1473,13 @@ const remainingStaticRoutes: ResponsiveRoute[] = [
   { name: "home master medicines", path: "/dev/home-master/medicines", minTextLength: 50 },
   { name: "home master menu", path: "/dev/home-master/menu" },
   { name: "home master profile", path: "/dev/home-master/profile" },
-  { name: "home master accessibility", path: "/dev/home-master/profile/accessibility" },
+  { name: "home master accessibility", path: "/dev/home-master/profile/accessibility", minTextLength: 60 },
   { name: "home master account", path: "/dev/home-master/profile/account" },
   { name: "home master care team", path: "/dev/home-master/profile/care-team" },
-  { name: "home master emergency", path: "/dev/home-master/profile/emergency" },
+  { name: "home master emergency", path: "/dev/home-master/profile/emergency", minTextLength: 60 },
   { name: "home master profile health", path: "/dev/home-master/profile/health" },
   { name: "home master profile medicines", path: "/dev/home-master/profile/medicines" },
-  { name: "home master preferences", path: "/dev/home-master/profile/preferences" },
+  { name: "home master preferences", path: "/dev/home-master/profile/preferences", minTextLength: 60 },
   { name: "home master providers", path: "/dev/home-master/profile/providers" },
   { name: "home master reports", path: "/dev/home-master/reports" },
   { name: "home master symptom report", path: "/dev/home-master/symptom-report" },

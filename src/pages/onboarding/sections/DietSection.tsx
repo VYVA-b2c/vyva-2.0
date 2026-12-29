@@ -231,13 +231,13 @@ export default function DietSection() {
 
   return (
     <PhoneFrame subtitle="Dietary information" showBack onBack={() => navigate("/onboarding/profile/group/health")}>
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           icon={Utensils}
           title="Food preferences"
           kicker="Comfort at meals"
-          description="Tell VYVA what you avoid or prefer so food suggestions, reminders, and concierge help fit your daily life."
+          description="Choose any foods you prefer or avoid."
           badges={[
             { label: "Meal fit", color: "green" },
             { label: "Health-aware", color: "purple" },
@@ -292,6 +292,7 @@ export default function DietSection() {
         ) : (
           <>
             <ChipSelector
+              className="min-[350px]:grid-cols-2 sm:grid-cols-3"
               options={DIET_OPTIONS}
               selected={selected}
               onChange={(val) => { setSelected(val); setAutoSaveStatus("idle"); }}
@@ -301,7 +302,7 @@ export default function DietSection() {
               <Label className="text-[15px] font-extrabold text-gray-700">Other dietary notes (optional)</Label>
               <textarea
                 data-testid="input-diet-notes"
-                className={seniorTextAreaClassName}
+                className={seniorTextAreaClassName + " w-full"}
                 rows={3}
                 placeholder="e.g. soft foods only, texture modified, low fibre..."
                 value={notes}

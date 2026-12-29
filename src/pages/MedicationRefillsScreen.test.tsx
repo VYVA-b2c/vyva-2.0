@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import MedicationRefillsScreen from "./MedicationRefillsScreen";
+import MedicationRefillsScreen, { type RefillMedicine } from "./MedicationRefillsScreen";
 import { apiFetch } from "@/lib/queryClient";
 
 const { prepareEvidenceMock } = vi.hoisted(() => ({
@@ -51,7 +51,7 @@ const medicine = {
   history: [{ id: "event-1", type: "stock_count" as const, quantity: 18, unit: "tablet", occurredOn: "2026-08-30", source: "manual", updatedBy: "Rosa", actorRole: "elder" }],
 };
 
-function renderScreen(currentMedicine = medicine) {
+function renderScreen(currentMedicine: RefillMedicine = medicine) {
   const client = new QueryClient({
     defaultOptions: {
       queries: {

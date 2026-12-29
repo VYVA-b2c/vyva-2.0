@@ -47,7 +47,7 @@ describe("Task 10 preventive web push provider adapter", () => {
     if (!normalized.ok) return;
     const sender = {
       setVapidDetails: vi.fn(),
-      sendNotification: vi.fn(async () => ({ statusCode: 201, headers: {} })),
+      sendNotification: vi.fn(async () => ({ statusCode: 201, headers: {}, body: "" })),
     };
     const resolved = resolvePreventiveWebPushProviderConfig(validPreventiveWebPushEnv());
     expect(resolved.ok).toBe(true);
@@ -103,7 +103,7 @@ describe("Task 10 preventive web push provider adapter", () => {
     if (!normalized.ok) return;
     const sender = {
       setVapidDetails: vi.fn(),
-      sendNotification: vi.fn(async () => ({ statusCode: 201, headers: {} })),
+      sendNotification: vi.fn(async () => ({ statusCode: 201, headers: {}, body: "" })),
     };
     const resolved = resolvePreventiveWebPushProviderConfig(validPreventiveWebPushEnv());
     expect(resolved.ok).toBe(true);

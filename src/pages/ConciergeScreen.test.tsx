@@ -228,7 +228,7 @@ function renderScreen(
 
   const renderTree = () => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={initialEntries}>
+      <MemoryRouter initialEntries={initialEntries}>
         <LocationProbe />
         {mode === "route"
           ? <RoutedConciergeRoutes />
@@ -1524,8 +1524,9 @@ describe("ConciergeScreen action hub", () => {
     const panel = await screen.findByTestId("panel-appointment-assistant");
     expect(panel).toHaveTextContent("Appointment");
     expect(panel).toHaveTextContent("Schedule");
-    expect(screen.getByRole("button", { name: "Medical" })).toBeVisible();
-    expect(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Medical" })).toBeVisible();
+    expect(screen.getByTestId("button-appointment-continue")).toHaveTextContent("Review options");
+    expect(screen.getByTestId("input-appointment-note")).toBeVisible();
     expect(screen.queryByTestId("modal-appointment-mission")).not.toBeInTheDocument();
   });
 
@@ -1603,7 +1604,7 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "Passport renewal" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Government" }));
@@ -1649,7 +1650,7 @@ describe("ConciergeScreen action hub", () => {
     expect(screen.getByTestId("panel-appointment-assistant")).toHaveTextContent("Appointment");
     expect(screen.getByTestId("panel-appointment-assistant")).toHaveTextContent("Schedule");
     expect(screen.getByRole("button", { name: "Medical" })).toBeVisible();
-    expect(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible")).toBeVisible();
+    expect(screen.getByTestId("input-appointment-note")).toBeVisible();
     expect(screen.queryByTestId("modal-appointment-mission")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-appointment-open-mission-guide")).not.toBeInTheDocument();
   });
@@ -1659,7 +1660,7 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "Haircut next Friday, close to home" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Personal care" }));
@@ -1749,22 +1750,22 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "dermatology" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Medical" }));
 
     expect(await screen.findByTestId("panel-appointment-provider-options")).toHaveTextContent("Clinica Lopez");
-    expect(screen.getByTestId("panel-appointment-provider-options")).toHaveTextContent("Ask VYVA to handle this");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Tool ready");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Direct tool: phone call");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Recipient: Clinica Lopez");
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Tool ready: call");
+    expect(screen.getByTestId("panel-appointment-provider-options")).toHaveTextContent("Confirm call");
+    fireEvent.click(screen.getByText("Request details"));
+    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Contact method · call");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("VYVA calls you and connects you");
     expect(screen.queryByTestId("button-appointment-channel-phone")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("button-appointment-handle-provider"));
 
     expect(await screen.findByTestId("panel-appointment-mark-booked")).toHaveTextContent("Review and confirm appointment");
     expect(screen.getByText("VYVA is calling now. Save the appointment once confirmed.")).toBeVisible();
+    fireEvent.click(screen.getByText("Reply, reference and notes"));
     fireEvent.change(screen.getByTestId("input-appointment-provider-reply"), {
       target: { value: "Confirmed Tuesday at 10" },
     });
@@ -1834,8 +1835,8 @@ describe("ConciergeScreen action hub", () => {
     fireEvent.click(screen.getByRole("button", { name: "Medical" }));
 
     expect(await screen.findByTestId("panel-appointment-provider-options")).toHaveTextContent("Clinica Email");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Direct tool: email");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Current path: email");
+    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Contact method · email");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("VYVA sends email");
     fireEvent.click(screen.getByTestId("button-appointment-handle-provider"));
 
     expect(await screen.findByTestId("panel-appointment-mark-booked")).toHaveTextContent("Review and confirm appointment");
@@ -1862,7 +1863,7 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "cardiology" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Medical" }));
@@ -1932,8 +1933,8 @@ describe("ConciergeScreen action hub", () => {
     fireEvent.click(screen.getByRole("button", { name: "Medical" }));
 
     expect(await screen.findByTestId("panel-appointment-provider-options")).toHaveTextContent("Clinica Form");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Direct tool: booking link");
-    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Current path: booking link");
+    expect(screen.getByTestId("panel-appointment-readiness")).toHaveTextContent("Contact method · booking link");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("VYVA fills form");
     fireEvent.click(screen.getByTestId("button-appointment-handle-provider"));
 
     expect(await screen.findByTestId("panel-appointment-mark-booked")).toHaveTextContent("Review and confirm appointment");
@@ -1945,7 +1946,7 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "Prefer Tuesday morning and ask about wheelchair access" },
     });
 
@@ -2010,7 +2011,8 @@ describe("ConciergeScreen action hub", () => {
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
     fireEvent.click(screen.getByRole("button", { name: "Medical" }));
 
-    expect(await screen.findByTestId("panel-coverage-readiness")).toHaveTextContent("Coverage for medical bookings");
+    expect(await screen.findByTestId("panel-coverage-readiness")).toHaveTextContent("Insurance (optional)");
+    fireEvent.click(screen.getByText("Insurance (optional)"));
     fireEvent.click(screen.getByTestId("button-coverage-type-private"));
     fireEvent.change(screen.getByTestId("input-coverage-provider"), {
       target: { value: "Sanitas" },
@@ -2077,7 +2079,7 @@ describe("ConciergeScreen action hub", () => {
 
     expect(await screen.findByTestId("panel-appointment-provider-options")).toHaveTextContent("Clinica Coverage");
     expect(screen.queryByTestId("panel-coverage-readiness")).not.toBeInTheDocument();
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Insurance: saved in profile");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Insurance saved in your profile");
     expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("VYVA will ask before sharing any details.");
   });
 
@@ -2135,7 +2137,7 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "dermatology" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Medical" }));
@@ -2144,9 +2146,9 @@ describe("ConciergeScreen action hub", () => {
     fireEvent.click(screen.getByTestId("button-appointment-discover-options"));
 
     expect(await screen.findByTestId("panel-appointment-provider-options")).toHaveTextContent("Marbella Dermatology Centre");
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Confirm before VYVA acts");
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Contact route: VYVA fills form");
-    expect(screen.getByTestId("button-appointment-handle-provider")).toHaveTextContent("Confirm: Ask VYVA to handle this");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Before you confirm");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("VYVA fills form");
+    expect(screen.getByTestId("button-appointment-handle-provider")).toHaveTextContent("Confirm and prepare form");
     expect(apiFetchMock).toHaveBeenCalledWith("/api/appointments/requests/request-2/discover-options", expect.objectContaining({ method: "POST" }));
   });
 
@@ -2242,8 +2244,8 @@ describe("ConciergeScreen action hub", () => {
     fireEvent.click(screen.getByTestId("button-appointment-booking-site-doctoralia"));
 
     expect(await screen.findByTestId("panel-appointment-provider-options")).toHaveTextContent("Doctoralia");
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Confirm before VYVA acts");
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Contact route: VYVA fills form");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Before you confirm");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("VYVA fills form");
     expect(addedOptionBody).toMatchObject({
       provider_source: "external",
       provider_snapshot: expect.objectContaining({
@@ -2968,7 +2970,7 @@ describe("ConciergeScreen action hub", () => {
       source_label: "Local directory",
       source_status: "reported",
     });
-    let pendingItems = [{
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [{
       id: "shortlist-active-1",
       use_case: "find_provider",
       provider_name: "Harbour Clinic",
@@ -3066,7 +3068,7 @@ describe("ConciergeScreen action hub", () => {
       shortlistOption("harbour", "Harbour Clinic", "EUR 60", "Tuesday"),
       shortlistOption("garden", "Garden Care", "EUR 55", "Friday"),
     ];
-    let pendingItems = [{
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [{
       id: "shortlist-recheck-1",
       use_case: "find_provider",
       provider_name: "Harbour Clinic",
@@ -3207,7 +3209,7 @@ describe("ConciergeScreen action hub", () => {
       }],
       no_external_action_without_confirmation: true,
     };
-    let pendingItems = [{
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [{
       id: "shortlist-contact-1",
       use_case: "find_provider",
       provider_name: "Harbour Clinic",
@@ -3338,7 +3340,7 @@ describe("ConciergeScreen action hub", () => {
       language: "en",
       confirmed_at: "2026-07-15T10:05:00.000Z",
     };
-    let pendingItems = [contact, shortlist];
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [contact, shortlist];
     let shortlistPatch: Record<string, unknown> | null = null;
     let contactCompletion: Record<string, unknown> | null = null;
     apiFetchMock.mockImplementation(async (url, init) => {
@@ -3451,7 +3453,7 @@ describe("ConciergeScreen action hub", () => {
       language: "en",
       confirmed_at: "2026-07-15T10:05:00.000Z",
     };
-    let pendingItems = [contact, shortlist];
+    let pendingItems: Array<{ id: string; action_payload: Record<string, unknown>; [key: string]: unknown }> = [contact, shortlist];
     let shortlistPatch: Record<string, unknown> | null = null;
     let contactPatch: Record<string, unknown> | null = null;
     let contactCompletion: { outcome_payload?: Record<string, unknown> } | null = null;
@@ -4060,7 +4062,7 @@ describe("ConciergeScreen action hub", () => {
 
     renderScreen();
     fireEvent.click(await screen.findByTestId("button-concierge-card-appointment"));
-    fireEvent.change(screen.getByPlaceholderText("E.g. dermatology, Tuesday morning, WhatsApp if possible"), {
+    fireEvent.change(screen.getByTestId("input-appointment-note"), {
       target: { value: "Please help me schedule a passport renewal appointment" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Government" }));
@@ -4073,6 +4075,7 @@ describe("ConciergeScreen action hub", () => {
   });
 
   it.each([false, true])("offers the saved plumber before external search (decline: %s)", async (declineSaved) => {
+    window.localStorage.setItem("vyva:home-master-theme:v1", "dark");
     voiceActionMock.action = {
       id: "voice-home-service-1",
       actionType: "concierge.home_service",
@@ -5277,7 +5280,7 @@ describe("ConciergeScreen route prefill", () => {
       return body.preferences?.use_saved_provider === true
         && body.preferences?.provider_preference === "Harbour Clinic";
     })).toBe(true);
-    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Confirm before VYVA acts");
+    expect(screen.getByTestId("panel-appointment-confirmation-checkpoint")).toHaveTextContent("Before you confirm");
     expect(screen.getByTestId("route-state")).toHaveTextContent("null");
     expect(screen.queryByTestId("panel-concierge-provider-resume")).not.toBeInTheDocument();
     window.removeEventListener(VYVA_VOICE_CANVAS_PRESENT_EVENT, handleScene);

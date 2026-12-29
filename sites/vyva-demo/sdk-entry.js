@@ -1,0 +1,1 @@
+import {VoiceConversation} from '@elevenlabs/client';window.VyvaVoice=VoiceConversation;

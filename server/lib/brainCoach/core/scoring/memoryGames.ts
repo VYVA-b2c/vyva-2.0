@@ -50,7 +50,9 @@ export const scoreMemoryMatch: ActivityScorer = (input, raw) => {
     else errors += 1;
   }
   const accuracyPct = pct(matched.size, servedIds.length + errors);
-  return { accuracyPct, score: accuracyPct };
+  const completionPct = pct(matched.size, servedIds.length);
+  const score = Math.round((completionPct * 0.6 + accuracyPct * 0.4) * 100) / 100;
+  return { accuracyPct, score };
 };
 
 /** Payload words are the answer set; the client sends only its selections. */

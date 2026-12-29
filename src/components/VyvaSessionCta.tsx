@@ -36,6 +36,7 @@ type VyvaSessionCtaProps = {
   visual?: "default" | "voiceRail" | "voiceOrb";
   voiceOrbDark?: boolean;
   voiceOrbSize?: number;
+  focusVoiceOrb?: boolean;
   voiceOrbCaptionTestId?: string;
   onFirstVoiceOrbActivation?: () => void;
 };
@@ -206,6 +207,7 @@ export function VyvaSessionCta({
   visual = "default",
   voiceOrbDark = false,
   voiceOrbSize = 144,
+  focusVoiceOrb = false,
   voiceOrbCaptionTestId,
   onFirstVoiceOrbActivation,
 }: VyvaSessionCtaProps) {
@@ -233,8 +235,8 @@ export function VyvaSessionCta({
   const isActive = status === "connected";
   const isVoiceRail = visual === "voiceRail";
   const isVoiceOrb = visual === "voiceOrb";
-  const hasConnectionError = Boolean(lastError && !isActive && !isConnecting);
-  const showOverlay = !isVoiceOrb && focusedOverlayRequested && (isActive || isConnecting || (hasConnectionError && focusedOverlayHasStarted));
+  const hasConnectionError = Boolean(lastError && !isPreparing && !isActive && !isConnecting);
+  const showOverlay = (!isVoiceOrb || focusVoiceOrb) && focusedOverlayRequested && (isActive || isConnecting || hasConnectionError);
   const isButtonDisabled = Boolean(disabled || isPreparing);
   const shouldHideButton = hideWhenSessionActive && (isActive || isConnecting);
 
@@ -253,10 +255,8 @@ export function VyvaSessionCta({
       return;
     }
 
-    if (hasConnectionError) {
-      if (!focusedOverlayHasStarted) setFocusedOverlayRequested(false);
-      return;
-    }
+    // A microphone or readiness check can fail before the connection starts.
+    if (isPreparing || hasConnectionError) return;
 
     if (focusedOverlayHasStarted) {
       setFocusedOverlayHasStarted(false);
@@ -269,7 +269,7 @@ export function VyvaSessionCta({
     }, 5000);
 
     return () => window.clearTimeout(clearPendingOverlay);
-  }, [focusedOverlayHasStarted, focusedOverlayRequested, hasConnectionError, isActive, isConnecting]);
+  }, [focusedOverlayHasStarted, focusedOverlayRequested, hasConnectionError, isActive, isConnecting, isPreparing]);
 
   const openFocusedOverlay = () => {
     setFocusedOverlayHasStarted(isActive || isConnecting);
@@ -280,7 +280,7 @@ export function VyvaSessionCta({
     if (isButtonDisabled) return;
 
     if (isActive || isConnecting) {
-      if (isVoiceOrb) return;
+      if (isVoiceOrb && !focusVoiceOrb) return;
       openFocusedOverlay();
       return;
     }
@@ -370,7 +370,7 @@ export function VyvaSessionCta({
   }, [voiceOrbState]);
 
   const stableVoiceOrbAudioLevel =
-    voiceOrbState === "idle" || voiceOrbState === "ending" || voiceOrbState === "error"
+    voiceOrbState === "idle" || voiceOrbState === "error"
       ? 0
       : voiceOrbAudioLevel;
   const voiceOrbCaption = hasVoiceOrbError
@@ -386,7 +386,9 @@ export function VyvaSessionCta({
           : supportingLabel ?? label;
 
   const displayedVoiceOrbCaption =
-    hasVoiceOrbError || voiceOrbState === "idle" ? voiceOrbCaption : undefined;
+    focusVoiceOrb && (isActive || isConnecting) && !showOverlay
+      ? activeLabel ?? label
+      : hasVoiceOrbError || voiceOrbState === "idle" ? voiceOrbCaption : undefined;
 
   return (
     <>
@@ -404,7 +406,7 @@ export function VyvaSessionCta({
           connectionErrorCode={lastErrorCode}
           voiceDiagnostics={voiceDiagnostics}
           onRetry={handleRetry}
-          onType={handleMinimize}
+          showSos={focusVoiceOrb}
         />
       ) : null}
 
@@ -432,6 +434,7 @@ export function VyvaSessionCta({
               {displayedVoiceOrbCaption ? (
                 <span
                   data-testid={voiceOrbCaptionTestId}
+                  data-orb-state={voiceOrbState}
                   className={[
                     "vyva-home-master-readable mx-auto mt-4 block max-w-[20rem] font-body text-[14px] font-semibold leading-snug min-[390px]:text-[15px] sm:text-[17px]",
                     voiceOrbState === "error"
@@ -443,6 +446,7 @@ export function VyvaSessionCta({
                         : "!text-[#A86610]",
                   ].join(" ")}
                 >
+                  {voiceOrbState === "idle" && voiceOrbCaptionTestId && !voiceOrbDark && <Mic size={20} aria-hidden className="shrink-0" />}
                   {displayedVoiceOrbCaption}
                 </span>
               ) : null}

@@ -117,7 +117,7 @@ describe("SymptomCheck intro chips", () => {
 
   it("presents warning signs as readable single-column choices without a false selected state", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <SymptomWarningSignsPreviewScreen />
       </MemoryRouter>,
     );
@@ -126,7 +126,7 @@ describe("SymptomCheck intro chips", () => {
     expect(screen.getByTestId("voice-triage-choice-grid-safety_check")).toHaveClass("grid-cols-1");
 
     const warningChoice = screen.getByTestId("voice-triage-choice-one_sided_weakness");
-    expect(warningChoice).toHaveClass("symptom-canonical-choice", "w-full", "rounded-[18px]", "bg-[#3A242E]", "text-left");
+    expect(warningChoice).toHaveClass("symptom-canonical-choice", "w-full", "rounded-[18px]", "bg-white", "text-[#7F1D1D]", "text-left");
     expect(warningChoice).toHaveAttribute("data-safety-tone", "warning");
     expect(warningChoice).not.toHaveClass("bg-[#7024C4]");
 
@@ -151,7 +151,7 @@ describe("SymptomCheck intro chips", () => {
 
   it("keeps numeric voice severity focused on the scale without a competing text composer", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VoiceTriageLivePanel
           session={{
             conversation_id: "voice-severity",
@@ -187,7 +187,7 @@ describe("SymptomCheck intro chips", () => {
 
   it("retains the typed fallback for open voice questions", () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <VoiceTriageLivePanel
           session={{
             conversation_id: "voice-onset",

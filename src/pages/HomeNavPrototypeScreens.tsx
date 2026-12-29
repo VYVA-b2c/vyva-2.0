@@ -2,9 +2,17 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import "@/components/checkins.css";
 import { ScheduledTelecareCheckins } from "@/components/ScheduledTelecareCheckins";
 import {
   Activity,
+  BatteryLow,
+  Cloud,
+  Frown,
+  History,
+  Meh,
+  Moon,
+  Smile,
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
@@ -142,7 +150,7 @@ const rowTonePalettes: Record<RowTone, { chip: string; icon: string; border: str
 };
 
 const shellSurface = {
-  light: "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+  light: "vyva-light-surface text-[#241C30]",
   dark: "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F7F0FF]",
 };
 
@@ -470,6 +478,7 @@ export function PrototypeSymptomAssessmentShell({
   onInteractionModeChange,
   onBack,
   shellContract,
+  headerTitle,
   inlineVoiceControl = false,
 }: {
   children: ReactNode;
@@ -477,6 +486,7 @@ export function PrototypeSymptomAssessmentShell({
   onInteractionModeChange: (mode: "voice" | "touch") => void;
   onBack: () => void;
   shellContract: SymptomAssessmentShellContract;
+  headerTitle?: string;
   inlineVoiceControl?: boolean;
 }) {
   const { t } = useLanguage();
@@ -484,7 +494,8 @@ export function PrototypeSymptomAssessmentShell({
     <CanonicalDetailFlowShell
       shellTestId="prototype-symptom-assessment-screen"
       contentTestId="prototype-symptom-assessment-content"
-      shellContract={{ ...shellContract, headerTitle: t("health.symptomCheck.title", shellContract.headerTitle) }}
+      frameClassName={headerTitle ? "[@media(max-width:360px)]:!px-4" : undefined}
+      shellContract={{ ...shellContract, headerTitle: headerTitle ?? t("health.symptomCheck.title", shellContract.headerTitle) }}
       interactionMode={interactionMode}
       onInteractionModeChange={onInteractionModeChange}
       inlineVoiceControl={inlineVoiceControl}
@@ -632,10 +643,10 @@ function HairlineRows({ items, testId = "prototype-row-list" }: { items: RowItem
 
 import { CanonicalMenuTile } from "@/components/CanonicalMenuTile";
 
-function HealthHubActionCard({ item }: { item: RowItem }) {
+function HealthHubActionCard({ item, health }: { item: RowItem; health: boolean }) {
   const navigate = usePrototypeNavigate();
   const { isDark } = useHomeMasterTheme();
-  return <CanonicalMenuTile title={item.title} detail={item.subtitle} icon={item.icon}
+  return <CanonicalMenuTile showDetail={health} title={item.title} detail={item.subtitle} icon={item.icon}
     glyph={item.brandIcon} accent={item.iconAccent} isDark={isDark} testId={item.testId}
     onClick={() => { item.onClick?.(); if (item.path) navigate(item.path); }}
     status={item.meta ? <span className="sr-only" data-testid={item.testId ? `${item.testId}-status` : undefined}>{item.meta}</span> : undefined} />;
@@ -644,14 +655,16 @@ function HealthHubActionCard({ item }: { item: RowItem }) {
 function HealthHubActionGrid({
   items,
   testId = "health-action-grid",
+  health = false,
 }: {
+  health?: boolean;
   items: RowItem[];
   testId?: string;
 }) {
   return (
-    <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5" data-testid={testId}>
+    <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5" data-health-menu={health || undefined} data-testid={testId}>
       {items.map((item) => (
-        <HealthHubActionCard key={item.title} item={item} />
+        <HealthHubActionCard key={item.title} item={item} health={health} />
       ))}
     </div>
   );
@@ -851,6 +864,7 @@ export function PrototypeMenuScreen({
 }
 
 export function PrototypeHealthScreen({
+  checkInPath,
   healthPlanPath = "/dev/home-master/health-plan",
   askDrAiPath = "/dev/home-master/ask-dr-ai?fresh=1",
   vitalsPath = "/dev/home-master/vitals",
@@ -890,16 +904,21 @@ export function PrototypeHealthScreen({
   const vitalsBadge = compactHealthHubVital(latestVitals?.recent_readings);
   const medicationBadge = compactHealthHubMedication(medicationReport);
   const healthRows: RowItem[] = [
-    { icon: Stethoscope, brandIcon: "doctor", title: t("healthHub.askTitle", "Ask Dr. AI"), subtitle: t("healthHub.askSubtitle", "Aches or changes"), meta: "Telehealth", tone: "health", path: askDrAiPath, testId: "button-health-symptom-report", emphasis: "alert", solidSurface: true, compactTitle: true },
-    { icon: ShieldCheck, brandIcon: "longevity", title: t("healthHub.longevityTitle", "Longevity"), subtitle: t("healthHub.longevitySubtitle", "Prevention is the best cure"), meta: preventionBadge, tone: "brain", path: healthPlanPath, testId: "button-health-plan", solidSurface: true },
-    { icon: HeartPulse, brandIcon: "vitals", title: t("healthHub.vitalsTitle", "My Vitals"), subtitle: t("healthHub.vitalsSubtitle", "Readings and trends"), meta: vitalsBadge, tone: "community", path: vitalsPath, testId: "button-health-vitals", solidSurface: true },
+    ...(checkInPath ? [{
+      icon: Smile, title: t("healthHub.checkinsTitle", "My Check-ins"),
+      subtitle: t("healthHub.checkinsDetail", "How you feel today"), path: checkInPath,
+      tone: "health" as const, testId: "button-health-checkin",
+    }] : []),
+    { icon: Stethoscope, brandIcon: "doctor", title: t("healthHub.askTitle", "Ask Dr. AI"), subtitle: t("healthHub.askSubtitle", "Check your symptoms"), meta: "Telehealth", tone: "health", path: askDrAiPath, testId: "button-health-symptom-report", emphasis: "alert", solidSurface: true, compactTitle: true },
+    { icon: ShieldCheck, brandIcon: "longevity", title: t("healthHub.longevityTitle", "Longevity"), subtitle: t("healthHub.longevitySubtitle", "Daily health activities"), meta: preventionBadge, tone: "brain", path: healthPlanPath, testId: "button-health-plan", solidSurface: true },
+    { icon: HeartPulse, brandIcon: "vitals", title: t("healthHub.vitalsTitle", "My Vitals"), subtitle: t("healthHub.vitalsSubtitle", "View or add readings"), meta: vitalsBadge, tone: "community", path: vitalsPath, testId: "button-health-vitals", solidSurface: true },
     { icon: Pill, brandIcon: "medication", title: t("healthHub.medicationTitle", "Medication"), subtitle: t("healthHub.medicationSubtitle", "Doses and reminders"), meta: medicationBadge, tone: "profile", path: medicinesPath, testId: "button-health-medicines", solidSurface: true },
   ];
 
   return (
     <PrototypeShell testId="prototype-health-screen" width="hub" contained={contained}>
       <PrototypeTopbar kind="hub" title={t("healthHub.title", "My Health")} backPath={backPath} profilePath={profilePath} voicePath={voicePath} compactVoice />
-      <HealthHubActionGrid items={healthRows} />
+      <HealthHubActionGrid items={healthRows} health />
     </PrototypeShell>
   );
 }
@@ -1187,18 +1206,6 @@ export function PrototypeProfileScreen({ returnPath = "/dev/home-master" }: { re
 
 type PrototypeProfileActionPreviewKind = "accessibility";
 
-const profileActionPreviewContent: Record<PrototypeProfileActionPreviewKind, {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-}> = {
-  accessibility: {
-    icon: SlidersHorizontal,
-    title: "Preferences",
-    subtitle: "Text size and theme",
-  },
-};
-
 function getProfileAccessibilityRows({
   isDark,
   isLarge,
@@ -1242,50 +1249,29 @@ export function PrototypeProfileActionPreviewScreen({
   const navigate = usePrototypeNavigate();
   const { isDark, toggleTheme } = useHomeMasterTheme();
   const { isLarge, toggleSize } = useReadableTextSize();
-  const content = profileActionPreviewContent[kind];
-  const Icon = content.icon;
   const rows = getProfileAccessibilityRows({ isDark, isLarge, toggleSize, toggleTheme });
 
   return (
     <PrototypeShell testId={`prototype-profile-action-preview-${kind}`} width="flow" dockPadding={false}>
-      <PrototypeTopbar kind="detail" backPath={backPath} />
-      <section
-        className={[
-          "mt-7 rounded-[30px] border px-5 py-5",
-          isDark
-            ? "border-white/[0.12] bg-white/[0.06] shadow-[0_18px_42px_rgba(0,0,0,0.12)]"
-            : "border-[#E9DEF2] bg-white/86 shadow-[0_18px_42px_rgba(80,52,109,0.08)]",
-        ].join(" ")}
-      >
-        <div className="flex items-center gap-4">
-          <span
-            className={[
-              "grid h-14 w-14 shrink-0 place-items-center rounded-[20px]",
-              isDark ? "bg-[#35284A]" : "bg-[#F1E8FF]",
-            ].join(" ")}
-            aria-hidden="true"
-          >
-            <VyvaIcon icon={Icon} size={27} strokeWidth={2.45} tone={isDark ? "inverse" : "brand"} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="font-display text-[27px] font-semibold leading-tight tracking-[-0.02em]">
-              {content.title}
-            </h1>
-            <p className="mt-1 font-body text-[15px] font-bold text-[#8A8095] dark:text-[#DCCFEF]">
-              {content.subtitle}
-            </p>
-          </div>
-        </div>
-      </section>
-      <HairlineRows items={rows} />
-      <button
-        type="button"
-        data-testid="button-profile-action-preview-back"
-        onClick={() => navigate(backPath)}
-        className="mt-6 w-full rounded-[22px] bg-vyva-purple px-5 py-4 font-body text-[17px] font-black text-white"
-      >
-        Back to Profile
-      </button>
+      <header className="grid grid-cols-[44px_1fr_44px] items-center gap-2">
+        <RoundControl icon={ArrowLeft} label="Back" testId="button-profile-action-preview-back" onClick={() => navigate(backPath)} />
+        <h1 className="text-center font-display text-[24px] font-semibold">Preferences</h1>
+      </header>
+      <div className={`mt-5 overflow-hidden rounded-[24px] border shadow-sm ${isDark ? "border-white/10 bg-[#211435]" : "border-[#EFE4F6] bg-white"}`}>
+        {rows.map(({ title, subtitle, icon, testId, onClick, meta }) => (
+          <button type="button" className={`flex min-h-[84px] w-full items-center gap-3 px-4 py-3 text-left [&+button]:border-t ${isDark ? "border-white/10" : "border-[#EFE4F6]"}`}
+            key={testId} data-testid={testId} onClick={onClick}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[15px] bg-[#F1E8FF]">
+              <VyvaIcon icon={icon} size={22} tone="brand" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <strong className="block text-[17px] font-bold">{title}</strong>
+              <span className="block text-[14px] opacity-80" aria-live="polite">{subtitle}</span>
+            </span>
+            <span className={`text-[15px] font-bold ${isDark ? "text-[#E3C9FF]" : "text-vyva-purple"}`}>{meta}</span>
+          </button>
+        ))}
+      </div>
     </PrototypeShell>
   );
 }
@@ -1349,7 +1335,7 @@ const CHECK_IN_QUESTIONS: Record<CheckInQuestionId, CheckInQuestionFixture> = {
   },
   detail: {
     id: "detail",
-    title: "Want to tell me a bit more?",
+    title: "What’s bothering you?",
     options: [
       { id: "tired", label: "Tired or low energy", next: "summary" },
       { id: "aches_discomfort", label: "Aches or discomfort", next: "summary" },
@@ -1466,7 +1452,19 @@ function usePrototypeCheckInFlow(onComplete: () => void) {
     },
   }), [onComplete]);
 
-  return { flowState, actions, currentQuestion: flowState.currentQuestionId ? CHECK_IN_QUESTIONS[flowState.currentQuestionId] : null };
+  function previous() {
+    setFlowState((current) => {
+      const last = current.answers[current.answers.length - 1];
+      if (!last || current.status === "safety") return current;
+      return {
+        ...initialPrototypeCheckInFlowState,
+        currentQuestionId: last.questionId,
+        answers: current.answers.slice(0, -1),
+      };
+    });
+  }
+
+  return { flowState, actions, previous, currentQuestion: flowState.currentQuestionId ? CHECK_IN_QUESTIONS[flowState.currentQuestionId] : null };
 }
 
 function CheckInAdapterBoundary({
@@ -1514,7 +1512,7 @@ function CheckInCard({
       data-testid={testId}
       data-question-id={questionId}
       className={[
-        "mt-7 rounded-[34px] px-6 py-8 text-center",
+        questionId ? "health-question mt-4 rounded-[26px] p-4 text-center" : "mt-7 rounded-[34px] px-6 py-8 text-center",
         isDark
           ? "bg-[#FBF8FD] text-[#241C30] shadow-[0_24px_70px_rgba(0,0,0,0.22)]"
           : "bg-white/92 text-[#241C30] ring-1 ring-[#EFE4F6]",
@@ -1525,116 +1523,102 @@ function CheckInCard({
   );
 }
 
+const answerIcons: Record<string, [LucideIcon, string]> = {
+  great: [Smile, "mint"],
+  okay: [Meh, "lilac"],
+  not_my_best: [Frown, "gold"],
+  something_bothering_me: [MessageCircle, "rose"],
+  tired: [BatteryLow, "gold"],
+  aches_discomfort: [HeartPulse, "rose"],
+  sleep: [Moon, "lilac"],
+  off_day: [Cloud, "blue"],
+  something_else: [MessageCircle, "mint"],
+};
+
+function AnswerIcon({ id }: { id: string }) {
+  const [Icon, tone] = answerIcons[id];
+  return <span className="ci-icon" data-tone={tone}><Icon size={22} aria-hidden /></span>;
+}
+
 export function PrototypeCheckInScreen({ returnPath = "/dev/home-master/health" }: { returnPath?: string } = {}) {
   const navigate = useNavigate();
-  const { flowState, actions, currentQuestion } = usePrototypeCheckInFlow(() => navigate(returnPath));
-
-  if (flowState.status === "safety") {
-    return (
-      <PrototypeShell testId="prototype-checkin-safety" width="flow" dockPadding={false}>
-        <CheckInAdapterBoundary state={flowState} currentQuestion={currentQuestion} />
-        <PrototypeTopbar kind="detail" backPath={returnPath} title="Safety" />
-        <CheckInCard testId="prototype-checkin-safety-card">
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-[#FFF4E5]">
-            <VyvaIcon icon={AlertTriangle} size={30} strokeWidth={2.5} tone="danger" />
-          </span>
-          <h1 className="mt-7 font-display text-[32px] font-semibold leading-tight">Let’s get you help right now.</h1>
-          <p className="mx-auto mt-3 max-w-[20rem] font-body text-[17px] font-bold text-[#8A8095]">
-            I’ve paused the check-in. Tap below and I’ll connect you right away.
-          </p>
-          <button
-            type="button"
-            data-testid="button-checkin-safety-sos"
-            onClick={() => openExistingSos("prototype-checkin-safety")}
-            className="mt-7 w-full rounded-[22px] bg-[#E52222] px-5 py-4 font-body text-[17px] font-black text-white"
-          >
-            Get help now
-          </button>
-          <button
-            type="button"
-            data-testid="button-checkin-safety-resume"
-            onClick={actions.resume}
-            className="mt-3 w-full rounded-[22px] border border-[#EFE4F6] bg-white/70 px-5 py-4 font-body text-[17px] font-black text-[#7C3AED]"
-          >
-            I’m okay — go back
-          </button>
-        </CheckInCard>
-      </PrototypeShell>
-    );
-  }
-
-  if (flowState.status === "summary") {
-    return (
-      <PrototypeShell testId="prototype-checkin-summary-screen" width="flow" dockPadding={false}>
-        <CheckInAdapterBoundary state={flowState} currentQuestion={currentQuestion} />
-        <PrototypeTopbar kind="detail" backPath={returnPath} title="Check-in" />
-        <CheckInCard testId="prototype-checkin-summary">
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-[#EAFBF1]">
-            <VyvaIcon icon={CheckCircle2} size={31} strokeWidth={2.5} tone="success" />
-          </span>
-          <h1 className="mt-7 font-display text-[34px] font-semibold leading-tight">Here’s what you told VYVA.</h1>
-          <p className="mt-2 font-body text-[16px] font-bold text-[#8A8095]">Thanks for checking in.</p>
-          <div className="mt-7 divide-y divide-[#EFE4F6] rounded-[24px] bg-[#FBF8FD] px-5 text-left">
-            {flowState.answers.map((answer) => (
-              <div key={`${answer.questionId}-${answer.optionId}`} className="flex items-center gap-3 py-4">
-                <VyvaIcon icon={CheckCircle2} size={22} tone="success" />
-                <span>
-                  <span className="block font-body text-[16px] font-black">{CHECK_IN_ANSWER_LABELS[answer.questionId]}</span>
-                  <span className="block font-body text-[15px] font-bold text-[#8A8095]">{answer.label}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-          <button type="button" onClick={actions.complete} className="mt-7 w-full rounded-[22px] bg-vyva-purple px-5 py-4 font-body text-[17px] font-black text-white">
-            Done
-          </button>
-        </CheckInCard>
-      </PrototypeShell>
-    );
-  }
-
+  const { flowState, actions, currentQuestion, previous } = usePrototypeCheckInFlow(() => navigate(returnPath));
+  const { status, answers } = flowState;
   const question = currentQuestion ?? CHECK_IN_QUESTIONS.feeling;
+  const production = returnPath === "/health";
+  const back = status === "safety" ? actions.resume : answers.length ? previous : actions.complete;
+  const screenId = status === "safety" ? "prototype-checkin-safety" : status === "summary" ? "prototype-checkin-summary-screen" : "prototype-checkin-screen";
 
   return (
-    <PrototypeShell testId="prototype-checkin-screen" width="flow" dockPadding={false}>
-      <CheckInAdapterBoundary state={flowState} currentQuestion={question} />
-      <PrototypeTopbar kind="detail" backPath={returnPath} title="Check-in" />
-      {returnPath === "/health" && <ScheduledTelecareCheckins />}
-      <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-[#EEE5F6]">
-        <div className="h-full rounded-full bg-vyva-purple" style={{ width: question.id === "feeling" ? "50%" : "100%" }} />
-      </div>
-      <CheckInCard testId="prototype-checkin-question" questionId={question.id}>
-        <span
-          data-testid="checkin-question-source-icon"
-          data-icon-type="vyva-mark"
-          className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-vyva-purple text-white shadow-[0_16px_34px_rgba(124,58,237,0.24)]"
-        >
-          <VyvaMark className="h-6 w-6" variant="white" />
-        </span>
-        <p className="mt-5 font-body text-[12px] font-black uppercase tracking-[0.16em] text-vyva-purple">VYVA is asking</p>
-        <h1 className="mx-auto mt-3 max-w-[24rem] font-display text-[32px] font-semibold leading-tight">{question.title}</h1>
-        <div className="mt-7 grid gap-3 sm:grid-cols-2">
-          {question.options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              data-testid={`button-checkin-option-${option.id}`}
-              onClick={() => actions.answer(question.id, option.id, "touch")}
-              className="min-h-[60px] rounded-[22px] border border-[#EFE4F6] bg-white px-4 py-3 font-body text-[16px] font-black text-[#241C30] shadow-[0_10px_28px_rgba(80,52,109,0.05)]"
-            >
-              {option.label}
+    <PrototypeShell testId={screenId} width="flow" dockPadding={false}>
+      <CheckInAdapterBoundary state={flowState} currentQuestion={currentQuestion} />
+      <PrototypeTopbar kind="detail" onBack={back} title={status === "safety" ? "Urgent help" : "My Check-ins"} />
+      <div className="checkin-ui grid gap-4 mt-5">
+        {status === "safety" ? (
+          <section className="ci-card ci-panel text-center" data-testid="prototype-checkin-safety-card">
+            <span className="ci-icon mx-auto" data-tone="rose"><AlertTriangle size={26} /></span>
+            <h2 className="ci-title">Your check-in is paused</h2>
+            <p className="ci-muted">Open SOS for urgent help or return to your question.</p>
+            <button type="button" className="ci-primary ci-sos" data-testid="button-checkin-safety-sos"
+              onClick={() => openExistingSos("prototype-checkin-safety")}>
+              Open SOS
             </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          data-testid="button-checkin-urgent-escape"
-          onClick={actions.safety}
-          className="mt-6 font-body text-[16px] font-black text-[#E05B52] underline underline-offset-4"
-        >
-          If this feels urgent, tap here
-        </button>
-      </CheckInCard>
+            <button type="button" className="ci-link" data-testid="button-checkin-safety-resume" onClick={actions.resume}>
+              Back to check-in
+            </button>
+          </section>
+        ) : status === "summary" ? (
+          <section className="ci-card ci-panel text-center" data-testid="prototype-checkin-summary">
+            <span className="ci-icon mx-auto" data-tone="mint"><CheckCircle2 size={26} /></span>
+            <h2 className="ci-title">Thanks for checking in.</h2>
+            <div className="ci-list text-left">
+              {answers.map((answer) => (
+                <div key={answer.questionId} className="ci-row">
+                  <AnswerIcon id={answer.optionId} />
+                  <div>
+                    <p className="ci-meta">{CHECK_IN_ANSWER_LABELS[answer.questionId]}</p>
+                    <p className="ci-label">{answer.label}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="ci-meta">These answers aren’t saved to your history.</p>
+            <button type="button" onClick={actions.complete} className="ci-primary">Done</button>
+            <button type="button" onClick={previous} className="ci-link">Change my answer</button>
+          </section>
+        ) : (
+          <>
+            {production && <ScheduledTelecareCheckins />}
+            <section className="ci-card ci-panel" data-testid="prototype-checkin-question" data-question-id={question.id}>
+              <div className="flex items-center gap-3">
+                <span data-testid="checkin-question-source-icon" data-icon-type="vyva-mark"
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-vyva-purple text-white">
+                  <VyvaMark className="h-6 w-6" variant="white" />
+                </span>
+                <h2 className="ci-title">{question.title}</h2>
+              </div>
+              <div className="ci-answers grid gap-2">
+                {question.options.map((option) => (
+                  <button key={option.id} type="button" data-testid={`button-checkin-option-${option.id}`}
+                    className="ci-choice" onClick={() => actions.answer(question.id, option.id, "touch")}>
+                    <AnswerIcon id={option.id} />
+                    <span className="ci-label">{option.label}</span>
+                    <ChevronRight className="ci-chevron" size={18} aria-hidden />
+                  </button>
+                ))}
+              </div>
+              <button type="button" data-testid="button-checkin-urgent-escape" onClick={actions.safety} className="ci-link ci-urgent">
+                <AlertTriangle size={18} aria-hidden /> I need urgent help
+              </button>
+            </section>
+            {production && question.id === "feeling" && (
+              <button type="button" className="ci-link" onClick={() => navigate("/health/check-ins")}>
+                <History size={19} aria-hidden /> Past check-ins
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </PrototypeShell>
   );
 }

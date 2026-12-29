@@ -629,7 +629,7 @@ router.post("/specialists", async (req, res) => {
     const candidates: SpecialistCandidate[] = result.options.map((option, index) => {
       const snapshot = option.provider_snapshot;
       return {
-        id: option.id || `candidate-${index + 1}`,
+        id: `candidate-${index + 1}`,
         name: text(snapshot.name) ?? "Specialist candidate",
         specialty: parsed.data.specialty,
         institution: text(snapshot.institution),

@@ -344,7 +344,7 @@ function buildCnmcApiUrl(input: NormalizedUtilityInput): string {
   };
 
   return `${CNMC_COMPARATOR_URL}api/publico/ofertas/${endpoint}?${new URLSearchParams(
-    Object.entries(params).map(([key, value]) => [key, String(value)]),
+    Object.entries(params).map(([key, value]): [string, string] => [key, String(value)]),
   ).toString()}&`;
 }
 
@@ -628,7 +628,7 @@ async function attemptCnmcAutomation(input: NormalizedUtilityInput): Promise<Uti
     const lines = resultText.split(/\n+/).map((line) => line.trim()).filter(Boolean);
     const moneyLines = lines.filter((line) => parseMoney(line) != null);
     if (moneyLines.length < 2) throw new Error("CNMC did not expose parseable tariff results");
-    const links = await page.locator("a").evaluateAll((anchors) => anchors.map((anchor) => ({
+    const links = await page.locator("a").evaluateAll((anchors: Array<{ textContent: string | null; getAttribute(name: string): string | null }>) => anchors.map((anchor) => ({
       text: anchor.textContent ?? "",
       href: anchor.getAttribute("href") ?? "",
     }))).catch(() => [] as CandidateLink[]);

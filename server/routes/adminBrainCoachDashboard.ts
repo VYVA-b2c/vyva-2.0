@@ -1,3 +1,5 @@
+import { runComparison } from "../lib/brainCoach/qa.js";
+import { testCoachText, productionCoachEnabled } from "../lib/brainCoach/studioClient.js";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { pool } from "../db.js";
@@ -28,6 +30,18 @@ function filtersOr400(req: Request, res: Response) {
   }
 }
 const fail = (res: Response, e: unknown) => { console.error("[brainCoachDashboard]", e); res.status(500).json({ error: "Dashboard request failed" }); };
+
+router.post("/comparison", async (req, res) => {
+  if (!z.object({}).strict().safeParse(req.body).success) {
+    res.status(400).json({ error: "Only built-in test cases are allowed." });
+    return;
+  }
+  if (!productionCoachEnabled(process.env)) {
+    res.status(503).json({ error: "The published coach is unavailable in this environment." });
+    return;
+  }
+  res.json(await runComparison((intent, facts) => testCoachText(process.env, intent, facts)));
+});
 
 router.get("/overview", async (req, res) => {
   const f = filtersOr400(req, res); if (!f) return;

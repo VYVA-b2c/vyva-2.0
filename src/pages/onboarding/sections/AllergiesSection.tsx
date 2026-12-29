@@ -46,23 +46,6 @@ const COMMON_ALLERGENS = [
   { value: "Bee stings", key: "beeStings" },
 ] as const;
 
-const ALLERGEN_ICON: Record<string, string> = {
-  "Penicillin": "Rx",
-  "Aspirin": "Rx",
-  "Ibuprofen": "Rx",
-  "Sulfa drugs": "Rx",
-  "Codeine": "Rx",
-  "Latex": "Lx",
-  "Peanuts": "Nut",
-  "Tree nuts": "Nut",
-  "Shellfish": "Sea",
-  "Eggs": "Egg",
-  "Milk / Dairy": "Milk",
-  "Wheat / Gluten": "Wheat",
-  "Soy": "Soy",
-  "Bee stings": "Bee",
-};
-
 const ALLERGY_COMPANION_TARGETS = ONBOARDING_COMPANION_TARGETS.allergies;
 
 
@@ -344,7 +327,7 @@ export default function AllergiesSection() {
       showAllSections
       onAllSections={() => navigate("/onboarding/profile")}
     >
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           compact
@@ -353,7 +336,7 @@ export default function AllergiesSection() {
           kicker={t("onboarding.allergies.kicker", "Important alerts")}
           description={t(
             "onboarding.allergies.description",
-            "Add medicines, foods, or materials VYVA should remember before reminders, concierge help, or urgent support.",
+            "Which medicines, foods or materials cause a reaction?",
           )}
           badges={[
             { label: t("onboarding.allergies.badges.medicines", "Medicines"), color: "red" },
@@ -459,19 +442,12 @@ export default function AllergiesSection() {
               </div>
             )}
 
-            {allergies.length === 0 && (
-              <div className="flex min-h-[64px] items-center rounded-[22px] border border-amber-200 bg-amber-50 px-4 py-3">
-                <span className="text-[15px] font-semibold text-amber-500">
-                  {t("onboarding.allergies.empty", "No allergies added yet")}
-                </span>
-              </div>
-            )}
-
             {/* Text input */}
             <div className="flex gap-2">
               <Input
                 data-testid="input-allergies-new"
-                placeholder={t("onboarding.allergies.inputPlaceholder", "Type an allergy and press Enter or Add")}
+                aria-label={t("onboarding.allergies.inputPlaceholder", "Enter an allergy")}
+                placeholder={t("onboarding.allergies.inputPlaceholder", "Enter an allergy")}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -493,20 +469,20 @@ export default function AllergiesSection() {
             {suggestionsToShow.length > 0 && (
               <div>
                 <p className="mb-3 text-[13px] font-black uppercase tracking-[0.08em] text-gray-500">
-                  {t("onboarding.allergies.commonHeading", "Common allergens - tap to add")}
+                  {t("onboarding.allergies.commonHeading", "Common allergens")}
                 </p>
-                <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
+                <div className="grid gap-2 min-[350px]:grid-cols-2 sm:grid-cols-3">
                   {suggestionsToShow.map((item) => (
                     <button
                       key={item.value}
                       type="button"
                       data-testid={`card-allergen-${item.value.replace(/\s+/g, "-").toLowerCase()}`}
                       onClick={() => addAllergy(item.value)}
-                      className="flex min-h-[72px] items-center gap-3 rounded-[22px] px-4 py-3 text-left shadow-[0_10px_22px_rgba(53,28,87,0.05)] transition-all"
-                      style={{ background: "#FFFBEB", border: "1px solid #FDE68A", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}
+                      className="flex min-h-[54px] items-center gap-2 rounded-[18px] px-3 py-2 text-left shadow-[0_10px_22px_rgba(53,28,87,0.05)] transition-all"
+                      style={{ background: "var(--hm-profile-surface)", border: "1px solid var(--hm-profile-control-border)" }}
                     >
-                      <span className="flex-shrink-0 text-[24px] leading-none">{ALLERGEN_ICON[item.value] ?? "!"}</span>
-                      <span className="font-body text-[16px] font-black leading-tight text-vyva-text-1">
+                      <Plus className="shrink-0 text-vyva-purple" size={17} aria-hidden="true" />
+                      <span className="min-w-0 break-words font-body text-[15px] font-bold leading-tight text-vyva-text-1">
                         {t(`onboarding.allergies.common.${item.key}`, item.value)}
                       </span>
                     </button>

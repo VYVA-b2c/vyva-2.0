@@ -512,9 +512,8 @@ function hasFreshNonFutureIsoDateCellFromText(value: string): boolean {
 
 function hasFutureIsoDateCellFromText(value: string): boolean {
   const today = todayIsoDate();
-  return (normalizeCell(value).match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []).some(
-    (date) => isIsoDateCell(date) && date > today,
-  );
+  const dates: string[] = normalizeCell(value).match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [];
+  return dates.some((date) => isIsoDateCell(date) && date > today);
 }
 
 function hasAnyWord(value: string, words: readonly string[]): boolean {

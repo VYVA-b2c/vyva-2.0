@@ -8,9 +8,9 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "synthe
 vi.mock("@/lib/queryClient", () => ({ apiFetch: vi.fn() }));
 const api = vi.mocked(apiFetch);
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
-function open() {
-  const query = vi.fn().mockResolvedValueOnce({ prompts: [{ id: "app_ab", expiresAt: "2099-01-01" }] })
-    .mockResolvedValue({ prompts: [] });
+function open(syntheticRehearsal = false) {
+  const query = vi.fn().mockResolvedValueOnce({ prompts: [{ id: "app_ab", expiresAt: "2099-01-01" }], syntheticRehearsal })
+    .mockResolvedValue({ prompts: [], syntheticRehearsal });
   const client = new QueryClient({ defaultOptions: { queries: { queryFn: query, retry: false } } });
   render(<QueryClientProvider client={client}><ScheduledTelecareCheckins /></QueryClientProvider>);
   return { client, query };
@@ -42,4 +42,11 @@ it("keys the query to the signed-in person", async () => {
   await screen.findByRole("button");
   expect(client.getQueryData(["/api/health/scheduled-checkins", "synthetic-user"])).toBeDefined();
   expect(client.getQueryData(["/api/health/scheduled-checkins", "another-user"])).toBeUndefined();
+});
+it("keeps the production synthetic qualification visible after a successful acknowledgement", async () => {
+  api.mockResolvedValue(Response.json({ recorded: true }));
+  open(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Reply to check-in" }));
+  await waitFor(() => expect(screen.queryByRole("button")).not.toBeInTheDocument());
+  expect(screen.getByText(/Synthetic App-only rehearsal/)).toHaveTextContent("does not establish real patient contact");
 });

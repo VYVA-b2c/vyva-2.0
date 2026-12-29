@@ -1,3 +1,4 @@
+import { processMemoryJobs } from "../../server/memory/production.js";
 import { dispatchQueuedCommunications } from "../../server/services/communicationDispatcher.js";
 import { runDailyCheckinNoResponseSweep } from "../../server/services/dailyCheckinMonitor.js";
 import { runMarketingEmailSchedulerOnce } from "../../server/services/marketingEmailScheduler.js";
@@ -43,6 +44,7 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
     runMedicationRefillSweep(),
     runProactiveOutreachSweep(),
     runBrainCoachFamilyDigestSweep(pool),
+    processMemoryJobs(),
   ]);
   const failures = results.filter((result) => result.status === "rejected");
 

@@ -59,7 +59,7 @@ describe("advisors API", () => {
       "diego",
     ]);
     expect(res.body.advisors[0]).toMatchObject({
-      name: "Amara",
+      name: "Wellness",
       role: "Coach",
       recencyLabel: "Never talked",
     });

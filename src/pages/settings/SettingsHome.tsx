@@ -1,22 +1,25 @@
+import { MemoryAccess, memoriesPath } from "@/components/MemoryAccess";
+import "./settings.css";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
+  Bookmark,
   Bluetooth,
   CalendarClock,
   ChevronRight,
+  CircleHelp,
   CreditCard,
   Download,
-  FileText,
   Handshake,
-  Info,
   Lock,
   LogOut,
-  MessageCircle,
-  Shield,
-  Star,
+  type LucideIcon,
+  Moon,
   Trash2,
+  UserRound,
 } from "lucide-react";
 import {
   CanonicalDetailFlowShell,
@@ -29,9 +32,8 @@ import { useLanguage } from "@/i18n";
 import { APP_VERSION } from "@/lib/appInfo";
 import { apiFetch } from "@/lib/queryClient";
 
-const TERMS_OF_SERVICE_URL = "https://vyva.life/terms-of-service";
-const PRIVACY_POLICY_URL = "https://vyva.life/privacypolicy";
-const SUPPORT_EMAIL = "support@vyva.life";
+import { SUPPORT_EMAIL, buildMailtoUrl } from "./supportLinks";
+
 const SETTINGS_SHELL_CONTRACT: CanonicalDetailFlowShellContract = {
   shellId: "home.production",
   headerId: "detail.voice-touch",
@@ -50,12 +52,8 @@ type BillingStatus = {
   } | null;
 };
 
-function buildMailtoUrl(subject: string, body: string) {
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
 interface RowProps {
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: LucideIcon;
   iconBg: string;
   iconColor: string;
   title: string;
@@ -82,17 +80,17 @@ function Row({
   const rowContent = (
     <>
       <div
-        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[14px]"
+        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[14px]"
         style={{ background: iconBg, color: iconColor }}
       >
         <Icon size={20} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className={`text-[16px] font-black leading-tight ${danger ? "text-[#B0355A]" : "text-vyva-text-1"}`}>{title}</p>
-        {sub ? <p className="mt-0.5 text-[13px] leading-snug text-vyva-text-2">{sub}</p> : null}
+        <p className={`text-[17px] font-bold leading-tight ${danger ? "settings-danger" : "text-inherit"}`}>{title}</p>
+        {sub ? <p className={value || danger ? "mt-1 text-[14px] leading-snug opacity-80" : "sr-only"}>{sub}</p> : null}
       </div>
-      {value ? <span className="rounded-full bg-[#F5F0FF] px-3 py-1 text-[12px] font-black text-vyva-purple">{value}</span> : null}
-      {onClick ? <ChevronRight className="h-5 w-5 flex-shrink-0 text-[#C4B5D8]" /> : null}
+      {value ? <span className="max-w-[35%] break-words rounded-full bg-[#F5F0FF] px-2 py-1 text-[13px] font-bold text-[#60219F]">{value}</span> : null}
+      {onClick ? <ChevronRight className="h-4 w-4 flex-shrink-0 opacity-60" /> : null}
     </>
   );
 
@@ -100,7 +98,7 @@ function Row({
     return (
       <div
         data-testid={testId}
-        className="flex min-h-[68px] w-full items-center gap-3 px-3 py-3 text-left"
+        className="flex min-h-[57px] w-full items-center gap-2.5 px-3 py-2 text-left"
       >
         {rowContent}
       </div>
@@ -113,7 +111,7 @@ function Row({
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
-      className="flex min-h-[68px] w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-[#FCF8FF] disabled:cursor-wait disabled:opacity-70"
+      className="flex min-h-[57px] w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-vyva-purple/5 disabled:cursor-wait disabled:opacity-70"
     >
       {rowContent}
     </button>
@@ -122,9 +120,9 @@ function Row({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-[24px] border border-vyva-border bg-white shadow-[0_10px_28px_rgba(53,28,87,0.05)]">
-      <h2 className="px-4 pb-2 pt-4 text-[12px] font-black uppercase tracking-[0.08em] text-vyva-text-2">{title}</h2>
-      <div className="divide-y divide-vyva-border px-1">{children}</div>
+    <section className="settings-list">
+      <h2 className="sr-only">{title}</h2>
+      <div>{children}</div>
     </section>
   );
 }
@@ -141,6 +139,7 @@ function formatPlanLabel(value: string | null | undefined) {
 export default function SettingsHome() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isDark, toggleTheme } = useHomeMasterTheme();
   const { logout } = useAuth();
   const { t } = useLanguage();
   const { toast } = useToast();
@@ -175,13 +174,6 @@ export default function SettingsHome() {
   const handleSignOut = () => {
     logout();
     navigate("/login");
-  };
-
-  const openExternalLink = (url: string) => {
-    const opened = window.open(url, "_blank", "noopener,noreferrer");
-    if (!opened) {
-      window.location.href = url;
-    }
   };
 
   const openSupportEmail = (subject: string, bodyIntro: string) => {
@@ -256,8 +248,16 @@ export default function SettingsHome() {
       shellTestId="settings-canonical-screen"
       contentTestId="settings-canonical-content"
     >
-      <div data-testid="settings-home-grid" className="mx-auto grid w-full max-w-[760px] gap-4 pb-6 md:grid-cols-2 md:items-start">
+      <div data-testid="settings-home-grid" className="mx-auto grid w-full max-w-[760px] gap-3 pb-6 md:grid-cols-2 md:items-start">
 
+        {!isHomeMasterPreview && <MemoryAccess>
+          {(title, description) => (
+            <div className="settings-list md:col-span-2">
+              <Row icon={Bookmark} iconBg="#F1E8FF" iconColor="#6B21A8" title={title} sub={description}
+                data-testid="button-settings-memories" onClick={() => navigate(memoriesPath)} />
+            </div>
+          )}
+        </MemoryAccess>}
         <Section title="Notifications & support">
           <Row
             icon={Bell}
@@ -271,14 +271,12 @@ export default function SettingsHome() {
             icon={CalendarClock}
             iconBg="#F5F0FF"
             iconColor="#6B21A8"
-            title={t("settings.home.rows.scheduledSupport")}
+            title={t("meds.primary.reminders")}
             sub={t("settings.home.rows.scheduledSupportSub")}
             onClick={() => navigate("/settings/scheduled-support")}
             data-testid="button-settings-scheduled-support"
           />
-        </Section>
 
-        <Section title="Services">
           <Row
             icon={Bluetooth}
             iconBg="#ECFDF5"
@@ -299,7 +297,27 @@ export default function SettingsHome() {
           />
         </Section>
 
-        <Section title={t("settings.home.sections.privacy")}>
+        <Section title={t("settings.home.sections.account")}>
+          <Row
+            icon={UserRound}
+            iconBg="#F1E8FF"
+            iconColor="#6B21A8"
+            title={t("settings.home.rows.myAccount")}
+            sub={t("settings.home.rows.myAccountSub")}
+            onClick={() => navigate("/settings/account")}
+            data-testid="button-settings-account"
+          />
+          <button type="button" role="switch" aria-checked={isDark} onClick={toggleTheme}
+            data-testid="button-settings-dark-mode"
+            className="flex min-h-[57px] w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-vyva-purple/5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[14px] bg-[#F1E8FF] text-vyva-purple">
+              <Moon size={20} aria-hidden />
+            </span>
+            <span className="flex-1 text-[17px] font-bold leading-tight">{t("settings.home.rows.darkMode", "Dark mode")}</span>
+            <span aria-hidden className={`w-12 shrink-0 rounded-full p-1 ${isDark ? "bg-[#9B4CD9]" : "bg-[#82758F]"}`}>
+              <span className={`block size-5 rounded-full bg-white motion-safe:transition-transform ${isDark ? "translate-x-5" : ""}`} />
+            </span>
+          </button>
           <Row
             icon={Lock}
             iconBg="#EEF8F2"
@@ -318,9 +336,7 @@ export default function SettingsHome() {
             disabled={isDownloadingData}
             data-testid="button-settings-download-data"
           />
-        </Section>
 
-        <Section title={t("settings.home.sections.subscription")}>
           <Row
             icon={CreditCard}
             iconBg="#FFF1EF"
@@ -332,49 +348,23 @@ export default function SettingsHome() {
           />
         </Section>
 
-        <Section title={t("settings.home.sections.about")}>
+        <div className="settings-list">
           <Row
-            icon={FileText}
-            iconBg="#F7F2FF"
-            iconColor="#7C3AED"
-            title={t("settings.home.rows.termsOfService")}
-            onClick={() => openExternalLink(TERMS_OF_SERVICE_URL)}
-            data-testid="button-settings-terms-of-service"
+            icon={CircleHelp}
+            iconBg="#F1E8FF"
+            iconColor="#6B21A8"
+            title={t("settings.home.help.title", "Help & support")}
+            onClick={() => navigate("/settings/help")}
+            data-testid="button-settings-help"
           />
-          <Row
-            icon={Shield}
-            iconBg="#EEF8F2"
-            iconColor="#0F766E"
-            title={t("settings.home.rows.privacyPolicy")}
-            onClick={() => openExternalLink(PRIVACY_POLICY_URL)}
-            data-testid="button-settings-privacy-policy"
-          />
-          <Row
-            icon={MessageCircle}
-            iconBg="#EEF4FF"
-            iconColor="#2563EB"
-            title={t("settings.home.rows.contactSupport")}
-            onClick={() => openSupportEmail("VYVA support request", "Tell us what you need help with and we will get back to you.")}
-            data-testid="button-settings-contact-support"
-          />
-          <Row
-            icon={Star}
-            iconBg="#FFF7E8"
-            iconColor="#C9890A"
-            title={t("settings.home.rows.sendFeedback")}
-            onClick={() => openSupportEmail("VYVA app feedback", "Tell us what you liked, what felt confusing, or what you would improve.")}
-            data-testid="button-settings-send-feedback"
-          />
-          <Row icon={Info} iconBg="#F5F5F4" iconColor="#57534E" title={t("settings.home.rows.appVersion")} value={APP_VERSION} />
-        </Section>
+        </div>
 
         <Section title={t("settings.home.sections.dangerZone")}>
           <Row
             icon={LogOut}
             iconBg="#FFF1F2"
-            iconColor="#B0355A"
+            iconColor="#6B21A8"
             title={t("settings.home.rows.signOut")}
-            danger
             onClick={handleSignOut}
             data-testid="button-settings-sign-out"
           />

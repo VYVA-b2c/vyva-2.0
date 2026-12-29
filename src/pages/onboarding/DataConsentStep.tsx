@@ -100,9 +100,8 @@ const DataConsentStep = () => {
       }}
       back={{ testId: "button-consent-back", onClick: () => navigate("/onboarding/channel") }}
       error={{ testId: "text-consent-error", message: error }}
-      eyebrow={t("onboarding.consent.eyebrow", "Privacy and consent")}
-      progressPercent={60}
-      stepLabel={t("onboarding.consent.stepLabel", "Step 3 of 5")}
+      step={3}
+      stepLabel={t("onboarding.consent.stepLabel", "Step 3 of 3")}
       subtitle={t(
         "onboarding.consent.subtitle",
         "VYVA only uses your data to provide care. You can change these choices at any time in Settings.",
@@ -110,8 +109,7 @@ const DataConsentStep = () => {
       title={t("onboarding.consent.title", "Your data, your choice")}
     >
       <div
-        className="overflow-hidden rounded-[18px] border border-vyva-border bg-white"
-        style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.07)" }}
+        className="setup-consents"
       >
         {CONSENTS.map((c) => {
           const Icon = c.icon;
@@ -119,7 +117,7 @@ const DataConsentStep = () => {
           return (
             <div
               key={c.id}
-              className="flex items-center gap-3 border-b border-vyva-border px-4 py-[14px] last:border-b-0"
+              className="setup-panel"
             >
               <div
                 className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[13px]"
@@ -128,34 +126,35 @@ const DataConsentStep = () => {
                 <Icon size={20} style={{ color: c.iconColor }} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-body text-[15px] font-medium text-vyva-text-1">{t(c.labelKey)}</p>
-                <p className="font-body text-[12px] text-vyva-text-2">{t(c.subKey)}</p>
+                <p className="font-body text-[17px] font-bold text-vyva-text-1">{t(c.labelKey)}</p>
+                <p className="font-body text-[16px] text-vyva-text-2">{t(c.subKey)}</p>
+                {!c.required && <span className="text-base font-semibold text-vyva-purple">{t("onboarding.consent.optional")}</span>}
                 {c.required && (
-                  <span className="font-body text-[11px] text-vyva-gold" data-testid={`text-consent-required-${c.id}`}>
+                  <span className="font-body text-[16px] font-bold text-vyva-purple" data-testid={`text-consent-required-${c.id}`}>
                     {t("onboarding.consent.required", "Required for VYVA to work")}
                   </span>
                 )}
               </div>
-              <button
+              {!c.required && <button aria-label={t(c.labelKey)}
                 data-testid={`toggle-consent-${c.id}`}
                 onClick={() => toggle(c.id, c.required)}
-                disabled={c.required}
-                aria-pressed={on}
+                role="switch"
+                aria-checked={on}
                 className={`relative h-7 w-12 flex-shrink-0 rounded-full transition-colors ${on ? "bg-vyva-purple" : ""}`}
-                style={!on ? { background: "#DDD5C8" } : {}}
+                style={!on ? { background: "#847891" } : {}}
               >
                 <span
                   className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
                     on ? "left-[22px]" : "left-0.5"
                   }`}
                 />
-              </button>
+              </button>}
             </div>
           );
         })}
       </div>
 
-      <p className="mt-4 text-center font-body text-[11px] text-vyva-text-3">
+      <p className="setup-note">
         {t("onboarding.consent.footer", "Protected under GDPR. We never sell your data.")}
       </p>
     </OnboardingStepLayout>

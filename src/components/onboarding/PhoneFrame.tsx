@@ -8,7 +8,7 @@ import { useToastSurface } from "@/hooks/useToastSurface";
 import { useOnboardingAgent } from "@/components/onboarding/useOnboardingAgent";
 
 interface PhoneFrameProps {
-  layout?: "phone" | "page";
+  layout?: "phone" | "page" | "settings";
   children: ReactNode;
   className?: string;
   subtitle?: string;
@@ -48,13 +48,14 @@ export function PhoneFrame({
     window.location.pathname.startsWith("/onboarding/profile/") ||
     window.location.pathname.startsWith("/dev/profile-overview/section/")
   );
+  const pageLayout = layout !== "phone" || isCanonicalProfilePage;
   const shouldShowCompanionMode = showCompanionMode && !isCanonicalProfilePage;
   const shouldShowAllSections = showAllSections && !isCanonicalProfilePage;
   const toastSurfaceRef = useToastSurface<HTMLDivElement>();
   const { t } = useTranslation();
   const { isDark } = useHomeMasterTheme();
   const { runPrimaryVoiceAction, primaryVoiceActionId } = useOnboardingAgent();
-  const profileTheme = isCanonicalProfilePage ? (isDark ? "dark" : "light") : undefined;
+  const profileTheme = isCanonicalProfilePage || layout === "settings" ? (isDark ? "dark" : "light") : undefined;
   const handleBack = () => {
     if (isStandaloneConditionsPreview) {
       window.history.pushState({}, "", "/dev/profile-overview/group/health");
@@ -88,15 +89,15 @@ export function PhoneFrame({
       data-testid="phone-frame"
       data-home-master-profile-frame={isCanonicalProfilePage ? "true" : undefined}
       data-home-master-theme={profileTheme}
-      className={`home-master-profile-frame relative mx-auto w-full ${layout === "page" ? "max-w-[920px]" : "max-h-[calc(100dvh-1rem)] max-w-[410px] overflow-x-hidden overflow-y-auto rounded-[36px] border shadow-[0_28px_70px_rgba(91,33,182,0.14)] sm:max-w-[620px] md:max-w-[780px] lg:max-w-[920px]"} ${className}`}
-      style={layout === "page" ? undefined : { minHeight: 620 }}
+      className={`home-master-profile-frame relative mx-auto w-full ${pageLayout ? "max-w-[920px] min-h-[100svh]" : "max-h-[calc(100dvh-1rem)] max-w-[410px] overflow-x-hidden overflow-y-auto rounded-[36px] border shadow-[0_28px_70px_rgba(91,33,182,0.14)] sm:max-w-[620px] md:max-w-[780px] lg:max-w-[920px]"} ${className}`}
+      style={pageLayout ? undefined : { minHeight: 620 }}
     >
-      {layout === "phone" ? <div className="home-master-profile-top-gradient pointer-events-none absolute inset-x-0 top-0 h-[150px]" /> : null}
-      <div className="relative px-5 pt-4 pb-5 sm:px-7 md:px-8 md:pb-8">
-        {layout === "phone" ? <div className="home-master-profile-handle mx-auto h-1.5 w-[72px] rounded-full" /> : null}
+      {!pageLayout ? <div className="home-master-profile-top-gradient pointer-events-none absolute inset-x-0 top-0 h-[150px]" /> : null}
+      <div className={pageLayout ? "relative px-4 pt-4 pb-6 sm:px-7 md:px-8" : "relative px-5 pt-4 pb-5 sm:px-7 md:px-8 md:pb-8"}>
+        {!pageLayout ? <div className="home-master-profile-handle mx-auto h-1.5 w-[72px] rounded-full" /> : null}
 
         {hasTopBar ? (
-          <div className="mt-5 flex items-center gap-3">
+          <div className={pageLayout ? "flex items-center gap-2" : "mt-5 flex items-center gap-3"}>
             {showBack ? (
               <button
                 type="button"
@@ -105,7 +106,7 @@ export function PhoneFrame({
                 data-testid="button-phone-frame-back"
                 className="home-master-profile-control inline-flex h-11 w-11 items-center justify-center rounded-full border text-vyva-purple shadow-[0_8px_18px_rgba(91,33,182,0.12)]"
               >
-                <VyvaIcon icon={ArrowLeft} size={20} />
+                <VyvaIcon icon={ArrowLeft} size={20} tone={profileTheme === "dark" ? "inverse" : "brand"} />
               </button>
             ) : (
               <div className="h-11 w-11 flex-shrink-0" aria-hidden="true" />
@@ -113,7 +114,7 @@ export function PhoneFrame({
 
             <div className="min-w-0 flex-1 text-center">
               {subtitle ? (
-                layout === "page" ? <h1 className="home-master-profile-subtitle font-body text-[24px] font-bold leading-tight break-words">{subtitle}</h1> : <p className="home-master-profile-subtitle truncate font-body text-[17px] font-extrabold">{subtitle}</p>
+                pageLayout ? <h1 className="home-master-profile-subtitle font-display text-[21px] sm:text-[24px] font-semibold leading-tight break-words">{subtitle}</h1> : <p className="home-master-profile-subtitle truncate font-body text-[17px] font-extrabold">{subtitle}</p>
               ) : null}
             </div>
 
@@ -161,14 +162,14 @@ export function PhoneFrame({
 
         {shouldShowCompanionMode ? (
           <OnboardingCompanionModeChip
-            compact={layout === "page"}
+            compact={pageLayout}
             compactLabel={t("profile.overview.companionMode.compactLabel", "VYVA mode")}
             voiceLabel={t("profile.overview.companionMode.voiceLabel", "Voice")}
             voiceDescription={t(
               "profile.overview.companionMode.voiceDescription",
               "VYVA can talk you through this page."
             )}
-            tactileLabel={t("profile.overview.companionMode.tactileLabel", "Tactile")}
+            tactileLabel={layout === "settings" ? t("home.profileMenu.touch", "Touch") : t("profile.overview.companionMode.tactileLabel", "Tactile")}
             tactileDescription={t(
               "profile.overview.companionMode.tactileDescription",
               "Use touch or keyboard controls quietly."

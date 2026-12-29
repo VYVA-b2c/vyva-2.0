@@ -64,7 +64,9 @@ export type PreventiveWebPushDeliveryClaim =
 
 export type PreventiveWebPushProviderAttemptStart =
   | { outcome: "started"; delivery: PreventiveWebPushDeliveryRecord; providerAttemptId: string; providerAttemptNumber: number }
-  | { outcome: "duplicate" | "pending" | "uncertain"; delivery: PreventiveWebPushDeliveryRecord }
+  | { outcome: "duplicate"; delivery: PreventiveWebPushDeliveryRecord }
+  | { outcome: "pending"; delivery: PreventiveWebPushDeliveryRecord }
+  | { outcome: "uncertain"; delivery: PreventiveWebPushDeliveryRecord }
   | { outcome: "conflict"; reason: "claim_mismatch" | "semantic_conflict" }
   | { outcome: "unavailable"; reason: "persistence_unavailable" };
 
@@ -262,12 +264,12 @@ function restorationAllowed(row: EntryTokenRow): boolean {
 
 function successfulRedemption(
   outcome: "opened" | "flow_started" | "already_opened" | "already_started",
-  token: Pick<EntryTokenRow, "id" | "delivery_id">,
+  token: Pick<EntryTokenRow, "id" | "delivery_id"> | Pick<InMemoryEntryToken, "id" | "deliveryId">,
 ): PreventiveWebPushEntryRedemption {
   return {
     outcome,
     entryId: token.id,
-    deliveryId: token.delivery_id,
+    deliveryId: "delivery_id" in token ? token.delivery_id : token.deliveryId,
     route: PREVENTIVE_WEB_PUSH_ALLOWED_ROUTE,
     flowId: PREVENTIVE_WEB_PUSH_FLOW_ID,
     flowVersion: PREVENTIVE_WEB_PUSH_FLOW_VERSION,

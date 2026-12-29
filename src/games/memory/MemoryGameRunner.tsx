@@ -1,9 +1,11 @@
+import { CoachIntro, CoachCue } from "../shared/CoachIntro";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
   CircleHelp,
-  Grid2x2,
+  Eye,
+  Hand,
   Mic,
   RotateCcw,
   Route,
@@ -13,7 +15,7 @@ import { useBrainCoachNavigate as useNavigate } from "@/hooks/useBrainCoachNavig
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/i18n";
 import { useOptionalVyvaVoice, useTtsReadout } from "@/hooks/useVyvaVoice";
-import { BrainCoachActivityShell, BrainCoachFullscreenActivity, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
+import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import VoiceActionFulfillmentPanel from "@/components/VoiceActionFulfillmentPanel";
 import {
   cognitiveAssessmentPracticeStateFromRoute,
@@ -165,7 +167,7 @@ const WORD_RECALL_THEMES: Array<{ id: WordRecallThemeId; emoji: string; labels: 
   { id: "community", emoji: "🤝", labels: { en: "Community", es: "Comunidad", fr: "Quartier", de: "Gemeinschaft", it: "Comunità", pt: "Comunidade" } },
 ];
 const WORD_RECALL_UI: Record<string, Record<string, string>> = {
-  en: { theme: "Choose a theme", surprise: "Surprise me", sameTheme: "Same theme", newTheme: "New theme", anotherRound: "Another round", playAnotherGame: "Play another game", stamp: "Theme stamp", explored: "themes explored", order: "Choose the words in the order you saw them.", first: "Choose the word you saw first before any others.", category: "Look carefully: the choices are more similar now.", numberOrder: "Tap the numbers from smallest to largest.", strong: "You held onto the whole set.", almost: "A strong start—these remaining words are ready for another look.", gentle: "Every attempt gives your memory useful practice.", milestone: "A lovely collection of themes is taking shape.", levelUnlocked: "Level {level} is unlocked. Tap Level {level} to continue with the same theme.", levelNeeded: "Recall at least {required} of {total} words to unlock Level {level}. Choose Another round to try again.", masteryComplete: "You have reached the final level. Choose Another round to keep practising." },
+  en: { theme: "Choose a theme", surprise: "Surprise me", sameTheme: "Same theme", newTheme: "New theme", anotherRound: "Another round", playAnotherGame: "Play another game", stamp: "Theme stamp", explored: "themes explored", order: "Choose the words in the order you saw them.", first: "Start with the first word you saw.", category: "Look carefully: the choices are more similar now.", numberOrder: "Tap the numbers from smallest to largest.", strong: "You held onto the whole set.", almost: "A strong start—these remaining words are ready for another look.", gentle: "Every attempt gives your memory useful practice.", milestone: "A lovely collection of themes is taking shape.", levelUnlocked: "Level {level} is unlocked. Tap Level {level} to continue with the same theme.", levelNeeded: "Recall at least {required} of {total} words to unlock Level {level}. Choose Another round to try again.", masteryComplete: "You have reached the final level. Choose Another round to keep practising." },
   es: { theme: "Elige un tema", surprise: "Sorpréndeme", sameTheme: "Mismo tema", newTheme: "Otro tema", anotherRound: "Otra ronda", playAnotherGame: "Jugar a otro juego", stamp: "Sello de tema", explored: "temas explorados", order: "Elige las palabras en el orden en que aparecieron.", first: "Elige primero la primera palabra que viste.", category: "Mira con atención: ahora las opciones son más parecidas.", numberOrder: "Toca los números de menor a mayor.", strong: "Has recordado todo el grupo.", almost: "Un buen comienzo; puedes volver a mirar las palabras restantes.", gentle: "Cada intento ofrece una práctica útil para la memoria.", milestone: "Tu colección de temas está creciendo muy bien.", levelUnlocked: "Has desbloqueado el nivel {level}. Toca Nivel {level} para continuar con el mismo tema.", levelNeeded: "Recuerda al menos {required} de {total} palabras para desbloquear el nivel {level}. Elige Otra ronda para intentarlo de nuevo.", masteryComplete: "Has llegado al último nivel. Elige Otra ronda para seguir practicando." },
   fr: { theme: "Choisissez un thème", surprise: "Surprenez-moi", sameTheme: "Même thème", newTheme: "Autre thème", anotherRound: "Une autre partie", playAnotherGame: "Jouer à un autre jeu", stamp: "Tampon de thème", explored: "thèmes explorés", order: "Choisissez les mots dans l’ordre où vous les avez vus.", first: "Choisissez d’abord le premier mot que vous avez vu.", category: "Regardez bien : les choix se ressemblent davantage.", numberOrder: "Touchez les nombres du plus petit au plus grand.", strong: "Vous avez retenu toute la série.", almost: "Un bon début : les mots restants sont prêts pour un nouveau regard.", gentle: "Chaque essai offre un entraînement utile à votre mémoire.", milestone: "Votre collection de thèmes prend joliment forme.", levelUnlocked: "Le niveau {level} est débloqué. Touchez Niveau {level} pour continuer avec le même thème.", levelNeeded: "Retenez au moins {required} mots sur {total} pour débloquer le niveau {level}. Choisissez Une autre partie pour réessayer.", masteryComplete: "Vous avez atteint le dernier niveau. Choisissez Une autre partie pour continuer à vous entraîner." },
   de: { theme: "Thema wählen", surprise: "Überraschen Sie mich", sameTheme: "Gleiches Thema", newTheme: "Neues Thema", anotherRound: "Noch eine Runde", playAnotherGame: "Ein anderes Spiel spielen", stamp: "Themenstempel", explored: "Themen entdeckt", order: "Wählen Sie die Wörter in der gesehenen Reihenfolge.", first: "Wählen Sie zuerst das Wort, das Sie zuerst gesehen haben.", category: "Schauen Sie genau hin: Die Auswahl ist jetzt ähnlicher.", numberOrder: "Tippen Sie die Zahlen von klein nach groß an.", strong: "Sie haben sich an die ganze Gruppe erinnert.", almost: "Ein guter Anfang – die übrigen Wörter warten auf einen neuen Blick.", gentle: "Jeder Versuch ist eine wertvolle Gedächtnisübung.", milestone: "Ihre Themensammlung wächst wunderbar.", levelUnlocked: "Level {level} ist freigeschaltet. Tippen Sie auf Level {level}, um mit demselben Thema weiterzumachen.", levelNeeded: "Merken Sie sich mindestens {required} von {total} Wörtern, um Level {level} freizuschalten. Wählen Sie Noch eine Runde, um es erneut zu versuchen.", masteryComplete: "Sie haben das letzte Level erreicht. Wählen Sie Noch eine Runde, um weiter zu üben." },
@@ -173,7 +175,7 @@ const WORD_RECALL_UI: Record<string, Record<string, string>> = {
   pt: { theme: "Escolha um tema", surprise: "Surpreenda-me", sameTheme: "Mesmo tema", newTheme: "Novo tema", anotherRound: "Outra ronda", playAnotherGame: "Jogar outro jogo", stamp: "Selo do tema", explored: "temas explorados", order: "Escolha as palavras pela ordem em que as viu.", first: "Escolha primeiro a primeira palavra que viu.", category: "Observe com atenção: as opções são agora mais semelhantes.", numberOrder: "Toque nos números do menor para o maior.", strong: "Recordou todo o grupo.", almost: "Um bom começo — as palavras restantes estão prontas para outra tentativa.", gentle: "Cada tentativa oferece uma prática útil para a memória.", milestone: "A sua coleção de temas está a crescer muito bem.", levelUnlocked: "O nível {level} está desbloqueado. Toque em Nível {level} para continuar com o mesmo tema.", levelNeeded: "Recorde pelo menos {required} de {total} palavras para desbloquear o nível {level}. Escolha Outra ronda para tentar novamente.", masteryComplete: "Chegou ao último nível. Escolha Outra ronda para continuar a praticar." },
 };
 const WORD_RECALL_SETUP_UI: Record<string, { hint: string; start: string }> = {
-  en: { hint: "Pick a topic for this round.", start: "Start game" },
+  en: { hint: "You’ll remember words from this topic.", start: "Start game" },
   es: { hint: "Elige un tema para esta ronda.", start: "Empezar juego" },
   fr: { hint: "Choisissez un sujet pour cette partie.", start: "Commencer" },
   de: { hint: "Wählen Sie ein Thema für diese Runde.", start: "Spiel starten" },
@@ -1676,65 +1678,26 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     const tutorialPair = tutorialPairs[0];
 
     return renderBrainRunnerScreen("tutorial", "tutorial", "card_example", (
-      <div className="mx-auto w-full max-w-[680px] px-5 pb-28 pt-5 sm:px-8">
-        <section aria-labelledby="visual-memory-tutorial-title">
-          <div className="flex items-center gap-2 text-vyva-purple">
-            <Grid2x2 size={20} aria-hidden="true" />
-            <p className="text-[14px] font-semibold">
-              {getVisualMemoryProgressLabel(plan.level, language)}
-            </p>
+      <CoachIntro
+        title={t("memory.visualTutorialTitle", "Find the pairs")}
+        level={plan.level}
+        action={t("memory.startVisualLevel", "Start Level {level}", { level: plan.level })}
+        onStart={closeVisualMemoryInstructions}
+      >
+        <div className="rounded-[20px] bg-[#F3E8FF] p-3 text-center">
+          <div className="mb-2 flex justify-center gap-2" aria-hidden="true">
+            <TutorialMemoryCard />
+            <TutorialMemoryCard />
           </div>
-          <h2 id="visual-memory-tutorial-title" className="mt-3 font-display text-[26px] font-semibold leading-tight text-vyva-text-1">
-            {t("memory.visualTutorialTitle", "Find the pairs")}
-          </h2>
-          <div className="mt-3 divide-y divide-vyva-border text-left">
-            <div className="flex min-h-[96px] flex-wrap items-center gap-x-5 gap-y-3 py-3">
-              <div className="flex items-center gap-2" aria-hidden="true">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-vyva-purple text-[15px] font-black text-white">1</span>
-                <TutorialMemoryCard />
-              </div>
-              <p className="min-w-[140px] flex-1 text-[16px] font-semibold leading-snug text-vyva-text-1">
-                {t("memory.visualTutorialFirst", "Turn over one card")}
-              </p>
-            </div>
-            <div className="flex min-h-[96px] flex-wrap items-center gap-x-5 gap-y-3 py-3">
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="mr-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-vyva-purple text-[15px] font-black text-white">2</span>
-                <TutorialMemoryCard faceUp emoji={tutorialPair?.emoji} label={tutorialPair?.label} />
-                <TutorialMemoryCard />
-              </div>
-              <p className="min-w-[140px] flex-1 text-[16px] font-semibold leading-snug text-vyva-text-1">
-                {t("memory.visualTutorialSecond", "Then turn over a second card")}
-              </p>
-            </div>
-            <div className="flex min-h-[96px] flex-wrap items-center gap-x-5 gap-y-3 py-3">
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="mr-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#0F766E] text-[15px] font-black text-white">3</span>
-                <TutorialMemoryCard faceUp emoji={tutorialPair?.emoji} label={tutorialPair?.label} />
-                <TutorialMemoryCard faceUp emoji={tutorialPair?.emoji} label={tutorialPair?.label} />
-                <span className="-ml-4 -mt-11 flex h-7 w-7 items-center justify-center rounded-full bg-[#0F766E] text-white shadow-sm">
-                  <Check size={17} strokeWidth={3} />
-                </span>
-              </div>
-              <p className="min-w-[140px] flex-1 text-[16px] font-semibold leading-snug text-vyva-text-1">
-                {t("memory.visualTutorialFinish", "Same picture? The pair stays open")}
-              </p>
-            </div>
+          <p className="text-[18px] font-bold leading-tight">{t("memory.matchInstruction")}</p>
+        </div>
+        <div className="rounded-[20px] bg-[#FFF5DF] p-3 text-center">
+          <div className="mb-2 flex justify-center gap-2" aria-hidden="true">
+            {[0, 1].map((id) => <TutorialMemoryCard key={id} faceUp emoji={tutorialPair?.emoji} label={tutorialPair?.label} />)}
           </div>
-
-          <div className="mt-4 text-[15px] leading-relaxed text-vyva-text-2">
-            {t("memory.visualTutorialGoal", "Find all {count} pairs to finish. There is no timer.", { count: tutorialPairs.length })}
-          </div>
-
-          <button
-            type="button"
-            onClick={closeVisualMemoryInstructions}
-            className="mt-5 inline-flex min-h-[56px] w-full items-center justify-center rounded-full bg-vyva-purple px-6 py-3 text-[18px] font-bold text-white shadow-vyva-card"
-          >
-            {t("memory.startVisualLevel", "Start Level {level}", { level: plan.level })}
-          </button>
-        </section>
-      </div>
+          <p className="text-[18px] font-bold leading-tight">{t("memory.visualTutorialFinish", "Matching cards stay open.")}</p>
+        </div>
+      </CoachIntro>
     ));
   }
 
@@ -1794,8 +1757,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     plan.gameType !== "memory_match"
     && plan.gameType !== "sequence_memory"
     && plan.gameType !== "word_recall"
-    && plan.gameType !== "number_memory"
-    && plan.gameType !== "association_memory"
   ) {
     return renderBrainRunnerScreen("stub", "stub", "message", (
       <div className="px-[22px] pb-6">
@@ -1817,58 +1778,18 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   }
 
   if (plan.gameType === "sequence_memory" && showSequenceTutorial) {
-    const previewTiles = sequenceTiles.length > 0
-      ? sequenceTiles
-      : [
-          { id: "one", emoji: "1", color: "#6B21A8" },
-          { id: "two", emoji: "2", color: "#0F766E" },
-          { id: "three", emoji: "3", color: "#B45309" },
-          { id: "four", emoji: "4", color: "#2563EB" },
-        ];
-
     return renderBrainRunnerScreen("tutorial", "tutorial", "sequence_example", (
-      <div className="mx-auto w-full max-w-[760px] px-4 pb-4 pt-2">
-        <section className="rounded-[22px] border border-[#EFE7DB] bg-white p-4 text-center shadow-vyva-card sm:rounded-[26px] sm:p-5">
-          <h1 className="font-display text-[30px] leading-tight text-vyva-text-1 sm:text-[36px]">{t("memory.sequenceTutorialTitle", "How it works")}</h1>
-
-          <div className="mx-auto mt-4 grid max-w-[360px] grid-cols-2 gap-3">
-            {previewTiles.map((tile, index) => (
-              <div
-                key={tile.id}
-                className="flex min-h-[88px] flex-col items-center justify-center rounded-[18px] text-white shadow-vyva-card sm:min-h-[104px] sm:rounded-[22px]"
-                style={{ background: tile.color }}
-              >
-                <span className="flex h-11 min-w-11 items-center justify-center rounded-full border border-white/35 bg-white/15 px-3 text-[24px] font-black sm:h-12 sm:min-w-12 sm:text-[27px]">
-                  {index + 1}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            {[
-              t("memory.sequenceTutorialWatch", "Watch the order"),
-              t("memory.sequenceTutorialRepeat", "Tap it back"),
-              t("memory.sequenceTutorialPace", "Try again if needed"),
-            ].map((label, index) => (
-              <div key={label} className="flex min-h-[58px] items-center gap-3 rounded-[18px] bg-[#FFF9F1] px-4 py-3 text-left sm:min-h-[72px]">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-vyva-purple text-[15px] font-black text-white">
-                  {index + 1}
-                </span>
-                <p className="text-[16px] font-black leading-tight text-vyva-text-1 sm:text-[17px]">{label}</p>
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={closeSequenceTutorial}
-            className="mt-4 min-h-[58px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card sm:mt-6 sm:min-h-[66px] sm:text-[22px]"
-          >
-            {t("memory.sequenceTutorialUnderstand", "I understand")}
-          </button>
-        </section>
-      </div>
+      <CoachIntro
+        title={t("memory.sequenceTutorialTitle", "How it works")}
+        level={plan.level}
+        action={t("memory.sequenceTutorialUnderstand", "I understand")}
+        onStart={closeSequenceTutorial}
+      >
+        <CoachCue icon={<Eye size={30} />}>{t("memory.sequenceWatch")}</CoachCue>
+        <CoachCue icon={<Hand size={30} />} gold>
+          {localizedVariant.payload.reverse ? t("memory.sequenceReverse") : t("memory.sequenceRepeat")}
+        </CoachCue>
+      </CoachIntro>
     ));
   }
 
@@ -1895,20 +1816,21 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     return renderBrainRunnerScreen("result", "completion", "modal_actions", (
       <div className="min-h-[100dvh] bg-[#FFF9F1]">
         <BrainGameCompletionDialog
+          gameName={gameTitle}
           title={t("memory.wellDone")}
           summary={isWordRecallResult ? `${wordRecallTheme.emoji} ${wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en} · ${getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}` : getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}
           metrics={isWordRecallResult ? [
             { label: t("wordRecall.correctWords"), value: `${recalledWordCount}/${wordRecallWords.length}` },
             { label: t("memory.accuracy"), value: `${finishedAccuracy}%` },
           ] : [
-            { label: t("memory.score"), value: `${score}` },
             { label: t("memory.accuracy"), value: `${finishedAccuracy}%` },
+            { label: t("memory.score"), value: `${score}` },
             { label: t("memory.mistakes"), value: `${finishedMistakes}` },
             { label: t("memory.duration"), value: `${durationSeconds}s` },
           ]}
           continueLabel={isWordRecallResult ? wordRecallUi.anotherRound : t("brainGames.resultActions.continue")}
           nextLevelLabel={canOpenNextLevel ? (isWordRecallResult ? wordRecallUi.anotherRound : nextLevelLabel) : undefined}
-          nextLevelDisplayLabel={canOpenNextLevel ? `${t("common.level")} ${nextPlayableLevel}` : undefined}
+          nextLevelDisplayLabel={canOpenNextLevel && !isWordRecallResult ? t("brainGames.resultActions.nextLevel", "Next level") : undefined}
           replayLabel={!isWordRecallResult && !canOpenNextLevel ? t("brainGames.resultActions.playAgain") : undefined}
           anotherLabel={isWordRecallResult ? wordRecallUi.playAnotherGame : t("brainGames.resultActions.moreGames", "More games")}
           assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
@@ -2165,14 +2087,14 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
   if (plan.gameType === "word_recall") {
     return renderBrainRunnerScreen(`word_recall_${wordRecallPhase}`, "playing", `word_recall_${wordRecallPhase}`, (
-      <div className="mx-auto w-full max-w-[760px] px-4 pb-4 pt-2">
-        <section className="py-4 sm:py-5" data-testid="word-recall-stage">
-          <div className="flex flex-wrap items-center gap-3">
+      <div className="mx-auto w-full max-w-[760px] pb-4">
+        <section className="rounded-[26px] border border-[#E7D8F3] bg-white p-4 text-vyva-text-1 shadow-vyva-card sm:p-6" data-testid="word-recall-stage">
+          <div className={wordRecallPhase === "setup" ? "flex flex-wrap items-center gap-3" : "sr-only"}>
             <span className="rounded-full bg-[#FFF3C4] px-4 py-2 text-[14px] font-bold text-[#92400E]">{currentLevelLabel}</span>
             {wordRecallPhase !== "setup" ? <span className="rounded-full bg-[#F5EEFF] px-3 py-2 text-[14px] font-bold text-vyva-purple">{wordRecallTheme.emoji} {wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en}</span> : null}
           </div>
 
-          <h2 className="mt-5 font-display text-[30px] font-normal leading-tight tracking-normal text-vyva-text-1">
+          <h2 className="mt-3 text-balance font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
             {wordRecallPhase === "setup"
               ? wordRecallUi.theme
               : wordRecallPhase === "memorize"
@@ -2181,7 +2103,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 ? t("wordRecall.distractionTitle")
                 : t("wordRecall.recallInstruction").replace("{{count}}", String(wordRecallWords.length))}
           </h2>
-          <p className="mt-2 text-[16px] font-normal leading-relaxed text-vyva-text-2">
+          <p className={wordRecallPhase === "setup" || wordRecallPhase === "distraction" ? "mt-2 text-[16px] leading-relaxed text-vyva-text-2" : "sr-only"}>
             {wordRecallPhase === "setup"
               ? wordRecallSetupUi.hint
               : wordRecallPhase === "memorize"
@@ -2200,7 +2122,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                   type="button"
                   aria-pressed={wordRecallThemeChoice === "surprise"}
                   onClick={() => setWordRecallThemeChoice("surprise")}
-                  className={`min-h-[76px] rounded-[18px] border-2 px-3 py-3 text-[17px] font-bold shadow-sm ${wordRecallThemeChoice === "surprise" ? "border-vyva-purple bg-[#F5EEFF] text-vyva-purple" : "border-vyva-border bg-white text-vyva-text-1"}`}
+                  className={`min-h-[66px] rounded-[18px] border-2 px-1 py-2 text-[16px] font-bold leading-tight shadow-sm ${wordRecallThemeChoice === "surprise" ? "border-vyva-purple bg-[#F5EEFF] text-vyva-purple" : "border-vyva-border bg-white text-vyva-text-1"}`}
                 >
                   ✨ {wordRecallUi.surprise}
                 </button>
@@ -2210,7 +2132,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     type="button"
                     aria-pressed={wordRecallThemeChoice === theme.id}
                     onClick={() => setWordRecallThemeChoice(theme.id)}
-                    className={`min-h-[76px] rounded-[18px] border-2 px-3 py-3 text-[17px] font-bold shadow-sm ${wordRecallThemeChoice === theme.id ? "border-vyva-purple bg-[#F5EEFF] text-vyva-purple" : "border-vyva-border bg-white text-vyva-text-1"}`}
+                    className={`min-h-[66px] rounded-[18px] border-2 px-1 py-2 text-[16px] font-bold leading-tight shadow-sm ${wordRecallThemeChoice === theme.id ? "border-vyva-purple bg-[#F5EEFF] text-vyva-purple" : "border-vyva-border bg-white text-vyva-text-1"}`}
                   >
                     <span className="mr-1" aria-hidden="true">{theme.emoji}</span> {theme.labels[language] ?? theme.labels.en}
                   </button>
@@ -2219,7 +2141,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
               <button
                 type="button"
                 onClick={startWordRecallRound}
-                className="mt-5 min-h-[58px] w-full rounded-[18px] bg-vyva-purple px-5 text-[19px] font-semibold text-white shadow-vyva-card sm:rounded-[22px] sm:text-[20px]"
+                className="mt-4 min-h-[60px] w-full rounded-full bg-vyva-purple px-5 text-[20px] font-extrabold text-white"
               >
                 {wordRecallSetupUi.start}
               </button>
@@ -2233,20 +2155,20 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     {wordRecallMessage}
                   </div>
                 )}
-              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={wordRecallWords.length > 4 ? "mt-4 grid grid-cols-2 gap-2" : "mt-4 grid gap-2 sm:grid-cols-2"}>
                 {wordRecallWords.map((word, index) => (
                   <div
                     key={word}
-                    className="flex min-h-[88px] items-center justify-center gap-3 rounded-lg border border-vyva-border bg-white px-4 py-5 text-center sm:last:odd:col-span-2"
+                    className="flex min-h-[60px] flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#F6EFFF] px-2 py-3 text-center sm:last:odd:col-span-2"
                   >
                     {wordRecallShowWordCues ? <span className="text-[28px]" aria-hidden="true">{wordRecallWordIcons[index] ?? wordRecallTheme.emoji}</span> : null}
-                    <span className="break-words text-[24px] font-semibold leading-tight text-vyva-text-1">{word}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere] text-[21px] font-semibold leading-tight text-vyva-text-1">{word}</span>
                   </div>
                 ))}
               </div>
               <button
                 onClick={continueWordRecall}
-                className="mt-4 min-h-[56px] w-full rounded-[18px] bg-vyva-purple px-5 text-[18px] font-semibold text-white shadow-vyva-card sm:rounded-[22px] sm:text-[20px]"
+                className="mt-4 min-h-[56px] w-full rounded-full bg-vyva-purple px-5 text-[18px] font-bold text-white shadow-vyva-card disabled:opacity-60 sm:text-[20px]"
               >
                 {t("wordRecall.hideWords", "Hide words")}
               </button>
@@ -2332,10 +2254,10 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                       type="button"
                       aria-pressed={selected}
                       onClick={() => onWordRecallChipToggle(word)}
-                      className="flex min-h-[64px] items-center justify-center gap-2 rounded-[18px] border-2 px-3 py-3 text-[17px] font-semibold shadow-sm transition-colors sm:min-h-[72px] sm:text-[18px]"
+                      className="flex min-h-[60px] min-w-0 items-center justify-center gap-1 rounded-[18px] border-2 px-2 py-3 text-[18px] font-semibold [overflow-wrap:anywhere] transition-colors sm:min-h-[72px] sm:text-[18px]"
                       style={{
-                        background: selected ? "#F5EEFF" : "#FFFFFF",
-                        color: selected ? "#6B21A8" : "#2B2233",
+                        background: selected ? "#6B21A8" : "#FFFFFF",
+                        color: selected ? "#FFFFFF" : "#2B2233",
                         borderColor: selected ? "#6B21A8" : "#D8C7F3",
                       }}
                     >
@@ -2349,7 +2271,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
               <button
                 onClick={finishWordRecall}
                 disabled={saving}
-                className="mt-4 min-h-[56px] w-full rounded-[18px] bg-vyva-purple px-5 text-[18px] font-semibold text-white shadow-vyva-card disabled:opacity-60 sm:rounded-[22px] sm:text-[20px]"
+                className="mt-4 min-h-[56px] w-full rounded-full bg-vyva-purple px-5 text-[18px] font-bold text-white shadow-vyva-card disabled:opacity-60 sm:text-[20px]"
               >
                 {t("wordRecall.continueButton")}
               </button>
@@ -2369,7 +2291,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
         ? t("memory.sequenceWatch")
         : reverseMode
           ? t("memory.sequenceReverse")
-          : t("memory.sequenceRepeatShort", "Your turn");
+          : t("memory.sequenceRepeat", "Tap in the same order.");
     const sequenceSupportText =
       sequenceStatus === "wait"
         ? t("memory.sequenceWaitTurnHint")
@@ -2383,7 +2305,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     const currentStepIndex = Math.min(sequenceProgress + 1, expectedSequence.length);
 
     return renderBrainRunnerScreen(`sequence_${sequencePhase}`, "playing", "sequence_grid", (
-      <div className="mx-auto w-full max-w-[760px] px-4 pb-4 pt-2">
+      <div className="mx-auto w-full max-w-[760px] pb-4 pt-2">
         <section className="overflow-hidden rounded-[28px] border border-[#EEE8F1] bg-white p-4 shadow-vyva-card sm:p-5">
           <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
@@ -2404,7 +2326,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="sr-only">
             <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-vyva-text-1 shadow-sm">{`${t("common.level")} ${plan.level}`}</span>
             <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-vyva-text-1 shadow-sm">{`${t("memory.mistakes")} ${sequenceTotalMistakes}`}</span>
           </div>
@@ -2433,8 +2355,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             )}
           </div>
 
-          <div className="mt-3 rounded-[18px] border border-[#EADFF8] bg-[#FFFCF8] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] sm:rounded-[20px] sm:p-4">
-            <div className="flex flex-wrap gap-2">
+          <div className="mt-3 rounded-[18px] border border-[#EADFF8] bg-[#FAF6FF] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] sm:rounded-[20px] sm:p-4">
+            <div className="flex flex-wrap justify-center gap-2">
               {sequencePhase === "input"
                 ? expectedSequencePositions.map((tileIndex, index) => {
                     const isDone = index < sequenceProgress;
@@ -2472,7 +2394,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     );
                   })}
             </div>
-            <p className="mt-2 text-[13px] font-medium text-vyva-text-2 sm:text-[14px]">
+            <p className="sr-only">
               {sequencePhase === "input" ? `${currentStepIndex}/${expectedSequence.length}` : `${sequencePreviewStep}/${previewSequencePositions.length}`}
             </p>
           </div>
@@ -2490,7 +2412,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                       key={tile.id}
                       onClick={() => onSequenceTileClick(tile.id, index)}
                       aria-disabled={!sequenceReady}
-                      className="min-h-[112px] rounded-[20px] border border-vyva-border px-4 py-4 text-white shadow-vyva-card transition-transform sm:min-h-[148px] sm:rounded-[24px] sm:py-5"
+                      className="min-h-[88px] rounded-[20px] border border-vyva-border px-4 py-4 text-white shadow-vyva-card transition-transform sm:min-h-[148px] sm:rounded-[24px] sm:py-5"
                       style={{
                         background: isActive ? "#111827" : tile.color,
                         transform: isActive ? "scale(1.02)" : shouldDim ? "scale(0.98)" : "scale(1)",
@@ -2552,6 +2474,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       (
         <div className="min-h-[100dvh] bg-[#FFF9F1]">
           <BrainGameCompletionDialog
+            gameName={gameTitle}
             title={t("memory.wellDone")}
             summary={
               completionMetrics
@@ -2563,8 +2486,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 : t("memory.exerciseCompleted")
             }
             metrics={[
-              { label: t("memory.score"), value: completionMetrics?.score ?? "-" },
               { label: t("memory.accuracy"), value: completionMetrics ? `${completionMetrics.accuracy}%` : "-" },
+              { label: t("memory.score"), value: completionMetrics?.score ?? "-" },
               { label: t("memory.moves", "Moves"), value: memoryAttempts },
               { label: t("memory.duration"), value: `${completionMetrics?.durationSeconds ?? durationSeconds}s` },
             ]}
@@ -2636,24 +2559,19 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       sceneKind="playing"
       sceneLayout="card_grid"
     >
-      <section className="flex min-h-full flex-1 flex-col overflow-hidden rounded-[24px] border border-[#EFE7DB] bg-[#FFF9F1] p-3 shadow-vyva-card sm:p-5">
+      <section className="mx-auto w-full max-w-[620px] rounded-[26px] border border-[#E8DDF2] bg-white p-3 shadow-vyva-card sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-full bg-[#F3E8FF] px-3 py-1.5 text-[13px] font-black text-vyva-purple">
+          <span className="rounded-full bg-[#FFF3C4] px-3 py-1.5 text-[14px] font-bold text-[#92400E]">
             {getVisualMemoryProgressLabel(plan.level, language)}
           </span>
-          <p className="min-w-0 flex-1 text-right text-[14px] font-bold leading-snug text-vyva-text-2 sm:text-[15px]">
-            {plan.level === 1 ? t("memory.matchInstruction") : localizedVariant.title}
-          </p>
+          <div className="flex items-center gap-2 rounded-full bg-[#F3E8FF] px-3 py-1.5 font-bold text-vyva-purple">
+            <span>{memoryStats[0].label}</span>
+            <span>{memoryStats[0].value}</span>
+          </div>
         </div>
-
-        <dl className="mt-3 grid grid-cols-3 gap-2">
-          {memoryStats.map(({ label, value }) => (
-            <div key={label} className="rounded-[16px] border border-[#EADFF8] bg-white px-2 py-2.5 text-center shadow-sm">
-              <dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-vyva-text-2 sm:text-[11px]">{label}</dt>
-              <dd className="mt-1 text-[17px] font-black leading-none text-vyva-text-1 sm:text-[19px]">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <h2 className="mt-4 text-center font-display text-[22px] font-semibold leading-tight text-vyva-text-1">
+          {plan.level === 1 ? t("memory.matchInstruction") : localizedVariant.title}
+        </h2>
 
         <div
           data-testid="visual-memory-grid"
@@ -2706,6 +2624,17 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             );
           })}
         </div>
+        <details className="mt-3 text-center text-[15px] font-semibold text-vyva-text-2">
+          <summary className="cursor-pointer py-3 text-vyva-purple">{t("brainGames.resultActions.details", "Round details")}</summary>
+          <dl className="grid grid-cols-2 gap-2">
+            {memoryStats.slice(1).map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className="text-[18px] font-bold text-vyva-text-1">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       </section>
     </BrainCoachActivityShell>
   );

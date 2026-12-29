@@ -25,11 +25,17 @@ export async function saveHealthInbound(message: HealthInbound) {
     if (existing) return existing.id;
     const phone = message.from.slice(1);
     const contacts = await tx.select().from(marketingContacts).where(and(eq(marketingContacts.source, "website_leads"), or(sql`regexp_replace(coalesce(${marketingContacts.whatsapp_number},''),'[^0-9]','','g')=${phone}`, sql`regexp_replace(coalesce(${marketingContacts.phone_number},''),'[^0-9]','','g')=${phone}`))).limit(2);
-    const contact = contacts.length === 1 ? contacts[0] : null;
+    // The verified outbound record disambiguates repeated form submissions.
+    // Never choose an arbitrary contact merely because two records share a phone.
+    // Meta timestamps have whole-second precision; include that entire second.
+    const [sent] = await tx.select().from(communicationsLog).where(and(eq(communicationsLog.recipient,message.from),inArray(communicationsLog.purpose,["marketing_manual_meta_whatsapp","marketing_manual_meta_whatsapp_self_test"]),sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,sql`${communicationsLog.created_at} < ${message.receivedAt}::timestamptz + interval '1 second'`,message.replyTo ? eq(communicationsLog.provider_message_id,message.replyTo) : inArray(communicationsLog.status,["accepted","sent","delivered","read"]))).orderBy(desc(communicationsLog.created_at)).limit(1);
+    const sentContext = record(sent?.metadata);
+    const [sentDraft] = typeof sentContext.draftId === "string" ? await tx.select().from(marketingContentAssets).where(eq(marketingContentAssets.id, sentContext.draftId)).limit(1) : [];
+    const contextContactId = typeof sentContext.contactId === "string" ? sentContext.contactId : record(sentDraft?.metadata).contactId;
+    const contact = typeof contextContactId === "string" ? contacts.find(item => item.id === contextContactId) || null : contacts.length === 1 ? contacts[0] : null;
     const [welcome] = contact ? await tx.select().from(marketingContentAssets).where(and(sql`${marketingContentAssets.metadata}->>'contactId'=${contact.id}`, sql`${marketingContentAssets.metadata}->>'draftKind'='website_first_welcome'`)).orderBy(desc(marketingContentAssets.created_at)).limit(1) : [];
     const welcomeMeta = record(welcome?.metadata);
     const audience = welcomeMeta.audience === "b2c" || welcomeMeta.audience === "b2b" ? welcomeMeta.audience : null;
-    const [sent] = contact ? await tx.select().from(communicationsLog).where(and(eq(communicationsLog.recipient,message.from),inArray(communicationsLog.purpose,["marketing_manual_meta_whatsapp","marketing_manual_meta_whatsapp_self_test"]),sql`${communicationsLog.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,message.replyTo ? eq(communicationsLog.provider_message_id,message.replyTo) : inArray(communicationsLog.status,["accepted","sent","delivered","read"]))).orderBy(desc(communicationsLog.created_at)).limit(1) : [];
     const priorTitle=String(record(sent?.metadata).templateName || "");
     const sentMeta=record(sent?.metadata);
     const menu=record(sentMeta.replyMenu);
@@ -65,9 +71,26 @@ export async function saveHealthInbound(message: HealthInbound) {
   });
 }
 
+export async function healthContactOptedOut(recipient:string, since?: Date, executor: Pick<typeof db, "execute"> = db) {
+  const after = since ? sql`and created_at >= ${since.toISOString()}::timestamptz` : sql``;
+  const result=await executor.execute(sql`select exists(select 1 from marketing_content_assets where metadata->>'inboundProvider'='meta' and metadata->>'senderPhoneNumberId'=${HEALTH_PHONE_ID} and metadata->>'recipientPhone'=${recipient} and metadata->>'optOut'='true' ${after}) as blocked`);
+  return result.rows?.[0]?.blocked === true;
+}
+
 export async function assertHealthContactNotOptedOut(recipient:string) {
-  const result=await db.execute(sql`select exists(select 1 from marketing_content_assets where metadata->>'inboundProvider'='meta' and metadata->>'senderPhoneNumberId'=${HEALTH_PHONE_ID} and metadata->>'recipientPhone'=${recipient} and metadata->>'optOut'='true') as blocked`);
-  if (result.rows?.[0]?.blocked === true) throw new Error("This recipient requested no further WhatsApp messages. Resolve the opt-out before sending.");
+  if (await healthContactOptedOut(recipient)) throw new Error("This recipient requested no further WhatsApp messages. Resolve the opt-out before sending.");
+}
+
+export async function latestVerifiedHealthReplyAt(recipient: string) {
+  const [latest] = await db.select({ receivedAt: sql<string>`${marketingContentAssets.metadata}->>'receivedAt'` })
+    .from(marketingContentAssets).where(and(
+      sql`${marketingContentAssets.metadata}->>'inboundProvider'='meta'`,
+      sql`${marketingContentAssets.metadata}->>'webhookSignatureVerified'='true'`,
+      sql`${marketingContentAssets.metadata}->>'senderPhoneNumberId'=${HEALTH_PHONE_ID}`,
+      sql`${marketingContentAssets.metadata}->>'recipientPhone'=${recipient}`,
+      sql`${marketingContentAssets.metadata}->>'receivedAt' is not null`,
+    )).orderBy(sql`${marketingContentAssets.metadata}->>'receivedAt' desc`).limit(1);
+  return Date.parse(latest?.receivedAt ?? "");
 }
 
 export async function verifyHealthReplyWindow(metadata: Record<string,unknown>, recipient: string, now=Date.now()) {

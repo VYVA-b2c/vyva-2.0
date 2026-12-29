@@ -36,7 +36,7 @@ function seedOnboardingState() {
 function renderGpSection() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GPSection />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -59,6 +59,24 @@ describe("GPSection onboarding companion mode", () => {
   afterEach(() => {
     queryClient.clear();
     vi.useRealTimers();
+  });
+
+  it("keeps saved details when editing and asks before removing a GP", async () => {
+    queryClient.setQueryData(["/api/onboarding/state"], {
+      profile: { gp_name: "Green Clinic", gp_phone: "1234567" },
+    });
+    renderGpSection();
+    fireEvent.click(await screen.findByTestId("button-gp-remove"));
+    fireEvent.click(screen.getByText("Keep GP"));
+    fireEvent.click(screen.getByTestId("button-gp-change"));
+    expect(screen.getByLabelText("Doctor or practice name")).toHaveValue("Green Clinic");
+    expect(screen.getByLabelText("Phone number")).toHaveValue("1234567");
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "000000" } });
+    vi.advanceTimersByTime(2500);
+    fireEvent.click(screen.getByTestId("button-gp-cancel-change"));
+    expect(screen.getByTestId("text-gp-phone")).toHaveTextContent("1234567");
+    expect(apiFetchMock).not.toHaveBeenCalledWith("/api/onboarding/section/gp", expect.anything());
   });
 
   it("shows the shared Voice/Tactile switch without saving GP details while switching modes", async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import VitalsTracker, { type VitalsTrackerPreviewData } from "@/components/VitalsTracker";
 import {
   CanonicalDetailFlowShell,
@@ -36,6 +36,7 @@ export default function VitalsScreen({
   backPath = "/health",
 }: VitalsScreenProps = {}) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { t } = useTranslation();
   const { user } = useAuth();
   const { profile } = useProfile();
@@ -79,7 +80,7 @@ export default function VitalsScreen({
   return (
     <CanonicalDetailFlowShell
       shellContract={shellContract}
-      onBack={flowBackAction ?? (() => navigate(backPath))}
+      onBack={flowBackAction ?? (() => navigate(state?.fromReports ? "/informes" : backPath))}
       headerAction={(
         <CanonicalVoiceButton
           label={t("statusVitals.hub.voiceLabel", "Talk to VYVA")}

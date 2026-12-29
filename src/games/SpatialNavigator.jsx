@@ -1,3 +1,4 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gameData } from "./shared/gameDataApi";
 import { useLanguage } from "../i18n";
@@ -877,20 +878,12 @@ export default function SpatialNavigator({ userId, onExit }) {
         <style>{spatialStyles}</style>
 
       {screen === "intro" && (
-        <section className="spatial-panel spatial-intro">
-          <p className="spatial-subtitle">{text.subtitle}</p>
-          <div className="spatial-badge">{text.level} {map?.difficulty_tier ?? 1}</div>
-
+        <CoachIntro level={map?.difficulty_tier ?? 1} action={text.start} onStart={beginMemorise} notice={loadNote}>
           <div className="spatial-canvas-wrap spatial-canvas-intro">
             <canvas ref={canvasRef} className="spatial-canvas" aria-label={text.title} />
           </div>
-
-          {loadNote && <p className="spatial-note">{loadNote}</p>}
-
-          <button className="spatial-primary-button" type="button" onClick={beginMemorise}>
-            {text.start}
-          </button>
-        </section>
+          <p className="text-balance text-center text-[19px] font-bold">{text.subtitle}</p>
+        </CoachIntro>
       )}
 
       {(screen === "memorise" || screen === "draw") && (
@@ -919,7 +912,7 @@ export default function SpatialNavigator({ userId, onExit }) {
               <div className="spatial-countdown-track">
                 <div className="spatial-countdown-fill" style={{ width: `${countdownRatio * 100}%` }} />
               </div>
-              <p className="spatial-hint">{text.remember} {Math.ceil(countdown)} {text.seconds}</p>
+              <p className="spatial-hint">{Math.ceil(countdown)} {text.seconds}</p>
             </>
           )}
 
@@ -938,8 +931,8 @@ export default function SpatialNavigator({ userId, onExit }) {
 
       {screen === "result" && (
         <BrainGameCompletionDialog
+          gameName={text.title}
           title={resultAccuracy >= 60 ? text.resultGreat : text.resultTry}
-          summary={`${text.accuracy}: ${resultAccuracy}% | ${text.score}: ${sessionResult?.score ?? 0}`}
           metrics={[
             { label: text.accuracy, value: `${resultAccuracy}%` },
             { label: text.streak, value: `${userState?.streak_days ?? 1} ${text.days}` },
@@ -1117,7 +1110,8 @@ const spatialStyles = `
   }
 
   .spatial-canvas-intro {
-    max-width: 360px;
+    margin-inline: auto;
+    max-width: 240px;
   }
 
   .spatial-canvas-result {
@@ -1169,8 +1163,20 @@ const spatialStyles = `
     border: 3px solid #E5D4F4;
   }
 
+  .spatial-panel.spatial-play {
+    padding: 14px;
+    color: #2b2233;
+  }
+
+  .spatial-play .spatial-hint {
+    margin: 10px 0 0;
+    font-size: 18px;
+    line-height: 1.3;
+    text-align: center;
+  }
+
   .spatial-play-header {
-    min-height: 56px;
+    min-height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1179,7 +1185,7 @@ const spatialStyles = `
 
   .spatial-play-header h2 {
     margin: 0;
-    font-size: clamp(30px, 5vw, 44px);
+    font-size: clamp(23px, 5vw, 32px);
     line-height: 1.05;
     color: #2F2135;
     letter-spacing: 0;

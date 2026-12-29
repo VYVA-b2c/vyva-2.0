@@ -55,7 +55,7 @@ function nonEmptyStringArray(value: unknown): value is string[] {
 }
 
 function integerInRange(value: unknown, min: number, max: number): value is number {
-  return Number.isInteger(value) && value >= min && value <= max;
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 }
 
 function extractItemsFromParsedJson(parsed: unknown): unknown[] {

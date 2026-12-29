@@ -13,6 +13,8 @@ on:
           - scripts/bc-verify-touch-memory-pilot.ts
           - scripts/bc-verify-touch-focus-pilot.ts
           - scripts/bc-verify-touch-thinking-pilot.ts
+          - scripts/bc-verify-touch-faces-pilot.ts
+          - scripts/bc-verify-touch-remember-later-pilot.ts
 
 permissions:
   contents: read

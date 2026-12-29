@@ -1,0 +1,157 @@
+:is(.visit-page, .visit-modal) {
+  --visit-panel: #fff;
+  --visit-ink: #241238;
+  --visit-muted: #665971;
+  --visit-line: #e7dcec;
+  --visit-link: #6920ab;
+  --visit-tint: #f5effd;
+  --visit-mint: #e1f7f1;
+  --visit-teal: #096958;
+  color: var(--visit-ink);
+  overflow-wrap: anywhere;
+}
+
+.visit-page[data-theme="dark"], .visit-modal.visit-dark {
+  --visit-panel: #271b38;
+  --visit-ink: #fff8ff;
+  --visit-muted: #d7cbe3;
+  --visit-line: #514163;
+  --visit-link: #dfbfff;
+  --visit-tint: #39284e;
+  --visit-mint: #153b3a;
+  --visit-teal: #98efd7;
+  color-scheme: dark;
+}
+
+.visit-page {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding-bottom: 20px;
+}
+
+.visit-card, .visit-modal {
+  background: var(--visit-panel);
+  border: 1px solid var(--visit-line);
+  border-radius: 24px;
+  box-shadow: 0 10px 26px rgb(54 23 75 / 6%);
+}
+
+.visit-page .visit-card > * { border-color: var(--visit-line); }
+.visit-muted { color: var(--visit-muted); }
+.visit-link { color: var(--visit-link); }
+
+.visit-icon, .visit-date {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 15px;
+  background: var(--visit-tint);
+  color: var(--visit-link);
+}
+
+.visit-date {
+  height: auto;
+  width: 56px;
+  padding: 8px 0;
+  line-height: 1.1;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.visit-date strong { font-size: 25px; }
+.visit-time { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 15px; font-weight: 650; color: var(--visit-teal); }
+.visit-icon[data-kind="medical"] { background: var(--visit-mint); color: var(--visit-teal); }
+.visit-icon[data-kind="personal-care"] { background: #ffebe5; color: #a44023; }
+.visit-more, .visit-item + .visit-item { border-top: 1px solid var(--visit-line); }
+.visit-more[open] > summary > svg { transform: rotate(180deg); }
+.visit-page summary::-webkit-details-marker, .visit-body summary::-webkit-details-marker { display: none; }
+
+.visit-primary, .visit-type {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 32px;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 750;
+}
+
+.visit-primary { background: #7024b4; color: white; justify-content: center; }
+.visit-primary:disabled, .visit-type:disabled { opacity: .6; }
+.visit-type {
+  justify-content: space-between;
+  text-align: left;
+  border: 1px solid var(--visit-line);
+  border-radius: 17px;
+  background: var(--visit-tint);
+}
+
+.visit-modal {
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 22px 64px rgb(38 18 58 / 20%);
+}
+
+.visit-modal > :first-child { padding-block: 12px; }
+.visit-modal h2 { font-size: 22px; line-height: 1.2; }
+.visit-modal .visit-body { min-height: 0; max-height: none; padding: 16px 18px 20px; overscroll-behavior: contain; }
+.visit-body :is(input,textarea) {
+  background: var(--visit-panel);
+  color: var(--visit-ink);
+  border-color: var(--visit-line);
+  min-width: 0;
+  font-size: 16px;
+  max-width: 100%;
+}
+.visit-body :is(input, textarea)::placeholder { color: var(--visit-muted); font-weight: 450; }
+.visit-body :is(button, input, textarea, summary):focus-visible { outline: 3px solid var(--visit-link); outline-offset: 2px; }
+.visit-body [data-testid="panel-appointment-mark-booked"] { margin-top: 16px; background: transparent; padding: 0; box-shadow: none; border: 0; }
+.visit-body [data-testid="panel-appointment-mark-booked"] label { color: var(--visit-ink); font-size: 15px; text-transform: none; letter-spacing: 0; min-width: 0; }
+.visit-body [data-testid="panel-appointment-mark-booked"] .bg-white:not(input, textarea, button) { background: var(--visit-mint); color: var(--visit-teal); border-color: transparent; font-size: 16px; }
+.visit-body [data-testid="button-appointment-discover-more-options"],
+.visit-body [data-testid="button-appointment-revise-after-reply"] {
+  background: var(--visit-panel);
+  color: var(--visit-link);
+  border-color: var(--visit-line);
+  font-size: 16px;
+  box-shadow: none;
+}
+.visit-body [data-testid="button-appointment-save-confirmed"] { font-size: 17px; }
+.visit-body [data-testid="panel-appointment-draft"] { background: var(--visit-tint); }
+.visit-body [data-testid="panel-appointment-draft"] pre { color: var(--visit-ink); }
+.visit-modal.visit-dark [data-testid="panel-appointment-readiness"] { color-scheme: light; color: #241238; }
+.visit-body [data-testid="panel-coverage-readiness"] { padding-bottom: 4px; }
+
+@media (max-width: 440px) {
+  .concierge-picker-frame:has(.visit-page) h1 { font-size: clamp(17px, 5.3vw, 22px); }
+  :is(.visit-care, .concierge-task-page:has(.visit-modal)) [data-testid="concierge-task-workspace"] button { padding-inline: 4px; font-size: 14px; gap: 4px; white-space: nowrap; }
+  :is(.visit-care, .concierge-task-page:has(.visit-modal)) [data-testid="concierge-task-workspace"] > div:first-child { flex-wrap: wrap; gap: 4px; }
+}
+
+.visit-care [data-testid="concierge-task-workspace"] { padding-bottom: 12px; }
+.visit-care [data-testid="concierge-task-workspace"] h1 { margin-top: 6px; font-size: 24px; }
+.visit-care [data-testid="provider-wizard-need"] { padding: 18px; }
+.visit-care [data-testid="provider-wizard-need"] h2 { font-size: 23px; margin-top: 10px; }
+.visit-care [data-testid="provider-wizard-need"] h2 + p { display: none; }
+.visit-care [data-testid="provider-wizard-need"] [role="group"] { gap: 8px; margin-top: 14px; }
+.visit-care [data-testid="provider-wizard-need"] [role="group"] button { min-height: 56px; padding: 8px; font-size: 15px; font-weight: 650; }
+.visit-care [data-testid="provider-wizard-need"] [role="group"] button span { font-size: inherit; }
+@media (max-width: 360px) {
+  .visit-care [data-testid="provider-wizard-need"] [role="group"] { grid-template-columns: 1fr; }
+}
+
+.concierge-task-page .visit-modal.visit-dark .visit-body {
+  background: var(--visit-panel);
+  color: var(--visit-ink);
+}
+.visit-body .visit-status { background: var(--visit-tint); color: var(--visit-link); border-color: var(--visit-line); }
+.visit-body .visit-error { background: #fef2f2; color: #991b1b; }
+.visit-body [data-testid="panel-coverage-readiness"] button[aria-pressed="false"] { color: var(--visit-teal); }
+.visit-modal .visit-body .visit-method { text-wrap: balance; font-size: 18px; }

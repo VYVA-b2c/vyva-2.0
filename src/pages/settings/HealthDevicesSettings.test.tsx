@@ -58,7 +58,7 @@ function renderHealthDevices() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/settings/health-devices"]}>
+      <MemoryRouter initialEntries={["/settings/health-devices"]}>
         <Routes>
           <Route path="/settings/health-devices" element={<HealthDevicesSettings />} />
           <Route path="/health/vitals" element={<div data-testid="vitals-route">Vitals</div>} />
@@ -91,7 +91,7 @@ describe("HealthDevicesSettings", () => {
     expect(screen.getByTestId("device-model-card-and_ua_651ble")).toHaveTextContent("A&D UA-651BLE");
     expect(screen.getByTestId("device-model-card-nonin_3230")).toHaveTextContent("Nonin 3230");
     expect(screen.getByTestId("device-model-card-and_ut_201ble_a")).toHaveTextContent("A&D UT-201BLE-A");
-    expect(screen.getAllByText("Pilot candidate")).toHaveLength(3);
+    expect(screen.getAllByText("In testing")).toHaveLength(3);
     expect(screen.getByTestId("bluetooth-experimental-devices-section")).toHaveTextContent("Experimental");
   });
 

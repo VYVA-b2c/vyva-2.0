@@ -1,3 +1,4 @@
+import { withAccountAudit } from './accountAudit.js';
 import type { Response } from "express";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db.js";
@@ -240,10 +241,10 @@ export async function getActiveProfileContext(accountUserId: string): Promise<Ac
   const membership = choices[0];
   if (membership) {
     if (account) {
-      await db
+      await withAccountAudit(db, async (auditTx) => auditTx
         .update(users)
         .set({ active_profile_id: membership.profileId })
-        .where(eq(users.id, accountUserId));
+        .where(eq(users.id, accountUserId)));
     }
     return {
       accountUserId,
@@ -276,10 +277,10 @@ export async function getActiveProfileContext(accountUserId: string): Promise<Ac
     }
 
     if (account) {
-      await db
+      await withAccountAudit(db, async (auditTx) => auditTx
         .update(users)
         .set({ active_profile_id: directProfile.id })
-        .where(eq(users.id, accountUserId));
+        .where(eq(users.id, accountUserId)));
     }
 
     return {

@@ -38,7 +38,7 @@ const eventSchema = z.object({
   programItemId: z.string().uuid(),
   eventType: z.enum(["started", "completed", "saved", "skipped"]),
   source: z.string().trim().min(1).max(80).optional().default("learn_hub"),
-  metadata: z.record(z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 type LearningCategoryRow = typeof learningCategories.$inferSelect;

@@ -796,7 +796,8 @@ export async function routerHandler(req: Request, res: Response) {
     userId: user_id,
     env: process.env,
   });
-  const useLegacyRouterMem0 = shouldUseLegacyRouterMem0(domain, healthMemoryFlag);
+  const managedCoach = process.env.VERCEL_ENV==="production" && process.env.VYVA_MEM0_PROJECT_ID && process.env.VYVA_SHARED_MEM0_API_KEY && ["brain_coach","breathing_meditation"].includes(domain);
+  const useLegacyRouterMem0 = !managedCoach && shouldUseLegacyRouterMem0(domain, healthMemoryFlag);
   let memories: Mem0Memory[] = [];
   if (mem0Key && useLegacyRouterMem0) {
     memories = await searchMemories(utterance, mem0UserId, mem0Key).catch(() => []);
@@ -833,7 +834,7 @@ export async function routerHandler(req: Request, res: Response) {
     appEntrypoint,
     priorVoiceExchangeCount,
   });
-  const voiceContext = await buildVoiceContext(user_id, domain, utterance, {
+  const voiceContext: VoiceDynamicVariables = await buildVoiceContext(user_id, domain, utterance, {
     appEntrypoint,
     priorVoiceExchangeCount,
     ...(healthMemoryFlag?.effectiveMode === "pilot"

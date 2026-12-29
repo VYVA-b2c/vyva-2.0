@@ -172,7 +172,7 @@ const labels: Record<string, string> = {
   "home.mode.voiceCta": "Talk to VYVA",
   "home.master.chooseCategory": "Today tray",
   "home.master.heroSubtitle": "VYVA is ready when you are.",
-  "home.master.touchOrbToBegin": "Touch the orb to begin.",
+  "home.mode.menuLabel": "Menu",
   "home.master.proactiveGreeting.morning": "How are you feeling?",
   "home.master.proactiveGreeting.afternoon": "How are you feeling?",
   "home.master.proactiveGreeting.evening": "How are you feeling?",
@@ -401,7 +401,7 @@ describe("Home fast service actions", () => {
     expect(voiceLayout).toHaveAttribute("data-chips", "hidden");
     expect(voiceLayout).toHaveAttribute("data-bottom-nav-clearance", "112");
     expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Good evening, Karim");
-    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Touch the orb to begin.");
+    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Talk to VYVA");
     expect(screen.getByTestId("button-home-hero-talk")).toHaveAccessibleName("Talk to VYVA");
     expect(screen.getByTestId("button-home-hero-talk")).not.toHaveClass("hover:-translate-y-0.5");
     expect(screen.getByTestId("home-topbar")).toBeInTheDocument();
@@ -409,13 +409,12 @@ describe("Home fast service actions", () => {
     const profileButton = screen.getByTestId("button-home-profile");
     const manualButton = actionPill.getByTestId("button-home-mode-touch");
     expect(profileButton).toHaveAccessibleName("Open my profile");
-    expect(profileButton).toHaveClass("h-9");
-    expect(profileButton).toHaveClass("w-9");
-    expect(profileButton).toHaveClass("!min-h-9");
+    expect(profileButton).toHaveTextContent(/^Profile$/);
+    expect(profileButton).toHaveClass("min-h-11");
+    expect(profileButton).toHaveAttribute("aria-haspopup", "dialog");
     expect(manualButton).toHaveAccessibleName("Open manual menu");
-    expect(manualButton).toHaveClass("h-9");
-    expect(manualButton).toHaveClass("w-9");
-    expect(manualButton).toHaveClass("!min-h-9");
+    expect(manualButton).toHaveTextContent("Menu");
+    expect(manualButton).toHaveClass("min-h-11");
     expect(screen.getByTestId("home-dayline")).toBeEmptyDOMElement();
     fireEvent.click(screen.getByTestId("button-home-mode-touch"));
     expect(guardPathMock).toHaveBeenCalledWith("/menu", undefined);
@@ -505,6 +504,8 @@ describe("Home fast service actions", () => {
       expect(guardPathMock).toHaveBeenCalledWith(path, undefined);
     };
 
+    expectProfileRoute("button-home-profile-settings", "/settings");
+    expectProfileRoute("button-home-profile-overview", "/onboarding/profile");
     expectProfileRoute("button-home-profile-account", "/onboarding/profile/group/account");
     expectProfileRoute("button-home-profile-health", "/onboarding/profile/health");
     expectProfileRoute("button-home-profile-medications", "/onboarding/profile/medications");
@@ -514,7 +515,7 @@ describe("Home fast service actions", () => {
 
     openProfileMenu();
     expect(screen.getByTestId("button-home-profile-text-size")).toHaveTextContent("Text size");
-    expect(screen.getByTestId("button-home-profile-theme")).toHaveTextContent("Theme");
+    expect(screen.queryByTestId("button-home-profile-theme")).not.toBeInTheDocument();
     expect(screen.getByTestId("button-home-profile-mode")).toHaveTextContent("Mode");
   });
 
@@ -525,24 +526,17 @@ describe("Home fast service actions", () => {
     fireEvent.click(screen.getByTestId("button-home-profile"));
 
     const textSizeButton = screen.getByTestId("button-home-profile-text-size");
-    const themeButton = screen.getByTestId("button-home-profile-theme");
     const modeButton = screen.getByTestId("button-home-profile-mode");
 
-    // Defaults are large text, dark theme, and voice mode, so each tile offers the opposite action.
     expect(textSizeButton).toHaveTextContent("Normal");
     expect(textSizeButton).not.toHaveTextContent("Large");
-    expect(themeButton).toHaveTextContent("Light");
-    expect(themeButton).not.toHaveTextContent("Dark");
     expect(modeButton).toHaveTextContent("Touch");
     expect(modeButton).not.toHaveTextContent("Voice");
 
     fireEvent.click(textSizeButton);
-    fireEvent.click(themeButton);
 
     expect(textSizeButton).toHaveTextContent("Large");
     expect(textSizeButton).not.toHaveTextContent("Normal");
-    expect(themeButton).toHaveTextContent("Dark");
-    expect(themeButton).not.toHaveTextContent("Light");
     expect(modeButton).toHaveTextContent("Touch");
     expect(modeButton).not.toHaveTextContent("Voice");
   });
@@ -617,11 +611,11 @@ describe("Home fast service actions", () => {
 
     renderHomeScreen();
 
-    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Touch the orb to begin.");
+    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Talk to VYVA");
 
     fireEvent.click(screen.getByTestId("button-home-hero-talk"));
 
-    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Touch the orb to begin.");
+    expect(screen.getByTestId("home-master-hero-subtitle")).toHaveTextContent("Talk to VYVA");
   });
 
   it("keeps live-signal pillar cards out of top-level Home", () => {
@@ -683,7 +677,7 @@ describe("Home fast service actions", () => {
 
     renderHomeScreen();
 
-    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Touch the orb to begin.");
+    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Talk to VYVA");
     expect(screen.getByTestId("home-master-hero")).not.toHaveTextContent("Monoprost");
     expect(screen.queryByTestId("button-home-context-action")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-home-context-dismiss")).not.toBeInTheDocument();
@@ -1920,7 +1914,7 @@ describe("Home fast service actions", () => {
     });
 
     expect(screen.getByTestId("home-master-hero")).toBeInTheDocument();
-    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Touch the orb to begin.");
+    expect(screen.getByTestId("home-master-hero")).toHaveTextContent("Talk to VYVA");
     expectHomeModeControl("voice", "button-home-mode-touch", "Switch to touch");
     expect(screen.queryByTestId("home-pillar-cards")).not.toBeInTheDocument();
     expect(screen.queryByTestId("card-home-health-symptoms")).not.toBeInTheDocument();

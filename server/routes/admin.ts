@@ -1,3 +1,4 @@
+import { withAccountAudit } from '../lib/accountAudit.js';
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -372,7 +373,7 @@ adminRouter.get("/proxy-pending", async (req: Request, res: Response) => {
 // Manually sets elder_confirmed_at for the given profile.
 // ============================================================
 
-adminRouter.post("/proxy-confirm/:userId", async (req: Request, res: Response) => {
+adminRouter.post("/proxy-confirm/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { userId } = req.params;
@@ -409,7 +410,7 @@ adminRouter.post("/proxy-confirm/:userId", async (req: Request, res: Response) =
 // clears the legacy proxy marker that keeps it in the admin list.
 // ============================================================
 
-adminRouter.delete("/proxy-caregiver/:userId", async (req: Request, res: Response) => {
+adminRouter.delete("/proxy-caregiver/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { userId } = req.params;
@@ -461,13 +462,13 @@ adminRouter.delete("/proxy-caregiver/:userId", async (req: Request, res: Respons
 
     const revokedUserIds = [...new Set(revokedMemberships.map((member) => member.user_id))];
     if (revokedUserIds.length) {
-      await db
+      await withAccountAudit(db, async (auditTx) => auditTx
         .update(users)
         .set({ active_profile_id: null })
         .where(and(
           inArray(users.id, revokedUserIds),
           eq(users.active_profile_id, userId),
-        ));
+        )));
     }
 
     await db
@@ -505,7 +506,7 @@ const flagSchema = z.object({
   reason: z.string().min(1).max(500).optional(),
 });
 
-adminRouter.post("/proxy-flag/:userId", async (req: Request, res: Response) => {
+adminRouter.post("/proxy-flag/:userId", async (req: Request<{ userId: string }>, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { userId } = req.params;

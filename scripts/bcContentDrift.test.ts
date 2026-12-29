@@ -100,29 +100,32 @@ describe("content drift ratchet", () => {
     // notices. The numbers are verified against vyva-b2c-v2; a genuine
     // reduction updates both this and the file, together.
     //
-    // Updated after the reviewed activity releases corrected the three stale
-    // scorer declarations. Two things make the reductions real rather than a
-    // weakened check:
+    // Updated after migration 0160 retired the obsolete Story Recall shadow
+    // pointers. Three things make the reductions real rather than a weakened
+    // check:
     //
     //   * `superseded_with_replacement` is REMOVED, not set to 0. An absent
     //     key means any appearance at all is a regression, so those 162
     //     cannot quietly come back.
     //   * `scorer_contract_mismatch` is REMOVED after the declared contracts
     //     were brought into line with the content the runtime already used.
+    //   * `alignment_gap` and `superseded_no_replacement` are REMOVED after
+    //     all 208 obsolete shadow pointers were retired while all 520 current
+    //     level-matched Story Recall items remained active.
     const committed = JSON.parse(
       readFileSync(new URL("../bc-content-drift-baseline.json", import.meta.url), "utf8"),
     );
 
     expect(committed.findings).toEqual({
-      superseded_no_replacement: { immediate_story_recall: 208 },
-      alignment_gap: { immediate_story_recall: 208 },
       active_activity_no_content: { breath_garden: 1 },
     });
-    expect(committed.total).toBe(417);
+    expect(committed.total).toBe(1);
 
     // The retired finding must be gone, not zeroed.
     expect(committed.findings).not.toHaveProperty("superseded_with_replacement");
     expect(committed.findings).not.toHaveProperty("scorer_contract_mismatch");
+    expect(committed.findings).not.toHaveProperty("alignment_gap");
+    expect(committed.findings).not.toHaveProperty("superseded_no_replacement");
     // And `missing_editorial_source` stays absent for the same reason (0131).
     expect(committed.findings).not.toHaveProperty("missing_editorial_source");
 

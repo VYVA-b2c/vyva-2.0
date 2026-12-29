@@ -49,7 +49,7 @@ function renderStoryRecall() {
   });
 
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <StoryRecallGame
       plan={{
         gameType: "story_recall",
@@ -72,10 +72,7 @@ function renderStoryRecall() {
           ],
         },
       }}
-      gameTitle="Short stories"
       gamePrompt="Read or listen to a short story."
-      accentColor="#92400E"
-      iconBg="#FEF3C7"
       cognitiveDomain="language"
       userId="user-1"
       language="en"
@@ -102,6 +99,18 @@ function answerGeneratedQuiz(questionCount = 3) {
 }
 
 describe("StoryRecallGame", () => {
+  it("keeps all themes and challenge levels available in the compact setup", () => {
+    renderStoryRecall();
+    const theme = screen.getByRole("combobox", { name: "Theme" });
+    expect(screen.getAllByRole("option")).toHaveLength(9);
+    const option = screen.getAllByRole("option")[1] as HTMLOptionElement;
+    fireEvent.change(theme, { target: { value: option.value } });
+    expect(theme).toHaveValue(option.value);
+    const stretch = screen.getByRole("button", { name: "Stretch" });
+    fireEvent.click(stretch);
+    expect(stretch).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("guides the story round into the shared completion dialog", async () => {
     renderStoryRecall();
 

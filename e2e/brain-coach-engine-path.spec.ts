@@ -15,8 +15,9 @@ import { expect, test, type Page, type Route } from "@playwright/test";
  *    agree with how the server counts;
  *  - a wrong tap stays in the trace, because a tidied trace is a flawless run
  *    the member did not play;
- *  - the runner says so plainly when a slot's activity is not wired, instead
- *    of handing a component content it cannot render.
+ *  - every Remember Later intention is visible before a round begins and its
+ *    component returns only raw coordinates for server-side scoring;
+ *  - the runner says so plainly when another slot's activity is not wired.
  */
 
 const fulfillJson = (route: Route, status: number, body: unknown) =>
@@ -67,22 +68,22 @@ const trailStep = (trailType: "numeric" | "alternating", stepIndex = 0) => ({
  * `cue_position_index` so indices line up without the client injecting it.
  */
 const memoryStep = {
-  step_index: 0, activity_key: "remember_later", area: "memory", level: 1,
+  step_index: 0, activity_key: "remember_later", area: "memory", level: 4,
   completed: false,
-  params: { round_type: "event_based", filler_item_interval_ms: 1900, round_duration_seconds: 35 },
+  params: { round_type: "event_based", filler_item_interval_ms: 1550, round_duration_seconds: 5 },
   content: {
     id: "33333333-3333-4333-8333-333333333333", content_version: "import-2026-11-29",
     language: null,
     payload: {
       ongoing_task_rule: "number_even",
-      intentions: [{ type: "event", cue_icon: "key", cue_position_index: 2, response_window_items: 4 }],
+      intentions: [
+        { type: "event", cue_icon: "key", cue_position_index: 1, response_window_items: 0 },
+        { type: "event", cue_icon: "bell", cue_position_index: 2, response_window_items: 0 },
+      ],
       filler_stream: [
         { type: "number", value: 4 },
-        { type: "number", value: 7 },
+        { type: "icon", value: "cue", icon: "key", cue: true },
         { type: "icon", value: "cue", icon: "cue", cue: true },
-        { type: "number", value: 2 },
-        { type: "number", value: 9 },
-        { type: "number", value: 6 },
       ],
     },
   },
@@ -120,11 +121,11 @@ const faceStep = {
 
 /** An activity the runner still has no component for. */
 const unwiredStep = {
-  step_index: 0, activity_key: "listen_closely", area: "calm", level: 1,
+  step_index: 0, activity_key: "unsupported_fixture", area: "calm", level: 1,
   completed: false, params: {},
   content: {
     id: "44444444-4444-4444-8444-444444444444", content_version: "import-2026-11-29",
-    language: null, payload: { target_sound_character: "drip", target_event_times: [1000] },
+    language: null, payload: {},
   },
   assets: [],
 };
@@ -229,19 +230,38 @@ test("a wrong tap stays in the trace", async ({ page }) => {
   expect(body.taps).toEqual([0, 1, 4, 2, 3, 4]);
 });
 
-test("the memory slot is held back rather than measured on hidden instructions", async ({ page }) => {
+test("the memory slot shows every served instruction and posts only a raw trace", async ({ page }) => {
   test.setTimeout(60_000);
-  const { recorded } = await mockEngine(page, memoryStep);
+  const { recorded, completed } = await mockEngine(page, memoryStep);
 
   await page.goto(RUNNER);
 
-  // RememberLater takes the engine props and its trace is right, but it is not
-  // registered: 320 of the 640 served intentions are timed and the intro never
-  // states a target, and the scorer counts every served intention. Letting it
-  // through would score a member 50% on a round where they did everything they
-  // were told, and sustained 50% moves a level down.
-  await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
-  expect(recorded).toHaveLength(0);
+  const eventInstruction = page.getByTestId("remember-later-intention-0");
+  const secondInstruction = page.getByTestId("remember-later-intention-1");
+  await expect(eventInstruction).toBeVisible({ timeout: 15_000 });
+  await expect(secondInstruction).toBeVisible();
+  await expect(eventInstruction.locator(".lucide-key-round")).toBeVisible();
+  await expect(secondInstruction.locator(".lucide-bell")).toBeVisible();
+  await expect(page.locator(".lucide-clock")).toHaveCount(0);
+
+  await page.getByTestId("button-rl-start").click();
+  const reminder = page.getByTestId("button-rl-intention");
+  await reminder.waitFor({ timeout: 15_000 });
+  await page.waitForTimeout(3000);
+  await reminder.click();
+
+  await expect.poll(() => recorded.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const body = recorded[0]!.raw_response as Record<string, unknown>;
+  expect(Object.keys(body).sort()).toEqual(["intention_fires", "ongoing_taps"]);
+  expect(body.ongoing_taps).toEqual([]);
+  expect(body.intention_fires).toEqual([
+    expect.objectContaining({ intention_index: 0 }),
+    expect.objectContaining({ intention_index: 1 }),
+  ]);
+  for (const key of Object.keys(body)) {
+    expect(key, `${key} looks like a self-reported result`).not.toMatch(/accuracy|score|correct|total|points/i);
+  }
+  await expect.poll(() => completed.length, { timeout: 15_000 }).toBe(1);
 });
 
 test("the face slot renders served assets and reports picks, not a verdict", async ({ page }) => {
@@ -306,14 +326,11 @@ test("an unwired slot says so rather than rendering empty content", async ({ pag
 
   await page.goto(RUNNER);
 
-  // Slot 0 of memory_and_focus is the memory area, which 2b does not wire.
-  // The runner must not hand that step to a trail component.
+  // Keep the fallback test independent of the growing activity registry.
   await expect(page.getByTestId("runner-unwired-activity")).toBeVisible({ timeout: 15_000 });
   expect(recorded).toHaveLength(0);
 
-  // Leaving has to close the session. Both programs open on a slot this phase
-  // does not wire, so this is the ordinary way out of the runner, and a
-  // session nobody closes is a row that stays open for good.
+  // Leaving an unsupported step still closes the session.
   await page.getByTestId("button-runner-exit").click();
   await expect.poll(() => abandoned.length, { timeout: 15_000 }).toBe(1);
 });

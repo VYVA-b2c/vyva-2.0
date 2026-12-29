@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n";
 import { useMemo, useState } from "react";
 import { BriefcaseBusiness, Check, Clock3, ListOrdered, MapPin } from "lucide-react";
 import type { LanguageCode } from "@/i18n/languages";
@@ -32,7 +33,7 @@ const COPY: Record<LanguageCode, {
   yourAnswer: string; correctAnswer: string; noAnswer: string; seeResults: string; nextRound: string; nextLevel: string; tryAgain: string;
   moreActivities: string; complete: string; accuracy: string; time: string;
 }> = {
-  en: { study: "Remember these plans", studyHint: "Each person has different details.", startRecall: "Start recall", reset: "Clear your mind", resetHint: "Tap the numbers from lowest to highest.", resetTry: "Choose the next smallest number.", recall: "Recall the connections", question: "Question", notSure: "Not sure", review: "Review", remembered: "Connections remembered", missed: "Take another look", yourAnswer: "Your answer", correctAnswer: "Correct connection", noAnswer: "Not sure", seeResults: "See results", nextRound: "Next round", nextLevel: "Next level", tryAgain: "Try again", moreActivities: "More activities", complete: "Connections complete", accuracy: "Accuracy", time: "Time" },
+  en: { study: "Remember these plans", studyHint: "Match each person to their plans.", startRecall: "Start recall", reset: "Clear your mind", resetHint: "Tap the numbers from lowest to highest.", resetTry: "Choose the next smallest number.", recall: "Recall the connections", question: "Question", notSure: "Not sure", review: "Review", remembered: "Connections remembered", missed: "Take another look", yourAnswer: "Your answer", correctAnswer: "Correct connection", noAnswer: "Not sure", seeResults: "See results", nextRound: "Next round", nextLevel: "Next level", tryAgain: "Try again", moreActivities: "More activities", complete: "Connections complete", accuracy: "Accuracy", time: "Time" },
   es: { study: "Recuerda estos planes", studyHint: "Cada persona tiene datos diferentes.", startRecall: "Empezar a recordar", reset: "Despeja la mente", resetHint: "Toca los números de menor a mayor.", resetTry: "Elige el siguiente número más pequeño.", recall: "Recuerda las conexiones", question: "Pregunta", notSure: "No estoy seguro", review: "Revisión", remembered: "Conexiones recordadas", missed: "Repasa estas conexiones", yourAnswer: "Tu respuesta", correctAnswer: "Conexión correcta", noAnswer: "No estoy seguro", seeResults: "Ver resultados", nextRound: "Siguiente ronda", nextLevel: "Siguiente nivel", tryAgain: "Intentar de nuevo", moreActivities: "Más actividades", complete: "Conexiones completadas", accuracy: "Precisión", time: "Tiempo" },
   fr: { study: "Retenez ces projets", studyHint: "Chaque personne a des détails différents.", startRecall: "Commencer le rappel", reset: "Faites le vide", resetHint: "Touchez les nombres du plus petit au plus grand.", resetTry: "Choisissez le prochain nombre le plus petit.", recall: "Retrouvez les connexions", question: "Question", notSure: "Je ne sais pas", review: "Révision", remembered: "Connexions retenues", missed: "Revoyez ces connexions", yourAnswer: "Votre réponse", correctAnswer: "Bonne connexion", noAnswer: "Je ne sais pas", seeResults: "Voir les résultats", nextRound: "Prochaine manche", nextLevel: "Niveau suivant", tryAgain: "Réessayer", moreActivities: "Plus d'activités", complete: "Connexions terminées", accuracy: "Précision", time: "Temps" },
   de: { study: "Merken Sie sich diese Pläne", studyHint: "Jede Person hat andere Details.", startRecall: "Erinnerung starten", reset: "Kopf frei machen", resetHint: "Tippen Sie die Zahlen von klein nach groß.", resetTry: "Wählen Sie die nächstkleinere Zahl.", recall: "Verbindungen erinnern", question: "Frage", notSure: "Nicht sicher", review: "Rückblick", remembered: "Erinnerte Verbindungen", missed: "Noch einmal ansehen", yourAnswer: "Ihre Antwort", correctAnswer: "Richtige Verbindung", noAnswer: "Nicht sicher", seeResults: "Ergebnisse ansehen", nextRound: "Nächste Runde", nextLevel: "Nächstes Level", tryAgain: "Erneut versuchen", moreActivities: "Mehr Aktivitäten", complete: "Verbindungen abgeschlossen", accuracy: "Genauigkeit", time: "Zeit" },
@@ -95,6 +96,7 @@ export default function ConnectionsGame({
   onOpenSameGame,
   actionLoading,
 }: ConnectionsGameProps) {
+  const { t } = useLanguage();
   const payload = useMemo(() => readPayload(localizedVariant), [localizedVariant]);
   const copy = COPY[language] ?? COPY.en;
   const [phase, setPhase] = useState<"study" | "reset" | "recall" | "review" | "complete">("study");
@@ -185,6 +187,7 @@ export default function ConnectionsGame({
     return (
       <div className="min-h-[100dvh] bg-[#FFF9F3]">
         <BrainGameCompletionDialog
+          gameName={t("memoryGames.associationMemory.title", "Connections")}
           title={completionTitle}
           summary={progressionSummary}
           metrics={[
@@ -214,24 +217,21 @@ export default function ConnectionsGame({
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-5 pt-2">
+    <div className="mx-auto w-full max-w-[760px] pb-5 pt-2">
       <section className="rounded-[26px] border border-[#E8DDF2] bg-white p-4 shadow-vyva-card sm:p-6">
-        <p className="text-[12px] font-black uppercase tracking-[0.06em] text-vyva-purple">{getBrainCoachProgressLabel(plan.level)}</p>
+        <p className="sr-only">{getBrainCoachProgressLabel(plan.level)}</p>
 
         {phase === "study" ? (
           <>
-            <div className="mt-4">
+            <div className="text-center">
               <h2 className="font-display text-[24px] text-vyva-text-1">{copy.study}</h2>
-              <p className="mt-1 text-[15px] font-semibold text-vyva-text-2">{copy.studyHint}</p>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {payload.connections.map((connection) => (
-                <article key={connection.id} className="rounded-[20px] border border-[#EEE6F4] bg-[#FFFCF8] p-4">
-                  <div className="flex items-center gap-3">
-                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[16px] font-black ${TONE_CLASSES[connection.tone]}`}>{connection.person.slice(0, 1)}</span>
+                <article key={connection.id} className="flex items-center gap-3 rounded-[20px] bg-[#F8F3FE] p-3">
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[16px] font-black ${TONE_CLASSES[connection.tone]}`}>{connection.person.slice(0, 1)}</span>
+                  <div className="grid gap-1 text-[16px] font-semibold text-vyva-text-2">
                     <h3 className="text-[20px] font-black text-vyva-text-1">{connection.person}</h3>
-                  </div>
-                  <div className="mt-3 grid gap-2 text-[15px] font-semibold text-vyva-text-2">
                     {connection.place ? <p className="flex items-center gap-2"><MapPin size={17} className="text-[#0F766E]" />{connection.place}</p> : null}
                     {connection.item ? <p className="flex items-center gap-2"><BriefcaseBusiness size={17} className="text-[#B45309]" />{connection.item}</p> : null}
                     {connection.time ? <p className="flex items-center gap-2"><Clock3 size={17} className="text-[#2563EB]" />{connection.time}</p> : null}
@@ -259,14 +259,14 @@ export default function ConnectionsGame({
         ) : null}
 
         {phase === "recall" && currentQuestion ? (
-          <div className="mt-5">
+          <div className="pt-1">
             <div className="flex items-center justify-between gap-3 text-[13px] font-black text-vyva-text-2">
-              <span>{copy.recall}</span><span>{copy.question} {questionIndex + 1}/{payload.questions.length}</span>
+              <span className="sr-only">{copy.recall}</span><span>{copy.question} {questionIndex + 1}/{payload.questions.length}</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EEE6F4]"><div className="h-full rounded-full bg-vyva-purple transition-[width]" style={{ width: `${((questionIndex + 1) / payload.questions.length) * 100}%` }} /></div>
-            <h2 className="mt-6 font-display text-[28px] leading-tight text-vyva-text-1">{currentQuestion.prompt}</h2>
+            <h2 className="mt-4 font-display text-[24px] leading-tight text-vyva-text-1">{currentQuestion.prompt}</h2>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {currentQuestion.options.map((option) => <button key={option} type="button" onClick={() => answerQuestion(option)} className="min-h-[64px] rounded-[18px] border border-[#E4D7EF] bg-[#FFFCF8] px-4 text-left text-[18px] font-bold text-vyva-text-1 transition hover:border-vyva-purple focus-visible:border-vyva-purple">{option}</button>)}
+              {currentQuestion.options.map((option) => <button key={option} type="button" onClick={() => answerQuestion(option)} className="min-h-[64px] rounded-[18px] border border-[#E4D7EF] bg-[#FAF6FF] px-4 text-center text-[18px] font-bold text-vyva-text-1 transition hover:border-vyva-purple focus-visible:border-vyva-purple">{option}</button>)}
             </div>
             <button type="button" onClick={() => answerQuestion(null)} className="mt-3 min-h-[54px] w-full rounded-[18px] border border-[#E4D7EF] bg-white px-4 text-[16px] font-bold text-vyva-text-2">{copy.notSure}</button>
           </div>

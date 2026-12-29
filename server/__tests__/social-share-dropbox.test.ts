@@ -1,6 +1,6 @@
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { authMiddleware } from "../middleware/auth.js";
 
 const { openAiToFileMock, openAiTranscriptionCreateMock } = vi.hoisted(() => ({
@@ -23,10 +23,15 @@ vi.mock("openai", () => {
 });
 
 import socialRoomsRouter from "../routes/socialRooms.js";
+import { createSocialProfileFixture } from "./socialProfileFixture.js";
+
+const socialProfiles = createSocialProfileFixture();
+afterAll(() => socialProfiles.cleanup());
 
 function app() {
   const testApp = express();
   testApp.use(express.json({ limit: "12mb" }));
+  testApp.use("/api/social", socialProfiles.middleware);
   testApp.use("/api/social", authMiddleware, socialRoomsRouter);
   return testApp;
 }

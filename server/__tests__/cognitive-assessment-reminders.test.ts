@@ -9,8 +9,8 @@ import {
 type QueryResult<T = unknown> = { rows: T[]; rowCount?: number | null };
 
 class FakeDatabase {
-  dueRows: unknown[] = [];
-  lockedDueRows: unknown[] = [];
+  dueRows: Record<string, unknown>[] = [];
+  lockedDueRows: Record<string, unknown>[] = [];
   completionRows: unknown[] = [];
   testReminderRows: unknown[] = [];
   existingCommunicationRows: unknown[] = [];

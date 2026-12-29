@@ -92,7 +92,7 @@ function renderHub(program: CognitiveAssessmentProgramStatusResponse = unjoinedP
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/mind-memory/cognitive-assessment"]}>
+      <MemoryRouter initialEntries={["/mind-memory/cognitive-assessment"]}>
         <Routes>
           <Route path="/mind-memory/cognitive-assessment" element={<CognitiveAssessmentHubPage />} />
           <Route path="*" element={<LocationProbe />} />
@@ -171,7 +171,7 @@ describe("CognitiveAssessmentHubPage", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/mind-memory/cognitive-assessment"]}>
+        <MemoryRouter initialEntries={["/mind-memory/cognitive-assessment"]}>
           <Routes>
             <Route path="/mind-memory/cognitive-assessment" element={<CognitiveAssessmentHubPage />} />
           </Routes>

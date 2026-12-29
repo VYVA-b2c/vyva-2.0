@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
-import { Activity, ArrowLeft, CalendarDays, Car, Check, ClipboardList, Compass, HeartPulse, Loader2, Mail, PhoneCall, Share2, ShoppingBasket, Sparkles, Stethoscope, Users } from "lucide-react";
+import { CheckinReading, checkinDate } from "@/components/CheckinReading";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Activity, ArrowLeft, CalendarDays, Car, AlertTriangle, ChevronRight, ClipboardList, Compass, HeartPulse, Loader2, Mail, PhoneCall, Share2, ShoppingBasket, Stethoscope, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useProfile } from "@/contexts/ProfileContext";
 import { sanitizePhoneHref } from "@/lib/emergencyContacts";
@@ -38,37 +40,18 @@ type SavedCheckinServiceAction = {
   href?: string;
 };
 
-const stateStyle: Record<string, { bg: string; text: string; label: string }> = {
-  excellent: { bg: "#FFFBEB", text: "#92400E", label: "Muy bien" },
-  good: { bg: "#ECFDF5", text: "#047857", label: "Estable" },
-  moderate: { bg: "#F5F3FF", text: "#6B21A8", label: "Atención suave" },
-  tired: { bg: "#EFF6FF", text: "#1D4ED8", label: "Cansancio" },
-  low: { bg: "#FEF2F2", text: "#B91C1C", label: "Cuidar de cerca" },
-};
-
-function formatDate(value: string, language = "es") {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(language, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function shareText(report: CheckinHistoryReport, name: string) {
+function shareText(report: CheckinHistoryReport, name: string, language = report.language || "es") {
+  const spanish = language.startsWith("es");
+  const title = spanish ? "Lectura VYVA" : "VYVA check-in";
   return [
-    name ? `Lectura VYVA para ${name}` : "Lectura VYVA",
-    formatDate(report.completed_at, report.language ?? "es"),
-    "",
-    report.feeling_label ?? "Check-in de bienestar",
-    report.vyva_reading ?? "",
-    report.highlight ? `Lo importante: ${report.highlight}` : "",
-    report.today_actions?.length ? "\nPara hoy:" : "",
-    ...(report.today_actions ?? []).slice(0, 3).map((item) => `- ${item}`),
-    report.watch_for ? `\nTen en cuenta: ${report.watch_for}` : "",
+    name ? title + (spanish ? " para " : " for ") + name : title,
+    checkinDate(report.completed_at, language),
+    report.feeling_label,
+    report.vyva_reading,
+    report.highlight,
+    report.today_actions?.length ? (spanish ? "Para hoy" : "For today") : "",
+    ...(report.today_actions ?? []).slice(0, 3).map((item) => "- " + item),
+    report.watch_for ? (spanish ? "Ten en cuenta: " : "Watch for: ") + report.watch_for : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -98,7 +81,7 @@ export function savedCheckinServiceActionsFor(report: CheckinHistoryReport): Sav
     add({ key: "ride", title: "Buscar transporte", to: "/concierge" });
   }
   if (/\b(sintoma|symptom|empeora|worsen|dolor|mareo|fiebre|nausea|preocupa|worries)\b/.test(text)) {
-    add({ key: "symptom", title: "Chequear sintomas", to: "/health/symptom-check" });
+    add({ key: "symptom", title: "Revisar síntomas", to: "/health/symptom-check" });
   }
   if (/\b(signos|vital|pulso|respiracion|presion|oxygen|heart rate|vitals)\b/.test(text)) {
     add({ key: "vitals", title: "Tomar signos", to: "/health/vitals" });
@@ -116,6 +99,17 @@ export function savedCheckinServiceActionsFor(report: CheckinHistoryReport): Sav
   return actions;
 }
 
+const englishTitles: Partial<Record<SavedCheckinServiceAction["key"], string>> = {
+  care: "Talk to a doctor",
+  appointment: "Book an appointment",
+  ride: "Find a ride",
+  symptom: "Check symptoms",
+  vitals: "Check vital signs",
+  order: "Request delivery",
+  quote: "Ask for home help",
+  concierge: "Get help",
+};
+
 export function savedCheckinActionsWithGpContact(
   actions: SavedCheckinServiceAction[],
   profile: { gpName?: string | null; gpPhone?: string | null; gpEmail?: string | null } | null | undefined,
@@ -130,7 +124,7 @@ export function savedCheckinActionsWithGpContact(
   if (!gpPhoneHref && !gpEmail) return actions;
 
   const isEnglish = (report.language ?? "").toLowerCase().startsWith("en");
-  const gpName = profile?.gpName?.trim() || (isEnglish ? "GP" : "medico");
+  const gpName = profile?.gpName?.trim() || (isEnglish ? "GP" : "médico");
   const context = shareText(report, name);
   const directActions: SavedCheckinServiceAction[] = [];
 
@@ -146,7 +140,7 @@ export function savedCheckinActionsWithGpContact(
   if (gpEmail) {
     directActions.push({
       key: "email_gp",
-      title: isEnglish ? "Email GP" : "Email medico",
+      title: isEnglish ? "Email GP" : "Escribir al médico",
       to: "",
       href: `mailto:${gpEmail}?subject=${encodeURIComponent("VYVA saved check-in")}&body=${encodeURIComponent(context)}`,
     });
@@ -191,8 +185,11 @@ const CheckinHistoryScreen = () => {
   const { toast } = useToast();
   const { firstName, profile } = useProfile();
   const { language } = useLanguage();
+  const location = useLocation();
+  const { isDark } = useHomeMasterTheme();
+  const spanish = language.startsWith("es");
   const name = firstName.trim();
-  const { data, isLoading, isError } = useQuery<CheckinHistoryResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<CheckinHistoryResponse>({
     queryKey: ["/api/checkins/history"],
   });
   const reports = useMemo(() => data?.reports ?? [], [data?.reports]);
@@ -203,125 +200,101 @@ const CheckinHistoryScreen = () => {
     return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
   }, [reports]);
 
+
+  const selected = reports.find((report) => report.id === location.state?.checkinId);
+  const title = selected ? (spanish ? "Detalle" : "Check-in details") : (spanish ? "Mis registros" : "My Check-ins");
+  const open = (id: string) => navigate(location.pathname + location.search, { state: { checkinId: id } });
   const handleShare = async (report: CheckinHistoryReport) => {
-    const text = shareText(report, name);
+    const text = shareText(report, name, language);
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Lectura VYVA", text });
+        await navigator.share({ title: spanish ? "Lectura VYVA" : "VYVA check-in", text });
       } else {
         await navigator.clipboard.writeText(text);
-        toast({ description: "Lectura copiada para compartir." });
+        toast({ description: spanish ? "Lectura copiada." : "Check-in copied." });
       }
-    } catch {
-      try {
-        await navigator.clipboard.writeText(text);
-        toast({ description: "Lectura copiada para compartir." });
-      } catch {
-        toast({ description: "No he podido compartir la lectura ahora mismo." });
-      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast({ description: spanish ? "No se pudo compartir la lectura." : "Couldn’t share this check-in." });
     }
   };
 
   return (
-    <div className="vyva-page bg-[radial-gradient(circle_at_top_left,#FFF7ED_0%,transparent_34%),linear-gradient(180deg,#FAF7F2_0%,#F6EFE7_100%)]">
-      <button
-        onClick={() => navigate("/health")}
-        className="vyva-tap mb-4 inline-flex min-h-[54px] items-center gap-2 rounded-full bg-white px-5 font-body text-[17px] font-bold text-vyva-text-1 shadow-[0_8px_22px_rgba(63,45,35,0.08)]"
-      >
-        <ArrowLeft size={20} />
-        Atrás
-      </button>
-
-      <section className="overflow-hidden rounded-[34px] border border-white/80 bg-white shadow-[0_16px_44px_rgba(63,45,35,0.10)]">
-        <div className="relative bg-gradient-to-br from-[#F5F3FF] via-white to-[#FFF7ED] p-6">
-          <div className="absolute right-[-34px] top-[-40px] h-32 w-32 rounded-full bg-vyva-purple/10" />
-          <div className="relative mb-4 flex h-[72px] w-[72px] items-center justify-center rounded-[26px] bg-white text-vyva-purple shadow-[0_12px_30px_rgba(107,33,168,0.14)]">
-            <HeartPulse size={38} />
-          </div>
-          <p className="relative mb-2 font-body text-[15px] font-bold uppercase tracking-[0.14em] text-vyva-purple">
-            Bienestar
-          </p>
-          <h1 className="relative font-display text-[38px] leading-tight text-vyva-text-1">
-            Historial de bienestar
-          </h1>
-          <p className="relative mt-3 font-body text-[20px] leading-relaxed text-vyva-text-2">
-            Tus lecturas anteriores, tendencias y consejos de VYVA en un solo lugar.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 p-5">
-          <SummaryTile label="Lecturas" value={String(reports.length)} />
-          <SummaryTile label="Energía media" value={averageEnergy ? `${averageEnergy}/5` : "—"} />
-        </div>
-      </section>
-
-      {latest && (
-        <section className="mt-5 rounded-[30px] border border-vyva-border bg-white p-5 shadow-[0_10px_28px_rgba(63,45,35,0.08)]">
-          <div className="mb-3 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-[16px] bg-vyva-purple-light text-vyva-purple">
-              <Sparkles size={23} />
-            </span>
-            <div>
-              <p className="font-body text-[14px] font-bold uppercase tracking-[0.14em] text-vyva-purple">Última lectura</p>
-              <p className="font-body text-[15px] text-vyva-text-2">{formatDate(latest.completed_at, language)}</p>
-            </div>
-          </div>
-          <p className="font-body text-[22px] font-bold leading-snug text-vyva-text-1">{latest.feeling_label}</p>
-          {latest.highlight && (
-            <p className="mt-2 rounded-[20px] bg-vyva-purple-light p-4 font-body text-[18px] font-semibold leading-relaxed text-vyva-text-1">
-              {latest.highlight}
-            </p>
-          )}
-        </section>
-      )}
-
-      <section className="mt-5">
-        <h2 className="mb-3 font-display text-[28px] text-vyva-text-1">Lecturas anteriores</h2>
+    <div className="checkin-ui ci-history" key={selected?.id ?? "list"} data-home-master-theme={isDark ? "dark" : "light"}>
+      <div className="ci-frame">
+        <header className="grid grid-cols-[44px_1fr_44px] items-center gap-1">
+          <button type="button" className="ci-card ci-back" aria-label={spanish ? "Atrás" : "Back"}
+            onClick={() => selected ? navigate(-1) : navigate("/health")}>
+            <ArrowLeft size={20} />
+          </button>
+          <h1 className="ci-title text-center">{title}</h1>
+        </header>
         {isLoading ? (
-          <div className="rounded-[28px] bg-white p-8 text-center shadow-sm">
-            <Loader2 className="mx-auto mb-3 animate-spin text-vyva-purple" size={34} />
-            <p className="font-body text-[18px] text-vyva-text-2">Cargando historial...</p>
-          </div>
+          <p role="status" className="ci-link"><Loader2 className="animate-spin" />{spanish ? "Cargando…" : "Loading…"}</p>
         ) : isError ? (
-          <EmptyState title="No he podido cargar el historial" text="Inténtalo de nuevo en un momento." />
-        ) : reports.length === 0 ? (
-          <EmptyState title="Aún no hay lecturas guardadas" text="Cuando completes un check-in, aparecerá aquí." />
+          <section className="ci-card ci-panel text-center">
+            <h2 className="ci-label">{spanish ? "No se pudo cargar el historial" : "Couldn’t load your check-ins"}</h2>
+            <button type="button" className="ci-primary" onClick={() => void refetch()}>{spanish ? "Reintentar" : "Try again"}</button>
+          </section>
+        ) : selected ? (
+          <ReportCard report={selected} language={language} name={name} gpProfile={profile} onShare={() => handleShare(selected)} />
         ) : (
-          <div className="grid gap-4">
-            {reports.map((report) => (
-              <ReportCard
-                key={report.id}
-                report={report}
-                language={language}
-                name={name}
-                gpProfile={profile}
-                onShare={() => handleShare(report)}
-              />
-            ))}
-          </div>
+          <>
+            {latest ? (
+              <button type="button" className="ci-card ci-panel text-left" onClick={() => open(latest.id)}>
+                <span className="flex items-center gap-3">
+                  <span className="ci-icon"><HeartPulse size={22} /></span>
+                  <span>
+                    <span className="ci-accent block font-bold">{spanish ? "Último registro" : "Latest check-in"}</span>
+                    <span className="ci-meta">{checkinDate(latest.completed_at, language)}</span>
+                  </span>
+                  <ChevronRight className="ci-chevron" size={20} />
+                </span>
+                <span>
+                  <span className="ci-title block">{latest.feeling_label || (spanish ? "Ver detalles" : "View details")}</span>
+                  {latest.watch_for ? <span className="ci-note block mt-2" data-tone="rose">{latest.watch_for}</span>
+                    : latest.highlight && <span className="ci-muted block mt-1">{latest.highlight}</span>}
+                </span>
+                <span className="ci-section ci-meta flex flex-wrap justify-between gap-1">
+                  <span>{spanish ? "Registros" : "Saved check-ins"} <b>{reports.length}</b></span>
+                  {averageEnergy !== null && <span>{spanish ? "Energía media" : "Avg. energy"} <b>{averageEnergy.toLocaleString(language)}/5</b></span>}
+                </span>
+              </button>
+            ) : (
+              <section className="ci-card ci-panel text-center">
+                <span className="ci-icon mx-auto"><HeartPulse size={24} /></span>
+                <h2 className="ci-title">{spanish ? "Sin registros guardados" : "No saved check-ins yet"}</h2>
+                <p className="ci-muted">{spanish ? "Aquí verás tus informes de bienestar." : "Your saved wellbeing reports will appear here."}</p>
+              </section>
+            )}
+            <button type="button" className="ci-primary" onClick={() => navigate("/health/check-in")}>
+              {spanish ? "Registro rápido" : "Quick check-in"}
+            </button>
+            {reports.length > 1 && (
+              <section>
+                <h2 className="ci-label mb-2 px-1">{spanish ? "Anteriores" : "Earlier check-ins"}</h2>
+                <div className="ci-card">
+                  {reports.slice(1).map((report) => (
+                    <button key={report.id} type="button" className="ci-row" onClick={() => open(report.id)}>
+                      <span className="ci-icon" data-tone={report.watch_for ? "rose" : "lilac"}>
+                        {report.watch_for ? <AlertTriangle size={20} aria-label={spanish ? "Ten en cuenta" : "Watch for"} /> : <CalendarDays size={19} />}
+                      </span>
+                      <span>
+                        <span className="ci-label block">{report.feeling_label || (spanish ? "Registro" : "Check-in")}</span>
+                        <span className="ci-meta">{checkinDate(report.completed_at, language)}</span>
+                      </span>
+                      <ChevronRight className="ci-chevron" size={18} />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         )}
-      </section>
+      </div>
     </div>
   );
 };
-
-function SummaryTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[24px] bg-[#FAF9F6] p-4 text-center">
-      <p className="font-body text-[26px] font-bold text-vyva-text-1">{value}</p>
-      <p className="mt-1 font-body text-[14px] font-semibold text-vyva-text-2">{label}</p>
-    </div>
-  );
-}
-
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="rounded-[28px] border border-vyva-border bg-white p-6 text-center shadow-sm">
-      <p className="font-body text-[20px] font-bold text-vyva-text-1">{title}</p>
-      <p className="mt-2 font-body text-[17px] leading-relaxed text-vyva-text-2">{text}</p>
-    </div>
-  );
-}
 
 function ReportCard({
   report,
@@ -336,90 +309,50 @@ function ReportCard({
   gpProfile?: { gpName?: string | null; gpPhone?: string | null; gpEmail?: string | null } | null;
   onShare: () => void;
 }) {
-  const style = stateStyle[report.overall_state ?? "moderate"] ?? stateStyle.moderate;
+
+  const spanish = language.startsWith("es");
   const navigate = useNavigate();
-  const serviceActions = savedCheckinActionsWithGpContact(savedCheckinServiceActionsFor(report), gpProfile, report, name);
+  const serviceActions = savedCheckinActionsWithGpContact(savedCheckinServiceActionsFor(report), gpProfile, { ...report, language }, name);
+  const canShare = typeof navigator.share === "function";
+  const ShareIcon = canShare ? Share2 : ClipboardList;
+  const metrics = [
+    [spanish ? "Energía" : "Energy", report.energy_level != null ? `${report.energy_level}/5` : null],
+    [spanish ? "Sueño" : "Sleep", report.sleep_quality],
+    [spanish ? "Ánimo" : "Mood", report.mood],
+  ].filter(([, value]) => value);
 
   return (
-    <article className="rounded-[30px] border border-vyva-border bg-white p-5 shadow-[0_8px_24px_rgba(63,45,35,0.07)]">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[16px] bg-[#F5F3FF] text-vyva-purple">
-            <CalendarDays size={22} />
-          </span>
-          <div className="min-w-0">
-            <p className="font-body text-[15px] font-semibold leading-snug text-vyva-text-2">
-              {formatDate(report.completed_at, language)}
-            </p>
-            <p className="mt-1 font-body text-[20px] font-bold leading-tight text-vyva-text-1">
-              {report.feeling_label ?? "Lectura de bienestar"}
-            </p>
-          </div>
-        </div>
-        <span className="rounded-full px-3 py-1 font-body text-[12px] font-bold" style={{ background: style.bg, color: style.text }}>
-          {style.label}
-        </span>
-      </div>
-
-      {report.vyva_reading && (
-        <p className="font-body text-[17px] leading-relaxed text-vyva-text-2">{report.vyva_reading}</p>
-      )}
-
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <MiniMetric label="Energía" value={report.energy_level ? `${report.energy_level}/5` : "—"} />
-        <MiniMetric label="Sueño" value={prettyValue(report.sleep_quality)} />
-        <MiniMetric label="Ánimo" value={prettyValue(report.mood)} />
-      </div>
-
-      {report.highlight && (
-        <div className="mt-4 rounded-[20px] bg-[#F5F3FF] p-4">
-          <p className="font-body text-[14px] font-bold uppercase tracking-[0.14em] text-vyva-purple">Lo importante</p>
-          <p className="mt-1 font-body text-[17px] font-semibold leading-relaxed text-vyva-text-1">{report.highlight}</p>
-        </div>
-      )}
-
-      {report.today_actions?.length > 0 && (
-        <div className="mt-4 grid gap-2">
-          {report.today_actions.slice(0, 2).map((item) => (
-            <div key={item} className="flex gap-2 rounded-[18px] bg-[#FAF9F6] p-3">
-              <span className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-vyva-purple text-white">
-                <Check size={15} />
-              </span>
-              <p className="font-body text-[16px] leading-relaxed text-vyva-text-1">{item}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {report.watch_for && (
-        <p className="mt-4 rounded-[18px] border border-[#FED7AA] bg-[#FFF7ED] p-3 font-body text-[15px] leading-relaxed text-[#7C2D12]">
-          {report.watch_for}
-        </p>
-      )}
-
+    <>
+      <CheckinReading result={report} date={checkinDate(report.completed_at, language)} spanish={spanish}>
+        {metrics.length > 0 && (
+          <dl className="ci-list flex flex-wrap text-center">
+            {metrics.map(([label, value]) => (
+              <div key={label} className="flex-1 min-w-[4.5rem] py-3 px-1">
+                <dt className="ci-meta">{label}</dt>
+                <dd className="font-bold">{prettyValue(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </CheckinReading>
       {serviceActions.length > 0 && (
-        <div className="mt-4 grid gap-2 sm:grid-cols-2" data-testid={`checkin-history-actions-${report.id}`}>
+        <section className="ci-card" data-testid={`checkin-history-actions-${report.id}`}>
           {serviceActions.map((action) => (
             <SavedCheckinActionButton
               key={action.key}
-              action={action}
+              action={spanish ? action : { ...action, title: englishTitles[action.key] ?? action.title }}
               onClick={() => {
                 const destination = savedCheckinNavigationFor(report, name, action);
                 navigate(destination.to, destination.state ? { state: destination.state } : undefined);
               }}
             />
           ))}
-        </div>
+        </section>
       )}
-
-      <button
-        onClick={onShare}
-        className="vyva-secondary-action mt-4 min-h-[56px] w-full text-[16px]"
-      >
-        <Share2 size={18} className="mr-2" />
-        Compartir esta lectura
+      <button type="button" className="ci-primary" onClick={onShare}>
+        <ShareIcon size={18} />{canShare ? (spanish ? "Compartir registro" : "Share check-in") : (spanish ? "Copiar registro" : "Copy check-in")}
       </button>
-    </article>
+    </>
   );
 }
 
@@ -435,7 +368,7 @@ function SavedCheckinActionButton({ action, onClick }: { action: SavedCheckinSer
     action.key === "symptom" ? ClipboardList :
     action.key === "vitals" ? Activity :
     Compass;
-  const className = "vyva-tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[17px] border border-[#E7DCF8] bg-white px-4 py-3 text-center font-body text-[15px] font-black leading-tight text-vyva-purple shadow-sm";
+  const className = "ci-row ci-accent font-bold";
 
   if (action.href) {
     return (
@@ -460,15 +393,6 @@ function SavedCheckinActionButton({ action, onClick }: { action: SavedCheckinSer
       <Icon size={18} />
       <span>{action.title}</span>
     </button>
-  );
-}
-
-function MiniMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[18px] bg-[#FAF9F6] p-3 text-center">
-      <p className="font-body text-[16px] font-bold leading-tight text-vyva-text-1">{value}</p>
-      <p className="mt-1 font-body text-[12px] font-semibold text-vyva-text-2">{label}</p>
-    </div>
   );
 }
 

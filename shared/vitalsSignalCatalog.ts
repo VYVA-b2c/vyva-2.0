@@ -317,6 +317,11 @@ export function isVitalsSignalKey(value: unknown): value is VitalsSignalKey {
   return typeof value === "string" && value in VITALS_SIGNAL_CATALOG;
 }
 
+export function isFutureReadyVitalsSignal(signalType: VitalsSignalKey): boolean {
+  const meta = VITALS_SIGNAL_CATALOG[signalType];
+  return "futureReady" in meta && meta.futureReady === true;
+}
+
 export function isVitalsCaptureMethod(value: unknown): value is VitalsCaptureMethod {
   return typeof value === "string" && (VITALS_CAPTURE_METHODS as readonly string[]).includes(value);
 }

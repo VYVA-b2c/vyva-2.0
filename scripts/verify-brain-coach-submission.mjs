@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { review } from "./submit-brain-coach.mjs";
+import { templates } from "./brain-coach-v1.mjs";
+const env = {VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",VERCEL_GIT_COMMIT_MESSAGE:"Review VYVA health Brain Coach template status",META_VYVA_HEALTH_ACCESS_TOKEN:"mock"};
+const logs = [];
+let calls = 0;
+const mock = async (url, opts) => {
+  calls++;
+  assert.equal(new URL(url).pathname,"/v27.0/1154439700568227/message_templates");
+  assert.equal(opts.redirect,"error");
+  assert.equal(opts.method,"GET");
+  assert.equal(opts.body,undefined);
+  return Response.json({data:templates.slice(1).map(t=>({...t,status:"APPROVED"}))});
+};
+const run = (change={}) => review({...env,...change},mock,line=>logs.push(line));
+await run({VERCEL_ENV:"preview"});
+await run({VERCEL_GIT_COMMIT_MESSAGE:"other"});
+await run({VERCEL_GIT_COMMIT_REF:"other"});
+assert.equal(calls,0);
+await run();
+assert.equal(calls,3);
+assert.equal(logs.filter(l=>l.endsWith("APPROVED-utility")).length,14);
+assert.equal(logs.filter(l=>l.endsWith("missing")).length,1);
+assert.ok(!logs.join("").includes("mock"));

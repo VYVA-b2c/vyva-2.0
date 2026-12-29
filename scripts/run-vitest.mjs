@@ -95,8 +95,21 @@ const databaseFreeBrainCoachTests = collectTests(
 
 const tests = [...new Set([
   ...clientTests, ...sharedTests, ...migrationTests, ...serverTests, ...databaseFreeBrainCoachTests,
+  "scripts/publicBrain.test.ts",
+  "server/lib/brainCoach/replenish.test.ts",
+  "server/lib/brainCoach/consoleWording.test.ts",
+  "server/lib/brainCoach/spokenCalls.test.ts",
+  "server/memory/concierge.test.ts",
+  "server/routes/consoleHandoff.test.ts",
+  "server/routes/sharedCoach.test.ts",
+  "server/routes/scheduledCheckins.test.ts",
+  "server/lib/accountAudit.test.ts",
+  "server/routes/accountAudit.test.ts",
 ])].sort();
 const singletonTests = new Set([
+  "server/lib/brainCoach/replenish.test.ts",
+  "server/lib/brainCoach/consoleWording.test.ts",
+  "server/lib/brainCoach/spokenCalls.test.ts",
   "src/pages/admin/MarketingAdminPage.test.tsx",
 ]);
 const singletonTestPatterns = [

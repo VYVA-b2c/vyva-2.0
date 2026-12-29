@@ -151,7 +151,7 @@ function getGeoPositionSync(): { lat: number; lng: number } | null {
 async function callAutocomplete(
   input: string,
   includedPrimaryTypes?: string[],
-  locationBias?: { circle: { center: { lat: number; lng: number }; radius: number } }
+  locationBias?: { circle: { center: { latitude: number; longitude: number }; radius: number } }
 ): Promise<AutocompleteSuggestion[]> {
   const body: Record<string, unknown> = { input };
   if (includedPrimaryTypes?.length) body.includedPrimaryTypes = includedPrimaryTypes;
@@ -378,6 +378,7 @@ export function PlacesSearch({
     <div ref={containerRef} className={cn("relative", className)}>
       <Input
         data-testid="places-search-input"
+        aria-label={placeholder}
         type="text"
         placeholder={placeholder}
         value={query}

@@ -36,6 +36,7 @@ export function ChipSelector({
           <button
             key={opt}
             data-testid={`chip-${opt.toLowerCase().replace(/\s+/g, "-")}`}
+            aria-pressed={active}
             onClick={() => toggle(opt)}
             className={`min-h-[56px] rounded-[18px] border px-4 py-3 text-left font-body text-[16px] font-black leading-tight shadow-[0_10px_22px_rgba(53,28,87,0.05)] transition-all ${
               active

@@ -15,14 +15,16 @@
   },
   "healthHub": {
     "title": "My Health",
+    "checkinsTitle": "My Check-ins",
+    "checkinsDetail": "How you feel today",
     "askTitle": "Ask Dr. AI",
-    "askSubtitle": "Aches or changes",
+    "askSubtitle": "Check your symptoms",
     "start": "Start",
     "longevityTitle": "Longevity",
-    "longevitySubtitle": "Prevention is the best cure",
+    "longevitySubtitle": "Daily health activities",
     "today": "Today",
     "vitalsTitle": "My Vitals",
-    "vitalsSubtitle": "Readings and trends",
+    "vitalsSubtitle": "View or add readings",
     "medicationTitle": "Medication",
     "medicationSubtitle": "Doses and reminders"
   },
@@ -425,6 +427,9 @@
       "aria": "Ask VYVA where to start"
     },
     "mode": {
+      "profileLabel": "Profile",
+      "menuLabel": "Menu",
+      "voiceCta": "Talk to VYVA",
       "switchToTouch": "Switch to touch",
       "switchToVoice": "Switch to voice"
     },
@@ -489,6 +494,19 @@
     "whatNow": "or explore a topic"
   },
   "voiceHero": {
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "endCallShort": "End",
+    "minimize": "Minimize call",
+    "typeInsteadShort": "Type",
+    "backToApp": "Back to app",
+    "retryCall": "Try again",
+    "listeningMain": "Listening",
+    "listeningSupport": "Tell me what you need.",
+    "micOffMain": "Mic is off",
+    "connectingMain": "Getting ready",
+    "microphoneError": "Microphone is blocked",
+    "microphoneErrorHelp": "Please allow microphone access for VYVA, then try again.",
     "talkToVyva": "Let's Talk",
     "speaking": "Speaking",
     "speakingStatus": "Speaking",
@@ -510,6 +528,13 @@
     "africaMiddleEast": "Africa / Middle East"
   },
   "chat": {
+    "title": "Chat with VYVA",
+    "welcome": "How can I help?",
+    "plan": "Help me plan my day",
+    "write": "Help me write a message",
+    "placeholder": "Type a message",
+    "replying": "VYVA is replying…",
+    "settings": "Settings",
     "started": "Chat started",
     "sendMessage": "Send message",
     "connecting": "Connecting…",
@@ -651,14 +676,30 @@
     "home": {
       "title": "Settings",
       "subtitle": "Manage your account, notifications, privacy, and subscription.",
+      "help": {
+        "title": "Help & support",
+        "email": "Email support",
+        "copy": "Copy email address",
+        "copied": "Email address copied",
+        "failed": "Select the address above to copy it.",
+        "voice": "Talk to VYVA",
+        "questions": "Common questions",
+        "account": "How do I update my details?",
+        "accountAnswer": "Open My account, choose the details to edit, then tap Save changes.",
+        "alerts": "How do I change alerts?",
+        "alertsAnswer": "Open Notifications to choose your alerts, contact preferences and quiet hours.",
+        "plan": "Where can I see my plan?",
+        "planAnswer": "Open Plan & billing to see your current plan and compare other options."
+      },
       "sections": {
         "account": "Account",
         "privacy": "Privacy",
         "subscription": "Subscription",
-        "about": "About",
+        "about": "Help & about",
         "dangerZone": "Danger zone"
       },
       "rows": {
+        "darkMode": "Dark mode",
         "myAccount": "My account",
         "myAccountSub": "Name, phone, language, password",
         "notifications": "Notifications & contact",
@@ -687,28 +728,35 @@
         "sendFeedback": "Send feedback",
         "appVersion": "App version",
         "signOut": "Sign out",
-        "deleteAccount": "Delete my account and all data",
-        "deleteAccountSub": "Permanent — cannot be undone",
+        "deleteAccount": "Request account deletion",
+        "deleteAccountSub": "Opens an email request. Deletion is permanent.",
         "downloadDataStartedDesc": "VYVA started downloading your profile export."
       }
     },
     "notifications": {
-      "title": "Notifications & contact",
+      "title": "Notifications",
       "subtitle": "Choose how and when VYVA contacts you.",
       "channelCheckins": "Daily check-ins",
       "channelReminders": "Reminders",
       "channelCall": "VYVA calls me",
       "channelWhatsapp": "WhatsApp message",
       "channelApp": "In the app",
-      "checkinsHint": "Used for daily check-ins and follow-ups.",
+      "checkinsHint": "How should VYVA reach you?",
       "remindersHint": "Used for reminders about medication, appointments, and tasks.",
-      "quietHours": "Quiet hours — don't contact me between",
-      "quietHoursHint": "VYVA will avoid outbound contact during this window.",
+      "quietHours": "Quiet hours",
+      "quietHoursHint": "VYVA will avoid contacting you during these hours.",
       "from": "From",
       "until": "Until",
-      "frequencyLimits": "Frequency limits",
-      "maxCalls": "Max calls per day",
-      "maxWhatsapp": "Max WhatsApp/day",
+      "browserAlerts": "Browser alerts",
+      "immediate": "These alerts update immediately.",
+      "contactPreferences": "Contact preferences",
+      "calls": "Calls",
+      "preventiveWebPush": "Daily check-in",
+      "medicationRefillPush": "Refill reminders",
+      "conciergeUpdates": "Concierge updates",
+      "frequencyLimits": "Daily limits",
+      "maxCalls": "Calls per day",
+      "maxWhatsapp": "WhatsApp messages per day",
       "noLimit": "No limit",
       "saving": "Saving...",
       "savePreferences": "Save preferences",
@@ -725,6 +773,14 @@
     },
     "privacy": {
       "title": "Privacy & consent",
+      "teamTitle": "Care team sharing",
+      "coachTitle": "Brain Coach access",
+      "dataTitle": "Data use",
+      "dataHint": "You can’t change usage analytics or AI improvement settings here.",
+      "allowed": "Allowed",
+      "blocked": "Not allowed",
+      "reviewHint": "These permissions are set in the invitation. This view is read-only.",
+      "coachHint": "Every permission includes the summary. Turn off the summary to remove all access for this person.",
       "vyvaDataUse": "VYVA DATA USE",
       "whatIShare": "WHAT I SHARE & WITH WHOM",
       "analyticsLabel": "Usage analytics",
@@ -768,24 +824,24 @@
         },
         "permissions": {
           "viewSummary": {
-            "label": "View Brain Coach summary",
-            "description": "Current streak, plan completion, recent domains, and recent activities."
+            "label": "View summary",
+            "description": "See streaks, progress and recent activities."
           },
           "managePlanPreferences": {
-            "label": "Manage plan preferences",
-            "description": "Focus domains, excluded activities, session length, and weekly goal."
+            "label": "Edit training plan",
+            "description": "Choose focus areas, activities, session length and weekly goals."
           },
           "manageSchedule": {
             "label": "Manage schedule",
-            "description": "Pause or resume Brain Coach rhythm and training times."
+            "description": "Pause, resume or reschedule sessions."
           },
           "sendNudges": {
-            "label": "Send in-app nudges",
-            "description": "Gentle Brain Coach reminders inside VYVA only."
+            "label": "Send reminders",
+            "description": "Only inside VYVA."
           },
           "previewPlan": {
             "label": "Preview plan",
-            "description": "See proposed Brain Coach activities without changing today's plan."
+            "description": "See suggested activities without changing the plan."
           }
         }
       },
@@ -845,7 +901,7 @@
       "title": "My account",
       "subtitle": "Update your personal details.",
       "fullName": "Full name",
-      "preferredName": "Preferred name (what VYVA calls you)",
+      "preferredName": "Preferred name",
       "dateOfBirth": "Date of birth",
       "gender": "Gender",
       "genderFemale": "Female",
@@ -1239,7 +1295,8 @@
       "severityLabel": {
         "minor": "Minor",
         "moderate": "Moderate",
-        "serious": "Serious"
+        "serious": "Serious",
+        "unknown": "Not checked"
       },
       "advice": "VYVA can describe visible features and highlight what may need review. A qualified clinician should review anything concerning.",
       "disclaimer": "Assistive description only, not medical advice or diagnosis. A qualified clinician should review anything concerning.",
@@ -1770,15 +1827,15 @@
       "roleOptions": {
         "family": {
           "title": "Family member or friend",
-          "sub": "Son, daughter, spouse, sibling, friend, neighbour. Gets wellbeing summaries — you control the detail."
+          "sub": "You choose what goes into their wellbeing updates."
         },
         "carer": {
           "title": "Caregiver",
-          "sub": "Professional or primary carer. Can receive safety, medication, and health alerts."
+          "sub": "Can get safety, medication and health alerts."
         },
         "doctor": {
           "title": "Doctor or specialist",
-          "sub": "GP, cardiologist, pharmacist. Can view health reports when you enable it."
+          "sub": "Can view reports with your permission."
         }
       },
       "stepDots": "Step {{current}} of 4",
@@ -1793,17 +1850,17 @@
       "errorTitle": "Couldn't load your care team",
       "errorMessage": "There was a problem connecting. Please check your connection and try again.",
       "retry": "Retry",
-      "rosterTitle": "👥 Your care team",
+      "rosterTitle": "My care team",
       "rosterSubtitle": "People you've added to support you. You control exactly what each person can see.",
       "rosterInfoBanner": "Change what each person can see any time in Settings → Privacy & consent.",
-      "addAnother": "+ Add another person",
-      "doneBack": "Done — back to profile",
+      "addAnother": "Add someone",
+      "doneBack": "Back to profile",
       "resending": "Resending…",
-      "resendInvite": "↻ Resend invite",
+      "resendInvite": "Resend invite",
       "removeAccess": "Remove access",
       "cancelInvite": "Cancel invite",
-      "confirmRemoveAccess": "Remove {{name}}'s access? They'll no longer receive any updates.",
-      "confirmCancelInvite": "Cancel {{name}}'s invitation? The link will stop working.",
+      "confirmRemoveAccess": "Remove access for {{name}}? They’ll stop receiving updates.",
+      "confirmCancelInvite": "Cancel the invitation for {{name}}? The link will stop working.",
       "keep": "Keep",
       "removing": "Removing…",
       "yesRemove": "Yes, remove",
@@ -1812,58 +1869,60 @@
       "toastResendError": "Could not resend invitation",
       "toastInviteError": "Could not send invitation",
       "step1": {
-        "heading": "👥 Add someone to your care team",
-        "subtitle": "You decide exactly what each person can see. After you confirm, the designated person receives a private link to their dashboard.",
-        "infoBanner": "All sharing is under your control. You can change or remove access at any time in Settings → Privacy & consent.",
+        "heading": "Who are you inviting?",
+        "subtitle": "Choose who to invite. They’ll get a private link after you confirm.",
+        "infoBanner": "You’ll choose what to share before sending the invitation.",
         "continue": "Continue"
       },
       "step2": {
-        "heading": "About them",
+        "heading": "Contact details",
         "subtitle": "Tell us who you're adding.",
-        "labelName": "Their full name",
-        "labelRelationship": "Your relationship to them",
-        "labelPhone": "Their phone number",
-        "labelWhatsapp": "Their WhatsApp (if different)",
+        "labelName": "Full name",
+        "labelRelationship": "Relationship",
+        "labelPhone": "Mobile number",
+        "labelWhatsapp": "WhatsApp if different",
         "placeholderWhatsapp": "Leave blank if same as phone",
-        "labelEmail": "Their email (optional)",
-        "continue": "Continue",
+        "labelEmail": "Email",
+        "continue": "Choose what to share",
         "placeholderName": "e.g. Carlos García",
         "placeholderPhone": "+34 698 765 432",
         "placeholderEmail": "carlos@email.com"
       },
       "step3": {
         "heading": "What can {{name}} see?",
-        "subtitle": "You decide. Toggle on what you're comfortable sharing. Change any time in Settings.",
-        "sectionUpdates": "💬 Updates & summaries",
-        "sectionHealth": "🏥 Health information",
+        "subtitle": "Turn on what you want to share. Change it anytime in Settings.",
+        "sectionUpdates": "Updates and alerts",
+        "sectionHealth": "Health and wellbeing",
         "sectionSafety": "🆘 Safety alerts",
-        "sectionDashboard": "📊 Dashboard access",
-        "toggleDailySummaryTitle": "Daily wellbeing summary",
-        "toggleDailySummaryDesc": "A short daily update — how you're feeling, whether you spoke to VYVA",
-        "toggleMoodTitle": "Mood updates",
-        "toggleMoodDesc": "If VYVA detects you're feeling low or anxious",
+        "sectionDashboard": "Account access",
+        "toggleDailySummaryTitle": "Daily summary",
+        "toggleDailySummaryDesc": "How you feel and your check-ins",
+        "toggleMoodTitle": "Mood alerts",
+        "toggleMoodDesc": "Signs of low mood or anxiety",
         "toggleAppointmentsTitle": "Upcoming appointments",
         "toggleAppointmentsDesc": "Doctor appointments and important reminders",
         "toggleMedicationTitle": "Medication alerts",
-        "toggleMedicationDesc": "Notified if you miss a dose",
-        "toggleHealthReportsTitle": "Health reports",
-        "toggleHealthReportsDesc": "Detailed health summaries including conditions and vitals",
-        "toggleVitalSignsTitle": "Vital sign data",
-        "toggleVitalSignsDesc": "Heart rate, blood pressure, oxygen levels from your devices",
+        "toggleMedicationDesc": "Missed doses and refill reminders",
+        "toggleHealthReportsTitle": "Health reports and alerts",
+        "toggleHealthReportsDesc": "Health summaries and important changes",
+        "toggleVitalSignsTitle": "Vital signs",
+        "toggleVitalSignsDesc": "Readings such as blood pressure and pulse",
         "toggleCognitiveTitle": "Cognitive session results",
         "toggleCognitiveDesc": "How you're doing in brain training sessions",
-        "toggleEmergencyTitle": "Emergency alerts",
-        "toggleEmergencyDesc": "Called immediately if VYVA detects a fall or emergency",
+        "toggleEmergencyTitle": "Safety alerts",
+        "toggleEmergencyDesc": "Falls, emergencies or missed responses",
         "toggleInactivityTitle": "Inactivity alerts",
         "toggleInactivityDesc": "If VYVA hasn't heard from you for an unusual amount of time",
-        "toggleDashboardTitle": "View my care dashboard",
-        "toggleDashboardDesc": "{{name}} can log in to view a summary of your health and activities",
-        "footerNote": "Change these any time in Settings → Privacy & consent",
-        "confirm": "Confirm and continue"
+        "toggleDashboardTitle": "Caregiver dashboard",
+        "toggleDashboardDesc": "View your profile, notes, contacts and activity",
+        "footerNote": "You can change sharing later in Privacy & consent.",
+        "confirm": "Review invitation",
+        "toggleJournalTitle": "Journal summaries",
+        "toggleJournalDesc": "Summaries of journal entries and check-ins"
       },
       "step4": {
-        "heading": "Invite {{name}} to connect",
-        "subtitle": "We'll send {{name}} a message explaining VYVA and what you've chosen to share. They must accept before anything is visible.",
+        "heading": "Review invitation",
+        "subtitle": "VYVA will send a link by text and email. Sharing starts after acceptance.",
         "channelWhatsapp": "WhatsApp message",
         "channelSms": "SMS text message",
         "channelTo": "To {{contact}}",
@@ -1873,16 +1932,24 @@
         "sendInvitation": "Send invitation"
       },
       "step5": {
-        "heading": "{{name}} has been invited",
+        "heading": "Waiting for a reply",
         "subtitle": "Once {{name}} accepts, they'll see only what you've chosen to share. You'll be notified when they join.",
         "invitationSent": "Invitation sent · pending acceptance",
-        "infoBanner": "{{name}} cannot see anything until they accept. If they don't accept within 7 days, the link expires automatically.",
+        "infoBanner": "{{name}} has 7 days to accept the invitation.",
         "addAnother": "Add another person",
-        "done": "Done — see care team"
+        "done": "View care team"
       },
       "nameFallbackSubject": "they",
       "nameFallbackObject": "them",
-      "nameFallbackGreeting": "there"
+      "nameFallbackGreeting": "there",
+      "manageSharing": "Manage sharing",
+      "failed": "Delivery issue",
+      "deliveryIssue": "Check invitation delivery",
+      "retryDelivery": "Open the invitation in your team list to resend it.",
+      "checkEmail": "Enter a valid email address.",
+      "moreDetails": "Optional details",
+      "shared": "Sharing choices",
+      "none": "No updates selected"
     },
     "proxySetup": {
       "relationships": {
@@ -1895,8 +1962,8 @@
         "other": "Other"
       },
       "stepLabel": "Step 2b of 5",
-      "heading": "Who is setting this up?",
-      "description": "We'll record that this profile was set up on someone's behalf. The person it belongs to can confirm it when they're ready.",
+      "heading": "Who’s helping?",
+      "description": "Tell us about yourself. We’ll ask the person you support to confirm their account.",
       "labelName": "Your name",
       "labelRelationship": "Your relationship to them",
       "placeholderRelationship": "Select relationship…",
@@ -2157,7 +2224,8 @@
     "riskLabel": {
       "safe": "Safe",
       "lowRisk": "Low Risk",
-      "highRisk": "High Risk"
+      "highRisk": "High Risk",
+      "unknown": "Not checked"
     },
     "hazardsFound": "Hazards Spotted",
     "advice": "Safety Advice",
@@ -2319,7 +2387,8 @@
     "riskLabel": {
       "safe": "Safe",
       "suspicious": "Suspicious",
-      "scam": "Scam"
+      "scam": "Scam",
+      "unknown": "Not checked"
     },
     "explanation": "Assessment",
     "steps": "What to do",

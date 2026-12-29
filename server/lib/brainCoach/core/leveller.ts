@@ -28,7 +28,7 @@ export class Leveller {
         this.storage.getLastCompletedSteps(profileId, area, LEVELLER_CONFIG.sampleSize),
         this.storage.getAreaLevel(profileId, area),
       ]);
-      if (recent.length < LEVELLER_CONFIG.sampleSize || recent.some((step) => step.accuracyPct === null)) {
+      if (recent.length < LEVELLER_CONFIG.sampleSize || recent.some(({accuracyPct:v}) => v === null || !Number.isFinite(v) || v < 0 || v > 100)) {
         changes.push({
           area, previousLevel: current.level, level: current.level, meanAccuracyPct: this.mean(recent),
           changed: false, reason: "insufficient_data",

@@ -119,7 +119,7 @@ export function isValidPreventiveOutboundCallProviderConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): { reason: "valid" | "missing" | "invalid" } {
   const resolved = resolvePreventiveOutboundCallProviderConfig(env);
-  return resolved.ok ? { reason: "valid" } : { reason: resolved.reason };
+  return resolved.ok === true ? { reason: "valid" } : { reason: resolved.reason };
 }
 
 function classifyProviderFailure(status: number | null): PreventiveOutboundCallProviderStartResult {

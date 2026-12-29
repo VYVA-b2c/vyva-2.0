@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, BarChart2, CheckCircle2, Home, PlusCircle } from "lucide-react";
+import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { APP_WORKFLOW_REFERENCES } from "../../../shared/workflowRegistry";
 import { buildWorkflowReceiptMoment } from "../../../shared/workflowReceiptMoments";
 
@@ -14,13 +15,14 @@ const SECTION_LABELS: Record<string, { title: string; message: string }> = {
   allergies: { title: "Allergies saved", message: "Important — VYVA will remember these." },
   "care-team": { title: "Care team added", message: "Your loved ones can now receive updates." },
   careteam:    { title: "Care team added", message: "Your loved ones can now receive updates." },
-  emergency: { title: "Emergency plan saved", message: "You're better prepared for any situation." },
+  emergency: { title: "Emergency contact saved", message: "You can edit this contact in My Profile." },
 };
 
 const DEFAULT = { title: "Section complete!", message: "Thanks for filling in this section." };
 
 const SectionCompleteScreen = () => {
   const navigate = useNavigate();
+  const { theme } = useHomeMasterTheme();
   const { section = "" } = useParams<{ section: string }>();
   const [searchParams] = useSearchParams();
   const setupReceipt = section === "providers"
@@ -109,7 +111,12 @@ const SectionCompleteScreen = () => {
   }
 
   return (
-    <div className="min-h-screen bg-vyva-cream flex flex-col items-center justify-center px-6 gap-8">
+    <div
+      data-home-master-theme={section === "emergency" ? theme : undefined}
+      className={section === "emergency"
+        ? "home-master-profile-frame min-h-[100svh] flex flex-col items-center justify-center px-6 gap-6"
+        : "min-h-screen bg-vyva-cream flex flex-col items-center justify-center px-6 gap-8"}
+    >
       <div
         className="w-24 h-24 rounded-full flex items-center justify-center shadow-xl"
         style={{ background: "#ECFDF5" }}

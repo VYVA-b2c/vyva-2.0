@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, RefreshCw, Save, Search } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { apiFetch } from "@/lib/queryClient";
-import AdminMenu from "./AdminMenu";
 import AdminPageHeader from "./AdminPageHeader";
 
 type RoomPrompt = {
@@ -97,7 +96,6 @@ export default function RoomPromptsAdminPage() {
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} aria-hidden="true" /> Refresh
           </button>
         </AdminPageHeader>
-        <AdminMenu />
 
         <section className="mt-5 rounded-[14px] border border-[#eadfd5] bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

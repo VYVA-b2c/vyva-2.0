@@ -3,7 +3,7 @@ import {
   Bell,
   Check,
   Circle,
-  Clock,
+  Star,
   Flag,
   Heart,
   KeyRound,
@@ -162,7 +162,7 @@ const RESULT_MESSAGE_VARIANTS = {
       summaryKey: "games.rememberLater.resultSummaries.missed0",
       summary: "Use the next round to watch both the target and the reminder.",
       detailKey: "games.rememberLater.resultDetails.missed0",
-      detail: "Stay here and strengthen this level. Use purple for targets and the reminder button for reminders.",
+      detail: "Tap the button that matches what you see. Otherwise, wait.",
     },
     {
       titleKey: "games.rememberLater.resultTitles.missed1",
@@ -190,6 +190,7 @@ const CUE_ICON_COMPONENTS = {
   leaf: Leaf,
   heart: Heart,
   sparkle: Sparkles,
+  star: Star,
   flag: Flag,
   music: Music,
 };
@@ -311,16 +312,14 @@ function localShuffle(random, items) {
 
 function getLocalRoundSettings(tier) {
   const difficultyTier = clamp(Number(tier ?? DEFAULT_ENTRY_TIER), 1, MAX_TIER);
-  const roundType = difficultyTier <= 4 ? "event_based" : difficultyTier <= 8 ? "time_based" : "dual";
 
   return {
     tier: difficultyTier,
-    roundType,
+    roundType: "event_based",
     duration: Math.min(90, 24 + (difficultyTier * 4)),
     items: Math.min(54, 8 + (difficultyTier * 3)),
     interval: Math.max(1250, 1725 - (difficultyTier * 25)),
     responseWindow: difficultyTier <= 4 ? 3 : difficultyTier <= 14 ? 2 : 1,
-    tolerance: difficultyTier <= 8 ? 8 : difficultyTier <= 14 ? 6 : 4,
   };
 }
 
@@ -331,12 +330,7 @@ function localMiddleIndexRange(itemCount) {
   };
 }
 
-function localMiddleDelayRange(durationSeconds) {
-  return {
-    min: Math.max(10, Math.ceil(durationSeconds * 0.45)),
-    max: Math.max(12, Math.floor(durationSeconds * 0.7)),
-  };
-}
+
 
 function localItemForRule(rule, shouldMatch, random) {
   const [kind, targetValue] = String(rule).split("_");
@@ -404,26 +398,21 @@ export function buildLocalRememberLaterRounds(tier, variantCount = LOCAL_VARIANT
     const ongoingRule = LOCAL_ONGOING_RULES[(settings.tier + variant - 2) % LOCAL_ONGOING_RULES.length];
     const cueIcon = LOCAL_CUE_ICONS[(variant - 1) % LOCAL_CUE_ICONS.length];
     const intentions = [];
-    let cuePositionIndex = null;
+    const { min, max } = localMiddleIndexRange(settings.items);
+    const cuePositionIndex = localIntegerBetween(random, min, max);
+    intentions.push({
+      type: "event",
+      cue_icon: cueIcon,
+      cue_position_index: cuePositionIndex,
+      response_window_items: settings.responseWindow,
+    });
 
-    if (settings.roundType === "event_based" || settings.roundType === "dual") {
-      const { min, max } = localMiddleIndexRange(settings.items);
-      cuePositionIndex = localIntegerBetween(random, min, max);
-      intentions.push({
-        type: "event",
-        cue_icon: cueIcon,
-        cue_position_index: cuePositionIndex,
-        response_window_items: settings.responseWindow,
-      });
-    }
-
-    if (settings.roundType === "time_based" || settings.roundType === "dual") {
-      const { min, max } = localMiddleDelayRange(settings.duration);
-      intentions.push({
-        type: "time",
-        target_delay_seconds: localIntegerBetween(random, min, max),
-        tolerance_seconds: settings.tolerance,
-      });
+    const stream = buildLocalFillerStream(settings, ongoingRule, cuePositionIndex, random);
+    if (settings.tier > 8) {
+      const pos = cuePositionIndex < stream.length / 2 ? Math.floor(stream.length * 0.8) : Math.floor(stream.length / 5);
+      stream[pos] = { type: "icon", value: "cue", icon: "cue", matches_rule: false, cue: true };
+      intentions.push({ type: "event", cue_icon: LOCAL_CUE_ICONS[variant % LOCAL_CUE_ICONS.length],
+        cue_position_index: pos, response_window_items: settings.responseWindow });
     }
 
     rounds.push(normalizeRememberLaterRound({
@@ -432,7 +421,7 @@ export function buildLocalRememberLaterRounds(tier, variantCount = LOCAL_VARIANT
       difficulty_tier: settings.tier,
       round_duration_seconds: settings.duration,
       ongoing_task_rule: ongoingRule,
-      filler_stream: buildLocalFillerStream(settings, ongoingRule, cuePositionIndex, random),
+      filler_stream: stream,
       filler_item_count: settings.items,
       filler_item_interval_ms: settings.interval,
       intentions,
@@ -452,14 +441,7 @@ export function isRememberLaterCountedRound(result) {
   );
 }
 
-function getLatestTimedIntentionSeconds(intentions) {
-  return intentions.reduce((latestSeconds, intention) => {
-    if (intention?.type !== "time") return latestSeconds;
-    const targetSeconds = Number(intention.target_delay_seconds ?? 0);
-    const toleranceSeconds = Number(intention.tolerance_seconds ?? 0);
-    return Math.max(latestSeconds, targetSeconds + toleranceSeconds);
-  }, 0);
-}
+
 
 function tuneFillerStreamForTier(fillerStream, intentions, tier, intervalMs) {
   const tuning = getRememberLaterRoundTuning(tier);
@@ -474,7 +456,6 @@ function tuneFillerStreamForTier(fillerStream, intentions, tier, intervalMs) {
     Math.max(
       tuning.maxItems,
       lastRequiredCueIndex + 1,
-      Math.ceil((getLatestTimedIntentionSeconds(intentions) * 1000) / intervalMs) + 1,
     ),
   );
 
@@ -499,8 +480,22 @@ export function getDefaultRememberLaterUserState(userId) {
 }
 
 export function normalizeRememberLaterRound(row) {
-  const fillerStream = asArray(row?.filler_stream);
-  const intentions = asArray(row?.intentions);
+  // Legacy practice rows may still contain elapsed-time reminders.
+  const fillerStream = [...asArray(row?.filler_stream)];
+  const source = asArray(row?.intentions);
+  const first = source.find((item) => item.type === "event");
+  const intentions = source.map((item) => {
+    if (item.type !== "time") return item;
+    const n = fillerStream.length;
+    const seed = Number(item.target_delay_seconds ?? 0);
+    const pos = first
+      ? Math.floor(first.cue_position_index < Math.floor(n / 2) ? n * 0.8 : n / 5)
+      : Math.floor(n / 3) + seed % Math.max(1, Math.floor(n / 3));
+    const icon = LOCAL_CUE_ICONS[seed % LOCAL_CUE_ICONS.length];
+    fillerStream[pos] = { type: "icon", value: "cue", icon: "cue", matches_rule: false, cue: true };
+    return { type: "event", cue_position_index: pos, response_window_items: 2,
+      cue_icon: first?.cue_icon === icon ? LOCAL_CUE_ICONS[(seed + 1) % LOCAL_CUE_ICONS.length] : icon };
+  });
   const difficultyTier = clamp(Number(row?.difficulty_tier ?? 1), 1, MAX_TIER);
   const tuning = getRememberLaterRoundTuning(difficultyTier);
   const intervalMs = Math.max(Number(row?.filler_item_interval_ms ?? 1600), tuning.minIntervalMs);
@@ -511,16 +506,14 @@ export function normalizeRememberLaterRound(row) {
     ? fillerStream
     : tuneFillerStreamForTier(fillerStream, intentions, difficultyTier, intervalMs);
   const streamDurationSeconds = Math.ceil((tunedFillerStream.length * intervalMs) / 1000);
-  const timedIntentionSeconds = getLatestTimedIntentionSeconds(intentions);
   const durationSeconds = Math.max(
     1,
     streamDurationSeconds + tuning.tailSeconds,
-    timedIntentionSeconds > 0 ? Math.ceil(timedIntentionSeconds + tuning.tailSeconds) : 0,
   );
 
   return {
     ...row,
-    round_type: row?.round_type ?? "event_based",
+    round_type: "event_based",
     difficulty_tier: difficultyTier,
     round_duration_seconds: durationSeconds,
     ongoing_task_rule: row?.ongoing_task_rule ?? "shape_circle",
@@ -855,9 +848,8 @@ function cueLabel(icon, t) {
   return t(`games.rememberLater.cueLabels.${icon}`, readableKey(icon));
 }
 
-function sentenceCase(value) {
-  const text = String(value ?? "").trim();
-  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : "";
+function reminderActionLabel(icon, t) {
+  return t("games.rememberLater.starActionEvent", "Tap when you see the {cue}", { cue: cueLabel(icon ?? "bell", t) });
 }
 
 function getResultMessageOutcome({ promotedThisRound, resultCountsForLevel, resultToneHit }) {
@@ -944,6 +936,22 @@ function RuleVisual({ rule, size = 52 }) {
   return <Circle size={size} strokeWidth={2.5} />;
 }
 
+function IntroCue({ visual, action, reminder = false, testId }) {
+  const color = reminder ? "#92400E" : BRAND.purple;
+  return (
+    <div
+      className="flex items-center gap-3 rounded-[20px] p-3 sm:gap-4 sm:p-4"
+      style={{ background: reminder ? "#FFF5DF" : BRAND.softPurple }}
+      data-testid={testId}
+    >
+      <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white" style={{ color }}>
+        {visual}
+      </div>
+      <p className="min-w-0 text-balance text-[20px] font-extrabold leading-tight sm:text-[22px]">{action}</p>
+    </div>
+  );
+}
+
 function Stimulus({ item, cueIcon }) {
   if (!item) return null;
   if (item.cue) {
@@ -986,7 +994,7 @@ function useLatestRef(value) {
 }
 
 export default function RememberLater({
-  userId,
+  userId = undefined,
   onExit,
   engineStep = null,
   onEngineTrace = null,
@@ -1046,6 +1054,17 @@ export default function RememberLater({
   }, []);
 
   const loadUserState = useCallback(async () => {
+    // The engine owns progression and persistence. Reading or creating the
+    // legacy per-game state here would make an engine session depend on a
+    // second, unrelated source of truth.
+    if (engineStep) {
+      return normalizeRememberLaterUserState({
+        ...getDefaultRememberLaterUserState(userId ?? ""),
+        current_tier: engineStep.level,
+        has_seen_tutorial: true,
+      });
+    }
+
     if (!userId) {
       return readLocalRememberLaterState();
     }
@@ -1086,7 +1105,7 @@ export default function RememberLater({
       console.warn("Remember Later could not create progress state.", saved.error);
     }
     return normalizeRememberLaterUserState(fallback);
-  }, [userId]);
+  }, [engineStep, userId]);
 
   const loadRound = useCallback(async (tier, excludedRoundIds = []) => {
     // Engine path. The runner owns the session and the engine already chose
@@ -1179,16 +1198,27 @@ export default function RememberLater({
         Number(state.current_tier ?? 1),
         readRecentlyPresentedRoundIds(),
       );
-      const shouldShowIntro = shouldShowRememberLaterIntro(state, nextRound);
+      // Engine content can change on every step. Always show the complete
+      // served instruction set; a tutorial flag from an earlier round cannot
+      // safely stand in for the current cues and exact time targets.
+      const shouldShowIntro = engineStep || shouldShowRememberLaterIntro(state, nextRound);
       setUserState(state);
       setRound(nextRound);
-      rememberPresentedRound(nextRound);
+      if (!engineStep) rememberPresentedRound(nextRound);
       setCurrentIndex(0);
       setSessionResult(null);
       setAutoStartAfterLoad(!shouldShowIntro);
       setScreen("intro");
     } catch (error) {
       console.warn("Remember Later could not load.", error);
+      // An engine-served item must never be replaced with local content. A
+      // visible failure is safer than showing and scoring a different round.
+      if (engineStep) {
+        setRound(null);
+        setLoadError(t("games.rememberLater.engineLoadFailed", "This round could not be loaded. Please try again."));
+        setScreen("error");
+        return;
+      }
       const fallbackState = userId
         ? normalizeRememberLaterUserState({
           ...getDefaultRememberLaterUserState(userId),
@@ -1210,7 +1240,7 @@ export default function RememberLater({
       setAutoStartAfterLoad(!shouldShowRememberLaterIntro(fallbackState, fallbackRound));
       setScreen("intro");
     }
-  }, [loadRound, loadUserState, stopTimers, t, userId]);
+  }, [engineStep, loadRound, loadUserState, stopTimers, t, userId]);
 
   useEffect(() => {
     void loadGame();
@@ -1344,17 +1374,20 @@ export default function RememberLater({
     });
 
     if (engineStep) {
-      // The trace, never a verdict: filler indices tapped and when each
-      // intention press landed. The server reads these against the payload it
-      // served — it holds the redacted matches_rule and knows which intention
-      // is time-based and which is cued.
-      await onEngineTrace?.({
-        ...trace.rememberLater({
+      // Exiting an unfinished engine round belongs to the runner's abandon
+      // path. Submitting a trace here would record a completed step first and,
+      // for a one-slot program, complete the whole session before onExit can
+      // abandon it.
+      if (!abandoned) {
+        // The trace, never a verdict: filler indices tapped and when each
+        // intention press landed. The server reads these against the payload it
+        // served — it holds the redacted matches_rule and knows which intention
+        // is time-based and which is cued.
+        await onEngineTrace?.(trace.rememberLater({
           ongoingTaps: tapTraceRef.current,
           fires: fireTraceRef.current,
-        }),
-        abandoned,
-      });
+        }));
+      }
       setSessionResult(result);
       setSaving(false);
       if (!abandoned) setScreen("result");
@@ -1468,6 +1501,7 @@ export default function RememberLater({
   }, [autoStartAfterLoad, beginCountdown, normalizedRound, screen]);
 
   const markTutorialSeen = useCallback(async () => {
+    if (engineStep) return;
     writeLocalTutorialSeen();
     const next = {
       ...(userStateRef.current ?? getDefaultRememberLaterUserState(userId ?? "")),
@@ -1500,7 +1534,7 @@ export default function RememberLater({
     } catch (error) {
       console.warn("Remember Later could not save tutorial preference.", error);
     }
-  }, [userId, userStateRef]);
+  }, [engineStep, userId, userStateRef]);
 
   const beginAfterIntro = useCallback(() => {
     if (hideIntroAfterStart && !userState?.has_seen_tutorial) {
@@ -1601,18 +1635,7 @@ export default function RememberLater({
         }
       }
 
-      if (intention.type === "time") {
-        const target = Number(intention.target_delay_seconds);
-        const tolerance = Number(intention.tolerance_seconds);
-        if (elapsedSeconds >= target - tolerance && elapsedSeconds <= target + tolerance) {
-          anyHit = true;
-          return {
-            ...state,
-            hit: true,
-            timing_error_seconds: Number((elapsedSeconds - target).toFixed(2)),
-          };
-        }
-      }
+
 
       return state;
     });
@@ -1650,30 +1673,14 @@ export default function RememberLater({
   const ongoingRuleIsColor = normalizedRound ? isColorRule(normalizedRound.ongoing_task_rule) : false;
   const matchButtonLabel = normalizedRound
     ? ongoingRuleIsColor
-      ? t("games.rememberLater.matchColorButtonLabel", "Tap when the color is {color}", { color: ongoingRuleLabel })
+      ? t("games.rememberLater.matchColorButtonLabel", "Tap when you see {color}", { color: ongoingRuleLabel })
       : t("games.rememberLater.matchButtonLabel", "Tap when you see {rule}", { rule: ongoingRuleLabel })
     : t("games.rememberLater.tapButtonShort", "Tap when it matches");
-  const firstIntention = normalizedRound?.intentions[0] ?? null;
-  const firstCueLabel = cueLabel(firstCueIcon, t);
-  const firstCuePromptLabel = sentenceCase(firstCueLabel);
-  const matchActionLabel = normalizedRound
-    ? ongoingRuleIsColor
-      ? t("games.rememberLater.matchColorActionLabel", "Tap when the color is {color}", { color: ongoingRuleLabel })
-      : t("games.rememberLater.matchActionLabel", "Tap when you see {rule}", { rule: ongoingRuleLabel })
-    : t("games.rememberLater.matchActionFallback", "Target? Tap purple");
-  const targetCueLabel = normalizedRound
-    ? ongoingRuleIsColor
-      ? t("games.rememberLater.targetColorCueLabel", "Color is {color}", { color: ongoingRuleLabel })
-      : t("games.rememberLater.targetCueLabel", "See {rule}", { rule: ongoingRuleLabel })
-    : t("games.rememberLater.targetCueFallback", "See the target");
-  const starActionLabel =
-    firstIntention?.type === "event"
-      ? t("games.rememberLater.starActionEvent", "{cue}? Touch this button", { cue: firstCuePromptLabel })
-      : t("games.rememberLater.starActionTime", "Later? Touch this button");
-  const reminderCueLabel =
-    firstIntention?.type === "event"
-      ? t("games.rememberLater.reminderCueLabel", "See the {cue}", { cue: firstCueLabel })
-      : t("games.rememberLater.reminderCueTimeLabel", "Later in the round");
+
+  const servedIntentions = normalizedRound?.intentions ?? [];
+  const starActionLabel = servedIntentions.length > 1
+    ? t("games.rememberLater.starActionMultiple", "Reminder due? Touch this button")
+    : reminderActionLabel(firstCueIcon, t);
   const progressWinsNeeded = Math.max(0, 3 - progressWins);
   const resultCountsForLevel = isRememberLaterCountedRound(sessionResult);
   const promotedThisRound = Boolean(sessionResult && resultCountsForLevel && nextTier > sessionResult.difficulty_tier);
@@ -1697,7 +1704,7 @@ export default function RememberLater({
         ? isAtMaxTier
           ? t("games.rememberLater.resultWhyMemoryCreditMax", "Nice work. Improve your matching accuracy next round to complete a balanced round at the highest level.")
           : t("games.rememberLater.resultWhyMemoryCredit", "Nice work. Improve your matching accuracy next round so it counts toward Level {nextLevel}.", { nextLevel: nextTier + 1 })
-        : t("games.rememberLater.resultWhyNeedsRecall", "Stay here and strengthen this level. Use purple for targets and the reminder button for reminders.")
+        : t("games.rememberLater.resultWhyNeedsRecall", "Tap the button that matches what you see. Otherwise, wait.")
     : "";
   const resultMessage = getRememberLaterResultMessage({
     t,
@@ -1742,81 +1749,72 @@ export default function RememberLater({
       state={screen === "result" ? "complete" : "default"}
     >
       <div className="mx-auto w-full max-w-[980px]" style={{ color: BRAND.ink }}>
+        {screen === "error" ? (
+          <section className="mt-5 rounded-[28px] border bg-white p-7 text-center shadow-vyva-card" style={{ borderColor: BRAND.border }}>
+            <p className="text-[24px] font-black" role="alert">{loadError}</p>
+            <button
+              type="button"
+              onClick={exitGame}
+              className="mt-6 min-h-[64px] rounded-full px-8 text-[20px] font-black text-white"
+              style={{ background: BRAND.purple }}
+            >
+              {t("common.back", "Go back")}
+            </button>
+          </section>
+        ) : null}
         {screen === "intro" && normalizedRound ? (
-          <section className="mt-5 rounded-[28px] border bg-white p-5 shadow-vyva-card sm:p-7" style={{ borderColor: BRAND.border }}>
-            {loadError ? <p className="m-5 rounded-2xl bg-[#FFF7ED] px-4 py-3 text-[20px] font-bold text-[#92400E]">{loadError}</p> : null}
-            <div className="text-left">
-              <p className="inline-flex rounded-full px-4 py-2 text-[17px] font-black sm:text-[18px]" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                {t("common.level", "Level")} {normalizedRound.difficulty_tier} - {currentTierBandLabel}
-              </p>
-              <h1 className="mt-4 max-w-[560px] font-display text-[30px] font-semibold leading-snug sm:text-[34px]" style={{ color: BRAND.ink }}>
-                {t("games.rememberLater.introLead", "Watch for two things.")}
-              </h1>
-              <label className="mt-4 inline-flex cursor-pointer items-center gap-3 rounded-full border bg-white px-4 py-3 text-[17px] font-extrabold leading-snug shadow-[0_10px_24px_rgba(80,52,109,0.08)]" style={{ borderColor: BRAND.border, color: BRAND.muted }}>
-                <input
-                  type="checkbox"
-                  checked={hideIntroAfterStart}
-                  onChange={(event) => setHideIntroAfterStart(event.target.checked)}
-                  className="h-6 w-6 shrink-0 rounded-lg border-2"
-                  style={{ accentColor: BRAND.purple }}
+          <section className="mx-auto max-w-[500px] rounded-[26px] border bg-white p-4 shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            {loadError ? <p className="mb-4 rounded-2xl bg-[#FFF7ED] px-4 py-3 text-[18px] font-bold text-[#92400E]">{loadError}</p> : null}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-[25px] font-semibold leading-tight sm:text-[28px]">
+                {t("games.rememberLater.introLead", "How to play")}
+              </h2>
+              <span className="rounded-full bg-[#FEF3C7] px-3 py-1 text-[15px] font-bold text-[#92400E]">
+                {t("common.level", "Level")} {normalizedRound.difficulty_tier}
+              </span>
+            </div>
+
+            <IntroCue
+              visual={<RuleVisual rule={normalizedRound.ongoing_task_rule} size={38} />}
+              action={matchButtonLabel}
+            />
+            <div className="mt-3 space-y-3" data-testid="remember-later-served-intentions">
+              {servedIntentions.map((intention, index) => (
+                <IntroCue
+                  key={`${intention.type}-${index}`}
+                  testId={`remember-later-intention-${index}`}
+                  reminder
+                  visual={<CueIcon icon={intention.cue_icon} size={34} />}
+                  action={reminderActionLabel(intention.cue_icon, t)}
                 />
-                <span>{t("games.rememberLater.hideInstructionsAfterStart", "Do not show these instructions again.")}</span>
-              </label>
+              ))}
             </div>
 
-            <div className="mt-6 grid gap-3 md:grid-cols-2">
-              <div className="rounded-[24px] border p-4" style={{ borderColor: BRAND.border, background: BRAND.softPurple }}>
-                <div className="flex min-h-[118px] items-center gap-4">
-                  <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[22px] bg-white" style={{ color: BRAND.purple }}>
-                    <RuleVisual rule={normalizedRound.ongoing_task_rule} size={48} />
-                  </div>
-                  <div>
-                    <p className="text-[18px] font-extrabold leading-tight" style={{ color: BRAND.muted }}>{targetCueLabel}</p>
-                    <p className="mt-1 text-[27px] font-black leading-tight sm:text-[30px]">
-                      {t("games.rememberLater.tutorialTapPurple", "Tap purple")}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-[24px] border p-4" style={{ borderColor: "#FDE68A", background: "#FFF7ED" }}>
-                <div className="flex min-h-[118px] items-center gap-4">
-                  <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[22px] bg-white" style={{ color: "#B45309" }}>
-                    {firstIntention?.type === "event" ? <CueIcon icon={firstIntention.cue_icon} size={48} /> : <Clock size={48} />}
-                  </div>
-                  <div>
-                    <p className="text-[18px] font-extrabold leading-tight" style={{ color: BRAND.muted }}>{reminderCueLabel}</p>
-                    <p className="mt-1 text-[27px] font-black leading-tight sm:text-[30px]" style={{ color: "#92400E" }}>
-                      {t("games.rememberLater.tutorialTapGold", "Touch this button")}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
-              <div className="rounded-[22px] bg-[#F8FAFC] px-4 py-4">
-                <p className="text-[23px] font-black leading-tight">{t("games.rememberLater.waitAnythingElse", "Anything else: wait.")}</p>
-                <p className="mt-1 text-[17px] font-extrabold leading-snug" style={{ color: BRAND.muted }}>
-                  {t("games.rememberLater.firstRoundOnly", "First round only. After this, levels start right away.")}
-                </p>
-              </div>
-              <div className="rounded-[20px] px-4 py-3 text-[15px] font-extrabold leading-snug" style={{ background: "#ECFDF5", color: BRAND.teal }}>
-                <p className="font-black">{t("games.rememberLater.countedRoundIntro", "3 qualifying rounds in a row = next level.")}</p>
-                <p className="mt-1">{qualificationRule}</p>
-              </div>
-            </div>
-
+            <p className="my-4 text-center text-[18px] font-semibold" style={{ color: BRAND.muted }}>
+              {t("games.rememberLater.waitAnythingElse", "Otherwise, wait.")}
+            </p>
             <button
               type="button"
               onClick={beginAfterIntro}
               data-testid="button-rl-start"
-              className="mt-6 inline-flex min-h-[78px] w-full items-center justify-center gap-3 rounded-full px-6 text-[26px] font-black text-white shadow-vyva-card"
+              className="inline-flex min-h-[60px] w-full items-center justify-center gap-3 rounded-full px-4 py-3 text-[22px] font-extrabold leading-tight text-white"
               style={{ background: BRAND.purple }}
             >
-              <Play size={30} fill="currentColor" />
+              <Play aria-hidden="true" size={24} fill="currentColor" />
               {t("games.rememberLater.startRound", "Start round")}
             </button>
+            {!engineStep && (
+              <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-center gap-2 text-[16px] font-semibold leading-snug" style={{ color: BRAND.muted }}>
+                <input
+                  type="checkbox"
+                  checked={hideIntroAfterStart}
+                  onChange={(event) => setHideIntroAfterStart(event.target.checked)}
+                  className="h-5 w-5 shrink-0"
+                  style={{ accentColor: BRAND.purple }}
+                />
+                {t("games.rememberLater.hideInstructionsAfterStart", "Skip instructions next time")}
+              </label>
+            )}
           </section>
         ) : null}
 
@@ -1845,16 +1843,16 @@ export default function RememberLater({
         ) : null}
 
         {screen === "playing" && normalizedRound ? (
-          <section className="relative mt-5 rounded-[28px] border bg-white p-5 shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
-            <div className="flex flex-col gap-4">
+          <section className="mx-auto w-full max-w-[500px] rounded-[26px] border bg-white p-3 shadow-vyva-card sm:p-6" style={{ borderColor: BRAND.border }}>
+            <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-4">
-                <p className="inline-flex rounded-full px-4 py-2 text-[17px] font-black sm:text-[18px]" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                  {t("common.level", "Level")} {normalizedRound.difficulty_tier} - {currentTierBandLabel}
+                <p className="inline-flex rounded-full px-3 py-1 text-[16px] font-bold sm:text-[18px]" style={{ background: "#FEF3C7", color: "#92400E" }}>
+                  {t("common.level", "Level")} {normalizedRound.difficulty_tier}
                 </p>
               </div>
 
               {normalizedRound.round_type === "event_based" ? (
-                <div className="h-3 overflow-hidden rounded-full bg-[#EDE9FE]">
+                <div className="h-2 overflow-hidden rounded-full bg-[#EDE9FE]">
                   <div
                     className="h-full rounded-full"
                     style={{
@@ -1865,17 +1863,17 @@ export default function RememberLater({
                 </div>
               ) : null}
 
-              <div className="flex min-h-[280px] flex-col items-center justify-center rounded-[26px] border bg-[#FFFEFC] sm:min-h-[320px]" style={{ borderColor: BRAND.border }}>
-                <Stimulus item={currentItem} cueIcon={firstCueIcon} />
+              <div className="flex min-h-[184px] flex-col items-center justify-center rounded-[20px] bg-[#FAF8FC] sm:min-h-[220px]" style={{ borderColor: BRAND.border }}>
+                <Stimulus item={currentItem} cueIcon={servedIntentions.find((cue) => cue.cue_position_index === currentIndex)?.cue_icon ?? firstCueIcon} />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2">
                 <button
                   type="button"
                   onClick={handleOngoingTap}
                   data-testid="button-rl-ongoing"
                   aria-label={matchButtonLabel}
-                  className="group min-h-[86px] rounded-[24px] border px-4 py-3 text-left shadow-[0_12px_26px_rgba(80,52,109,0.08)] transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 active:translate-y-0"
+                  className="min-h-[76px] rounded-[20px] border px-3 py-2 text-left focus-visible:ring-4 active:scale-[0.99]"
                   style={{
                     background: "#FBF7FF",
                     borderColor: "#D8B4FE",
@@ -1883,12 +1881,12 @@ export default function RememberLater({
                     "--tw-ring-color": "rgba(107, 33, 168, 0.18)",
                   }}
                 >
-                  <span className="flex items-center gap-4">
-                    <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(107,33,168,0.10)]" style={{ color: BRAND.purple }}>
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(107,33,168,0.10)]" style={{ color: BRAND.purple }}>
                       <RuleVisual rule={normalizedRound.ongoing_task_rule} size={32} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[22px] font-black leading-tight sm:text-[23px]">{matchActionLabel}</span>
+                      <span className="block text-[19px] font-extrabold leading-tight sm:text-[23px]">{matchButtonLabel}</span>
                     </span>
                   </span>
                 </button>
@@ -1897,7 +1895,7 @@ export default function RememberLater({
                   onClick={handleIntentionTap}
                   data-testid="button-rl-intention"
                   aria-label={starActionLabel}
-                  className="group min-h-[86px] rounded-[24px] border px-4 py-3 text-left shadow-[0_12px_26px_rgba(80,52,109,0.08)] transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 active:translate-y-0"
+                  className="min-h-[76px] rounded-[20px] border px-3 py-2 text-left focus-visible:ring-4 active:scale-[0.99]"
                   style={{
                     background: "#FFF8E6",
                     borderColor: "#FCD34D",
@@ -1905,12 +1903,12 @@ export default function RememberLater({
                     "--tw-ring-color": "rgba(245, 158, 11, 0.22)",
                   }}
                 >
-                  <span className="flex items-center gap-4">
-                    <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(180,83,9,0.12)]" style={{ color: BRAND.gold }}>
-                      {firstIntention?.type === "event" ? <CueIcon icon={firstIntention.cue_icon} size={32} /> : <Clock size={32} />}
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-[18px] bg-white shadow-[0_8px_18px_rgba(180,83,9,0.12)]" style={{ color: BRAND.gold }}>
+                      {servedIntentions.map((cue) => <CueIcon key={cue.cue_position_index} icon={cue.cue_icon} size={servedIntentions.length > 1 ? 24 : 32} />)}
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[22px] font-black leading-tight sm:text-[23px]" style={{ color: "#92400E" }}>{starActionLabel}</span>
+                      <span className="block text-[19px] font-extrabold leading-tight sm:text-[23px]" style={{ color: "#92400E" }}>{starActionLabel}</span>
                     </span>
                   </span>
                 </button>
@@ -1921,12 +1919,13 @@ export default function RememberLater({
 
         {screen === "result" && sessionResult ? (
           <BrainGameCompletionDialog
+            gameName={t("games.rememberLater.title", "Remember Later")}
             title={resultMessage.title}
             summary={resultMessage.summary}
             metrics={[
+              { label: t("games.rememberLater.overall", "Overall"), value: `${Math.round(sessionResult.combined_accuracy_pct)}%` },
               { label: t("games.rememberLater.matchingTask", "Matching task"), value: `${Math.round(sessionResult.ongoing_accuracy_pct)}%` },
               { label: t("games.rememberLater.remembered", "Recall"), value: `${sessionResult.pm_hits}/${sessionResult.pm_total}` },
-              { label: t("games.rememberLater.overall", "Overall"), value: `${Math.round(sessionResult.combined_accuracy_pct)}%` },
               { label: t("games.rememberLater.points", "Points"), value: `${sessionResult.score}/1000` },
             ]}
             details={

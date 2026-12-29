@@ -4361,63 +4361,36 @@ export default function MarketingAdminPage() {
   >(() => new Set());
 
   async function refreshAll() {
-    const marketingDataRequest = Promise.all([
-      api<MarketingSummary>("/api/admin/marketing/summary"),
-      api<{ campaigns: Campaign[] }>("/api/admin/marketing/campaigns"),
-      api<{ journeys: Journey[] }>("/api/admin/marketing/journeys"),
-      api<{ enrollments: JourneyEnrollment[] }>(
-        "/api/admin/marketing/journey-enrollments",
-      ),
-      api<{ content: ContentAsset[] }>("/api/admin/marketing/content"),
-      api<{ mediaAssets: MarketingMediaAsset[] }>("/api/admin/marketing/media"),
-      api<{
-        totals: MarketingAnalyticsTotals;
-        metrics: MarketingCampaignMetric[];
-      }>("/api/admin/marketing/analytics"),
-      api<{ contacts: MarketingContact[] }>("/api/admin/marketing/contacts"),
-      api<{ audiences: MarketingAudience[] }>("/api/admin/marketing/audiences"),
-    ]).then(
-      ([
-        summaryBody,
-        campaignBody,
-        journeyBody,
-        enrollmentBody,
-        contentBody,
-        mediaBody,
-        analyticsBody,
-        contactBody,
-        audienceBody,
-      ]) => {
-        setSummary(summaryBody);
-        setCampaigns(campaignBody.campaigns);
-        setJourneys(journeyBody.journeys);
-        setJourneyEnrollments(enrollmentBody.enrollments);
-        setContent(contentBody.content);
-        setMediaAssets(mediaBody.mediaAssets);
-        setAnalyticsTotals(analyticsBody.totals);
-        setCampaignMetrics(analyticsBody.metrics);
-        setContacts(contactBody.contacts);
-        setAudiences(audienceBody.audiences);
-      },
-    );
-
-    const syncRequest = api<SyncState>(MARKETING_SYNC_ENDPOINT).then(
-      (syncBody) => {
-        setSyncState(normalizeSyncState(syncBody));
-      },
-    );
-
-    const [marketingResult, syncResult] = await Promise.allSettled([
-      marketingDataRequest,
-      syncRequest,
-    ]);
-    const failed = [marketingResult, syncResult].find(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
-    if (failed) {
-      throw failed.reason instanceof Error
-        ? failed.reason
-        : new Error("Marketing admin data could not be refreshed.");
+    setMessage("");
+    const failures: string[] = [];
+    const updates: Array<() => void> = [];
+    // These endpoints fan out into database queries themselves. Loading them
+    // together exhausts the session pool, including account verification.
+    // Keep successful sections even when an unrelated endpoint is unavailable.
+    async function load<T>(label: string, url: string, apply: (body: T) => void) {
+      try {
+        const body = await api<T>(url);
+        updates.push(() => apply(body));
+      } catch (error) {
+        failures.push(`${label}: ${error instanceof Error ? error.message : "Request failed"}`);
+      }
+    }
+    await load<{ content: ContentAsset[] }>("Drafts and templates", "/api/admin/marketing/content", (body) => setContent(body.content));
+    await load<{ contacts: MarketingContact[] }>("Contacts", "/api/admin/marketing/contacts", (body) => setContacts(body.contacts));
+    await load<MarketingSummary>("Summary", "/api/admin/marketing/summary", setSummary);
+    await load<{ campaigns: Campaign[] }>("Campaigns", "/api/admin/marketing/campaigns", (body) => setCampaigns(body.campaigns));
+    await load<{ journeys: Journey[] }>("Journeys", "/api/admin/marketing/journeys", (body) => setJourneys(body.journeys));
+    await load<{ enrollments: JourneyEnrollment[] }>("Enrollments", "/api/admin/marketing/journey-enrollments", (body) => setJourneyEnrollments(body.enrollments));
+    await load<{ mediaAssets: MarketingMediaAsset[] }>("Media", "/api/admin/marketing/media", (body) => setMediaAssets(body.mediaAssets));
+    await load<{ totals: MarketingAnalyticsTotals; metrics: MarketingCampaignMetric[] }>("Analytics", "/api/admin/marketing/analytics", (body) => {
+      setAnalyticsTotals(body.totals);
+      setCampaignMetrics(body.metrics);
+    });
+    await load<{ audiences: MarketingAudience[] }>("Audiences", "/api/admin/marketing/audiences", (body) => setAudiences(body.audiences));
+    await load<SyncState>("Sync status", MARKETING_SYNC_ENDPOINT, (body) => setSyncState(normalizeSyncState(body)));
+    updates.forEach((apply) => apply());
+    if (failures.length) {
+      throw new Error(`Some marketing sections could not be refreshed. ${failures.join("; ")}`);
     }
   }
 

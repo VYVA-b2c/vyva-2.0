@@ -101,7 +101,7 @@ function LocationProbe() {
 
 function renderSocialHub() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/social-rooms"]}>
+    <MemoryRouter initialEntries={["/social-rooms"]}>
       <Routes>
         <Route path="/social-rooms" element={<><SocialHub /><LocationProbe /></>} />
         <Route path="/social-rooms/join-in" element={<><SocialHub roomsOnly /><LocationProbe /></>} />

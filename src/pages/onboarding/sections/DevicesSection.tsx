@@ -18,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryClient, apiFetch } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { friendlyError } from "@/lib/apiError";
-import { Activity, Mic } from "lucide-react";
+import { Activity, Mic, Camera, HeartPulse, Smartphone, Watch, Droplet, Scale, Thermometer, Circle, Wind, Bed } from "lucide-react";
 import {
   applyProfileVoiceCorrection,
   createSimpleChoiceVoiceDraft,
@@ -27,21 +27,21 @@ import {
 } from "@/lib/profileVoiceCompletion";
 
 const PLATFORMS = [
-  { id: "phone_camera", emoji: "", name: "Phone camera (VitalLens)", sub: "Built-in  HR  Breathing rate  HRV", connection: "built_in", alwaysActive: true },
-  { id: "apple_health", emoji: "", name: "Apple Health",             sub: "HR  SpO2  Steps  Sleep  ECG  Weight", connection: "apple_health" },
-  { id: "google_health",emoji: "", name: "Google Health Connect",    sub: "HR  SpO2  Steps  Sleep  Weight", connection: "google_health_connect" },
-  { id: "fitbit",       emoji: "", name: "Fitbit / Garmin / Withings", sub: "Connect via your device app account", connection: "fitbit" },
+  { id: "phone_camera", icon: Camera, name: "Phone camera (VitalLens)", sub: "Built-in  HR  Breathing rate  HRV", connection: "built_in", alwaysActive: true },
+  { id: "apple_health", icon: HeartPulse, name: "Apple Health",             sub: "HR  SpO2  Steps  Sleep  ECG  Weight", connection: "apple_health" },
+  { id: "google_health",icon: Smartphone, name: "Google Health Connect",    sub: "HR  SpO2  Steps  Sleep  Weight", connection: "google_health_connect" },
+  { id: "fitbit",       icon: Watch, name: "Fitbit / Garmin / Withings", sub: "Connect via your device app account", connection: "fitbit" },
 ];
 
 const INDIVIDUAL_DEVICES = [
-  { type: "smartwatch",    emoji: "", label: "Smartwatch" },
-  { type: "bp_monitor",   emoji: "", label: "BP monitor" },
-  { type: "glucometer",   emoji: "", label: "Glucometer" },
-  { type: "smart_scales", emoji: "", label: "Scales" },
-  { type: "thermometer",  emoji: "", label: "Thermometer" },
-  { type: "smart_ring",   emoji: "", label: "Smart ring" },
-  { type: "peak_flow_meter", emoji: "", label: "Peak flow" },
-  { type: "bed_sensor",   emoji: "", label: "Bed sensor*", comingSoon: true },
+  { type: "smartwatch",    icon: Watch, label: "Smartwatch" },
+  { type: "bp_monitor",   icon: Activity, label: "BP monitor" },
+  { type: "glucometer",   icon: Droplet, label: "Glucometer" },
+  { type: "smart_scales", icon: Scale, label: "Scales" },
+  { type: "thermometer",  icon: Thermometer, label: "Thermometer" },
+  { type: "smart_ring",   icon: Circle, label: "Smart ring" },
+  { type: "peak_flow_meter", icon: Wind, label: "Peak flow" },
+  { type: "bed_sensor",   icon: Bed, label: "Bed sensor*", comingSoon: true },
 ];
 
 function buildDevicesPayload(platforms: string[], devices: string[]) {
@@ -290,13 +290,13 @@ export default function DevicesSection() {
 
   return (
     <PhoneFrame subtitle="Devices & sensors" showBack onBack={() => navigate("/onboarding/profile/group/health")}>
-      <div className="flex flex-col gap-7 px-1 pb-6 pt-5 sm:px-2 md:px-3">
+      <div className="mx-auto flex max-w-[760px] flex-col gap-4 pb-6">
         <ProfileSectionHero
           hideTitle
           icon={Activity}
           title="Devices & sensors"
           kicker="Health signals"
-          description="Connect trusted devices so VYVA can understand heart, sleep, steps, and other signals before health guidance."
+          description="Choose the devices you use to track your health."
           badges={[
             { label: "Built-in camera", color: "green" },
             { label: "Wearables", color: "purple" },
@@ -355,7 +355,7 @@ export default function DevicesSection() {
         ) : (
           <>
             <div>
-              <p className="mb-3 text-[15px] font-extrabold text-gray-700">Health platforms</p>
+              <p className="mb-3 text-[15px] font-extrabold text-vyva-text-1">Health platforms</p>
               <div className="flex flex-col gap-3">
                 {PLATFORMS.map((p) => {
                   const isConnected = connectedPlatforms.includes(p.id);
@@ -366,15 +366,15 @@ export default function DevicesSection() {
                       data-testid={`button-platform-${p.id}`}
                       onClick={() => togglePlatform(p.id, p.alwaysActive)}
                       className={cn(
-                        "flex min-h-[78px] items-center gap-4 rounded-[22px] border p-4 text-left shadow-[0_10px_22px_rgba(53,28,87,0.05)] transition-all",
-                        isConnected ? "border-[#6b21a8] bg-purple-50" : "border-[#E9DDF8] bg-white hover:border-purple-200"
+                        "flex min-h-[64px] items-center gap-3 rounded-[20px] border p-3 text-left shadow-[0_10px_22px_rgba(53,28,87,0.05)] transition-all",
+                        isConnected ? "border-[#6b21a8] bg-[var(--hm-profile-surface-subtle)]" : "border-[#E9DDF8] bg-white hover:border-purple-200"
                       )}
                     >
-                      <div className={cn("flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl text-[24px]", isConnected ? "bg-purple-100" : "bg-gray-100")}>
-                        {p.emoji}
+                      <div className={cn("flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl text-[24px]", isConnected ? "bg-purple-100" : "bg-[#F1E8FF]")}>
+                        <p.icon size={22} aria-hidden="true" className="text-[#7025AB]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[17px] font-black leading-tight text-gray-900">{p.name}</p>
+                        <p className="text-[17px] font-black leading-tight text-vyva-text-1">{p.name}</p>
                         <p className="sr-only">{p.sub}</p>
                       </div>
                       <span className={cn("flex-shrink-0 rounded-full px-3 py-1 text-[12px] font-black",
@@ -398,16 +398,17 @@ export default function DevicesSection() {
                       key={d.type}
                       type="button"
                       data-testid={`button-device-${d.type}`}
+                      aria-pressed={isConnected}
                       disabled={d.comingSoon}
                       onClick={() => !d.comingSoon && toggleDevice(d.type)}
                       className={cn(
                         "flex min-h-[96px] flex-col items-center justify-center rounded-[20px] border px-2 py-3 text-center shadow-[0_10px_22px_rgba(53,28,87,0.05)] transition-all",
                         d.comingSoon ? "opacity-40 cursor-default border-purple-100 bg-white" :
-                        isConnected ? "border-[#6b21a8] bg-purple-50" : "border-purple-100 bg-white hover:border-purple-200"
+                        isConnected ? "border-[#6b21a8] bg-[var(--hm-profile-surface-subtle)]" : "border-purple-100 bg-white hover:border-purple-200"
                       )}
                     >
-                      <span className="mb-2 text-[26px]">{d.emoji}</span>
-                      <span className="text-[14px] font-black leading-tight text-gray-700">{d.label.replace("*", "")}</span>
+                      <d.icon size={23} className="mb-2" aria-hidden="true" />
+                      <span className="text-[14px] font-black leading-tight text-gray-700">{d.label}</span>
                     </button>
                   );
                 })}

@@ -148,8 +148,8 @@ export const trace = {
   },
 
   /** Every card reveal, in order. Pair identity and efficiency are derived server-side. */
-  memoryMatch(reveals: string[]) {
-    return { reveals: [...reveals] };
+  memoryMatch(reveals: string[], elapsedMs?: number) {
+    return { reveals: [...reveals], ...(elapsedMs === undefined ? {} : { elapsed_ms: elapsedMs }) };
   },
 
   /** The choices the member made, in selection order. */
@@ -182,7 +182,7 @@ export const trace = {
   },
 
   /** Serial-sevens answers in order, and the indices tapped as repeats. */
-  dualTaskWalk(serialAnswers: number[], matchTaps: number[]) {
+  dualTaskWalk(serialAnswers: (number | null)[], matchTaps: number[]) {
     return { serial_answers: serialAnswers, match_taps: matchTaps };
   },
 

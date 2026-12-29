@@ -55,7 +55,7 @@ const callbackToolBaseSchema = z.object({
 const callbackSaveSectionSchema = callbackToolBaseSchema.extend({
   section_id: z.string().trim().min(1),
   consent_confirmed: z.boolean().optional().default(false),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 
 const callbackCompleteSchema = callbackToolBaseSchema.extend({
@@ -63,9 +63,9 @@ const callbackCompleteSchema = callbackToolBaseSchema.extend({
   confirmation_channel: z.enum(["email", "whatsapp"]),
   email: z.string().trim().email().optional().nullable(),
   whatsapp_number: z.string().trim().min(3).optional().nullable(),
-  profile: z.record(z.unknown()).optional().default({}),
-  caregiver: z.record(z.unknown()).optional().default({}),
-  sections: z.record(z.record(z.unknown())).optional().default({}),
+  profile: z.record(z.string(), z.unknown()).optional().default({}),
+  caregiver: z.record(z.string(), z.unknown()).optional().default({}),
+  sections: z.record(z.string(), z.record(z.string(), z.unknown())).optional().default({}),
 });
 
 const callbackFailSchema = callbackToolBaseSchema.extend({
@@ -101,11 +101,11 @@ const phoneOnboardingCompleteSchema = z.object({
   timezone: z.string().trim().optional().nullable(),
   tier: z.string().trim().min(1).default("free"),
   organization_id: z.string().uuid().optional().nullable(),
-  profile: z.record(z.unknown()).optional().default({}),
+  profile: z.record(z.string(), z.unknown()).optional().default({}),
   elder: phoneOnboardingContactSchema.optional(),
   family: phoneOnboardingContactSchema.optional(),
-  source_payload: z.record(z.unknown()).optional().default({}),
-  metadata: z.record(z.unknown()).optional().default({}),
+  source_payload: z.record(z.string(), z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}),
 }).passthrough();
 
 function stringValue(value: unknown) {
@@ -190,14 +190,14 @@ function normalizePhoneOnboardingPayload(data: z.infer<typeof phoneOnboardingCom
     elder.name,
     elder.full_name,
     fullNameFromParts(elder),
-    callerProfile.elder_name,
+    profile.elder_name,
   );
   const elderPhone = phoneWithCountry(data.country_code, firstText(
     elder.phone,
     elder.phone_number,
-    callerProfile.elder_phone,
+    profile.elder_phone,
   ));
-  const elderEmail = firstText(elder.email, callerProfile.elder_email);
+  const elderEmail = firstText(elder.email, profile.elder_email);
   const familyName = firstText(
     family.name,
     family.full_name,

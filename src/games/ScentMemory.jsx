@@ -1,5 +1,6 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Flower2, Info, MessageCircle, RefreshCw } from "lucide-react";
+import { Info, RefreshCw } from "lucide-react";
 import { useLanguage } from "@/i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import foodImage from "@/assets/scent-memory/food.jpg";
@@ -508,97 +509,62 @@ export default function ScentMemory({ userId, onExit }) {
         ) : null}
 
         {screen === "tutorial" ? (
-          <section className="rounded-[28px] border bg-white p-4 text-center shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-5" style={{ borderColor: "#EEE8F1" }}>
+          <CoachIntro
+            title={t("games.scentMemory.tutorialSubtitle", "Look. Remember. Share if you want.")}
+            action={t("common.continue", "Continue")}
+            onStart={closeTutorial}
+          >
             <ScentTutorialVisual visual={scentVisual} />
-            <h1 className="mt-3 font-display text-[24px] font-semibold leading-tight tracking-[-0.03em] sm:text-[27px]">
-              {t("games.scentMemory.tutorialSubtitle", "Look. Remember. Share if you want.")}
-            </h1>
-
-            <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-              {[
-                { label: t("games.scentMemory.tutorialLook", "Look"), Icon: Flower2 },
-                { label: t("games.scentMemory.tutorialRemember", "Remember"), Icon: Check },
-                { label: t("games.scentMemory.tutorialShare", "Share or skip"), Icon: MessageCircle },
-              ].map(({ label, Icon }) => (
-                <div key={label} className="min-h-[72px] rounded-[18px] px-2 py-2.5" style={{ background: BRAND.softGold, color: BRAND.gold }}>
-                  <Icon className="mx-auto" size={22} aria-hidden="true" />
-                  <span className="mt-1.5 block text-[13px] font-black leading-tight sm:text-[14px]">{label}</span>
-                </div>
-              ))}
-            </div>
-
-            <p className="mx-auto mt-3 max-w-[560px] text-[13px] font-bold leading-snug sm:text-[14px]" style={{ color: BRAND.muted }}>
+            <p className="text-balance text-center text-[17px] font-semibold text-[#5B4A61]">
               {t("games.scentMemory.tutorialPace", "There is no right answer. A small memory is enough.")}
             </p>
-
-            <button
-              type="button"
-              onClick={closeTutorial}
-              className="mt-4 min-h-[52px] w-full rounded-full px-6 text-[17px] font-extrabold text-white shadow-vyva-card"
-              style={{ background: BRAND.purple }}
-            >
-              {t("common.continue", "Continue")}
-            </button>
-          </section>
+          </CoachIntro>
         ) : null}
 
         {screen === "scent" ? (
-          <section className="rounded-[28px] border bg-white p-5 text-center shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-6" style={{ borderColor: "#EEE8F1" }}>
-            <div className="mb-4 flex justify-end">
+          <section className="rounded-[26px] border bg-white p-3 text-center text-[#2B2233] shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-6" style={{ borderColor: "#EEE8F1" }}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h1 className="text-left font-display text-[22px] font-semibold capitalize leading-tight">{prompt?.scent_name}</h1>
               <button
                 type="button"
                 onClick={openInstructions}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full border bg-white px-4 text-[14px] font-extrabold"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border bg-white px-3 text-[14px] font-extrabold"
                 style={{ borderColor: BRAND.border, color: BRAND.purple }}
               >
                 <Info size={18} aria-hidden="true" />
                 {t("games.scentMemory.instructions", "Guidance")}
               </button>
             </div>
-            <h1 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.03em] sm:text-[32px]">
-              {t("games.scentMemory.intro", "Look, then remember.")}
-            </h1>
-
-            <div className="mt-6 rounded-[26px] border p-4" style={{ background: "#FFFCF8", borderColor: "#F3D9B7" }}>
-              <div className="relative overflow-hidden rounded-[22px] bg-[#F7EFE7]">
+            <div>
+              <div className="overflow-hidden rounded-[18px] bg-[#F7EFE7]">
                 <img
                   src={scentVisual.image}
                   alt={scentVisual.alt}
-                  className="h-[210px] w-full object-cover sm:h-[240px]"
+                  className="h-[clamp(116px,22dvh,184px)] w-full object-cover sm:h-[240px]"
                 />
-                <div className="absolute inset-x-4 bottom-4 flex justify-start">
-                  <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-full bg-white/95 px-5 py-3 text-left leading-tight shadow-vyva-card">
-                    <span className="text-[24px] font-black sm:text-[28px]" style={{ color: BRAND.purple }}>
-                      {prompt?.scent_name}
-                    </span>
-                    <span aria-hidden="true" className="hidden text-[18px] font-black sm:inline" style={{ color: "#C084FC" }}>
-                      /
-                    </span>
-                    <span className="text-[18px] font-black sm:text-[20px]" style={{ color: "#92400E" }}>
-                      {scentVisual.cue}
-                    </span>
-                  </span>
-                </div>
+                <p className="px-2 py-2 text-base font-semibold text-[#814113]">{scentVisual.cue}</p>
               </div>
 
               <div
-                className={`mx-auto mt-5 max-w-[660px] transition-all duration-700 ${questionRevealed ? "opacity-100 translate-y-0" : "pointer-events-none translate-y-2 opacity-0"}`}
+                hidden={!questionRevealed}
+                className="mx-auto mt-3 max-w-[560px]"
                 aria-live="polite"
               >
                 <p className="sr-only">
                   {prompt?.scent_description} {prompt?.guiding_question}
                 </p>
-                <span className="inline-flex rounded-full px-3 py-1 text-[13px] font-black uppercase tracking-[0.08em]" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
+                <span className="sr-only" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
                   {memoryAngle.label}
                 </span>
-                <p className="text-[30px] font-black leading-tight" style={{ color: BRAND.teal }}>
+                <p className="text-balance text-[21px] font-extrabold leading-tight" style={{ color: BRAND.teal }}>
                   {memoryAngle.question}
                 </p>
-                <p className="mt-2 text-[20px] font-bold" style={{ color: BRAND.muted }}>
+                <p className="sr-only" style={{ color: BRAND.muted }}>
                   {memoryAngle.hint}
                 </p>
-                <div className="mt-5">
+                <div className="mt-3">
                   <DualInput
+                    compact
                     value={responseText}
                     onChange={setResponseText}
                     onSubmit={handleSubmit}
@@ -620,13 +586,14 @@ export default function ScentMemory({ userId, onExit }) {
 
         {screen === "close" ? (
           <BrainGameCompletionDialog
+            gameName={t("games.scentMemory.title", "Scent Memory")}
             title={t("games.scentMemory.thanksForSharing", "Thanks for sharing that.")}
             summary={
               responseText.trim()
                 ? t("games.scentMemory.gentleReflection", "A memory worth keeping close.")
                 : t("games.scentMemory.skipReflection", "Some memories come quietly. That is fine.")
             }
-            details={saveWarning ? <p className="text-[15px] font-bold text-[#92400E]">{saveWarning}</p> : null}
+            notice={saveWarning}
             continueLabel={t("common.finish", "Finish")}
             anotherLabel={t("games.scentMemory.doAnother", "Do another")}
             onContinue={() => void handleFinishSession()}

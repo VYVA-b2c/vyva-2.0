@@ -43,7 +43,7 @@ type Copy = {
 };
 
 const COPY: Record<LanguageCode, Copy> = {
-  en: { level: "Level", round: "Round", of: "of", showNumbers: "Show numbers", ready: "Ready", enterAnswer: "Enter your answer", forward: "Same order", reverse: "Reverse order", ascending: "Lowest to highest", forwardGuide: "Watch or listen, then repeat the numbers in the same order.", reverseGuide: "Watch or listen, then repeat the numbers in reverse order.", ascendingGuide: "Watch or listen, then give the numbers from lowest to highest.", forwardExample: "Example: 4  ·  7  ·  2  →  4 7 2", reverseExample: "Example: 4  ·  7  ·  2  →  2 7 4", ascendingExample: "Example: 4  ·  7  ·  2  →  2 4 7", begin: "Continue", delete: "Delete", clear: "Clear", submit: "Submit", notSure: "I’m not sure", review: "Review", expected: "Expected", yourAnswer: "Your answer", noAnswer: "Not sure", seeResults: "See results", complete: "Number Memory complete", passed: "Level complete", keepPractising: "Keep practising", exactRounds: "Exact rounds", accuracy: "Accuracy", time: "Time", nextLevel: "Next level", tryAgain: "Try again", moreActivities: "More activities", voiceOn: "Voice play on" },
+  en: { level: "Level", round: "Round", of: "of", showNumbers: "Show numbers", ready: "Ready", enterAnswer: "Enter your answer", forward: "Same order", reverse: "Reverse order", ascending: "Lowest to highest", forwardGuide: "Repeat the numbers in the same order.", reverseGuide: "Repeat the numbers in reverse order.", ascendingGuide: "Start with the smallest number.", forwardExample: "Example: 4  ·  7  ·  2  →  4 7 2", reverseExample: "Example: 4  ·  7  ·  2  →  2 7 4", ascendingExample: "Example: 4  ·  7  ·  2  →  2 4 7", begin: "Continue", delete: "Delete", clear: "Clear", submit: "Submit", notSure: "I’m not sure", review: "Review", expected: "Expected", yourAnswer: "Your answer", noAnswer: "Not sure", seeResults: "See results", complete: "Number Memory complete", passed: "Level complete", keepPractising: "Keep practising", exactRounds: "Exact rounds", accuracy: "Accuracy", time: "Time", nextLevel: "Next level", tryAgain: "Try again", moreActivities: "More activities", voiceOn: "Voice play on" },
   es: { level: "Nivel", round: "Ronda", of: "de", showNumbers: "Mostrar números", ready: "Prepárate", enterAnswer: "Introduce tu respuesta", forward: "Mismo orden", reverse: "Orden inverso", ascending: "De menor a mayor", forwardGuide: "Mira o escucha y repite los números en el mismo orden.", reverseGuide: "Mira o escucha y repite los números en orden inverso.", ascendingGuide: "Mira o escucha y di los números de menor a mayor.", forwardExample: "Ejemplo: 4  ·  7  ·  2  →  4 7 2", reverseExample: "Ejemplo: 4  ·  7  ·  2  →  2 7 4", ascendingExample: "Ejemplo: 4  ·  7  ·  2  →  2 4 7", begin: "Continuar", delete: "Borrar", clear: "Limpiar", submit: "Enviar", notSure: "No estoy seguro", review: "Revisión", expected: "Esperado", yourAnswer: "Tu respuesta", noAnswer: "No estoy seguro", seeResults: "Ver resultados", complete: "Memoria de números completada", passed: "Nivel completado", keepPractising: "Sigue practicando", exactRounds: "Rondas exactas", accuracy: "Precisión", time: "Tiempo", nextLevel: "Siguiente nivel", tryAgain: "Intentar de nuevo", moreActivities: "Más actividades", voiceOn: "Modo de voz activo" },
   fr: { level: "Niveau", round: "Manche", of: "sur", showNumbers: "Afficher les nombres", ready: "Prêt", enterAnswer: "Saisissez votre réponse", forward: "Même ordre", reverse: "Ordre inverse", ascending: "Du plus petit au plus grand", forwardGuide: "Regardez ou écoutez, puis répétez les nombres dans le même ordre.", reverseGuide: "Regardez ou écoutez, puis répétez les nombres dans l’ordre inverse.", ascendingGuide: "Regardez ou écoutez, puis donnez les nombres du plus petit au plus grand.", forwardExample: "Exemple : 4  ·  7  ·  2  →  4 7 2", reverseExample: "Exemple : 4  ·  7  ·  2  →  2 7 4", ascendingExample: "Exemple : 4  ·  7  ·  2  →  2 4 7", begin: "Continuer", delete: "Effacer", clear: "Vider", submit: "Valider", notSure: "Je ne sais pas", review: "Révision", expected: "Attendu", yourAnswer: "Votre réponse", noAnswer: "Je ne sais pas", seeResults: "Voir les résultats", complete: "Mémoire des nombres terminée", passed: "Niveau terminé", keepPractising: "Continuez à vous entraîner", exactRounds: "Manches exactes", accuracy: "Précision", time: "Temps", nextLevel: "Niveau suivant", tryAgain: "Réessayer", moreActivities: "Plus d’activités", voiceOn: "Mode vocal activé" },
   de: { level: "Level", round: "Runde", of: "von", showNumbers: "Zahlen zeigen", ready: "Bereit", enterAnswer: "Antwort eingeben", forward: "Gleiche Reihenfolge", reverse: "Umgekehrte Reihenfolge", ascending: "Aufsteigend", forwardGuide: "Sehen oder hören Sie zu und wiederholen Sie die Zahlen in derselben Reihenfolge.", reverseGuide: "Sehen oder hören Sie zu und wiederholen Sie die Zahlen in umgekehrter Reihenfolge.", ascendingGuide: "Sehen oder hören Sie zu und nennen Sie die Zahlen von klein nach groß.", forwardExample: "Beispiel: 4  ·  7  ·  2  →  4 7 2", reverseExample: "Beispiel: 4  ·  7  ·  2  →  2 7 4", ascendingExample: "Beispiel: 4  ·  7  ·  2  →  2 4 7", begin: "Weiter", delete: "Löschen", clear: "Leeren", submit: "Bestätigen", notSure: "Nicht sicher", review: "Rückblick", expected: "Erwartet", yourAnswer: "Ihre Antwort", noAnswer: "Nicht sicher", seeResults: "Ergebnisse ansehen", complete: "Zahlengedächtnis abgeschlossen", passed: "Level abgeschlossen", keepPractising: "Weiter üben", exactRounds: "Exakte Runden", accuracy: "Genauigkeit", time: "Zeit", nextLevel: "Nächstes Level", tryAgain: "Erneut versuchen", moreActivities: "Mehr Aktivitäten", voiceOn: "Sprachmodus aktiv" },
@@ -430,9 +430,8 @@ export default function NumberMemoryGame({ plan, localizedVariant, cognitiveDoma
 
         {phase === "guidance" ? (
           <div className="pb-1 pt-5 text-center">
-            <NumberMemoryMotif />
-            <h2 className="mt-7 font-display text-[30px] font-semibold tracking-[-0.02em]">{labelForMode(guidanceMode)}</h2>
-            <p className={cn("mx-auto mt-2 max-w-[32rem] text-[17px] font-semibold leading-relaxed", isDark ? "text-[#D8CDDF]" : "text-vyva-text-2")}>{copy[`${guidanceMode}Guide` as const]}</p>
+            <NumberMemoryMotif compact />
+            <h2 className="mt-4 text-balance font-display text-[24px] font-semibold leading-tight">{copy[`${guidanceMode}Guide` as const]}</h2>
             {guidanceMode !== "forward" ? (
               <p className={cn("mx-auto mt-4 max-w-[420px] rounded-[16px] px-4 py-3 font-mono text-[16px] font-bold", isDark ? "bg-white/[0.08]" : "bg-[#FAF6FF]")}>{copy[`${guidanceMode}Example` as const]}</p>
             ) : null}
@@ -442,8 +441,7 @@ export default function NumberMemoryGame({ plan, localizedVariant, cognitiveDoma
 
         {phase === "ready" ? (
           <div className="pb-2 pt-5 text-center">
-            <NumberMemoryMotif compact />
-            <h2 className="mt-6 font-display text-[30px] font-semibold tracking-[-0.02em]">{readyHeadline}</h2>
+            <h2 className="font-display text-[26px] font-semibold tracking-[-0.02em]">{readyHeadline}</h2>
             {roundIndex > 0 ? <p className={cn("mt-2 text-[15px] font-black", isDark ? "text-[#DCC8F8]" : "text-vyva-purple")}>{modeLabel}</p> : null}
             <div className="mt-4 flex justify-center gap-2" aria-label={`${currentRound.digits.length} digits`}>
               {Array.from({ length: currentRound.digits.length }, (_, index) => <span key={index} className={cn("h-2.5 w-7 rounded-full", isDark ? "bg-white/25" : "bg-[#DDCBEF]")} />)}
@@ -468,19 +466,19 @@ export default function NumberMemoryGame({ plan, localizedVariant, cognitiveDoma
         ) : null}
 
         {phase === "recall" ? (
-          <div className="pt-5 text-center">
-            <p className="text-[16px] font-black" style={{ color: MODE_ACCENT[currentRound.mode] }}>{modeLabel}</p>
-            <h2 className="mt-2 font-display text-[28px] font-semibold">{copy.enterAnswer}</h2>
-            <div aria-label={copy.enterAnswer} className="mt-5 flex min-h-[72px] items-center justify-center gap-2 rounded-[20px] border border-[#DCCDED] bg-[#FBF8FF] px-3">
-              {Array.from({ length: answerLength }, (_, index) => <span key={index} className={cn("grid h-11 min-w-8 place-items-center border-b-2 font-mono text-[28px] font-black text-[#241C30]", answer[index] ? "border-vyva-purple" : "border-[#CFC1DB]")}>{answer[index] ?? ""}</span>)}
+          <div className="pt-3 text-center">
+            <p className="font-display text-[22px] font-semibold" style={{ color: MODE_ACCENT[currentRound.mode] }}>{copy[currentRound.mode]}</p>
+            <h2 className="sr-only">{copy.enterAnswer}</h2>
+            <div aria-label={copy.enterAnswer} className="mt-3 flex min-h-[60px] items-center justify-center gap-1 rounded-[20px] border border-[#DCCDED] bg-[#FBF8FF] px-3">
+              {Array.from({ length: answerLength }, (_, index) => <span key={index} className={cn("grid h-11 min-w-0 max-w-9 flex-1 place-items-center border-b-2 font-mono text-[24px] font-black text-[#241C30]", answer[index] ? "border-vyva-purple" : "border-[#CFC1DB]")}>{answer[index] ?? ""}</span>)}
             </div>
-            <div className="mx-auto mt-5 grid max-w-[430px] grid-cols-3 gap-3">
-              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => <button key={digit} type="button" onClick={() => appendDigit(digit)} className="min-h-[58px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm active:bg-[#F4EAFF]">{digit}</button>)}
-              <button type="button" aria-label={copy.clear} onClick={() => setAnswer("")} className="min-h-[58px] rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-[14px] font-black text-vyva-text-2">{copy.clear}</button>
-              <button type="button" onClick={() => appendDigit("0")} className="min-h-[58px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm">0</button>
-              <button type="button" aria-label={copy.delete} onClick={() => setAnswer((current) => current.slice(0, -1))} className="grid min-h-[58px] place-items-center rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-vyva-purple"><Delete size={23} /></button>
+            <div className="mx-auto mt-3 grid max-w-[430px] grid-cols-3 gap-2">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => <button key={digit} type="button" onClick={() => appendDigit(digit)} className="min-h-[50px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm active:bg-[#F4EAFF]">{digit}</button>)}
+              <button type="button" aria-label={copy.clear} onClick={() => setAnswer("")} className="min-h-[50px] rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-[14px] font-black text-vyva-text-2">{copy.clear}</button>
+              <button type="button" onClick={() => appendDigit("0")} className="min-h-[50px] rounded-[17px] border border-[#E4D9ED] bg-white text-[25px] font-black text-[#241C30] shadow-sm">0</button>
+              <button type="button" aria-label={copy.delete} onClick={() => setAnswer((current) => current.slice(0, -1))} className="grid min-h-[50px] place-items-center rounded-[17px] border border-[#E4D9ED] bg-[#FAF7FC] text-vyva-purple"><Delete size={23} /></button>
             </div>
-            <button type="button" disabled={!answer} onClick={() => finishAnswer(answer)} className="mt-5 min-h-[60px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card disabled:cursor-not-allowed disabled:opacity-40">{copy.submit}</button>
+            <button type="button" disabled={!answer} onClick={() => finishAnswer(answer)} className="mt-3 min-h-[54px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card disabled:cursor-not-allowed disabled:opacity-40">{copy.submit}</button>
             <button type="button" onClick={() => finishAnswer("")} className={cn("mt-2 min-h-[48px] px-5 text-[16px] font-black underline underline-offset-4", isDark ? "text-[#DCC8F8]" : "text-vyva-purple")}>{copy.notSure}</button>
           </div>
         ) : null}

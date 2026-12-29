@@ -1445,7 +1445,8 @@ export async function buildVoiceContext(
         flagReasonCode: "health_memory_policy_resolution_failed",
       }))
     : null;
-  const useLegacyMem0 = !policyMemoryEnabled && shouldUseLegacyVoiceContextMem0(domain);
+  const managedCoach = process.env.VERCEL_ENV==="production" && process.env.VYVA_MEM0_PROJECT_ID && process.env.VYVA_SHARED_MEM0_API_KEY && ["brain_coach","breathing_meditation"].includes(domain);
+  const useLegacyMem0 = !managedCoach && !policyMemoryEnabled && shouldUseLegacyVoiceContextMem0(domain);
   const memories = useLegacyMem0 && memoryQuery
     ? await searchMemories(memoryQuery, mem0UserId).catch(() => [])
     : [];

@@ -1,3 +1,4 @@
+import { CoachMemoryLink } from "@/components/MemoryAccess";
 import { useCallback, useEffect, useRef } from "react";
 import { Bell, BookOpen, BrainCircuit, CheckCircle2, Clock3, Headphones, Puzzle, Route, X, type LucideIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -274,13 +275,15 @@ const ActivitiesScreen = () => {
         heroSurface="brain"
         sourceText={t("brain.voiceSource")}
         headline={<>{t("brain.headline")}</>}
-        subtitle={t("brain.subtitle", { streak })}
+        subtitle={t("brain.subtitle", undefined, { streak })}
         contextHint="brain training"
         voiceAgentSlug="brain-coach"
         autoStartVoice={autoStartVoice ? "brain-coach" : false}
         showVoiceOverlay={false}
         activeLabel={t("voiceHero.endCall", "Pause listening")}
       />
+
+      <CoachMemoryLink />
 
       <VoiceActionFulfillmentPanel
         domain="brain_coach"

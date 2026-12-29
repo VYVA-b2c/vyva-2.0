@@ -20,8 +20,16 @@ describe("voice API",()=>{
     expect(ACTIVE_VOICE_QUESTION_SQL).toContain("c.is_active = true");
     expect(ACTIVE_VOICE_QUESTION_SQL).toContain("a.is_active = true");
     expect(parseVoiceAnswer({raw_response:{answer:"123"}},q)).toEqual({answer:"123"});
-    for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
+    for(const body of [{raw_response:{answer:"123",points:1}},{raw_response:{answer:"123"},audio:"x"},{raw_response:{transcript:"123"}},{raw_response:{answer:"I think it is 123"}},{raw_response:{answer:null}}]) expect(()=>parseVoiceAnswer(body,q)).toThrow();
   });
+  it.each(["ordered_tokens","spoken_count","numeric_match","accepted_phrase"])(
+    "rejects a null single answer for %s instead of completing a skipped step",
+    scorerKey => {
+      expect(() => parseVoiceAnswer({raw_response:{answer:null}}, {...q,scorer_key:scorerKey})).toThrow(
+        "A single-answer voice step requires an answer",
+      );
+    },
+  );
   it("accepts only bounded JSON numbers for numeric activities",()=>{
     const numeric={...q,activity_key:"number_sequence",scorer_key:"numeric_match"};
     expect(parseVoiceAnswer({raw_response:{answer:42}},numeric)).toEqual({answer:42});
@@ -72,6 +80,49 @@ describe("voice API",()=>{
       {detail_key:"response",status:"confirmed",points:0,max_points:1},
     ]);
   });
+  it("keeps an unrecognised spoken choice unscored and keeps clear choices authoritative",async()=>{
+    const question={...q,activity_key:"opposites",locale:"en-GB",prompt:"Which word means the opposite of slow? sweet, fast?",scorer_key:"accepted_phrase"};
+    for (const [answer,points,status] of [["past",null,"pending_review"],["first",null,"pending_review"],["sweet",0,"confirmed"],["fast",1,"confirmed"]] as const) {
+      const f=fake([[{points}]]);
+      const result=await new VoiceSessions(f.pool).score(await f.pool.connect(),question,{raw_response:{answer}},{unclearChoices:true});
+      expect(result[0]).toMatchObject({status,points:points??0});
+    }
+  });
+  it.each(["quick","faster","the opposite is speedy"])("accepts the natural opposite of slow: %s",async answer=>{
+    const question={...q,activity_key:"opposites",locale:"en-GB",prompt:"Which word means the opposite of slow? sweet, fast?",scorer_key:"accepted_phrase"};
+    const f=fake([[{points:null}],[{answer:"fast"}],[{points:1}]]);
+    const result=await new VoiceSessions(f.pool).score(await f.pool.connect(),question,{raw_response:{answer}},{unclearChoices:true});
+    expect(result[0]).toMatchObject({status:"confirmed",points:1});
+    expect(f.calls.at(-1)?.params).toEqual([item,"fast"]);
+  });
+  it.each(["you go", "Hugh go", "Ugo", "I think you go"])("accepts a complete Hugo transcription variant: %s",async answer=>{
+    const riddle={...q,activity_key:"spoken_riddles",locale:"en-GB",scorer_key:"accepted_phrase"};
+    const f=fake([[{points:0}],[{answer:"Hugo"}],[{points:1}]]);
+    const voice=new VoiceSessions(f.pool);
+    const result=await voice.score(await f.pool.connect(),riddle,{raw_response:{answer}});
+    expect(result[0].points).toBe(1);
+    expect(f.calls.at(-1)?.params).toEqual([item,"Hugo"]);
+  });
+  it("does not credit a competing name or a homophone of the wrong reviewed name",async()=>{
+    const riddle={...q,activity_key:"spoken_riddles",locale:"en-GB",scorer_key:"accepted_phrase"};
+    for (const [answer,script] of [["you go or Noah",[[{points:0}]]],["you go",[[{points:0}],[{answer:"Noah"}]]]] as const) {
+      const f=fake(script.map(rows=>[...rows]));
+      const result=await new VoiceSessions(f.pool).score(await f.pool.connect(),riddle,{raw_response:{answer}});
+      expect(result[0].points).toBe(0);
+      expect(f.calls.filter(call=>call.sql.includes("voice_rehearsal_score"))).toHaveLength(1);
+    }
+  });
+  it("confirms unmatched story details as zero because no reviewable answer is retained",async()=>{
+    const storyQuestion={...q,activity_key:"immediate_story_recall",scorer_key:"role_responses",questions:[{id:"who"}]};
+    expect(parseVoiceAnswer({raw_response:{answers:{who:null}}},storyQuestion)).toEqual({answers:{who:null}});
+    const storyStep={...step,activity_key:"immediate_story_recall"};
+    const f=fake([[session],[storyStep],[storyQuestion],[{points:null}],[]]);
+    await new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answers:{who:"not remembered"}}},false);
+    const stored=f.calls.find(c=>c.sql.includes("set raw_response"))?.params?.[1] as string;
+    expect(JSON.parse(stored).voice_details).toEqual([
+      {detail_key:"who",status:"confirmed",points:0,max_points:1},
+    ]);
+  });
   it("requires the step before details; repeats do not score or insert",async()=>{
     const f=fake([[session],[step],[q],[{points:1}]]);
     await expect(new VoiceSessions(f.pool).record("member",id,0,{raw_response:{answer:"739"}},true)).rejects.toThrow("Record the step");
@@ -88,4 +139,88 @@ describe("voice API",()=>{
     expect(f.calls.filter(c=>c.sql.includes("bc_refresh_step_from_details"))).toHaveLength(1);
     expect(f.calls.find(c=>c.sql.startsWith("insert into public.bc_step_details"))?.params?.[2]).toBe(JSON.stringify([detail]));
   });
+});
+
+it("accepts English story lead-ins only when the complete answer still matches the reviewed variant",async()=>{
+  const question={...q,activity_key:"immediate_story_recall",locale:"en-GB",scorer_key:"role_responses",questions:[{id:"what"},{id:"where"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const inputs:string[]=[];
+  const client={query:async (_sql:string,args:string[])=>{
+    const v=JSON.parse(args[1]!);
+    expect(v.where).toBeNull();
+    inputs.push(v.what);
+    return {rows:[{points:v.what==="violin"?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (what:string,locale="en-GB")=>(await voice.score(client,{...question,locale},
+    {raw_response:{answers:{what,where:null}}}))[0]?.points;
+  expect(await check("violin")).toBe(1);
+  expect(inputs).toEqual(["violin"]);
+  for(const answer of ["It was violin","It was a violin","The answer is the violin","It’s violin"])
+    expect(await check(answer)).toBe(1);
+  for(const answer of ["It was not a violin","violin or flute","It was a violin or flute","It was a flute","I forgot"])
+    expect(await check(answer)).toBe(0);
+  expect(await check("It was violin","fr-FR")).toBe(0);
+});
+
+it.each([
+  ["en-GB", "Sara sees a poster showing birds in the park.", "birds", "birds in the park", "It was birds in the park", "birds or dogs", "not birds", "birds at the zoo"],
+  ["de-DE", "Sara sieht Vögel im Park.", "Vögel", "Vögel im Park", "Es waren Vögel im Park", "Vögel oder Hunde", "nicht Vögel", "Vögel im Zoo"],
+  ["es-ES", "Sara ve pájaros en el parque.", "pájaros", "pájaros en el parque", "Creo que eran pájaros en el parque", "pájaros o perros", "no pájaros", "pájaros en el zoo"],
+  ["fr-FR", "Sara voit des oiseaux dans le parc.", "oiseaux", "oiseaux dans le parc", "Je pense que ce sont des oiseaux dans le parc", "oiseaux ou chiens", "pas oiseaux", "oiseaux au zoo"],
+  ["pt-PT", "Sara vê pássaros no parque.", "pássaros", "pássaros no parque", "Acho que eram pássaros no parque", "pássaros ou cães", "não pássaros", "pássaros no zoo"],
+])("accepts a reviewed %s detail with accurate surrounding story context",async(locale,prompt,variant,contextual,leadIn,alternative,negative,wrongLocation)=>{
+  const question={...q,activity_key:"immediate_story_recall",locale,prompt,scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:[variant]}]}}]};
+    const value=JSON.parse(args[1]!).what;
+    return {rows:[{points:value===variant?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (what:string)=>(await voice.score(client,question,{raw_response:{answers:{what}}}))[0]?.points;
+  expect(await check(variant)).toBe(1);
+  expect(await check(contextual)).toBe(1);
+  expect(await check(leadIn)).toBe(1);
+  for(const answer of [alternative,negative,wrongLocation,`${variant}house`])expect(await check(answer)).toBe(0);
+});
+it.each([
+  ["en-GB", "Hugo sees a poster showing dogs in the garden.", "dogs", "dogs in garden", "I think the dogs in garden", "dogs in school", "dogs or cats"],
+  ["de-DE", "Sara sieht Vögel im Park.", "Vögel", "Vögel in dem Park", "Es waren Vögel in Park", "Vögel in Zoo", "Vögel oder Hunde"],
+  ["es-ES", "Sara ve pájaros en el parque.", "pájaros", "pájaros en parque", "Creo que eran pájaros en parque", "pájaros en zoo", "pájaros o perros"],
+  ["fr-FR", "Sara voit des oiseaux dans le parc.", "oiseaux", "oiseaux dans parc", "Ce sont des oiseaux dans parc", "oiseaux dans zoo", "oiseaux ou chiens"],
+  ["pt-PT", "Sara vê pássaros no parque.", "pássaros", "pássaros em parque", "Acho que eram pássaros no parque", "pássaros no zoo", "pássaros ou cães"],
+])("accepts contextual answers with missing articles in %s",async(locale,prompt,variant,contextual,leadIn,wrongLocation,alternative)=>{
+  const question={...q,activity_key:"immediate_story_recall",locale,prompt,scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:[variant]}]}}]};
+    const value=JSON.parse(args[1]!).what;
+    return {rows:[{points:value===variant?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (what:string)=>(await voice.score(client,question,{raw_response:{answers:{what}}}))[0]?.points;
+  expect(await check(contextual)).toBe(1);
+  expect(await check(leadIn)).toBe(1);
+  expect(await check(wrongLocation)).toBe(0);
+  expect(await check(alternative)).toBe(0);
+  if(locale==="en-GB"){
+    for(const answer of ["dogs that were in the garden","there were dogs in the garden","poster showing dogs","dogs garden"])expect(await check(answer)).toBe(1);
+    for(const answer of ["dogs in the zoo","there were not dogs in the garden","dogs or cats in garden","dogs with a car"])expect(await check(answer)).toBe(0);
+  }
+});
+it("does not borrow a contextual detail from another event in the same or following sentence",async()=>{
+  const question={...q,activity_key:"immediate_story_recall",locale:"en-GB",prompt:"Nina sketches dogs at the museum on Thursday. Rosa chooses a picture of apples for a postcard.",scorer_key:"role_responses",questions:[{id:"what"}]};
+  const f=fake([]),voice=new VoiceSessions(f.pool);
+  const c=await f.pool.connect();
+  const client={query:async (sql:string,args:string[])=>{
+    if(sql.startsWith("select answer_key"))return {rows:[{answer_key:{details:[{id:"what",variants:["dogs"]}]}}]};
+    return {rows:[{points:JSON.parse(args[1]!).what==="dogs"?1:null}]};
+  }} as unknown as typeof c;
+  const check=async (answer:string,prompt=question.prompt)=>(await voice.score(client,{...question,prompt},{raw_response:{answers:{what:answer}}}))[0]?.points;
+  expect(await check("dogs at museum")).toBe(1);
+  expect(await check("dogs museum")).toBe(1);
+  expect(await check("dogs for a postcard")).toBe(0);
+  expect(await check("dogs for postcard", "Nina sketches dogs at the museum and Rosa chooses apples for a postcard.")).toBe(0);
+  expect(await check("dogs under museum")).toBe(0);
 });

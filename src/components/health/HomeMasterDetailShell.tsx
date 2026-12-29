@@ -33,7 +33,7 @@ export function HomeMasterDetailShell({
         "prototype-shell relative min-h-[calc(100svh-136px)] w-full overflow-x-hidden",
         isDark
           ? "bg-[radial-gradient(circle_at_50%_-10%,#21162A_0%,#160D1C_46%,#110914_100%)] text-[#F7F0FF]"
-          : "bg-[radial-gradient(circle_at_50%_0%,#F4EAFB_0%,#FFF9F3_72%)] text-[#241C30]",
+          : "vyva-light-surface text-[#241C30]",
       ].join(" ")}
     >
       <div className="vyva-home-master-fixed-type mx-auto flex min-h-[calc(100svh-136px)] w-full max-w-[430px] flex-col px-6 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-8 sm:max-w-[680px] sm:px-7 lg:max-w-[900px] [@media(max-height:800px)]:pt-4">

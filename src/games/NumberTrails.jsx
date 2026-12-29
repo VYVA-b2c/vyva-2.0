@@ -1,5 +1,6 @@
+import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MousePointer2, Play, Route, Smile, Sparkles, Timer, Zap } from "lucide-react";
+import { MousePointer2, Smile, Sparkles, Timer, Zap } from "lucide-react";
 import { useLanguage } from "@/i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import { gameData } from "./shared/gameDataApi";
@@ -349,7 +350,7 @@ function computeScore(nodesCorrect, nodesTotal, completionMs, parMs, abandoned =
   };
 }
 
-function useMeasuredCanvas(mode) {
+function useMeasuredCanvas(mode, dense) {
   const ref = useRef(null);
   const [size, setSize] = useState({ width: 360, height: mode === "playing" ? 520 : 180 });
 
@@ -361,7 +362,7 @@ function useMeasuredCanvas(mode) {
       const width = node.getBoundingClientRect().width || 360;
       const height =
         mode === "playing"
-          ? Math.max(480, Math.min(640, Math.round(width * 1.25)))
+          ? Math.max(dense ? 480 : 346, Math.min(600, Math.round(width * 1.25)))
           : mode === "tutorial"
             ? 360
             : mode === "result"
@@ -386,7 +387,7 @@ function useMeasuredCanvas(mode) {
       observer.disconnect();
       window.removeEventListener("resize", updateSize);
     };
-  }, [mode]);
+  }, [mode, dense]);
 
   return { ref, size };
 }
@@ -402,8 +403,12 @@ function TrailCanvas({
   showAllLines = false,
   handNode = null,
 }) {
-  const { ref, size } = useMeasuredCanvas(mode);
-  const nodeSize = mode === "playing" || mode === "tutorial" ? 64 : mode === "result" ? 38 : 34;
+  const dense = nodes.length > 12;
+  const { ref, size } = useMeasuredCanvas(mode, dense);
+  // Keep adjacent circles distinct on narrow screens while retaining large tap targets.
+  const nodeSize = mode === "playing"
+    ? Math.max(44, Math.min(64, Math.floor(size.width * (dense ? 0.14 : 0.18))))
+    : mode === "tutorial" ? 64 : mode === "result" ? 38 : 34;
   const renderedLines = showAllLines ? linesForCompleted(nodes, nodes.length) : lines;
 
   return (
@@ -438,7 +443,7 @@ function TrailCanvas({
         const isFinish = node.label === nodes[nodes.length - 1]?.label;
         const borderColor = completed
           ? BRAND.purple
-          : isNext || isFinish
+          : isNext
             ? BRAND.gold
             : isStart
               ? BRAND.teal
@@ -501,7 +506,7 @@ function TrailCanvas({
 
 export default function NumberTrails({
   userId,
-  onExit,
+  onExit = undefined,
   engineStep = null,
   onEngineTrace = null,
   assessmentPractice = null,
@@ -1258,12 +1263,10 @@ export default function NumberTrails({
     onExit?.();
   }, [finishRound, onExit, screen]);
 
-  const trailTypeLabel = config?.trail_type === "alternating" ? text.badgeAlternating : text.badgeNumeric;
   const nextNode = nodes[currentTargetIndex] ?? null;
   const progress = nodes.length ? currentTargetIndex / nodes.length : 0;
   const parSeconds = Number(config?.par_time_seconds ?? 30);
   const currentTier = Number(config?.difficulty_tier ?? userState?.current_tier ?? 1);
-  const currentTierBand = getBrainCoachLevelBand(currentTier);
 
   if (screen === "loading") {
     return (
@@ -1311,50 +1314,25 @@ export default function NumberTrails({
         sceneKind="intro"
         sceneLayout="trail_preview"
       >
-        <main className="pb-6" data-testid="number-trails-intro">
-        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5">
-          <section className="rounded-[28px] border bg-white p-6 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-            <div className="flex flex-col items-center text-center">
-              <p className="text-[24px] font-bold leading-[1.3]" style={{ color: BRAND.muted }}>{text.subtitle}</p>
-
-              <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <span className="rounded-full px-5 py-3 text-[22px] font-extrabold" style={{ background: "#FEF3C7", color: "#92400E" }}>
-                  {text.level} {currentTier} - {currentTierBand.label}
-                </span>
-                <span className="rounded-full px-5 py-3 text-[22px] font-extrabold" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
-                  {trailTypeLabel}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <TrailCanvas
-                nodes={nodes}
-                completedLabels={new Set()}
-                lines={[]}
-                mode="preview"
-              />
-            </div>
-
-            {loadNote && <p className="mt-4 text-center text-[22px] font-semibold" style={{ color: BRAND.muted }}>{loadNote}</p>}
-
-            <button
-              type="button"
-              data-testid="button-trail-start"
-              onClick={handleStartTrail}
-              className="mt-6 flex min-h-[72px] w-full items-center justify-center gap-3 rounded-full px-6 text-[24px] font-extrabold text-white shadow-vyva-hero active:scale-[0.99]"
-              style={{ background: BRAND.purple }}
-            >
-              <Play size={30} />
-              {text.start}
-            </button>
-
-            <p className="mt-5 text-center text-[24px] font-semibold leading-[1.35]" style={{ color: BRAND.ink }}>
-              {instruction}
-            </p>
-          </section>
-        </div>
-        </main>
+        <CoachIntro
+          testId="number-trails-intro"
+          level={currentTier}
+          notice={loadNote}
+          action={text.start}
+          onStart={handleStartTrail}
+          startTestId="button-trail-start"
+        >
+          <p className="text-balance text-center text-[20px] font-bold leading-snug">{instruction}</p>
+          <div aria-hidden="true" className="flex items-center justify-center gap-1 rounded-[20px] bg-[#F3E8FF] px-1 py-5">
+            {nodes.slice(0, 4).map(({ label }, index) => (
+              <span key={label} className="flex items-center gap-1">
+                {index > 0 && <span className="h-0.5 w-2 bg-[#A980D0]" />}
+                <span className="grid size-9 place-items-center rounded-full bg-white text-xl font-black text-[#6B21A8]">{label}</span>
+              </span>
+            ))}
+            {nodes.length > 4 && <span className="text-xl font-bold text-[#6B21A8]">…</span>}
+          </div>
+        </CoachIntro>
       </BrainCoachActivityShell>
     );
   }
@@ -1422,19 +1400,19 @@ export default function NumberTrails({
         sceneKind="playing"
         sceneLayout="trail_canvas"
       >
-        <main className="pb-6">
-        <div className="mx-auto flex w-full max-w-[820px] flex-col gap-4">
-          <header className="rounded-[24px] border bg-white p-4 shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-            <div className="flex items-center justify-center gap-3 text-[24px] font-extrabold" style={{ color: BRAND.purple }}>
-              <Timer size={30} />
-              <span>{formatClock(elapsedMs)}</span>
+        <main className="mx-auto w-full max-w-[720px]">
+        <div className="flex flex-col gap-3">
+          <header className="rounded-[20px] bg-[#F3E8FF] p-3 text-[#5B218E]">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[22px] font-extrabold leading-tight" aria-live="polite">
+                {formatTemplate(text.nextTarget, { label: nextNode?.label ?? "-" })}
+              </p>
+              <span className="flex items-center gap-1 text-base font-semibold tabular-nums">
+                <Timer size={18} />{formatClock(elapsedMs)}
+              </span>
             </div>
-
-            <div className="mt-4 h-3 overflow-hidden rounded-full bg-[#F0E7F8]">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{ width: `${progress * 100}%`, background: BRAND.gold }}
-              />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+              <div className="h-full rounded-full bg-[#6B21A8] transition-all" style={{ width: `${progress * 100}%` }} />
             </div>
           </header>
 
@@ -1448,16 +1426,7 @@ export default function NumberTrails({
             mode="playing"
           />
 
-          <footer className="rounded-[24px] border bg-white px-5 py-4 text-center shadow-vyva-card" style={{ borderColor: BRAND.border }}>
-            <p className="text-[24px] font-extrabold leading-[1.25]" style={{ color: BRAND.ink }}>
-              {formatTemplate(text.nextTarget, { label: nextNode?.label ?? "-" })}
-            </p>
-            {idlePrompt && (
-              <p className="mt-2 text-[22px] font-bold leading-[1.3]" style={{ color: BRAND.muted }}>
-                {text.stillThere}
-              </p>
-            )}
-          </footer>
+          {idlePrompt && <p role="status" className="text-center text-lg font-bold text-vyva-text-2">{text.stillThere}</p>}
         </div>
         </main>
       </BrainCoachActivityShell>
@@ -1500,6 +1469,7 @@ export default function NumberTrails({
     >
       <div className="min-h-[100dvh]" style={{ background: BRAND.bg }}>
         <BrainGameCompletionDialog
+          gameName={text.title}
           title={resultIsGood ? text.resultGood : text.resultTry}
           summary={resultProgressSummary}
           metrics={[
