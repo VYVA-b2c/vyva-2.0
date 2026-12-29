@@ -85,7 +85,7 @@ beforeEach(() => {
   vi.stubEnv("LIFE_BOOK_ENABLED", "true");
   vi.stubEnv("LIFE_BOOK_URL", "https://os.example");
   vi.stubEnv("LIFE_BOOK_ACCOUNT_ID", "b2c");
-  vi.stubEnv("CONSUMER_BRIDGE_JWT_SECRET", "fixture-consumer-bridge-secret-for-tests");
+  vi.stubEnv("LIFE_BOOK_SIGNING_SECRET", "fixture-consumer-bridge-secret-for-tests");
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   os = vi.fn(async (_url: string, options: RequestInit) => Response.json({ on: JSON.parse(String(options.body)).on }));
   vi.stubGlobal("fetch", os);
@@ -94,6 +94,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+test("the shared Telecare credential cannot open a Life Book", async () => {
+  vi.stubEnv("LIFE_BOOK_SIGNING_SECRET", undefined);
+  vi.stubEnv("CONSUMER_BRIDGE_JWT_SECRET", "fixture-consumer-bridge-secret-for-tests");
+  await choose("life_stories").expect(200);
+  await open().expect(404);
+  expect(os).not.toHaveBeenCalled();
 });
 
 test("private rollout allows only the direct elder, even if the global switch changes", async () => {
@@ -228,7 +236,7 @@ test("opening waits while the book is being turned off, and then stays closed", 
   expect(book()?.selected).toBe(false);
 });
 
-test.each([["LIFE_BOOK_ENABLED", "false"], ["LIFE_BOOK_URL", "http://os.example"], ["LIFE_BOOK_ACCOUNT_ID", ""], ["CONSUMER_BRIDGE_JWT_SECRET", "short"]])(
+test.each([["LIFE_BOOK_ENABLED", "false"], ["LIFE_BOOK_URL", "http://os.example"], ["LIFE_BOOK_ACCOUNT_ID", ""], ["LIFE_BOOK_SIGNING_SECRET", "short"]])(
   "without a valid %s the Life Book shows as coming soon", async (key, value) => {
     vi.stubEnv(key, value);
     await choose("life_stories").expect(200);
