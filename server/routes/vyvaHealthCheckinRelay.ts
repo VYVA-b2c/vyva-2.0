@@ -1,6 +1,6 @@
 import type { Response } from "express";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../db.js";
+import { scheduledRelayDatabase } from "../scheduled-relay-db.js";
 import { communicationsLog } from "../../shared/schema.js";
 import { marketSender, senderForReceipt, senderMetadata, type WhatsAppSender } from "../lib/brainCoachWhatsAppRoutes.js";
 import { checkinMessage, checkinPurpose, checkinReplyPurpose, checkinSendingEnabled, checkinTemplateName, checkinTemplateReady, type CheckinOperation } from "../lib/checkinWhatsApp.js";
@@ -8,7 +8,7 @@ import { checkinMessage, checkinPurpose, checkinReplyPurpose, checkinSendingEnab
 type Graph = (sender: WhatsAppSender, path: string, payload?: object) => Promise<globalThis.Response>;
 type Tools = { graph: Graph; recipientFor: (phone: string) => string; optedOut: (phone: string) => Promise<boolean> };
 
-async function priorSend(tx: Pick<typeof db, "select">, purpose: string, field: "occurrence" | "replyTo", value: string) {
+async function priorSend(tx: Pick<ReturnType<typeof scheduledRelayDatabase>, "select">, purpose: string, field: "occurrence" | "replyTo", value: string) {
   const [row] = await tx.select({ status: communicationsLog.status, recipient: communicationsLog.recipient,
     provider: communicationsLog.provider_message_id, metadata: communicationsLog.metadata })
     .from(communicationsLog).where(and(eq(communicationsLog.purpose, purpose),
@@ -19,6 +19,7 @@ async function priorSend(tx: Pick<typeof db, "select">, purpose: string, field: 
 /** Handles the three check-in requests. The caller has already verified the console's signature. */
 export async function relayCheckin(operation: CheckinOperation, res: Response, { graph, recipientFor, optedOut }: Tools) {
   if (!checkinSendingEnabled()) return res.sendStatus(503);
+  const db = scheduledRelayDatabase();
 
   // Claims the row before contacting Meta. If Meta's answer is lost, the row stays
   // pending and later attempts are refused: a member is never messaged twice.

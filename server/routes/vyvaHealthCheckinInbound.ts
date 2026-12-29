@@ -74,7 +74,7 @@ export async function forwardCheckinEvents(payload: unknown, secret: string, han
     if (process.env[sender.appSecretEnv] !== secret) continue;
     for (const message of healthInboundMessages(payload, sender.phoneId, sender.accountId)) {
       if (["system", "unsupported", "unknown"].includes(message.type) || (!message.replyTo && handled.has(message.id))) continue;
-      // Ending Wellness or Brain Coach, even as an answer to a check-in, leaves check-ins on.
+      // Ending Wellness, Brain Coach or medication reminders, even as an answer to a check-in, leaves check-ins on.
       // Once that programme has dealt with it, there is nothing for the care team to read.
       const oneProgramme = message.type === "text" && stopsOneProgramme(message.text);
       if (oneProgramme && handled.has(message.id)) continue;

@@ -245,8 +245,8 @@ it("ends only the named programme when STOP WELLNESS answers a check-in", async 
   state.rows = [[sentRow]];
   await forwardCheckinEvents(answer("STOP VYVA"), "fr-app", new Set(["wamid.in"]), send);
   expect(state.inserted).toHaveLength(1);
-  for (const text of ["STOP BRAIN", "stop brain coach", "Stopp Wohlbefinden", "parar bem-estar"]) expect(stopsOneProgramme(text)).toBe(true);
-  for (const text of ["STOP", "STOP VYVA", "Stop wellness, I fell", "stop everything"]) expect(stopsOneProgramme(text)).toBe(false);
+  for (const text of ["STOP BRAIN", "stop brain coach", "STOP MED", "Arrêter med.", "Stopp Wohlbefinden", "parar bem-estar"]) expect(stopsOneProgramme(text)).toBe(true);
+  for (const text of ["STOP", "STOP VYVA", "Stop wellness, I fell", "stop med, I feel sick", "stop everything"]) expect(stopsOneProgramme(text)).toBe(false);
 });
 
 it("keeps Wellness and Call me button payloads readable", () => {

@@ -47,10 +47,10 @@ export function checkinMessage(request: z.infer<typeof checkinSend>) {
     ] } };
 }
 
-const programmeStop = /^(stop|baja|arrêt|arreter|cancelar|annuler|parar|stopp|abbrechen) (wellness|bien[- ][eê]tre|bienestar|bem[- ]estar|wohlbefinden|wohlfühlen|brain|brain coach)[.!]?$/i;
+const programmeStop = /^(stop|baja|arrêt|arreter|arrêter|cancelar|annuler|parar|stopp|abbrechen) (wellness|bien[- ][eê]tre|bienestar|bem[- ]estar|wohlbefinden|wohlfühlen|brain|brain coach|med)[.!]?$/i;
 
-/** "STOP WELLNESS" or "STOP BRAIN": ends that programme only. The same words are accepted by
- * wellnessSchedule.mjs and brainSchedule.mjs, which act on them. */
+/** "STOP WELLNESS", "STOP BRAIN" or "STOP MED": ends that programme only. The same words are accepted by
+ * wellnessSchedule.mjs, brainSchedule.mjs and medReminder.mjs, which act on them. */
 export const stopsOneProgramme = (text: string) => programmeStop.test(text.normalize("NFC").replace(/\s+/g, " ").trim());
 
 export type CheckinEvent =
