@@ -1,3 +1,4 @@
+import { blocked, medChoice } from "../lib/medChoice.mjs";
 import { dispatchNotices, noticesEnabled } from "../lib/medNoticeDelivery.mjs";
 import { handleAccountMed } from "./accountMed.mjs";
 import { medReceipt, canBookMed } from "../lib/medTrial.mjs";
@@ -13,10 +14,15 @@ function enabled() {
     && /^[a-f0-9]{64}$/.test(env.B2C_TRIAL_KEY ?? "") && !!env.CRON_SECRET
     && ["true","1"].includes(env.META_VYVA_HEALTH_SEND_ENABLED);
 }
+async function denied(c,phone,created){
+  const relay=liveScheduledRelayKey();
+  if(!relay||!c)return true;
+  return blocked(pool,c.key,relay,c.route,phone,await scheduledContactOptedOut(relay,phone),created);
+}
 async function eligible(c,phone,p,initial=false) {
   const relay=liveScheduledRelayKey();
   if (!enabled() || !relay || !phone.startsWith(c.route.prefix) ||
-      await scheduledContactOptedOut(relay,phone)) return false;
+      await denied(c,phone,p.confirmed)) return false;
   if (initial && !p.paid && !await canBookMed(pool,phone,nextMed(p,Date.now()))) return false;
   return medTemplatesReady(c, p.language, initial, graph);
 }
@@ -27,6 +33,12 @@ export function confirmMed(req,res) {
 export function inboundMed(payload,secret,handled) {
   // STOP must still work when new bookings or delivery are disabled.
   return inboundSchedule(payload,secret,handled,async(db,k,route,m,reply)=>{
+    const choice=await medChoice(db,k,route,m);
+    if(choice?.allow)return true;
+    if (m.payload?.endsWith(":yes") && m.payload.startsWith("med:") && enabled()) {
+      const row=await store.read(db,store.owner(k,m.from).id);
+      if(!row?.pending || await denied({key:k,route},m.from,row.pending.created))return true;
+    }
     if (m.payload?.startsWith("med:") && !m.payload.startsWith("med:later:") && !enabled()) return true;
     return store.receive(db,k,route,m,reply);
   }, enabled() ? medReceipt : undefined);
@@ -39,10 +51,7 @@ export async function runMed() {
     runSchedule(purpose,row=>dispatchMed(row,deps)),
     dispatchNotices(events,{...deps,graph,
       enabled:()=>noticesEnabled(process.env,enabled),
-      optedOut:async phone=>{
-        const relay=liveScheduledRelayKey();
-        return !relay || await scheduledContactOptedOut(relay,phone);
-      }
+      optedOut:(phone,created)=>denied(forPhone(phone),phone,created)
     })
   ]);
   if (results.some(r=>r.status==="rejected")) throw Error("Med dispatch incomplete");

@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.stubEnv("META_VYVA_FRANCE_ACCESS_TOKEN", "fixture");
   vi.stubEnv("META_FR_APP_SECRET", "fixture");
   vi.stubGlobal("fetch", fetchMock.mockReset().mockRejectedValue(new Error("Unexpected network")));
-  query.mockReset().mockImplementation(async (sql:string) => ({ rows: sql.includes("as available") ? [] : [{ id: "fixture" }] }));
+  query.mockReset().mockImplementation(async (sql:string) => ({ rows: (sql.includes("as available")||sql.includes("select metadata")) ? [] : [{ id: "fixture" }] }));
   optedOut.mockReset().mockResolvedValue(false);
   graph.mockReset();
 });
@@ -93,7 +93,7 @@ for (const country of ["FR", "ES"] as const) {
         })) };
       });
       expect((await request(phone,language)).sendStatus).toHaveBeenCalledWith(409);
-      expect(query).toHaveBeenCalledTimes(1);
+      expect(query).toHaveBeenCalledTimes(2);
       expect(graph).toHaveBeenCalledTimes(1);
       pending = false;
       const result = await request(phone,language);
@@ -114,5 +114,6 @@ it("blocks opted-out contacts and disabled scheduling before any provider operat
   expect((await request("+34600000000","fr")).sendStatus).toHaveBeenCalledWith(503);
   await runMed();
   expect(graph).not.toHaveBeenCalled();
-  expect(query).not.toHaveBeenCalled();
+  expect(query).toHaveBeenCalledTimes(1);
+  expect(query.mock.calls[0][0]).toContain("select metadata");
 });
