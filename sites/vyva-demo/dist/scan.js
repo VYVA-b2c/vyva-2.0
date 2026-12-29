@@ -20,7 +20,7 @@ const medicineScan=(()=>{
  confirm:'I checked these details against the original|J’ai vérifié ces données sur l’original|He comprobado estos datos con el original|Ich habe diese Angaben mit dem Original verglichen|Confirmei estes dados no original',
  use:'Use checked details|Utiliser les données vérifiées|Usar datos revisados|Geprüfte Angaben übernehmen|Usar dados verificados',
  remove:'Remove|Retirer|Quitar|Entfernen|Remover',
- fail:'Couldn’t read this photo. Try a clear photo of printed text or type the details below.|Photo illisible. Photographiez le texte imprimé ou saisissez les données ci-dessous.|No se pudo leer. Pruebe otra foto del texto impreso o escriba los datos abajo.|Foto nicht lesbar. Bitte Druckschrift fotografieren oder Angaben unten eintragen.|Não foi possível ler. Tente outra foto do texto impresso ou escreva os dados abaixo.',
+ fail:'Couldn’t read the medicine name. Try a close-up of the name or enter it manually.|Nom du médicament illisible. Photographiez le nom de près ou saisissez-le.|No se pudo leer el nombre. Haga una foto más cerca o escríbalo a mano.|Name nicht erkannt. Fotografieren Sie den Namen aus der Nähe oder geben Sie ihn ein.|Não foi possível ler o nome. Fotografe o nome de perto ou escreva-o.',
  retry:'Try another photo|Autre photo|Otra foto|Anderes Foto|Outra foto',
  limit:'Too many medicines or too much text. Scan a smaller section.|Trop de données. Scannez une zone plus petite.|Demasiados datos. Escanee una sección menor.|Zu viele Angaben. Bitte kleineren Bereich scannen.|Demasiados dados. Leia uma secção menor.',
  save:'Finish this medicine before scanning another.|Terminez ce médicament avant de continuer.|Termine este medicamento antes de escanear otro.|Bitte zuerst dieses Medikament fertigstellen.|Termine este medicamento antes de ler outro.',
@@ -48,18 +48,29 @@ const medicineScan=(()=>{
    }
    const rows=[]
    let current=null
-   const strength=/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|[μµu]g|g|ml|iu|ui|ie|%)\b(?:\s*\/\s*(?:\d+(?:[.,]\d+)?\s*)?(?:ml|g|mg)\b)?/iu
    const privateLine=/^(?:patient|paciente|name|nom|nome|nombre|geburt|date|doctor|docteur|dr\.?|tel|address|adresse|dirección|morada|arzt|pharmacie|id|nif|nss|dob|prescription|ordonnance|receta|rezept|receita)\b/iu
+   const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').replace(/[®™]/g,'').trim().replace(/\s+/g,' ').toLowerCase()
+   const plausible=s=>s.length<=180&&/\p{L}{3}/u.test(s)&&
+     !/^(?:de|del|du|des|dos|das|der|die|von|the|of|for|per|par|con|com|colirio|collyre|drops|solution|solucion|envase|unidosis|frasco|bottle|contiene|contains|contenu|contenido|volume|volumen|ml|mg)\b/i.test(fold(s))
+   const known=name=>{
+     if(!plausible(name))return false
+     const prefix=fold(name)
+     return [window.vyvaMedicineNames,window.vyvaFrenchNames].some(list=>list?.some(n=>{
+       const item=fold(n)
+       return item===prefix||item.startsWith(prefix+' ')||item.startsWith(prefix+',')
+     }))
+   }
+   // A container volume alone is not a strength. Preserve printed concentrations.
+   const unit=String.raw`(?:mcg|[μµu]g|mg|g|iu|ui|ie|%)`
+   const amount=String.raw`\d+(?:[.,]\d+)?\s*`
+   const measure=amount+unit+'(?:\\s*\\/\\s*(?:'+amount+')?(?:ml|l|g|mg))?'
+   const strength=new RegExp('\\b'+measure+'(?:\\s*[+/]\\s*'+measure+')*(?![\\p{L}\\d])','iu')
    const all=Array.from(lines.values())
    for(let i=0;i<all.length;i++){
      const row=all[i]
-     // Join a separate strength line only if the printed name also occurs in a local catalogue.
      const next=all[i+1]
-     if(next&&strength.exec(next.text)?.index===0&&!strength.test(row.text)&&row.text.length>=3&&!privateLine.test(row.text)){
-       const prefix=row.text.toLowerCase()+' '
-       if([window.vyvaMedicineNames,window.vyvaFrenchNames].some(list=>list?.some(n=>n.toLowerCase().startsWith(prefix)))){
-         row.text+=' '+next.text;row.weak||=next.weak;i++
-       }
+     if(next&&strength.exec(next.text)?.index===0&&!strength.test(row.text)&&!privateLine.test(row.text)&&known(row.text)){
+       row.text+=' '+next.text;row.weak||=next.weak;i++
      }
      if(privateLine.test(row.text)||row.text.includes('@')){current=null;continue}
      for(const raw of row.text.split(/\s*[;|]\s*/)){
@@ -71,26 +82,34 @@ const medicineScan=(()=>{
          if(current&&(!box||idx===1)){
            const key=keys[idx]
            if(current[key]||current.conflicts?.has(key)){current.weak=true;current[key]='';(current.conflicts??=new Set()).add(key)}
+           else if(key==='strength'&&!strength.test(value))current.weak=true
            else current[key]=value
            current.weak||=row.weak
          }
          continue
        }
        const match=strength.exec(value)
-       if(idx===0||(match&&match.index>1&&/^\p{L}/u.test(value)&&! /^(take|prendre|tomar|tome|einnehmen|aplicar|inject|injecter|apply|dose|dosis|contains|contient|contiene|enthält|contém)\b/iu.test(value))){
-         const name=match?value.slice(0,match.index).trim():value
-         if(!name||name.length>180){current=null;continue}
-         // Keep combined strengths and qualifiers intact. Never infer a dose from strength.
-         const printed=match?value.slice(match.index).trim():''
-         const parts=printed.split(/\s+(?=(?:take|prendre|tomar|tome|einnehmen|aplicar|apply)\s)/iu)
-         current={name,strength:parts.shift(),weak:row.weak}
-         if(parts.length&&!box)current.instructions=parts.join(' ')
+       const volume=/\b\d+(?:[.,]\d+)?\s*ml\b/iu.exec(value)
+       const cut=match?.index??volume?.index??value.length
+       const name=value.slice(0,cut).replace(/[®™,:;\s-]+$/gu,'').trim()
+       if(idx===0||((box||match)&&known(name))){
+         if(!plausible(name)){current=null;continue}
+         // Copy only what was printed. Never fill a strength from a catalogue.
+         const tail=match?value.slice(match.index+match[0].length).trim():''
+         const ambiguous=/^(?:[+/]|\d)/.test(tail)
+         current={name,strength:ambiguous?'':(match?.[0]||''),weak:row.weak||ambiguous}
+         if(!box&&/^(take|prendre|tomar|tome|einnehmen|aplicar|apply)\s/iu.test(tail))current.instructions=tail
          rows.push(current)
        }else if(current&&!box&&/^(take|prendre|tomar|tome|einnehmen|aplicar|apply)\s/iu.test(text)){
          current.instructions=[current.instructions,text].filter(Boolean).join(' ')
          current.weak||=row.weak
        }else if(text)current=null
      }
+   }
+   if(box&&rows.length>1){
+     const distinct=new Set(rows.map(r=>fold(r.name)))
+     if(distinct.size!==1||new Set(rows.map(r=>r.strength).filter(Boolean)).size>1)return []
+     return [rows.find(r=>r.strength)||rows[0]]
    }
    return rows
  }

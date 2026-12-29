@@ -57,3 +57,5 @@
 .rxDialog input::placeholder{color:#745225;opacity:1}
 .rxDialog :focus-visible{outline:3px solid #7034af;outline-offset:2px}
 
+.rxDialog .rxRead>label:not(.rxCheck),.rxDialog>label{display:block;width:100%;min-width:0;box-sizing:border-box;overflow-wrap:normal;word-break:normal;text-align:left}
+.rxDialog .rxRead>label input[type=text]{min-width:0;width:100%;max-width:100%}
