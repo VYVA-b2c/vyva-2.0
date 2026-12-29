@@ -144,15 +144,15 @@ export function message(phone,p,nonce){
 }
 
 const deadline = {
-  en:"Med Manager trial ends", fr:"Fin de l’essai Med Manager", es:"Fin de la prueba de Med Manager",
-  de:"Ende des Med Manager-Tests", pt:"Fim do período experimental do Med Manager",
+  en:"VYVA trial ends", fr:"Fin de l’essai VYVA", es:"Fin de la prueba de VYVA",
+  de:"Ende des VYVA-Tests", pt:"Fim do período experimental do VYVA",
 };
 const unavailable = {
-  en:"No reminders are available for this schedule within your Med Manager trial.",
-  fr:"Aucun rappel possible à ces horaires pendant votre essai Med Manager.",
-  es:"No hay recordatorios disponibles para este horario durante tu prueba de Med Manager.",
-  de:"Für diesen Zeitplan sind im Med Manager-Test keine Erinnerungen verfügbar.",
-  pt:"Não há lembretes disponíveis para este horário durante o período experimental do Med Manager.",
+  en:"No reminders are available for this schedule within your VYVA trial.",
+  fr:"Aucun rappel possible à ces horaires pendant votre essai VYVA.",
+  es:"No hay recordatorios disponibles para este horario durante tu prueba de VYVA.",
+  de:"Für diesen Zeitplan sind im VYVA-Test keine Erinnerungen verfügbar.",
+  pt:"Não há lembretes disponíveis para este horário durante o período experimental do VYVA.",
 };
 
 const medStop=/^(stop|baja|arrêt|arreter|arrêter|cancelar|annuler|parar|stopp|abbrechen)( vyva| med)?[.!]?$/iu;

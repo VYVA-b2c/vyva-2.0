@@ -1,3 +1,5 @@
+import { validName } from "../lib/medNotices.mjs";
+import { trialBranch, trialVoice, reserve, settle } from "../lib/consumerTrial.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   whatsappVoice, whatsappTemplate, whatsappTemplateReady, whatsappVoiceButton,
@@ -209,7 +211,13 @@ export async function confirmSchedule(req, res, plan, eligible, request) {
     !req.is("application/json")
   )
     return res.sendStatus(403);
-  const p = plan(req.body);
+  const {trialOfferName,...body} = req.body ?? {};
+  const p = plan(body);
+  if (trialOfferName !== undefined) {
+    if (!p || res.locals?.accountBooking || !validName(trialOfferName)) return res.sendStatus(400);
+    p.trialOffers=true;
+    p.firstName=trialOfferName;
+  }
   if (!p) return res.sendStatus(400);
   delete p.subscriber;
   if (res.locals?.accountBooking?.subscriber) p.subscriber = res.locals.accountBooking.subscriber;
@@ -281,6 +289,8 @@ export async function finishBrain(event) {
   if (!c) return;
   const { id } = owner(c.key, phone);
   const p = (await read(pool, id))?.active;
+  if (p?.trial && p.line === c.route.line && outcome(p,event,c.route,agent(),phone,Date.now()))
+    await settle(pool,p,event.type === "call_initiation_failure" ? 0 : d.metadata?.call_duration_secs);
   if (p && p.line === c.route.line)
     await modify(id, p.call, (current) => {
       const result = outcome(current, event, c.route, agent(), phone, Date.now());
@@ -351,7 +361,8 @@ async function deliver({ id, metadata: old }) {
   const current = async () =>
     Date.now() - p.due < 120000 &&
     (await read(pool, id))?.active?.call === state.call;
-  if ((token || voiceTicket) && (await current())) {
+  if ((token || voiceTicket) && (await current()) &&
+      await reserve(pool,state,phone,"brain:"+state.call)) {
     const receipt = await send(c, {
       messaging_product: "whatsapp",
       to: phone.slice(1),
@@ -376,7 +387,7 @@ async function deliver({ id, metadata: old }) {
   if (p.channel !== "phone" || !(await current())) return;
   const firstName = scheduledBrainFirstName(p, c.key);
   const [hello, introduction] = scheduledGreetings[p.language];
-  const result = await voice("sip-trunk/outbound-call", {
+  const body = {
     agent_id: agent(),
     agent_phone_number_id: c.route.line,
     to_number: phone,
@@ -391,6 +402,8 @@ async function deliver({ id, metadata: old }) {
         appointment_id: state.call,
         preferred_language: p.language,
         session_id: state.session,
+        // The shared agent falls back to B2B client tools if this string is absent.
+        scheduled_whatsapp: "false",
         session_mode: p.mode,
         voice_games:
           spoken.ready.join(",") || "none",
@@ -402,7 +415,10 @@ async function deliver({ id, metadata: old }) {
         attempt: p.attempt + 1,
       },
     },
-  });
+  };
+  if (!await trialVoice(pool,state,phone,state.call,body.agent_id,undefined,body.conversation_initiation_client_data) ||
+      (state.trial && !await current())) return;
+  const result = await voice("sip-trunk/outbound-call", body);
   if (result.success !== true || !result.conversation_id)
     throw Error("Missing voice receipt");
   await modify(id, state.call, (v) => ({
@@ -482,8 +498,11 @@ export async function connectBrainWhatsApp(call, sender) {
   try {
     const agentId = agent();
     if (!/^agent_[a-z0-9]+$/.test(agentId ?? "") || agentId === checkinAgent) throw Error("Missing scheduled agent");
-    const info = await voice("agents/" + agentId);
+    const trialId = trialBranch(p,agentId);
+    const info = await voice("agents/" + agentId + (trialId ? "?branch_id=" + trialId : ""));
+    if (trialId && !info.version_id) throw Error("Missing trial version");
     if (info.agent_id !== agentId || !supportsWhatsAppWorkflow(info)) throw Error("WhatsApp agent workflow unavailable");
+    if (!await trialVoice(pool,p,phone,p.call,agentId,info)) throw Error("Call unavailable");
     const versionId = info.version_id;
     const query = new URLSearchParams({ agent_id: agentId, version_id: versionId });
     const { signed_url: signedUrl } = await voice("conversation/get-signed-url?" + query);
@@ -680,7 +699,7 @@ function reportDestination(schedule, play) {
   const phone = reveal(key(), active.number);
   if (!phone) return;
   const c = forPhone(phone);
-  if (c?.route.phoneId === play.sender && owner(c.key, phone).id === play.scheduleId) return { c, phone };
+  if (c?.route.phoneId === play.sender && owner(c.key, phone).id === play.scheduleId) return { c, phone, active };
 }
 
 async function sendPlayReport(play) {
@@ -711,6 +730,7 @@ async function sendPlayReport(play) {
   );
   // Recheck after the provider preflight so an intervening STOP blocks delivery.
   if (!reportDestination(await read(pool, play.scheduleId), play) || await scheduledContactOptedOut(relay, phone)) return;
+  if (!await reserve(pool,destination.active,phone,"report:"+token)) return;
   await send(c, {
     messaging_product: "whatsapp", to: phone.slice(1), type: "template",
     template: {

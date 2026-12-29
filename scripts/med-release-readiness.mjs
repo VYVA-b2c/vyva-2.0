@@ -14,7 +14,7 @@ const result={delivery:"off",relay:!!relay,account:env.ACCOUNT_ACTIVITIES_ENABLE
 try {
   const who=randomUUID();
   result.unownedDenied=(await paidOwner(pool,who,randomUUID()))===null;
-  await pool.query("select t.ends_at,d.ticket from vyva_private.med_trial t,vyva_private.med_delivery d limit 0");
+  await pool.query("select u.ends_at,u.claims,t.ends_at,d.ticket from vyva_private.consumer_trial u,vyva_private.med_trial t,vyva_private.med_delivery d limit 0");
   result.tables=true;
 } catch { result.database="failed"; }
 for (const [country,phone,account] of [["ES","+34600000000","1154439700568227"],["FR","+33600000000","1851759699426948"]]) {
@@ -30,6 +30,14 @@ for (const [country,phone,account] of [["ES","+34600000000","1154439700568227"],
     if (!r.ok) continue;
     const catalog=await r.json();
     if (catalog.paging?.next || !Array.isArray(catalog.data)) continue;
+    for (const kind of ["ending","ended"]) {
+      const url="https://graph.facebook.com/v27.0/"+account+"/message_templates?name="+registration("en",kind).name+
+        "&fields=id,name,language,category,status,components&limit=100";
+      const response=await fetch(url,{method:"GET",redirect:"error",signal:AbortSignal.timeout(10000),headers:{authorization:"Bearer "+env[c.route.tokenEnv]}});
+      const extra=await response.json();
+      if(!response.ok || extra.paging?.next || !Array.isArray(extra.data)) throw Error("Incomplete template set");
+      catalog.data.push(...extra.data);
+    }
     const key=randomBytes(32).toString("hex");
     for(const language of ["en","fr","es","pt","de"]) {
       const pair=await medTemplatesReady(c,language,true,async()=>catalog);

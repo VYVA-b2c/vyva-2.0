@@ -13,6 +13,11 @@ export function premiumTrialEndsAt(from = new Date()) {
 }
 
 export function premiumTrialProfilePatch(from = new Date()) {
+  // Consumer setup alone must not grant a second, account-level trial.
+  // The first confirmed activity owns the shared clock. Explicit admin
+  // grants retain their separate contract.
+  if (process.env.B2C_PUBLIC_TRIAL === "true")
+    return { subscription_tier: "free", subscription_status: "active", trial_ends_at: null };
   return {
     subscription_tier: "premium",
     subscription_status: "trial",

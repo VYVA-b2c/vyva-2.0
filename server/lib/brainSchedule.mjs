@@ -1,4 +1,4 @@
-import { keepSchedule, trialUnavailable } from "./consumerTrial.mjs";
+import { keepSchedule, trialUnavailable, activateTrial } from "./consumerTrial.mjs";
 import { createHmac, randomUUID, randomBytes } from "node:crypto";
 import { voiceKeys, touchKeys } from "./brainCoach/replenish.mjs";
 import { nextDue, inviteBody, protect, reveal } from "./publicCheckin.mjs";
@@ -242,8 +242,9 @@ export function scheduleStore({
   specificPattern,
   buildInvitation,
   nextOccurrence = next,
-  activate = () => ({}),
-  protectExisting = () => false,
+  activate = (db,phone,due,p) => activateTrial(db,phone,due,p.subscriber),
+  protectExisting = (key,old,p) => process.env.B2C_PUBLIC_TRIAL === "true" &&
+    (!p.subscriber || old.subscriber?.binding !== p.subscriber.binding),
   confirmation = (p) => copy[p.language][0],
   unavailable = (p) => trialUnavailable[p.language],
 }) {

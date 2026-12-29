@@ -152,6 +152,8 @@ router.post("/create-checkout", async (req, res) => {
   if (!plan) return res.status(404).json({ error: "Plan not found" });
   if (packagePlan(plan.plan_id)) return res.status(400).json({error:"Choose Essential, Plus or Premium directly to use account-bound checkout"});
 
+  if (process.env.B2C_PUBLIC_TRIAL === "true" && plan.trial_days)
+    return res.status(409).json({error:"Choose a VYVA package to continue your shared trial services."});
   const price = planPrice(plan, currency);
   if (price === 0) {
     const trialEndsAt = plan.trial_days ? new Date(Date.now() + plan.trial_days * 86400000) : null;

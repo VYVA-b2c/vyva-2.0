@@ -18,7 +18,7 @@ import { z } from "zod";
 import { notifyElderOfProxySetup } from "../services/notifications.js";
 import { dispatchCommunicationsByIds } from "../services/communicationDispatcher.js";
 import { getActiveProfileContext, isMissingAccountProfileLinkColumnError, requireActiveProfileId } from "../lib/profileAccess.js";
-import { premiumTrialEndsAt, premiumTrialProfilePatch } from "../lib/premiumTrial.js";
+import { premiumTrialProfilePatch } from "../lib/premiumTrial.js";
 import { isRelationSchemaUnavailableError } from "../lib/dbCompatibility.js";
 import { selectProfileByDatabaseColumns } from "../lib/profileReadCompatibility.js";
 import {
@@ -241,7 +241,7 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
     const isSelf = parsed.data.setup_for === "self";
     const profileId = isSelf ? accountUserId : crypto.randomUUID();
     const now = new Date();
-    const trialEndsAt = premiumTrialEndsAt(now);
+    const trialPatch = premiumTrialProfilePatch(now);
 
     await upsertProfileToleratingMissingColumns({
       id: profileId,
@@ -252,7 +252,7 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
       language: parsed.data.language,
       language_preference: parsed.data.language,
       deployment: "standard",
-      subscription_status: "trial",
+      subscription_status: process.env.B2C_PUBLIC_TRIAL === "true" ? "active" : "trial",
       subscription_tier: "free",
       account_status: "enabled",
       role: "user",
@@ -268,8 +268,7 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
       language: parsed.data.language,
       language_preference: parsed.data.language,
       deployment: "standard",
-      subscription_status: "trial",
-      subscription_tier: "free",
+      ...(process.env.B2C_PUBLIC_TRIAL === "true" ? {} : {subscription_status:"trial", subscription_tier:"free"}),
       account_status: "enabled",
       role: "user",
       country_code: "ES",
@@ -280,15 +279,11 @@ onboardingRouter.post("/start-profile", async (req: Request, res: Response) => {
 
     await upsertOptionalProfileMetadata({
       id: profileId,
-      subscription_status: "trial",
-      subscription_tier: "premium",
-      trial_ends_at: trialEndsAt,
+      ...trialPatch,
       onboarding_channel: isSelf ? "web_form" : "proxy_web",
       current_stage: "stage_1_identity",
     }, {
-      subscription_status: "trial",
-      subscription_tier: "premium",
-      trial_ends_at: trialEndsAt,
+      ...(process.env.B2C_PUBLIC_TRIAL === "true" ? {} : trialPatch),
       onboarding_channel: isSelf ? "web_form" : "proxy_web",
       current_stage: "stage_1_identity",
       updated_at: now,
@@ -754,7 +749,7 @@ onboardingRouter.post("/basics", async (req: Request, res: Response) => {
       .limit(1);
 
     const currentStage = existing[0]?.current_stage ?? "stage_1_identity";
-    const shouldInitializePremiumTrial = !hasText(existing[0]?.full_name);
+    const shouldInitializePremiumTrial = process.env.B2C_PUBLIC_TRIAL !== "true" && !hasText(existing[0]?.full_name);
     // Only advance to stage_2 if the user hasn't progressed further yet.
     const nextStage: OnboardingStage =
       stageIndex(currentStage) > stageIndex("stage_1_identity")
