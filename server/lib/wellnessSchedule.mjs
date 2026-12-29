@@ -50,8 +50,17 @@ export const store = scheduleStore({
     ],
   },
 });
-const voiceKeys =
-  "garden relax ground seated-tai-chi seated-yoga morning evening".split(" ");
+// Planning estimates for the voice guide, not playback cutoffs or measured runtimes.
+const voiceSeconds = {
+  garden: 120,
+  relax: 180,
+  ground: 180,
+  "seated-tai-chi": 240,
+  "seated-yoga": 240,
+  morning: 180,
+  evening: 180,
+};
+const voiceKeys = Object.keys(voiceSeconds);
 const standing =
   "tai-chi sit-to-stand heel-raises wall-push-ups side-steps".split(" ");
 const touchKeys = [
@@ -62,6 +71,7 @@ const touchKeys = [
 ];
 const convert = (obj, k) =>
   typeof k === "string" && Object.hasOwn(obj, k) ? obj[k] : undefined;
+import { localDay } from "./scheduleZone.mjs";
 export function wellnessPlan(b, now = Date.now()) {
   if (
     !b ||
@@ -81,12 +91,14 @@ export function wellnessPlan(b, now = Date.now()) {
     b.rythme,
   );
   const channel = convert({ appel: "phone", whatsapp: "whatsapp" }, b.canal);
-  const minutes = Number(b.duree);
+  // Older clients and existing bookings keep their explicit session budgets.
+  const timed = b.duree !== undefined;
   if (
     !position ||
     !pace ||
-    !["5", "10", "15", "20", "30"].includes(String(b.duree)) ||
-    Array.isArray(b.duree)
+    (timed &&
+      (!["number", "string"].includes(typeof b.duree) ||
+        !["5", "10", "15", "20", "30"].includes(String(b.duree))))
   )
     return;
   if (
@@ -104,6 +116,7 @@ export function wellnessPlan(b, now = Date.now()) {
       language: b.language,
       days: Array.from(b.jours, Number),
       time: b.heure,
+      timeZone: b.timeZone,
       start: b.debut,
       end: b.fin === "sans_fin" ? null : b.fin,
       channel,
@@ -121,7 +134,7 @@ export function wellnessPlan(b, now = Date.now()) {
     (position === "seated" && p.games.some((id) => standing.includes(id)))
   )
     return;
-  return { ...p, position, pace, minutes };
+  return { ...p, position, pace, ...(timed ? { minutes: Number(b.duree) } : {}) };
 }
 const openings = {
   en: "Hello, this is VYVA, your virtual companion, calling for your wellness session. Is this still a good moment?",
@@ -131,6 +144,7 @@ const openings = {
   pt: "Olá, é a VYVA, a sua companheira virtual, para a sua sessão de bem-estar. Continua a ser uma boa altura?",
 };
 const subset = (p, keys) => p.games.filter((id) => keys.includes(id));
+const legacySeconds = (p) => p.minutes * (p.mode === "dual" ? 30 : 60);
 export function callBody(p, route, phone) {
   const voice = subset(p, voiceKeys),
     touch = subset(p, touchKeys);
@@ -156,7 +170,11 @@ export function callBody(p, route, phone) {
         position: p.position,
         pace: p.pace,
         duration_seconds:
-          p.mode === "touch" ? 60 : p.minutes * (p.mode === "dual" ? 30 : 60),
+          p.mode === "touch"
+            ? 60
+            : p.minutes !== undefined
+              ? legacySeconds(p)
+              : voice.reduce((seconds, id) => seconds + voiceSeconds[id], 0),
         attempt: p.attempted + 1,
         player_connected: "no",
         visit_context: "No prior information.",
@@ -173,7 +191,7 @@ export const sessionData = (p) => ({
   position: p.position,
   pace: p.pace,
   language: p.language,
-  duration_seconds: p.minutes * (p.mode === "dual" ? 30 : 60),
+  ...(p.minutes !== undefined ? { duration_seconds: legacySeconds(p) } : {}),
 });
 export const kind = (p) => (p.channel === "phone" ? "touch" : p.mode);
 export const templateName = (p) => "vyva_wellness_" + kind(p) + "_v1";
@@ -259,9 +277,7 @@ export function tapped(p, m, route, now) {
     stamp >= p.expires
   )
     return;
-  const day = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Paris",
-  }).format(now);
+  const day = localDay(now, p.timeZone);
   return {
     ...p,
     tap: null,

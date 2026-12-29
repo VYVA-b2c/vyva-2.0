@@ -266,6 +266,7 @@ const SubscriptionSettings = () => {
             </section>
             {alternatives.length > 0 && (
               <section>
+                <p className="mb-3 px-1 text-vyva-text-2">One VYVA subscription covers the services in your plan. Med Manager is included in Essential, Plus and Premium. Your seven-day VYVA trial is shared across eligible services and ends without an automatic charge.</p>
                 <h2 className="mb-2 px-1 text-[18px] font-bold">{current ? "Other plans" : "Choose a plan"}</h2>
                 {showCurrencies && (
                   <div className="mb-3 flex rounded-full border border-vyva-border bg-white p-1">

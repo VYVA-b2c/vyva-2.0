@@ -29,9 +29,10 @@ export async function signToken(userId: string, expiresIn = "30d"): Promise<stri
     .sign(JWT_SECRET);
 }
 
-export async function verifyToken(token: string): Promise<string | null> {
+export async function verifyToken(token: string, sessionOnly = false): Promise<string | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
+    if (sessionOnly && (payload.aud !== undefined || payload.token_type !== undefined || !payload.exp)) return null;
     return typeof payload.sub === "string" ? payload.sub : null;
   } catch {
     return null;

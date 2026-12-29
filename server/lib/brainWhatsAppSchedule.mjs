@@ -55,7 +55,16 @@ const leadingArticle = {
   pt: /^(?:o|a|os|as|um|uma|uns|umas) /u,
 };
 
-export async function voiceFeedback(practice, { itemId, questionIndex, answer }, numericScore) {
+// Match a complete affirmative reply, never a keyword inside a longer claim.
+const recallFrames = {
+  en: /^(?:it was|it is|the answer is) /u,
+  es: /^(?:era|fue|la respuesta es) /u,
+  fr: /^(?:c['’]était|c['’]est|la réponse est) /u,
+  de: /^(?:es war|das war|die antwort ist) /u,
+  pt: /^(?:era|foi|a resposta é) /u,
+};
+
+export async function voiceFeedback(practice, { itemId, questionIndex, answer, grounded }, numericScore) {
   const item = practice.items.find(({ id }) => id === itemId);
   if (!item || !Number.isSafeInteger(questionIndex) || questionIndex < 0 ||
       questionIndex >= Math.max(1, item.questions.length) || typeof answer !== "string" ||
@@ -82,7 +91,35 @@ export async function voiceFeedback(practice, { itemId, questionIndex, answer },
   const article = leadingArticle[practice.language];
   if (variants.includes(candidate) || (article && variants.includes(candidate.replace(article, ""))))
     return { feedback: "correct" };
-  if (key.reject?.map(words).includes(candidate)) return { feedback: "incorrect", reviewAnswer: key.primary };
+  const stripArticle = (value) => article ? value.replace(article, "") : value;
+  const frame = item.activity === "immediate_story_recall" ? recallFrames[practice.language] : undefined;
+  const bare = stripArticle(frame ? candidate.replace(frame, "") : candidate);
+  if (variants.includes(bare)) return { feedback: "correct" };
+  // A complete, verified answer is scored against the accepted answers.
+  if (grounded === true && variants.length && /\p{L}/u.test(bare)) {
+    const tokens = value => value.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+    const reply = tokens(bare);
+    const matches = variants.some(variant => {
+      const expected = tokens(stripArticle(variant));
+      if (!expected.length) return false;
+      return reply.some((_, index) => expected.every((word, offset) => {
+        const actual = reply[index + offset];
+        if (word === actual) return true;
+        if (practice.language !== "en" || !actual || word.length < 3 || actual.length < 3) return false;
+        return actual + "s" === word || word + "s" === actual;
+      }));
+    });
+    const uncertain = /^(?:no|yes|maybe|unknown|skip|stop|i don['’]t know|sí|si|oui|non|ja|nein|sim|não|peut-être|talvez|quizás|quizá|vielleicht)$/u;
+    if (uncertain.test(bare)) return { feedback: "unclear" };
+    return matches ? { feedback: "correct" }
+      : { feedback: "incorrect", reviewAnswer: key.primary ?? key.details?.[questionIndex]?.variants?.[0] };
+  }
+  // Existing signed clients may omit the transcript-grounding marker.
+  if (key.reject?.map(words).map(stripArticle).includes(bare))
+    return { feedback: "incorrect", reviewAnswer: key.primary };
+  const rejected = key.details?.[questionIndex]?.reject ?? [];
+  if (rejected.map(words).map(stripArticle).includes(bare))
+    return { feedback: "incorrect", reviewAnswer: key.details[questionIndex].variants[0] };
   return { feedback: "unclear" };
 }
 
@@ -134,4 +171,16 @@ export function verifyMediaEvent(key, kind, raw, signature, now = Date.now()) {
     if (Number.isSafeInteger(data.issued) && Math.abs(now - data.issued) < 60000 &&
         digestPattern.test(data.occurrence) && sessionIdPattern.test(data.sessionId)) return data;
   } catch { /* Invalid signed event. */ }
+}
+
+// A verified-device link must be made to this exact private booking.
+// A recurring booking retains its subject but a replacement never inherits it.
+// No consent or identity is inferred here. The memory service checks both.
+export function bookingMemorySubject(env, recipient, confirmed) {
+  if (env.SCHEDULED_MEMORY_ENABLED !== "true" || typeof recipient !== "string" ||
+      !digestPattern.test(recipient) || !Number.isSafeInteger(confirmed) || confirmed <= 0 ||
+      !digestPattern.test(env.B2C_CHECKIN_SCHEDULE_KEY ?? "")) return {};
+  const subject = createHmac("sha256", env.B2C_CHECKIN_SCHEDULE_KEY)
+    .update("brain-whatsapp-booking-v1:" + recipient + ":" + confirmed).digest("hex");
+  return subject === env.SCHEDULED_MEMORY_PILOT_SUBJECT ? { memorySubject: subject } : {};
 }

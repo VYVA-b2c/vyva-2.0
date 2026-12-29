@@ -304,7 +304,7 @@ async function createInitialSignupProfile(
     language,
     language_preference: language,
     deployment: "standard",
-    subscription_status: "trial",
+    subscription_status: process.env.B2C_PUBLIC_TRIAL === "true" ? "active" : "trial",
     subscription_tier: "free",
     account_status: "enabled",
     role: "user",
@@ -320,8 +320,7 @@ async function createInitialSignupProfile(
     language,
     language_preference: language,
     deployment: "standard",
-    subscription_status: "trial",
-    subscription_tier: "free",
+    ...(process.env.B2C_PUBLIC_TRIAL === "true" ? {} : {subscription_status:"trial", subscription_tier:"free"}),
     account_status: "enabled",
     role: "user",
     country_code: "ES",
@@ -338,7 +337,7 @@ async function createInitialSignupProfile(
   }, {
     onboarding_channel: isSelf ? "web_form" : "proxy_web",
     current_stage: "stage_1_identity",
-    ...trialPatch,
+    ...(process.env.B2C_PUBLIC_TRIAL === "true" ? {} : trialPatch),
     updated_at: now,
   }, "[auth/register]");
 

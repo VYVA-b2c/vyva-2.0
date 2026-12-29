@@ -12,13 +12,22 @@ function practiceWizard(w){
  const ongoing='sans_fin'
  const ongoingLabel='Jusqu’à ce que j’arrête'
  const durations={7:'1 semaine',14:'2 semaines',28:'4 semaines'}
- const labels={mode:'Mode',jeux:'Jeux',niveau_voix:'Niveau oral',niveau_ecran:'Niveau tactile',jours:'Jours',heure:'Heure de Paris',debut:'Début',fin:'Fin',canal:'Rappel',tentatives:'Si je ne réponds pas',delai:'Délai entre deux essais'}
+ const labels={mode:'Mode',jeux:'Jeux',niveau_voix:'Niveau oral',niveau_ecran:'Niveau tactile',jours:'Jours',heure:'Heure locale',debut:'Début',fin:'Fin',canal:'Rappel',tentatives:'Si je ne réponds pas',delai:'Délai entre deux essais'}
  const questions={mode:'Comment aimeriez-vous jouer ?',jeux:'Quels jeux vous tentent ?',niveau_voix:'Quel niveau pour les jeux à voix haute ?',niveau_ecran:'Quel niveau pour les jeux sur écran ?',jours:'Quels jours aimeriez-vous jouer ?',heure:'À quelle heure ?',debut:'Quand souhaitez-vous commencer ?',fin:'Pendant combien de temps ?',canal:'Comment vous rappeler la séance ?',tentatives:'Si je ne réponds pas',delai:waitAsk,ok:'Tout vous convient ?'}
  if(w){
   const {jours,heure,debut,fin,canal,tentatives,delai}=labels
   for(const k of Object.keys(labels))delete labels[k]
   Object.assign(labels,w.labels,{jours,heure,debut,fin,canal,tentatives,delai})
   Object.assign(questions,w.questions)
+ }
+ labels.canal='Accès à la séance'
+ questions.canal='Comment souhaitez-vous recevoir votre séance ?'
+ function delivery(channel){
+  const link=w?'Lien vidéo sur WhatsApp':'Lien de jeu sur WhatsApp'
+  if(channel==='appel')return d.mode==='voix'?channels.appel:channels.appel+' + '+link
+  if(d.mode==='ecran')return link
+  const voice=w?'Demande de rappel sur WhatsApp':'Appel à lancer sur WhatsApp'
+  return d.mode==='duo'?voice+' + '+link:voice
  }
  let d={},done=false,edit='',voice=false,notify=()=>{}
  const enabled=(m,x=d)=>x.mode===m||x.mode==='duo'
@@ -29,7 +38,7 @@ function practiceWizard(w){
  const parisTime=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
  function earliestStart(x,now=new Date()){
   const today=paris.format(now)
-  return x.heure>parisTime.format(now)?today:plus(today,1)
+  return x.heure>(window.vyvaZone?.time(now)??parisTime.format(now))?today:plus(today,1)
  }
  function firstSession(start,days){
   for(let i=0;i<7;i++){
@@ -50,31 +59,45 @@ function practiceWizard(w){
   if(w?.choices[k])return w.choices[k][d[k]]||''
   if(k==='jeux')return selected().map(g=>g[1]+(w&&d.mode==='duo'?' ('+modes[g[2]].toLowerCase()+')':'')).join(', ')
   if(!d[k])return ''
+  if(k==='heure'&&window.vyvaZone)return d[k]+' ('+vyvaZone.id+')'
   if(k==='jours')return groups[Object.keys(days).find(v=>days[v]===d.jours)]||[...d.jours].map(n=>week[n-1]).join(', ')
   if(k==='fin'&&d.fin===ongoing)return ongoingLabel
   if(k==='debut'||k==='fin')return nice(d[k])
   if(k==='tentatives')return retryLabel(d[k])
   if(k==='delai')return retryWait[d[k]]
-  return k==='mode'?modes[d.mode]:k==='canal'?channels[d.canal]:d[k]
+  return k==='mode'?modes[d.mode]:k==='canal'?delivery(d.canal):d[k]
  }
  const minutes=()=>w?0:selected().reduce((n,g)=>n+g[3],0)
- const recap=()=>active(d).filter(value).map(k=>labels[k]+' · '+value(k)).join(' — ')+(minutes()?' · ≈ '+minutes()+' min':'')
+ const recapRows=()=>active(d).filter(value).map(k=>({key:k,text:labels[k]+' · '+value(k)+(k==='jeux'&&minutes()?' · ≈ '+minutes()+' min':'')}))
+ const recap=()=>recapRows().map(row=>row.text).join(' — ')
  function rawInfo(){
   const k=next()
   return (done?'Brain Coach prêt. Confirmez sur WhatsApp après le récapitulatif.':k==='tentatives'?retryAsk:questions[k])+(k==='debut'?' Première date possible : '+nice(earliestStart(d))+'.':'')+(k==='fin'?' Pour une durée sans date de fin, utilisez fin = sans_fin.':'')+' '+recap()+' '+JSON.stringify(d)+(k==='jeux'?' Choisir au moins un exercice par mode. Jeux disponibles : '+games.filter(g=>enabled(g[2])).map(g=>g[2]+' '+g[0]+' '+g[1]).join(', '):'')
  }
  function apply(p){
   const x={...d}
-  if(w)for(const k of Object.keys(w.choices))if(p[k]!=null){
+  if(w)for(const k of Object.keys(w.choices))if(p[k]!=null&&!(w.grouped&&k==='position')){
    if(!Object.hasOwn(w.choices[k],p[k]))return questions[k]
    x[k]=String(p[k])
    if(k==='position')x.jeux=selected(x).filter(g=>available(g,x)).map(g=>g[0])
   }
   if(p.mode){
    if(!Object.hasOwn(modes,p.mode))return 'Précisez le mode.'
+   // Keep an explicit review choice until the user actually changes format.
+   if(!w?.grouped&&(x.mode!==p.mode||!x.canal))x.canal=p.mode==='ecran'?'whatsapp':'appel'
    x.mode=p.mode
    for(const m of ['voix','ecran'])if(!enabled(m,x))delete x['niveau_'+m]
-   x.jeux=selected(x).filter(g=>enabled(g[2],x)).map(g=>g[0])
+   if(!w?.grouped)x.jeux=selected(x).filter(g=>enabled(g[2],x)).map(g=>g[0])
+  }
+  if(w?.grouped){
+   if(p.position!=null&&!Object.hasOwn(w.choices.position,p.position))return questions.position
+   if(x.mode==='voix')x.position='assis'
+   else if(p.position!=null)x.position=String(p.position)
+   else if(d.mode==='voix'&&p.mode)delete x.position
+   if(p.mode||p.position!=null){
+    const allowed=new Set(games.filter(g=>enabled(g[2],x)&&available(g,x)).map(g=>g[0]))
+    x.jeux=(x.jeux||[]).filter(id=>allowed.has(id))
+   }
   }
   if(p.jeux!==undefined&&p.jeux!==''){
    const ids=Array.isArray(p.jeux)?p.jeux:p.jeux.split(',').map(i=>i.trim())
@@ -93,7 +116,7 @@ function practiceWizard(w){
   if(p.heure){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.heure))return 'Heure invalide.';x.heure=p.heure}
   if(p.debut){
    const v=/^aujourd['’]hui$/i.test(p.debut)?tomorrow(0):p.debut==='demain'?tomorrow():p.debut==='après-demain'?tomorrow(2):p.debut==='dans une semaine'?tomorrow(7):p.debut==='dans deux semaines'?tomorrow(14):p.debut
-   if(!valid(v)||v<earliestStart(x))return 'Choisissez une date à partir du '+nice(earliestStart(x))+'.'
+   if(!valid(v)||v<earliestStart(x))return (w?.grouped?'La première date possible est le ':'Choisissez une date à partir du ')+nice(earliestStart(x))+'.'
    x.debut=v
    if(x.fin!==ongoing&&x.fin<v)delete x.fin
   }
@@ -103,20 +126,32 @@ function practiceWizard(w){
    if(/^(sans_fin|sans fin|sans date de fin|jusqu’à ce que j’arrête|illimité)$/i.test(String(p.fin).trim().replaceAll("'",'’')))x.fin=ongoing
    else{
    const v=/^[1-9]\d{0,2}$/.test(p.fin)?plus(x.debut,+p.fin-1):p.fin
-   if(!valid(v)||v<x.debut)return 'La fin doit suivre le début.'
+   if(!valid(v)||v<x.debut)return w?.emptyPeriodMessage??'La fin doit suivre le début.'
    x.fin=v
    }
   }
   if(p.canal){if(!Object.hasOwn(channels,p.canal))return 'Choisissez appel ou WhatsApp.';x.canal=p.canal}
-  if(x.canal==='appel'){const error=updateRetries(x,p);if(error)return error}
+  if(x.canal==='appel'){
+   if(w?.grouped){x.tentatives??='3';if(p.tentatives!=='1'&&(p.tentatives??x.tentatives)!=='1')x.delai??='10'}
+   const error=updateRetries(x,p);if(error)return error
+  }
   else {delete x.tentatives;delete x.delai}
-  if(next(x)==='fin'&&x.fin){if(p.fin)return 'Aucune séance sur ces dates. Prolongez la période.';delete x.fin}
+  if((w?.grouped?x.debut&&x.fin!==ongoing&&firstSession(x.debut,x.jours)>x.fin:next(x)==='fin')&&x.fin){if(p.fin)return w?.emptyPeriodMessage??'Aucune séance sur ces dates. Prolongez la période.';delete x.fin}
   const changed=JSON.stringify(x)!==JSON.stringify(d)
   if(changed)done=false
   d=x
   if(p.action==='confirmer'&&!changed&&next()==='ok')done=true
   return ''
  }
+ if(w?.grouped)return w.grouped({
+  box, games, modes, channels, week, days, groups, durations, ongoing, ongoingLabel,
+  apply, available, selected, enabled, value, recap, recapRows, plus, earliestStart, firstSession,
+  settings:()=>({...d,jeux:[...(d.jeux||[])]}),
+  clearDate:key=>{delete d[key]},
+  clear:()=>{d={};done=false},
+  setDone:value=>{done=value},
+  isDone:()=>done
+ })
  function info(){return w?(done?'Préférences bien-être prêtes.':questions[edit||next()]+' '+[...box.querySelectorAll('[data-v]:not([hidden])')].map(b=>b.textContent).join(', ')):rawInfo()}
  const tips={
   face_name_match:['Observez les visages, puis retrouvez le prénom de chacun.','Vous entraînez votre mémoire des noms et des visages.'],
@@ -232,7 +267,7 @@ function practiceWizard(w){
     '<div class="levelEnds" aria-hidden="true"><span>Très facile</span><span>Très difficile</span></div></div>'
   }
   if(k==='jours')h=Object.keys(days).map(v=>chip(v,groups[v],d.jours===days[v])).join('')+'<hr>'+week.map((t,i)=>chip(i+1,t,d.jours?.includes(String(i+1)))).join('')
-  if(k==='canal')h=list(channels)
+  if(k==='canal')h=Object.keys(channels).map(v=>chip(v,delivery(v))).join('')
   if(k==='tentatives')h=list(retryChoices)
   if(k==='delai')h=list(retryWait)
   if(k==='heure'||k==='debut'||k==='fin'){
@@ -241,7 +276,7 @@ function practiceWizard(w){
     h='<div class="durationOptions">'+chip(ongoing,ongoingLabel)+options+'</div><label for="'+prefix+'End">Ou choisir une date de fin</label>'
    }
    if(k==='debut'){
-    const dateLabel=new Intl.DateTimeFormat('fr-FR',{weekday:'short',day:'numeric',month:'long',timeZone:'Europe/Paris'})
+    const dateLabel=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'})
     const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine'],[14,'Dans deux semaines']]
     if(earliestStart(d)===tomorrow(0))presets.unshift([0,'Aujourd’hui'])
     h='<div class="startDates">'+presets.map(([days,title])=>{
@@ -282,7 +317,7 @@ function practiceWizard(w){
    }
   }
   journey.decorate(box,ok)
-  wizard.single(box,k||'ok',active(d))
+  wizard.single(box,k||'ok',active(d).filter(key=>key!=='canal'||k==='canal'))
   if(k==='debut')box.dataset.day=tomorrow(0)
  }
  function refreshStart(){
@@ -305,7 +340,7 @@ function practiceWizard(w){
  document.addEventListener('visibilitychange',refreshStart)
  function hide(){closeTip();box.hidden=true;voice=false;$('main').classList.remove('medonly','medvoice')}
  function reset(){gameMode='voix';expanded.clear();delete box.dataset.customDays;delete box.choicePage;if(!box.hidden)hide();d={};edit='';done=false}
- function open(spoken){
+ function open(spoken,deliveryEdit=false){
   if(concierge.visible)concierge.hide()
   if(health.visible)health.hide()
   if(checkin.visible)checkin.hide()
@@ -313,7 +348,7 @@ function practiceWizard(w){
   if(w&&brain.visible)brain.hide()
   if(!w&&wellness.visible)wellness.hide()
   topicsChosen.delete(topics.length);topicsChosen.add(idx)
-  voice=spoken;if(box.hidden)edit='';box.hidden=false
+  voice=spoken;if(deliveryEdit)edit='canal';else if(box.hidden)edit='';box.hidden=false
   $('main').classList.toggle('medonly',!voice);$('main').classList.toggle('medvoice',voice)
   if(!voice){$('#step').textContent=title;$('progress').hidden=true}
   draw(true)
@@ -394,7 +429,7 @@ function practiceWizard(w){
   edit=k;draw();sync()
   box.querySelector('[data-v="'+b.dataset.v+'"]')?.focus({preventScroll:true})
  }
- return {settings:()=>({...d,jeux:[...(d.jeux||[])]}),recapItem:()=>[idx,d.jours,[d.heure]],revise(){done=false},open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return done}}
+ return {recapRows,settings:()=>({...d,jeux:[...(d.jeux||[])]}),recapItem:()=>[idx,d.jours,[d.heure]],revise(){done=false},open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return done}}
 }
 const brain=practiceWizard()
 

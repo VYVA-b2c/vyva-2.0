@@ -1,0 +1,42 @@
+.advisor-page { display: grid; gap: 16px; font-size: 17px; line-height: 1.45; }
+.advisor-card { display: grid; gap: 16px; padding: 20px; border: 1px solid #eae1ef; border-radius: 24px; background: #fff; color: #2a2438; box-shadow: 0 6px 22px #44226709; }
+.advisor-card h2 { margin: 0; font-size: 21px; font-weight: 700; }
+.advisor-lead { font-size: 19px; font-weight: 600; }
+.advisor-help, .advisor-note, .advisor-field small { font-size: 15px; color: #5f4a6b; }
+.advisor-state { font-weight: 700; text-align: center; color: #6b21a8; }
+.advisor-notice { font-weight: 600; }
+.advisor-notice:empty { display: none; }
+.advisor-notice[data-error] { color: #a32649; }
+.advisor-field { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.advisor-field > span, .advisor-field > legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.advisor-field > span { margin-bottom: 0; }
+.advisor-field :is(input, select, textarea) { width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid #8f7a9c; border-radius: 14px; background: #fff; color: inherit; font-size: 17px; }
+.advisor-pair { display: grid; gap: 16px; }
+.advisor-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.advisor-chips button { min-height: 48px; padding: 8px 16px; border: 1px solid #8f7a9c; border-radius: 14px; background: #fff; font-weight: 600; color: #4a2a6b; }
+.advisor-chips button[aria-pressed="true"] { border-color: #6b21a8; background: #6b21a8; color: #fff; }
+.advisor-chips button[aria-pressed="true"]::before { content: "✓ " / ""; }
+.advisor-check { display: flex; gap: 12px; align-items: center; min-height: 48px; font-weight: 600; }
+.advisor-check input { width: 26px; height: 26px; flex: none; accent-color: #6b21a8; }
+.advisor-primary, .advisor-secondary { display: flex; gap: 10px; align-items: center; justify-content: center; min-height: 56px; padding: 12px 20px; border-radius: 18px; font-size: 18px; font-weight: 700; }
+.advisor-primary { background: #6b21a8; color: #fff; }
+.advisor-secondary { border: 1px solid #6b21a8; background: #fff; color: #6b21a8; }
+.advisor-page button:disabled { opacity: .6; cursor: wait; }
+.advisor-page :is(button, input, select, textarea):focus-visible { outline: 3px solid #9961d4; outline-offset: 2px; }
+.advisor-comparison { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid #ede5f1; }
+.advisor-comparison header { display: flex; justify-content: space-between; gap: 12px; }
+.advisor-comparison header button { display: grid; place-items: center; width: 48px; height: 48px; flex: none; color: #a32649; }
+.advisor-comparison :is(h3, h4) { font-weight: 700; }
+.advisor-comparison time { font-size: 15px; color: #5f4a6b; }
+.advisor-comparison dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.advisor-comparison dt small { display: block; font-size: 15px; color: #5f4a6b; }
+.advisor-comparison dd { font-weight: 700; white-space: nowrap; }
+.advisor-comparison ul { padding-left: 20px; list-style: disc; }
+@media (min-width: 640px) { .advisor-pair { grid-template-columns: 1fr 1fr; } }
+
+[data-home-master-theme="dark"] .advisor-card { border-color: #ffffff24; background: #211532; color: #fff8ff; }
+[data-home-master-theme="dark"] :is(.advisor-help, .advisor-note, .advisor-field small, .advisor-comparison time, .advisor-comparison dt small) { color: #d8c8e4; }
+[data-home-master-theme="dark"] .advisor-state { color: #d9b8ff; }
+[data-home-master-theme="dark"] .advisor-field :is(input, select, textarea) { background: #160d22; }
+[data-home-master-theme="dark"] :is(.advisor-chips button[aria-pressed="false"], .advisor-secondary) { background: #160d22; color: #e9d7ff; }
+[data-home-master-theme="dark"] :is(.advisor-notice[data-error], .advisor-comparison header button) { color: #ffabbc; }

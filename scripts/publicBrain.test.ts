@@ -130,7 +130,21 @@ function completedEvent(fixture: ReturnType<typeof scheduleFixture>, agentId: st
   } };
 }
 
+// Mirror the ordered Brain Coach start conditions for offline payload checks.
+// Missing flags must keep falling through to the shared agent's B2B client tools.
+function brainRoute({ scheduled_whatsapp: channel, session_mode: mode }: Record<string, unknown>) {
+  if (channel === "true" && (mode === "voice" || mode === "dual")) return "b2c_whatsapp_node";
+  if (channel === "false" && (mode === "voice" || mode === "touch" || mode === "dual")) return "b2c_node";
+  return "b2b_node";
+}
+
 describe("scheduled agent", () => {
+  it("keeps unmarked in-app sessions on the B2B route", () => {
+    expect(brainRoute({})).toBe("b2b_node");
+    expect(brainRoute({ session_mode: "voice" })).toBe("b2b_node");
+    expect(brainRoute({ scheduled_whatsapp: "false", session_mode: "none" })).toBe("b2b_node");
+  });
+
   it("finishBrain accepts the scheduled agent's matching result and ignores the in-app agent", async () => {
     const f = scheduleFixture();
     await finishBrain(completedEvent(f, inAppAgent));
@@ -174,6 +188,9 @@ describe("scheduled agent", () => {
     });
     await runBrain();
     expect(payload.agent_id).toBe(scheduleAgent);
+    const variables = payload.conversation_initiation_client_data.dynamic_variables;
+    expect(variables).toMatchObject({ scheduled_whatsapp: "false", session_mode: "voice" });
+    expect(brainRoute(variables)).toBe("b2c_node");
     expect(payload.conversation_initiation_client_data.dynamic_variables.first_name).toBe(firstName);
     const greeting = payload.conversation_initiation_client_data.conversation_config_override.agent.first_message;
     if (firstName) expect(greeting).toMatch(/^Hello Anne-Marie\. I'm your VYVA Brain Coach/);
@@ -221,6 +238,7 @@ describe("scheduled agent", () => {
     vi.mocked(Date.now).mockReturnValue(later);
     await runBrain();
     expect(calls).toHaveLength(2);
+    for (const variables of calls) expect(brainRoute(variables)).toBe("b2c_node");
     expect(calls[1].session_id).toBe(calls[0].session_id);
     expect(calls[1].voice_exercises).toBe(calls[0].voice_exercises);
     await finishBrain(completedEvent(f, scheduleAgent));
@@ -339,7 +357,7 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch", unsc
   const scheduleId = owner(key, phone).id, playId = "fixture-play";
   const active = { session, language, channel, mode, sender: route.phoneId, confirmed: now - 60_000,
     occurrence: now, expires: now + 3600000, number: protect(key, phone),
-    ticket: hash(demoTicket), games: mode === "voice" ? ["opposites"] :
+    ticket: hash(demoTicket) as string | null, games: mode === "voice" ? ["opposites"] :
       [unscorable ? "face_name_match" : "sequence_memory", "word_recall"],
     voiceLevel: mode === "voice" ? 4 : null, touchLevel: mode === "voice" ? null : 4 };
   let schedule: { active: typeof active | null } = { active };
@@ -347,15 +365,18 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch", unsc
   let playHash: string | undefined;
   const reports = new Map<string, { expires: number }>();
   query.mockImplementation(async (sql: string, args: unknown[]) => {
-    if (sql.includes("metadata->'active'->>'ticket'")) {
+    if (sql.startsWith("select id,metadata") && sql.includes("metadata->'active'->>'ticket'")) {
       return { rows: schedule.active && schedule.active.ticket === args[1] && schedule.active.expires > Number(args[2])
         ? [{ id: scheduleId, metadata: schedule }] : [] };
     }
     if (sql.startsWith("select id,to_jsonb(a)")) return { rows: unscorable
       ? assetFixtures.filter(asset => asset.activity_key === "face_name_match").map(asset => ({ ...asset, labels: {} })) : [] };
     if (sql.startsWith("with claimed")) {
-      if (JSON.stringify(schedule) !== args[2]) return { rows: [] };
-      schedule = JSON.parse(args[3] as string);
+      if (!schedule.active || schedule.active.ticket !== args[3] || schedule.active.expires <= Number(args[4])) return { rows: [] };
+      const comparable = (value: typeof schedule) => JSON.stringify(value, (name, field) =>
+        name === "whatsAppVoice" ? undefined : field);
+      if (comparable(schedule) !== comparable(JSON.parse(args[2] as string))) return { rows: [] };
+      schedule = { active: { ...schedule.active, ticket: null } };
       playHash = args[5] as string;
       play = JSON.parse(args[7] as string);
       return { rows: [{ id: playId }] };
@@ -691,6 +712,9 @@ it.each([
   await forwardScheduledCallingOffers(event("calls",{calls:[call]}), "fixture-secret");
   expect(actions).toEqual(["pre_accept","accept"]);
   expect(handoff).toMatchObject({ b2cPublicBooking:true, b2cSessionMode:mode, occurrence:hash(ticket), greetingName:firstName });
+  expect(handoff).not.toHaveProperty("scheduled_whatsapp");
+  expect(brainRoute({ scheduled_whatsapp: String(handoff.b2cPublicBooking), session_mode: handoff.b2cSessionMode }))
+    .toBe("b2c_whatsapp_node");
   const { items } = handoff.practice;
   expect(items.length).toBeGreaterThan(2);
   expect(items.length).toBeLessThanOrEqual(50);
@@ -706,6 +730,7 @@ it.each([
     const [opening] = gateway.messages();
     const variables = opening.dynamic_variables;
     expect(variables.scheduled_whatsapp).toBe("true");
+    expect(brainRoute(variables)).toBe("b2c_whatsapp_node");
     expect(variables.session_mode).toBe(mode);
     expect(variables.first_name).toBe(firstName);
     expect(JSON.parse(variables.voice_exercises)).toEqual(handoff.practice.items.map(item =>

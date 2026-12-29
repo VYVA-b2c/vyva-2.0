@@ -1,10 +1,12 @@
+import { companionPreferences } from "./companionPreferences.js";
 import { withAccountAudit } from '../lib/accountAudit.js';
 import { DEFAULT_CONTACT_POLICY } from "../../shared/contactPolicy.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { and, desc, eq, count, inArray, or } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../db.js";
+import { db, pool } from "../db.js";
+import { exportAdvisorData } from "../lib/personalAdvisor/store.js";
 import {
   profiles,
   profileMemberships,
@@ -74,6 +76,8 @@ const SUPPORTED_PROFILE_LANGUAGES = ["es", "en", "fr", "de", "it", "pt"] as cons
 type ProfileLanguage = (typeof SUPPORTED_PROFILE_LANGUAGES)[number];
 
 const router = Router();
+router.get("/companion", companionPreferences);
+router.patch("/companion", companionPreferences);
 
 function normalizeProfileLanguage(value: unknown): ProfileLanguage {
   if (typeof value !== "string") return "es";
@@ -896,6 +900,7 @@ router.get("/export", async (req: Request, res: Response) => {
       billing: {
         billing_events: [],
       },
+      personal_advisor: { preferences: [], comparisons: [], sessions: [] },
     });
 
     const safeRows = async <T>(section: string, query: PromiseLike<T[]>): Promise<T[]> => {
@@ -994,6 +999,7 @@ router.get("/export", async (req: Request, res: Response) => {
       scheduledInteractionRows,
       interactionLogRows,
       consentAuditRows,
+      [personalAdvisor],
     ] = await Promise.all([
       accountUserId
         ? safeRows("account", db.select({
@@ -1067,6 +1073,7 @@ router.get("/export", async (req: Request, res: Response) => {
       safeRows("scheduled_interactions", db.select().from(scheduledInteractions).where(inArray(scheduledInteractions.user_id, userIds))),
       safeRows("interaction_logs", db.select().from(interactionLogs).where(inArray(interactionLogs.user_id, userIds))),
       safeRows("consent_audit_logs", db.select().from(consentAuditLogs).where(inArray(consentAuditLogs.user_id, userIds))),
+      safeRows("personal_advisor", exportAdvisorData(pool, profileId).then((data) => [data])),
     ]);
 
     const exportPayload = {
@@ -1143,6 +1150,7 @@ router.get("/export", async (req: Request, res: Response) => {
         billing: {
           billing_events: billingRows,
         },
+        personal_advisor: personalAdvisor ?? { preferences: [], comparisons: [], sessions: [] },
       },
     };
 

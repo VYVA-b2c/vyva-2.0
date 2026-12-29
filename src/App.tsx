@@ -289,6 +289,7 @@ const SettingsHome = lazy(() => import("./pages/settings/SettingsHome"));
 const AccountSettings = lazy(() => import("./pages/settings/AccountSettings"));
 const HealthDevicesSettings = lazy(() => import("./pages/settings/HealthDevicesSettings"));
 const NotificationsSettings = lazy(() => import("./pages/settings/NotificationsSettings"));
+const AccountActivities = lazy(() => import("./pages/settings/AccountActivities"));
 const ScheduledSupportSettings = lazy(() => import("./pages/settings/ScheduledSupportSettings"));
 const TrustedHelpSettings = lazy(() => import("./pages/settings/TrustedHelpSettings"));
 const CaregiverDashboardPage = lazy(() => import("./pages/CaregiverDashboardPage"));
@@ -297,6 +298,7 @@ const SocialRoomsOnlyScreen = lazy(() => import("./social/SocialRoomsOnlyScreen"
 const CommunityActivitiesScreen = lazy(() => import("./social/CommunityActivitiesScreen"));
 const ShareStoriesScreen = lazy(() => import("./social/ShareStoriesScreen"));
 const AdvisorHub = lazy(() => import("./social/AdvisorHub"));
+const PersonalAdvisorPage = lazy(() => import("./pages/PersonalAdvisorPage"));
 const AdvisorChat = lazy(() => import("./social/AdvisorChat"));
 const BenefitsNavigatorScreen = lazy(() => import("./benefits/BenefitsNavigatorScreen"));
 const MovementExerciseGuideScreen = lazy(() => import("./social/MovementExerciseGuideScreen"));
@@ -1484,6 +1486,7 @@ const App = () => (
                   <Route path="/settings/account" element={<AppShell><AccountSettings /></AppShell>} />
                   <Route path="/settings/health-devices" element={<AppShell><HealthDevicesSettings /></AppShell>} />
                   <Route path="/settings/notifications" element={<AppShell><NotificationsSettings /></AppShell>} />
+                  {import.meta.env.VITE_ACCOUNT_ACTIVITIES === "true" && <Route path="/settings/activities" element={<AccountActivities />} />}
                   <Route path="/settings/scheduled-support" element={<AppShell><ScheduledSupportSettings /></AppShell>} />
                   <Route path="/settings/trusted-help" element={<AppShell><TrustedHelpSettings /></AppShell>} />
                   <Route path="/chat" element={<AppShell><ServiceGateRoute service="chat"><ChatScreen /></ServiceGateRoute></AppShell>} />
@@ -1513,6 +1516,7 @@ const App = () => (
                   <Route path="/social-rooms/morning-movement" element={<AppShell><MovementLibraryScreen /></AppShell>} />
                   <Route path="/social-rooms/join-in" element={<AppShell><SocialRoomsOnlyScreen /></AppShell>} />
                   <Route path="/social-rooms/participate" element={<Navigate to="/social-rooms/experts" replace />} />
+                  <Route path="/personal-advisor" element={<AppShell><PersonalAdvisorPage /></AppShell>} />
                   <Route path="/social-rooms/experts" element={<AppShell><AdvisorHub /></AppShell>} />
                   <Route path="/social-rooms/experts/:agentSlug" element={<AppShell><AdvisorChat /></AppShell>} />
                   <Route path="/benefits" element={<AppShell><BenefitsNavigatorScreen /></AppShell>} />
