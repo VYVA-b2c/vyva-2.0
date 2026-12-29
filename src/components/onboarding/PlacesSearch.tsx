@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getGeoPositionSync } from "@/lib/placesGeoCache";
 
 export type PlaceResult = {
   name: string;
@@ -105,47 +106,6 @@ interface PlaceDetailsResponse {
   nationalPhoneNumber?: string;
   types?: string[];
   error?: { message: string };
-}
-
-const GEO_CACHE_KEY = "geo_position_cache";
-const GEO_CACHE_TTL_MS = 30 * 60 * 1000;
-
-interface GeoCacheEntry { lat: number; lng: number; timestamp: number }
-
-function readGeoCache(): GeoCacheEntry | null {
-  try {
-    const raw = localStorage.getItem(GEO_CACHE_KEY);
-    if (!raw) return null;
-    const entry = JSON.parse(raw) as GeoCacheEntry;
-    if (typeof entry.lat !== "number" || typeof entry.lng !== "number" || typeof entry.timestamp !== "number") return null;
-    return entry;
-  } catch { return null; }
-}
-
-function writeGeoCache(lat: number, lng: number): void {
-  try {
-    localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({ lat, lng, timestamp: Date.now() }));
-  } catch {
-    return;
-  }
-}
-
-// Returns cached location instantly (null if none). Kicks off a background GPS
-// request to populate the cache for next time — never blocks the search.
-function getGeoPositionSync(): { lat: number; lng: number } | null {
-  const cached = readGeoCache();
-  if (cached && Date.now() - cached.timestamp < GEO_CACHE_TTL_MS) {
-    return { lat: cached.lat, lng: cached.lng };
-  }
-  // Kick off background fetch so future searches benefit from location
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => writeGeoCache(pos.coords.latitude, pos.coords.longitude),
-      () => {},
-      { timeout: 10000, maximumAge: GEO_CACHE_TTL_MS }
-    );
-  }
-  return null;
 }
 
 async function callAutocomplete(

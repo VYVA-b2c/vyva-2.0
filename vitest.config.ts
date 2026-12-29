@@ -110,6 +110,14 @@ export default defineConfig({
       ...(!process.env.DATABASE_URL ? [{
         extends: true,
         test: {
+          name: "security-unit",
+          environment: "node",
+          include: ["server/__tests__/transport-options.test.ts"],
+        },
+      }] : []),
+      ...(!process.env.DATABASE_URL ? [{
+        extends: true,
+        test: {
           name: "scheduled-app-checkins",
           environment: "node",
           include: ["server/routes/scheduledCheckins.test.ts"],
