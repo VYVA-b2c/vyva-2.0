@@ -370,13 +370,25 @@ export class VoiceSessions {
         if (result === null && q.scorer_key === "role_responses" && q.activity_key === "immediate_story_recall" &&
             typeof value === "string" && typeof q.prompt === "string" && typeof q.locale === "string" && "answers" in raw) {
           const phrase = storyContextPhrase(value, q.prompt, q.locale);
-          if (phrase) {
+          const question = Array.isArray(q.questions) ? q.questions.find(detail => detail.id === key)?.question : undefined;
+          // A simple plural can refer to the same recalled object. Keep counts,
+          // competing answers and multi-word details on the existing scorer.
+          const noun = q.locale === "en-GB" && typeof question === "string" && /^(?:what|which)\b/i.test(question.trim()) &&
+              !/^what (?:number|quantity)\b/i.test(question.trim()) && !/\?\s*$/.test(value)
+            ? wholeAnswer(value).replace(/^(?:a |an |the )/, "") : "";
+          const singular = noun.replace(/s$/, "");
+          const regularNoun = /^[a-z]{4,}$/.test(singular) && !/[sxz]$/.test(singular);
+          const alternate = regularNoun ? (noun === singular ? singular + "s" : singular) : "";
+          if (phrase || alternate) {
             const answerKey = (await c.query(
               "select answer_key from bc_editorial.voice_practice_items where id=$1 and version=$2",
               [q.editorial_id, q.content_version])).rows[0]?.answer_key;
             const detail = Array.isArray(answerKey?.details) ? answerKey.details.find((entry: unknown) => object(entry) && entry.id === key) : undefined;
             const variant = Array.isArray(detail?.variants) ? detail.variants.find((candidate: unknown) =>
-              typeof candidate === "string" && Boolean(storyContextWords(candidate, q.locale)) && (` ${phrase} `).includes(` ${storyContextWords(candidate, q.locale)} `)) : undefined;
+              typeof candidate === "string" && (
+                (alternate && storyWords(candidate).replace(/^(?:a |an |the )/, "") === alternate) ||
+                (phrase && Boolean(storyContextWords(candidate, q.locale)) && (` ${phrase} `).includes(` ${storyContextWords(candidate, q.locale)} `))
+              )) : undefined;
             if (typeof variant === "string") result = await score(variant);
           }
         }
