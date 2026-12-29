@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.stubEnv("META_VYVA_FRANCE_ACCESS_TOKEN", "fixture");
   vi.stubEnv("META_FR_APP_SECRET", "fixture");
   vi.stubGlobal("fetch", fetchMock.mockReset().mockRejectedValue(new Error("Unexpected network")));
-  query.mockReset().mockImplementation(async (sql:string) => ({ rows: (sql.includes("as available")||sql.includes("select metadata")) ? [] : [{ id: "fixture" }] }));
+  query.mockReset().mockImplementation(async (sql:string) => ({ rows: sql.includes("as available") ? [{ available: true }] : sql.includes("select metadata") ? [] : [{ id: "fixture" }] }));
   optedOut.mockReset().mockResolvedValue(false);
   graph.mockReset();
 });
@@ -116,4 +116,12 @@ it("blocks opted-out contacts and disabled scheduling before any provider operat
   expect(graph).not.toHaveBeenCalled();
   expect(query).toHaveBeenCalledTimes(1);
   expect(query.mock.calls[0][0]).toContain("select metadata");
+});
+
+it.each([{ rows: [] }, { rows: [{ available: false }] }])("blocks missing or denied shared trial eligibility before a provider request", async result => {
+  query.mockResolvedValueOnce({rows: []}).mockResolvedValueOnce(result);
+  expect((await request("+34600000000","es")).sendStatus).toHaveBeenCalledWith(409);
+  expect(query.mock.calls[1][0]).toContain("vyva_private.consumer_trial");
+  expect(query.mock.calls[1][0]).toContain("vyva_private.med_trial");
+  expect(graph).not.toHaveBeenCalled();
 });
