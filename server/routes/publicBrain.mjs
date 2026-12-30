@@ -207,7 +207,9 @@ export async function confirmBrain(req, res) {
 export async function confirmSchedule(req, res, plan, eligible, request) {
   res.set("Cache-Control", "no-store");
   if (
-    (!res.locals?.accountBooking && req.get("origin") !== "https://vyva-demo.mokadigital.chatgpt.site") ||
+    (!res.locals?.accountBooking &&
+      req.get("origin") !== "https://vyva-demo.mokadigital.chatgpt.site" &&
+      !(req.path === "/api/public/med/confirm" && req.get("origin") === "https://start.vyva.life")) ||
     !req.is("application/json")
   )
     return res.sendStatus(403);
