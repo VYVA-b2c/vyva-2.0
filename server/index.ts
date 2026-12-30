@@ -1,3 +1,6 @@
+import { medLog } from "./routes/medLog.mjs";
+import { resolveDomainAccess as medAccess } from "./lib/caregiverDomainAccess.js";
+import { scanGate, scanMedicine } from "./routes/medScan.mjs";
 import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
@@ -231,6 +234,36 @@ async function fileExists(filePath: string) {
   }
 }
 
+// Public configuration contains no credentials. Keep setup separate from the
+// general voice agent, account frames, and the fictional-data preview branch.
+app.get("/api/public/med/setup-voice", cors({origin:"https://start.vyva.life"}), (req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  const branch=process.env.MED_SETUP_VOICE_BRANCH_ID;
+  if(req.get("origin")!=="https://start.vyva.life" ||
+      process.env.MED_SETUP_VOICE_ENABLED!=="true" ||
+      process.env.MED_SETUP_VOICE_PRIVACY_REVIEWED!=="true" ||
+      !branch || !/^agtbrch_[a-z0-9]{20,64}$/.test(branch) ||
+      branch==="agtbrch_6401mb2zwn0xfba8gftgs4qm0h50"){
+    res.sendStatus(404);
+    return;
+  }
+  res.json({branch,agent:"agent_8001m819qe0he46bmvhz7xk1bq68"});
+});
+
+// Isolate consent and body handling from the ordinary JSON routes.
+const medScanPath = "/api/public/med/scan";
+const medScanCors = cors({
+  origin: "https://start.vyva.life",
+  methods: ["POST"], allowedHeaders: ["Content-Type","X-Med-Consent","X-Med-Source","X-Med-Language","X-Med-Request"],
+});
+app.options(medScanPath, medScanCors);
+const medScanImage = express.raw({ type:"image/jpeg", limit:2800000, inflate:false });
+app.post(medScanPath, medScanCors, scanGate,
+  rateLimit({ windowMs:60000, limit:5 }),
+  (req,res,next) => medScanImage(req,res,(error?: unknown) => {
+    if (error) { res.sendStatus(413); return; }
+    next();
+  }), (req,res) => scanMedicine(req,res,pool));
 app.use(cors());
 app.use(languageMiddleware);
 
@@ -518,6 +551,14 @@ app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
 app.get("/api/profile/med", activityRateLimit(30), authMiddleware, requireUser, accountMed);
+app.route("/api/profile/med/log")
+  .all(rateLimit({ windowMs:60000,limit:30 }),authMiddleware,requireUser,requireEntitlement("medication_tracking"))
+  .get((req,res)=>medLog(req,res,pool,async()=>false))
+  .post((req,res)=>medLog(req,res,pool,async()=>{
+    const access=await medAccess({actorUserId:req.user!.id,targetUserId:req.get("X-VYVA-Profile")!,
+      domain:"meds",requiredPermission:"manage_inventory"});
+    return access?.isOwnProfile===true;
+  }));
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);
