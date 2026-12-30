@@ -96,6 +96,8 @@ modulesRouter.put("/", async (req, res) => {
 });
 
 modulesRouter.post("/life-book/open", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (testOwner() && !enabled(req)) return void res.status(404).json({ code: "ACCOUNT_REQUIRED" });
   const config = enabled(req) ? lifeBookConfig() : null;
   if (!config) return void res.sendStatus(404);
   try {

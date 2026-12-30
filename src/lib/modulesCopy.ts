@@ -4,6 +4,7 @@ import type { ModuleGroup, ModuleKey } from "../../shared/modules";
 type Words = {
   title: string; intro: string; settingsTitle: string; settingsIntro: string;
   next: string; save: string; saving: string; saved: string; soon: string; open: string; error: string;
+  account: string; expired: string; switchAccount: string; retry: string;
   menuDetail: string; opening: string; own: string; name: string; unavailable: string; back: string; addName: string;
   groups: Record<ModuleGroup, string>;
   modules: Record<ModuleKey, [name: string, detail: string]>;
@@ -11,6 +12,8 @@ type Words = {
 
 export const modulesCopy: Record<LanguageCode, Words> = {
   en: {
+    account: "This account doesn’t have access to this Life Book. Sign in with the account you used to set it up.", expired: "Please sign in again to open your Life Book.",
+    switchAccount: "Sign out and switch accounts", retry: "Try again",
     title: "What would you like VYVA to help with?", intro: "Choose as many as you like. You can change this later in Settings.",
     settingsTitle: "My modules", settingsIntro: "Choose what you want to use. Turning one off does not delete anything or stop reminders you have set.",
     next: "Continue", save: "Save", saving: "Saving...", saved: "Saved", soon: "Coming soon", open: "Open",
@@ -40,6 +43,8 @@ export const modulesCopy: Record<LanguageCode, Words> = {
     },
   },
   es: {
+    account: "Esta cuenta no tiene acceso a este Libro de Vida. Inicia sesión con la cuenta que usaste para configurarlo.", expired: "Vuelve a iniciar sesión para abrir tu Libro de Vida.",
+    switchAccount: "Cerrar sesión y cambiar de cuenta", retry: "Volver a intentar",
     title: "¿En qué quiere que le ayude VYVA?", intro: "Elija todo lo que quiera. Puede cambiarlo más adelante en Ajustes.",
     settingsTitle: "Mis módulos", settingsIntro: "Elija lo que quiere usar. Al desactivar uno no se borra nada ni se detienen los recordatorios que haya programado.",
     next: "Continuar", save: "Guardar", saving: "Guardando...", saved: "Guardado", soon: "Próximamente", open: "Abrir",
@@ -69,6 +74,8 @@ export const modulesCopy: Record<LanguageCode, Words> = {
     },
   },
   de: {
+    account: "Dieses Konto hat keinen Zugriff auf dieses Lebensbuch. Melde dich mit dem Konto an, mit dem du es eingerichtet hast.", expired: "Melde dich erneut an, um dein Lebensbuch zu öffnen.",
+    switchAccount: "Abmelden und Konto wechseln", retry: "Erneut versuchen",
     title: "Wobei soll VYVA Ihnen helfen?", intro: "Wählen Sie so viele Angebote, wie Sie möchten. Sie können das später in den Einstellungen ändern.",
     settingsTitle: "Meine Module", settingsIntro: "Wählen Sie, was Sie nutzen möchten. Beim Ausschalten wird nichts gelöscht, und eingerichtete Erinnerungen laufen weiter.",
     next: "Weiter", save: "Speichern", saving: "Wird gespeichert...", saved: "Gespeichert", soon: "Demnächst", open: "Öffnen",
@@ -98,6 +105,8 @@ export const modulesCopy: Record<LanguageCode, Words> = {
     },
   },
   fr: {
+    account: "Ce compte ne donne pas accès à ce Livre de vie. Connectez-vous avec le compte utilisé pour le créer.", expired: "Reconnectez-vous pour ouvrir votre Livre de vie.",
+    switchAccount: "Se déconnecter et changer de compte", retry: "Réessayer",
     title: "En quoi VYVA peut-il vous aider ?", intro: "Choisissez tout ce qui vous plaît. Vous pourrez modifier ces choix dans les réglages.",
     settingsTitle: "Mes modules", settingsIntro: "Choisissez ce que vous souhaitez utiliser. Désactiver un module n’efface rien et n’arrête pas les rappels déjà programmés.",
     next: "Continuer", save: "Enregistrer", saving: "Enregistrement...", saved: "Enregistré", soon: "Bientôt disponible", open: "Ouvrir",
@@ -127,6 +136,8 @@ export const modulesCopy: Record<LanguageCode, Words> = {
     },
   },
   it: {
+    account: "Questo account non ha accesso al Libro della vita. Accedi con l’account che hai usato per configurarlo.", expired: "Accedi di nuovo per aprire il tuo Libro della vita.",
+    switchAccount: "Esci e cambia account", retry: "Riprova",
     title: "In che cosa può aiutarla VYVA?", intro: "Scelga tutto ciò che desidera. Potrà cambiare idea nelle Impostazioni.",
     settingsTitle: "I miei moduli", settingsIntro: "Scelga che cosa vuole usare. Disattivandone uno non si cancella nulla e i promemoria impostati restano attivi.",
     next: "Continua", save: "Salva", saving: "Salvataggio...", saved: "Salvato", soon: "In arrivo", open: "Apri",
@@ -156,6 +167,8 @@ export const modulesCopy: Record<LanguageCode, Words> = {
     },
   },
   pt: {
+    account: "Esta conta não tem acesso a este Livro de Vida. Inicie sessão com a conta que usou para o configurar.", expired: "Volte a iniciar sessão para abrir o seu Livro de Vida.",
+    switchAccount: "Terminar sessão e mudar de conta", retry: "Tentar de novo",
     title: "Em que quer que a VYVA ajude?", intro: "Escolha tudo o que quiser. Pode mudar mais tarde nas Definições.",
     settingsTitle: "Os meus módulos", settingsIntro: "Escolha o que quer usar. Ao desativar um, nada é apagado e os lembretes que definiu continuam ativos.",
     next: "Continuar", save: "Guardar", saving: "A guardar...", saved: "Guardado", soon: "Em breve", open: "Abrir",
