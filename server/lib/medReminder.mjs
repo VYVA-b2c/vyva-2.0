@@ -101,7 +101,7 @@ export function nextMed(p,now) {
   return null;
 }
 
-function singlePlan(b,now,subscriber,maxTimes){
+function singlePlan(b,now,subscriber,maxTimes,medicineRow=false){
   if(!b || b.consent!==true || typeof b.language!=="string" || !Object.hasOwn(copy,b.language) || typeof b.phone!=="string" ||
      !/^\+(?:33[67]|34[67])\d{8}$/.test(b.phone) || !validZone(b.timeZone) ||
      !Array.isArray(b.times) || !b.times.length || b.times.length>maxTimes ||
@@ -115,16 +115,21 @@ function singlePlan(b,now,subscriber,maxTimes){
     p.firstName=b.firstName;
     p.trialOffers=true;
   }
-  if(b.days!==undefined){
-    if(typeof b.days!=="string" || !/^[1-7]{1,7}$/.test(b.days) ||
-       new Set(b.days).size!==b.days.length || b.interval!==undefined || b.start!==undefined) return;
-    p.days=b.days;
-  } else {
-    if(!Number.isInteger(b.interval)||b.interval<2||b.interval>90 ||
-       typeof b.start!=="string" || !/^20\d\d-\d\d-\d\d$/.test(b.start) ||
+  // Multi-medicine rows may set a local start for any frequency. Keep the
+  // legacy single-schedule contract and default undated weekly rows to today.
+  if(b.start!==undefined){
+    if(typeof b.start!=="string" || !/^20\d\d-\d\d-\d\d$/.test(b.start) ||
        !Number.isFinite(Date.parse(b.start)) || new Date(b.start).toISOString().slice(0,10)!==b.start ||
        b.start<today) return;
     p.start=b.start;
+  }
+  if(b.days!==undefined){
+    if(typeof b.days!=="string" || !/^[1-7]{1,7}$/.test(b.days) ||
+       new Set(b.days).size!==b.days.length || b.interval!==undefined ||
+       (!medicineRow && b.start!==undefined)) return;
+    p.days=b.days;
+  } else {
+    if(!Number.isInteger(b.interval)||b.interval<2||b.interval>90||b.start===undefined) return;
     p.interval=b.interval;
   }
   const due=nextMed(p,now);
@@ -145,7 +150,7 @@ export function medPlan(b,now=Date.now(),subscriber=false) {
         (item.instructions!==undefined && !shortText(item.instructions,320))) return;
     const {name,dosage,instructions,...row}=item;
     if (Object.keys(row).some(k=>!["times","days","interval","start"].includes(k))) return;
-    const parsed=singlePlan({...common,...row},now,subscriber,6);
+    const parsed=singlePlan({...common,...row},now,subscriber,6,true);
     if (!parsed) return;
     const {days,interval,start,times,...shared}=parsed;
     plan=shared;
