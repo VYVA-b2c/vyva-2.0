@@ -20,7 +20,8 @@ export async function reserveScan(pool,id) {
           used_micro_usd=used_micro_usd+reserve_micro_usd
       WHERE singleton=1 AND approved AND profile=$1
         AND valid_until>CURRENT_TIMESTAMP
-        AND request_cap>used_requests AND reserve_micro_usd>0
+        AND request_cap<=500 AND cap_micro_usd<=10000000
+        AND request_cap>used_requests AND reserve_micro_usd=20000
         AND cap_micro_usd-used_micro_usd>=reserve_micro_usd
       RETURNING reserve_micro_usd`,[profile]);
     if(result.rowCount!==1){

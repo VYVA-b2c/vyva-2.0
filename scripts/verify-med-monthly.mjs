@@ -18,6 +18,11 @@ assert.equal(await reserveScan(pool,id),429)
 await pg.exec("update med_scan_private.budget set monthly_enabled=true")
 assert.equal(await reserveScan(pool,id),200)
 assert.equal(await reserveScan(pool,id),409)
+for(const setting of ['cap_micro_usd=10000001','request_cap=501','reserve_micro_usd=1']){
+  await pg.exec('update med_scan_private.budget set '+setting)
+  assert.equal(await reserveScan(pool,randomUUID()),429)
+  await pg.exec('update med_scan_private.budget set cap_micro_usd=10000000,request_cap=500,reserve_micro_usd=20000')
+}
 await pg.exec('update med_scan_private.budget set used_requests=499,used_micro_usd=9980000')
 assert.equal(await reserveScan(pool,randomUUID()),200)
 assert.equal(await reserveScan(pool,randomUUID()),429)

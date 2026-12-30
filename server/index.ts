@@ -235,6 +235,22 @@ async function fileExists(filePath: string) {
   }
 }
 
+// Public configuration contains no credentials. Keep setup separate from the
+// general voice agent, account frames, and the fictional-data preview branch.
+app.get("/api/public/med/setup-voice", cors({origin:"https://start.vyva.life"}), (req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  const branch=process.env.MED_SETUP_VOICE_BRANCH_ID;
+  if(req.get("origin")!=="https://start.vyva.life" ||
+      process.env.MED_SETUP_VOICE_ENABLED!=="true" ||
+      process.env.MED_SETUP_VOICE_PRIVACY_REVIEWED!=="true" ||
+      !branch || !/^agtbrch_[a-z0-9]{20,64}$/.test(branch) ||
+      branch==="agtbrch_6401mb2zwn0xfba8gftgs4qm0h50"){
+    res.sendStatus(404);
+    return;
+  }
+  res.json({branch,agent:"agent_8001m819qe0he46bmvhz7xk1bq68"});
+});
+
 // Isolate consent and body handling from the ordinary JSON routes.
 const medScanPath = "/api/public/med/scan";
 const medScanCors = cors({
