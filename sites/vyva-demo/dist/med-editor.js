@@ -98,8 +98,16 @@ const medicineHub=(()=>{
      const item=btn(nav,'',()=>open(i),'',i)
      node(item,'span',t[i])
    }
+   const labels={
+    en:'Save to my account|Scheduled time|Saved to your account|Check the saved medicine, time or inventory settings.|Already recorded or changed. Check your account.|Save unconfirmed. Check your account before retrying.|My medicines|Review in your account before saving.|Reviewing…|In this tab',
+    fr:'Enregistrer dans mon compte|Heure prévue|Enregistré dans votre compte|Vérifiez le médicament, l’heure ou le stock.|Déjà enregistré ou modifié. Vérifiez votre compte.|Enregistrement non confirmé. Vérifiez avant de réessayer.|Mes médicaments|Vérifiez dans votre compte avant d’enregistrer.|Vérification…|Dans cet onglet',
+    es:'Guardar en mi cuenta|Hora prevista|Guardado en tu cuenta|Comprueba el medicamento, la hora o el inventario.|Ya registrado o modificado. Revisa tu cuenta.|Sin confirmar. Revisa tu cuenta antes de repetir.|Mis medicamentos|Revisa los datos en tu cuenta antes de guardar.|Revisando…|En esta pestaña',
+    de:'Im Konto speichern|Geplante Uhrzeit|Im Konto gespeichert|Medikament, Uhrzeit oder Vorrat prüfen.|Bereits erfasst oder geändert. Konto prüfen.|Unbestätigt. Vor einem neuen Versuch Konto prüfen.|Meine Medikamente|Vor dem Speichern im Konto prüfen.|Prüfung…|In diesem Tab',
+    pt:'Guardar na minha conta|Hora prevista|Guardado na conta|Verifique o medicamento, a hora ou o stock.|Já registado ou alterado. Verifique a conta.|Sem confirmação. Verifique a conta antes de repetir.|Os meus medicamentos|Confirme na conta antes de guardar.|A verificar…|Neste separador'
+   }[lang].split('|')
    function open(start){
      close()
+     const save=window.accountProfile?.logEvent
      const ctx=context(),d=node(document.body,'dialog','','mh');d.dataset.verbatim=''
      const locale=({en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',pt:'pt-PT'})[lang]
      let recognition,epoch=0,speaking=false
@@ -201,9 +209,11 @@ const medicineHub=(()=>{
        end()
      }
      function history(actions){
+       if(save)return
        node(d,'strong',t[40])
        const list=notes.filter(x=>actions.includes(x.action))
        if(!list.length)node(d,'p',t[41])
+       else if(actions.includes(15))node(d,'p',actions.map(a=>t[a]+' · '+list.filter(x=>x.action===a).length).join('     /     '),'entry')
        for(const row of list)node(d,'p',row.summary,'entry')
        if(list.length)btn(d,t[34],()=>{for(const r of list)notes.splice(notes.indexOf(r),1);info(actions[0]===18?3:actions[0]===17?2:1)})
        node(d,'small',t[20])
@@ -237,24 +247,47 @@ const medicineHub=(()=>{
          }
        }
        if(a===15||a===16)node(d,'small',t[23])
+       const scheduled=(a===15||a===16)?field(14,'','time'):null
+       if(scheduled)scheduled.parentElement.firstChild.textContent=labels[1]
        const err=node(d,'p');err.setAttribute('role','alert')
        btn(d,t[9],()=>{
          const medName=form?name.value.trim():selected.name
-         const inputs=[name,dose,time,data,date].filter(f=>f&&!f.parentElement.hidden)
+         const inputs=[name,dose,time,data,date,scheduled].filter(f=>f&&!f.parentElement.hidden)
          if(!/\p{L}/u.test(medName)||medName.length>180||inputs.some(f=>!f.reportValidity()||f.value.length>f.maxLength&&f.maxLength>0||f.required&&!f.value.trim())||
             (a===14&&current?.times.includes(time.value))){err.textContent=t[42];return}
-         const summary=[medName,selected?.item?.dosage,t[a],dose?.value,time?.value,data?.value,date?.value.replace('T',' ')].filter(Boolean).join(' · ')
+         const summary=[medName,selected?.item?.dosage,t[a],dose?.value,time?.value,scheduled?.value,data?.value,date?.value.replace('T',' ')].filter(Boolean).join(' · ')
          stop()
          const first=[...d.children].filter(n=>!n.hidden);first.forEach(n=>n.hidden=true)
          const review=node(d,'section');node(review,'h2',t[19]);node(review,'p',summary,'entry')
-         node(review,'small',form?t[50]:t[20])
+         node(review,'small',form?t[50]:save?labels[7]:t[20])
          if(window.speechSynthesis?.getVoices().some(v=>v.localService&&v.lang.startsWith(lang)))btn(review,t[36],()=>speak(summary))
-         btn(review,form?t[33]:t[11],()=>{
+         btn(review,form?t[33]:save?labels[0]:t[11],async()=>{
+           if(!form&&save){
+             if(ctx.stale()||!d.isConnected||save!==window.accountProfile?.logEvent)return close()
+             page(19)
+             node(d,'p',labels[8])
+             let result='error'
+             try{
+               result=await save({name:medName,kind:({15:'taken',16:'missed',17:'stock',18:'symptom'})[a],
+                 quantity:a===17?Number(data.value):undefined,note:a===18?data.value.trim():undefined,
+                 slot:scheduled?.value,at:date?.value?new Date(date.value).toISOString():undefined})
+             }catch{}
+             if(!d.isConnected)return
+             if(result==='cancel')return close()
+             page(a)
+             node(d,'p',labels[result==='saved'?2:result==='match'?3:result==='conflict'?4:5]).setAttribute('role','status')
+             if(result==='match')link(d,labels[6],'https://v2.vyva.life/meds/my-medicines')
+             end();return
+           }
            if(!d.isConnected||!parent.isConnected||ctx.stale())return close()
            close()
            if(form)ctx.apply(medName,dose?.value.trim(),time?.value)
            else{
-             if(!notes.some(x=>x.summary===summary))notes.unshift({action:a,summary})
+             if(scheduled){
+               const key=JSON.stringify([medName.toLowerCase(),scheduled.value,date.value.slice(0,10)])
+               if(notes.some(x=>x.key===key)){window.alert(labels[4]);return}
+               notes.unshift({action:a,summary,key})
+             }else if(!notes.some(x=>x.summary===summary))notes.unshift({action:a,summary})
              open(a===18?3:a===17?2:1)
            }
          },'main')
@@ -694,4 +727,3 @@ const lexicon = {
    revise(){done=false;stage=records.length?3:0},
    get visible(){return visible},get done(){return done}}
 })()
-
