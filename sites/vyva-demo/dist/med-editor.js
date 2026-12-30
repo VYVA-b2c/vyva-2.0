@@ -169,8 +169,8 @@ const medicineHub=(()=>{
      function info(i){
        page(i)
        if(i<3){
-         node(d,'p',t[i===1?45:46])
-         link(d,t[31]+' ↗','https://v2.vyva.life/meds/'+(i===1?'adherence-report':'refills')).className='main'
+         if(!save)node(d,'p',t[i===1?45:46])
+         link(d,(save?t[i]:t[31])+' ↗','https://v2.vyva.life/meds/'+(i===1?'adherence-report':'refills')).className='main'
          const actions=i===1?[15,16]:[17]
          const bar=node(d,'nav')
          for(const a of actions)btn(bar,t[a],()=>edit(a))
