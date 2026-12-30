@@ -82,16 +82,27 @@ const medicineHub=(()=>{
  let clientReady
  async function publicBranch(){
    if(!publicSetup())return
-   const response=await fetch('https://v2.vyva.life/api/public/med/setup-voice',{
-     credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4500)})
-   if(!response.ok)return
-   const {agent,branch}=await response.json()
+   const controller=new AbortController()
+   const deadline=setTimeout(()=>controller.abort(),15000)
+   let config
+   try{
+     const response=await fetch('https://v2.vyva.life/api/public/med/setup-voice',{
+     credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal})
+     if(response.status>=500)throw Error('Voice configuration unavailable')
+     if(!response.ok)return
+     config=await response.json()
+   }finally{clearTimeout(deadline)}
+   const {agent,branch}=config||{}
    if(agent!==setupAgent||typeof branch!=='string'||!/^agtbrch_[a-z0-9]{20,64}$/.test(branch)||branch===privateBranch||!publicSetup())return
    if(!clientReady)clientReady=new Promise((resolve,reject)=>{
      const script=document.createElement('script')
      script.src='/med-client.js?v=setup1'
-     script.onload=resolve
-     script.onerror=()=>{clientReady=null;reject(Error('Client unavailable'))}
+     const fail=()=>{
+       clearTimeout(timer);script.remove();clientReady=null;reject(Error('Client unavailable'))
+     }
+     const timer=setTimeout(fail,15000)
+     script.onload=()=>{clearTimeout(timer);if(typeof window.ElevenLabsClient?.Conversation?.startSession==='function')resolve();else fail()}
+     script.onerror=fail
      document.head.append(script)
    })
    await clientReady
@@ -114,6 +125,7 @@ const medicineHub=(()=>{
    const micButton=btn(tools||root,tools?'':t[0],event=>{
      if(!event.isTrusted||document.hidden)return
      if(micButton.getAttribute('aria-pressed')==='true'){close();return}
+     if(!branchId){if(publicSetup())void prepareMic();return}
      open(0,event)
    },tools?'mhVoice':'main',0)
    micButton.title=t[0];micButton.setAttribute('aria-label',t[0])
@@ -138,10 +150,30 @@ const medicineHub=(()=>{
    const preview=standalone()&&location.origin==='https://vyva-med-private-reader.mokadigital.chatgpt.site'
    let branchId=preview&&typeof window.ElevenLabsClient?.Conversation?.startSession==='function'?privateBranch:null
    const canGuide=()=>standalone()&&!!branchId&&(preview||publicSetup())
-   if(!branchId){
-     micButton.style.display='none';details.hidden=true
-     if(publicSetup())void publicBranch().then(branch=>{
-       if(!branch||!root.isConnected||!micButton.isConnected||!publicSetup())return
+   const micState=node(root,'small','','mhMicState')
+   micState.setAttribute('role','status')
+   micState.hidden=true
+   const labelsMic={
+     en:['Loading voice…','Voice unavailable. Tap the mic to retry.'],
+     fr:['Chargement du micro…','Voix indisponible. Touchez le micro pour réessayer.'],
+     es:['Cargando voz…','Voz no disponible. Toca el micrófono para reintentar.'],
+     de:['Sprachfunktion lädt…','Sprachfunktion nicht verfügbar. Zum erneuten Versuch auf das Mikrofon tippen.'],
+     pt:['A carregar voz…','Voz indisponível. Toque no microfone para tentar novamente.']
+   }[lang]||['Loading voice…','Voice unavailable. Tap the mic to retry.']
+   const current=()=>root.isConnected&&micButton.isConnected&&publicSetup()
+   async function prepareMic(){
+     if(micButton.disabled||!publicSetup())return
+     micButton.disabled=true
+     micButton.setAttribute('aria-busy','true')
+     micButton.style.opacity='0.6'
+     micState.hidden=false;micState.textContent=labelsMic[0]
+     try{
+       let branch
+       for(let attempt=0;attempt<2;attempt++){
+         try{branch=await publicBranch();break}catch{}
+         if(!current())return
+       }
+       if(!branch||!current())return
        branchId=branch
        details.querySelector('small').textContent=({
          en:'Tap the microphone to share your voice with ElevenLabs for setup. Leave out personal identifiers. You confirm the schedule yourself.',
@@ -151,7 +183,18 @@ const medicineHub=(()=>{
          pt:'Toque no microfone para partilhar a sua voz com a ElevenLabs durante a configuração. Evite dados de identificação. Confirme pessoalmente o horário.'
        })[lang]
        details.hidden=false;details.open=true;micButton.style.removeProperty('display')
-     }).catch(()=>{})
+     }finally{
+       micButton.disabled=false;micButton.removeAttribute('aria-busy');micButton.style.removeProperty('opacity')
+       micState.hidden=!!branchId
+       micState.textContent=branchId?'':labelsMic[1]
+       micButton.title=branchId?t[0]:labelsMic[1]
+       micButton.setAttribute('aria-label',micButton.title)
+     }
+   }
+   if(!branchId){
+     details.hidden=true
+     if(publicSetup())void prepareMic()
+     else micButton.style.display='none'
    }
    function open(start,event){
      close()
