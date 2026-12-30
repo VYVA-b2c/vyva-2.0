@@ -28,10 +28,10 @@ export default function AccountActivities() {
   const { language } = useLanguage();
   const [back, title, error] = labels[language.slice(0,2)] ?? labels.en;
   const id = user?.activeProfileRole === "elder" && !user.needsProfileSelection ? user.activeProfileId : null;
-  return <ActivityFrame key={JSON.stringify([user?.id, id])} id={id} labels={[back, title, error]} />;
+  return <ActivityFrame language={language} key={JSON.stringify([user?.id, id])} id={id} labels={[back, title, error]} />;
 }
 
-function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
+function ActivityFrame({id, labels, language}: {language:string; id: string | null; labels: string[]}) {
   const [back, title, error] = labels;
   const frame = useRef<HTMLIFrameElement>(null);
   const [status, setStatus] = useState("loading");
@@ -41,6 +41,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
     const controller = new AbortController();
     const headers = {"X-VYVA-Profile": id};
     let medRevision = "", lastFour = "", medBusy = false;
+    let logging = false;
     let confirming = false, connected = false, saving = false, revision = "";
     const fail = () => {
       if (frame.current) frame.current.style.visibility = "hidden";
@@ -91,10 +92,56 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
           } catch { /* Optional feature. Keep the existing interests flow available. */ }
           if (controller.signal.aborted || getToken()!==token) return;
           revision = version;
-          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
+          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, medLog:true, ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
         } else if (event.data?.type === "activities:loaded" && revision) {
           window.clearTimeout(timer);
           setStatus("ready");
+        } else if (event.data?.type==="activities:log" && revision && !logging && !document.hidden) {
+          const {requestId,kind,name,quantity,note,at,slot}=event.data;
+          if(!/^[a-f0-9-]{36}$/.test(requestId)||typeof name!=="string"||!name.trim()||
+             !["taken","missed","stock","symptom"].includes(kind))return;
+          const report=(result:string)=>child.postMessage({type:"activities:logResult",requestId,result},wizard);
+          const active=()=>!document.hidden&&!controller.signal.aborted&&getToken()===token&&frame.current?.contentWindow===child;
+          logging=true;
+          try {
+            const url=medEndpoint+"/log";
+            const response=await apiFetch(url,{headers,cache:"no-store",redirect:"error",signal:controller.signal});
+            if(!response.ok)return report("error");
+            type Entry={id:string;name:string;dosage:string|null;revision:string;times:string[]|null;unit:string|null};
+            const data:{items:Entry[]}=await response.json();
+            const matches=data.items.filter(row=>row.name.trim().toLowerCase()===name.trim().toLowerCase());
+            if(matches.length!==1)return report("match");
+            const row=matches[0];
+            const index=["en","fr","es","de","pt"].indexOf(language.slice(0,2));
+            const words=[
+              ["Save to my account?","Taken","Missed","Stock","Symptom draft"],
+              ["Enregistrer dans mon compte ?","Pris","Oublié","Stock","Brouillon de symptôme"],
+              ["¿Guardar en mi cuenta?","Tomada","Omitida","Existencias","Borrador de síntoma"],
+              ["Im Konto speichern?","Eingenommen","Verpasst","Vorrat","Symptomentwurf"],
+              ["Guardar na minha conta?","Tomada","Esquecida","Stock","Rascunho de sintoma"]
+            ][Math.max(index,0)];
+            let detail="";
+            if(kind==="stock"){
+              if(!row.unit||!Number.isInteger(quantity)||quantity<0||quantity>99999)return report("match");
+              detail=words[3]+" · "+quantity+" "+row.unit;
+            }else if(kind==="symptom"){
+              if(typeof note!=="string"||!note.trim()||note.length>320||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(note))return report("error");
+              detail=words[4]+" · "+note;
+            }else{
+              if(typeof slot!=="string"||!row.times?.includes(slot)||!at)return report("match");
+              detail=words[kind==="taken"?1:2]+" · "+slot;
+            }
+            if(at){
+              if(typeof at!=="string"||!Number.isFinite(Date.parse(at))||Date.parse(at)>Date.now())return report("error");
+              detail+=" · "+new Date(at).toLocaleString(language);
+            }
+            if(!active()||!window.confirm([words[0],row.name,row.dosage,detail].filter(Boolean).join("\n"))||!active())return report("cancel");
+            const saved=await apiFetch(url,{method:"POST",headers:{...headers,"Content-Type":"application/json"},
+              signal:controller.signal,redirect:"error",body:JSON.stringify({requestId,kind,id:row.id,revision:row.revision,
+                confirmed:true,...(kind==="stock"?{quantity}:kind==="symptom"?{note,at}:{slot,at})})});
+            if(active())report(saved.status===201?"saved":saved.status===409?"conflict":"error");
+          } catch { if(active())report("error"); }
+          finally {logging=false}
         } else if (event.data?.type === "activities:med" && revision && medRevision && !medBusy) {
           const {times,days,start,interval,timeZone,language,requestId,medicines} = event.data;
           const entries:unknown[]|null=Array.isArray(medicines)?medicines:null;
@@ -169,7 +216,7 @@ function ActivityFrame({id, labels}: {id: string | null; labels: string[]}) {
       window.removeEventListener("focus", checkSession);
       window.removeEventListener("pagehide", fail);
     };
-  }, [id]);
+  }, [id,language]);
   return <main style={{display:"flex", flexDirection:"column", height:"100dvh"}}>
     <Link style={{padding:"1rem", color:"#6022ad"}} to="/settings/scheduled-support">← {back}</Link>
     {status !== "ready" && <p role="status">{status === "error" ? error : title + "…"}</p>}

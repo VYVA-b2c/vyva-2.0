@@ -1,4 +1,4 @@
-// One shared, finite allocation. No per-process defaults or automatic reset.
+// One shared, finite allocation. Renewal requires both database and server opt-in.
 // Reprice and reapprove whenever model, input bounds or output ceiling change.
 export const profile = "gpt-5.4-mini-2026-03-17:high:1800:2400:v1";
 export function validRequest(id) {
@@ -10,6 +10,9 @@ export async function reserveScan(pool,id) {
   let discard=false;
   try {
     await db.query("BEGIN");
+    if(process.env.MED_SCAN_MONTHLY_ENABLED==="true"){
+      await db.query("SELECT med_scan_private.roll_month($1)",[profile]);
+    }
     // Concurrent writers serialize on this row. The unique insert below
     // rolls back this debit on replay. Commit BEFORE the external request.
     const result=await db.query(`UPDATE med_scan_private.budget

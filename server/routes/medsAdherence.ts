@@ -1159,8 +1159,22 @@ export async function caregiverMedsSummaryHandler(req: Request<{ profileId: stri
 
 router.get("/caregiver/:profileId/summary", requireUser, caregiverMedsSummaryHandler);
 
+// A linked elder's account ID can differ from the selected profile ID.
+async function personalMedReader(req: Request,res: Response) {
+  const actor=req.user!.id;
+  const target=req.entitlement?.profileId;
+  if(!target||target===actor)return actor;
+  try {
+    const access=await resolveDomainAccess({actorUserId:actor,targetUserId:target,domain:"meds",requiredPermission:"view_adherence"});
+    if(access?.isOwnProfile)return target;
+    res.sendStatus(403);
+  } catch {res.sendStatus(503)}
+  return null;
+}
+
 router.get("/today", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedReader(req,res);
+  if(!userId)return;
   const todayStart = new Date(todayDateString() + "T00:00:00.000Z");
 
   try {
@@ -1551,7 +1565,8 @@ router.post("/safety-check/flags/:key/share-family", requireUser, async (req, re
 });
 
 router.get("/safety", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedReader(req,res);
+  if(!userId)return;
   try {
     const payload = await loadMedicationSafetyPayload(userId);
     return res.json(payload);
@@ -1803,7 +1818,8 @@ router.post("/safety/cases/:id/export", requireUser, async (req: Request<{ id: s
 });
 
 router.get("/", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedReader(req,res);
+  if(!userId)return;
 
   try {
     const periodQuery = z.object({

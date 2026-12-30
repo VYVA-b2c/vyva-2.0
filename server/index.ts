@@ -1,3 +1,5 @@
+import { medLog } from "./routes/medLog.mjs";
+import { resolveDomainAccess as medAccess } from "./lib/caregiverDomainAccess.js";
 import { scanGate, scanMedicine } from "./routes/medScan.mjs";
 import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
@@ -541,6 +543,14 @@ app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
 app.use("/api/activity", authMiddleware, activityRouter);
 app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
+app.route("/api/profile/med/log")
+  .all(rateLimit({ windowMs:60000,limit:30 }),authMiddleware,requireUser,requireEntitlement("medication_tracking"))
+  .get((req,res)=>medLog(req,res,pool,async()=>false))
+  .post((req,res)=>medLog(req,res,pool,async()=>{
+    const access=await medAccess({actorUserId:req.user!.id,targetUserId:req.get("X-VYVA-Profile")!,
+      domain:"meds",requiredPermission:"manage_inventory"});
+    return access?.isOwnProfile===true;
+  }));
 app.use("/api/profile", authMiddleware, profileRouter);
 app.use("/api/preventive-web-push", authMiddleware, requireUser, preventiveWebPushRouter);
 app.use("/api/preventive-outbound-call", express.urlencoded({ extended: false }), express.json(), preventiveOutboundCallRouter);
