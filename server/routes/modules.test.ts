@@ -113,7 +113,7 @@ test("private rollout allows only the direct elder, even if the global switch ch
   vi.stubEnv("MODULE_CHOICE_ENABLED", "true");
   await call("get").set("x-test-user", "other").expect(200, { enabled: false, modules: [] });
   await choose().set("x-test-user", "other").expect(404);
-  await open().set("x-test-user", "other").expect(404);
+  await open().set("x-test-user", "other").expect(404, {code:"ACCOUNT_REQUIRED"});
   state.role = "caregiver";
   await open().expect(403);
   state.role = "elder";
