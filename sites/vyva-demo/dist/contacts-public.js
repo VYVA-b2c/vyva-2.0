@@ -13,10 +13,18 @@ const contacts=(()=>{
  }
  const keys=()=>topicsChosen.has(4)?['adresse','nom','telephone']:['nom','telephone']
  function normalize(v,c=country){return phones.parse(v,c)?.number||''}
+ const publicMed=()=>topicsChosen.has(2)&&location.hash!=='#account-activities'
  function availability(value=data.telephone){
-  if(!topicsChosen.has(0)||!value)return ''
+  if(!value||(!topicsChosen.has(0)&&!publicMed()))return ''
   const parsed=phones.parse(value,country)
   if(!parsed)return ''
+  if(publicMed()&&!/^\+(?:33[67]|34[67])\d{8}$/.test(parsed.number))return ({
+   en:'Use a French (+33) or Spanish (+34) mobile number for WhatsApp.',
+   fr:'Utilisez un numéro mobile français (+33) ou espagnol (+34) pour WhatsApp.',
+   es:'Usa un número móvil francés (+33) o español (+34) para WhatsApp.',
+   de:'Für WhatsApp ist eine französische (+33) oder spanische (+34) Mobilnummer erforderlich.',
+   pt:'Use um número de telemóvel francês (+33) ou espanhol (+34) para o WhatsApp.'
+  })[window.onboardingLanguage]||'Utilisez un mobile français ou espagnol.'
   return /^(?:\+33[1-9]|\+34[6789])\d{8}$/.test(parsed.number)?'':'Utilisez un numéro français (+33) ou espagnol (+34).'
  }
  function valid(k,v=''){
@@ -96,6 +104,10 @@ const contacts=(()=>{
     pref.append(select);panel.append(pref)
     phones.picker(el,country,c=>{country=c;select.value=language()})
     el.addEventListener('input',()=>{
+     if(publicMed()){
+      if(phones.parse(el.value,country))check()
+      return
+     }
      if(!topicsChosen.has(0))return
      const raw=el.value.trim().replace(/[\s.()-]/g,'').replace(/^00/,'+')
      if(!raw)return
