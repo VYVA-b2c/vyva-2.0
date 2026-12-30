@@ -7,7 +7,7 @@ const medicineScan=(()=>{
  compareBox:'Check against the box|Vérifiez sur la boîte|Compare con la caja|Mit der Packung abgleichen|Confira na embalagem',
  verifiedBox:'Matches the box|Conforme à la boîte|Coincide con la caja|Stimmt mit der Packung überein|Corresponde à embalagem',
  doneBox:'Done|Terminé|Listo|Fertig|Concluir',
- sendBox:'Scan with OpenAI|Scanner avec OpenAI|Escanear con OpenAI|Mit OpenAI scannen|Ler com OpenAI',
+ sendBox:'Scan|Scanner|Escanear|Scannen|Digitalizar',
 
  clearBox:'No personal details are visible.|Aucune donnée personnelle n’est visible.|No se ven datos personales.|Keine persönlichen Daten sind sichtbar.|Não há dados pessoais visíveis.',
 
