@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { getSocialRoomBySlug, resolveSocialRoomSlug } from "../lib/socialRoomsSeed.js";
 import { isDrAiAgentSlug, resolveDrAiVoiceAccess } from "../lib/drAiVoiceFeature.js";
+import { LEGACY_CONCIERGE_AGENT_ID, signLegacyConciergeToolToken } from "../lib/legacyConciergeToolAuth.js";
 
 const ROOM_AGENT_ENV_KEYS: Record<string, string[]> = {
   "garden-corner": [
@@ -448,11 +449,20 @@ export async function conversationTokenHandler(req: Request, res: Response) {
   }
 
   try {
+    let legacyConcierge: { token: string; userId: string } | undefined;
+    if (resolved.agentId === LEGACY_CONCIERGE_AGENT_ID) {
+      if (!req.user?.id) return res.sendStatus(401);
+      res.set("Cache-Control", "private, no-store");
+      legacyConcierge = {
+        token: await signLegacyConciergeToolToken(req.user.id),
+        userId: req.user.id,
+      };
+    }
     return await signedUrlNoOverride(resolved.agentId, ELEVENLABS_API_KEY, res, {
       agent_slug: resolved.resolvedSlug,
       room_slug: normalizedRoomSlug,
       source: resolved.source,
-    });
+    }, legacyConcierge);
   } catch (e) {
     return res.status(500).json({
       error: (e as Error).message,
@@ -466,6 +476,7 @@ async function signedUrlNoOverride(
   apiKey: string,
   res: Response,
   metadata: Record<string, unknown> = {},
+  legacyConcierge?: { token: string; userId: string },
 ) {
   const resp = await fetch(
     `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agent_id)}${agent_id === PRIVATE_CONCIERGE ? "&include_conversation_id=true" : ""}`,
@@ -491,5 +502,12 @@ async function signedUrlNoOverride(
     });
   }
 
-  return res.json({ signed_url: data.signed_url, ...metadata });
+  return res.json({
+    signed_url: data.signed_url,
+    ...metadata,
+    ...(legacyConcierge ? {
+      legacy_concierge_tool_token: legacyConcierge.token,
+      legacy_concierge_user_id: legacyConcierge.userId,
+    } : {}),
+  });
 }

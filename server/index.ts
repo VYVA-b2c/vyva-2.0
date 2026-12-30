@@ -1,3 +1,4 @@
+import { scanGate, scanMedicine } from "./routes/medScan.mjs";
 import {accountMed,confirmMed} from "./routes/publicMed.mjs";
 import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
@@ -12,6 +13,7 @@ import "dotenv/config";
 import { orchestratorRouterHandler } from "./orchestrator/orchestrator.js";
 import { liveChatHandler } from "./routes/chat.js";
 import { conversationReadinessHandler, conversationTokenHandler } from "./routes/conversationToken.js";
+import { legacyConciergeToolAuthHandler } from "./routes/legacyConciergeToolAuth.js";
 import { scheduledMemory } from "./memory/scheduled.mjs";
 import { production as scheduledEngine, verifyProject as checkMemoryProject } from "./memory/production.js";
 import { sharedHandler } from "./memory/shared.js";
@@ -49,6 +51,7 @@ import {
 } from "./routes/voiceTriage.js";
 import { drAiVoiceFeatureHandler } from "./routes/drAiVoiceFeature.js";
 import { onboardingRouter } from "./routes/onboarding.js";
+import { modulesRouter } from "./routes/modules.js";
 import callbackOnboardingRouter from "./routes/callbackOnboarding.js";
 import billingRouter from "./routes/billing.js";
 import { packageBillingRouter, packageBillingWebhook,packageBillingAdminRouter } from "./routes/packageBilling.js";
@@ -210,6 +213,14 @@ const whatsAppPracticeRateLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
+// Loose, because people can share an address here. The router limits each person.
+const moduleRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
 const PORT = parseInt(process.env.PORT || "5000", 10);
 const SERVER_BUILD_ID = "hero-messages-admin-2026-05-04";
 
@@ -222,6 +233,20 @@ async function fileExists(filePath: string) {
   }
 }
 
+// Isolate consent and body handling from the ordinary JSON routes.
+const medScanPath = "/api/public/med/scan";
+const medScanCors = cors({
+  origin: "https://start.vyva.life",
+  methods: ["POST"], allowedHeaders: ["Content-Type","X-Med-Consent","X-Med-Source","X-Med-Language","X-Med-Request"],
+});
+app.options(medScanPath, medScanCors);
+const medScanImage = express.raw({ type:"image/jpeg", limit:2800000, inflate:false });
+app.post(medScanPath, medScanCors, scanGate,
+  rateLimit({ windowMs:60000, limit:5 }),
+  (req,res,next) => medScanImage(req,res,(error?: unknown) => {
+    if (error) { res.sendStatus(413); return; }
+    next();
+  }), (req,res) => scanMedicine(req,res,pool));
 app.use(cors());
 app.use(languageMiddleware);
 
@@ -383,8 +408,21 @@ const advisorMachineLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
+const legacyConciergeToolLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
 app.use("/api/public/advisor", advisorMachineLimiter, advisorToolsRouter);
 app.use("/api/internal/advisor", advisorMachineLimiter, advisorBridgeRouter);
+app.post(
+  "/api/integrations/legacy-concierge/authorize",
+  legacyConciergeToolLimiter,
+  express.json({ limit: "2kb" }),
+  legacyConciergeToolAuthHandler,
+);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
@@ -455,6 +493,7 @@ app.use("/api/admin/console-handoff", consoleHandoff);
 app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
+app.use("/api/modules", moduleRateLimiter, authMiddleware, modulesRouter);
 app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
 app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);
