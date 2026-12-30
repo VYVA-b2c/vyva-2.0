@@ -55,7 +55,7 @@ def api(path):
     return json.loads(run("gh", "api", "repos/" + REPO + "/" + path))
 
 
-POLICY = """<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">"""
+POLICY = """<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'self'">"""
 BLOCK_MIC = """<script>
 (() => {
   function lock(target, key, value) {
@@ -66,6 +66,21 @@ BLOCK_MIC = """<script>
     for (const key of ['SpeechRecognition','webkitSpeechRecognition',
                        'speechSynthesis','SpeechSynthesisUtterance'])
       lock(window, key, undefined);
+    // The local activity picker is a srcdoc frame with its own Window.
+    // Install the same guard before its first script, including on reload.
+    if (typeof HTMLIFrameElement !== 'undefined') {
+      const proto = HTMLIFrameElement.prototype;
+      const native = Object.getOwnPropertyDescriptor(proto, 'srcdoc');
+      const code = document.currentScript.textContent;
+      if (!native?.set || !code) throw Error('Review frame guard');
+      Object.defineProperty(proto, 'srcdoc', {
+        configurable:false, enumerable:native.enumerable, get:native.get,
+        set(html) {
+          const content=String(html).trimStart().replace(/^<!doctype html>/i,'');
+          native.set.call(this, '<!doctype html><script>'+code+'<'+'/script>'+content);
+        }
+      });
+    }
     const deny = () => Promise.reject(new Error('Private preview'));
     if (navigator.mediaDevices) lock(navigator.mediaDevices, 'getUserMedia', deny);
     for (const key of ['getUserMedia','webkitGetUserMedia','mozGetUserMedia'])

@@ -26,3 +26,19 @@ test('unreplaceable API stops the review',()=>{
   assert.ok(stopped)
   assert.match(meta.content,/script-src 'none'/)
 })
+
+test('local wizard frames can open and the picker guard runs before the first script',()=>{
+  class Frame {set srcdoc(value){this.source=value}}
+  const window={},navigator={},document={currentScript:{textContent:script}}
+  vm.runInNewContext(script,{window,navigator,document,HTMLIFrameElement:Frame})
+  const picker=new Frame()
+  picker.srcdoc='<!doctype html><script>startPicker()</script>'
+  const first=picker.source.match(/<script>([\s\S]*?)<\/script>/)[1]
+  assert.equal(first,script)
+  const nested={SpeechRecognition:class {},webkitSpeechRecognition:class {},speechSynthesis:{}}
+  vm.runInNewContext(first,{window:nested,navigator:{}})
+  for(const key of keys)assert.equal(nested[key],undefined)
+  const source=readFileSync(new URL('./package.py',import.meta.url),'utf8')
+  assert.match(source,/frame-src 'self'/)
+  assert.match(source,/connect-src 'none'/)
+})
