@@ -55,8 +55,46 @@ def api(path):
     return json.loads(run("gh", "api", "repos/" + REPO + "/" + path))
 
 
-POLICY = """<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'">"""
-BLOCK_MIC = """<script>if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:()=>Promise.reject(new Error('Private preview'))});</script>"""
+POLICY = """<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'self'">"""
+BLOCK_MIC = """<script>
+(() => {
+  function lock(target, key, value) {
+    Object.defineProperty(target, key, {value, writable:false, configurable:false});
+    if (target[key] !== value) throw Error('Review guard');
+  }
+  try {
+    for (const key of ['SpeechRecognition','webkitSpeechRecognition',
+                       'speechSynthesis','SpeechSynthesisUtterance'])
+      lock(window, key, undefined);
+    // The local activity picker is a srcdoc frame with its own Window.
+    // Install the same guard before its first script, including on reload.
+    if (typeof HTMLIFrameElement !== 'undefined') {
+      const proto = HTMLIFrameElement.prototype;
+      const native = Object.getOwnPropertyDescriptor(proto, 'srcdoc');
+      const code = document.currentScript.textContent;
+      if (!native?.set || !code) throw Error('Review frame guard');
+      Object.defineProperty(proto, 'srcdoc', {
+        configurable:false, enumerable:native.enumerable, get:native.get,
+        set(html) {
+          const content=String(html).trimStart().replace(/^<!doctype html>/i,'');
+          native.set.call(this, '<!doctype html><script>'+code+'<'+'/script>'+content);
+        }
+      });
+    }
+    const deny = () => Promise.reject(new Error('Private preview'));
+    if (navigator.mediaDevices) lock(navigator.mediaDevices, 'getUserMedia', deny);
+    for (const key of ['getUserMedia','webkitGetUserMedia','mozGetUserMedia'])
+      if (key in navigator) lock(navigator, key, undefined);
+  } catch {
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content = "default-src 'none'; script-src 'none'";
+    document.head.append(policy);
+    window.stop();
+    document.documentElement.textContent = 'Private review unavailable';
+  }
+})();
+</script>"""
 
 
 def review_copy(folder):

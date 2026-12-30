@@ -98,7 +98,19 @@
     })
    }
    const lastFour=/^\d{4}$/.test(data.medLastFour)?data.medLastFour:''
-   window.accountProfile={restore,review,confirm,paidMed:!!lastFour,reviewMed:box=>reviewMed(box,lastFour)}
+   function logEvent(entry){
+    return new Promise(resolve=>{
+     const requestId=crypto.randomUUID()
+     const timeout=setTimeout(()=>finish('error'),30000)
+     function finish(result){clearTimeout(timeout);removeEventListener('message',receive);resolve(result)}
+     function receive(e){
+       if(e.origin===app&&e.source===parent&&e.data?.type==='activities:logResult'&&e.data.requestId===requestId)finish(e.data.result)
+     }
+     addEventListener('message',receive)
+     send('log',{...entry,requestId})
+    })
+   }
+   window.accountProfile={...(data.medLog===true?{logEvent}:{}),restore,review,confirm,medicineCountry:['ES','FR'].includes(data.medicineCountry)?data.medicineCountry:'',paidMed:!!lastFour,reviewMed:box=>reviewMed(box,lastFour)}
    send('loaded')
   }else if(data?.type==='activities:medResult'&&medRequest&&data.requestId===medRequest.requestId){
    medRequest.finish(data.result)
@@ -112,3 +124,4 @@
  if(document.readyState==='complete')ready()
  else addEventListener('load',ready,{once:true})
 })()
+

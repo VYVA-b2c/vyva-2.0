@@ -21,6 +21,48 @@ import { packageBillingRouter,packageBillingWebhook } from "../routes/packageBil
 import { PACKAGE_PLANS } from "../lib/packagePlans.js";
 import {pool} from "../db.js";
 
+// Run only inside the existing, isolated package test database. Replay the
+// checked-in migration chain before creating the legacy billing fixtures.
+async function checkPackageBootstrap() {
+  const client = await pool.connect();
+  const baseline = readFileSync("supabase/migrations/20261125190120_preview_package_schema_baseline.sql", "utf8");
+  try {
+    await client.query("begin");
+    await client.query(baseline);
+    await client.query(readFileSync("supabase/migrations/20261206210107_vyva_package_account_allowances.sql", "utf8"));
+    await client.query(readFileSync("supabase/migrations/20261206210948_vyva_package_catalog.sql", "utf8"));
+    const { rows } = await client.query(`
+      select relname, relrowsecurity,
+        has_table_privilege('anon', oid, 'SELECT,INSERT,UPDATE,DELETE') or
+        has_table_privilege('authenticated', oid, 'SELECT,INSERT,UPDATE,DELETE') as exposed
+      from pg_class where relnamespace = 'public'::regnamespace
+        and relname in ('profiles', 'subscription_plans', 'tier_entitlements',
+                        'vyva_package_checkouts', 'vyva_package_periods', 'vyva_package_webhook_config')
+    `);
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.relrowsecurity).toBe(true);
+      expect(row.exposed).toBe(false);
+    }
+    const catalogue = await client.query(`
+      select plan_id from public.subscription_plans join public.tier_entitlements
+        on tier = plan_id order by plan_id
+    `);
+    expect(catalogue.rows.map(row => row.plan_id)).toEqual(["essential", "plus", "premium"]);
+    await client.query("insert into public.profiles(id, full_name) values ('fixture', 'Test profile')");
+    await client.query(baseline);
+    const profile = await client.query("select full_name, role from public.profiles where id = 'fixture'");
+    expect(profile.rows).toEqual([{full_name: "Test profile", role: "user"}]);
+    const links = await client.query(`
+      select conrelid::regclass::text as child from pg_constraint
+      where contype = 'f' and confrelid = 'public.profiles'::regclass order by child
+    `);
+    expect(links.rows.map(row => row.child)).toEqual(["vyva_package_checkouts", "vyva_package_periods"]);
+  } finally {
+    try { await client.query("rollback"); } finally { client.release(); }
+  }
+}
+
 // Explicit opt-in; this suite never uses production credentials or a remote database.
 const enabled=!!process.env.PACKAGE_TEST_DATABASE_URL;
 describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + simulated Stripe)",()=>{
@@ -38,6 +80,9 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
     }
     await pool.query(`drop schema public cascade; create schema public;
       do $$ begin if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if; if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if; end $$;
+    `);
+    await checkPackageBootstrap();
+    await pool.query(`
       create table users(id text primary key,active_profile_id text);
       create table profile_memberships(user_id text,profile_id text,role text,status text);
       insert into users values('account-a','profile-a');
@@ -45,8 +90,8 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
       create table profiles(id text primary key,account_status text default 'enabled',disabled_at timestamptz,whatsapp_number text,phone_number text default '+34600000000',full_name text,stripe_customer_id text,stripe_subscription_id text,subscription_tier text default 'free',subscription_status text default 'active',trial_ends_at timestamptz,updated_at timestamptz);
       create table subscription_plans(plan_id text primary key,name text,description text,price_eur integer,price_gbp integer,billing_interval text,trial_days integer,stripe_price_id_eur text,features text[],is_active boolean,is_public boolean,sort_order integer,updated_at timestamptz);
       create table tier_entitlements(tier text primary key,display_name text,description text,voice_assistant boolean,medication_tracking boolean,symptom_check boolean,concierge boolean,caregiver_dashboard boolean,custom_features jsonb,is_active boolean,updated_at timestamptz);`);
-    await pool.query(readFileSync("supabase/migrations/20261206204849_vyva_package_account_allowances.sql","utf8"));
-    await pool.query(readFileSync("supabase/migrations/20261206210041_vyva_package_catalog.sql","utf8"));
+    await pool.query(readFileSync("supabase/migrations/20261206210107_vyva_package_account_allowances.sql","utf8"));
+    await pool.query(readFileSync("supabase/migrations/20261206210948_vyva_package_catalog.sql","utf8"));
   });
   afterAll(async()=>{await pool.end();});
   beforeEach(async()=>{
