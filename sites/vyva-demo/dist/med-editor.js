@@ -75,6 +75,28 @@ const medicineHub=(()=>{
  let close=()=>{}
  function clear(){close();notes.length=0;document.querySelector('.tools .mhVoice')?.remove()}
  window.addEventListener('pagehide',()=>{close();notes.length=0})
+ const setupAgent='agent_8001m819qe0he46bmvhz7xk1bq68'
+ const privateBranch='agtbrch_6401mb2zwn0xfba8gftgs4qm0h50'
+ const standalone=()=>window.parent===window&&location.hash!=='#account-activities'&&!window.accountProfile
+ const publicSetup=()=>standalone()&&location.origin==='https://start.vyva.life'&&!document.querySelector('main.speaking')
+ let clientReady
+ async function publicBranch(){
+   if(!publicSetup())return
+   const response=await fetch('https://v2.vyva.life/api/public/med/setup-voice',{
+     credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4500)})
+   if(!response.ok)return
+   const {agent,branch}=await response.json()
+   if(agent!==setupAgent||typeof branch!=='string'||!/^agtbrch_[a-z0-9]{20,64}$/.test(branch)||branch===privateBranch||!publicSetup())return
+   if(!clientReady)clientReady=new Promise((resolve,reject)=>{
+     const script=document.createElement('script')
+     script.src='/med-client.js?v=setup1'
+     script.onload=resolve
+     script.onerror=()=>{clientReady=null;reject(Error('Client unavailable'))}
+     document.head.append(script)
+   })
+   await clientReady
+   if(publicSetup()&&typeof window.ElevenLabsClient?.Conversation?.startSession==='function')return branch
+ }
  function mount(parent,lang,context){
    const t=(copy[lang]||copy.en).split('|')
    const words=fold(numerals[Object.keys(copy).indexOf(lang)]||numerals[0]).split(' ')
@@ -113,10 +135,24 @@ const medicineHub=(()=>{
    details.style.cssText='font-size:0.87em;margin:8px 0;color:#64309b'
    node(details,'summary',({en:'Voice privacy',fr:'Confidentialité vocale',es:'Privacidad de voz',de:'Datenschutz bei Spracheingabe',pt:'Privacidade de voz'})[lang]).style.cursor='pointer'
    node(details,'small',({en:'Use fictional details only. ElevenLabs processes your voice and may retain conversation data for 7 days. Starting uses credits.',fr:'Données fictives uniquement. ElevenLabs traite votre voix et peut conserver la conversation 7 jours. Le démarrage utilise des crédits.',es:'Usa solo datos ficticios. ElevenLabs procesa tu voz y puede guardar la conversación 7 días. Iniciar consume créditos.',de:'Nur erfundene Daten verwenden. ElevenLabs verarbeitet Ihre Stimme und kann Gesprächsdaten 7 Tage speichern. Der Start kostet Credits.',pt:'Use apenas dados fictícios. A ElevenLabs processa a sua voz e pode guardar a conversa durante 7 dias. Iniciar consome créditos.'})[lang])
-   const canGuide=window.parent===window&&location.hash!=='#account-activities'&&
-     location.origin==='https://vyva-med-private-reader.mokadigital.chatgpt.site'&&
-     typeof window.ElevenLabsClient?.Conversation?.startSession==='function'
-   if(!canGuide){micButton.remove();details.remove()}
+   const preview=standalone()&&location.origin==='https://vyva-med-private-reader.mokadigital.chatgpt.site'
+   let branchId=preview&&typeof window.ElevenLabsClient?.Conversation?.startSession==='function'?privateBranch:null
+   const canGuide=()=>standalone()&&!!branchId&&(preview||publicSetup())
+   if(!branchId){
+     micButton.style.display='none';details.hidden=true
+     if(publicSetup())void publicBranch().then(branch=>{
+       if(!branch||!root.isConnected||!micButton.isConnected||!publicSetup())return
+       branchId=branch
+       details.querySelector('small').textContent=({
+         en:'Tap the microphone to share your voice with ElevenLabs for setup. Leave out personal identifiers. You confirm the schedule yourself.',
+         fr:'Touchez le micro pour partager votre voix avec ElevenLabs pendant la configuration. Évitez les données identifiantes. Vous confirmez vous-même le programme.',
+         es:'Toca el micrófono para compartir tu voz con ElevenLabs durante la configuración. Omite datos identificativos. Tú confirmas el horario.',
+         de:'Tippen Sie auf das Mikrofon, um Ihre Stimme zur Einrichtung mit ElevenLabs zu teilen. Nennen Sie keine persönlichen Kennungen. Sie bestätigen den Plan selbst.',
+         pt:'Toque no microfone para partilhar a sua voz com a ElevenLabs durante a configuração. Evite dados de identificação. Confirme pessoalmente o horário.'
+       })[lang]
+       details.hidden=false;details.open=true;micButton.style.removeProperty('display')
+     }).catch(()=>{})
+   }
    function open(start,event){
      close()
      const save=window.accountProfile?.logEvent
@@ -159,7 +195,7 @@ const medicineHub=(()=>{
      function end(){btn(d,t[30],close)}
      function mic(){}
      async function setupVoice(ev){
-         if(!canGuide||!ev?.isTrusted||document.hidden||ctx.stale())return
+         if(!canGuide()||!ev?.isTrusted||document.hidden||ctx.stale())return
          root.querySelector('.voiceError')?.remove()
          bar=node(root,'div','','guideBar');root.prepend(bar)
          bar.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:16px;background:#f6f0ff;color:#502088'
@@ -172,16 +208,18 @@ const medicineHub=(()=>{
          parent.addEventListener('click',e=>{if(e.target.closest('.rxScan button'))close()},{capture:true,...opts})
          const id=++token
          busy=true;status.textContent=words[4];call.textContent=words[3]
-         const alive=()=>id===token&&d.isConnected&&!ctx.stale()&&!document.hidden
+         const alive=()=>canGuide()&&id===token&&d.isConnected&&!ctx.stale()&&!document.hidden
          const fail=()=>{if(id===token){
            stop()
            const message=node(d.open?d:root,'p',words[6],'voiceError')
            message.setAttribute('role','alert');if(!d.open)root.prepend(message)
          }}
          try{
+           if(!preview&&await publicBranch()!==branchId)return fail()
+           if(!alive()){if(id===token)stop();return}
            const sdk=window.ElevenLabsClient.Conversation
            const active=await sdk.startSession({
-             agentId:'agent_8001m819qe0he46bmvhz7xk1bq68',branchId:'agtbrch_6401mb2zwn0xfba8gftgs4qm0h50',connectionType:'websocket',
+             agentId:setupAgent,branchId,connectionType:'websocket',
              dynamicVariables:{programme_context:state(),preferred_language:lang,setup_greeting:first},
              overrides:{agent:{language:lang}},
              allowSetupAudio:()=>alive()&&matched,
