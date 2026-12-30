@@ -1160,9 +1160,11 @@ export async function caregiverMedsSummaryHandler(req: Request<{ profileId: stri
 router.get("/caregiver/:profileId/summary", requireUser, caregiverMedsSummaryHandler);
 
 // A linked elder's account ID can differ from the selected profile ID.
-async function personalMedReader(req: Request,res: Response) {
+async function personalMedProfile(req: Request,res: Response) {
   const actor=req.user!.id;
   const target=req.entitlement?.profileId;
+  const expected=req.headers?.["x-vyva-profile"];
+  if(expected!==undefined && expected!==(target||actor)){res.sendStatus(409);return null;}
   if(!target||target===actor)return actor;
   try {
     const access=await resolveDomainAccess({actorUserId:actor,targetUserId:target,domain:"meds",requiredPermission:"view_adherence"});
@@ -1173,8 +1175,8 @@ async function personalMedReader(req: Request,res: Response) {
 }
 
 router.get("/today", requireUser, async (req: Request, res: Response) => {
-  const userId = await personalMedReader(req,res);
-  if(!userId)return;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const todayStart = new Date(todayDateString() + "T00:00:00.000Z");
 
   try {
@@ -1224,7 +1226,8 @@ router.get("/today", requireUser, async (req: Request, res: Response) => {
 });
 
 router.get("/my-medicines", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   try {
     const rows = await loadMyMedicinesForUser(userId);
     return res.json({
@@ -1238,7 +1241,8 @@ router.get("/my-medicines", requireUser, async (req: Request, res: Response) => 
 });
 
 router.get("/updates", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const language = String(req.headers["x-vyva-language"] ?? "en");
   try {
     const [rows, profile] = await Promise.all([
@@ -1269,7 +1273,8 @@ router.get("/updates", requireUser, async (req: Request, res: Response) => {
 });
 
 router.post("/my-medicines", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const parsed = myMedicineCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid request body", details: parsed.error.issues });
@@ -1324,7 +1329,7 @@ router.post("/my-medicines", requireUser, async (req: Request, res: Response) =>
           unit: inventoryUnit!,
           occurred_on: parsed.data.purchased_on!,
           source: parsed.data.added_via === "photo" ? "photo" : "manual",
-          actor_user_id: userId,
+          actor_user_id: req.user!.id,
           actor_role: "elder",
           actor_name: profile?.preferredName || profile?.fullName || null,
           metadata: { createdWithMedicine: true, imageRetained: false },
@@ -1350,7 +1355,8 @@ router.post("/my-medicines", requireUser, async (req: Request, res: Response) =>
 });
 
 router.patch("/my-medicines/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const parsed = myMedicinePatchSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid request body", details: parsed.error.issues });
@@ -1396,7 +1402,8 @@ router.patch("/my-medicines/:id", requireUser, async (req: Request<{ id: string 
 });
 
 router.post("/my-medicines/:id/discontinue", requireUser, async (req: Request<{ id: string }>, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   try {
     await ensureMyMedicinesTables();
     const [existing] = await db
@@ -1469,7 +1476,8 @@ async function loadMedicineCheck(userId: string, language: string, extraMedicine
 }
 
 router.get("/safety-check", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const language = String(req.headers["x-vyva-language"] ?? "en");
   try {
     await ensureMyMedicinesTables();
@@ -1481,7 +1489,9 @@ router.get("/safety-check", requireUser, async (req: Request, res: Response) => 
 });
 
 router.get("/interactions", requireUser, async (req: Request, res: Response) => {
-  try { await ensureMyMedicinesTables(); return res.json(await loadMedicineCheck(req.user!.id, String(req.headers["x-vyva-language"] ?? "en"))); }
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
+  try { await ensureMyMedicinesTables(); return res.json(await loadMedicineCheck(userId, String(req.headers["x-vyva-language"] ?? "en"))); }
   catch (err) { console.error("[meds/interactions GET]", err); return res.status(500).json({ error: "Failed to check medicines" }); }
 });
 
@@ -1507,19 +1517,24 @@ async function recordMedicineQuestionForFamily(userId: string) {
 }
 
 router.post("/safety-check/flags/:key/ask", requireUser, async (req: Request<{ key: string }>, res) => {
-  try { return res.json({ state: await upsertFlagState(req.user!.id, req.params.key, { status: "asked", asked_at: new Date() }) }); }
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
+  try { return res.json({ state: await upsertFlagState(userId, req.params.key, { status: "asked", asked_at: new Date() }) }); }
   catch (err) { console.error("[meds/safety-check ask]", err); return res.status(500).json({ error: "Failed to save outcome" }); }
 });
 
 router.post("/safety-check/flags/:key/outcome", requireUser, async (req: Request<{ key: string }>, res) => {
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const parsed = flagOutcomeSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: "Invalid outcome" });
   const status = parsed.data.outcome === "fine" ? "resolved_fine" : parsed.data.outcome === "changed" ? "asked" : "unsure";
-  try { const state = await upsertFlagState(req.user!.id, req.params.key, { status, asked_at: new Date(), snooze_until: status === "unsure" ? new Date(Date.now() + 3 * 86400000) : null }); if (status === "unsure") await recordMedicineQuestionForFamily(req.user!.id); return res.json({ state }); }
+  try { const state = await upsertFlagState(userId, req.params.key, { status, asked_at: new Date(), snooze_until: status === "unsure" ? new Date(Date.now() + 3 * 86400000) : null }); if (status === "unsure") await recordMedicineQuestionForFamily(userId); return res.json({ state }); }
   catch (err) { console.error("[meds/safety-check outcome]", err); return res.status(500).json({ error: "Failed to save outcome" }); }
 });
 
 router.post("/safety-check/flags/:key/snooze", requireUser, async (req: Request<{ key: string }>, res) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   try {
     const existing = await db.select().from(interactionFlagStates).where(and(eq(interactionFlagStates.user_id, userId), eq(interactionFlagStates.flag_key, req.params.key))).limit(1).then((rows) => rows[0]);
     const count = Math.min(2, (existing?.snooze_count ?? 0) + 1);
@@ -1530,34 +1545,44 @@ router.post("/safety-check/flags/:key/snooze", requireUser, async (req: Request<
 });
 
 router.post("/safety-check/preview", requireUser, async (req, res) => {
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const parsed = previewSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: "Invalid class tag" });
-  try { const preview = { id: "preview", user_id: req.user!.id, display_name: parsed.data.displayName || parsed.data.classTag.replace(/_/g, " "), common_name: null, dose_text: null, purpose_text: null, item_type: "otc", drug_class_tag: parsed.data.classTag, photo_url: null, prescriber_name: null, refill_due_date: null, dose_unit: null, units_per_dose: null, inventory_unit: null, inventory_units_per_dose: null, daily_frequency: null, inventory_tracking_enabled: false, refill_alert_days: 7, schedule_times: null, status: "active", status_changed_at: null, status_changed_by: null, added_via: "extras_sweep", created_at: new Date(), updated_at: new Date() }; return res.json(await loadMedicineCheck(req.user!.id, String(req.headers["x-vyva-language"] ?? "en"), preview)); }
+  try { const preview = { id: "preview", user_id: userId, display_name: parsed.data.displayName || parsed.data.classTag.replace(/_/g, " "), common_name: null, dose_text: null, purpose_text: null, item_type: "otc", drug_class_tag: parsed.data.classTag, photo_url: null, prescriber_name: null, refill_due_date: null, dose_unit: null, units_per_dose: null, inventory_unit: null, inventory_units_per_dose: null, daily_frequency: null, inventory_tracking_enabled: false, refill_alert_days: 7, schedule_times: null, status: "active", status_changed_at: null, status_changed_by: null, added_via: "extras_sweep", created_at: new Date(), updated_at: new Date() }; return res.json(await loadMedicineCheck(userId, String(req.headers["x-vyva-language"] ?? "en"), preview)); }
   catch (err) { console.error("[meds/safety-check preview]", err); return res.status(500).json({ error: "Failed to preview" }); }
 });
 
 router.post("/extras", requireUser, async (req, res) => {
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const parsed = extrasSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: "Invalid extra" });
   const isSupplement = parsed.data.classTag === "supplement_herbal";
-  try { const [medicine] = await db.insert(myMedicines).values({ user_id: req.user!.id, display_name: parsed.data.displayName || parsed.data.classTag.replace(/_/g, " "), item_type: isSupplement ? "supplement" : "otc", drug_class_tag: parsed.data.classTag, added_via: "extras_sweep" }).returning(); await db.insert(myMedicinesChangeLog).values({ user_id: req.user!.id, medicine_id: medicine.id, change_type: "added", new_value: serializeMyMedicine(medicine), source: "manual_edit" }); return res.status(201).json({ medicine: serializeMyMedicine(medicine) }); }
+  try { const [medicine] = await db.insert(myMedicines).values({ user_id: userId, display_name: parsed.data.displayName || parsed.data.classTag.replace(/_/g, " "), item_type: isSupplement ? "supplement" : "otc", drug_class_tag: parsed.data.classTag, added_via: "extras_sweep" }).returning(); await db.insert(myMedicinesChangeLog).values({ user_id: userId, medicine_id: medicine.id, change_type: "added", new_value: serializeMyMedicine(medicine), source: "manual_edit" }); return res.status(201).json({ medicine: serializeMyMedicine(medicine) }); }
   catch (err) { console.error("[meds/extras]", err); return res.status(500).json({ error: "Failed to add medicine" }); }
 });
 
 router.post("/safety-check/sweep-complete", requireUser, async (req, res) => {
-  try { const existing = await db.select().from(profileMedSafetyState).where(eq(profileMedSafetyState.user_id, req.user!.id)).limit(1).then((rows) => rows[0]); if (existing) await db.update(profileMedSafetyState).set({ last_extras_sweep_at: new Date(), updated_at: new Date() }).where(eq(profileMedSafetyState.user_id, req.user!.id)); else await db.insert(profileMedSafetyState).values({ user_id: req.user!.id, last_extras_sweep_at: new Date() }); return res.status(204).end(); }
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
+  try { const existing = await db.select().from(profileMedSafetyState).where(eq(profileMedSafetyState.user_id, userId)).limit(1).then((rows) => rows[0]); if (existing) await db.update(profileMedSafetyState).set({ last_extras_sweep_at: new Date(), updated_at: new Date() }).where(eq(profileMedSafetyState.user_id, userId)); else await db.insert(profileMedSafetyState).values({ user_id: userId, last_extras_sweep_at: new Date() }); return res.status(204).end(); }
   catch (err) { console.error("[meds/sweep-complete]", err); return res.status(500).json({ error: "Failed to save sweep" }); }
 });
 
 router.get("/pharmacist-list", requireUser, async (req, res) => {
-  try { const payload = await loadMedicineCheck(req.user!.id, String(req.headers["x-vyva-language"] ?? "en")); return res.json({ profile: payload.profile, medicines: payload.medicines, questions: payload.flags.map((flag) => ({ key: flag.flagKey, medicines: flag.medicines })) }); }
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
+  try { const payload = await loadMedicineCheck(userId, String(req.headers["x-vyva-language"] ?? "en")); return res.json({ profile: payload.profile, medicines: payload.medicines, questions: payload.flags.map((flag) => ({ key: flag.flagKey, medicines: flag.medicines })) }); }
   catch (err) { console.error("[meds/pharmacist-list]", err); return res.status(500).json({ error: "Failed to prepare list" }); }
 });
 
 router.post("/safety-check/flags/:key/share-family", requireUser, async (req, res) => {
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   try {
-    const payload = await loadMedicineCheck(req.user!.id, String(req.headers["x-vyva-language"] ?? "en"));
+    const payload = await loadMedicineCheck(userId, String(req.headers["x-vyva-language"] ?? "en"));
     const flag = payload.flags.find((item) => item.flagKey === req.params.key);
     if (!flag) return res.status(404).json({ error: "Question not found" });
-    const permitted = await recordMedicineQuestionForFamily(req.user!.id);
+    const permitted = await recordMedicineQuestionForFamily(userId);
     if (!permitted.length) return res.status(409).json({ error: "No linked family member has medication access" });
     return res.status(202).json({ shared: true, sentTo: permitted.length });
   }
@@ -1565,8 +1590,8 @@ router.post("/safety-check/flags/:key/share-family", requireUser, async (req, re
 });
 
 router.get("/safety", requireUser, async (req: Request, res: Response) => {
-  const userId = await personalMedReader(req,res);
-  if(!userId)return;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   try {
     const payload = await loadMedicationSafetyPayload(userId);
     return res.json(payload);
@@ -1577,7 +1602,8 @@ router.get("/safety", requireUser, async (req: Request, res: Response) => {
 });
 
 router.post("/safety/analyse", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   try {
     await ensureMedicationSafetyTables();
     const { candidates } = await loadSafetySourceContext(userId);
@@ -1614,7 +1640,8 @@ router.post("/safety/analyse", requireUser, async (req: Request, res: Response) 
 });
 
 router.post("/safety/cases", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const parsed = medicationSafetyCaseCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid request body", details: parsed.error.issues });
@@ -1716,7 +1743,8 @@ router.post("/safety/cases", requireUser, async (req: Request, res: Response) =>
 });
 
 router.patch("/safety/cases/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const { id } = req.params;
   const parsed = medicationSafetyCasePatchSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1769,7 +1797,8 @@ router.patch("/safety/cases/:id", requireUser, async (req: Request<{ id: string 
 });
 
 router.post("/safety/cases/:id/export", requireUser, async (req: Request<{ id: string }>, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const { id } = req.params;
 
   try {
@@ -1818,8 +1847,8 @@ router.post("/safety/cases/:id/export", requireUser, async (req: Request<{ id: s
 });
 
 router.get("/", requireUser, async (req: Request, res: Response) => {
-  const userId = await personalMedReader(req,res);
-  if(!userId)return;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
 
   try {
     const periodQuery = z.object({
@@ -2084,7 +2113,8 @@ const patchMedSchema = z.object({
 });
 
 router.patch("/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const { id } = req.params;
 
   const parsed = patchMedSchema.safeParse(req.body);
@@ -2152,7 +2182,8 @@ router.patch("/:id", requireUser, async (req: Request<{ id: string }>, res: Resp
 });
 
 router.delete("/:id", requireUser, async (req: Request<{ id: string }>, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const { id } = req.params;
 
   try {
@@ -2205,7 +2236,8 @@ router.delete("/:id", requireUser, async (req: Request<{ id: string }>, res: Res
 });
 
 router.post("/confirm", requireUser, async (req: Request, res: Response) => {
-  const userId = req.user!.id;
+  const userId = await personalMedProfile(req,res);
+  if (!userId) return;
   const { medication_name, scheduled_time } = req.body as {
     medication_name?: string;
     scheduled_time?: string;
@@ -2239,7 +2271,8 @@ router.post("/confirm", requireUser, async (req: Request, res: Response) => {
     ]);
     const medRow = medRows.find((row) => row.medication_name === medName);
 
-    const scheduledCountToday = dosesPerDay(medRow?.scheduled_times);
+    if (!medRow) return res.status(409).json({ error: "Medicine is not active on this profile" });
+    const scheduledCountToday = dosesPerDay(medRow.scheduled_times);
     const takenCountToday = takenDoseCount(todayRows);
 
     if (medRow && takenCountToday >= scheduledCountToday) {
