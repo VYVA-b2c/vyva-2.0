@@ -6,7 +6,7 @@ import { VyvaWordmark } from "@/components/VyvaWordmark";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch, queryClient } from "@/lib/queryClient";
 import { CAREGIVER_DASHBOARD_ROUTE, isCaregiverProfileRole, routeAfterOnboardingStage } from "@/lib/onboardingRoute";
-import { packageCheckoutReturnPath } from "@/lib/packageCheckoutNavigation";
+import { customerReturnPath } from "@/lib/packageCheckoutNavigation";
 
 type ProfileChoice = {
   profileId: string;
@@ -52,7 +52,7 @@ function roleLabel(role: string) {
 export default function ProfileSelectPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const checkoutReturn = packageCheckoutReturnPath((location.state as {from?:string}|null)?.from);
+  const customerReturn = customerReturnPath((location.state as {from?:string}|null)?.from);
   const { refreshCurrentUser } = useAuth();
   const [savingProfileId, setSavingProfileId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export default function ProfileSelectPage() {
   });
 
   const continueToApp = useCallback(async (user?: ActiveProfileRoutingUser | null) => {
-    if(checkoutReturn) {navigate(checkoutReturn,{replace:true});return;}
+    if(customerReturn) {navigate(customerReturn,{replace:true});return;}
     const state = await queryClient.fetchQuery({
       queryKey: ["/api/onboarding/state"],
     }).catch(() => null);
@@ -79,7 +79,7 @@ export default function ProfileSelectPage() {
       (state as { onboardingState?: { current_stage?: string }; profile?: { current_stage?: string } } | null)
         ?.profile?.current_stage;
     navigate(routeAfterOnboardingStage(stage, user), { replace: true });
-  }, [navigate,checkoutReturn]);
+  }, [navigate,customerReturn]);
 
   async function selectProfile(profileId: string) {
     if (savingProfileId) return;
@@ -110,14 +110,14 @@ export default function ProfileSelectPage() {
       return;
     }
     if (data.profiles.length <= 1 && !data.needsProfileSelection && !new URLSearchParams(window.location.search).has("switch")) {
-      if(checkoutReturn) {void continueToApp();return;}
+      if(customerReturn) {void continueToApp();return;}
       if (isCaregiverProfileRole(data.profiles[0]?.role)) {
         navigate(CAREGIVER_DASHBOARD_ROUTE, { replace: true });
         return;
       }
       void continueToApp();
     }
-  }, [continueToApp, data, isLoading, navigate,checkoutReturn]);
+  }, [continueToApp, data, isLoading, navigate,customerReturn]);
 
   return (
     <main className="min-h-screen bg-[#faf7fd] px-5 py-8 text-[#2f2135]">

@@ -9,6 +9,8 @@ import LifeBookPage from "./LifeBookPage";
 import ModulesPage from "./ModulesPage";
 
 const api = vi.hoisted(() => vi.fn());
+const logout = vi.hoisted(() => vi.fn());
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ logout }) }));
 vi.mock("@/lib/queryClient", () => ({ apiFetch: api }));
 
 const list = (...on: string[]) => MODULES.map(({ key, path }) => ({ key, path, on: on.includes(key) }));
@@ -19,12 +21,14 @@ const at = (path: string) => render(
       <Route path="/settings/modules" element={<ModulesPage />} />
       <Route path="/life-book" element={<LifeBookPage />} />
       <Route path="/onboarding/activation" element={<p>activation</p>} />
+      <Route path="/login" element={<p>login</p>} />
       <Route path="/settings" element={<p>settings</p>} />
     </Routes>
   </MemoryRouter>,
 );
 beforeEach(() => {
   api.mockReset();
+  logout.mockReset();
   window.localStorage.clear();
 });
 
@@ -85,6 +89,20 @@ describe("module choice", () => {
       const shown = (await screen.findByRole("alert")).textContent;
       expect(Object.values(modulesCopy).map((c) => c[key])).toContain(shown);
     });
+
+  it.each([[404, "ACCOUNT_REQUIRED", "account"], [401, "", "expired"]] as const)(
+    "offers explicit sign-in recovery on %s without automatically signing out", async (status, code, key) => {
+      api.mockResolvedValueOnce(Response.json({code}, {status}));
+      at("/life-book");
+      const message = (await screen.findByRole("alert")).textContent;
+      const copy = Object.values(modulesCopy).find(c => c[key] === message)!;
+      expect(logout).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", {name: copy.switchAccount}));
+      expect(await screen.findByText("login")).toBeVisible();
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(api).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("has every module and message in all six languages, and only real screens", () => {
     const routes = readFileSync("src/App.tsx", "utf8");
