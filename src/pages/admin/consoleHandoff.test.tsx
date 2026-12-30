@@ -1,9 +1,10 @@
 /** @vitest-environment-options {"url":"https://v2.vyva.life/admin"} */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { apiFetch } from "@/lib/queryClient";
 import WorkspaceDirectory from "./WorkspaceDirectory";
+import { handoffs, mockCustomers } from "../../../shared/consoleHandoff.fixtures";
 import { solutions } from "./workspaceAdmin";
 
 vi.mock("@/lib/queryClient", () => ({ apiFetch: vi.fn() }));
@@ -24,20 +25,29 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it.each(solutions.flatMap(({key}) => [
-  ["New customer", key, "/platform/accounts/new?product=" + key],
-  ["New demo", key, "/platform/accounts/new?product=" + key + "&classification=demo"],
-  ["Add workspace", key, "/platform/accounts/account_1?section=Workspace&addWorkspace=1&product=" + key],
-]))("opens %s for %s using the exact same target for issue, exchange and continuation", async (label, vertical, target) => {
+it("covers the six public solutions in website order", () => {
+  expect(solutions.map(({ key, label }) => [key, label])).toEqual(mockCustomers.map(([key, label]) => [key, label]));
+  expect(new Set(handoffs.map(({ target }) => target)).size).toBe(18);
+});
+
+it.each(handoffs)("opens $label for $vertical with one consistent target", async ({ label, vertical, accountId, accountName, target }) => {
   vi.mocked(apiFetch).mockResolvedValueOnce(Response.json({code}));
-  const send = vi.fn().mockResolvedValueOnce(Response.json({...data,vertical})).mockResolvedValueOnce(new Response(null,{status:204}));
+  const rows = [
+    { ...data.rows[0], id: "ws_other", name: "Other workspace", accountId: "acct_other" },
+    { ...data.rows[0], accountId, accountName },
+  ];
+  const send = vi.fn().mockResolvedValueOnce(Response.json({ ...data, vertical, total: 2, rows, counts: { setup: 2, live: 0, pilot: 0 } }))
+    .mockResolvedValueOnce(new Response(null, {status:204}));
   vi.stubGlobal("fetch",send);
   const tab = open(vertical);
-  fireEvent.click(await screen.findByText("North"));
-  fireEvent.click(screen.getByText(label));
+  const row = (await screen.findByText(accountName)).closest("details")!;
+  fireEvent.click(row.querySelector("summary")!);
+  fireEvent.click(label === "Add workspace" ? within(row).getByText(label) : screen.getByText(label));
   await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(
     "https://console.vyva.life/sign-in?return_to=" + encodeURIComponent(target)));
   expect(tab.opener).toBeNull();
+  expect(apiFetch).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(2);
   expect(apiFetch).toHaveBeenCalledWith("/api/admin/console-handoff",
     expect.objectContaining({ method:"POST", body:JSON.stringify({target}) }));
   expect(send).toHaveBeenLastCalledWith("https://console.vyva.life/api/v1/platform/admin-handoff",
