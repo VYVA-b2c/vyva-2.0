@@ -25,12 +25,12 @@ import {pool} from "../db.js";
 // checked-in migration chain before creating the legacy billing fixtures.
 async function checkPackageBootstrap() {
   const client = await pool.connect();
-  const baseline = readFileSync("supabase/migrations/20261206204848_package_schema_prerequisites.sql", "utf8");
+  const baseline = readFileSync("supabase/migrations/20261125190120_preview_package_schema_baseline.sql", "utf8");
   try {
     await client.query("begin");
     await client.query(baseline);
-    await client.query(readFileSync("supabase/migrations/20261206204849_vyva_package_account_allowances.sql", "utf8"));
-    await client.query(readFileSync("supabase/migrations/20261206210041_vyva_package_catalog.sql", "utf8"));
+    await client.query(readFileSync("supabase/migrations/20261206210107_vyva_package_account_allowances.sql", "utf8"));
+    await client.query(readFileSync("supabase/migrations/20261206210948_vyva_package_catalog.sql", "utf8"));
     const { rows } = await client.query(`
       select relname, relrowsecurity,
         has_table_privilege('anon', oid, 'SELECT,INSERT,UPDATE,DELETE') or
@@ -90,8 +90,8 @@ describe.runIf(enabled)("account-bound package billing (isolated PostgreSQL + si
       create table profiles(id text primary key,account_status text default 'enabled',disabled_at timestamptz,whatsapp_number text,phone_number text default '+34600000000',full_name text,stripe_customer_id text,stripe_subscription_id text,subscription_tier text default 'free',subscription_status text default 'active',trial_ends_at timestamptz,updated_at timestamptz);
       create table subscription_plans(plan_id text primary key,name text,description text,price_eur integer,price_gbp integer,billing_interval text,trial_days integer,stripe_price_id_eur text,features text[],is_active boolean,is_public boolean,sort_order integer,updated_at timestamptz);
       create table tier_entitlements(tier text primary key,display_name text,description text,voice_assistant boolean,medication_tracking boolean,symptom_check boolean,concierge boolean,caregiver_dashboard boolean,custom_features jsonb,is_active boolean,updated_at timestamptz);`);
-    await pool.query(readFileSync("supabase/migrations/20261206204849_vyva_package_account_allowances.sql","utf8"));
-    await pool.query(readFileSync("supabase/migrations/20261206210041_vyva_package_catalog.sql","utf8"));
+    await pool.query(readFileSync("supabase/migrations/20261206210107_vyva_package_account_allowances.sql","utf8"));
+    await pool.query(readFileSync("supabase/migrations/20261206210948_vyva_package_catalog.sql","utf8"));
   });
   afterAll(async()=>{await pool.end();});
   beforeEach(async()=>{

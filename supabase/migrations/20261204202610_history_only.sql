@@ -1,0 +1,1 @@
+-- Version only. Historical SQL stays in the source database. See ../MIGRATIONS.md.
