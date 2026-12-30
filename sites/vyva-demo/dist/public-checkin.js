@@ -21,6 +21,13 @@ const checkinInvite=(()=>{
   pt:['O Med Manager inclui até 28 lembretes, 4 por dia. A confirmação substitui o horário. STOP MED interrompe os lembretes.',
    'Quero receber lembretes do Med Manager pelo WhatsApp.','Pedir confirmação','Verifique o WhatsApp','O Med Manager aguarda confirmação. Toque em Confirmar em 24 horas para ativar ou alterar os lembretes ou em Cancelar para manter as definições.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
  }
+ const medStatus={
+  en:['One more step before we send your request. Tick the box and request confirmation below.','Check your mobile number, dates and reminder times.','Request declined. Check your trial and reminder settings.','Please wait a minute before trying again.','Delivery unconfirmed. Check WhatsApp before trying again.','Requesting confirmation…'],
+  fr:['Nouveau programme à confirmer. Cochez la case et demandez la confirmation ci-dessous.','Vérifiez votre mobile, les dates et les horaires.','Demande refusée. Vérifiez votre essai et vos rappels.','Attendez une minute avant de réessayer.','Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.','Demande en cours…'],
+  es:['Nuevo horario pendiente. Marca la casilla y solicita la confirmación abajo.','Revisa el móvil, las fechas y las horas.','Solicitud rechazada. Revisa la prueba y los recordatorios.','Espera un minuto antes de volver a intentarlo.','Envío sin confirmar. Revisa WhatsApp antes de reintentar.','Solicitando confirmación…'],
+  de:['Neuer Zeitplan noch nicht bestätigt. Kästchen ankreuzen und unten die Bestätigung anfordern.','Prüfen Sie Mobilnummer, Datum und Uhrzeiten.','Anfrage abgelehnt. Prüfen Sie Testzeitraum und Erinnerungen.','Bitte warten Sie eine Minute vor dem nächsten Versuch.','Versand unbestätigt. Prüfen Sie zuerst WhatsApp.','Bestätigung wird angefordert…'],
+  pt:['Novo horário por confirmar. Marque a caixa e peça a confirmação abaixo.','Verifique o telemóvel, as datas e as horas.','Pedido recusado. Verifique o período de teste e os lembretes.','Aguarde um minuto antes de tentar novamente.','Envio por confirmar. Verifique o WhatsApp antes de tentar novamente.','A pedir confirmação…']
+ }
  let sending=false
  function render(box){
   if(!active())return false
@@ -31,7 +38,9 @@ const checkinInvite=(()=>{
   const total=Number(hasMed)+Number(hasCheck)+Number(hasBrain)+Number(!!w)
   const b=hasBrain?brain.settings():null
   const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
-  const words=hasMed?medText[language]:null
+  const ui=hasMed&&Object.hasOwn(medText,window.onboardingLanguage)?window.onboardingLanguage:language
+  const words=hasMed?medText[ui]:null
+  const status=medStatus[ui]
   if(hasMed&&!words)return true
   const channel=({appel:'phone',whatsapp:'whatsapp'})[p?.canal]||(!p&&hasMed?'whatsapp':null)
   const panel=document.createElement('section')
@@ -41,10 +50,10 @@ const checkinInvite=(()=>{
    const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
   }
   if(location.hash!=='#account-activities'){
-   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[language])
+   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui])
    if(hasMed)line('p',words[0])
    if(hasMed&&total>1)line('strong',words[7])
-   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[language])
+   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui])
    if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
   }
   if(!phone||contacts.availability()){
@@ -94,10 +103,14 @@ const checkinInvite=(()=>{
    info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
    enhanced=true
   }
-  let consent,trialOffers
+  let consent,trialOffers,step
   const firstName=contacts.firstName()
   if(hasMed){
+   step=line('p',status[0])
+   step.dataset.verbatim=''
+   step.style.fontWeight='bold'
    const label=line('label','')
+   label.dataset.verbatim=''
    consent=document.createElement('input')
    consent.type='checkbox'
    label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
@@ -112,11 +125,12 @@ const checkinInvite=(()=>{
       es:'Opcional · Quiero recibir dos mensajes personalizados por WhatsApp sobre el fin de mi prueba y las suscripciones de VYVA.',
       de:'Optional · Ich möchte zwei persönliche WhatsApp-Nachrichten zum Ende meiner Testphase und zu VYVA-Abos erhalten.',
       pt:'Opcional · Quero receber duas mensagens personalizadas pelo WhatsApp sobre o fim do período experimental e as subscrições da VYVA.'
-    })[language])
+    })[ui])
    }
   const offers=()=>trialOffers?.checked?{trialOfferName:firstName}:{}
   const action=line('button',words?.[2]||'Recevoir la confirmation')
   action.type='button';action.className='primary'
+  if(hasMed)action.dataset.verbatim=''
   const note=line('p','')
   if(total>1)line('small','Une confirmation par programme.')
   if(w)line('small','Bien-être · '+(w.canal==='appel'?'Appel automatique. ':'')+(w.mode!=='voix'?'Lien vidéo sur WhatsApp. ':'')+'Pour arrêter, envoyez STOP WELLNESS.')
@@ -152,7 +166,8 @@ const checkinInvite=(()=>{
    sending=true
    const locked=[...box.querySelectorAll('button:enabled,input:enabled,select:enabled')]
    locked.forEach(b=>b.disabled=true)
-   action.textContent='Envoi en cours…'
+   note.textContent=''
+   action.textContent=hasMed?status[5]:'Envoi en cours…'
    try{
     if(brainPayload&&!requested){
      const result=await confirmActivity('brain',{
@@ -182,10 +197,11 @@ const checkinInvite=(()=>{
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
      if(result.status!==202||(await result.json()).status!=='pending'){
-      note.textContent=({fr:'Rappel non confirmé. Vérifiez le numéro mobile, les horaires et WhatsApp.',en:'Reminder not confirmed. Check your mobile number, times and WhatsApp.',de:'Erinnerung nicht bestätigt. Bitte prüfen Sie Mobilnummer, Uhrzeiten und WhatsApp.',es:'Recordatorio sin confirmar. Revisa el móvil, los horarios y WhatsApp.',pt:'Lembrete por confirmar. Verifique o número de telemóvel, os horários e o WhatsApp.'})[language]
+      note.textContent=status[({400:1,409:2,429:3})[result.status]||4]
+      note.scrollIntoView({block:'nearest'})
       return
      }
-     medSent=true
+     medSent=true;step.remove()
      line('small',words[4])
     }
     if(hasCheck){
@@ -216,6 +232,7 @@ const checkinInvite=(()=>{
     back.onclick=()=>journey.start(false)
     title.tabIndex=-1;title.focus()
    }catch{
+    if(hasMed&&!medSent&&total===1){note.textContent=status[4];note.scrollIntoView({block:'nearest'});return}
     note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.'
    }finally{
     sending=false
