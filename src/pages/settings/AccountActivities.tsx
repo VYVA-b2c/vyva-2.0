@@ -125,7 +125,7 @@ function ActivityFrame({id, labels, language}: {language:string; id: string | nu
               if(!row.unit||!Number.isInteger(quantity)||quantity<0||quantity>99999)return report("match");
               detail=words[3]+" · "+quantity+" "+row.unit;
             }else if(kind==="symptom"){
-              if(typeof note!=="string"||!note.trim()||note.length>320||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(note))return report("error");
+              if(typeof note!=="string"||!note.trim()||note.length>320||/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(note))return report("error");
               detail=words[4]+" · "+note;
             }else{
               if(typeof slot!=="string"||!row.times?.includes(slot)||!at)return report("match");
