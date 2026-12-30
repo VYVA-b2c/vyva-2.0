@@ -131,10 +131,16 @@ jobs:
 
   task10-postgres-freeze-proof:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: docker.io/library/postgres:16
+        # Verified official PostgreSQL 16.16 AMD64 image mirrored privately to GHCR.
+        image: ghcr.io/vyva-b2c/vyva-ci-postgres@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -267,10 +273,16 @@ jobs:
 
   task11-postgres-freeze-proof:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: docker.io/library/postgres:16
+        # Verified official PostgreSQL 16.16 AMD64 image mirrored privately to GHCR.
+        image: ghcr.io/vyva-b2c/vyva-ci-postgres@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -359,10 +371,16 @@ jobs:
 
   task13-postgres-freeze-proof:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: docker.io/library/postgres:16
+        # Verified official PostgreSQL 16.16 AMD64 image mirrored privately to GHCR.
+        image: ghcr.io/vyva-b2c/vyva-ci-postgres@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -451,10 +469,16 @@ jobs:
 
   task14-postgres-freeze-proof:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     services:
       postgres:
-        # Docker Hub caps unauthenticated pulls and has failed CI runs; same official image via AWS ECR Public.
-        image: docker.io/library/postgres:16
+        # Verified official PostgreSQL 16.16 AMD64 image mirrored privately to GHCR.
+        image: ghcr.io/vyva-b2c/vyva-ci-postgres@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

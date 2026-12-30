@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": {"main": false,  "codex/admin-console-sso": false, "codex/demo-bien-etre-wizard": false } },
+  "git": { "deploymentEnabled": { "codex/ci-postgres-mirror-main-20261229": false,"main": false,  "codex/admin-console-sso": false, "codex/demo-bien-etre-wizard": false } },
   "ignoreCommand": "sh vercel-ignore-build.sh",
   "framework": "vite",
   "buildCommand": "node --import tsx scripts/verify-shared-memory.mjs && npm run build:client && node scripts/check-whatsapp-release.mjs",
