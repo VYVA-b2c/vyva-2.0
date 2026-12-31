@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { gameData } from "./shared/gameDataApi";
 import { trace } from "./shared/engineSession";
+import { normalizeGameLanguage } from "./shared/language";
 import { useLanguage } from "../i18n";
 import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
 import FaceAvatar from "./FaceAvatar";
@@ -847,7 +848,8 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       score: payload.score,
       accuracyPct: payload.overall_accuracy_pct,
       durationSeconds: payload.duration_seconds,
-      language: faceLanguage,
+      // The available name bank can differ from the language of play.
+      language: normalizeGameLanguage(language),
       source: "face_name_match",
       sourceTable: "face_name_sessions",
       sourceSessionId: savedSession?.id ?? null,
@@ -860,7 +862,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
         faceToNameCorrect: payload.f2n_correct,
       },
     });
-  }, [faceLanguage, personas.length, selectedSet, userId]);
+  }, [language, personas.length, selectedSet, userId]);
 
   const updateUserState = useCallback(async (result) => {
     const previous = userState ?? defaultUserState(userId);
