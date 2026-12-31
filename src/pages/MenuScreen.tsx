@@ -17,6 +17,7 @@ import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { useModules } from "@/lib/modules";
 import { modulesCopy } from "@/lib/modulesCopy";
+import { HomeExperiencesPreview } from "./HomeExperiencesPreview";
 import {
   CANONICAL_MENU_HEADER_CLASS,
   CANONICAL_MENU_ITEM_TITLE_CLASS,
@@ -86,6 +87,7 @@ export { MENU_TILES };
 type MenuScreenProps = {
   backPath?: string;
   profilePath?: string;
+  showExperiencesPreview?: boolean;
   tilePathOverrides?: Partial<Record<MenuTile["id"], string>>;
 };
 
@@ -93,12 +95,13 @@ export default function MenuScreen({
   backPath = "/",
   profilePath = "/onboarding/profile/group/account",
   tilePathOverrides,
+  showExperiencesPreview = false,
 }: MenuScreenProps = {}) {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const lifeBook = useModules()?.find((m) => m.key === "life_stories" && m.on && m.path);
   const [bookTitle, bookDetail] = [modulesCopy[language]?.modules.life_stories[0], modulesCopy[language]?.menuDetail];
-  const tiles: MenuTile[] = lifeBook ? [...MENU_TILES, {
+  const tiles: MenuTile[] = lifeBook && !showExperiencesPreview ? [...MENU_TILES, {
     id: "life-book", title: bookTitle, detail: bookDetail, titleKey: "", detailKey: "",
     path: lifeBook.path!, icon: BookOpen, iconAccent: "link", iconBackground: "bg-[#e6f6ec]",
   }] : MENU_TILES;
@@ -164,7 +167,7 @@ export default function MenuScreen({
           />
         ) : null}
 
-        <div className="md:flex md:flex-1 md:items-center" data-testid="menu-grid-stage">
+        <div className={showExperiencesPreview ? "md:flex md:flex-1 md:flex-col md:justify-center" : "md:flex md:flex-1 md:items-center"} data-testid="menu-grid-stage">
           <section
             className={[
               "grid w-full grid-cols-1 md:grid-cols-2 md:gap-5 max-md:divide-y max-md:rounded-[26px] max-md:border max-md:px-3.5",
@@ -223,6 +226,7 @@ export default function MenuScreen({
               );
             })}
           </section>
+          {showExperiencesPreview && <HomeExperiencesPreview isDark={isDark} lifeBookPath={lifeBook?.path ?? "/life-book"} />}
         </div>
       </div>
     </main>

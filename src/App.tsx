@@ -35,6 +35,11 @@ import ServiceGateRoute from "./components/ServiceGateRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
 import OnboardingGuard from "./components/OnboardingGuard";
 import MenuScreen from "./pages/MenuScreen";
+import {
+  EXTRAORDINARY_JOURNEYS_PREVIEW_PATH,
+  HOME_EXPERIENCES_PREVIEW_PATH,
+  ExtraordinaryJourneysPreview,
+} from "./pages/HomeExperiencesPreview";
 import VyvaDemoEntry, {
   VyvaCaregiverDashboard,
   VyvaCaregiverSeniorDetail,
@@ -1362,6 +1367,14 @@ const App = () => (
                   <>
                     <Route path="/dev/home-master" element={<HomeMasterPreviewRoute />} />
                     <Route path="/dev/home-master/menu" element={<HomeMasterMenuPreviewRoute />} />
+                    <Route
+                      path={HOME_EXPERIENCES_PREVIEW_PATH}
+                      element={<AppShell><MenuScreen backPath="/dev/home-master" showExperiencesPreview /></AppShell>}
+                    />
+                    <Route
+                      path={EXTRAORDINARY_JOURNEYS_PREVIEW_PATH}
+                      element={<AppShell><ExtraordinaryJourneysPreview /></AppShell>}
+                    />
                     <Route path="/dev/home-master/health" element={<HomeMasterHealthPreviewRoute />} />
                     <Route path="/dev/home-master/brain" element={<HomeMasterBrainPreviewRoute />} />
                     <Route path="/dev/brain/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
