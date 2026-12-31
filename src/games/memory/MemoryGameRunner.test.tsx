@@ -379,18 +379,33 @@ describe("MemoryGameRunner word recall", () => {
     expect(screen.queryByRole("button", { name: "Next round" })).not.toBeInTheDocument();
   });
 
-  it("shows Number Memory guidance before the first three-round session", async () => {
+  it("starts at three digits, ignores a locked URL and advances on three perfect answers", async () => {
+    const sessions: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url === "/api/auth/me") return Response.json({ id: "user-1" });
+      if (url.includes("activityType=number_memory")) return Response.json({ sessions, nextCursor: null });
+      if (url !== "/api/games/sessions") throw Error("Unexpected route");
+      const session = { ...JSON.parse(String(init?.body)), userId: "user-1" };
+      sessions.push(session);
+      return Response.json({ session });
+    });
     renderMemoryGame("/memory-games/number_memory?level=6&variant=number_memory-l6-v1");
-
-    expect(await screen.findByText("Level 6")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Repeat the numbers in the same order." })).toBeInTheDocument();
-    expect(screen.queryByText(/Example:/i)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    expect(await screen.findByText("Round 1 of 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Let’s start" })).toBeInTheDocument();
-  });
+    const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+    await click("Show numbers");
+    for (const streak of [1, 2, 0, 1, 2, 3]) {
+      const shown = (await screen.findByTestId("number-digits")).textContent!;
+      expect(shown).toHaveLength(3);
+      await click("Hide and answer");
+      expect(screen.queryByTestId("number-digits")).not.toBeInTheDocument();
+      for (const digit of streak ? shown : "000") await click(digit);
+      await click("Submit");
+      expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", String(streak));
+      await click(streak === 3 ? "Move to 4 digits" : "Play again");
+    }
+    expect(await screen.findByTestId("number-digits")).toHaveTextContent(/^\d{4}$/);
+    expect(sessions).toHaveLength(6);
+    expect(new Set(sessions.map(s => s.clientResultId)).size).toBe(6);
+  }, 15000);
 
   it("shows Rhythm Tap instructions once and reopens them from the icon", async () => {
     setLanguage("en");
