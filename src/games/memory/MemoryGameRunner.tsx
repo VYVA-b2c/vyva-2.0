@@ -57,6 +57,7 @@ import { isSequenceTileMatch } from "./sequenceScoring";
 import StoryRecallGame from "./StoryRecallGame";
 import ConnectionsGame from "./ConnectionsGame";
 import NumberMemoryGame from "./NumberMemoryGame";
+import ForwardNumberGame from "./ForwardNumberGame";
 import MemoryMatchVisual from "./MemoryMatchVisual";
 import {
   type VisualMemoryVisual,
@@ -537,6 +538,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   const voice = useOptionalVyvaVoice();
   const userId = user?.id ?? FALLBACK_USER_ID;
   const assessmentPractice = cognitiveAssessmentPracticeStateFromRoute(location.state);
+  const isAssessmentPractice = Boolean(assessmentPractice);
 
   const routeGameType = forcedGameType ?? gameType;
   const validGameType = routeGameType && routeGameType in memoryGameRegistry ? (routeGameType as MemoryGameType) : null;
@@ -765,7 +767,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       } else if (initialVariantId && Number.isFinite(initialLevel)) {
         // Old launch links can point below an unlock. Honour deliberate in-session
         // replays, but resolve ordinary entries and page reloads from saved history.
-        const resume = assessmentPractice || replayVariant.current === initialVariantId
+        const resume = isAssessmentPractice || replayVariant.current === initialVariantId
           ? null : await selectGamePlan(userId, validGameType, language);
         nextPlan = resume && resume.level > requestedLevel ? resume :
           {gameType:validGameType,level:requestedLevel,variantId:initialVariantId,reasonLabel:""};
@@ -825,7 +827,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       stopTts();
       wordRecallNarrationKeyRef.current = "";
     };
-  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading, newBoard, visualLoading]);
+  }, [buildGameRoute, initialLevel, initialVariantId, isAssessmentPractice, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading, newBoard, visualLoading]);
 
   useEffect(() => {
     return () => {
@@ -1590,6 +1592,9 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   }
 
   if (plan.gameType === "number_memory") {
+    if (user?.id && !assessmentPractice && !numberMemoryVoiceConnected) {
+      return <ForwardNumberGame key={user.id} owner={user.id} lang={language} onBack={backToList} />;
+    }
     return renderBrainRunnerScreen("number_memory", "playing", "number_memory", (
       <NumberMemoryGame
         plan={plan}
