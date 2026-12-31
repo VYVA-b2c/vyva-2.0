@@ -1,3 +1,4 @@
+import type {} from "../types/express.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { Request, RequestHandler } from "express";

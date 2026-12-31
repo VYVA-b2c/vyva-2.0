@@ -1,3 +1,4 @@
+import type {} from "../types/express.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { eq, sql } from "drizzle-orm";

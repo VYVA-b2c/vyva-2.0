@@ -33,7 +33,13 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const PROJECTS = ["tsconfig.app.json", "tsconfig.server.json"];
+// Compile each cron entry separately so the full server cannot supply missing ambient types.
+const PROJECTS = [
+  "tsconfig.app.json",
+  "tsconfig.server.json",
+  "tsconfig.health-insights.json",
+  "tsconfig.operations.json",
+];
 const BASELINE = "typecheck-baseline.json";
 const TSC_BIN = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
 
