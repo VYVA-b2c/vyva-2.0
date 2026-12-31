@@ -95,6 +95,16 @@ function visualResult(minutesAgo: number, level = 1): GameResult {
   };
 }
 
+function seedVisual(rows: GameResult[] = []) {
+  localStorage.setItem("vyva.visual.v1.user-1:history", JSON.stringify(rows));
+  vi.stubGlobal("fetch", async (url:string, init?:RequestInit) => {
+    if(url==="/api/auth/me")return Response.json({id:"user-1"});
+    if(url.includes("activityType=memory_match"))return Response.json({sessions:[],nextCursor:null});
+    if(url!=="/api/games/sessions")throw Error("Unexpected route");
+    return Response.json({session:{...JSON.parse(String(init?.body)),userId:"user-1"}});
+  });
+}
+
 async function completeLevelOneVisualMemoryBoard() {
   const cards = await screen.findAllByTestId("visual-memory-card");
 
@@ -399,6 +409,7 @@ describe("MemoryGameRunner word recall", () => {
   });
 
   it("shows Visual Memory instructions once at Level 1 and reopens them on request", async () => {
+    seedVisual();
     renderMemoryGame("/memory-games/memory_match?level=1&variant=memory_match-l1-foundation-fruit-v1");
 
     expect(await screen.findByRole("heading", { name: "Find the pairs" })).toBeInTheDocument();
@@ -417,7 +428,7 @@ describe("MemoryGameRunner word recall", () => {
   });
 
   it("starts Visual Memory above Level 1 without repeating basic instructions", async () => {
-    vi.mocked(getGameHistory).mockResolvedValue([visualResult(0, 1)]);
+    seedVisual([visualResult(0, 1)]);
     renderMemoryGame("/memory-games/memory_match?level=2&variant=memory_match-l2-foundation-fruit-v1");
 
     expect(await screen.findByRole("region", { name: /Visual memory/i })).toBeInTheDocument();
@@ -427,67 +438,69 @@ describe("MemoryGameRunner word recall", () => {
   });
 
   it("does not allow a direct URL to skip locked Visual Memory levels", async () => {
+    seedVisual();
     window.localStorage.setItem("visualMemory:tutorialSeen:v1:user-1", "true");
     renderMemoryGame("/memory-games/memory_match?level=5&variant=memory_match-l5-foundation-fruit-v1");
 
     expect(await screen.findAllByTestId("visual-memory-card")).toHaveLength(6);
-    expect(screen.getByText("Level 1 of 40")).toBeInTheDocument();
-    expect(screen.queryByText("Level 5 of 40")).not.toBeInTheDocument();
+    expect(screen.getByText("Level 1")).toBeInTheDocument();
+    expect(screen.queryByText("Level 3")).not.toBeInTheDocument();
   });
 
   it("replaces a stale variant URL with a valid board at the highest unlocked level", async () => {
     window.localStorage.setItem("visualMemory:tutorialSeen:v1:user-1", "true");
-    vi.mocked(getGameHistory).mockResolvedValue([visualResult(0, 20)]);
+    seedVisual([visualResult(0, 20)]);
     renderMemoryGame("/memory-games/memory_match?level=1&variant=memory_match-l1-v1");
 
     expect(await screen.findAllByTestId("visual-memory-card")).toHaveLength(16);
-    expect(screen.getByText("Level 21 of 40")).toBeInTheDocument();
+    expect(screen.getByText("Level 5")).toBeInTheDocument();
   });
 
   it("keeps larger Visual Memory boards readable on narrow screens", async () => {
-    vi.mocked(getGameHistory).mockResolvedValue([visualResult(0, 4)]);
+    seedVisual([visualResult(0, 4)]);
     renderMemoryGame("/memory-games/memory_match?level=5&variant=memory_match-l5-foundation-fruit-v1");
 
     expect(await screen.findAllByTestId("visual-memory-card")).toHaveLength(10);
-    expect(screen.getByTestId("visual-memory-grid")).toHaveClass("grid-cols-2", "sm:grid-cols-4");
-    expect(screen.getByText("Level 5 of 40")).toBeInTheDocument();
-    expect(screen.getByText("Pairs")).toBeInTheDocument();
-    expect(screen.getByText("Accuracy")).toBeInTheDocument();
-    expect(screen.getByText("Duration")).toBeInTheDocument();
+    expect(screen.getByTestId("visual-memory-grid")).toHaveClass("grid-cols-5");
+    expect(screen.getByText("Level 3")).toBeInTheDocument();
+    expect(screen.getByText(/Pairs · 0/)).toBeInTheDocument();
+    expect(screen.getByText(/0 misses/)).toBeInTheDocument();
+    expect(screen.getByText("Streak 0/3")).toBeInTheDocument();
   });
 
-  it("unlocks the next Visual Memory level after one completed board", async () => {
+  it("records one qualifying Visual Memory board without advancing", async () => {
+    seedVisual();
     window.localStorage.setItem("visualMemory:tutorialSeen:v1:user-1", "true");
     renderMemoryGame("/memory-games/memory_match?level=1&variant=memory_match-l1-foundation-fruit-v1");
 
     await completeLevelOneVisualMemoryBoard();
 
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Level 1 of 40");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Streak 1/3");
     expect(mocks.speakSequence).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Next Level 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Move to 4 pairs" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next round" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
   });
 
-  it("keeps Next Level available when earlier Visual Memory history exists", async () => {
+  it("unlocks four pairs on the third qualifying board", async () => {
     window.localStorage.setItem("visualMemory:tutorialSeen:v1:user-1", "true");
-    vi.mocked(getGameHistory).mockResolvedValue([visualResult(0), visualResult(1)]);
+    seedVisual([1,2].map(n => ({...visualResult(n), metadata:{visualVersion:1,pairs:3,attempts:3}})));
     renderMemoryGame("/memory-games/memory_match?level=1&variant=memory_match-l1-foundation-fruit-v1");
 
     await completeLevelOneVisualMemoryBoard();
 
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Level 1 of 40");
-    expect(screen.getByRole("button", { name: "Next Level 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Level complete!");
+    expect(screen.getByRole("button", { name: "Move to 4 pairs" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Next round" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
+
   });
 
   it("renders deterministic pattern cards without visible labels from Level 21", async () => {
     window.localStorage.setItem("visualMemory:tutorialSeen:v1:user-1", "true");
-    vi.mocked(getGameHistory).mockResolvedValue([visualResult(0, 20)]);
+    seedVisual([visualResult(0, 20)]);
     renderMemoryGame("/memory-games/memory_match?level=21&variant=memory_match-l21-shapes-colour-v1");
 
-    expect(await screen.findByText("Level 21 of 40")).toBeInTheDocument();
+    expect(await screen.findByText("Level 5")).toBeInTheDocument();
     const cards = await screen.findAllByTestId("visual-memory-card");
     expect(cards).toHaveLength(16);
 
@@ -498,18 +511,18 @@ describe("MemoryGameRunner word recall", () => {
     expect(screen.queryByText(accessibleLabel!)).not.toBeInTheDocument();
   });
 
-  it("ends the journey at Level 40 with Play again and More games", async () => {
+  it("offers replay after mastering eight pairs", async () => {
     window.localStorage.setItem("visualMemory:tutorialSeen:v1:user-1", "true");
-    vi.mocked(getGameHistory).mockResolvedValue([visualResult(0, 39)]);
+    seedVisual([1,2].map(n => ({...visualResult(n,40), metadata:{visualVersion:1,pairs:8,attempts:8}})));
     renderMemoryGame("/memory-games/memory_match?level=40&variant=memory_match-l40-mastery-mixed-v1");
 
     await completeEightPairVisualMemoryBoard();
 
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("Visual Memory journey complete");
-    expect(dialog).toHaveTextContent("Level 40 of 40");
+    expect(dialog).toHaveTextContent("Challenge complete!");
+    expect(dialog).toHaveTextContent("Streak 3/3");
     expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "More games" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
     expect(screen.queryByText(/Level 41/)).not.toBeInTheDocument();
   }, 10_000);
 });
