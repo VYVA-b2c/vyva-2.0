@@ -57,6 +57,7 @@ import { isSequenceTileMatch } from "./sequenceScoring";
 import StoryRecallGame from "./StoryRecallGame";
 import ConnectionsGame from "./ConnectionsGame";
 import NumberMemoryGame from "./NumberMemoryGame";
+import ForwardNumberGame from "./ForwardNumberGame";
 import MemoryMatchVisual from "./MemoryMatchVisual";
 import {
   type VisualMemoryVisual,
@@ -1583,6 +1584,9 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   }
 
   if (plan.gameType === "number_memory") {
+    if (user?.id && !assessmentPractice && !numberMemoryVoiceConnected) {
+      return <ForwardNumberGame key={user.id} owner={user.id} lang={language} onBack={backToList} />;
+    }
     return renderBrainRunnerScreen("number_memory", "playing", "number_memory", (
       <NumberMemoryGame
         plan={plan}

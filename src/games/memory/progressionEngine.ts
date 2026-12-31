@@ -139,6 +139,7 @@ function getVariantThemeId(gameType: MemoryGameType, variantId?: string) {
 }
 
 export function getRecommendedLevelForGame(history: GameResult[], gameType: MemoryGameType): number {
+  if (gameType === "number_memory") history = history.filter(r => r.metadata?.roundVersion !== "number_memory_forward_v1");
   const gameHistory = sortNewestFirst(history).filter((entry) => entry.gameType === gameType);
   if (gameHistory.length === 0) return 1;
 
