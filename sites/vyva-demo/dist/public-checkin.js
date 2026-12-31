@@ -55,7 +55,8 @@ const checkinInvite=(()=>{
   const total=Number(hasMed)+Number(hasCheck)+Number(hasBrain)+Number(!!w)
   const b=hasBrain?brain.settings():null
   const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
-  const ui=hasMed&&Object.hasOwn(medText,window.onboardingLanguage)?window.onboardingLanguage:language
+  // The interface language can differ from the preferred language for reminders.
+  const ui=Object.hasOwn(names,window.onboardingLanguage)?window.onboardingLanguage:language
   const words=hasMed?medText[ui]:null
   const status=medStatus[ui]
   if(hasMed&&!words)return true
@@ -67,10 +68,10 @@ const checkinInvite=(()=>{
    const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
   }
   if(location.hash!=='#account-activities'){
-   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui])
+   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui]).dataset.verbatim=''
    if(hasMed)line('p',words[0])
    if(hasMed&&total>1)line('strong',words[7])
-   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui])
+   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui]).dataset.verbatim=''
    if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
   }
   if(!phone||contacts.availability()){
@@ -134,6 +135,7 @@ const checkinInvite=(()=>{
   }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
   if(location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
     const opt=line('label','')
+    opt.dataset.verbatim=''
     trialOffers=document.createElement('input')
     trialOffers.type='checkbox'
     opt.append(trialOffers,' '+({
@@ -155,6 +157,20 @@ const checkinInvite=(()=>{
   if(b)line('small',(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
   if(hasCheck)line('small','Pour tout arrêter, envoyez STOP VYVA.')
   note.setAttribute('role','status')
+  // An isolated review cannot send confirmations or store a schedule.
+  if(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content.includes("connect-src 'none'")){
+   action.disabled=true
+   note.dataset.verbatim=''
+   note.textContent=({
+    en:'Private preview only. No WhatsApp message will be sent or schedule saved.',
+    fr:'Aperçu privé. Aucun message WhatsApp ne sera envoyé et aucun programme ne sera enregistré.',
+    es:'Vista previa privada. No se enviará ningún mensaje de WhatsApp ni se guardará el horario.',
+    de:'Private Vorschau. Es wird keine WhatsApp-Nachricht gesendet und kein Zeitplan gespeichert.',
+    pt:'Pré-visualização privada. Não será enviada nenhuma mensagem pelo WhatsApp nem será guardado o horário.'
+   })[ui]
+   action.before(note)
+   return true
+  }
   if(hasCheck&&!message){
    action.disabled=true
    fetch('https://v2.vyva.life/api/public/checkin/memory-enabled',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(4500)})

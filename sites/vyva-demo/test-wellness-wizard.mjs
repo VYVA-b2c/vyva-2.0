@@ -331,7 +331,33 @@ try {
     await localized.evaluate(()=>journey.profileAction({action:"ouvrir",section:"profil"}));
     assert.ok(await contact.isVisible());
     assert.equal(await localized.locator(".practiceLinks a").count(),0);
-    await localized.evaluate(()=>contacts.update({telephone:"+34600000000"}));
+    await localized.evaluate(()=>{
+      contacts.prefill({nickname:"Alex",language:"fr"});
+      contacts.update({telephone:"+34600000000"});
+    });
+    const panel=localized.locator("#journey .publicSchedule");
+    await panel.locator("button.primary").waitFor();
+    assert.ok(await panel.locator("button.primary").isEnabled());
+    assert.equal(await localized.evaluate(()=>contacts.language()),"fr");
+    const [trial,limits,offer,previewLabel]={
+      en:["One free 7-day","10 voice minutes","Send me two personalised","Private preview"],
+      fr:["Un seul essai","10 minutes d’appel","Je souhaite recevoir deux","Aperçu privé"],
+      es:["Una sola prueba","10 minutos de llamadas","Quiero recibir dos","Vista previa privada"],
+      de:["Eine kostenlose","10 Gesprächsminuten","Ich möchte zwei","Private Vorschau"],
+      pt:["Um único período","10 minutos de chamadas","Quero receber duas","Pré-visualização privada"]
+    }[language];
+    for(const copy of [trial,limits,offer])assert.ok((await panel.textContent()).includes(copy),language+" "+copy);
+    assert.ok(!await panel.locator("input[type=checkbox]").first().isChecked());
+    const isolated=await localized.evaluate(()=>{
+      const meta=document.createElement("meta");
+      meta.httpEquiv="Content-Security-Policy";
+      meta.content="connect-src 'none'";
+      document.head.append(meta);
+      const root=document.createElement("div");
+      checkinInvite.render(root);
+      return [root.querySelector("button.primary").disabled,root.querySelector("[role=status]").textContent];
+    });
+    assert.ok(isolated[0]&&isolated[1].startsWith(previewLabel));
     assert.equal(await localized.evaluate(()=>!!window.accountProfile||personal.hasProfile),false);
     assert.ok(!calls.includes("/api/profile/companion"));
     await localized.locator('#journey [data-activity="5"]').waitFor({state:"attached",timeout:5000});
