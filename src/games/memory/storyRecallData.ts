@@ -1,11 +1,11 @@
-import type { LanguageCode } from "@/i18n/languages";
-import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand } from "../shared/brainCoachProgression";
+import type { LanguageCode } from "../../i18n/languages.js";
+import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand } from "../shared/brainCoachProgression.js";
 import type {
   MemoryGameLevel,
   MemoryGameVariantContent,
   StoryQuestionKind,
   StoryThemeId,
-} from "./types";
+} from "./types.js";
 
 export type StoryThemeDefinition = {
   id: StoryThemeId;
