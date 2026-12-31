@@ -1,5 +1,5 @@
 // Enable only after the backend, webhook and all Utility templates are ready.
-const wellnessScheduling=false
+const wellnessScheduling=true
 const wellnessCatalog=[
   ['garden','Respiration guidée','voix','Une voix donne le rythme du souffle.','assis'],
   ['relax','Relaxation','voix','Une pause pour relâcher les tensions.','assis'],
@@ -70,7 +70,7 @@ const wellnessWarning='Une chute récente, des vertiges ou une opération\u00a0?
 const wellnessSafety='Arrêtez-vous si vous avez mal ou si vous ne vous sentez pas bien. VYVA ne prévient personne à votre place. En cas d’urgence, contactez les services d’urgence locaux.'
 const wellnessTimes={'10:00':'10 h','15:00':'15 h','18:00':'18 h'}
 const wellnessLocale=()=>document.documentElement.lang||'fr-FR'
-const wellnessDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+const wellnessDate=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{weekday:'short',day:'numeric',month:'short',year:iso.slice(0,4)===tomorrow(0).slice(0,4)?undefined:'numeric',timeZone:'UTC'})
 const wellnessList=new Intl.ListFormat('fr-FR',{type:'conjunction'})
 const wellnessText=(source,...values)=>(window.formatWellnessCopy?.(source)||source).replace(/\{(\d+)\}/g,(_,n)=>values[n]??'')
 const wellnessHour=time=>wellnessLocale().startsWith('fr')
@@ -134,25 +134,19 @@ function groupedWellness(core){
   const session=firstSession(date,selectedDays)
   return session?wellnessText('Première séance : {0}',wellnessDate(session)):''
  }
- function startDateDetails(date,selectedDays){
-  const start=wellnessText('Date de début : {0}',wellnessDate(date))
-  const session=firstSessionText(date,selectedDays)
-  return '<span data-start-date>'+start+'</span>'+
-   (session?'<br><span data-first-session>'+session+'</span>':'')
- }
  function dates(x){
   const first=earliestStart(x),today=tomorrow(0)
   const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine']]
   if(first===today)presets.unshift([0,'Aujourd’hui'])
   const startPresets=presets.map(([n,label])=>{
    const date=tomorrow(n)
-   return chip('debut',date,label,x.debut===date,startDateDetails(date,x.jours))
+   return chip('debut',date,label,x.debut===date)
   }).join('')
   const customStart=custom.has('debut')||Boolean(x.debut&&!presets.some(([n])=>tomorrow(n)===x.debut))
-  const preview=customStart&&x.debut?startDateDetails(x.debut,x.jours):''
+  const preview=x.debut?firstSessionText(x.debut,x.jours):''
   const start=group('Date de début',grid(startPresets+action('debut','Autre date'))+
    field('debut','Autre date de début','date',x.debut,first,customStart)+
-   (preview?'<p data-custom-start-preview role="status">'+preview+'</p>':''))
+   (preview?'<p data-first-session role="status" style="margin-top:.75rem">'+preview+'</p>':''))
   if(!x.debut)return start
   const endPresets=Object.entries(durations).map(([n,label])=>chip('fin',n,label,x.fin===plus(x.debut,Number(n)-1))).join('')
   const customEnd=x.fin&&x.fin!==ongoing&&!Object.keys(durations).some(n=>x.fin===plus(x.debut,Number(n)-1))
@@ -177,11 +171,10 @@ function groupedWellness(core){
   const daysText=schedule?wellnessText(groups[schedule]):french
    ?'Le '+wellnessList.format([...x.jours].map((n,i)=>(i?'le ':'')+week[n-1].toLowerCase()))
    :new Intl.ListFormat(locale).format([...x.jours].map(n=>wellnessText(week[n-1])))
-  const dateText=(x.fin===ongoing
-   ?wellnessText('À partir du {0}, jusqu’à ce que vous arrêtiez',wellnessDate(x.debut))
-   :wellnessText('À partir du {0}, jusqu’au {1}',wellnessDate(x.debut),wellnessDate(x.fin)))+
-   '. '+(window.vyvaZone?.label()||wellnessText('Heure de Paris'))+'.'
   const firstSessionLine=firstSessionText(x.debut,x.jours)
+  const endLabel=({fr:'Fin',en:'Ends',es:'Fin',de:'Ende',pt:'Fim'})[locale.slice(0,2)]||'Fin'
+  const endText=x.fin===ongoing?wellnessText(ongoingLabel):endLabel+' · '+wellnessDate(x.fin)
+  const dateText=endText+' · '+(window.vyvaZone?.label()||wellnessText('Heure de Paris'))
   const positionText=wellnessText(x.position==='mixte'?'assises ou debout avec appui':wellnessPositions[x.position][0])
   const sessionDetail=(x.mode==='voix'?wellnessText('En position assise.'):wellnessText('Vidéos\u00a0: {0}.',
    locale.startsWith('de')?positionText:positionText.toLocaleLowerCase(locale)))
@@ -192,7 +185,7 @@ function groupedWellness(core){
    wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai))
   return '<div class="wellRecap">'+
    row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),
-    dateText+(firstSessionLine?'<br><span data-first-session>'+firstSessionLine+'</span>':''),[['horaire','Modifier'],['dates','Dates']])+
+    '<span data-first-session>'+firstSessionLine+'</span><br>'+dateText,[['horaire','Modifier'],['dates','Dates']])+
    row('Votre séance',wellnessText(format),sessionDetail,[['mode','Modifier'],...(x.mode==='voix'?[]:[['position','Position']])])+
    row('Vos exercices',activities,'',[['jeux','Modifier']])+
    row('Pour vous prévenir',channels[x.canal],wellnessText(wellnessContact[x.mode][x.canal])+retry,[['contact','Modifier']])+
@@ -314,7 +307,7 @@ function groupedWellness(core){
   const error=apply(changes)
   if(error){
    invalidKey=key;inputError=error
-   if(key==='debut')box.querySelector('[data-custom-start-preview]')?.remove()
+   if(key==='debut')box.querySelector('[data-first-session]')?.remove()
    box.querySelector('[role=alert]').textContent=error
    box.querySelector('[data-next]').disabled=true
    return false
