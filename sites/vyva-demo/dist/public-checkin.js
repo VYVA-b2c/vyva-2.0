@@ -4,6 +4,16 @@ const checkinInvite=(()=>{
   if(!window.accountProfile?.confirm)throw Error('Missing account')
   return window.accountProfile.confirm(activity,JSON.parse(options.body),options.signal)
  }
+ // Older embedded browsers can support fetch cancellation without AbortSignal.timeout.
+ async function confirmMed(options){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),30000)
+  try {
+   const res=await confirmActivity('med',{...options,signal:controller.signal})
+   const pending=res.status===202&&(await res.json()).status==='pending'
+   return {status:res.status,pending}
+  } finally {clearTimeout(timer)}
+ }
  const wellnessLive=()=>typeof wellnessScheduling!=="undefined"&&wellnessScheduling
  const medSelected=()=>location.hash!=='#account-activities'&&topicsChosen.has(2)
  const active=()=>medSelected()||topicsChosen.has(0)||topicsChosen.has(1)||wellnessLive()&&topicsChosen.has(5)
@@ -20,6 +30,13 @@ const checkinInvite=(()=>{
    'Ich möchte Med Manager-Erinnerungen per WhatsApp erhalten.','Bestätigung anfordern','WhatsApp prüfen','Die Bestätigung für Med Manager steht aus. Tippen Sie innerhalb von 24 Stunden auf Bestätigen, um Erinnerungen zu starten oder zu ändern, oder auf Abbrechen, um Ihre Einstellungen zu behalten.','Bestätigen Sie jede Aktivität einzeln.','Auswahl prüfen','Andere Aktivitäten'],
   pt:['O Med Manager inclui até 28 lembretes, 4 por dia. A confirmação substitui o horário. STOP MED interrompe os lembretes.',
    'Quero receber lembretes do Med Manager pelo WhatsApp.','Pedir confirmação','Verifique o WhatsApp','O Med Manager aguarda confirmação. Toque em Confirmar em 24 horas para ativar ou alterar os lembretes ou em Cancelar para manter as definições.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
+ }
+ const medHelp={
+  en:['Nothing sent. Tick the reminder box, then request confirmation.','Nothing sent. Your choices changed. Review the summary again.','Nothing sent. Edit the medicine and check its start date.','Connection interrupted. Check WhatsApp before trying again.'],
+  es:['No se ha enviado nada. Marca la casilla de recordatorios y solicita la confirmación.','No se ha enviado nada. Tus opciones han cambiado. Revisa el resumen.','No se ha enviado nada. Edita el medicamento y revisa la fecha de inicio.','Se interrumpió la conexión. Revisa WhatsApp antes de volver a intentarlo.'],
+  fr:['Aucun envoi. Cochez la case des rappels puis demandez la confirmation.','Aucun envoi. Vos choix ont changé. Vérifiez le récapitulatif.','Aucun envoi. Modifiez le médicament et vérifiez la date de début.','Connexion interrompue. Vérifiez WhatsApp avant de réessayer.'],
+  de:['Nichts gesendet. Aktivieren Sie die Erinnerungen und fordern Sie die Bestätigung an.','Nichts gesendet. Ihre Angaben haben sich geändert. Prüfen Sie die Übersicht.','Nichts gesendet. Bearbeiten Sie das Medikament und prüfen Sie das Startdatum.','Verbindung unterbrochen. Prüfen Sie WhatsApp vor einem neuen Versuch.'],
+  pt:['Nada enviado. Marque a caixa dos lembretes e peça a confirmação.','Nada enviado. As suas escolhas mudaram. Reveja o resumo.','Nada enviado. Edite o medicamento e verifique a data de início.','Ligação interrompida. Verifique o WhatsApp antes de tentar novamente.']
  }
  const medStatus={
   en:['One more step before we send your request. Tick the box and request confirmation below.','Check your mobile number, dates and reminder times.','Request declined. If you stopped reminders, send START MED in your VYVA WhatsApp chat, then request confirmation again. Otherwise, check your trial and reminder settings.','Please wait a minute before trying again.','Delivery unconfirmed. Check WhatsApp before trying again.','Requesting confirmation…'],
@@ -144,11 +161,21 @@ const checkinInvite=(()=>{
     .then(r=>r.ok?r.json():null).then(flags=>{if(flags?.enabled===true&&panel.isConnected)fields(flags)})
     .catch(()=>{}).finally(()=>{action.disabled=false})
   }
+  function explain(index){
+   note.textContent=medHelp[ui][index]
+   note.scrollIntoView({block:'nearest'})
+  }
+  if(hasMed)note.dataset.verbatim=''
   action.onclick=async()=>{
    if(sending||action.disabled)return
-   if(hasMed&&!consent.checked){note.textContent=words[1];consent.focus();return}
+   if(hasMed&&!consent.checked){consent.focus();explain(0);return}
    if(trialOffers?.checked&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+    if(hasMed&&total===1){explain(1);return}
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
+   }
+   if(hasMed&&!medSent&&total===1&&Array.isArray(reminder.medicines)){
+    const today=vyvaZone.day(new Date())
+    if(reminder.medicines.some(row=>row.start&&row.start<today)){explain(2);return}
    }
    if(enhanced)payload.form={
     preferred_name:controls.preferred_name.value,topics:profile.sujets||[],
@@ -192,11 +219,11 @@ const checkinInvite=(()=>{
      wellnessSent=true
     }
     if(hasMed&&!medSent){
-     const result=await confirmActivity('med',{
+     const result=await confirmMed({
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true,...(trialOffers?.checked?{firstName,trialOffers:true}:{})}),
-      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
+      credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
      })
-     if(result.status!==202||(await result.json()).status!=='pending'){
+     if(!result.pending){
       note.textContent=status[({400:1,409:2,429:3})[result.status]||4]
       note.scrollIntoView({block:'nearest'})
       return
@@ -231,8 +258,11 @@ const checkinInvite=(()=>{
     const back=line('button',words?.[6]||'Revoir mes choix')
     back.onclick=()=>journey.start(false)
     title.tabIndex=-1;title.focus()
-   }catch{
-    if(hasMed&&!medSent&&total===1){note.textContent=status[4];note.scrollIntoView({block:'nearest'});return}
+   }catch(error){
+    if(hasMed&&!medSent&&total===1){
+     if(error?.name==='AbortError'||error?.name==='TypeError'){explain(3);return}
+     note.textContent=status[4];note.scrollIntoView({block:'nearest'});return
+    }
     note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.'
    }finally{
     sending=false
