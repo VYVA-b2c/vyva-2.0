@@ -21,6 +21,7 @@ function CompletionMark() {
 
 export default function BrainGameCompletionDialog({
   gameName = null,
+  showCompletionMark = true,
   title,
   summary = null,
   metrics = [],
@@ -102,7 +103,7 @@ export default function BrainGameCompletionDialog({
             <X size={21} />
           </button>
         )}
-        <CompletionMark />
+        {showCompletionMark && <CompletionMark />}
         {gameName && <p className={cn("mt-3 text-[16px] font-bold leading-tight", muted)}>{gameName}</p>}
         <h2 id="brain-game-completion-title" className="mt-1 text-balance font-display text-[28px] font-semibold leading-tight text-inherit sm:text-[32px]">
           {title}
