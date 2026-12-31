@@ -1,3 +1,4 @@
+import { extraKeys } from "../../../shared/thinkTouch.js";
 type JsonObject = Record<string, unknown>;
 
 function record(x: unknown): x is JsonObject {
@@ -26,7 +27,8 @@ function numberValue(x: unknown): x is number {
 // object spreads or fallback to the private payload, even for invalid items.
 export function choicePublic(key: string, input: unknown): JsonObject | null {
   const numeric = key === "number_sequence_touch";
-  if (!numeric && key !== "odd_one_out_touch") return null;
+  const extra = extraKeys.some(k => k === key);
+  if (!extra && !numeric && key !== "odd_one_out_touch") return null;
   if (!record(input)) return null;
   const { title, exit, retry, prompt, rounds } = input;
   if (
@@ -56,6 +58,7 @@ export function choicePublic(key: string, input: unknown): JsonObject | null {
     if (values.size !== 4 || !choices.some((c) => c.id === row.answer))
       return null;
     const clean: JsonObject = { id: row.id, choices };
+    if (extra && !Object.hasOwn(row, "question")) return null;
     if (Object.hasOwn(row, "question")) {
       if (numeric || !label(row.question)) return null;
       clean.question = row.question;

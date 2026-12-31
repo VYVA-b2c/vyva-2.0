@@ -1,6 +1,7 @@
+import { extraCopy } from "../../shared/thinkTouch";
 import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
-import { Shapes, ListOrdered, Hand } from "lucide-react";
+import { Shapes, ListOrdered, Hand, ArrowLeftRight, Calculator, Lightbulb } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrainCoachNavigate } from "@/hooks/useBrainCoachNavigate";
 import { apiFetch, queryClient } from "@/lib/queryClient";
@@ -29,6 +30,9 @@ const games = [
     icon: ListOrdered,
     accent: "step",
   },
+  { key: "opposites_touch", slug: "opposites", icon: ArrowLeftRight, accent: "dot" },
+  { key: "mental_arithmetic_touch", slug: "mental-arithmetic", icon: Calculator, accent: "step" },
+  { key: "riddles_touch", slug: "riddles", icon: Lightbulb, accent: "dot" },
 ];
 const words = {
   en: [
@@ -183,7 +187,8 @@ function Practice({ user, lang, hub, game }) {
     another,
     failed,
   ] = copy || words.en;
-  const desc = info === games[0] ? odd : numeric;
+  const describeGame = g => extraCopy(lang, g?.key)?.[1] ?? (g === games[0] ? odd : numeric);
+  const desc = describeGame(info);
   const phase = error
     ? "error"
     : result
@@ -201,7 +206,7 @@ function Practice({ user, lang, hub, game }) {
     if (!hub && phase !== "play") focus.current?.focus();
   }, [phase, hub, level, attempt]);
   if (hub) {
-    const extra = games.flatMap((g, i) => {
+    const extra = games.flatMap((g) => {
       const first = available(g, 1)[0];
       if (!first) return [];
       const prefix = "touchPilot." + g.slug;
@@ -215,9 +220,9 @@ function Practice({ user, lang, hub, game }) {
           titleKey: prefix + ".name",
           title: first.title,
           descriptionKey: prefix + ".description",
-          description: i ? numeric : odd,
+          description: describeGame(g),
           trainsKey: prefix + ".skill",
-          trains: i ? numeric : odd,
+          trains: describeGame(g),
           durationKey: prefix + ".duration",
           duration: "2 min",
           icon: g.icon,
@@ -241,6 +246,15 @@ function Practice({ user, lang, hub, game }) {
         x.step.level !== level
       )
         throw Error();
+      if (extraCopy(lang, info.key)) {
+        // Vary replay order without changing the signed round or choice IDs.
+        for (const { choices } of x.step.content.payload.rounds) {
+          for (let i = choices.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [choices[i], choices[j]] = [choices[j], choices[i]];
+          }
+        }
+      }
       setActive(x);
     } catch {
       if (n === generation.current) setError(true);

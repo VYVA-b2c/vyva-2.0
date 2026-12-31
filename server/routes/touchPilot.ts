@@ -1,3 +1,5 @@
+import { choicePublic } from "../lib/touchPilot/project.js";
+import { extraKeys, thinkCopy, thinkKeys } from "../../shared/thinkTouch.js";
 import { Router } from "express";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -38,10 +40,53 @@ function loadBank(): Pack[] {
     return [];
   }
 }
-const packs = loadBank();
-import { choicePublic } from "../lib/touchPilot/project.js";
+// These Touch-only packs have their own digest and never enter the Voice catalog.
+// Missing or invalid content must leave the original games available.
+function loadAdditions(): Pack[] {
+  try {
+    const raw = brotliDecompressSync(
+      Buffer.from(process.env.THINK_TOUCH_V1 ?? "", "base64"),
+      { maxOutputLength: 120000 },
+    );
+    if (createHash("sha256").update(raw).digest("hex") !==
+      "eb18d40f408c1f7781d1b9d61e769651a4c5019ad5c2959fec9cb543f93845ae") return [];
+    const rows: Pack[] = JSON.parse(raw.toString("utf8"));
+    const expected = new Set(Object.keys(thinkCopy).flatMap(lang =>
+      extraKeys.flatMap(key => [1,2,3,4,5].map(level => key + "-" + lang + "-v1-" + level))));
+    for (const p of rows) {
+      if (p.status !== "ai_reviewed" || p.reviewed !== true || p.isActive !== false ||
+          p.contentVersion !== "think-extra-v1" ||
+          p.id !== p.activityKey + "-" + p.language + "-v1-" + p.level ||
+          !expected.delete(p.id) || !choicePublic(p.activityKey, p.payload)) return [];
+    }
+    return expected.size ? [] : rows;
+  } catch {
+    return [];
+  }
+}
+const additions = loadAdditions();
+const original = loadBank();
+const packs: Pack[] = [...original, ...additions];
+
 
 // Old open/score clients promised unsaved practice. Only start/finish records a session.
+async function unlocked(userId: string, key: string) {
+  const [{ db }, { cognitiveSessionIndex: sessions }, { and, between, desc, eq }] = await Promise.all([
+    import("../db.js"), import("../../shared/schema.js"), import("drizzle-orm"),
+  ]);
+  // A passed level unlocks one more. A lower replay never erases an unlock.
+  const [best] = await db.select({ level: sessions.difficulty, correct: sessions.score })
+    .from(sessions)
+    .where(and(
+      eq(sessions.userId, userId), eq(sessions.activityType, key),
+      eq(sessions.source, "think_touch"), eq(sessions.completed, true),
+      eq(sessions.abandoned, false), between(sessions.difficulty, 1, 5),
+      between(sessions.score, 0, 5),
+    ))
+    .orderBy(desc(sessions.difficulty), desc(sessions.score)).limit(1);
+  const level = best ? Math.min(5, best.level + (best.correct >= 4 ? 1 : 0)) : 1;
+  return level;
+}
 const router = Router();
 const lifetime = 30 * 60 * 1000;
 router.post("/", async (req, res) => {
@@ -58,7 +103,7 @@ router.post("/", async (req, res) => {
   };
   const now = Date.now();
   if (
-    packs.length !== 100 ||
+    original.length !== 100 ||
     flag !== "1" ||
     !secret ||
     secret.length < 32 ||
@@ -88,22 +133,9 @@ router.post("/", async (req, res) => {
   }
   if (isDeepStrictEqual(body, { action: "resume", activityKey: body.activityKey })) {
     const key = body.activityKey;
-    if (key !== "odd_one_out_touch" && key !== "number_sequence_touch") return deny();
+    if (!thinkKeys.includes(key)) return deny();
     try {
-      const [{ db }, { cognitiveSessionIndex: sessions }, { and, between, desc, eq }] = await Promise.all([
-        import("../db.js"), import("../../shared/schema.js"), import("drizzle-orm"),
-      ]);
-      // A passed level unlocks one more. A lower replay never erases an unlock.
-      const [best] = await db.select({ level: sessions.difficulty, correct: sessions.score })
-        .from(sessions)
-        .where(and(
-          eq(sessions.userId, user.id), eq(sessions.activityType, key),
-          eq(sessions.source, "think_touch"), eq(sessions.completed, true),
-          eq(sessions.abandoned, false), between(sessions.difficulty, 1, 5),
-          between(sessions.score, 0, 5),
-        ))
-        .orderBy(desc(sessions.difficulty), desc(sessions.score)).limit(1);
-      const level = best ? Math.min(5, best.level + (best.correct >= 4 ? 1 : 0)) : 1;
+      const level = await unlocked(user.id, key);
       res.json({ level });
     } catch {
       res.status(503).json({ error: "Could not load progress" });
@@ -111,12 +143,9 @@ router.post("/", async (req, res) => {
     return;
   }
   const pack = packs.find((x) => x.id === body.id);
-  if (
-    !pack ||
-    pack.isActive !== false ||
-    pack.reviewed !== false ||
-    pack.status !== "draft"
-  )
+  if (!pack) return deny();
+  const extra = additions.includes(pack);
+  if (!extra && (pack.isActive !== false || pack.reviewed !== false || pack.status !== "draft"))
     return deny();
   const { id, language, activityKey, contentVersion, payload, level } = pack;
   const view = choicePublic(activityKey, payload);
@@ -127,6 +156,15 @@ router.post("/", async (req, res) => {
       .digest();
   const start = isDeepStrictEqual(body, { action: "start", id });
   if (start || isDeepStrictEqual(body, { action: "open", id })) {
+    if (extra) {
+      if (!start) return deny();
+      try {
+        if (level > await unlocked(user.id, activityKey)) return deny();
+      } catch {
+        res.status(503).json({ error: "Could not load progress" });
+        return;
+      }
+    }
     const attempt = start ? randomUUID() : undefined;
     const expires = now + lifetime;
     res.json({
@@ -180,7 +218,7 @@ router.post("/", async (req, res) => {
   )
     return deny();
   if (finish) {
-    if (!["odd_one_out_touch", "number_sequence_touch"].includes(activityKey)) return deny();
+    if (!thinkKeys.includes(activityKey)) return deny();
     try {
       const [{ db }, { cognitiveSessionIndex: sessions }, { and, eq }] = await Promise.all([
         import("../db.js"), import("../../shared/schema.js"), import("drizzle-orm"),

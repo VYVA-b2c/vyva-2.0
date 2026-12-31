@@ -1,3 +1,4 @@
+import { extraCopy } from "../../shared/thinkTouch";
 import { areaForDomain, type BrainCoachArea } from "../../shared/brainCoachAreas";
 
 export type BrainCoachSession = {
@@ -119,6 +120,8 @@ const touchTitles: Record<string, [string, string]> = {
 };
 
 export function activityLabel(value?: string | null, language = "en") {
+  const extra = value && extraCopy(language, value);
+  if (extra) return extra[0] + " · Touch";
   if (value === "odd_one_out_touch" || value === "number_sequence_touch") {
     const titles = touchTitles[language] ?? touchTitles.en;
     return titles[value === "odd_one_out_touch" ? 0 : 1] + " · Touch";
