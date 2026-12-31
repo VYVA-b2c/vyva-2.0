@@ -23,7 +23,8 @@ const messages = {
     retry: "Retry save",
     saved: "Saved",
     offline: "History unavailable. Showing device progress.",
-    stats: "Last 5 saved rounds at this level · {hits} of {total} words recalled.",
+    stats:
+      "Last 5 saved rounds at this level · {hits} of {total} words recalled.",
     signIn: "Sign in to save progress.",
     finalOne: "One more perfect round to finish!",
     practice: "Practice round",
@@ -54,7 +55,8 @@ const messages = {
     retry: "Reintentar guardado",
     saved: "Guardado",
     offline: "Historial no disponible. Mostramos el progreso del dispositivo.",
-    stats: "Últimas 5 rondas guardadas en este nivel · Recordaste {hits} de {total} palabras.",
+    stats:
+      "Últimas 5 rondas guardadas en este nivel · Recordaste {hits} de {total} palabras.",
     signIn: "Inicia sesión para guardar tu progreso.",
     finalOne: "¡Una ronda perfecta más para terminar!",
     practice: "Ronda de práctica",
@@ -85,7 +87,8 @@ const messages = {
     retry: "Réessayer l’enregistrement",
     saved: "Enregistré",
     offline: "Historique indisponible. Progression locale affichée.",
-    stats: "5 dernières manches enregistrées à ce niveau · {hits} mots retenus sur {total}.",
+    stats:
+      "5 dernières manches enregistrées à ce niveau · {hits} mots retenus sur {total}.",
     signIn: "Connectez-vous pour enregistrer vos progrès.",
     finalOne: "Encore une manche parfaite pour finir !",
     practice: "Manche d’entraînement",
@@ -116,7 +119,8 @@ const messages = {
     retry: "Speichern erneut versuchen",
     saved: "Gespeichert",
     offline: "Verlauf nicht verfügbar. Lokaler Stand wird angezeigt.",
-    stats: "Letzte 5 gespeicherte Runden dieser Stufe · {hits} von {total} Wörtern erkannt.",
+    stats:
+      "Letzte 5 gespeicherte Runden dieser Stufe · {hits} von {total} Wörtern erkannt.",
     signIn: "Zum Speichern bitte anmelden.",
     finalOne: "Noch eine fehlerfreie Runde zum Abschluss!",
     practice: "Übungsrunde",
@@ -147,7 +151,8 @@ const messages = {
     retry: "Riprova a salvare",
     saved: "Salvato",
     offline: "Cronologia non disponibile. Progressi locali visualizzati.",
-    stats: "Ultimi 5 turni salvati a questo livello · {hits} parole ricordate su {total}.",
+    stats:
+      "Ultimi 5 turni salvati a questo livello · {hits} parole ricordate su {total}.",
     signIn: "Accedi per salvare i progressi.",
     finalOne: "Un altro turno perfetto per finire!",
     practice: "Turno di pratica",
@@ -178,7 +183,8 @@ const messages = {
     retry: "Voltar a guardar",
     saved: "Guardado",
     offline: "Histórico indisponível. A mostrar o progresso local.",
-    stats: "Últimas 5 rondas guardadas neste nível · Recordou {hits} de {total} palavras.",
+    stats:
+      "Últimas 5 rondas guardadas neste nível · Recordou {hits} de {total} palavras.",
     signIn: "Inicie sessão para guardar o progresso.",
     finalOne: "Só mais uma ronda perfeita para terminar!",
     practice: "Ronda de prática",
@@ -189,29 +195,62 @@ const messages = {
     streak: "Série perfeita · {q}/3",
   },
 } as const;
+const sequenceCopy = {
+  en: ["{m} steps unlocked!", "Move to {m} steps", "Reverse practice"],
+  es: ["¡{m} pasos desbloqueados!", "Pasar a {m} pasos", "Practicar al revés"],
+  fr: [
+    "{m} étapes débloquées !",
+    "Passer à {m} étapes",
+    "S’entraîner à l’envers",
+  ],
+  de: [
+    "{m} Schritte freigeschaltet!",
+    "Weiter mit {m} Schritten",
+    "Rückwärts üben",
+  ],
+  it: ["{m} passi sbloccati!", "Passa a {m} passi", "Allenati al contrario"],
+  pt: [
+    "{m} passos desbloqueados!",
+    "Passar a {m} passos",
+    "Praticar ao contrário",
+  ],
+};
 type State = ReturnType<ReturnType<typeof createRecallJournal>["snapshot"]>;
-export function recallCopy(language: string, n: number, state?: State) {
+export function recallCopy(
+  language: string,
+  n: number,
+  state?: State,
+  sequence = false,
+) {
+  const last = sequence ? 8 : 6;
+  const labels =
+    sequenceCopy[language as keyof typeof sequenceCopy] ?? sequenceCopy.en;
   const q = state?.counts[n] ?? 0;
-  const saved = state?.confirmed.filter((r) => sizeOf(r) === n) ?? [];
+  const saved = sequence
+    ? []
+    : (state?.confirmed.filter((r) => sizeOf(r) === n) ?? []);
   const sample = saved.slice(0, 5).map(correctCount);
   const values: Record<string, number> = {
     n,
     q,
     l: n - 2,
     r: recallPolicy.required(n),
-    m: Math.min(6, n + 1),
+    m: Math.min(last, n + 1),
     left: 3 - q,
     hits: sample.reduce<number>((s, c) => s + (c ?? 0), 0),
     total: 5 * n,
   };
   const txt = (i: keyof typeof messages.en) =>
-    (messages[language as keyof typeof messages] ?? messages.en)[i].replace(/\{(\w+)\}/g, (_, k) =>
-      String(values[k]),
-    );
-  const next = n < 6 && (q === 3 || (state?.unlocked ?? 3) > n);
+    (sequence && i === "unlock"
+      ? labels[0]
+      : sequence && i === "advance"
+        ? labels[1]
+        : (messages[language as keyof typeof messages] ?? messages.en)[i]
+    ).replace(/\{(\w+)\}/g, (_, k) => String(values[k]));
+  const next = n < last && (q === 3 || (state?.unlocked ?? 3) > n);
   const step = next
     ? "unlock"
-    : n === 6
+    : n === last
       ? q === 3
         ? "mastered"
         : q === 2
@@ -221,6 +260,7 @@ export function recallCopy(language: string, n: number, state?: State) {
   const index = state?.history.length ?? 0;
   return {
     txt,
+    reverseLabel: labels[2],
     q,
     next,
     step: txt(step),
@@ -245,13 +285,19 @@ export function recallCopy(language: string, n: number, state?: State) {
                     : "rhythm",
       ),
     stat:
-      saved.length >= 5 && saved.length % 5 === 0 && sample.every((c) => c !== null) ? txt("stats") : null,
+      saved.length >= 5 &&
+      saved.length % 5 === 0 &&
+      sample.every((c) => c !== null)
+        ? txt("stats")
+        : null,
   };
 }
 export function WordRecallStatus({
   language,
   n,
   state,
+  sequence = false,
+  reverse = false,
   result = false,
   perfect = false,
   retry,
@@ -259,16 +305,23 @@ export function WordRecallStatus({
   language: string;
   n: number;
   state?: State;
+  sequence?: boolean;
+  reverse?: boolean;
   result?: boolean;
   perfect?: boolean;
   retry: () => void;
   setup?: boolean;
 }) {
-  const { txt, q, step, feedback, next } = recallCopy(language, n, state);
+  const { txt, q, step, feedback, next } = recallCopy(
+    language,
+    n,
+    state,
+    sequence,
+  );
   const streak = txt(result ? "streak" : "progress");
   const resultStep = !perfect
     ? txt("reset")
-    : next || n === 6
+    : next || n === (sequence ? 8 : 6)
       ? step
       : q === 2
         ? txt("leftOne")
@@ -278,7 +331,12 @@ export function WordRecallStatus({
   const recorded = state && !state.failed;
   return (
     <span className="block text-base leading-snug font-medium [overflow-wrap:anywhere]">
-      <span role="status" aria-live="polite" aria-atomic="true" className="block">
+      <span
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="block"
+      >
         {!result && <strong className="block">{txt("stage")}</strong>}
         <span
           role="progressbar"
@@ -293,13 +351,22 @@ export function WordRecallStatus({
             <span
               key={i}
               aria-hidden="true"
-              className={"h-2 flex-1 rounded-full " + (q >= i ? "bg-[#6B21A8]" : "bg-[#E6DCEF]")}
+              className={
+                "h-2 flex-1 rounded-full " +
+                (q >= i ? "bg-[#6B21A8]" : "bg-[#E6DCEF]")
+              }
             />
           ))}
         </span>
         {result && <span className="block">{streak}</span>}
-        {(!result || recorded) && <strong className="block">{result ? resultStep : step}</strong>}
-        {result && recorded && <span className="block">{feedback(perfect ? n : 0)}</span>}
+        {(!result || recorded) && (
+          <strong className="block">
+            {reverse ? txt("practice") : result ? resultStep : step}
+          </strong>
+        )}
+        {result && recorded && !reverse && (
+          <span className="block">{feedback(perfect ? n : 0)}</span>
+        )}
         <span className="block">
           {!state ? (
             txt("signIn")
@@ -314,7 +381,11 @@ export function WordRecallStatus({
         {state?.offline && <span className="block">{txt("offline")}</span>}
       </span>
       {state && (state.pending > 0 || state.failed > 0 || state.offline) && (
-        <button type="button" className="min-h-12 underline font-bold" onClick={retry}>
+        <button
+          type="button"
+          className="min-h-12 underline font-bold"
+          onClick={retry}
+        >
           {txt("retry")}
         </button>
       )}
@@ -363,7 +434,14 @@ export function recallResultProps({
       </>
     ),
     summary: (
-      <WordRecallStatus language={language} n={n} state={state} retry={retry} perfect={perfect} result />
+      <WordRecallStatus
+        language={language}
+        n={n}
+        state={state}
+        retry={retry}
+        perfect={perfect}
+        result
+      />
     ),
     continueLabel: copy.action,
     onContinue: () => onPlay(n + Number(copy.next)),
@@ -385,7 +463,12 @@ export function recallResultProps({
             {copy.practice}
           </button>
         )}
-        <button type="button" className="min-h-12 underline font-bold" disabled={disabled} onClick={onTheme}>
+        <button
+          type="button"
+          className="min-h-12 underline font-bold"
+          disabled={disabled}
+          onClick={onTheme}
+        >
           {themeLabel}
         </button>
       </div>

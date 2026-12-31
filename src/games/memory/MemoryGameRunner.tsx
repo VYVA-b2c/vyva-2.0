@@ -1,6 +1,7 @@
 import { WordRecallStatus, recallCopy, recallResultProps } from "./WordRecallStatus";
 import { freshRecall, legacyLevel, recallPolicy } from "./wordRecallProgress";
-import { useRecallJournal } from "./wordRecallJournal";
+import { freshPattern, sequenceLevel, sequenceSize } from "./sequenceProgress";
+import { useSequenceJournal, useRecallJournal } from "./wordRecallJournal";
 import { CoachIntro, CoachCue } from "../shared/CoachIntro";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -609,6 +610,23 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   const initialLevel = Number(searchParams.get("level") ?? "1");
   const initialVariantId = searchParams.get("variant") ?? "";
   const journal = useRecallJournal(validGameType === "word_recall" ? user?.id ?? null : null);
+  const sequences = useSequenceJournal(validGameType === "sequence_memory" ? user?.id ?? null : null);
+  const seqState = sequences?.snapshot();
+  const seqLoading = seqState?.loading ?? false;
+  const [pattern, setPattern] = useState("");
+  const [reversePractice, setReversePractice] = useState(false);
+  const sequenceRound = useRef<{owner:string; id:string} | null>(null);
+  const newSequence = useCallback((steps:number, reverse=false):Recommendation => {
+    const level = sequenceLevel(steps);
+    const variants = getGameLevel("sequence_memory",level).variants;
+    const history = sequences?.snapshot().history ?? [];
+    const variant = variants.find(v=>!history.slice(0,4).some(r=>r.variantId===v.id)) ?? variants[0];
+    const next = freshPattern(steps, history);
+    setPattern(prev=>prev===next ? freshPattern(steps, history, prev, ()=>0) : next);
+    setReversePractice(reverse);
+    sequenceRound.current = {owner:userId, id:crypto.randomUUID()};
+    return {gameType:"sequence_memory",level,variantId:variant.id,reasonLabel:""};
+  }, [sequences,userId]);
   const recall = journal?.snapshot();
   const recallLoading = recall?.loading ?? false;
   const [round, setRound] = useState<ReturnType<typeof freshRecall> | null>(null);
@@ -635,7 +653,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   const [sequenceTotalMistakes, setSequenceTotalMistakes] = useState(0);
   const [sequenceRun, setSequenceRun] = useState(0);
   const [sequenceCountdown, setSequenceCountdown] = useState(3);
-  const [sequenceStatus, setSequenceStatus] = useState<"idle" | "wrong" | "wait">("idle");
+  const [sequenceStatus, setSequenceStatus] = useState<"idle" | "wait">("idle");
   const [sequencePreviewStep, setSequencePreviewStep] = useState(0);
   const [wordRecallPhase, setWordRecallPhase] = useState<"setup" | "memorize" | "distraction" | "recall">("setup");
   const [wordRecallThemeChoice, setWordRecallThemeChoice] = useState<WordRecallThemeChoice>("surprise");
@@ -714,6 +732,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       const directDefinition = getGameDefinition(validGameType);
       const directMaxLevel = directDefinition.levels.reduce((highest, levelConfig) => Math.max(highest, levelConfig.level), 1);
       if (validGameType === "word_recall" && recallLoading) return;
+      if (validGameType === "sequence_memory" && seqLoading) return;
       const historyPromise = validGameType === "memory_match" ? getGameHistory(userId) : Promise.resolve([]);
       const history = await historyPromise;
       const requestedLevel = Math.min(directMaxLevel, Math.max(1, initialLevel));
@@ -725,6 +744,9 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
         nextPlan = {gameType: validGameType, level, variantId: getGameLevel(validGameType, level).variants[0].id, reasonLabel: ""};
         setRound(null);
         roundIdRef.current = null;
+      } else if (validGameType === "sequence_memory") {
+        if (!active) return;
+        nextPlan = newSequence(sequences?.snapshot().unlocked ?? 3);
       } else if (initialVariantId && Number.isFinite(initialLevel)) {
         if (validGameType === "memory_match") {
           const persistedUnlockedLevel = getRecommendedLevelForGame(history, validGameType);
@@ -826,7 +848,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       stopTts();
       wordRecallNarrationKeyRef.current = "";
     };
-  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading]);
+  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading]);
 
   useEffect(() => {
     return () => {
@@ -1184,21 +1206,11 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     return ((localizedVariant.payload.tiles as SequenceTile[]) ?? []).slice(0, 4);
   }, [localizedVariant, plan]);
 
-  const expectedSequence = useMemo(() => {
-    if (!plan || plan.gameType !== "sequence_memory" || !localizedVariant) return [];
-    const baseSequence = (localizedVariant.payload.sequence as string[]) ?? [];
-    const reverse = Boolean(localizedVariant.payload.reverse);
-    return reverse ? [...baseSequence].reverse() : baseSequence;
-  }, [localizedVariant, plan]);
-
-  const previewSequence = useMemo(() => {
-    if (!plan || plan.gameType !== "sequence_memory" || !localizedVariant) return [];
-    return (localizedVariant.payload.sequence as string[]) ?? [];
-  }, [localizedVariant, plan]);
-  const sequenceStepMs = useMemo(() => {
-    const rawStepMs = Number(localizedVariant?.payload.tempoMs ?? 900);
-    return Math.max(680, Math.min(1200, rawStepMs));
-  }, [localizedVariant]);
+  const previewSequence = useMemo(() => sequenceTiles.length === 4
+    ? Array.from(pattern, digit => sequenceTiles[Number(digit)].id) : [], [pattern, sequenceTiles]);
+  const expectedSequence = useMemo(() => reversePractice
+    ? [...previewSequence].reverse() : previewSequence, [previewSequence, reversePractice]);
+  const sequenceStepMs = 1160;
 
   const sequenceTileMap = useMemo(
     () => new Map(sequenceTiles.map((tile) => [tile.id, tile])),
@@ -1363,40 +1375,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       return () => {
         active = false;
       };
-    }
-
-    if (plan.gameType === "sequence_memory") {
-      if (!sequenceReady || sequenceProgress !== expectedSequence.length || expectedSequence.length === 0) return;
-      const durationSeconds = getDurationSeconds(startedAt);
-      const accuracy = getSequenceAccuracy(expectedSequence.length, sequenceTotalMistakes);
-      const score = getScore(plan.level, accuracy, sequenceTotalMistakes, durationSeconds);
-      setCompletionMetrics({ score, accuracy, mistakes: sequenceTotalMistakes, durationSeconds });
-      setCompletionDetails(null);
-      setFinished(true);
-      async function completeGame() {
-        setSaving(true);
-        try {
-          await saveGameResult({
-            userId,
-            gameType: plan.gameType,
-            cognitiveDomain: definition?.cognitiveDomain ?? "working_memory",
-            variantId: plan.variantId,
-            level: plan.level,
-            score,
-            accuracy,
-            mistakes: sequenceTotalMistakes,
-            durationSeconds,
-            completedAt: new Date().toISOString(),
-            language,
-          });
-        } finally {
-          if (isMountedRef.current) {
-            setSaving(false);
-          }
-        }
-      }
-      void completeGame();
-      return;
     }
 
   }, [
@@ -1714,13 +1692,13 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     return renderBrainRunnerScreen("tutorial", "tutorial", "sequence_example", (
       <CoachIntro
         title={t("memory.sequenceTutorialTitle", "How it works")}
-        level={plan.level}
+        level={sequenceSize(plan.level)-2}
         action={t("memory.sequenceTutorialUnderstand", "I understand")}
         onStart={closeSequenceTutorial}
       >
         <CoachCue icon={<Eye size={30} />}>{t("memory.sequenceWatch")}</CoachCue>
         <CoachCue icon={<Hand size={30} />} gold>
-          {localizedVariant.payload.reverse ? t("memory.sequenceReverse") : t("memory.sequenceRepeat")}
+          {reversePractice ? t("memory.sequenceReverse") : t("memory.sequenceRepeat")}
         </CoachCue>
       </CoachIntro>
     ));
@@ -1731,6 +1709,33 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     const finishedAccuracy = completionMetrics?.accuracy ?? summaryAccuracy;
     const finishedMistakes = completionMetrics?.mistakes ?? summaryMistakes;
     const nextPlayableLevel = getNextPlayableLevel();
+    if (plan.gameType === "sequence_memory") {
+      const n = pattern.length;
+      const copy = recallCopy(language, n, seqState, true);
+      const play = (reverse=false) => {
+        setPlan(newSequence(seqState?.unlocked ?? n, reverse));
+        setStartedAt(Date.now());
+        setSequenceTotalMistakes(0);
+        setFinished(false);
+        setCompletionMetrics(null);
+        replaySequence();
+      };
+      return renderBrainRunnerScreen("result", "completion", "modal_actions", (
+        <div className="min-h-[100dvh] bg-[#FFF9F1]">
+          <BrainGameCompletionDialog
+            showCompletionMark={finishedMistakes === 0}
+            title={<span className="text-[44px] font-extrabold tabular-nums">{sequenceProgress}/{n}</span>}
+            summary={<WordRecallStatus sequence reverse={reversePractice} language={language} n={n}
+              state={seqState} retry={() => void sequences?.refresh()} perfect={finishedMistakes === 0} result />}
+            continueLabel={copy.action} onContinue={() => play()}
+            details={n===8 && copy.q===3 ? <button className="min-h-12 underline font-bold"
+              onClick={() => play(true)}>{copy.reverseLabel}</button> : undefined}
+            assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
+            onAssessmentReturn={assessmentPractice ? returnToAssessment : undefined}
+            onClose={backToList} closeLabel={t("common.close", "Close")} />
+        </div>
+      ));
+    }
     if (plan.gameType === "word_recall") {
       return renderBrainRunnerScreen("result", "completion", "modal_actions", (
         <div className="min-h-[100dvh] bg-[#FFF9F1]">
@@ -1916,36 +1921,32 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
     const isMatchingPosition = isSequenceTileMatch(tileIndex, expectedPosition);
 
-    if (isMatchingPosition) {
+    const hits = currentProgress + Number(isMatchingPosition);
+    if (isMatchingPosition && hits < expectedSequence.length) {
+      sequenceProgressRef.current = hits;
+      setSequenceProgress(hits);
       setSequenceStatus("idle");
-      setActiveSequenceTile(tileId);
-      window.setTimeout(() => {
-        setActiveSequenceTile(null);
-      }, 220);
-      const nextProgress = currentProgress + 1;
-      sequenceProgressRef.current = nextProgress;
-      setSequenceProgress(nextProgress);
-      if (nextProgress < expectedSequence.length) {
-        speakCompanion("sequenceGood", `${plan.variantId}-${nextProgress}`);
-      }
+      speakCompanion("sequenceGood", `${plan.variantId}-${hits}`);
       return;
     }
-
-    setSequenceTotalMistakes((current) => current + 1);
-    speakCompanion("sequenceWrong", `${plan.variantId}-${currentProgress}-${tileId}`);
-    setSequenceStatus("wrong");
+    const current = sequenceRound.current;
+    if (!current || current.owner !== userId) return;
+    sequenceRound.current = null;
+    const steps = expectedSequence.length;
+    const accuracy = Math.round(100 * hits / steps);
+    const errors = Number(!isMatchingPosition);
+    const duration = getDurationSeconds(startedAt);
+    setSequenceProgress(hits);
+    setSequenceTotalMistakes(errors);
     setSequenceReady(false);
-    setSequencePhase("countdown");
-    setSequenceCountdown(3);
-    setSequenceProgress(0);
-    sequenceProgressRef.current = 0;
-    setSequencePreviewStep(0);
-    setActiveSequenceTile(tileId);
-    window.setTimeout(() => {
-      setActiveSequenceTile(null);
-      lastSequenceTapRef.current = null;
-      setSequenceRun((current) => current + 1);
-    }, 700);
+    setCompletionMetrics({score:accuracy, accuracy, mistakes:errors, durationSeconds:duration});
+    setFinished(true);
+    sequences?.record({
+      userId, gameType:"sequence_memory", cognitiveDomain:"attention", variantId:plan.variantId,
+      clientResultId:current.id, level:plan.level, score:accuracy, accuracy, mistakes:errors,
+      durationSeconds:duration, completedAt:new Date().toISOString(), language,
+      metadata:{sequenceVersion:1, steps, correctCount:hits, pattern, reverse:reversePractice},
+    });
   };
 
   const onWordRecallChipToggle = (word: string) => {
@@ -2248,7 +2249,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   }
 
   if (plan.gameType === "sequence_memory") {
-    const reverseMode = Boolean(localizedVariant.payload.reverse);
+    const reverseMode = reversePractice;
     const sequenceInstruction =
       sequencePhase === "countdown"
         ? `${t("memory.sequenceCountdown")} ${sequenceCountdown}...`
@@ -2260,8 +2261,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     const sequenceSupportText =
       sequenceStatus === "wait"
         ? t("memory.sequenceWaitTurnHint")
-        : sequenceStatus === "wrong"
-        ? t("memory.sequenceTryAgain")
         : sequencePhase === "countdown"
           ? t("memory.sequenceCountdownHint")
           : sequencePhase === "watching"
@@ -2291,18 +2290,12 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
             </div>
           </div>
 
-          <div className="sr-only">
-            <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-vyva-text-1 shadow-sm">{`${t("common.level")} ${plan.level}`}</span>
-            <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-vyva-text-1 shadow-sm">{`${t("memory.mistakes")} ${sequenceTotalMistakes}`}</span>
-          </div>
-
+          <WordRecallStatus sequence reverse={reversePractice} language={language} n={pattern.length}
+            state={seqState} retry={() => void sequences?.refresh()} />
+          <span className="sr-only" aria-live="polite">{sequencePhase==="watching" && sequencePreviewStep>0
+            ? previewSequencePositions[sequencePreviewStep-1]+1 : ""}</span>
           <div>
             <p className="sr-only">{sequenceSupportText}</p>
-            {sequenceStatus === "wrong" && (
-              <div className="mt-3 rounded-[16px] border border-[#F3C6CE] bg-[#FFF2F4] px-4 py-3 text-[15px] font-medium text-[#9F1239]">
-                {t("memory.sequenceWrong")}
-              </div>
-            )}
             {sequenceStatus === "wait" && (
               <div className="mt-3 rounded-[16px] border border-[#CFE0FF] bg-[#EFF6FF] px-4 py-3 text-[15px] font-medium text-[#1D4ED8]">
                 {t("memory.sequenceWaitTurn")}
@@ -2336,7 +2329,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                           borderColor: isDone ? "#6B21A8" : "#D8C7F3",
                         }}
                       >
-                        {tileIndex + 1}
+                        {isDone ? tileIndex + 1 : "·"}
                       </div>
                     );
                   })
@@ -2348,13 +2341,13 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                         key={`preview-${index}`}
                         className="flex h-[42px] min-w-[42px] items-center justify-center rounded-[14px] border text-[19px] shadow-sm sm:h-[50px] sm:min-w-[50px] sm:rounded-[16px] sm:text-[22px]"
                         style={{
-                          background: revealed ? tile.color : "#FAF7FF",
+                          background: revealed ? "#422066" : "#FAF7FF",
                           color: revealed ? "#FFFFFF" : "#7C6D94",
                           borderColor: revealed ? tile.color : "#D8C7F3",
                           transform: revealed && index + 1 === sequencePreviewStep ? "translateY(-2px) scale(1.02)" : "none",
                         }}
                       >
-                        {tileIndex + 1}
+                        {revealed ? tileIndex + 1 : "·"}
                       </div>
                     );
                   })}
@@ -2377,6 +2370,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                       key={tile.id}
                       onClick={() => onSequenceTileClick(tile.id, index)}
                       aria-disabled={!sequenceReady}
+                      aria-label={String(index+1)}
                       className="min-h-[88px] rounded-[20px] border border-vyva-border px-4 py-4 text-white shadow-vyva-card transition-transform sm:min-h-[148px] sm:rounded-[24px] sm:py-5"
                       style={{
                         background: isActive ? "#111827" : tile.color,
@@ -2387,7 +2381,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                       }}
                     >
                       <div className="flex h-full flex-col items-center justify-center">
-                        <span className="inline-flex h-14 min-w-14 items-center justify-center rounded-full border border-white/30 bg-white/15 px-3 text-[28px] font-black text-white sm:h-16 sm:min-w-16 sm:text-[32px]">
+                        <span className="inline-flex h-14 min-w-14 items-center justify-center rounded-full border border-white/30 bg-white px-3 text-[28px] font-black text-[#241C30] sm:h-16 sm:min-w-16 sm:text-[32px]">
                           {index + 1}
                         </span>
                       </div>
