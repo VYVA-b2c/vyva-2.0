@@ -173,9 +173,9 @@ const checkinInvite=(()=>{
     if(hasMed&&total===1){explain(1);return}
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
-   if(hasMed&&!medSent&&total===1){
+   if(hasMed&&!medSent&&total===1&&Array.isArray(reminder.medicines)){
     const today=vyvaZone.day(new Date())
-    if(reminder.medicines?.some(row=>row.start&&row.start<today)){explain(2);return}
+    if(reminder.medicines.some(row=>row.start&&row.start<today)){explain(2);return}
    }
    if(enhanced)payload.form={
     preferred_name:controls.preferred_name.value,topics:profile.sujets||[],
