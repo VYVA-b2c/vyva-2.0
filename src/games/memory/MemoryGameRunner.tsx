@@ -34,7 +34,9 @@ import {
 import {
   getBrainCoachSupportiveProgressCopy,
 } from "../shared/brainCoachProgression";
-import { getGameHistory, saveGameResult } from "./gameStorage";
+import { useVisualJournal } from "./wordRecallJournal";
+import { visualLevel, stageOf, qualifies } from "./visualProgress";
+import { visualCopy, VisualStatus } from "./VisualStatus";
 import {
   getGameDefinition,
   getGameDescription,
@@ -44,8 +46,6 @@ import {
   memoryGameRegistry,
 } from "./memoryGameRegistry";
 import {
-  getRecommendedLevelForGame,
-  getVisualMemoryLevelProgress,
   pickVariantForGame,
   selectGamePlan,
   selectNextMemoryGame,
@@ -59,8 +59,6 @@ import ConnectionsGame from "./ConnectionsGame";
 import NumberMemoryGame from "./NumberMemoryGame";
 import MemoryMatchVisual from "./MemoryMatchVisual";
 import {
-  getVisualMemoryProgressLabel,
-  VISUAL_MEMORY_MAX_LEVEL,
   type VisualMemoryVisual,
 } from "./visualMemoryJourney";
 
@@ -590,6 +588,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   ) => (
     <BrainCoachActivityShell
       title={validGameType ? getGameTitle(validGameType, language) : "Brain Coach"}
+      className={validGameType === "memory_match" ? "[&_header_h1]:whitespace-normal [&_header_h1]:text-[clamp(17px,5vw,24px)]" : undefined}
       backLabel={t("common.exit", "Exit")}
       onBack={() => {
         stopTts();
@@ -634,7 +633,20 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   const recallOwner = useRef<string | null>(null);
 
   const [plan, setPlan] = useState<Recommendation | null>(null);
-  const [gameHistory, setGameHistory] = useState<GameResult[]>([]);
+  const visual = useVisualJournal(validGameType === "memory_match" ? user?.id ?? null : null);
+  const visualState = visual?.snapshot();
+  const visualLoading = visualState?.loading ?? false;
+  const visualRound = useRef<{owner:string;id:string}|null>(null);
+  const newBoard = useCallback(():Recommendation => {
+    const {history,unlocked} = visual?.snapshot() ?? {history:[],unlocked:1};
+    const level = visualLevel(history,unlocked);
+    const variants = getGameLevel("memory_match",level).variants;
+    const recent = new Set(history.slice(0,Math.min(4,variants.length-1)).map(r=>r.variantId));
+    const pool = variants.filter(v=>!recent.has(v.id));
+    const variant = pool[Math.floor(Math.random()*pool.length)] ?? variants[0];
+    visualRound.current = {owner:userId,id:crypto.randomUUID()};
+    return {gameType:"memory_match",level,variantId:variant.id,reasonLabel:""};
+  },[visual,userId]);
   const [loading, setLoading] = useState(true);
   const [revealed, setRevealed] = useState<string[]>([]);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -679,8 +691,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   const companionLineKeyRef = useRef("");
   const wordRecallRepeatTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
-  const completedVisualResultRef = useRef<GameResult | null>(null);
-  const visualUnlockedLevelRef = useRef(1);
+
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -733,8 +744,9 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       const directMaxLevel = directDefinition.levels.reduce((highest, levelConfig) => Math.max(highest, levelConfig.level), 1);
       if (validGameType === "word_recall" && recallLoading) return;
       if (validGameType === "sequence_memory" && seqLoading) return;
-      const historyPromise = validGameType === "memory_match" ? getGameHistory(userId) : Promise.resolve([]);
-      const history = await historyPromise;
+      if (validGameType === "memory_match" && visualLoading) return;
+      // Preserve the loading transition that remounts other games on replay.
+      if (validGameType !== "memory_match") await Promise.resolve();
       const requestedLevel = Math.min(directMaxLevel, Math.max(1, initialLevel));
       let nextPlan: Recommendation;
 
@@ -747,56 +759,15 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       } else if (validGameType === "sequence_memory") {
         if (!active) return;
         nextPlan = newSequence(sequences?.snapshot().unlocked ?? 3);
+      } else if (validGameType === "memory_match") {
+        nextPlan = newBoard();
       } else if (initialVariantId && Number.isFinite(initialLevel)) {
-        if (validGameType === "memory_match") {
-          const persistedUnlockedLevel = getRecommendedLevelForGame(history, validGameType);
-          const unlockedLevel = Math.max(persistedUnlockedLevel, visualUnlockedLevelRef.current);
-          const requestedVariant = requestedLevel <= unlockedLevel
-            ? getGameLevel(validGameType, requestedLevel).variants.find(
-                (entry) => entry.id === initialVariantId && entry.level === requestedLevel,
-              )
-            : undefined;
-          const resolvedLevel = requestedVariant ? requestedLevel : unlockedLevel;
-          const resolvedVariant = requestedVariant ?? pickVariantForGame(history, validGameType, resolvedLevel);
-
-          visualUnlockedLevelRef.current = unlockedLevel;
-          nextPlan = {
-            gameType: validGameType,
-            level: resolvedLevel,
-            variantId: resolvedVariant.id,
-            reasonLabel: "",
-          };
-        } else {
-          nextPlan = {
-            gameType: validGameType,
-            level: requestedLevel,
-            variantId: initialVariantId,
-            reasonLabel: "",
-          };
-        }
+        nextPlan = {gameType:validGameType,level:requestedLevel,variantId:initialVariantId,reasonLabel:""};
       } else {
         nextPlan = await selectGamePlan(userId, validGameType, language);
       }
-
       if (!active) return;
-
-      if (
-        validGameType === "memory_match"
-        && initialVariantId
-        && (nextPlan.level !== requestedLevel || nextPlan.variantId !== initialVariantId)
-      ) {
-        navigate(buildGameRoute(nextPlan), { replace: true });
-      }
-
       setPlan(nextPlan);
-      setGameHistory((current) => {
-        const merged = new Map<string, GameResult>();
-        [...current, ...history].forEach((entry) => {
-          merged.set(`${entry.gameType}:${entry.variantId}:${entry.completedAt}`, entry);
-        });
-        return [...merged.values()];
-      });
-      completedVisualResultRef.current = null;
       setMatchedIds([]);
       setRevealed([]);
       setMemoryAttempts(0);
@@ -848,7 +819,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       stopTts();
       wordRecallNarrationKeyRef.current = "";
     };
-  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading]);
+  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading, newBoard, visualLoading]);
 
   useEffect(() => {
     return () => {
@@ -1338,7 +1309,12 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       const durationSeconds = getDurationSeconds(startedAt);
       const accuracy = getMemoryMatchAccuracy(memoryDeck.length / 2, memoryAttempts);
       const score = getScore(plan.level, accuracy, mistakes, durationSeconds);
+      const current = visualRound.current;
+      if (!current || current.owner !== userId) return;
+      visualRound.current = null;
       const completedResult: GameResult = {
+        clientResultId: current.id,
+        metadata: { visualVersion:1, pairs:memoryDeck.length/2, attempts:memoryAttempts, mistakes },
         userId,
         gameType: plan.gameType,
         cognitiveDomain: definition?.cognitiveDomain ?? "visual_memory",
@@ -1351,33 +1327,13 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
         completedAt: new Date().toISOString(),
         language,
       };
-      completedVisualResultRef.current = completedResult;
-      visualUnlockedLevelRef.current = Math.max(
-        visualUnlockedLevelRef.current,
-        Math.min(plan.level + 1, VISUAL_MEMORY_MAX_LEVEL),
-      );
-      setCompletionMetrics({ score, accuracy, mistakes, durationSeconds });
+      setCompletionMetrics({score,accuracy,mistakes,durationSeconds});
       setCompletionDetails(null);
       setFinished(true);
-
-      let active = true;
-      async function completeGame() {
-        setSaving(true);
-        try {
-          await saveGameResult(completedResult);
-        } finally {
-          if (active) {
-            setSaving(false);
-          }
-        }
-      }
-      void completeGame();
-      return () => {
-        active = false;
-      };
+      visual?.record(completedResult);
     }
-
   }, [
+    visual,
     completionMetrics,
     completionDetails?.correctWords?.length,
     definition?.cognitiveDomain,
@@ -1416,18 +1372,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     }
   }, [finished, loading, plan?.gameType, wordRecallPhase]);
 
-  const carryCompletedVisualResult = () => {
-    const completedResult = completedVisualResultRef.current;
-    if (!completedResult) return;
-
-    setGameHistory((current) => {
-      const resultKey = `${completedResult.variantId}:${completedResult.completedAt}`;
-      const alreadyIncluded = current.some((entry) => `${entry.variantId}:${entry.completedAt}` === resultKey);
-      return alreadyIncluded ? current : [completedResult, ...current];
-    });
-    completedVisualResultRef.current = null;
-  };
-
   const openRecommended = async () => {
     if (!plan) return;
     stopWordRecallAudio();
@@ -1444,7 +1388,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
   const openSameGame = async (levelOverride?: number) => {
     if (!plan) return;
-    carryCompletedVisualResult();
     stopWordRecallAudio();
     setActionLoading("repeat");
     try {
@@ -1480,15 +1423,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     setWordRecallPhase("memorize");
   };
 
-  const replayCurrentBoard = () => {
-    if (!plan) return;
-    carryCompletedVisualResult();
-    stopWordRecallAudio();
-    navigate(buildGameRoute(plan), {
-      state: { sessionToken: Date.now() },
-    });
-  };
-
   const getNextPlayableLevel = () => {
     if (!plan) return 1;
     const maxLevel = definition?.levels.reduce((highest, levelConfig) => Math.max(highest, levelConfig.level), 1) ?? 5;
@@ -1497,7 +1431,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
   const openNextLevel = async () => {
     if (!plan) return;
-    carryCompletedVisualResult();
     const nextLevel = getNextPlayableLevel();
     if (nextLevel <= plan.level) return;
 
@@ -1585,14 +1518,15 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   );
 
   if (plan.gameType === "memory_match" && showVisualMemoryTutorial) {
+    const stage = stageOf(plan.level);
     const tutorialPairs = (localizedVariant.payload.pairItems as Array<{ emoji: string; label: string }>) ?? [];
     const tutorialPair = tutorialPairs[0];
 
     return renderBrainRunnerScreen("tutorial", "tutorial", "card_example", (
       <CoachIntro
         title={t("memory.visualTutorialTitle", "Find the pairs")}
-        level={plan.level}
-        action={t("memory.startVisualLevel", "Start Level {level}", { level: plan.level })}
+        level={stage}
+        action={t("memory.startVisualLevel", "Start Level {level}", { level: stage })}
         onStart={closeVisualMemoryInstructions}
       >
         <div className="rounded-[20px] bg-[#F3E8FF] p-3 text-center">
@@ -1608,6 +1542,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
           </div>
           <p className="text-[18px] font-bold leading-tight">{t("memory.visualTutorialFinish", "Matching cards stay open.")}</p>
         </div>
+        <p className="text-center text-base font-semibold">{visualCopy(language,stage,0).rule}</p>
       </CoachIntro>
     ));
   }
@@ -2399,26 +2334,11 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
   const matchedPairs = matchedIds.length / 2;
   const totalPairs = memoryDeck.length / 2;
-  const nextPlayableLevel = getNextPlayableLevel();
-  const visualMemoryProgress = completionMetrics
-    ? getVisualMemoryLevelProgress(gameHistory, plan.level)
-    : null;
-  const visualTotalLevels = definition?.levels.length ?? VISUAL_MEMORY_MAX_LEVEL;
-  const visualLevelCompleted = Boolean(visualMemoryProgress?.levelCompleted);
-  const canOpenNextLevel = Boolean(visualMemoryProgress?.advanced && nextPlayableLevel > plan.level);
-  const nextLevelLabel = t("memory.nextVisualLevelLabel", "Next Level {level}", { level: nextPlayableLevel });
-  const memoryGridClassName =
-    memoryDeck.length <= 4
-      ? "grid-cols-2 max-w-[380px]"
-      : memoryDeck.length <= 6
-        ? "grid-cols-3 max-w-[520px]"
-        : "grid-cols-2 max-w-[620px] sm:grid-cols-4";
-  const memoryCardClassName =
-    memoryDeck.length <= 6
-      ? "aspect-square sm:max-h-[156px]"
-      : memoryDeck.length <= 8
-        ? "aspect-[4/3] sm:aspect-square sm:max-h-[148px]"
-        : "h-[clamp(92px,12dvh,116px)] sm:h-auto sm:aspect-[1.12/1] sm:max-h-[118px]";
+  const stage = stageOf(plan.level);
+  const visualText = visualCopy(language,stage,mistakes,visualState);
+  const memoryGridClassName = totalPairs===3 || totalPairs===6 ? "grid-cols-3 max-w-[440px]" :
+    totalPairs===5 ? "grid-cols-5" : "grid-cols-4";
+  const memoryCardClassName = totalPairs===3 ? "aspect-square" : "h-[clamp(72px,11dvh,106px)]";
   const memoryStats = [
     { label: t("memory.pairs"), value: `${matchedPairs}/${totalPairs}` },
     { label: t("memory.accuracy"), value: `${memoryAccuracy}%` },
@@ -2426,79 +2346,30 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   ];
 
   if (finished && memoryComplete) {
-    return renderBrainRunnerScreen(
-      "result",
-      "completion",
-      "modal_actions",
-      (
-        <div className="min-h-[100dvh] bg-[#FFF9F1]">
-          <BrainGameCompletionDialog
-            gameName={gameTitle}
-            title={t("memory.wellDone")}
-            summary={
-              completionMetrics
-                ? visualLevelCompleted && !canOpenNextLevel
-                  ? t("memory.visualMasteryComplete", "Visual Memory journey complete. Play again or explore more games.")
-                  : canOpenNextLevel
-                    ? t("memory.visualLevelReady", "Level complete. Move to the next level or play another board.")
-                    : t("memory.visualRoundComplete", "Round complete. Ready for a new board?")
-                : t("memory.exerciseCompleted")
-            }
-            metrics={[
-              { label: t("memory.accuracy"), value: completionMetrics ? `${completionMetrics.accuracy}%` : "-" },
-              { label: t("memory.score"), value: completionMetrics?.score ?? "-" },
-              { label: t("memory.moves", "Moves"), value: memoryAttempts },
-              { label: t("memory.duration"), value: `${completionMetrics?.durationSeconds ?? durationSeconds}s` },
-            ]}
-            continueLabel={!canOpenNextLevel ? t("brainGames.resultActions.moreGames", "More games") : undefined}
-            nextLevelLabel={canOpenNextLevel ? nextLevelLabel : undefined}
-            nextLevelDisplayLabel={canOpenNextLevel ? t("memory.nextVisualLevel", "Next Level") : undefined}
-            replayLabel={t("brainGames.resultActions.playAgain")}
-            assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
-            assessmentReturnHint={
-              assessmentPractice
-                ? t("brainGames.resultActions.assessmentPracticeComplete", "Good. You practiced the area VYVA noticed.")
-                : undefined
-            }
-            onContinue={!canOpenNextLevel ? backToList : undefined}
-            onNextLevel={canOpenNextLevel ? () => void openNextLevel() : undefined}
-            onReplay={replayCurrentBoard}
-            onAssessmentReturn={assessmentPractice ? returnToAssessment : undefined}
-            onClose={backToList}
-            closeLabel={t("common.close", "Close")}
-            disabled={actionLoading !== null}
-            details={
-              <div className={`rounded-[20px] border px-4 py-4 ${visualLevelCompleted ? "border-[#A7F3D0] bg-[#ECFDF5]" : "border-[#EADFF8] bg-[#FAF7FF]"}`}>
-                <div className="flex items-center justify-between gap-3 text-[15px] font-black text-vyva-text-1">
-                  <span>{t("memory.gameProgress", "Visual Memory progress")}</span>
-                  <span>{t("memory.visualLevelOf", "Level {level} of {total}", { level: plan.level, total: visualTotalLevels })}</span>
-                </div>
-                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/80">
-                  <div
-                    className="h-full rounded-full bg-vyva-purple transition-[width] duration-500"
-                    style={{ width: `${(plan.level / visualTotalLevels) * 100}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-[14px] font-bold leading-snug text-vyva-text-2">
-                  {canOpenNextLevel
-                    ? t("memory.visualLevelReady", "Level complete. Move to the next level or play another board.")
-                    : visualLevelCompleted
-                      ? t("memory.visualMasteryComplete", "Visual Memory journey complete. Play again or explore more games.")
-                    : t("memory.visualRoundCounted", "Round counted. Continue with a new board at this level.")}
-                </p>
-                <p className="mt-2 text-[13px] font-black text-vyva-purple">{getVisualMemoryProgressLabel(plan.level, language)}</p>
-              </div>
-            }
-          />
-        </div>
-      ),
-      "complete",
-    );
+    return renderBrainRunnerScreen("result","completion","modal_actions",(
+      <div className="min-h-[100dvh] bg-[#FFF9F1]">
+        <BrainGameCompletionDialog
+          showCompletionMark={qualifies(totalPairs,mistakes)}
+          title={<span className="text-[34px] font-extrabold">{visualText.score}</span>}
+          summary={<VisualStatus language={language} stage={stage} misses={mistakes} state={visualState} retry={()=>void visual?.refresh()} result />}
+          continueLabel={visualText.action}
+          onContinue={()=>{
+            setPlan(newBoard());
+            setMatchedIds([]);setRevealed([]);setMemoryAttempts(0);setMistakes(0);
+            setFinished(false);setCompletionMetrics(null);setStartedAt(Date.now());
+            window.scrollTo({top:0});
+          }}
+          assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
+          onAssessmentReturn={assessmentPractice ? returnToAssessment : undefined}
+          onClose={backToList} closeLabel={t("common.close", "Close")} />
+      </div>
+    ),"complete");
   }
 
   return (
     <BrainCoachActivityShell
       title={gameTitle}
+      className="[&_header_h1]:whitespace-normal [&_header_h1]:text-[clamp(17px,5vw,24px)]"
       backLabel={t("common.back")}
       onBack={backToList}
       action={
@@ -2519,22 +2390,11 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       sceneLayout="card_grid"
     >
       <section className="mx-auto w-full max-w-[620px] rounded-[26px] border border-[#E8DDF2] bg-white p-3 shadow-vyva-card sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-full bg-[#FFF3C4] px-3 py-1.5 text-[14px] font-bold text-[#92400E]">
-            {getVisualMemoryProgressLabel(plan.level, language)}
-          </span>
-          <div className="flex items-center gap-2 rounded-full bg-[#F3E8FF] px-3 py-1.5 font-bold text-vyva-purple">
-            <span>{memoryStats[0].label}</span>
-            <span>{memoryStats[0].value}</span>
-          </div>
-        </div>
-        <h2 className="mt-4 text-center font-display text-[22px] font-semibold leading-tight text-vyva-text-1">
-          {plan.level === 1 ? t("memory.matchInstruction") : localizedVariant.title}
-        </h2>
-
+        <VisualStatus language={language} stage={stage} misses={mistakes} state={visualState} retry={()=>void visual?.refresh()} />
+        <h2 className="mt-3 text-center text-lg font-bold">{memoryStats[0].label} · {matchedPairs}/{totalPairs}</h2>
         <div
           data-testid="visual-memory-grid"
-          className={`mx-auto mt-3 grid w-full gap-2.5 sm:mt-5 sm:gap-3.5 ${memoryGridClassName}`}
+          className={`mx-auto mt-3 grid w-full gap-1.5 sm:mt-5 sm:gap-3.5 ${memoryGridClassName}`}
         >
           {memoryDeck.map((card, index) => {
             const isOpen = revealed.includes(card.deckId) || matchedIds.includes(card.deckId);
@@ -2548,7 +2408,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 aria-label={isOpen ? card.label : t("memory.hiddenCard", "Hidden card {number}", { number: index + 1 })}
                 aria-pressed={isOpen}
                 disabled={isMatched}
-                className={`relative w-full overflow-hidden rounded-[18px] border p-2 text-center shadow-[0_8px_18px_rgba(61,35,83,0.12)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(61,35,83,0.18)] focus:outline-none focus:ring-4 focus:ring-vyva-purple/20 disabled:cursor-default sm:rounded-[22px] sm:p-3 ${memoryCardClassName}`}
+                className={`relative w-full overflow-hidden rounded-[16px] border p-1 text-center shadow-[0_8px_18px_rgba(61,35,83,0.12)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(61,35,83,0.18)] focus:outline-none focus:ring-4 focus:ring-vyva-purple/20 disabled:cursor-default sm:rounded-[22px] sm:p-3 ${memoryCardClassName}`}
                 style={
                   isOpen
                     ? {
@@ -2569,14 +2429,14 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     <>
                       <MemoryMatchVisual
                         visual={card.visual}
-                        className={card.visual.kind === "emoji" ? "text-[32px] leading-none sm:text-[40px]" : "h-14 w-14 sm:h-[68px] sm:w-[68px]"}
+                        className={card.visual.kind === "emoji" ? "text-[32px] leading-none sm:text-[40px]" : "h-10 w-10 sm:h-[68px] sm:w-[68px]"}
                       />
-                      {visualMemoryShowLabels ? (
+                      {visualMemoryShowLabels && totalPairs<=3 ? (
                         <span className="mt-1.5 text-[12px] font-extrabold leading-tight text-vyva-text-1 [overflow-wrap:anywhere] sm:mt-2 sm:text-[16px]">{card.label}</span>
                       ) : null}
                     </>
                   ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[30px] font-bold shadow-inner backdrop-blur-[1px] sm:h-14 sm:w-14 sm:text-[34px]">?</span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[30px] font-bold shadow-inner backdrop-blur-[1px] sm:h-14 sm:w-14 sm:text-[34px]">?</span>
                   )}
                 </div>
               </button>

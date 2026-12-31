@@ -1,3 +1,4 @@
+import {visualProgress} from "./visualProgress";
 import { useEffect, useMemo, useState } from "react";
 import { getToken } from "@/lib/auth";
 import {
@@ -15,7 +16,7 @@ import type { GameResult } from "./types";
 import { sequenceProgress } from "./sequenceProgress";
 
 function makeJournal(
-  activity: "sequence_memory" | "word_recall",
+  activity: "sequence_memory" | "word_recall" | "memory_match",
   namespace: string,
   recallProgress: typeof words,
 ) {
@@ -311,3 +312,4 @@ export const {
   createRecallJournal: createSequenceJournal,
   useRecallJournal: useSequenceJournal,
 } = makeJournal("sequence_memory", "vyva.sequence.v1.", sequenceProgress);
+export const {useRecallJournal:useVisualJournal, createRecallJournal:createVisualJournal,postRecall:postVisual,loadRecallHistory:loadVisualHistory}=makeJournal("memory_match","vyva.visual.v1.",visualProgress);

@@ -1693,7 +1693,7 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         )).limit(1);
       return existing;
     };
-    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory") ? data.clientResultId : null;
+    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match") ? data.clientResultId : null;
     if (data.clientResultId && !recallRetryKey) {
       const existing = await findExisting(data.clientResultId);
       if (existing) return res.json({ session: normalizeProgressSession(existing) });
@@ -1758,9 +1758,9 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
     if (days !== null && days > 0) {
       conditions.push(gte(cognitiveSessionIndex.playedAt, new Date(Date.now() - days * 24 * 60 * 60 * 1000)));
     }
-    // Word Recall and Sequences reconstruct progress from complete histories. Keep the existing
+    // Streak-based games reconstruct progress from complete histories. Keep the existing
     // mixed-family response and limits unchanged for every other caller.
-    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory")) {
+    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match")) {
       const { sql } = await import("drizzle-orm");
       const table = cognitiveSessionIndex;
       conditions.push(eq(table.activityType, req.query.activityType));
