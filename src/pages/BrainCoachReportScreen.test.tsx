@@ -336,3 +336,13 @@ describe("my exercise results",()=>{
     expect(screen.getByTestId("button-copy-brain-coach-report")).toBeTruthy();
   });
 });
+
+it("shows Listen Closely points separately from zero accuracy", async () => {
+  renderReport({...progress,exercises:{truncated:false,rows:[
+    {activity:"listen_closely",mode:"touch",level:5,metric:"points",value:300,possible:1000,accuracyPct:0,at:"2026-03-02T12:00:00Z"},
+  ]}});
+  fireEvent.click(screen.getByText("Full history"));
+  fireEvent.click(await screen.findByText("Exercise results"));
+  expect(screen.getByText("300 / 1,000")).toBeTruthy();
+  expect(screen.getByText("Accuracy 0%")).toBeTruthy();
+});

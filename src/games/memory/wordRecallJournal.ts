@@ -39,14 +39,20 @@ function makeJournal(
       return null;
     }
   }
+  // Read prior Sequences receipts, but keep new ones out of an older tab's generic uploader.
+  const pendingPrefix = (owner: string) =>
+    prefix(owner) + (activity === "sequence_memory" ? "bound:" : "pending:");
+  const matchesQueue = (owner: string, key: string) =>
+    key.startsWith(pendingPrefix(owner)) || key.startsWith(prefix(owner) + "pending:");
   function pending(owner: string) {
     const rows: GameResult[] = [];
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k?.startsWith(prefix(owner) + "pending:")) {
+        if (k && matchesQueue(owner, k)) {
           const row = read(k);
-          if (row?.clientResultId && k === pendingKey(owner, row))
+          if (row?.clientResultId && (k === pendingKey(owner, row) ||
+              k === prefix(owner) + "pending:" + roundId(row)))
             rows.push(row);
         }
       }
@@ -56,7 +62,7 @@ function makeJournal(
     return recallRows(owner, rows);
   }
   const pendingKey = (owner: string, row: GameResult) =>
-    prefix(owner) + "pending:" + roundId(row);
+    pendingPrefix(owner) + roundId(row);
   const cacheKey = (owner: string) => prefix(owner) + "history";
   const cache = (owner: string) => {
     const rows = read(cacheKey(owner));
@@ -132,7 +138,7 @@ function makeJournal(
     if (!row.userId || account.id !== row.userId || token !== getToken())
       throw Error("Wrong account");
     const response = await request(
-      "/api/games/sessions",
+      activity === "sequence_memory" ? "/api/games/sequences/sessions" : "/api/games/sessions",
       token,
       resultToSessionPayload(row),
     );
@@ -156,13 +162,29 @@ function makeJournal(
     return promise;
   }
 
-  function createRecallJournal(owner: string, notify: () => void) {
+  function createRecallJournal(owner: string, onChange: () => void) {
     let confirmed = cache(owner),
       queue = pending(owner),
       failed: GameResult[] = [];
     let loading = true,
       offline = false,
       active = true;
+
+    function warnBeforeClose(event: BeforeUnloadEvent) {
+      if (!active || !failed.length) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    function syncWarning() {
+      if (activity !== "sequence_memory" || typeof window === "undefined") return;
+      if (active && failed.length)
+        window.addEventListener("beforeunload", warnBeforeClose);
+      else window.removeEventListener("beforeunload", warnBeforeClose);
+    }
+    function notify() {
+      syncWarning();
+      onChange();
+    }
     function acknowledge(row: GameResult) {
       confirmed = recallRows(owner, [...confirmed, ...cache(owner), row]);
       store(cacheKey(owner), confirmed);
@@ -170,6 +192,8 @@ function makeJournal(
       failed = failed.filter((r) => roundId(r) !== roundId(row));
       try {
         localStorage.removeItem(pendingKey(owner, row));
+        if (activity === "sequence_memory")
+          localStorage.removeItem(prefix(owner) + "pending:" + roundId(row));
       } catch {
         /* Same id will be reconciled. */
       }
@@ -233,9 +257,11 @@ function makeJournal(
       flush,
       stop() {
         active = false;
+        syncWarning();
       },
       start() {
         active = true;
+        syncWarning();
         void refresh();
       },
       record(row: GameResult) {
@@ -279,7 +305,7 @@ function makeJournal(
       const retry = () => void journal.refresh();
       const sync = (event: StorageEvent) => {
         if (
-          event.key?.startsWith(prefix(owner!) + "pending:") &&
+          event.key && matchesQueue(owner!, event.key) &&
           event.newValue === null
         )
           retry();

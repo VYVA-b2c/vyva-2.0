@@ -1,3 +1,5 @@
+import {revise,signature,revision} from "../../shared/listenRevision.js";
+import {openJournal} from "./shared/listenJournal";
 import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Headphones, Volume2, Waves } from "lucide-react";
@@ -109,11 +111,29 @@ function ListeningOrb({ active, hitFeedback }) {
   );
 }
 
-export default function ListenClosely({ userId, onExit, engineStep = null, onEngineTrace = null }) {
+export default function ListenClosely(props) {
+  return <ListenRound key={JSON.stringify([props.userId,!!props.engineStep,props.engineStep?.step_index,!!props.onEngineTrace])} {...props}/>;
+}
+function ListenRound({ userId, onExit, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
   const servedSoundscape = useMemo(() => engineSoundscape(engineStep), [engineStep]);
-  const engineMode = Boolean(servedSoundscape && onEngineTrace);
+  const engineMode = engineStep != null || onEngineTrace != null;
+  const invalidEngine = engineMode && (
+    !servedSoundscape || !servedSoundscape.target_event_times.length ||
+    typeof onEngineTrace !== "function" ||
+    (servedSoundscape.mode === "count_compare" && (!servedSoundscape.second_target_event_times.length ||
+      !servedSoundscape.second_target_sound_character ||
+      servedSoundscape.target_sound_character === servedSoundscape.second_target_sound_character))
+  );
+  const candidate=!engineMode && import.meta.env.VITE_LISTEN_RECOVERY==="true";
+  const atomic=candidate && Boolean(userId);
+  const channel=useRef(null);
+  const retry=useRef(null);
+  const busy=useRef(false);
+  const mounted=useRef(false);
+  const [volatileOnly,setVolatileOnly]=useState(false);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const [screen, setScreen] = useState(engineMode ? "intro" : "loading");
   const [soundscape, setSoundscape] = useState(servedSoundscape);
   const [userState, setUserState] = useState(engineMode ? getDefaultListenCloselyUserState(userId ?? "") : null);
@@ -134,7 +154,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   const finalizingRef = useRef(false);
   const tapTimesRef = useRef([]);
   const consumedPreviewTargetsRef = useRef(new Set());
-  const engineStepKey = engineMode ? `${engineStep?.step_index}:${servedSoundscape.id}` : null;
+  const engineStepKey = engineMode && !invalidEngine ? `${engineStep?.step_index}:${servedSoundscape.id}` : null;
   const servedSoundscapeRef = useLatestRef(servedSoundscape);
   const soundscapeRef = useLatestRef(soundscape);
   const userStateRef = useLatestRef(userState);
@@ -198,24 +218,9 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       .eq("user_id", userId)
       .maybeSingle();
 
-    if (data) return data;
-    if (error) {
-      console.warn("Listen Closely could not load progress state.", error);
-      return getDefaultListenCloselyUserState(userId);
-    }
-
-    const fallback = getDefaultListenCloselyUserState(userId);
-    const saved = await gameData
-      .table("listen_closely_user_state")
-      .upsert(fallback, { onConflict: "user_id" })
-      .select("*")
-      .single();
-
-    if (saved.data) return saved.data;
-    if (saved.error) {
-      console.warn("Listen Closely could not create progress state.", saved.error);
-    }
-    return fallback;
+    if (error) throw new Error("Unconfirmed Listen Closely progress");
+    if (data && data.user_id !== userId) throw new Error("Unexpected progress owner");
+    return data ?? getDefaultListenCloselyUserState(userId);
   }, [userId]);
 
   const loadSoundscape = useCallback(async (tier) => {
@@ -273,22 +278,44 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     tapTimesRef.current = [];
     consumedPreviewTargetsRef.current = new Set();
 
+    if(atomic){
+      setVolatileOnly(false);
+      try{
+        const journal=await openJournal(userId);
+        if(!mounted.current)return;
+        channel.current=journal;
+        await journal.recover();
+        if(!mounted.current)return;
+        preferredState=null;
+      }catch{
+        retry.current=()=>loadGame();
+        setScreen("pending");
+        return;
+      }
+    }
+    let confirmedState = preferredState;
     try {
       const state = preferredState ?? await loadUserState();
+      confirmedState = state;
       const tier = Math.max(1, Math.min(BRAIN_COACH_MAX_LEVEL, Number(state.current_tier ?? 1)));
       const selected = await loadSoundscape(tier);
       setUserState(state);
-      setSoundscape(selected);
+      setSoundscape(candidate ? revise(selected) : selected);
       setScreen("intro");
     } catch (error) {
       console.warn("Listen Closely could not load from the database.", error);
-      const fallbackState = preferredState ?? getDefaultListenCloselyUserState(userId ?? "");
+      if (userId && !confirmedState) {
+        setScreen("unconfirmed");
+        return;
+      }
+      const fallbackState = confirmedState ?? getDefaultListenCloselyUserState(userId ?? "");
       setUserState(fallbackState);
-      setSoundscape(selectListenCloselySoundscape(LISTEN_CLOSELY_FALLBACK_SOUNDSCAPES, fallbackState.current_tier ?? 1));
+      const practice=selectListenCloselySoundscape(LISTEN_CLOSELY_FALLBACK_SOUNDSCAPES, fallbackState.current_tier ?? 1);
+      setSoundscape(candidate ? revise(practice) : practice);
       setLoadNote(t("games.listenClosely.practiceFallback", "We will use a short practice soundscape."));
       setScreen("intro");
     }
-  }, [closeAudio, loadSoundscape, loadUserState, stopTimers, t, userId]);
+  }, [atomic, candidate, closeAudio, loadSoundscape, loadUserState, stopTimers, t, userId]);
 
   useEffect(() => {
     if (!engineMode || !engineStepKey || !servedSoundscapeRef.current) return undefined;
@@ -323,7 +350,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
 
     const payload = {
       user_id: userId,
-      soundscape_id: result.soundscape_id,
+      soundscape_id: normalizedSoundscape?.is_local_practice ? null : result.soundscape_id,
       difficulty_tier: result.difficulty_tier,
       mode: result.mode,
       target_total: result.target_total,
@@ -347,7 +374,8 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     }
     const savedSession = Array.isArray(saved.data) ? saved.data[0] : saved.data;
 
-    await recordCognitiveSession({
+    if (saved.error || !savedSession?.id) throw new Error("Unconfirmed Listen Closely round");
+    const report = await recordCognitiveSession({
       userId,
       activityType: "listen_closely",
       domain: "attention",
@@ -375,8 +403,9 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       },
     });
 
-    return saved.error ? null : savedSession;
-  }, [gameLanguage, normalizedSoundscape?.response_window_ms, normalizedSoundscape?.second_target_sound_character, normalizedSoundscape?.target_sound_character, userId]);
+    if (!report?.persisted) throw new Error("Unconfirmed Listen Closely report");
+    return savedSession;
+  }, [gameLanguage, normalizedSoundscape?.is_local_practice, normalizedSoundscape?.response_window_ms, normalizedSoundscape?.second_target_sound_character, normalizedSoundscape?.target_sound_character, userId]);
 
   const updateUserState = useCallback(async (result) => {
     if (!userId) {
@@ -385,10 +414,12 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       return next;
     }
 
-    const latestState = await loadUserState().catch(() => userStateRef.current);
+    const latestState = await loadUserState();
+    if (Number(latestState.current_tier) !== Number(result.difficulty_tier) ||
+        Number(latestState.total_sessions) < Number(userStateRef.current?.total_sessions ?? 0)) {
+      throw new Error("Listen Closely progress changed");
+    }
     const next = getNextListenCloselyStateAfterSession(latestState, result);
-    setUserState(next);
-
     const saved = await gameData
       .table("listen_closely_user_state")
       .upsert(next, { onConflict: "user_id" })
@@ -402,7 +433,7 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
     if (saved.error) {
       console.warn("Listen Closely could not save progress state.", saved.error);
     }
-    return next;
+    throw new Error("Unconfirmed Listen Closely progress update");
   }, [loadUserState, userId, userStateRef]);
 
   const finishSession = useCallback(async (abandoned = false, comparisonChoice = null) => {
@@ -436,14 +467,48 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       abandoned,
     });
 
-    await saveSession(result);
-    const nextState = !abandoned ? await updateUserState(result) : userStateRef.current;
+    if(atomic){
+      const record={attempt:crypto.randomUUID(),played:new Date().toISOString(),offset:new Date().getTimezoneOffset(),
+        language:gameLanguage,item:currentSoundscape.id,tier:currentSoundscape.difficulty_tier,
+        revision,signature:signature(currentSoundscape),taps:[...tapTimesRef.current],choice:comparisonChoice,abandoned};
+      const submit=async()=>{
+        if(busy.current)return null;
+        busy.current=true;
+        setSaving(true);
+        try{
+          const state=await channel.current.commit(record);
+          if(!mounted.current)return null;
+          retry.current=null;
+          if(!abandoned){
+            setUserState(state);
+            setSessionResult({...result,userState:state});
+            setScreen("result");
+          }
+          return result;
+        }catch(error){
+          setVolatileOnly(Boolean(error.volatileOnly));
+          retry.current=async()=>{if(await submit() && abandoned)onExit?.();};
+          setScreen("pending");
+          return null;
+        }finally{busy.current=false;setSaving(false);}
+      };
+      return submit();
+    }
+    let nextState;
+    try {
+      await saveSession(result);
+      nextState = !abandoned ? await updateUserState(result) : userStateRef.current;
+    } catch {
+      setSaving(false);
+      if (!abandoned) setScreen("unconfirmed");
+      return null;
+    }
     const resultWithState = { ...result, userState: nextState };
     setSessionResult(resultWithState);
     setSaving(false);
     if (!abandoned) setScreen("result");
     return resultWithState;
-  }, [closeAudio, comparisonCounts, engineMode, onEngineTrace, saveSession, soundscapeRef, stopTimers, updateUserState, userStateRef]);
+  }, [atomic, onExit, gameLanguage, closeAudio, comparisonCounts, engineMode, onEngineTrace, saveSession, soundscapeRef, stopTimers, updateUserState, userStateRef]);
 
   const playSoundSample = useCallback(async (soundCharacter) => {
     const id = ++attempt.current;
@@ -553,13 +618,14 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
       return;
     }
     if (screen === "playing") {
-      void finishSession(true).finally(() => onExit?.());
+      if (atomic) void finishSession(true).then(saved=>{if(saved)onExit?.();});
+      else void finishSession(true).finally(() => onExit?.());
       return;
     }
     onExit?.();
     stopTimers();
     closeAudio();
-  }, [closeAudio, engineMode, finishSession, onExit, screen, stopTimers]);
+  }, [atomic, closeAudio, engineMode, finishSession, onExit, screen, stopTimers]);
 
   const resultState = sessionResult?.userState ?? userState ?? getDefaultListenCloselyUserState(userId ?? "");
   const resultIsGood = Number(sessionResult?.score ?? 0) >= 650;
@@ -575,6 +641,22 @@ export default function ListenClosely({ userId, onExit, engineStep = null, onEng
   const samples = [[targetLabel, normalizedSoundscape?.target_sound_character]];
   if (isCompareMode) samples.push([secondTargetLabel, normalizedSoundscape?.second_target_sound_character]);
 
+  if(screen==="pending"){
+    return <section role="alert" className="p-6 text-center">
+      <p>{volatileOnly ? t("games.listenClosely.keepOpen","Keep this tab open. Your round is only in memory. Try saving again.")
+        : t("games.listenClosely.pending","We couldn’t confirm your progress. Try again on this device.")}</p>
+      <button className="p-4" disabled={saving} onClick={()=>retry.current?.()}>{t("games.listenClosely.retry","Try again")}</button>
+      <button className="p-4" disabled={saving} onClick={onExit}>{t("common.back","Back")}</button>
+    </section>;
+  }
+  if (invalidEngine || screen === "unconfirmed") {
+    return <section role="alert" className="p-6 text-center">
+      <p>{invalidEngine
+        ? t("games.listenClosely.unavailable", "This round is unavailable.")
+        : t("games.listenClosely.unconfirmed", "We couldn’t confirm your progress. Check your history before playing again.")}</p>
+      <button className="p-4" onClick={handleExit}>{t("common.back", "Back")}</button>
+    </section>;
+  }
   if (screen === "loading") {
     return (
       <BrainCoachLoadingState

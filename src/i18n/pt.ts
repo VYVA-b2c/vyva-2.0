@@ -1008,7 +1008,7 @@ const pt = {
       description: "Encontre pares e treine a memoria visual.",
     },
     sequenceMemory: {
-      title: "Sequencias",
+      title: "Sequências",
       description: "Recorde a ordem de cores, números ou objetos.",
     },
     wordRecall: {

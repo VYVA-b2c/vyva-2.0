@@ -1,3 +1,4 @@
+import { atomicDual, hasDualReceiptId, recoverDual, DualPending, pendingWarnings, pendingCopy } from "./shared/dualRecovery";
 import { CoachIntro, CoachCue } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -17,6 +18,7 @@ import {
   BRAIN_COACH_MAX_LEVEL,
 } from "./shared/brainCoachProgression";
 import { normalizeGameLanguage } from "./shared/language";
+import { pairDual } from "./shared/pairedAttention";
 import { trace } from "./shared/engineSession";
 
 const SYMBOLS = ["★", "●", "▲", "■", "♦"];
@@ -299,6 +301,10 @@ function NumberPicker({ value, min, max, onChange, ariaLabel, increaseLabel, dec
 export default function DualTaskWalk({ userId, onExit, previewResult = false, engineStep = null, onEngineTrace = null }) {
   const { language, t } = useLanguage();
   const lang = normalizeGameLanguage(language);
+  const [pending, setPending] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const direct = typeof window !== "undefined" &&
+    ["/dual-task-walk","/brain-coach/activity/dual_task_walk"].includes(window.location.pathname);
   const servedSequence = useMemo(() => engineSequence(engineStep), [engineStep]);
   const engineMode = Boolean(servedSequence && onEngineTrace);
   const text = useMemo(() => ({
@@ -502,7 +508,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
 
     const usedToday = new Set((todaySessions.data ?? []).map((entry) => entry.sequence_id).filter(Boolean));
     const unusedToday = sequences.filter((entry) => !usedToday.has(entry.id));
-    if (unusedToday.length > 0) return shuffle(unusedToday)[0];
+    if (unusedToday.length > 0) return pairDual(shuffle(unusedToday)[0], lang);
 
     const allSessions = userId
       ? await gameData
@@ -520,11 +526,12 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
       }
     });
 
-    return [...sequences].sort((a, b) => {
+    const selected = [...sequences].sort((a, b) => {
       const aTime = lastPlayed.get(a.id) ? new Date(lastPlayed.get(a.id)).getTime() : 0;
       const bTime = lastPlayed.get(b.id) ? new Date(lastPlayed.get(b.id)).getTime() : 0;
       return aTime - bTime;
     })[0];
+    return pairDual(selected, lang);
   }, [lang, userId]);
 
   const saveSession = useCallback(async (result) => {
@@ -546,10 +553,19 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
       abandoned: result.abandoned,
       duration_seconds: result.duration_seconds,
     };
-    const { data } = await gameData.table("dual_task_sessions").insert(payload);
+    const ticket = sequenceRef.current?.attentionTicket;
+    const review = ticket && result.completed && !result.abandoned ? {
+      ticket,
+      raw: trace.dualTaskWalk(
+        result.serial7s_log.map(entry => entry.given),
+        result.tap_log.filter(entry => entry.tapped).map(entry => entry.index),
+      ),
+    } : undefined;
+    const { data, error } = await gameData.table("dual_task_sessions").insert(payload);
+    if (error?.message === "DUAL_SESSION_CHANGED") return { sessionChanged: true };
     const savedSession = Array.isArray(data) ? data[0] : data;
 
-    await recordCognitiveSession({
+    return recordCognitiveSession({
       userId,
       activityType: "dual_task_walk",
       domain: "attention",
@@ -573,7 +589,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
         tapMisses: result.tap_misses,
         tapFalsePositives: result.tap_false_positives,
       },
-    });
+    }, savedSession?.id ? review : undefined);
   }, [lang, userId]);
 
   const updateUserState = useCallback(async (result) => {
@@ -629,6 +645,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
       .select("*")
       .single();
 
+    if (updated.error?.message === "DUAL_SESSION_CHANGED") return { sessionChanged: true };
     if (updated.data) setUserState(updated.data);
   }, [userId]);
 
@@ -682,9 +699,39 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     setSessionResult(result);
 
     const preparationStartedAt = Date.now();
-    await saveSession(result);
+    if (atomicDual && direct && hasDualReceiptId(userId) && hasDualReceiptId(seq.id) && result.completed && !abandoned) {
+      try {
+        const state = await recoverDual(userId, {
+          sequenceId: seq.id, tier: result.difficulty_tier, language: lang,
+          attempts: result.serial7s_attempts, correct: result.serial7s_correct,
+          hits: result.tap_hits, misses: result.tap_misses, falseAlarms: result.tap_false_positives,
+          points: result.dual_task_score, accuracy: result.combined_accuracy_pct,
+          seconds: result.duration_seconds, day: getTodayKey(), finished: new Date().toISOString(),
+        }, seq.attentionTicket ? {
+          ticket: seq.attentionTicket,
+          raw: trace.dualTaskWalk(result.serial7s_log.map(e => e.given),
+            result.tap_log.filter(e => e.tapped).map(e => e.index)),
+        } : undefined);
+        setUserState(state);
+        const delay = 2000 - (Date.now() - preparationStartedAt);
+        if (delay > 0) await new Promise(resolve => window.setTimeout(resolve, delay));
+        setScreen("result");
+      } catch (error) {
+        setPending(error instanceof DualPending ? error.reason : "pending");
+      }
+      return;
+    }
+    const saved = await saveSession(result);
+    if (saved?.sessionChanged) {
+      onExit?.();
+      return;
+    }
     if (!abandoned) {
-      await updateUserState(result);
+      const updated = await updateUserState(result);
+      if (updated?.sessionChanged) {
+        onExit?.();
+        return;
+      }
       const remainingPreparationMs = Math.max(0, 2000 - (Date.now() - preparationStartedAt));
       if (remainingPreparationMs > 0) {
         await new Promise((resolve) => window.setTimeout(resolve, remainingPreparationMs));
@@ -693,7 +740,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     } else if (onExit) {
       onExit();
     }
-  }, [clearRoundTimers, computeScore, engineMode, evaluateTapWindow, onEngineTrace, onExit, saveSession, updateUserState]);
+  }, [direct, userId, lang, clearRoundTimers, computeScore, engineMode, evaluateTapWindow, onEngineTrace, onExit, saveSession, updateUserState]);
 
   const checkRoundCompletion = useCallback(() => {
     const seq = sequenceRef.current;
@@ -844,6 +891,15 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
 
     async function prepare() {
       setScreen("loading");
+      if (direct && userId) {
+        try {
+          await recoverDual(userId);
+          if (!active) return;
+        } catch (error) {
+          if (active) setPending(error instanceof DualPending ? error.reason : "pending");
+          return;
+        }
+      }
       try {
         const state = await loadUserState();
         const nextSequence = await loadSequence(state);
@@ -872,7 +928,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     return () => {
       active = false;
     };
-  }, [engineMode, loadSequence, loadUserState, previewResult, servedSequence, userId]);
+  }, [direct, retry, engineMode, loadSequence, loadUserState, previewResult, servedSequence, userId]);
 
   useEffect(() => clearRoundTimers, [clearRoundTimers]);
 
@@ -881,6 +937,23 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     background: BRAND.bg,
     color: BRAND.ink,
   };
+  if (pending) {
+    const [normal, action] = pendingCopy[lang] || pendingCopy.en;
+    const [temporary, expired] = pendingWarnings[lang] || pendingWarnings.en;
+    const message = pending === "temporary" ? temporary : pending === "expired" ? expired : normal;
+    return (
+      <section role="alert" className="mx-auto max-w-md space-y-6 p-8 text-center">
+        <p>{message}</p>
+        {pending !== "expired" && <button className="rounded-full bg-teal-800 px-6 py-3 text-white" onClick={()=>{
+          setScreen("loading");
+          setPending(false);
+          setIsFinalizing(false);
+          setRetry(n => n+1);
+        }}>{action}</button>}
+        <button className="block w-full py-3" onClick={onExit}>{text.back}</button>
+      </section>
+    );
+  }
   if (screen === "loading") {
     return (
       <BrainCoachLoadingState

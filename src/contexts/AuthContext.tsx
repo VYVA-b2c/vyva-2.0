@@ -1,3 +1,4 @@
+import { protectLegacyDual } from "@/games/shared/dualRecovery";
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { getToken, setToken, clearToken, isAuthenticated } from "@/lib/auth";
 import { queryClient } from "@/lib/queryClient";
@@ -166,6 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    protectLegacyDual();
     try {
       await fetch("/api/auth/logout", {
         method: "POST",

@@ -1,4 +1,4 @@
-import { BRAIN_COACH_MAX_LEVEL } from "./brainCoachProgression";
+import { BRAIN_COACH_MAX_LEVEL } from "./brainCoachLevelLimit.js";
 
 export const LISTEN_CLOSELY_MODES = ["find_it", "oddball", "count_compare"];
 

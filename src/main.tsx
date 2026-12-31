@@ -6,6 +6,8 @@ import "./i18n/index.ts";
 import { registerServiceWorker } from "./registerServiceWorker.ts";
 import { installDynamicImportRecovery } from "./dynamicImportRecovery.ts";
 
+import { protectLegacyDual } from "./games/shared/dualRecovery";
+if (location.pathname !== "/shared-coach-frame") protectLegacyDual();
 installDynamicImportRecovery();
 
 const root = createRoot(document.getElementById("root")!);
