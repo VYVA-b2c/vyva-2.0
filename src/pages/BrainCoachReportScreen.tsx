@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { GameHistory, historyCopy } from "./GameHistory";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -128,6 +130,7 @@ export default function BrainCoachReportScreen() {
   const hasData = hasBrainCoachData(progress);
   const nextStep = hasData ? buildBrainCoachNextSteps(progress, t, language)[0] : null;
   const mostPracticed = strongestBrainCoachDomain(progress);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const recentSessions = (progress?.history ?? []).slice(0, 3);
   const performance = progress?.performance;
   const seconds = summary?.totalDurationSeconds ?? 0;
@@ -301,6 +304,15 @@ export default function BrainCoachReportScreen() {
                 </ul>
               </details>
             )}
+
+            <details className={`${disclosure} ${card}`} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
+              <summary className={heading}>
+                <VyvaIcon icon={History} accent="dot" tone={isDark ? "inverse" : "brand"} size={24} />
+                <span className="min-w-0">{historyCopy(language)[0]}</span>
+                <ChevronDown className={chevron} size={21} aria-hidden="true" />
+              </summary>
+              {historyOpen && <GameHistory language={language} divider={divider} />}
+            </details>
 
             <button type="button" onClick={() => void shareSummary()} data-testid="button-copy-brain-coach-report"
               className={`vyva-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-[18px] font-bold ${accent}`}>

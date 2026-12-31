@@ -1,3 +1,4 @@
+import { historyFilters, readGameHistory } from "../lib/brainCoachHistory.js";
 import { thinkKeys } from "../../shared/thinkTouch.js";
 import { noPerformance, synthetic } from "../../shared/brain-reporting.mjs";
 import { Router, type Request, type Response } from "express";
@@ -2654,6 +2655,17 @@ router.get("/breath-garden/state", breathGardenStateHandler);
 router.post("/breath-garden/sessions", breathGardenSessionHandler);
 router.post("/sessions", createCognitiveSessionHandler);
 router.get("/history", cognitiveSessionHistoryHandler);
+router.get("/activity-history", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const filters = historyFilters.safeParse(req.query);
+  if (!filters.success) return res.status(400).json({error:"Invalid history filters"});
+  try {
+    const { pool } = await loadCognitiveSessionDb();
+    return res.json(await readGameHistory(pool, req.user!.id, filters.data));
+  } catch {
+    return res.status(500).json({error:"Game history unavailable"});
+  }
+});
 router.get("/progress", brainCoachProgressHandler);
 router.get("/daily-plan", brainCoachDailyPlanHandler);
 router.post("/daily-plan/events", brainCoachDailyPlanEventHandler);
