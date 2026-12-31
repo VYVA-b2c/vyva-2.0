@@ -8,6 +8,7 @@ import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import cors from "cors";
+import { bookingPaths, bookingCors } from "./lib/bookingOrigin.mjs";
 import { sql } from "drizzle-orm";
 import path from "path";
 import fs from "fs/promises";
@@ -265,7 +266,10 @@ app.post(medScanPath, medScanCors, scanGate,
     if (error) { res.sendStatus(413); return; }
     next();
   }), (req,res) => scanMedicine(req,res,pool));
-app.use(cors());
+app.all(bookingPaths, bookingCors);
+const defaultCors = cors();
+app.use((req, res, next) => res.locals.publicBookingCors
+  ? next() : defaultCors(req, res, next));
 app.use(languageMiddleware);
 
 // ElevenLabs signs the exact request bytes, so this must run before the global JSON parser.
