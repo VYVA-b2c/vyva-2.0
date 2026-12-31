@@ -358,9 +358,9 @@ describe("MemoryGameRunner word recall", () => {
     expect(screen.queryByRole("dialog", { name: "Connections complete" })).not.toBeInTheDocument();
   });
 
-  it("makes the next level explicit after reaching the 80 percent threshold", async () => {
+  it("keeps the legacy Connections 80 percent threshold on the dev route", async () => {
     vi.mocked(saveGameResult).mockResolvedValueOnce();
-    renderMemoryGame("/memory-games/association_memory?level=3&variant=association_memory-l3-v1");
+    renderMemoryGame("/dev/connections?level=3&variant=association_memory-l3-v1");
 
     fireEvent.click(await screen.findByRole("button", { name: "Start recall" }));
     fireEvent.click(screen.getByRole("button", { name: "11" }));
