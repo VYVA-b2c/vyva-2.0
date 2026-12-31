@@ -10,9 +10,9 @@ No migration. Uses the existing communications_log table under vyva_b2c_wellness
 * Voice guidance duration is the scheduled budget supplied to the branch in seconds. Verify the provider enforces the end of the call before rollout. There is no independent hangup timer. Web video time is counted only during playback. The safety question is local and a positive answer ends the claimed session. Scheduled WhatsApp sessions have no automatic phone retry. Operators should reconcile uncertain provider receipts manually, never replay a claimed call blindly. Delivery is at most once, so a failed send after a claim can lose a notification.
 * The app keeps its current agent and live branch. The client controls use actual video playback, with silent captioned video when narration is unavailable. No synchronised web conversation is started. Only after a separate rollout should the backend and then the original Site switch be enabled.
 
-## Proposed Meta Utility templates
+## Proposed Meta Utility templates for the France sender
 
-Approval unknown. No submission or provider lookup was performed. Create each row for en_GB, fr, es, de and pt_PT. Use a single URL variable in the button only. Reuse vyva_weekly_confirm_v1 with wellness-prefixed confirmation payloads for enrolment.
+The copy below is prepared for the France sender and has not been submitted to Meta. Create each row for en_GB, fr, es, de and pt_PT. Use a single URL variable in the button only. Reuse vyva_weekly_confirm_v1 with wellness-prefixed confirmation payloads for enrolment.
 
 | Template | Buttons in order |
 |---|---|
@@ -22,13 +22,15 @@ Approval unknown. No submission or provider lookup was performed. Create each ro
 
 URL https://v2.vyva.life/wellness/scheduled#{{1}}
 
-| Language | Body | Dual additional sentence | Quick reply | URL label |
-|---|---|---|---|---|
-| en_GB | It’s time for your scheduled VYVA wellness session. | We suggest starting with the call. | Call me now | Open videos |
-| fr | C’est l’heure de votre séance bien-être VYVA programmée. | Nous vous proposons de commencer par l’appel. | Appelez-moi | Voir les vidéos |
-| es | Es la hora de tu sesión de bienestar VYVA programada. | Te sugerimos empezar con la llamada. | Llámame ahora | Ver vídeos |
-| de | Ihre geplante VYVA-Wellnesszeit beginnt jetzt. | Wir empfehlen, mit dem Anruf zu beginnen. | Jetzt anrufen | Videos öffnen |
-| pt_PT | Está na hora da sua sessão de bem-estar VYVA agendada. | Sugerimos começar pela chamada. | Ligue-me agora | Ver vídeos |
+| Meta locale | Video message | Voice message | Voice + video message | Quick reply | Website URL label |
+|---|---|---|---|---|---|
+| English (UK) `en_GB` | Your VYVA Wellness videos are ready. Tap “Open videos” to start at your own pace. | It’s time for your VYVA Wellness session. Tap “Call me now” to get a call with voice guidance. | It’s time for your VYVA Wellness session. Tap “Call me now” for voice guidance or “Open videos” to start at your own pace. | Call me now | Open videos |
+| French `fr` | Votre séance bien-être VYVA est prête. Ouvrez les vidéos pour commencer à votre rythme. | C’est l’heure de votre séance bien-être VYVA. Touchez « Appelez-moi » pour recevoir un appel qui vous guidera. | C’est l’heure de votre séance bien-être VYVA. Touchez « Appelez-moi » pour être guidé par téléphone ou « Voir les vidéos » pour commencer à votre rythme. | Appelez-moi | Voir les vidéos |
+| Spanish `es` | Los vídeos de tu sesión de bienestar VYVA están listos. Pulsa «Ver vídeos» para empezar a tu ritmo. | Es la hora de tu sesión de bienestar VYVA. Pulsa «Llámame ahora» para recibir una llamada que te guiará. | Es la hora de tu sesión de bienestar VYVA. Pulsa «Llámame ahora» para que te guiemos por teléfono o «Ver vídeos» para empezar a tu ritmo. | Llámame ahora | Ver vídeos |
+| German `de` | Die Videos für Ihre VYVA-Wellness-Einheit sind bereit. Tippen Sie auf „Videos öffnen“, um in Ihrem eigenen Tempo zu beginnen. | Es ist Zeit für Ihre VYVA-Wellness-Einheit. Tippen Sie auf „Jetzt anrufen“, damit VYVA Sie anruft und durch die Einheit führt. | Es ist Zeit für Ihre VYVA-Wellness-Einheit. Tippen Sie auf „Jetzt anrufen“ für eine telefonische Anleitung oder auf „Videos öffnen“, um in Ihrem eigenen Tempo zu beginnen. | Jetzt anrufen | Videos öffnen |
+| Portuguese (Portugal) `pt_PT` | Os vídeos da sua sessão de bem-estar VYVA estão prontos. Toque em «Ver vídeos» para começar ao seu ritmo. | Está na hora da sua sessão de bem-estar VYVA. Toque em «Ligue-me agora» para receber uma chamada de orientação. | Está na hora da sua sessão de bem-estar VYVA. Toque em «Ligue-me agora» para receber orientação por telefone ou em «Ver vídeos» para começar ao seu ritmo. | Ligue-me agora | Ver vídeos |
+
+The messages contain no first names or activity names. The session page shows the scheduled activity names after the user opens a valid session link.
 
 ## Isolated checks
 
