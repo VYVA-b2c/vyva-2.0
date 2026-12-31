@@ -1,0 +1,424 @@
+[
+  {
+    "key": "egypt",
+    "adventure": "past",
+    "title": "Egypt with Merer’s crew",
+    "label_fr": "L’Égypte",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "Ancient Egypt, reign of Khufu",
+      "destination": "Egypt"
+    }
+  },
+  {
+    "key": "athens",
+    "adventure": "past",
+    "title": "Ancient Athens",
+    "label_fr": "Athènes",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "Ancient Greece",
+      "destination": "Athens"
+    }
+  },
+  {
+    "key": "rome",
+    "adventure": "past",
+    "title": "Rome by night, about AD 100",
+    "label_fr": "Rome, la nuit",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "about AD 100",
+      "destination": "Rome"
+    }
+  },
+  {
+    "key": "china",
+    "adventure": "past",
+    "title": "Imperial China",
+    "label_fr": "La Chine",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "Imperial China, Song dynasty",
+      "destination": "China"
+    }
+  },
+  {
+    "key": "pompeii",
+    "adventure": "past",
+    "title": "Pompeii, AD 79",
+    "label_fr": "Pompéi",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "AD 79",
+      "destination": "Pompeii"
+    }
+  },
+  {
+    "key": "vikings",
+    "adventure": "past",
+    "title": "The Vikings, about 1000",
+    "label_fr": "Les Vikings",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "about 1000",
+      "destination": "North Atlantic"
+    }
+  },
+  {
+    "key": "columbus",
+    "adventure": "past",
+    "title": "Columbus, 1492",
+    "label_fr": "Christophe Colomb",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1492",
+      "destination": "Atlantic Ocean"
+    }
+  },
+  {
+    "key": "eiffel",
+    "adventure": "past",
+    "title": "The Eiffel Tower, 1889",
+    "label_fr": "La tour Eiffel",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1889",
+      "destination": "Paris"
+    }
+  },
+  {
+    "key": "paris_1920s",
+    "adventure": "past",
+    "title": "Paris in the 1920s",
+    "label_fr": "Paris",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1920s",
+      "destination": "Paris"
+    }
+  },
+  {
+    "key": "berlin_1928",
+    "adventure": "past",
+    "title": "Berlin, about 1928",
+    "label_fr": "Berlin",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "about 1928",
+      "destination": "Berlin"
+    }
+  },
+  {
+    "key": "london_1960s",
+    "adventure": "past",
+    "title": "London in the 1960s",
+    "label_fr": "Londres",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1960s",
+      "destination": "London"
+    }
+  },
+  {
+    "key": "eighties",
+    "adventure": "past",
+    "title": "The 1980s",
+    "label_fr": "Les années 80",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1980s"
+    }
+  },
+  {
+    "key": "florence",
+    "adventure": "world",
+    "title": "Florence, 1504",
+    "label_fr": "Florence",
+    "variables": {
+      "journey_mode": "place",
+      "historical_period": "1504",
+      "destination": "Florence"
+    }
+  },
+  {
+    "key": "versailles",
+    "adventure": "world",
+    "title": "Versailles, about 1685",
+    "label_fr": "Versailles",
+    "variables": {
+      "journey_mode": "place",
+      "historical_period": "about 1685",
+      "destination": "Versailles"
+    }
+  },
+  {
+    "key": "constantinople",
+    "adventure": "world",
+    "title": "Constantinople, 537",
+    "label_fr": "Constantinople",
+    "variables": {
+      "journey_mode": "place",
+      "historical_period": "537",
+      "destination": "Constantinople"
+    }
+  },
+  {
+    "key": "granada",
+    "adventure": "world",
+    "title": "Granada and the Alhambra, about 1380",
+    "label_fr": "Grenade",
+    "variables": {
+      "journey_mode": "place",
+      "historical_period": "about 1380",
+      "destination": "Granada"
+    }
+  },
+  {
+    "key": "kyoto",
+    "adventure": "world",
+    "title": "Kyoto today",
+    "label_fr": "Kyoto",
+    "variables": {
+      "journey_mode": "today",
+      "historical_period": "present day",
+      "destination": "Kyoto"
+    }
+  },
+  {
+    "key": "istanbul",
+    "adventure": "world",
+    "title": "Istanbul today",
+    "label_fr": "Istanbul",
+    "variables": {
+      "journey_mode": "today",
+      "historical_period": "present day",
+      "destination": "Istanbul"
+    }
+  },
+  {
+    "key": "marrakesh",
+    "adventure": "world",
+    "title": "Marrakesh today",
+    "label_fr": "Marrakech",
+    "variables": {
+      "journey_mode": "today",
+      "historical_period": "present day",
+      "destination": "Marrakesh"
+    }
+  },
+  {
+    "key": "buenos_aires",
+    "adventure": "world",
+    "title": "Buenos Aires today",
+    "label_fr": "Buenos Aires",
+    "variables": {
+      "journey_mode": "today",
+      "historical_period": "present day",
+      "destination": "Buenos Aires"
+    }
+  },
+  {
+    "key": "marco_polo",
+    "adventure": "world",
+    "title": "The road of Marco Polo",
+    "label_fr": "La route de Marco Polo",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "from 1271",
+      "destination": "Silk Road"
+    }
+  },
+  {
+    "key": "magellan",
+    "adventure": "world",
+    "title": "Magellan and Elcano around the world",
+    "label_fr": "Le tour du monde",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1519 to 1522",
+      "destination": "Around the world"
+    }
+  },
+  {
+    "key": "south_pole",
+    "adventure": "world",
+    "title": "The South Pole, 1911",
+    "label_fr": "Le pôle Sud",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "1911",
+      "destination": "South Pole"
+    }
+  },
+  {
+    "key": "moon",
+    "adventure": "world",
+    "title": "The Moon, 20 July 1969",
+    "label_fr": "La Lune",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "20 July 1969",
+      "destination": "The Moon"
+    }
+  },
+  {
+    "key": "stonehenge",
+    "adventure": "wonders",
+    "title": "Stonehenge",
+    "label_fr": "Stonehenge",
+    "variables": {
+      "journey_mode": "mystery",
+      "journey_theme": "Stonehenge"
+    }
+  },
+  {
+    "key": "nazca",
+    "adventure": "wonders",
+    "title": "The Nazca lines",
+    "label_fr": "Les lignes de Nazca",
+    "variables": {
+      "journey_mode": "mystery",
+      "journey_theme": "Nazca lines"
+    }
+  },
+  {
+    "key": "mary_celeste",
+    "adventure": "wonders",
+    "title": "The Mary Celeste",
+    "label_fr": "La Mary Celeste",
+    "variables": {
+      "journey_mode": "mystery",
+      "journey_theme": "Mary Celeste",
+      "historical_period": "1872"
+    }
+  },
+  {
+    "key": "voynich",
+    "adventure": "wonders",
+    "title": "The Voynich manuscript",
+    "label_fr": "Le manuscrit de Voynich",
+    "variables": {
+      "journey_mode": "mystery",
+      "journey_theme": "Voynich manuscript"
+    }
+  },
+  {
+    "key": "printing",
+    "adventure": "wonders",
+    "title": "The first printed books",
+    "label_fr": "L’imprimerie",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Printing",
+      "historical_period": "about 1455"
+    }
+  },
+  {
+    "key": "rainhill",
+    "adventure": "wonders",
+    "title": "The Rainhill trials, 1829",
+    "label_fr": "La course des trains",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Rainhill trials",
+      "historical_period": "1829"
+    }
+  },
+  {
+    "key": "cinema",
+    "adventure": "wonders",
+    "title": "The first days of cinema, 1895",
+    "label_fr": "Les débuts du cinéma",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Early cinema",
+      "historical_period": "1895"
+    }
+  },
+  {
+    "key": "first_flight",
+    "adventure": "wonders",
+    "title": "The first flight, 1903",
+    "label_fr": "Le premier vol",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "First flight",
+      "historical_period": "1903"
+    }
+  },
+  {
+    "key": "mona_lisa",
+    "adventure": "wonders",
+    "title": "The Mona Lisa",
+    "label_fr": "La Joconde",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Mona Lisa"
+    }
+  },
+  {
+    "key": "sunflowers",
+    "adventure": "wonders",
+    "title": "Van Gogh’s Sunflowers",
+    "label_fr": "Les Tournesols",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Sunflowers",
+      "historical_period": "1888"
+    }
+  },
+  {
+    "key": "cathedrals",
+    "adventure": "wonders",
+    "title": "Gothic cathedrals",
+    "label_fr": "Les cathédrales",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Gothic cathedrals"
+    }
+  },
+  {
+    "key": "impressionism",
+    "adventure": "wonders",
+    "title": "The Impressionists, 1874",
+    "label_fr": "L’impressionnisme",
+    "variables": {
+      "journey_mode": "theme",
+      "journey_theme": "Impressionism",
+      "historical_period": "1874"
+    }
+  },
+  {
+    "key": "hidden-past",
+    "hidden": true,
+    "adventure": "past",
+    "title": "London and the Globe, about 1600",
+    "variables": {
+      "journey_mode": "time",
+      "historical_period": "about 1600",
+      "destination": "London"
+    }
+  },
+  {
+    "key": "hidden-world",
+    "hidden": true,
+    "adventure": "world",
+    "title": "Venice today",
+    "variables": {
+      "journey_mode": "today",
+      "historical_period": "present day",
+      "destination": "Venice"
+    }
+  },
+  {
+    "key": "hidden-wonders",
+    "hidden": true,
+    "adventure": "wonders",
+    "title": "The Antikythera mechanism",
+    "variables": {
+      "journey_mode": "mystery",
+      "journey_theme": "Antikythera mechanism"
+    }
+  }
+]

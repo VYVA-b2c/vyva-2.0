@@ -1,0 +1,69 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "record_future_interest",
+    "description": "Save a named destination or journey the participant explicitly asks to remember for next time. Use this on the same turn, even if they are ending the current journey. It replaces the previous choice in their settings. Only after a clear choice, never for a suggestion they did not answer. This does not book a time. Say it is saved only when status is saved.",
+    "response_timeout_secs": 8,
+    "pre_tool_speech": "auto",
+    "api_schema": {
+      "url": "{{env:VYVA_B2C_JOURNEYS_PUBLIC_BASE_URL}}/api/extraordinary-journeys/provider/interests",
+      "method": "POST",
+      "request_headers": {
+        "x-vyva-tool-secret": {
+          "secret_id": "{{env:ELEVENLABS_B2C_JOURNEYS_TOOL_SECRET_ID}}"
+        },
+        "x-vyva-session-token": {
+          "variable_name": "secret__time_machine_session"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Save the journey the participant chose for next time.",
+        "required": [
+          "conversation_id",
+          "request_id",
+          "kind",
+          "label",
+          "participant_asked"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "participant_id": {
+            "type": "string",
+            "dynamic_variable": "participant_id"
+          },
+          "appointment_id": {
+            "type": "string",
+            "dynamic_variable": "appointment_id"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Unique short alphanumeric id for this action, such as save-001. Reuse only to retry the same action. No personal data."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Type of journey.",
+            "enum": [
+              "period",
+              "place",
+              "personality",
+              "theme",
+              "series"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "For a person, only their usual English name, such as Cleopatra. Otherwise a short public title in English. One date at most. Maximum 80 characters."
+          },
+          "participant_asked": {
+            "type": "boolean",
+            "description": "true only if the participant chose it themselves or clearly accepted it."
+          }
+        }
+      }
+    }
+  }
+}

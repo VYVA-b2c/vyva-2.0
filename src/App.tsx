@@ -36,6 +36,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import OnboardingGuard from "./components/OnboardingGuard";
 import MenuScreen from "./pages/MenuScreen";
 import {
+  EXTRAORDINARY_JOURNEYS_PATH,
   EXTRAORDINARY_JOURNEYS_PREVIEW_PATH,
   HOME_EXPERIENCES_PREVIEW_PATH,
   ExtraordinaryJourneysPreview,
@@ -253,6 +254,7 @@ const BasicsStep = lazy(() => import("./pages/onboarding/BasicsStep"));
 const ChannelStep = lazy(() => import("./pages/onboarding/ChannelStep"));
 const DataConsentStep = lazy(() => import("./pages/onboarding/DataConsentStep"));
 const ModulesPage = lazy(() => import("./pages/ModulesPage"));
+const ExtraordinaryJourneysPage = lazy(() => import("./pages/ExtraordinaryJourneysPage"));
 const LifeBookPage = lazy(() => import("./pages/LifeBookPage"));
 const ActivationStep = lazy(() => import("./pages/onboarding/ActivationStep"));
 const ProfileOverview = lazy(() => import("./pages/onboarding/ProfileOverview"));
@@ -1485,6 +1487,7 @@ const App = () => (
                   <Route path="/onboarding/modules" element={<ModulesPage onboarding />} />
                   <Route path="/settings/modules" element={<ModulesPage />} />
                   <Route path="/life-book" element={<LifeBookPage />} />
+                  <Route path={EXTRAORDINARY_JOURNEYS_PATH} element={<AppShell><ExtraordinaryJourneysPage /></AppShell>} />
                   <Route path="/onboarding/activation" element={<ActivationStep />} />
                   <Route path="/onboarding/profile" element={<ProfileOverview />} />
                   <Route path="/onboarding/profile/group/:groupId" element={<ProfileGroupPage />} />

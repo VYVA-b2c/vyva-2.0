@@ -9,9 +9,10 @@ import { useLanguage } from "@/i18n";
 import { modulesCopy } from "@/lib/modulesCopy";
 
 export const HOME_EXPERIENCES_PREVIEW_PATH = "/dev/home-experiences";
+export const EXTRAORDINARY_JOURNEYS_PATH = "/extraordinary-journeys";
 export const EXTRAORDINARY_JOURNEYS_PREVIEW_PATH = "/dev/extraordinary-journeys";
 
-const copy = {
+export const journeyCardCopy = {
   en: {
     section: "Explore and tell your story", title: "Extraordinary Journeys",
     detail: "Travel through time, meet remarkable people and explore the world.",
@@ -50,9 +51,13 @@ const copy = {
   },
 };
 
-export function HomeExperiencesPreview({ isDark, lifeBookPath }: { isDark: boolean; lifeBookPath: string }) {
+export function HomeExperiencesCarousel({ isDark, lifeBookPath, journeysPath }: {
+  isDark: boolean;
+  lifeBookPath?: string;
+  journeysPath: string;
+}) {
   const { language } = useLanguage();
-  const labels = copy[language] ?? copy.en;
+  const labels = journeyCardCopy[language] ?? journeyCardCopy.en;
   const book = modulesCopy[language] ?? modulesCopy.en;
   const [viewport, api] = useEmblaCarousel({
     watchFocus: false,
@@ -72,12 +77,12 @@ export function HomeExperiencesPreview({ isDark, lifeBookPath }: { isDark: boole
   }, [api]);
 
   const cards = [
-    { title: labels.title, detail: labels.detail, path: EXTRAORDINARY_JOURNEYS_PREVIEW_PATH, icon: Compass, background: "bg-[#f1e7ff]" },
-    { title: book.modules.life_stories[0], detail: book.menuDetail, path: lifeBookPath, icon: BookOpen, background: "bg-[#e6f6ec]" },
+    { title: labels.title, detail: labels.detail, path: journeysPath, icon: Compass, background: "bg-[#f1e7ff]" },
+    ...(lifeBookPath ? [{ title: book.modules.life_stories[0], detail: book.menuDetail, path: lifeBookPath, icon: BookOpen, background: "bg-[#e6f6ec]" }] : []),
   ];
 
   return (
-    <section aria-label={labels.section} aria-roledescription="carousel" className="mt-4 md:mt-5">
+    <section aria-label={labels.section} aria-roledescription={cards.length > 1 ? "carousel" : undefined} className="mt-4 md:mt-5">
       <div ref={viewport} className="overflow-hidden">
         <div className="flex [touch-action:pan-y_pinch-zoom]">
           {cards.map(({ title, detail, path, icon, background }, index) => (
@@ -100,7 +105,7 @@ export function HomeExperiencesPreview({ isDark, lifeBookPath }: { isDark: boole
           ))}
         </div>
       </div>
-      <div className="flex justify-center">
+      {cards.length > 1 && <div className="flex justify-center">
         {cards.map(({ title }, index) => (
           <button
             key={title}
@@ -113,14 +118,14 @@ export function HomeExperiencesPreview({ isDark, lifeBookPath }: { isDark: boole
             <span className={`h-2.5 rounded-full ${selected === index ? (isDark ? "w-5 bg-[#d7adff]" : "w-5 bg-vyva-purple") : "w-2.5 bg-[#9a85ae]"}`} />
           </button>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }
 
 export function ExtraordinaryJourneysPreview() {
   const { language, t } = useLanguage();
-  const labels = copy[language] ?? copy.en;
+  const labels = journeyCardCopy[language] ?? journeyCardCopy.en;
   const { isDark } = useHomeMasterTheme();
   const surface = isDark ? "border-white/15 bg-white/5" : "border-[#eadff4] bg-white";
 

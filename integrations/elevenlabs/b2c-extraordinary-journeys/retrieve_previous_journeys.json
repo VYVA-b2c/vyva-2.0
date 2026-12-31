@@ -1,0 +1,51 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "retrieve_previous_journeys",
+    "description": "Read the names of journeys already taken, or an interrupted journey less than 24 hours old, when the participant asks to continue or asks where they have been. Nothing said in a journey is kept. If it returns empty, say there is nothing kept; never guess.",
+    "response_timeout_secs": 8,
+    "pre_tool_speech": "auto",
+    "api_schema": {
+      "url": "{{env:VYVA_B2C_JOURNEYS_PUBLIC_BASE_URL}}/api/extraordinary-journeys/provider/journeys/previous",
+      "method": "POST",
+      "request_headers": {
+        "x-vyva-tool-secret": {
+          "secret_id": "{{env:ELEVENLABS_B2C_JOURNEYS_TOOL_SECRET_ID}}"
+        },
+        "x-vyva-session-token": {
+          "variable_name": "secret__time_machine_session"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Read journey names, or an interrupted journey.",
+        "required": [
+          "conversation_id",
+          "scope"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "participant_id": {
+            "type": "string",
+            "dynamic_variable": "participant_id"
+          },
+          "appointment_id": {
+            "type": "string",
+            "dynamic_variable": "appointment_id"
+          },
+          "scope": {
+            "type": "string",
+            "description": "unfinished for an interrupted journey to resume, all_titles for where they have been.",
+            "enum": [
+              "unfinished",
+              "all_titles"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

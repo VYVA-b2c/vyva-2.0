@@ -8,7 +8,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "@/i18n";
 import { HomeMasterActionControl, HomeMasterProfileControl, HomeMasterTopbar } from "@/components/HomeMasterTopControls";
@@ -17,7 +17,9 @@ import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { useModules } from "@/lib/modules";
 import { modulesCopy } from "@/lib/modulesCopy";
-import { HomeExperiencesPreview } from "./HomeExperiencesPreview";
+import { EXTRAORDINARY_JOURNEYS_PATH, EXTRAORDINARY_JOURNEYS_PREVIEW_PATH, HomeExperiencesCarousel } from "./HomeExperiencesPreview";
+import { useOptionalProfile } from "@/contexts/ProfileContext";
+import { apiFetch } from "@/lib/queryClient";
 import {
   CANONICAL_MENU_HEADER_CLASS,
   CANONICAL_MENU_ITEM_TITLE_CLASS,
@@ -101,7 +103,21 @@ export default function MenuScreen({
   const { t, language } = useLanguage();
   const lifeBook = useModules()?.find((m) => m.key === "life_stories" && m.on && m.path);
   const [bookTitle, bookDetail] = [modulesCopy[language]?.modules.life_stories[0], modulesCopy[language]?.menuDetail];
-  const tiles: MenuTile[] = lifeBook && !showExperiencesPreview ? [...MENU_TILES, {
+  const profileId = useOptionalProfile()?.profile?.profileId;
+  const [enabledProfile, setEnabledProfile] = useState<string | null>(null);
+  useEffect(() => {
+    if (showExperiencesPreview || !profileId) return;
+    const controller = new AbortController();
+    setEnabledProfile(null);
+    void apiFetch("/api/extraordinary-journeys/availability", { signal: controller.signal })
+      .then(async (reply) => reply.ok && (await reply.json()).enabled === true)
+      .then((enabled) => {
+        if (enabled && !controller.signal.aborted) setEnabledProfile(profileId);
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [profileId, showExperiencesPreview]);
+  const showExperiences = showExperiencesPreview || Boolean(profileId && profileId === enabledProfile);
+  const tiles: MenuTile[] = lifeBook && !showExperiences ? [...MENU_TILES, {
     id: "life-book", title: bookTitle, detail: bookDetail, titleKey: "", detailKey: "",
     path: lifeBook.path!, icon: BookOpen, iconAccent: "link", iconBackground: "bg-[#e6f6ec]",
   }] : MENU_TILES;
@@ -167,7 +183,7 @@ export default function MenuScreen({
           />
         ) : null}
 
-        <div className={showExperiencesPreview ? "md:flex md:flex-1 md:flex-col md:justify-center" : "md:flex md:flex-1 md:items-center"} data-testid="menu-grid-stage">
+        <div className={showExperiences ? "md:flex md:flex-1 md:flex-col md:justify-center" : "md:flex md:flex-1 md:items-center"} data-testid="menu-grid-stage">
           <section
             className={[
               "grid w-full grid-cols-1 md:grid-cols-2 md:gap-5 max-md:divide-y max-md:rounded-[26px] max-md:border max-md:px-3.5",
@@ -226,7 +242,13 @@ export default function MenuScreen({
               );
             })}
           </section>
-          {showExperiencesPreview && <HomeExperiencesPreview isDark={isDark} lifeBookPath={lifeBook?.path ?? "/life-book"} />}
+          {showExperiences && (
+            <HomeExperiencesCarousel
+              isDark={isDark}
+              lifeBookPath={lifeBook?.path ?? (showExperiencesPreview ? "/life-book" : undefined)}
+              journeysPath={showExperiencesPreview ? EXTRAORDINARY_JOURNEYS_PREVIEW_PATH : EXTRAORDINARY_JOURNEYS_PATH}
+            />
+          )}
         </div>
       </div>
     </main>
