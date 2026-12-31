@@ -140,6 +140,8 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       select id,activity_key,level,language,payload,content_version,is_active
       from public.bc_content_items
       where activity_key=$1 and level=$2 and is_active=true and (language=$3 or language is null)
+        and (activity_key not in ('story_recall','association_memory','spatial_navigator','number_memory')
+          or (language=$3 and reviewed_at is not null and nullif(btrim(reviewed_by),'') is not null))
     `, [activityKey, level, language]);
     return result.rows.map(content);
   }
