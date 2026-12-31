@@ -342,11 +342,24 @@ try {
     const [trial,limits,offer,previewLabel]={
       en:["One free 7-day","10 voice minutes","Send me two personalised","Private preview"],
       fr:["Un seul essai","10 minutes d’appel","Je souhaite recevoir deux","Aperçu privé"],
-      es:["Una sola prueba","10 minutos de llamadas","Quiero recibir dos","Vista previa privada"],
+      es:["Una sola prueba","10 minutos de llamadas","Quiero dos","Vista previa privada"],
       de:["Eine kostenlose","10 Gesprächsminuten","Ich möchte zwei","Private Vorschau"],
-      pt:["Um único período","10 minutos de chamadas","Quero receber duas","Pré-visualização privada"]
+      pt:["Um único período","10 minutos de chamadas","Quero duas","Pré-visualização privada"]
     }[language];
-    for(const copy of [trial,limits,offer])assert.ok((await panel.textContent()).includes(copy),language+" "+copy);
+    const details=panel.locator(".trialLink"), info=panel.locator("dialog.trialInfo");
+    assert.ok(!await info.isVisible());
+    for(const copy of [trial,limits,offer])assert.ok(!(await panel.innerText()).includes(copy));
+    await details.click();
+    assert.ok(await info.isVisible());
+    for(const copy of [trial,limits,offer])assert.ok((await info.innerText()).includes(copy),language+" "+copy);
+    assert.ok(!await info.locator("input").isChecked());
+    await info.locator("input").check();
+    await localized.keyboard.press("Escape");
+    assert.ok(await details.evaluate(el=>document.activeElement===el));
+    await details.click();
+    assert.ok(await info.locator("input").isChecked());
+    await info.locator("input").uncheck();
+    await info.locator(".trialDone").click();
     assert.ok(!await panel.locator("input[type=checkbox]").first().isChecked());
     const isolated=await localized.evaluate(()=>{
       const meta=document.createElement("meta");

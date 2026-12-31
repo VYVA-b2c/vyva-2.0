@@ -335,3 +335,42 @@ body main #journey article p:has([data-delivery]) {
 body main #journey article button[data-delivery] {
  display:block;text-align:left;min-height:44px;padding:6px 0;margin:0;
 }
+
+
+body main #journey .publicSchedule .confirmDestination {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  gap:.25em .55em;font-size:1.04rem;line-height:1.4;color:#332047;
+}
+.confirmDestination strong {white-space:nowrap;font-variant-numeric:tabular-nums}
+body main #journey .publicSchedule > button.primary,
+body main #journey .publicSchedule .trialDone {
+  width:100%;max-width:26rem;min-height:56px;background:var(--grape);
+  color:white;border:none;border-radius:16px;padding:12px 18px;font-weight:600;
+}
+body main #journey .publicSchedule > small {
+  display:block;max-width:26rem;line-height:1.5;text-wrap:balance;
+}
+body main #journey .publicSchedule button.trialLink {
+  display:inline-flex;align-items:center;justify-content:center;gap:.65em;
+  background:transparent;border:none;color:var(--grape);font:inherit;
+  font-weight:550;font-size:1rem;min-height:44px;padding:8px 0;margin:0;
+}
+body main #journey .publicSchedule button.trialLink::after {
+  content:"";width:.44em;height:.44em;border:solid currentColor;
+  border-width:2px 2px 0 0;transform:rotate(45deg);flex:none;
+}
+body main #journey .publicSchedule .trialInfo {
+  box-sizing:border-box;width:min(30rem,92vw);max-height:85vh;margin:auto;
+  border:0;border-radius:24px;padding:clamp(20px,5vw,36px);color:#322042;text-align:left;
+}
+.trialInfo::backdrop {background:rgba(38,18,60,.55)}
+body main #journey .publicSchedule .trialInfo p {margin:1em 0;line-height:1.5;text-wrap:pretty}
+body main #journey .publicSchedule .trialConsent {
+  font-size:1rem;font-weight:400;margin:16px 0;padding:16px;
+  background:#f8f4fd;border-radius:14px;align-items:flex-start;
+}
+body main #journey .confirmDestination > div {display:flex;align-items:center;gap:8px}
+body main #journey .confirmDestination > div::before {
+  content:"";width:22px;height:22px;flex:none;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236521ad' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 17a9.5 9.5 0 1 1 4 3L2 22zM8 10h8m-8 4h5'/%3E%3C/svg%3E");
+}
