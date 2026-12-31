@@ -130,8 +130,8 @@ describe("MindMemoryScreen", () => {
     });
 
     expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("8 games");
-    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveAccessibleDescription("8 games Last score 840. Level 6 achieved.");
-    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("3 games Last score 610. Level 3 achieved.");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveAccessibleDescription("8 games Last score 840. Played at level 6.");
+    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("3 games Last score 610. Played at level 3.");
     expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("3 games");
     expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("2 games");
   });

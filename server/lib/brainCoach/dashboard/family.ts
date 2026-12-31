@@ -1,3 +1,4 @@
+import { noPerformance } from "../../../../shared/brain-reporting.mjs";
 import type { Pool, QueryResultRow } from "pg";
 import { activityLabel, categoryOf, CATEGORY_LABEL, VOICE_CATEGORIES, type VoiceCategory } from "../../../../shared/brainCoachDashboard.js";
 
@@ -22,6 +23,7 @@ const minutes = (s: number) => Math.round(s / 60);
 export type TrendLabel = "building" | "similar" | "higher" | "lower";
 
 export function buildFamilyOverview(sessions: FSession[], steps: FStep[], opts: { now: Date; days: number; tz: string }) {
+  sessions = sessions.filter(s => !s.synthetic);
   const { now, days, tz } = opts;
   const from = now.getTime() - days * DAY;
   const inWin = sessions.filter((s) => s.startedAt.getTime() >= from && s.startedAt.getTime() <= now.getTime());
@@ -72,12 +74,14 @@ export function buildFamilyOverview(sessions: FSession[], steps: FStep[], opts: 
   // gentle trend per area: last half of the window vs the first half; needs enough sessions in each
   const half = now.getTime() - (days / 2) * DAY;
   const trends = areas.map((a) => {
-    const rows = st.filter((s) => categoryOf(s.activityKey) === a.area && s.confirmedMax > 0);
+    const rows = st.filter((s) => categoryOf(s.activityKey) === a.area && !noPerformance(s.activityKey) && s.confirmedMax > 0);
     const part = (r: FStep[]) => ({ n: new Set(r.map((x) => x.sessionId)).size, pct: r.reduce((x, y) => x + y.confirmedPts, 0) / Math.max(r.reduce((x, y) => x + y.confirmedMax, 0), 1) });
     const started = new Map(inWin.map((s) => [s.id, s.startedAt.getTime()]));
     const late = part(rows.filter((r) => (started.get(r.sessionId) ?? 0) >= half)); const early = part(rows.filter((r) => (started.get(r.sessionId) ?? 0) < half));
     let label: TrendLabel = "building";
-    if (late.n >= TREND_MIN_SESSIONS && early.n >= TREND_MIN_SESSIONS) {
+    const modes = new Map(inWin.map(s => [s.id, s.mode]));
+    const comparable = new Set(rows.map(r => JSON.stringify([r.activityKey, r.level, r.language, modes.get(r.sessionId)])));
+    if (comparable.size === 1 && late.n >= TREND_MIN_SESSIONS && early.n >= TREND_MIN_SESSIONS) {
       const d = late.pct - early.pct; label = d >= TREND_STEP ? "higher" : d <= -TREND_STEP ? "lower" : "similar";
     }
     return { area: a.area, label: CATEGORY_LABEL[a.area as VoiceCategory], trend: label, earlySessions: early.n, lateSessions: late.n };
@@ -128,8 +132,8 @@ export type Position = "within" | "above" | "below";
 
 export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
   const from = now.getTime() - PROGRESS_WEEKS * 7 * DAY;
-  const ids = new Map(sessions.filter((s) => s.startedAt.getTime() >= from && s.startedAt.getTime() <= now.getTime()).map((s) => [s.id, s.startedAt.getTime()]));
-  const rows = steps.filter((x) => ids.has(x.sessionId) && (x.indMax ?? x.confirmedMax) > 0);
+  const ids = new Map(sessions.filter((s) => !s.synthetic && s.startedAt.getTime() >= from && s.startedAt.getTime() <= now.getTime()).map((s) => [s.id, s.startedAt.getTime()]));
+  const rows = steps.filter((x) => ids.has(x.sessionId) && !noPerformance(x.activityKey) && (x.indMax ?? x.confirmedMax) > 0);
   // Touch and voice are different measurements of the same activity, so a line never pools them.
   const modeOf = new Map(sessions.map((s) => [s.id, s.mode]));
   const weekOf = (t: number) => Math.min(PROGRESS_WEEKS - 1, Math.floor((t - from) / (7 * DAY)));
@@ -175,7 +179,7 @@ export function buildProgress(sessions: FSession[], steps: FStep[], now: Date) {
 export type FamilyProgress = ReturnType<typeof buildProgress>;
 
 export function buildFamilyDay(date: string, sessions: FSession[], steps: FStep[], tz: string) {
-  const day = sessions.filter((s) => dayKey(s.startedAt, tz) === date).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  const day = sessions.filter((s) => !s.synthetic && dayKey(s.startedAt, tz) === date).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
   return {
     date, tz,
     sessions: day.map((s) => {
@@ -183,7 +187,7 @@ export function buildFamilyDay(date: string, sessions: FSession[], steps: FStep[
       return {
         id: s.id, startedAt: s.startedAt.toISOString(), mode: s.mode, finished: !!s.completedAt, synthetic: s.synthetic,
         minutes: minutes(ss.reduce((a, x) => a + x.seconds, 0)),
-        activities: ss.map((x) => ({ key: x.activityKey, label: activityLabel(x.activityKey), area: categoryOf(x.activityKey), areaLabel: categoryOf(x.activityKey) ? CATEGORY_LABEL[categoryOf(x.activityKey)!] : null, level: x.level, minutes: minutes(x.seconds), done: x.completed, awaitingCheck: x.awaiting > 0 })),
+        activities: ss.map((x) => ({ key: x.activityKey, label: activityLabel(x.activityKey), area: categoryOf(x.activityKey), areaLabel: categoryOf(x.activityKey) ? CATEGORY_LABEL[categoryOf(x.activityKey)!] : null, level: noPerformance(x.activityKey) ? null : x.level, minutes: minutes(x.seconds), done: x.completed, awaitingCheck: x.awaiting > 0 })),
       };
     }),
   };
@@ -192,20 +196,22 @@ export function buildFamilyDay(date: string, sessions: FSession[], steps: FStep[
 export async function loadFamilyFacts(pool: Pool, profileId: string, from: Date): Promise<{ sessions: FSession[]; steps: FStep[] }> {
   const s = await pool.query(
     `select id, started_at, completed_at, abandoned, mode, is_synthetic from public.bc_sessions
-      where profile_id = $1 and started_at >= $2 order by started_at desc limit 2000`, [profileId, from]);
-  const sessions: FSession[] = s.rows.map((r) => ({ id: r.id, startedAt: new Date(r.started_at), completedAt: r.completed_at ? new Date(r.completed_at) : null, abandoned: r.abandoned, mode: r.mode === "voice" ? "voice" : "screen", synthetic: !!r.is_synthetic }));
+      where profile_id = $1 and is_synthetic = false and started_at >= $2 order by started_at desc limit 2000`, [profileId, from]);
+  const sessions: FSession[] = s.rows.filter(r => !r.is_synthetic).map((r) => ({ id: r.id, startedAt: new Date(r.started_at), completedAt: r.completed_at ? new Date(r.completed_at) : null, abandoned: r.abandoned, mode: r.mode === "voice" ? "voice" : "screen", synthetic: !!r.is_synthetic }));
   if (!sessions.length) return { sessions, steps: [] };
   const t = await pool.query(
     `select st.session_id, st.step_index, st.activity_key, st.level, st.duration_seconds, st.completed, st.accuracy_pct::float8 as step_acc,
             coalesce(sum(d.points) filter (where d.status = 'confirmed'), 0)::float8 as pts,
             coalesce(sum(d.points) filter (where d.status = 'confirmed' and d.attempt_kind = 'independent_first'), 0)::float8 as ipts,
             coalesce(sum(d.max_points) filter (where d.status = 'confirmed' and d.attempt_kind = 'independent_first'), 0)::float8 as imx,
-            max(s.language) as lang,
+            max(s.language) as lang, count(d.id)::int as detail_count,
             coalesce(sum(d.max_points) filter (where d.status = 'confirmed'), 0)::float8 as mx,
             count(d.*) filter (where d.status = 'pending_review')::int as awaiting
        from public.bc_session_steps st join public.bc_sessions s on s.id = st.session_id left join public.bc_step_details d on d.step_id = st.id
       where st.session_id = any($1::uuid[]) group by st.id`, [sessions.map((x) => x.id)]);
   // Touch games are scored on the step (accuracy_pct, server-computed), not per detail row. Treat a completed, scored step as one independent first attempt out of 100.
-  const stepFallback = (r: QueryResultRow) => r.mx === 0 && r.awaiting === 0 && !!r.completed && r.step_acc != null;
+  const touchIds = new Set(sessions.filter(s => s.mode === "screen").map(s => s.id));
+  const stepFallback = (r: QueryResultRow) => touchIds.has(r.session_id) &&
+    !noPerformance(r.activity_key) && r.detail_count === 0 && r.mx === 0 && r.awaiting === 0 && !!r.completed && r.step_acc != null;
   return { sessions, steps: t.rows.map((r) => ({ sessionId: r.session_id, stepIndex: r.step_index, activityKey: r.activity_key, level: r.level, seconds: r.duration_seconds ?? 0, completed: r.completed, confirmedPts: stepFallback(r) ? r.step_acc : r.pts, confirmedMax: stepFallback(r) ? 100 : r.mx, awaiting: r.awaiting, language: r.lang ?? "", indPts: stepFallback(r) ? r.step_acc : r.ipts, indMax: stepFallback(r) ? 100 : r.imx })) };
 }

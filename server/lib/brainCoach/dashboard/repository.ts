@@ -1,3 +1,4 @@
+import { noPerformance } from "../../../../shared/brain-reporting.mjs";
 import type { Pool, QueryResultRow } from "pg";
 import {
   ALL_ACTIVITIES, type DashboardFilters, type DetailFact, type EventFact, type EventType, type SessionFact,
@@ -68,7 +69,8 @@ export function detailsQuery(f: DashboardFilters, scope: Scope, from: Date, to: 
                   false as hint_used, 'independent_first'::text as attempt_kind, st.created_at as at, s.is_synthetic, s.profile_id
              from public.bc_session_steps st
              join public.bc_sessions s on s.id = st.session_id
-            where st.completed and st.accuracy_pct is not null
+            where st.completed and st.accuracy_pct is not null and s.mode = 'screen'
+              and st.activity_key not in ('curious_minds','scent_memory','breath_garden','relax_breathe')
               and not exists (select 1 from public.bc_step_details d2 where d2.step_id = st.id)
               and ${c.join(" and ")}
           ) x
@@ -114,7 +116,9 @@ export async function loadDetails(pool: Pool, f: DashboardFilters, scope: Scope)
   const cur = periodOf(f);
   const from = f.compare ? previousPeriod(cur).from : cur.from;
   const q = detailsQuery(f, scope, from, cur.to);
-  return (await pool.query(q.text, q.values)).rows.map(toDetail);
+  return (await pool.query(q.text, q.values)).rows.map(toDetail).map(row =>
+    noPerformance(row.activityKey) && row.status === "confirmed"
+      ? { ...row, status: "participated" as const, points: 0, maxPoints: 0 } : row);
 }
 
 export async function loadSessions(pool: Pool, f: DashboardFilters, scope: Scope, from: Date, to: Date): Promise<SessionFact[]> {

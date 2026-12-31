@@ -88,7 +88,7 @@ export const POLL_INTERVAL_MS = 10_000;
 
 // ───────────────────────────── fact shapes ─────────────────────────────────
 
-export type DetailStatus = "confirmed" | "pending_review" | "skipped" | "technical_failure";
+export type DetailStatus = "participated" | "confirmed" | "pending_review" | "skipped" | "technical_failure";
 export type AttemptKind = "independent_first" | "repeat" | "assisted";
 
 export interface DetailFact {
@@ -169,7 +169,7 @@ export function summariseScore(details: readonly Pick<DetailFact, "status" | "po
     if (d.status === "confirmed") { s.confirmedPoints += d.points; s.confirmedMax += d.maxPoints; }
     else if (d.status === "pending_review") s.pendingCount += 1;
     else if (d.status === "skipped") s.skippedCount += 1;
-    else s.technicalCount += 1;
+    else if (d.status === "technical_failure") s.technicalCount += 1;
   }
   return s;
 }
@@ -181,6 +181,7 @@ const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
  * are named, never folded into an error count.
  */
 export function describeScore(details: readonly Pick<DetailFact, "status" | "points" | "maxPoints">[]): string {
+  if (details.length && details.every(row => row.status === "participated")) return "Participation only";
   const s = summariseScore(details);
   const parts = [`${num(s.confirmedPoints)} of ${num(s.totalMax)} points confirmed`];
   if (s.pendingCount) parts.push(`${s.pendingCount} awaiting review`);

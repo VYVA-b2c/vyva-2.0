@@ -1,3 +1,4 @@
+import { noPerformance } from "../../shared/brain-reporting.mjs";
 import type { BrainCoachProgress, BrainCoachSession } from "@/lib/brainCoachReport";
 import {
   BRAIN_COACH_ACTIVITY_CATALOG,
@@ -27,10 +28,11 @@ export function latestCompletedSessionForModule(
 }
 
 export function brainCoachSessionBadge(session: BrainCoachSession) {
+  if (noPerformance(session.activityType) || session.score == null || !session.completed || session.abandoned) return null;
   const score = Math.max(0, Math.round(Number(session.score) || 0));
   const level = Math.max(1, Math.round(Number(session.difficulty) || 1));
   return {
     compact: `Score ${score} · L${level}`,
-    accessible: `Last score ${score}. Level ${level} achieved.`,
+    accessible: `Last score ${score}. Played at level ${level}.`,
   };
 }

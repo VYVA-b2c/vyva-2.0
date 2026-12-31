@@ -22,7 +22,7 @@ interface Overview {
   highlights: { id: "streak" | "tod" | "area" | "finish"; n?: number; of?: number; part?: Part; area?: Area }[];
   progress: { area: Area; label: string; activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; language: string | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null; lines: { activity: string | null; activityKey: string | null; level: number | null; mode: "voice" | "screen" | null; language: string | null; status: "ready" | "building"; sessions: number; weeksWithData: number; points: { weekStart: string; sessions: number; pct: number | null; smooth: number | null }[]; band: { low: number; high: number } | null; position: "within" | "above" | "below" | null }[] }[];
 }
-interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; area: Area | null; level: number; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
+interface DayDetail { date: string; sessions: { id: string; startedAt: string; mode: string; finished: boolean; minutes: number; synthetic: boolean; activities: { key: string; label: string; area: Area | null; level: number | null; minutes: number; done: boolean; awaitingCheck: boolean }[] }[] }
 
 const TZ = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
 const AREA_COLOUR: Record<Area, string> = { memory: "#7130C7", focus: "#2E7D9A", logic: "#C7822A", growth: "#3F8F5F" };
@@ -257,7 +257,7 @@ function DayPanel({ profileId, date, onClose, neighbours, onGo }: { profileId: s
                   <p className="text-sm text-[#6b5a75]">{s.finished ? v("finished") : v("stoppedEarly")} · {v("activities", { count: s.activities.length })}{s.synthetic ? ` · ${v("demoShort")}` : ""}</p>
                 </button>
                 {isOpen ? <ul className="mt-2 space-y-1 border-t border-[#eadff5] pt-2 text-sm">
-                  {s.activities.map((a, i) => <li key={i} className="flex justify-between gap-2"><span><span className="font-semibold text-[#32183E]">{act(a.key, a.label)}</span> <span className="text-[#6b5a75]">· {a.area ? v(a.area) : ""} · {v("level", { n: a.level })}</span></span><span className="shrink-0 text-right text-[#6b5a75]">{a.done ? dur(Math.max(a.minutes, 1)) : v("notFinished")}{a.awaitingCheck ? ` · ${v("beingChecked")}` : ""}</span></li>)}
+                  {s.activities.map((a, i) => <li key={i} className="flex justify-between gap-2"><span><span className="font-semibold text-[#32183E]">{act(a.key, a.label)}</span> <span className="text-[#6b5a75]">· {a.area ? v(a.area) : ""}{a.level != null && <> · {v("level", { n: a.level })}</>}</span></span><span className="shrink-0 text-right text-[#6b5a75]">{a.done ? dur(Math.max(a.minutes, 1)) : v("notFinished")}{a.awaitingCheck ? ` · ${v("beingChecked")}` : ""}</span></li>)}
                 </ul> : null}
               </li>);
           })}

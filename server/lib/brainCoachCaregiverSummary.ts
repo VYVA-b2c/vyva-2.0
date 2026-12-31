@@ -1,3 +1,4 @@
+import { noPerformance, synthetic } from "../../shared/brain-reporting.mjs";
 import { NON_GAME_ACTIVITY_TYPES, areaForDomain } from "../../shared/brainCoachAreas.js";
 import { buildBrainCoachPerformance } from "./brainCoachPerformance.js";
 import { isBrainCoachPerformanceEnabled } from "../brainCoach/brainCoachFeatureFlag.js";
@@ -47,7 +48,7 @@ type NormalizedSession = {
   activityType: string;
   domain: string;
   completed: boolean;
-  score: number;
+  score: number | null;
   durationSeconds: number;
   playedAt: string;
   dayKey: string;
@@ -116,7 +117,7 @@ function normalizeSessions(sessions: BrainCoachCaregiverSession[]) {
         activityType: session.activityType,
         domain: session.domain,
         completed: Boolean(session.completed),
-        score: Math.max(0, Math.round(numeric(session.score))),
+        score: noPerformance(session.activityType) || session.score == null || !session.completed ? null : Math.max(0, Math.round(numeric(session.score))),
         durationSeconds: Math.max(0, Math.round(numeric(session.durationSeconds))),
         playedAt: playedAt.toISOString(),
         dayKey,
@@ -384,8 +385,9 @@ export function buildBrainCoachCaregiverSummary(input: {
   const now = input.now ?? new Date();
   const todayStart = utcDayStart(now);
   const todayKey = dayKeyFromStart(todayStart);
-  const normalized = normalizeSessions(input.sessions ?? []);
-  const performance = buildBrainCoachPerformance(input.sessions ?? [], now);
+  const realSessions = (input.sessions ?? []).filter(row => !synthetic(row));
+  const normalized = normalizeSessions(realSessions);
+  const performance = buildBrainCoachPerformance(realSessions, now);
   const completed = normalized.filter((session) => session.completed);
   const plans = input.plans ?? [];
   const planItems = input.planItems ?? [];
