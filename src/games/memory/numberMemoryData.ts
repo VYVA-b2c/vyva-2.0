@@ -1,5 +1,5 @@
-import type { LanguageCode } from "@/i18n/languages";
-import type { MemoryGameLevel, MemoryGameVariantContent } from "./types";
+import type { LanguageCode } from "../../i18n/languages.js";
+import type { MemoryGameLevel, MemoryGameVariantContent } from "./types.js";
 
 export const NUMBER_MEMORY_MAX_LEVEL = 30;
 export const NUMBER_MEMORY_VARIANTS_PER_LEVEL = 12;

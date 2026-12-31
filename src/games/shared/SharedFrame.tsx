@@ -1,8 +1,17 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { WIRED } from "./BrainCoachProgramRunner";
+import { WIRED as existing } from "./BrainCoachProgramRunner";
 import type { EngineStep } from "./engineSession";
 import "./sharedCoachFrame.css";
 
+import {lazy} from "react";
+const Connections=lazy(()=>import("../memory/EngineMemoryChoice"));
+const Spatial=lazy(()=>import("../memory/EngineSpatial"));
+const NumberGame=lazy(()=>import("../memory/EngineNumberMemory"));
+const Story=lazy(()=>import("../memory/ScheduledStory"));
+const WIRED:typeof existing={...existing,
+ association_memory:p=><Connections {...p}/>,number_memory:p=><NumberGame {...p}/>,
+ spatial_navigator:p=><Spatial {...p}/>,story_recall:p=><Story {...p}/>
+};
 // This frame only renders a single presented step. It cannot start a consumer session.
 const parentOrigin = import.meta.env.VITE_BRAIN_COACH_CONSOLE_ORIGIN;
 export default function SharedFrame() {

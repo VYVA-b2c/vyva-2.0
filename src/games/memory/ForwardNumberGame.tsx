@@ -28,7 +28,17 @@ export default function ForwardNumberGame({
   onBack: () => void;
 }) {
   const journal = useNumberJournal(owner)!;
-  const state = journal.snapshot();
+  return <NumberRound journal={journal} lang={lang} owner={owner} onBack={onBack} />;
+}
+
+export function ScheduledForward({digits,onExit,onTrace}:{digits:string;onExit:()=>void;onTrace:(answer:string)=>void}){
+  return <NumberRound lang="en" owner="" onBack={onExit} scheduled={{digits,onTrace}} />;
+}
+function NumberRound({lang,owner,onBack,journal,scheduled}:{
+  lang:LanguageCode;owner:string;onBack:()=>void;journal?:NonNullable<ReturnType<typeof useNumberJournal>>;
+  scheduled?:{digits:string;onTrace:(answer:string)=>void}
+}){
+  const state = journal?.snapshot() ?? {unlocked:scheduled!.digits.length,counts:{} as Record<number,number>,loading:false,failed:0,pending:0,offline:false};
   const { txt } = recallCopy(lang, 3);
   const t = words[lang].split("|"),
     copy = COPY[lang],
@@ -46,7 +56,7 @@ export default function ForwardNumberGame({
     started = useRef(0);
   const recent = useRef<string[]>([]);
   const n = digits.length || state.unlocked,
-    q = state.counts[n],
+    q = state.counts[n] ?? 0,
     answerLength = n,
     currentRound = {
       id: "forward",
@@ -62,7 +72,14 @@ export default function ForwardNumberGame({
     go("intro");
   };
   function start() {
-    const length = journal.snapshot().unlocked;
+    if(scheduled){
+      setDigits(scheduled.digits);
+      setAnswer("");
+      locked.current=false;
+      go("study");
+      return;
+    }
+    const length = journal!.snapshot().unlocked;
     const key = "vyva.number.recent." + encodeURIComponent(owner);
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "[]");
@@ -84,9 +101,10 @@ export default function ForwardNumberGame({
   function finishAnswer(a: string) {
     if (locked.current || phase !== "answer") return;
     locked.current = true;
+    if(scheduled){scheduled.onTrace(a);return;}
     const score = scoreNumberMemoryRounds([currentRound], [a]);
     const id = crypto.randomUUID();
-    journal.record({
+    journal!.record({
       userId: owner,
       clientResultId: id,
       gameType: "number_memory",
@@ -193,7 +211,7 @@ export default function ForwardNumberGame({
           <button
             type="button"
             className="min-h-12 underline"
-            onClick={() => void journal.refresh()}
+            onClick={() => void journal?.refresh()}
           >
             {txt("retry")}
           </button>

@@ -1,6 +1,6 @@
-import type { LanguageCode } from "@/i18n/languages";
-import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand } from "../shared/brainCoachProgression";
-import type { MemoryGameLevel, MemoryGameVariantContent } from "./types";
+import type { LanguageCode } from "../../i18n/languages.js";
+import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand } from "../shared/brainCoachProgression.js";
+import type { MemoryGameLevel, MemoryGameVariantContent } from "./types.js";
 
 export type ConnectionField = "person" | "place" | "item" | "time";
 

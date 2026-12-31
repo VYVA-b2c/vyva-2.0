@@ -1120,7 +1120,7 @@ const en = {
     chooseActivity: "Choose an activity",
     trivia: "Train Reflexes",
     memory: "Strengthen Memory",
-    spatialNavigator: "Logic & Reasoning",
+    spatialNavigator: "Spatial Navigator",
     scrabble: "Word & Language",
     logicPuzzle: "Improve Thinking",
     meditation: "Relax & Breathe",
@@ -1887,7 +1887,7 @@ const en = {
     faceName: {
       loading: "Preparing the faces...",
       practiceNote: "We will use a practice set.",
-      title: "Face-Name Match",
+      title: "Faces and Names",
       subtitle: "Remember each face and name. Then match them.",
       badge: "Names",
       people: "people",
@@ -2026,7 +2026,7 @@ const en = {
     spatialNav: {
       loading: "Preparing your map...",
       practiceNote: "We will use a practice map.",
-      title: "Logic & Reasoning",
+      title: "Spatial Navigator",
       subtitle: "Remember the path. Then trace it.",
       start: "Start!",
       introHint: "Look at the path, then trace it with your finger",

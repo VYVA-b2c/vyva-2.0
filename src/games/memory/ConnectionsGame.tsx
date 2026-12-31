@@ -1,5 +1,5 @@
 import { useLanguage } from "@/i18n";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BriefcaseBusiness, Check, Clock3, ListOrdered, MapPin } from "lucide-react";
 import type { LanguageCode } from "@/i18n/languages";
 import { BRAIN_COACH_MAX_LEVEL, getBrainCoachProgressLabel } from "../shared/brainCoachProgression";
@@ -17,6 +17,7 @@ type ConnectionsResult = {
 };
 
 type ConnectionsGameProps = {
+  onEngineTrace?: (value:unknown)=>void | Promise<void>;
   plan: Recommendation;
   localizedVariant: MemoryGameVariantContent;
   cognitiveDomain: CognitiveDomain;
@@ -95,7 +96,9 @@ export default function ConnectionsGame({
   onBack,
   onOpenSameGame,
   actionLoading,
+  onEngineTrace,
 }: ConnectionsGameProps) {
+  const submitted=useRef(false);
   const { t } = useLanguage();
   const payload = useMemo(() => readPayload(localizedVariant), [localizedVariant]);
   const copy = COPY[language] ?? COPY.en;
@@ -128,6 +131,13 @@ export default function ConnectionsGame({
   };
 
   const finishRound = (nextAnswers: Array<string | null>) => {
+    if (onEngineTrace) {
+      if (submitted.current) return;
+      submitted.current=true;
+      const indices=nextAnswers.map((answer,i)=>answer===null?null:payload.questions[i].options.indexOf(answer));
+      void onEngineTrace({answers:indices});
+      return;
+    }
     const correctCount = payload.questions.reduce((total, question, index) => total + (nextAnswers[index] === question.answer ? 1 : 0), 0);
     const questionCount = payload.questions.length;
     const accuracy = Math.round((correctCount / Math.max(1, questionCount)) * 100);
@@ -239,7 +249,7 @@ export default function ConnectionsGame({
                 </article>
               ))}
             </div>
-            <button type="button" onClick={beginRecall} className="mt-5 min-h-[60px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card">{copy.startRecall}</button>
+            <button type="button" data-testid="connections-begin" onClick={beginRecall} className="mt-5 min-h-[60px] w-full rounded-full bg-vyva-purple px-6 text-[20px] font-black text-white shadow-vyva-card">{copy.startRecall}</button>
           </>
         ) : null}
 
@@ -268,7 +278,7 @@ export default function ConnectionsGame({
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {currentQuestion.options.map((option) => <button key={option} type="button" onClick={() => answerQuestion(option)} className="min-h-[64px] rounded-[18px] border border-[#E4D7EF] bg-[#FAF6FF] px-4 text-center text-[18px] font-bold text-vyva-text-1 transition hover:border-vyva-purple focus-visible:border-vyva-purple">{option}</button>)}
             </div>
-            <button type="button" onClick={() => answerQuestion(null)} className="mt-3 min-h-[54px] w-full rounded-[18px] border border-[#E4D7EF] bg-white px-4 text-[16px] font-bold text-vyva-text-2">{copy.notSure}</button>
+            <button type="button" data-testid="connections-skip" onClick={() => answerQuestion(null)} className="mt-3 min-h-[54px] w-full rounded-[18px] border border-[#E4D7EF] bg-white px-4 text-[16px] font-bold text-vyva-text-2">{copy.notSure}</button>
           </div>
         ) : null}
 

@@ -1,3 +1,4 @@
+import {memorySpan,eligible,present,grade} from "./memoryScheduled.js";
 import { createHmac, timingSafeEqual, randomInt } from "node:crypto";
 import type { Request, Response } from "express";
 import { pool } from "../db.js";
@@ -29,7 +30,7 @@ export function exposurePayload(activity: string, payload: Record<string, unknow
 }
 
 // Stateless content and scoring only. No consumer profiles, sessions or enrolment writes.
-const touch = new Set("number_trails face_name_match memory_match word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
+const touch = new Set("number_trails face_name_match memory_match number_memory association_memory story_recall spatial_navigator word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
 const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles curious_minds".split(" "));
 
 /** A reviewed answer for only the question that has just been scored. */
@@ -77,6 +78,8 @@ export async function sharedCoach(req: Request, res: Response) {
       const {activity,level,id,version,raw} = slot;
       if (!approved.has(activity) || !(mode==="touch"?touch:voice).has(activity) || !Number.isInteger(level) || level<1 || level>5 ||
           (pinned && (typeof id!=="string" || typeof version!=="string"))) throw Error();
+      const span=memorySpan(activity);
+      if(span && (process.env.BC_MEMORY_SCHEDULED!=="true"||mode!=="touch"||language!=="en"||level!==2))throw Error();
       const entry = {activity,level};
       if(action==="demand"){
         const {stock,remaining}=slot;
@@ -136,8 +139,9 @@ export async function sharedCoach(req: Request, res: Response) {
         continue;
       }
       const def = await storage.getActivity(activity);
-      if (!def?.isActive || !def.supportsScreen || !hasScorer(activity)) throw Error();
-      const items = await storage.listContentItems(activity,level,language);
+      if (!def?.isActive || !def.supportsScreen || (!span&&!hasScorer(activity))) throw Error();
+      const band=span?Math.ceil(level/span):level;
+      const items=(await storage.listContentItems(activity,band,language)).filter(item=>!span||eligible(activity,item,language,level));
       if (action==="catalog") {
         if(paged){
           items.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
@@ -148,24 +152,24 @@ export async function sharedCoach(req: Request, res: Response) {
           }
         }
         output.push({...entry,candidates:items.map(item=>({
-          id:item.id,version:item.contentVersion,payload:exposurePayload(activity,item.payload)
+          id:item.id,version:item.contentVersion,payload:activity==="number_memory"?{digits:item.payload.digits}:span?{exposure:item.payload.exposure}:exposurePayload(activity,item.payload)
         }))});
         continue;
       }
       const item = pinned ? items.find(i=>i.id===id && i.contentVersion===version) :
         items.length ? items[randomInt(items.length)] : undefined;
       if (!item) throw Error();
-      const params = await storage.getLevelParams(activity,level);
+      const params = await storage.getLevelParams(activity,band);
       const assetIds = [item.payload.persona_ids,item.payload.card_ids].flatMap(a=>
         Array.isArray(a) ? a.filter((v): v is string=>typeof v==="string") : []);
       const assets = assetIds.length ? await storage.listContentAssets([...new Set(assetIds)]) : [];
       if (new Set(assetIds).size !== assets.length) throw Error();
       if (action==="check") output.push(entry);
       else if (!scoring) output.push({step_index:index,activity_key:activity,area:def.area,level,params,completed:false,
-        content:{id:item.id,content_version:item.contentVersion,language:item.language,payload:redactPayload(activity,item.payload)},
+        content:{id:item.id,content_version:item.contentVersion,language:item.language,payload:span?present(item):redactPayload(activity,item.payload)},
         assets:assets.map(({id,kind,attributes,labels})=>({id,kind,attributes,labels}))});
       else {
-        const result = scoreStep({activityKey:activity,payload:item.payload,assets,params,language,raw});
+        const result = span?grade(item,raw):scoreStep({activityKey:activity,payload:item.payload,assets,params,language,raw});
         // Remember Later's accuracy covers intentions alone. Its server score
         // also credits the concurrent target taps, net of false alarms.
         const points = ["remember_later","listen_closely"].includes(activity) ? result.score ?? result.accuracyPct : result.accuracyPct;
