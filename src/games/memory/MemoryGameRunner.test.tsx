@@ -513,3 +513,47 @@ describe("MemoryGameRunner word recall", () => {
     expect(screen.queryByText(/Level 41/)).not.toBeInTheDocument();
   }, 10_000);
 });
+
+it.each(["en","es","fr","de","it","pt"] as const)("Sequences in %s restores each level, hides future answers and requires perfect rounds",async language=>{
+  setLanguage(language);
+  vi.useFakeTimers();
+  const sessions: Record<string,unknown>[]=[];
+  vi.stubGlobal("fetch",async(url:string,init?:RequestInit)=>{
+    if(url==="/api/auth/me")return Response.json({id:"user-1"});
+    if(url.includes("activityType=sequence_memory"))return Response.json({sessions:[...sessions].reverse(),nextCursor:null});
+    if(url!=="/api/games/sessions")throw Error("Unexpected route");
+    const session={...JSON.parse(String(init?.body)),userId:"user-1"};
+    sessions.push(session);
+    return Response.json({session});
+  });
+  const tick=async(ms=0)=>act(async()=>{await vi.advanceTimersByTimeAsync(ms)});
+  try{
+    for(let n=3;n<=8;n++){
+      localStorage.clear();
+      localStorage.setItem("sequenceMemory:tutorialSeen:v1:user-1","true");
+      const page=renderRhythmTap();
+      await tick();
+      const {txt}=recallCopy(language,n,undefined,true);
+      expect(screen.getByText(txt("stage"))).toBeInTheDocument();
+      for(const streak of [1,2,0,1,2,3]){
+        await tick(3400+1160*(n-1)+100);
+        const tiles=()=>Array.from(page.container.querySelectorAll<HTMLButtonElement>("button[aria-disabled]")).filter(t=>/^[1234]$/.test(t.textContent??""));
+        const pattern=Array.from(page.container.querySelectorAll("section div.border.shadow-sm")).map(e=>Number(e.textContent));
+        expect(pattern).toHaveLength(n);
+        await tick(1500);
+        const buttons=tiles();
+        expect(buttons.length).toBe(4);
+        expect(page.container.querySelector("section div.border.shadow-sm")).toBeNull();
+        for(const pos of streak?pattern:[pattern[0]%4+1])fireEvent.click(buttons[pos-1]);
+        await tick();
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow",String(streak));
+        expect(screen.getByText(txt("saved"))).toBeInTheDocument();
+        if(streak!==3)fireEvent.click(screen.getByRole("button",{name:txt("keepGoing")}));
+      }
+      if(n<8)expect(screen.getByRole("button",{name:txt("advance")})).toBeInTheDocument();
+      else expect(screen.getByText(txt("mastered"))).toBeInTheDocument();
+      page.unmount();
+    }
+    expect(sessions).toHaveLength(36);
+  }finally{vi.useRealTimers();vi.unstubAllGlobals();localStorage.clear()}
+},40000);
