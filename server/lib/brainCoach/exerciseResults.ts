@@ -1,3 +1,4 @@
+import { attachTrends, type Evidence } from "./practiceTrend.js";
 import type { Pool } from "pg";
 import type { CognitiveSessionIndexRow } from "../../../shared/schema.js";
 import type { ExerciseResult, ExerciseMode, ExerciseResults } from "../../../shared/exerciseResults.js";
@@ -7,7 +8,11 @@ import { thinkKeys } from "../../../shared/thinkTouch.js";
 // Select only my own completed exercises. Never read or return answers, audio or transcripts.
 export const exerciseQuery = `
 with recent as (
-  select s.id, s.mode, s.language, s.channel, s.client_result_id, st.id as step_id,
+  select s.completed_at, not (s.metadata @> '{"fatigue":true}' or s.metadata @> '{"frustration":true}'
+      or s.metadata @> '{"technicalStop":true}' or s.metadata @> '{"baselineEligible":false}')
+      and coalesce(s.metadata->>'quality','valid')='valid'
+      and not exists (select 1 from public.bc_session_steps missing
+        where missing.session_id=s.id and not missing.completed) as eligible, s.id, s.mode, s.language, s.channel, s.client_result_id, st.id as step_id,
     st.activity_key, st.level, st.created_at, st.content_version, st.content_item_id,
     st.accuracy_pct::float8 as accuracy
   from public.bc_sessions s join public.bc_session_steps st on st.session_id=s.id
@@ -27,7 +32,8 @@ left join public.bc_content_items c on r.mode='voice' and c.id=r.content_item_id
 left join bc_editorial.voice_practice_items i on i.id::text=c.payload->>'editorial_item_id'
   and i.activity_key=c.activity_key and i.version=c.content_version and i.engine_level=r.level
 left join lateral (
-  select count(*)::int as items, bool_or(status='pending_review') as pending,
+  select bool_and(response_mode is not null and max_points=1 and points in (0,1)) as unit_items,
+    count(*)::int as items, bool_or(status='pending_review') as pending,
     bool_and(status='confirmed' and not hint_used and attempt_kind='independent_first'
       and coalesce(response_mode,r.mode)=r.mode and points between 0 and max_points and max_points>0) as valid,
     sum(points)::float8 as points, sum(max_points)::float8 as possible
@@ -36,13 +42,14 @@ left join lateral (
 order by r.created_at desc, r.step_id desc`;
 
 type Step = {
+  completed_at?: Date; eligible?: boolean; unit_items?: boolean;
   id: string; step_id: string; client_result_id: string | null;
   mode: "voice" | "screen"; activity_key: string; level: number; created_at: Date;
   content_version: string | null; content_item_id: string | null; language: string; channel: string;
   accuracy: number | null; scorer_key: string | null; scorer_version: number | null;
   expected: number | null; items: number; pending: boolean | null; valid: boolean | null; points: number | null; possible: number | null;
 };
-type Fact = { result: ExerciseResult; session: string; match?: string };
+type Fact = { result: ExerciseResult; session: string; match?: string; evidence?: Evidence };
 const memory = new Set(["association_memory","memory_match","number_memory","routine_memory","sequence_memory","story_recall","word_recall"]);
 const standalone = new Set(["category_sort","dual_task_walk","face_name_match","listen_closely","number_trails","remember_later","spatial_navigator","scent_memory","curious_minds"]);
 const percent = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
@@ -68,6 +75,15 @@ function engineFact(s: Step): Fact {
     if (s.scorer_key && s.scorer_version != null && s.content_version && s.content_item_id && s.language) {
       fact.match = JSON.stringify(["voice",s.activity_key,s.language,s.channel,s.level,s.content_item_id,
         s.content_version,s.scorer_key,s.scorer_version,s.items,s.possible]);
+      // Voice rotates items. Compare matched task versions, never raw prompt IDs.
+      if (s.eligible && s.unit_items && s.completed_at && s.channel && s.items === s.possible &&
+          s.scorer_version > 0 && s.level >= 1 && s.level <= 5) {
+        fact.evidence = {
+          key: JSON.stringify(["voice",s.activity_key,s.language,s.channel,s.level,
+            s.content_version,s.scorer_key,s.scorer_version,s.items]),
+          time: s.completed_at.getTime(), correct:s.points, possible:s.possible,
+        };
+      }
     }
   }
   return fact;
@@ -86,12 +102,19 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
   const fact: Fact = { result: row, session:s.id };
   if (noPerformance(activity)) return fact;
   const accuracy = s.accuracyPct == null || !String(s.accuracyPct).trim() ? null : Number(s.accuracyPct);
+  const eligible = s.difficultyScale === "level" && s.difficulty > 0 && s.difficulty <= 6 &&
+    !meta?.fatigue && !meta?.frustration && !meta?.technicalStop && !meta?.hintUsed &&
+    !meta?.hintsUsed && !meta?.assisted && !meta?.voiceAssisted && meta?.baselineEligible !== false &&
+    (meta?.quality == null || meta.quality === "valid");
   if (think) {
     if (mode === "touch" && s.score != null && Number.isInteger(s.score) && s.score >= 0 && s.score <= 5 &&
         meta?.total === 5 && meta.correct === s.score && accuracy === s.score * 20) {
       Object.assign(row, {metric:"points", value:s.score, possible:5});
       if (meta.contentId && meta.contentVersion && s.language && s.clientResultId?.startsWith("think-touch:")) {
         fact.match = JSON.stringify(["think-touch-v1",activity,s.language,s.difficulty,meta.contentId,meta.contentVersion,5]);
+        if (eligible && meta.mode === "touch" && typeof meta.contentVersion === "string")
+          fact.evidence = { key: JSON.stringify(["think-touch-v1",activity,s.language,s.difficulty,meta.contentVersion]),
+            time:s.playedAt.getTime(), correct:s.score, possible:5 };
       }
     }
   } else if (percent(accuracy)) {
@@ -108,12 +131,13 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
         typeof correct === "number" && Number.isSafeInteger(correct) && correct >= 0 && correct <= count &&
         Math.round(correct / count * 100) === accuracy) {
       fact.match = JSON.stringify(["memory-touch-v1",activity,s.language,s.difficulty,count,sequence && meta.reverse]);
+      if (eligible) fact.evidence = { key:fact.match, time:s.playedAt.getTime(), correct, possible:count };
     }
   }
   return fact;
 }
 
-export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexRow[], owner: string, limit: number): ExerciseResults {
+export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexRow[], owner: string, limit: number, now = Date.now(), partial = false): ExerciseResults {
   const facts: Fact[] = [];
   const seen = new Set<string>();
   const engineIds = new Set<string>();
@@ -150,7 +174,9 @@ export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexR
     }
     prior.set(fact.match,fact);
   }
-  return {rows:facts.reverse().map(f=>f.result),truncated:steps.length>limit || sessions.length>=limit};
+  const truncated = partial || steps.length > limit || sessions.length >= limit;
+  if (!truncated) attachTrends(facts, now);
+  return {rows:facts.reverse().map(f=>f.result),truncated};
 }
 
 export async function personalExercises(pool: Pool, owner: string, sessions: CognitiveSessionIndexRow[], limit: number, since?: Date) {
@@ -161,5 +187,5 @@ export async function personalExercises(pool: Pool, owner: string, sessions: Cog
       and (m.role <> 'elder' or m.status <> 'active'))`, [owner]);
   if (!scope.rows.length) return null;
   const {rows} = await pool.query<Step>(exerciseQuery,[owner,limit+1,since ?? null]);
-  return projectExercises(rows,sessions,owner,limit);
+  return projectExercises(rows,sessions,owner,limit,Date.now(),Boolean(since));
 }

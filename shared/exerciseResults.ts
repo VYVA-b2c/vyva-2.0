@@ -8,6 +8,17 @@ export type ExerciseResult = {
   value: number | null;
   possible: number | null;
   // Only for equivalent rounds in separate sessions, never an overall score.
+  trend?: PracticeTrend;
   previous?: { at: string; value: number };
 };
 export type ExerciseResults = { rows: ExerciseResult[]; truncated: boolean };
+
+export type PracticeTrend = {
+  version: "practice-baseline-v1";
+  sessions: number;
+  status: "building" | "variable" | "awaiting" | "stale" | "higher" | "lower" |
+    "isolated" | "watch" | "collecting" | "within";
+  reference?: number;
+  recent?: number;
+  recentCount?: number;
+};

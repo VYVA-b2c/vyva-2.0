@@ -238,7 +238,7 @@ describe("BrainCoachReportScreen", () => {
 
     fireEvent.click(await screen.findByTestId("button-copy-brain-coach-report"));
     await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining("VYVA Brain Coach report") })));
-    expect(JSON.stringify(share.mock.calls)).not.toMatch(/76%|92%|1 [/] 3|Exercise results/);
+    expect(JSON.stringify(share.mock.calls)).not.toMatch(/76%|92%|1 [/] 3|Exercise results|Higher in the last 3|practice-baseline/);
   });
 
   it("does not copy the report when native sharing is cancelled", async () => {
@@ -288,6 +288,7 @@ const exercises = { truncated:true, rows:[
   {activity:"word_recall",mode:"touch",level:3,metric:"percent",value:76,at:"2026-03-02T12:00:00Z"},
   {activity:"number_memory",mode:"touch",level:2,metric:"percent",value:92,at:"2026-03-02T11:00:00Z"},
   {activity:"number_memory",mode:"voice",level:2,metric:"points",value:1,possible:3,at:"2026-03-01T12:00:00Z",
+    trend:{version:"practice-baseline-v1",status:"higher",reference:0.4,recent:0.8,recentCount:3,sessions:8},
     previous:{at:"2026-02-01T12:00:00Z",value:0}},
   {activity:"curious_minds",mode:"voice",level:null,metric:"participation",at:"2026-02-28T12:00:00Z"},
   {activity:"number_memory",mode:"mixed",level:2,metric:"unscored",at:"2026-02-27T12:00:00Z"},
@@ -305,9 +306,12 @@ describe("my exercise results",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Voice"}));
     expect(screen.queryByText("92%")).toBeNull();
     expect(screen.getByText("1 / 3")).toBeTruthy();
+    fireEvent.click(screen.getByText(/Higher in the last 3/));
+    expect(screen.getByText(/First 5.*40%.*80%/)).toBeTruthy();
     expect(screen.getByText(/Previous comparable round.*0 \/ 3/)).toBeTruthy();
     expect(screen.getByText("Participation only")).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Mixed"}));
+    expect(screen.queryByText(/Higher in the last 3/)).toBeNull();
     expect(screen.getByText("No score")).toBeTruthy();
     expect(screen.getByText("Recent results only")).toBeTruthy();
   });
