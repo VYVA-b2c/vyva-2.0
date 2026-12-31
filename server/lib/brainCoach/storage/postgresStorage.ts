@@ -284,6 +284,7 @@ export class PostgresBrainCoachStorage implements BrainCoachStorage {
       from public.bc_session_steps st join public.bc_sessions s on s.id=st.session_id
       left join public.bc_member_area_levels lv on lv.profile_id=s.profile_id and lv.area=st.area
       where s.profile_id=$1 and st.area=$2 and st.completed=true and not s.is_synthetic
+        and st.activity_key not in ('curious_minds','scent_memory','breath_garden','relax_breathe')
         and st.level=coalesce(lv.level,1) and (lv.updated_at is null or st.created_at>lv.updated_at)
         and st.accuracy_pct between 0 and 100
       order by st.created_at desc,st.id desc limit $3

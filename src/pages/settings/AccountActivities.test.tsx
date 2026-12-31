@@ -36,7 +36,7 @@ it("limits disclosure to the exact wizard and keeps consent out of explicit save
   await send("ready",origin,window);
   expect(api).not.toHaveBeenCalled();
   await send("ready");
-  expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],completed:true,language:"fr",phone:""},origin);
+  expect(post).toHaveBeenCalledWith({type:"activities:load",medLog:true,nickname:"Alex",topics:["lecture"],completed:true,language:"fr",phone:""},origin);
   await send("loaded");
   await send("save");
   expect(api.mock.calls.map(([url])=>url)).toEqual(["/api/profile/companion","/api/profile/med","/api/profile/companion"]);
@@ -70,7 +70,7 @@ it("discloses only the paid destination suffix, never the subscription revision"
     .mockResolvedValueOnce({ok:true,json:async()=>({deliveryEnabled:true,revision:"d".repeat(64),lastFour:"1234"})});
   const {send,post}=open();
   await send("ready");
-  expect(post).toHaveBeenCalledWith({type:"activities:load",nickname:"Alex",topics:["lecture"],
+  expect(post).toHaveBeenCalledWith({type:"activities:load",medLog:true,nickname:"Alex",topics:["lecture"],
     completed:true,language:"fr",phone:"",medLastFour:"1234"},origin);
   expect(api.mock.calls[1][1].headers).toEqual({"X-VYVA-Profile":"owner"});
 });

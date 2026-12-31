@@ -1,3 +1,5 @@
+import { reportBinding, currentPermission, saveReport, touchState, finishTouch } from "../lib/brainCoach/scheduledReport.mjs";
+import { noPerformance, reportFact, synthetic } from "../../shared/brain-reporting.mjs";
 import { validName } from "../lib/medNotices.mjs";
 import { trialBranch, trialVoice, reserve, settle } from "../lib/consumerTrial.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -578,7 +580,7 @@ export function dualVoiceRows(practice, scores) {
   const totals = new Map();
   for (const score of scores) {
     const item = items.get(score?.id);
-    if (!item || item.key?.participation || !Number.isInteger(score.correct) ||
+    if (!item || noPerformance(item.activity) || item.key?.participation || !Number.isInteger(score.correct) ||
         !Number.isInteger(score.possible) || score.correct < 0 || score.correct > score.possible ||
         score.possible < 1 || score.possible > Math.max(1, item.questions.length)) return [];
     items.delete(score.id);
@@ -609,12 +611,18 @@ export async function brainWhatsAppResults(req, res) {
     }).catch(() => undefined);
     // Meta can report the call already closed after the caller hung up.
     if (!result?.success && data.metrics?.technicalStop !== true) return res.sendStatus(503);
-    if (p.mode === "dual" && typeof p.session === "string") {
+    if (p.mode === "dual" && typeof p.session === "string" && !synthetic(p)) {
       const rows = dualVoiceRows(call.practice, data.voiceScores);
       await pool.query(
         "insert into communications_log(id,channel,recipient,purpose,status,metadata) values ($1,'web',$2,$3,'accepted',$4::jsonb) on conflict(id) do nothing",
         [p.session, id, dualVoiceReportPurpose, JSON.stringify({ rows, expires: Date.now() + 30 * 86400000 })],
       );
+      if (rows.length) {
+        try {
+          await sendPlayReport({...scheduledPreview(p, scheduledActivities(p)), ...reportBinding({...p, scheduleId:id}),
+            mode:"dual", marks:[], expires:p.expires, voiceCount:rows.length});
+        } catch { console.warn("brain_dual_report_failed"); }
+      }
     }
     await modify(id, p.call, (active) => {
       if (active.whatsAppVoice.sessionId !== data.sessionId || active.whatsAppVoice.status !== "connected") return active;
@@ -697,7 +705,7 @@ export async function playBrain(req, res) {
 
 function reportDestination(schedule, play) {
   const active = schedule?.active;
-  if (!active || active.confirmed !== play.confirmed || active.sender !== play.sender) return;
+  if (!currentPermission(active, play)) return;
   const phone = reveal(key(), active.number);
   if (!phone) return;
   const c = forPhone(phone);
@@ -705,9 +713,14 @@ function reportDestination(schedule, play) {
 }
 
 async function sendPlayReport(play) {
-  const rows = reportRows(play.marks);
+  const binding = reportBinding(play);
+  if (!binding || synthetic(play)) return;
+  const rows = reportRows(play.marks).filter(row =>
+    reportFact({...row, mode:"touch", status:"scored"})?.kind === "scored");
+  if (play.mode === "dual" && !play.voiceCount &&
+      await finishTouch(pool, scheduledReportPurpose, binding, rows)) return;
   const relay = liveScheduledRelayKey();
-  if (!rows.length || !relay || !["1", "true"].includes(env.META_VYVA_HEALTH_SEND_ENABLED)) return;
+  if ((!rows.length && !play.voiceCount) || !relay || !["1", "true"].includes(env.META_VYVA_HEALTH_SEND_ENABLED)) return;
   const destination = reportDestination(await read(pool, play.scheduleId), play);
   if (!destination) return;
   const { c, phone } = destination;
@@ -723,22 +736,20 @@ async function sendPlayReport(play) {
   }
 
   const token = scheduledReportPrefix + randomBytes(26).toString("hex");
-  await pool.query(
-    `insert into communications_log (channel,recipient,purpose,status,metadata)
-      values ('web',$1,$2,'accepted',$3::jsonb)`,
-    [hash(token), scheduledReportPurpose,
-      JSON.stringify({ language: play.language, date: play.date, rows,
-        ...(play.mode === "dual" ? { dual: { session: play.session, scheduleId: play.scheduleId } } : {}), expires: Date.now() + 30 * 86400000 })],
-  );
+  const metadata = {language:play.language, date:play.date, rows, binding,
+    touchStatus:rows.length ? "scored" : "pending", touchUntil:play.expires + 2 * 3600000,
+    ...(play.mode === "dual" ? {dual:{session:play.session,scheduleId:play.scheduleId}} : {}),
+    expires:Date.now() + 30 * 86400000};
   // Recheck after the provider preflight so an intervening STOP blocks delivery.
   if (!reportDestination(await read(pool, play.scheduleId), play) || await scheduledContactOptedOut(relay, phone)) return;
+  if (!await saveReport(pool, scheduledReportPurpose, hash(token), metadata)) return;
   if (!await reserve(pool,destination.active,phone,"report:"+token)) return;
   await send(c, {
     messaging_product: "whatsapp", to: phone.slice(1), type: "template",
     template: {
       name: reportTemplate, language: { code: language(play.language) },
       components: [
-        { type: "body", parameters: [{ type: "text", text: String(rows.length) }] },
+        { type: "body", parameters: [{ type: "text", text: String(rows.length || play.voiceCount) }] },
         { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: token }] },
       ],
     },
@@ -798,7 +809,14 @@ export async function readBrainReport(req, res) {
       [scheduledReportPurpose, hash(token), Date.now()],
     );
     if (rows.length !== 1) return res.sendStatus(404);
-    const { language, date, rows: marks, dual } = rows[0].metadata;
+    const metadata = rows[0].metadata;
+    const { language, date, rows: marks, dual, binding } = metadata;
+    // Unbound legacy links cannot prove continuing permission.
+    if (!reportBinding(binding) || synthetic(metadata) ||
+        (dual && (dual.session !== binding.session || dual.scheduleId !== binding.scheduleId))) return res.sendStatus(404);
+    const relay = liveScheduledRelayKey();
+    const destination = reportDestination(await read(pool, binding.scheduleId), binding);
+    if (!relay || !destination || await scheduledContactOptedOut(relay, destination.phone)) return res.sendStatus(404);
     let voice;
     if (dual) {
       const { rows: saved } = await pool.query(
@@ -809,7 +827,11 @@ export async function readBrainReport(req, res) {
         ? { status: saved[0].rows.length ? "scored" : "unscored", rows: saved[0].rows }
         : { status: "pending", rows: [] };
     }
-    return res.json({ language, date, ...(voice ? { voice } : {}), rows: marks.map(({ activity, level, correct, possible }) =>
+    if (marks.some(row => reportFact({...row, mode:"touch", status:"scored"})?.kind !== "scored")) return res.sendStatus(404);
+    if (voice?.rows.some(row => reportFact({...row, mode:"voice", status:"scored"})?.kind !== "scored"))
+      return res.sendStatus(404);
+    if (voice) voice.rows = voice.rows.map(({activity,level,correct,possible}) => ({activity,level,correct,possible}));
+    return res.json({ language, date, ...(voice ? { voice, touchStatus:touchState(metadata) } : {}), rows: marks.map(({ activity, level, correct, possible }) =>
       ({ activity, level, correct, possible })) });
   } catch {
     return res.sendStatus(503);

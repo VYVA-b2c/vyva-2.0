@@ -13,6 +13,11 @@ const progress: BrainCoachProgress = {
 };
 
 describe("Brain Coach module progress", () => {
+  it("does not announce a result for participation or missing scores", () => {
+    for (const activityType of ["curious_minds", "scent_memory", "voice_practice", "breath_garden"])
+      expect(brainCoachSessionBadge({...progress.history![0], activityType})).toBeNull();
+    expect(brainCoachSessionBadge({...progress.history![0], score:null})).toBeNull();
+  });
   it("uses the latest completed game within each module", () => {
     expect(latestCompletedSessionForModule(progress, "memory")?.activityType).toBe("word_recall");
     expect(latestCompletedSessionForModule(progress, "reflexes")?.activityType).toBe("sequence_memory");
@@ -20,10 +25,10 @@ describe("Brain Coach module progress", () => {
     expect(latestCompletedSessionForModule(progress, "senses")?.activityType).toBe("breath_garden");
   });
 
-  it("formats the latest score and achieved level for a compact card badge", () => {
+  it("formats the latest score and played level for a compact card badge", () => {
     expect(brainCoachSessionBadge(progress.history![1])).toEqual({
       compact: "Score 840 · L6",
-      accessible: "Last score 840. Level 6 achieved.",
+      accessible: "Last score 840. Played at level 6.",
     });
   });
 });
