@@ -1,3 +1,4 @@
+import { noPerformance, synthetic } from "../../shared/brain-reporting.mjs";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { NON_GAME_ACTIVITY_TYPES, areaForDomain } from "../../shared/brainCoachAreas.js";
@@ -85,7 +86,7 @@ const cognitiveSessionWriteSchema = z.object({
   difficultyScale: z.string().trim().min(1).max(40).optional().default("level"),
   completed: z.boolean().optional().default(false),
   abandoned: z.boolean().optional().default(false),
-  score: z.number().int().min(0).max(1000000).optional().default(0),
+  score: z.number().int().min(0).max(1000000).nullish(),
   accuracyPct: z.number().min(0).max(100).nullable().optional(),
   speedPct: z.number().min(0).max(100).nullable().optional(),
   durationSeconds: z.number().int().min(0).max(24 * 60 * 60).optional().default(0),
@@ -257,19 +258,20 @@ type BrainCoachSessionLike = {
 };
 
 function normalizeProgressSession(row: BrainCoachSessionLike) {
+  const measured = !noPerformance(row.activityType) && row.completed && !row.abandoned;
   return {
     id: row.id ?? null,
     userId: row.userId ?? null,
     activityType: row.activityType,
     domain: row.domain,
     secondaryDomain: row.secondaryDomain ?? null,
-    difficulty: Math.max(1, Math.round(toNumber(row.difficulty, 1))),
+    difficulty: noPerformance(row.activityType) ? null : Math.max(1, Math.round(toNumber(row.difficulty, 1))),
     difficultyScale: row.difficultyScale ?? "level",
-    completed: Boolean(row.completed),
+    completed: Boolean(row.completed && !row.abandoned),
     abandoned: Boolean(row.abandoned),
-    score: Math.max(0, Math.round(toNumber(row.score, 0))),
-    accuracyPct: toNullableNumber(row.accuracyPct),
-    speedPct: toNullableNumber(row.speedPct),
+    score: measured && row.score != null ? Math.max(0, Math.round(toNumber(row.score, 0))) : null,
+    accuracyPct: measured ? toNullableNumber(row.accuracyPct) : null,
+    speedPct: measured ? toNullableNumber(row.speedPct) : null,
     durationSeconds: Math.max(0, Math.round(toNumber(row.durationSeconds, 0))),
     playedAt: toIsoDate(row.playedAt) ?? new Date().toISOString(),
     language: row.language ?? "es",
@@ -341,7 +343,7 @@ function summariseGroup(sessions: ReturnType<typeof normalizeProgressSession>[],
     key: string;
     totalSessions: number;
     completedSessions: number;
-    bestScore: number;
+    bestScore: number | null;
     totalDurationSeconds: number;
     lastPlayedAt: string | null;
   }>();
@@ -352,13 +354,13 @@ function summariseGroup(sessions: ReturnType<typeof normalizeProgressSession>[],
       key: groupKey,
       totalSessions: 0,
       completedSessions: 0,
-      bestScore: 0,
+      bestScore: null,
       totalDurationSeconds: 0,
       lastPlayedAt: null,
     };
     existing.totalSessions += 1;
     existing.completedSessions += session.completed ? 1 : 0;
-    existing.bestScore = Math.max(existing.bestScore, session.score);
+    if (session.score != null) existing.bestScore = Math.max(existing.bestScore ?? 0, session.score);
     existing.totalDurationSeconds += session.durationSeconds;
     existing.lastPlayedAt = !existing.lastPlayedAt || session.playedAt > existing.lastPlayedAt
       ? session.playedAt
@@ -377,7 +379,7 @@ export function buildBrainCoachProgress(
   now = new Date(),
   options: { performanceEnabled?: boolean } = {},
 ) {
-  const normalized = sessions
+  const normalized = sessions.filter(row => !synthetic(row))
     .map(normalizeProgressSession)
     .sort((a, b) => b.playedAt.localeCompare(a.playedAt));
   const gameSessions = normalized.filter((session) => !NON_GAME_ACTIVITY_TYPES.has(session.activityType));
@@ -683,7 +685,7 @@ export function voiceProgressSession(row: VoiceProgressRow): BrainCoachSessionLi
     difficultyScale: "level",
     completed: Boolean(row.completed_at),
     abandoned: Boolean(row.abandoned),
-    score: 0,
+    score: null,
     accuracyPct: null,
     speedPct: null,
     durationSeconds: row.duration_seconds,
@@ -712,7 +714,7 @@ async function loadVoiceProgressRows(
             coalesce(array_agg(distinct st.area) filter (where st.area is not null), '{}') as areas
        from public.bc_sessions s
        left join public.bc_session_steps st on st.session_id = s.id
-      where s.profile_id = $1 and s.mode = 'voice' and s.metadata->>'voice_api' = 'v1'
+      where s.profile_id = $1 and s.mode = 'voice' and s.is_synthetic = false and s.metadata->>'voice_api' = 'v1'
         and ($2::timestamptz is null or s.started_at >= $2)
       group by s.id
       order by s.started_at desc
@@ -1286,7 +1288,7 @@ export async function scentMemorySessionHandler(req: Request, res: Response) {
           difficultyScale: "none",
           completed: true,
           abandoned: false,
-          score: hasResponse ? 100 : 0,
+          score: null,
           accuracyPct: null,
           speedPct: null,
           durationSeconds: data.durationSeconds ?? 0,
@@ -1635,7 +1637,7 @@ export async function curiousMindsSessionHandler(req: Request, res: Response) {
           difficultyScale: "none",
           completed: true,
           abandoned: false,
-          score: Math.min(100, ideasCount * 10),
+          score: null,
           accuracyPct: null,
           speedPct: null,
           durationSeconds: data.durationSeconds ?? 0,
@@ -1699,6 +1701,8 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
       if (existing) return res.json({ session: normalizeProgressSession(existing) });
     }
 
+    const completed = data.completed && !data.abandoned;
+    const measured = completed && !noPerformance(data.activityType);
     const insert = db
       .insert(cognitiveSessionIndex)
       .values({
@@ -1708,11 +1712,11 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         secondaryDomain: data.secondaryDomain ?? null,
         difficulty: data.difficulty,
         difficultyScale: data.difficultyScale,
-        completed: data.completed,
+        completed,
         abandoned: data.abandoned,
-        score: data.score,
-        accuracyPct: data.accuracyPct?.toString() ?? null,
-        speedPct: data.speedPct?.toString() ?? null,
+        score: measured ? data.score ?? null : null,
+        accuracyPct: measured ? data.accuracyPct?.toString() ?? null : null,
+        speedPct: measured ? data.speedPct?.toString() ?? null : null,
         durationSeconds: data.durationSeconds,
         playedAt: coerceDate(data.playedAt),
         language: data.language,
@@ -1802,9 +1806,9 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
         .where(and(eq(t.userId, req.user!.id), eq(t.completed, true), eq(t.abandoned, false),
           eq(t.source, "memory_game"), sql`(${t.activityType} <> 'number_memory' or ${t.metadata}->>'roundVersion' is distinct from 'number_memory_forward_v1')`, inArray(t.activityType, ["association_memory", "story_recall", "number_memory", "routine_memory"])))
         .orderBy(...keys, sql`${t.accuracyPct} desc nulls last`, desc(t.playedAt));
-      return res.json({ sessions: rows.map(normalizeProgressSession), unlocks: unlocks.map(normalizeProgressSession) });
+      return res.json({ sessions: rows.filter(row => !synthetic(row)).map(normalizeProgressSession), unlocks: unlocks.filter(row => !synthetic(row)).map(normalizeProgressSession) });
     }
-    return res.json({ sessions: rows.map(normalizeProgressSession) });
+    return res.json({ sessions: rows.filter(row => !synthetic(row)).map(normalizeProgressSession) });
   } catch (error) {
     console.error("[games] Cognitive session history failed:", error);
     return res.status(500).json({ error: "Cognitive session history could not be loaded." });

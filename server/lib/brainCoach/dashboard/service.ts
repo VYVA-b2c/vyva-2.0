@@ -1,3 +1,4 @@
+import { noPerformance } from "../../../../shared/brain-reporting.mjs";
 import { createHash } from "node:crypto";
 import type { Pool, QueryResultRow } from "pg";
 import {
@@ -123,8 +124,9 @@ export async function buildSessionDetail(pool: Pool, sessionId: string, scope: S
     pool.query(`select d.id, d.step_id, d.detail_key, d.status, d.points::float8 points, d.max_points::float8 max_points, d.hint_used, d.attempt_kind, d.version, d.resolved_at
                   from public.bc_step_details d where d.session_id = $1 order by d.created_at`, [sessionId]),
   ]);
+  const unscored = new Set(steps.rows.filter(st => noPerformance(st.activity_key)).map(st => st.id));
   const byStep = new Map<string, QueryResultRow[]>();
-  for (const d of ds.rows) byStep.set(d.step_id, [...(byStep.get(d.step_id) ?? []), d]);
+  for (const d of ds.rows) if (!unscored.has(d.step_id)) byStep.set(d.step_id, [...(byStep.get(d.step_id) ?? []), d]);
   const asFacts = (rows: QueryResultRow[]) => rows.map((d) => ({ status: d.status, points: d.points, maxPoints: d.max_points }));
 
   // Comparable history for the same member only; returned without identity.
@@ -133,7 +135,7 @@ export async function buildSessionDetail(pool: Pool, sessionId: string, scope: S
             d.status, d.points::float8 points, d.max_points::float8 max_points, d.hint_used, d.attempt_kind, st.created_at at, s2.is_synthetic
        from public.bc_step_details d join public.bc_session_steps st on st.id = d.step_id join public.bc_sessions s2 on s2.id = d.session_id
       where s2.profile_id = $1 and s2.is_synthetic = $2`, [s.profile_id, s.is_synthetic]);
-  const histFacts: DetailFact[] = history.rows.map((r) => ({
+  const histFacts: DetailFact[] = history.rows.filter(r => !noPerformance(r.activity_key)).map((r) => ({
     detailId: r.detail_id, stepId: r.step_id, sessionId: r.session_id, activityKey: r.activity_key, level: r.level, language: r.language,
     mode: r.mode, programKey: null, contentVersion: null, itemRef: null, deviceType: null, status: r.status, points: r.points,
     maxPoints: r.max_points, hintUsed: r.hint_used, attemptKind: r.attempt_kind, at: new Date(r.at), synthetic: r.is_synthetic,
@@ -145,19 +147,19 @@ export async function buildSessionDetail(pool: Pool, sessionId: string, scope: S
     return {
       stepIndex: st.step_index, activityKey: st.activity_key, activity: activityLabel(st.activity_key),
       category: categoryOf(st.activity_key), level: st.level, contentVersion: st.content_version,
-      scoreText: describeScore(asFacts(sd)), accuracy: accuracy(summariseScore(asFacts(sd))),
+      scoreText: unscored.has(st.id) ? "Participation only" : describeScore(asFacts(sd)), accuracy: accuracy(summariseScore(asFacts(sd))),
       details: sd.map((d) => ({ id: d.id, key: d.detail_key, status: d.status, points: d.points, maxPoints: d.max_points,
         hintUsed: d.hint_used, attemptKind: d.attempt_kind, version: d.version, resolvedAt: d.resolved_at })),
       trend: memberTrend(histFacts, like),
     };
   });
-  const all = ds.rows;
+  const all = ds.rows.filter(d => !unscored.has(d.step_id));
   return {
     id: s.id, label: sessionLabel(s.id), synthetic: s.is_synthetic, mode: s.mode, language: s.language,
     programKey: s.program_key, deviceType: s.device_type,
     startedAt: new Date(s.started_at).toISOString(), completedAt: s.completed_at ? new Date(s.completed_at).toISOString() : null,
     abandoned: s.abandoned, generatedAt: now.toISOString(),
-    scoreText: describeScore(asFacts(all)), steps: stepRows,
+    scoreText: !all.length && unscored.size === steps.rows.length && unscored.size > 0 ? "Participation only" : describeScore(asFacts(all)), steps: stepRows,
     events: ev.rows.map((e) => ({ seq: Number(e.seq), type: e.event_type, at: new Date(e.occurred_at).toISOString(), stepIndex: e.step_index })),
   };
 }

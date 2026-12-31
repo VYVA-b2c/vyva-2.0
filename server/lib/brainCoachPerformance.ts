@@ -1,3 +1,4 @@
+import { noPerformance, synthetic } from "../../shared/brain-reporting.mjs";
 import {
   NON_GAME_ACTIVITY_TYPES,
   areaForDomain,
@@ -26,6 +27,10 @@ export type BrainCoachPerformanceRow = {
   difficulty?: number | string | null;
   difficultyScale?: string | null;
   completed?: boolean | null;
+  abandoned?: boolean | null;
+  language?: string | null;
+  source?: string | null;
+  metadata?: unknown;
   accuracyPct?: number | string | null;
   durationSeconds?: number | string | null;
   playedAt?: Date | string | null;
@@ -56,7 +61,14 @@ function weekStart(date: Date) {
 }
 
 export function buildBrainCoachPerformance(rows: BrainCoachPerformanceRow[], now = new Date()) {
-  const counting = rows.flatMap((row) => {
+  const eligible = rows.filter(row => !row.abandoned && !synthetic(row));
+  const counting = eligible.flatMap((row) => {
+    if (noPerformance(row.activityType)) return [];
+    const metadata = row.metadata;
+    const mode = metadata && typeof metadata === "object" && "mode" in metadata ? metadata.mode : null;
+    // Keep legacy games in their own series. An undivided Dual receipt cannot establish a baseline.
+    if (mode != null && (typeof mode !== "string" || !["screen", "touch", "voice", "audio"].includes(mode))) return [];
+    const series = JSON.stringify([row.language, row.source, mode, row.difficultyScale]);
     const playedAt = dateValue(row.playedAt);
     const area = areaForDomain(row.domain);
     const rawAccuracy = row.accuracyPct === null || row.accuracyPct === undefined
@@ -64,7 +76,7 @@ export function buildBrainCoachPerformance(rows: BrainCoachPerformanceRow[], now
       : Number(row.accuracyPct);
     const accuracyPct = reportAccuracy(row.activityType, rawAccuracy);
     return row.completed && playedAt && area && accuracyPct !== null
-      ? [{ ...row, playedAt, area, accuracyPct, band: difficultyBand(row), relative: null as number | null }]
+      ? [{ ...row, playedAt, area, accuracyPct, series, band: difficultyBand(row), relative: null as number | null }]
       : [];
   }).sort((a, b) => a.playedAt.getTime() - b.playedAt.getTime());
 
@@ -72,6 +84,7 @@ export function buildBrainCoachPerformance(rows: BrainCoachPerformanceRow[], now
     const baselineStart = session.playedAt.getTime() - BRAIN_COACH_PERFORMANCE_THRESHOLDS.baselineDays * DAY_MS;
     const prior = counting.filter((candidate) =>
       candidate.activityType === session.activityType
+      && candidate.series === session.series
       && candidate.band === session.band
       && candidate.playedAt < session.playedAt
       && candidate.playedAt.getTime() >= baselineStart,
@@ -109,7 +122,7 @@ export function buildBrainCoachPerformance(rows: BrainCoachPerformanceRow[], now
     return { area: area as BrainCoachArea, status, sessionsInWindow: relative.length, weekly };
   });
 
-  const relaxationSeconds = rows.reduce((sum, row) => {
+  const relaxationSeconds = eligible.reduce((sum, row) => {
     const playedAt = dateValue(row.playedAt);
     return row.completed && playedAt && playedAt.getTime() >= latestStart && NON_GAME_ACTIVITY_TYPES.has(row.activityType)
       ? sum + Math.max(0, Number(row.durationSeconds ?? 0))

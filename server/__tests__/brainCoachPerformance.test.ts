@@ -81,3 +81,15 @@ describe("brain coach area taxonomy", () => {
     expect(isBrainCoachPerformanceEnabled({ VYVA_BRAIN_COACH_PERFORMANCE_ENABLED: "TRUE" })).toBe(false);
   });
 });
+
+it("requires a matching language, source, mode and scale for a personal baseline", () => {
+  const series = {language:"en", source:"app", metadata:{mode:"touch"}};
+  const prior = [10,11,12].map(day => row({...series, playedAt:new Date(Date.UTC(2026,5,day)), accuracyPct:90}));
+  const status = (change: Partial<BrainCoachPerformanceRow>) => buildBrainCoachPerformance([
+    ...prior, ...[25,26,27].map(day => row({...series, ...change, playedAt:new Date(Date.UTC(2026,5,day)), accuracyPct:30})),
+  ], NOW).areas[0]?.status;
+  expect(status({})).toBe("below");
+  for (const change of [{language:"es"}, {source:"engine"}, {metadata:{mode:"voice"}},
+    {metadata:{mode:"dual"}}, {difficultyScale:"tier"}, {abandoned:true}, {metadata:{synthetic:true}}])
+    expect(status(change)).toBe("building");
+});

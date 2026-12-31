@@ -20,7 +20,7 @@ export type BrainCoachSession = {
 export type BrainCoachGroupSummary = {
   totalSessions: number;
   completedSessions: number;
-  bestScore: number;
+  bestScore: number | null;
   totalDurationSeconds: number;
   lastPlayedAt: string | null;
 };
@@ -172,7 +172,6 @@ export function formatBrainCoachTime(iso?: string | null) {
 export function strongestBrainCoachDomain(progress?: BrainCoachProgress | null) {
   return [...(progress?.domains ?? [])].sort((a, b) => {
     if (b.completedSessions !== a.completedSessions) return b.completedSessions - a.completedSessions;
-    if (b.bestScore !== a.bestScore) return b.bestScore - a.bestScore;
     return (b.lastPlayedAt ?? "").localeCompare(a.lastPlayedAt ?? "");
   })[0] ?? null;
 }

@@ -121,3 +121,12 @@ describe("touch activities", () => {
     expect(areas).toContain("focus"); expect(areas).toContain("logic"); expect(areas).toContain("memory");
   });
 });
+
+it("separates real family activity from fixtures and participation from scores", () => {
+  const demo = mk(1,9);
+  demo.s.synthetic = true;
+  const real = mk(2,9,"curious_minds",1,1);
+  expect(run([demo,real]).total.sessions).toBe(1);
+  expect(buildFamilyDay("2026-12-02",[real.s],[real.st],"UTC").sessions[0].activities[0].level).toBeNull();
+  expect(buildProgress([real.s],[real.st],now).flatMap(a=>a.lines)).toHaveLength(0);
+});
