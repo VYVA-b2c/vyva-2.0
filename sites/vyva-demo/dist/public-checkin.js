@@ -20,15 +20,15 @@ const checkinInvite=(()=>{
  const names={es:'espagnol',fr:'français',de:'allemand',en:'anglais',pt:'portugais'}
  if(/^#checkin(-once)?=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)
  const medText={
-  en:['Med Manager includes up to 28 reminders, 4 per day. Confirming replaces your reminder schedule. STOP MED stops reminders.',
+  en:['Confirming replaces your reminder schedule. STOP MED stops reminders.',
    'I want Med Manager reminders on WhatsApp.','Request confirmation','Check WhatsApp','Med Manager is awaiting confirmation. Tap Confirm within 24 hours to start or update reminders, or Cancel to keep your current settings.','Confirm each activity separately.','Review my choices','Other activities'],
-  fr:['Med Manager comprend jusqu’à 28 rappels, 4 par jour. La confirmation remplace vos horaires. STOP MED arrête les rappels.',
+  fr:['La confirmation remplace vos horaires. STOP MED arrête les rappels.',
    'Je souhaite recevoir mes rappels Med Manager sur WhatsApp.','Recevoir la confirmation','Vérifiez WhatsApp','Med Manager attend votre confirmation. Appuyez sur Confirmer sous 24 h pour activer ou modifier vos rappels, ou sur Annuler pour conserver vos réglages.','Confirmez chaque activité séparément.','Revoir mes choix','Autres activités'],
-  es:['Med Manager incluye hasta 28 recordatorios, 4 al día. Al confirmar sustituyes tu horario. STOP MED detiene los recordatorios.',
+  es:['Al confirmar sustituyes tu horario. STOP MED detiene los recordatorios.',
    'Quiero recibir recordatorios de Med Manager por WhatsApp.','Solicitar confirmación','Revisa WhatsApp','Med Manager espera tu confirmación. Pulsa Confirmar en 24 horas para activar o cambiar tus recordatorios, o Cancelar para conservar tu configuración.','Confirma cada actividad por separado.','Revisar mis opciones','Otras actividades'],
-  de:['Med Manager umfasst bis zu 28 Erinnerungen, 4 pro Tag. Mit der Bestätigung ersetzen Sie Ihren Zeitplan. STOP MED beendet die Erinnerungen.',
+  de:['Mit der Bestätigung ersetzen Sie Ihren Zeitplan. STOP MED beendet die Erinnerungen.',
    'Ich möchte Med Manager-Erinnerungen per WhatsApp erhalten.','Bestätigung anfordern','WhatsApp prüfen','Die Bestätigung für Med Manager steht aus. Tippen Sie innerhalb von 24 Stunden auf Bestätigen, um Erinnerungen zu starten oder zu ändern, oder auf Abbrechen, um Ihre Einstellungen zu behalten.','Bestätigen Sie jede Aktivität einzeln.','Auswahl prüfen','Andere Aktivitäten'],
-  pt:['O Med Manager inclui até 28 lembretes, 4 por dia. A confirmação substitui o horário. STOP MED interrompe os lembretes.',
+  pt:['A confirmação substitui o horário. STOP MED interrompe os lembretes.',
    'Quero receber lembretes do Med Manager pelo WhatsApp.','Pedir confirmação','Verifique o WhatsApp','O Med Manager aguarda confirmação. Toque em Confirmar em 24 horas para ativar ou alterar os lembretes ou em Cancelar para manter as definições.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
  }
  const medHelp={
@@ -56,7 +56,9 @@ const checkinInvite=(()=>{
   const b=hasBrain?brain.settings():null
   const p=hasCheck?checkin.settings():(b||w),phone=contacts.phone(),language=contacts.language()
   // The interface language can differ from the preferred language for reminders.
-  const ui=Object.hasOwn(names,window.onboardingLanguage)?window.onboardingLanguage:language
+  const screenLanguage=document.documentElement.lang.split('-')[0]
+  const ui=Object.hasOwn(names,screenLanguage)?screenLanguage:
+   Object.hasOwn(names,window.onboardingLanguage)?window.onboardingLanguage:language
   const words=hasMed?medText[ui]:null
   const status=medStatus[ui]
   if(hasMed&&!words)return true
@@ -68,10 +70,8 @@ const checkinInvite=(()=>{
    const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
   }
   if(location.hash!=='#account-activities'){
-   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui]).dataset.verbatim=''
-   if(hasMed)line('p',words[0])
-   if(hasMed&&total>1)line('strong',words[7])
-   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui]).dataset.verbatim=''
+   if(hasMed)line('p',words[0]).dataset.verbatim=''
+   if(hasMed&&total>1)line('strong',words[7]).dataset.verbatim=''
    if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
   }
   if(!phone||contacts.availability()){
@@ -132,18 +132,27 @@ const checkinInvite=(()=>{
    consent=document.createElement('input')
    consent.type='checkbox'
    label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
-  }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
+  }else{
+   const target=line('div','')
+   target.dataset.verbatim=''
+   target.className='confirmDestination'
+   const caption=document.createElement('div')
+   caption.textContent='WhatsApp'
+   const number=document.createElement('strong')
+   number.textContent='•••• '+phone.slice(-4)
+   target.append(caption,number)
+  }
   if(location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
-    const opt=line('label','')
+    const opt=line('label','');opt.className='memoryChoice trialConsent'
     opt.dataset.verbatim=''
     trialOffers=document.createElement('input')
     trialOffers.type='checkbox'
     opt.append(trialOffers,' '+({
-      en:'Optional · Send me two personalised WhatsApp messages about the end of my trial and VYVA subscription options.',
+      en:'Optional · Send me two personalised WhatsApp messages about trial expiry and VYVA plans.',
       fr:'Facultatif · Je souhaite recevoir deux messages WhatsApp personnalisés sur la fin de mon essai et les abonnements VYVA.',
-      es:'Opcional · Quiero recibir dos mensajes personalizados por WhatsApp sobre el fin de mi prueba y las suscripciones de VYVA.',
-      de:'Optional · Ich möchte zwei persönliche WhatsApp-Nachrichten zum Ende meiner Testphase und zu VYVA-Abos erhalten.',
-      pt:'Opcional · Quero receber duas mensagens personalizadas pelo WhatsApp sobre o fim do período experimental e as subscrições da VYVA.'
+      es:'Opcional · Quiero dos mensajes personalizados por WhatsApp sobre el fin de mi prueba y los planes de VYVA.',
+      de:'Optional · Ich möchte zwei persönliche WhatsApp-Nachrichten zum Testende und zu VYVA-Abos.',
+      pt:'Opcional · Quero duas mensagens personalizadas no WhatsApp sobre o fim do período experimental e os planos VYVA.'
     })[ui])
    }
   const offers=()=>trialOffers?.checked?{trialOfferName:firstName}:{}
@@ -156,6 +165,36 @@ const checkinInvite=(()=>{
   if(brainPayload?.whatsappVoiceCall)line('small','À l’heure choisie, ouvrez le message Brain Coach et touchez le bouton pour appeler sur WhatsApp.')
   if(b)line('small',(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
   if(hasCheck)line('small','Pour tout arrêter, envoyez STOP VYVA.')
+  if(location.hash!=='#account-activities'){
+   const [title,close]={
+    en:['Trial details & updates','Done'],fr:['Essai et notifications','Terminé'],
+    es:['Prueba y avisos','Listo'],de:['Testphase und Hinweise','Fertig'],
+    pt:['Período experimental e avisos','Concluído']
+   }[ui]
+   const link=line('button',title)
+   link.type='button';link.className='trialLink';link.dataset.verbatim=''
+   link.setAttribute('aria-haspopup','dialog')
+   const info=line('dialog','')
+   info.className='trialInfo';info.dataset.verbatim=''
+   info.setAttribute('aria-label',title)
+   const add=(tag,text)=>{
+    const node=document.createElement(tag);node.textContent=text;info.append(node);return node
+   }
+   add('h2',title)
+   add('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui])
+   if(!hasMed||total>1)add('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui])
+   if(hasMed)add('p',{"fr": "Med Manager comprend jusqu’à 28 rappels, 4 par jour.", "en": "Med Manager includes up to 28 reminders, 4 per day.", "es": "Med Manager incluye hasta 28 recordatorios, 4 al día.", "de": "Med Manager umfasst bis zu 28 Erinnerungen, 4 pro Tag.", "pt": "O Med Manager inclui até 28 lembretes, 4 por dia."}[ui])
+   if(trialOffers){
+    info.append(trialOffers.parentElement)
+    trialOffers.onchange=()=>{
+     link.textContent=title+(trialOffers.checked?' ✓':'')
+    }
+   }
+   const dismiss=add('button',close)
+   dismiss.type='button';dismiss.className='trialDone'
+   dismiss.onclick=()=>info.close()
+   link.onclick=()=>info.showModal()
+  }
   note.setAttribute('role','status')
   // An isolated review cannot send confirmations or store a schedule.
   if(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content.includes("connect-src 'none'")){
