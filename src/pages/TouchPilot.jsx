@@ -137,6 +137,8 @@ function Practice({ user, lang, hub, game }) {
     [result, setResult] = useState(null);
   const focus = useRef(null),
     generation = useRef(0);
+  const previous = useRef([]);
+  const started = useRef(new Map());
   const info = games.find((g) => g.slug === game);
   const copy = words[lang];
   const exit = () => navigate(hubPath, { replace: true });
@@ -153,6 +155,7 @@ function Practice({ user, lang, hub, game }) {
         if (n !== generation.current) return;
         if (!Array.isArray(rows) || !Number.isInteger(progress.level) ||
             progress.level < 1 || progress.level > 5) throw Error();
+        previous.current = progress.previous ?? [];
         setLevel(progress.level);
         setHighest(progress.level);
         setItems(
@@ -237,15 +240,33 @@ function Practice({ user, lang, hub, game }) {
     const n = ++generation.current;
     setActive("loading");
     try {
-      const x = await request({ action: "start", id: item.id });
+      let selected = item;
+      const rotate = extraCopy(lang, info.key) && options.length > 1;
+      const cursor = JSON.stringify(["think-rotation-v2", user.id, info.key, lang, level]);
+      if (rotate) {
+        const saved = previous.current.find(p => p.language === lang && p.level === level);
+        let last = started.current.get(cursor);
+        try {
+          const local = JSON.parse(localStorage.getItem(cursor) || "null");
+          if (local && (!last || local.at > last.at)) last = local;
+        } catch { /* Storage is optional. */ }
+        const id = saved && (!last || Date.parse(saved.at) > last.at) ? saved.id : last?.id;
+        selected = options[(options.findIndex(o => o.id === id) + 1) % options.length];
+      }
+      const x = await request({ action: "start", id: selected.id });
       if (n !== generation.current) return;
       if (
-        !x.attempt || x.step.content.id !== item.id ||
+        !x.attempt || x.step.content.id !== selected.id ||
         x.step.content.language !== lang ||
         x.step.activity_key !== info.key ||
         x.step.level !== level
       )
         throw Error();
+      if (rotate) {
+        const marker = { id: selected.id, at: Date.now() };
+        started.current.set(cursor, marker);
+        try { localStorage.setItem(cursor, JSON.stringify(marker)); } catch { /* In-memory fallback. */ }
+      }
       if (extraCopy(lang, info.key)) {
         // Vary replay order without changing the signed round or choice IDs.
         for (const { choices } of x.step.content.payload.rounds) {
@@ -266,7 +287,7 @@ function Practice({ user, lang, hub, game }) {
       const x = await request({
         action: "finish",
         attempt: active.attempt,
-        id: item.id,
+        id: active.step.content.id,
         proof: active.proof,
         expires: active.expires,
         trace,

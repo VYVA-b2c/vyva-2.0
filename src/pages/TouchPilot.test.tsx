@@ -119,3 +119,83 @@ it("opens all three activities from the existing grid", async () => {
     );
   }
 });
+
+it.each(["opposites_touch", "mental_arithmetic_touch", "riddles_touch"])(
+  "rotates %s across replay and reopening and submits the actual signed set",
+  async (activityKey) => {
+    localStorage.clear();
+    state.language = "en";
+    state.game = activityKey.replace("_touch", "").replace("_", "-");
+    const count = activityKey === "mental_arithmetic_touch" ? 10 : 3;
+    const fixture = additions.find(
+      (p) =>
+        p.activityKey === activityKey && p.level === 1 && p.language === "en",
+    )!;
+    const items = Array.from({ length: count }, (_, i) => ({
+      ...fixture,
+      id: "set" + i,
+      title: fixture.payload.title,
+    }));
+    const starts: string[] = [],
+      finishes: string[] = [];
+    state.request.mockImplementation(async (_, options) => {
+      const b = JSON.parse(options.body);
+      const response = (data: unknown) => ({
+        ok: true,
+        json: async () => data,
+      });
+      if (b.action === "list") return response(items);
+      if (b.action === "resume")
+        return response({
+          level: 1,
+          previous: [
+            {
+              language: "en",
+              level: 1,
+              id: "set0",
+              at: "2025-01-01T00:00:00Z",
+            },
+          ],
+        });
+      if (b.action === "start") {
+        starts.push(b.id);
+        return response({
+          attempt: "test",
+          step: {
+            step_index: 0,
+            activity_key: activityKey,
+            level: 1,
+            content: {
+              id: b.id,
+              language: "en",
+              content_version: "fixture",
+              payload: choicePublic(activityKey, fixture.payload),
+            },
+          },
+        });
+      }
+      finishes.push(b.id, b.trace.content_id);
+      return response({ saved: true, correct: 5, total: 5, accuracy: 1 });
+    });
+    let view = render(<TouchPilot />);
+    const expected = items.map((_, i) => items[(i + 1) % count].id);
+    for (let i = 0; i < count; i++) {
+      if (i === 2) {
+        view.unmount();
+        view = render(<TouchPilot />);
+      }
+      fireEvent.click(await screen.findByTestId("touch-start"));
+      for (const r of fixture.payload.rounds) {
+        await screen.findByText(r.question);
+        fireEvent.click(
+          screen.getByText(r.choices.find((c) => c.id === r.answer)!.value),
+        );
+      }
+      await screen.findByText("5 / 5");
+      if (i < count - 1) fireEvent.click(screen.getByText("Play again"));
+    }
+    expect(starts).toEqual(expected);
+    expect(finishes).toEqual(expected.flatMap((id) => [id, id]));
+    localStorage.clear();
+  },
+);

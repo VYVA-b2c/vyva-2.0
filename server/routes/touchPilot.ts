@@ -1,3 +1,5 @@
+import { createDecipheriv } from "node:crypto";
+import { sealed } from "../lib/touchPilot/rotationContent.js";
 import { choicePublic } from "../lib/touchPilot/project.js";
 import { extraKeys, thinkCopy, thinkKeys } from "../../shared/thinkTouch.js";
 import { Router } from "express";
@@ -64,7 +66,46 @@ function loadAdditions(): Pack[] {
     return [];
   }
 }
-const additions = loadAdditions();
+// Keep the signed v1 payloads byte-for-byte compatible with open attempts.
+function loadRotation(): Pack[] {
+  try {
+    const key = Buffer.from(process.env.THINK_ROTATION_V2_KEY ?? "", "base64");
+    const bytes = Buffer.from(sealed, "base64");
+    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+    decipher.setAuthTag(bytes.subarray(-16));
+    const compressed = Buffer.concat([decipher.update(bytes.subarray(12, -16)), decipher.final()]);
+    const rows: Pack[] = JSON.parse(brotliDecompressSync(compressed, { maxOutputLength: 500000 }).toString());
+    const expected = new Set<string>();
+    for (const language of Object.keys(thinkCopy)) for (const game of extraKeys) {
+      for (let level = 1; level <= 5; level++) {
+        const count = game === "mental_arithmetic_touch" ? 9 : 2;
+        for (let i = 1; i <= count; i++) expected.add([game, language, "v2", level, i].join("-"));
+      }
+    }
+    for (const row of rows) {
+      const prefix = [row.activityKey, row.language, "v2", row.level, ""].join("-");
+      if (!row.id.startsWith(prefix) || !expected.delete(row.id) ||
+        row.contentVersion !== "think-extra-v2" || row.status !== "ai_reviewed" ||
+        row.reviewed !== true || row.isActive !== false || !choicePublic(row.activityKey, row.payload)) return [];
+    }
+    return expected.size ? [] : rows;
+  } catch {
+    return [];
+  }
+}
+const additions = [...loadRotation(), ...loadAdditions()];
+
+async function previousSets(userId: string, key: string) {
+  const [{ db }, { cognitiveSessionIndex: s }, { and, desc, eq, sql }] = await Promise.all([
+    import("../db.js"), import("../../shared/schema.js"), import("drizzle-orm"),
+  ]);
+  return db.selectDistinctOn([s.language, s.difficulty], {
+    language: s.language, level: s.difficulty, at: s.playedAt,
+    id: sql<string>`${s.metadata}->>'contentId'`,
+  }).from(s).where(and(eq(s.userId, userId), eq(s.activityType, key),
+    eq(s.source, "think_touch"), eq(s.completed, true), eq(s.abandoned, false)))
+    .orderBy(s.language, s.difficulty, desc(s.playedAt), desc(s.id));
+}
 const original = loadBank();
 const packs: Pack[] = [...original, ...additions];
 
@@ -136,7 +177,9 @@ router.post("/", async (req, res) => {
     if (!thinkKeys.includes(key)) return deny();
     try {
       const level = await unlocked(user.id, key);
-      res.json({ level });
+      if (extraKeys.some(k => k === key)) {
+        res.json({ level, previous: await previousSets(user.id, key) });
+      } else res.json({ level });
     } catch {
       res.status(503).json({ error: "Could not load progress" });
     }
