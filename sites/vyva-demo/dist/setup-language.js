@@ -502,6 +502,8 @@ const copy={
  "Précisez une heure valide.": ["Enter a valid time.","Indique una hora válida.","Gültige Uhrzeit eingeben.","Indique uma hora válida."],
  "Précisez les jours.": ["Choose days.","Elija los días.","Tage auswählen.","Escolha os dias."],
  "Précisez le mode.": ["Choose a mode.","Elija un modo.","Modus wählen.","Escolha o modo."],
+ "Confirmez votre programme dans WhatsApp pour activer les séances.": ["Confirm your programme in WhatsApp to activate your sessions.","Confirma tu programa en WhatsApp para activar las sesiones.","Bestätigen Sie Ihr Programm in WhatsApp, um die Einheiten zu aktivieren.","Confirme o seu programa no WhatsApp para ativar as sessões."],
+ "Essayer les exercices": ["Try the exercises","Probar los ejercicios","Übungen ausprobieren","Experimentar os exercícios"],
  "Guide vocal": ["Voice guide","Guía de voz","Sprachführung","Guia de voz"],
  "Vidéo pas à pas": ["Step-by-step video","Vídeo paso a paso","Videoanleitung","Vídeo passo a passo"],
  "Un moment pour discuter": ["Time for a chat","Un rato para charlar","Zeit zum Plaudern","Tempo para conversar"],

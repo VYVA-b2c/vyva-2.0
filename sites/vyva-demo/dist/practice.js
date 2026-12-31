@@ -22,6 +22,14 @@ const practice=(()=>{
   }
   parent.append(grid)
  }
+ function preview(parent){
+  const details=document.createElement('details')
+  const summary=document.createElement('summary')
+  summary.textContent=wellnessText('Essayer les exercices')
+  details.append(summary)
+  links(details)
+  parent.append(details)
+ }
  function leave(){
   dispose()
   if(history.state?.exercise===location.hash.slice(prefix.length))history.back()
@@ -99,5 +107,5 @@ const practice=(()=>{
  window.addEventListener('hashchange',route)
  window.addEventListener('pagehide',()=>dispose())
  window.addEventListener('pageshow',route)
- return {links}
+ return {links,preview}
 })()

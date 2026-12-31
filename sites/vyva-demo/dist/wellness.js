@@ -1,5 +1,5 @@
 // Enable only after the backend, webhook and all Utility templates are ready.
-const wellnessScheduling=false
+const wellnessScheduling=true
 const wellnessCatalog=[
   ['garden','Respiration guidée','voix','Une voix donne le rythme du souffle.','assis'],
   ['relax','Relaxation','voix','Une pause pour relâcher les tensions.','assis'],
@@ -190,14 +190,13 @@ function groupedWellness(core){
   const format=wellnessText(x.mode==='duo'?'Voix et écran':modes[x.mode])
   const activityNames=mode=>selected(x).filter(g=>g[2]===mode).map(g=>wellnessText(g[1])).join(', ')
   const activities=x.mode==='duo'?wellnessText('{0} (voix). {1} (écran)',activityNames('voix'),activityNames('ecran')):activityNames(x.mode)
-  const retry=x.canal!=='appel'?'':' '+(x.tentatives==='1'?wellnessText('Un seul appel.'):
-   wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai))
+  const deliveryDetails=wellnessText(wellnessContact[x.mode][x.canal])+retryDetails(x)
   return '<div class="wellRecap">'+
    row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),
     dateText+(firstSessionLine?'<br><span data-first-session>'+firstSessionLine+'</span>':''),[['horaire','Modifier'],['dates','Dates']])+
    row('Votre séance',wellnessText(format),sessionDetail,[['mode','Modifier'],...(x.mode==='voix'?[]:[['position','Position']])])+
    row('Vos exercices',activities,'',[['jeux','Modifier']])+
-   row('Pour vous prévenir',channels[x.canal],wellnessText(wellnessContact[x.mode][x.canal])+retry,[['contact','Modifier']])+
+   row('Pour vous prévenir',channels[x.canal],deliveryDetails,[['contact','Modifier']])+
    '</div><p class="wellSafety">'+wellnessSafety+'</p>'
  }
  function body(x){
@@ -407,7 +406,18 @@ function groupedWellness(core){
  }
  window.setInterval(refreshStart,10000)
  document.addEventListener('visibilitychange',refreshStart)
- return {recapRows,settings,recapItem:()=>[5,data().jours,[data().heure]],revise(){setDone(false);screen=firstIncomplete();editing=false},
+ function retryDetails(x){
+  if(x.canal!=='appel')return ''
+  return ' '+(x.tentatives==='1'?wellnessText('Un seul appel.'):
+   wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai))
+ }
+ function journeyRows(){
+  const rows=recapRows()
+  if(!wellnessScheduling)return rows
+  return rows.filter(({key})=>key!=='tentatives'&&key!=='delai').map(row=>
+   row.key==='canal'?{...row,detail:retryDetails(data()).trim()}:row)
+ }
+ return {recapRows:journeyRows,settings,recapItem:()=>[5,data().jours,[data().heure]],revise(){setDone(false);screen=firstIncomplete();editing=false},
   open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return isDone()}}
 }
 

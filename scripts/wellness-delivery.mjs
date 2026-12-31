@@ -34,7 +34,7 @@ const mocks = {
     marketSender: () => null,
     registeredSenders: () => [],
   },
-  "../lib/vyvaHealthInbound.js": { healthInboundMessages: (p) => p },
+  "../lib/vyvaHealthInbound.js": { healthInboundMessages: (p) => p, healthDeliveryStatuses: () => [] },
   "../lib/contactPolicyStore.js": {
     getContactPolicyForDeployment: async () => ({}),
   },

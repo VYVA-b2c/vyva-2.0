@@ -48,17 +48,27 @@ const origin = "http://127.0.0.1:"+server.address().port;
 const browser = await chromium.launch();
 const errors = [];
 
-async function pageAt(width=1280, old=false) {
+async function pageAt(width=1280, old=false, confirmationRequests) {
   const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",timezoneId:"Europe/Paris",serviceWorkers:"block"});
   await context.routeWebSocket("**/*",route => route.close());
   await context.route("**/*",route => {
     const url = new URL(route.request().url());
     if (url.pathname==="/api/public/wellness/confirm") {
-      calls.push(url.pathname);
-      return route.abort();
+      if (!confirmationRequests || route.request().method() !== "POST") {
+        calls.push(url.pathname);
+        return route.abort();
+      }
+      confirmationRequests.push(route.request().postDataJSON());
+      return route.fulfill({status:202,json:{status:"pending"},headers:{"access-control-allow-origin":origin}});
     }
     return url.origin===origin ? route.continue() : route.abort();
   });
+  if(!confirmationRequests){
+    const script=await readFile(resolve(root,"wellness.js"),"utf8");
+    await context.route(origin+"/wellness.js*",route=>route.fulfill({
+      contentType:"application/javascript",body:script.replace("const wellnessScheduling=true","const wellnessScheduling=false"),
+    }));
+  }
   const page = await context.newPage();
   page.setDefaultTimeout(4500);
   page.on("pageerror",error => errors.push(error.message));
@@ -640,6 +650,32 @@ try {
   await mixed.locator('#journey [data-contact="telephone"]').waitFor();
   assert.equal(await mixed.evaluate(()=>checkinInvite.active()),true);
   await mixed.context().close();
+
+  const confirmations=[];
+  const scheduled=await pageAt(390,false,confirmations);
+  await open(scheduled);
+  await walkthrough(scheduled,{mode:"duo",channel:"appel"});
+  assert.equal(await scheduled.evaluate(()=>wellnessScheduling),true);
+  await proceed(scheduled);
+  await scheduled.locator("#userPhone").fill("+34600000000");
+  await scheduled.locator("#journey .contactNav .medok").click();
+  const schedulePanel=scheduled.locator("#journey .publicSchedule");
+  const preview=scheduled.locator("#journey details").filter({has:scheduled.locator(".practiceLinks")});
+  assert.equal(await preview.locator(".practiceLinks a").first().isVisible(),false);
+  assert.match(await scheduled.locator('#journey article').textContent(),/Réessayer 2 fois/);
+  assert.doesNotMatch(await scheduled.locator('#journey article').textContent(),/Si je ne réponds pas|Intervalle entre/);
+  assert.equal(confirmations.length,0);
+  await preview.locator("summary").click();
+  assert.ok(await preview.locator(".practiceLinks a").first().isVisible());
+  await schedulePanel.locator("button.primary").click();
+  await scheduled.getByRole("heading",{name:"Vérifiez WhatsApp"}).waitFor();
+  assert.equal(confirmations.length,1);
+  assert.deepEqual(confirmations.map(({mode,canal,consent})=>({mode,canal,consent})),[
+    {mode:"duo",canal:"appel",consent:true},
+  ]);
+  assert.match(await scheduled.locator("#journey .nextSteps").textContent(),/Confirmez le message pour activer/);
+  assert.equal(await scheduled.locator("#journey .practiceLinks a").first().isVisible(),false);
+  await scheduled.context().close();
 
   assert.ok(!calls.includes("/api/public/wellness/confirm"));
   assert.deepEqual(errors,[]);

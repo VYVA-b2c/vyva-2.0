@@ -141,8 +141,12 @@ const journey=(()=>{
    const card=document.createElement('article')
    card.innerHTML='<h3><img alt="" src="'+topics[i][0]+'.svg">'+names[i]+'</h3>'
    const rows=modules[i].recapRows?.()||modules[i].recap().split(' — ').map(text=>({text}))
-   for(const {key,text} of rows){
+   for(const {key,text,detail} of rows){
     const p=document.createElement('p');if(i===2)p.dataset.verbatim='';p.textContent=text;card.append(p)
+    if(detail){
+     const delivery=document.createElement('span');delivery.textContent=detail
+     p.append(document.createElement('br'),delivery)
+    }
     if(key==='canal'){
      const change=button(p,'Modifier le mode de réception',()=>open(i,true,true))
      change.dataset.delivery=ids[i]
@@ -156,8 +160,10 @@ const journey=(()=>{
   if(list().includes(5)){
    const note=document.createElement('p');note.className='wellnessNote'
    note.textContent='Bien-être · Ces séances ne sont pas programmées automatiquement.'
-   if(!wellnessScheduling)box.append(note)
-   practice.links(box)
+   if(!wellnessScheduling){
+    box.append(note)
+    practice.links(box)
+   }
    if(onlyWellness()){
     box.querySelector('h2').textContent='Mon programme bien-être'
     button(box,'Revoir mes activités',()=>{home();return 'Retour à la sélection.'})
@@ -190,7 +196,13 @@ const journey=(()=>{
   }
   const paidMed=window.accountProfile?.paidMed&&list().includes(2)
   if(paidMed)window.accountProfile.reviewMed(box)
+  if(wellnessScheduling&&list().includes(5)){
+   const confirmation=document.createElement('p')
+   confirmation.textContent=wellnessText('Confirmez votre programme dans WhatsApp pour activer les séances.')
+   box.append(confirmation)
+  }
   if(!checkinInvite.render(box)&&!paidMed)button(box,'Confirmer mes choix',confirmChoices,'medok')
+  if(wellnessScheduling&&list().includes(5))practice.preview(box)
   button(box,'Revoir mes activités',()=>{home();return 'Retour à la sélection.'})
   focus()
   if(checkinInvite.active())return contacts.availability()||'Vérifiez le récapitulatif. Appuyez sur « Recevoir la confirmation ». Confirmez ensuite dans le message WhatsApp de VYVA. Aucun envoi par la voix.'

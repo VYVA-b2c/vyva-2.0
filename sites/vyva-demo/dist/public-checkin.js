@@ -253,7 +253,11 @@ const checkinInvite=(()=>{
     if(w||hasBrain||total>1)line('p',total>1?'Confirmez chaque programme séparément dans WhatsApp.':w?'Confirmez le message pour activer vos séances bien-être.':'Confirmez dans le message pour activer Brain Coach.')
     else line('p','Appuyez sur « '+({fr:'Confirmer',es:'Confirmar',en:'Confirm',de:'Bestätigen',pt:'Confirmar'})[language]+' » dans le message pour activer '+(channel==='phone'?'vos appels.':'vos messages WhatsApp.'))
     }
-    if(topicsChosen.has(5)){if(!w)line('p','Les séances bien-être ne sont pas programmées automatiquement.');practice.links(panel)}
+    if(w)practice.preview(panel)
+    else if(topicsChosen.has(5)){
+     line('p','Les séances bien-être ne sont pas programmées automatiquement.')
+     practice.links(panel)
+    }
     if(!hasMed)line('small','La demande expire dans 24 h.')
     const back=line('button',words?.[6]||'Revoir mes choix')
     back.onclick=()=>journey.start(false)
