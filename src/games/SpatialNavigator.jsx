@@ -1,3 +1,4 @@
+import { spatialStudySeconds } from "../../shared/spatialStudy";
 import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gameData } from "./shared/gameDataApi";
@@ -63,7 +64,7 @@ const PRACTICE_ROUTES = [
   [{ col: 2, row: 3 }, { col: 2, row: 2 }, { col: 1, row: 2 }, { col: 0, row: 2 }, { col: 0, row: 1 }],
 ];
 
-function practiceMap(language, routeIndex = 0) {
+export function practiceMap(language, routeIndex = 0) {
   const normalizedIndex = ((routeIndex % PRACTICE_ROUTES.length) + PRACTICE_ROUTES.length) % PRACTICE_ROUTES.length;
   return {
     id: null,
@@ -172,7 +173,7 @@ function nextCellsBetween(from, to) {
   return cells;
 }
 
-export default function SpatialNavigator({ userId, onExit }) {
+export default function SpatialNavigator({ userId, onExit, engineMap = undefined, onEngineTrace = undefined }) {
   const { language, t } = useLanguage();
   const gameLanguage = normalizeGameLanguage(language);
   const text = useMemo(() => ({
@@ -205,6 +206,36 @@ export default function SpatialNavigator({ userId, onExit }) {
     readySoon: t("brainGames.spatialNav.readySoon"),
   }), [t]);
   const canvasRef = useRef(null);
+  const doneTap = useRef(null);
+
+  // Some touch browsers suppress the click after a quick canvas stroke.
+  // Keep the native button for keyboard and assistive activation.
+  function beginDoneTap(event) {
+    doneTap.current = event.pointerType === "touch" && event.isPrimary
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp }
+      : null;
+  }
+
+  function trackDoneTap(event) {
+    const tap = doneTap.current;
+    if (tap && (tap.id !== event.pointerId ||
+        Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 10)) {
+      doneTap.current = null;
+    }
+  }
+
+  function finishDoneTap(event) {
+    trackDoneTap(event);
+    const tap = doneTap.current;
+    doneTap.current = null;
+    if (!tap || event.timeStamp - tap.time > 600) return;
+    const button = event.currentTarget;
+    if (!button.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
+    // Allow the native click first. Never send a second trace or activate a detached button.
+    window.setTimeout(() => {
+      if (button.isConnected && !button.disabled && !sessionSavedRef.current) button.click();
+    }, 120);
+  }
   const countdownRef = useRef(null);
   const drawStartedAtRef = useRef(null);
   const isDrawingRef = useRef(false);
@@ -225,7 +256,9 @@ export default function SpatialNavigator({ userId, onExit }) {
   const [savingResult, setSavingResult] = useState(false);
 
   const route = useMemo(() => routeFor(map), [map]);
-  const memoriseSeconds = Math.min(5, Math.max(1, Number(map?.memorise_seconds ?? 5)));
+  const memoriseSeconds = onEngineTrace
+    ? spatialStudySeconds(map?.grid_rows, map?.grid_cols) ?? 5
+    : Math.min(5, Math.max(1, Number(map?.memorise_seconds ?? 5)));
   const countdownRatio = screen === "memorise" ? Math.max(0, Math.min(1, countdown / memoriseSeconds)) : 1;
 
   useEffect(() => {
@@ -397,8 +430,15 @@ export default function SpatialNavigator({ userId, onExit }) {
   }, [gameLanguage, loadMap, map?.difficulty_tier, text.practiceNote, userId, userState]);
 
   useEffect(() => {
+    if (onEngineTrace) {
+      if (engineMap) {
+        setMap(engineMap);
+        setScreen("intro");
+      }
+      return;
+    }
     void loadGame();
-  }, [loadGame]);
+  }, [engineMap, loadGame, onEngineTrace]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -666,16 +706,22 @@ export default function SpatialNavigator({ userId, onExit }) {
   const submitPath = useCallback(async () => {
     if (!map || drawnPath.length < 3 || savingResult) return;
     setSavingResult(true);
+    if (onEngineTrace) {
+      if (sessionSavedRef.current) return;
+      sessionSavedRef.current = true;
+      await onEngineTrace({path:drawnPath});
+      return;
+    }
     const result = computeScore(drawnPath, map);
     setSessionResult(result);
     await saveSession(result, false);
     await updateUserState(result);
     setScreen("result");
     setSavingResult(false);
-  }, [drawnPath, map, saveSession, savingResult, updateUserState]);
+  }, [drawnPath, map, onEngineTrace, saveSession, savingResult, updateUserState]);
 
   const saveAbandonedIfNeeded = useCallback(async () => {
-    if (!map || sessionSavedRef.current) return;
+    if (onEngineTrace || !map || sessionSavedRef.current) return;
     const shouldSave = latestRef.current.screen === "memorise" || latestRef.current.screen === "draw";
     if (!shouldSave) return;
     await saveSession({
@@ -685,7 +731,7 @@ export default function SpatialNavigator({ userId, onExit }) {
       drawTimeSeconds: null,
       score: 0,
     }, true);
-  }, [map, saveSession]);
+  }, [map, onEngineTrace, saveSession]);
 
   const handleExit = useCallback(async () => {
     window.clearInterval(countdownRef.current);
@@ -920,7 +966,11 @@ export default function SpatialNavigator({ userId, onExit }) {
             <>
               <p className="spatial-hint">{text.drawHint}</p>
               {drawnPath.length >= 3 && (
-                <button className="spatial-primary-button" type="button" onClick={submitPath} disabled={savingResult}>
+                <button className="spatial-primary-button" type="button" onClick={submitPath} disabled={savingResult}
+                  onPointerDown={onEngineTrace ? beginDoneTap : undefined}
+                  onPointerMove={onEngineTrace ? trackDoneTap : undefined}
+                  onPointerCancel={onEngineTrace ? () => { doneTap.current = null; } : undefined}
+                  onPointerUp={onEngineTrace ? finishDoneTap : undefined}>
                   {text.done}
                 </button>
               )}

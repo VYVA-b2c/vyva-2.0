@@ -13,7 +13,7 @@ function label(x: unknown): x is string {
     x.length <= 160 &&
     x.trim().length > 0 &&
     x === x.trim() &&
-    Array.from(x).every(char => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127)
+    !Array.from(x).some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)
   );
 }
 function numberValue(x: unknown): x is number {

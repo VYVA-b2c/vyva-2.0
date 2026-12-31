@@ -18,7 +18,7 @@ export type StoryPayload = StoryRecallPayload;
 
 type RetellScore = { covered: number[]; not_covered: number[]; covered_count: number; total_count: number; error: string | null };
 type StoryRecallResult = { score: number; accuracy: number; mistakes: number; durationSeconds: number; correctAnswers: number; totalQuestions: number; coveredFacts: string[]; missedFacts: string[]; scoringError: string | null; scoringMode: "composite" | "quiz_fallback" };
-type Props = { plan: Recommendation; localizedVariant: MemoryGameVariantContent; gamePrompt: string; cognitiveDomain: CognitiveDomain; userId: string; language: LanguageCode; t: (path: string, fallback?: string) => string; onBack: () => void; showBackButton?: boolean; onOpenRecommended: () => void; onOpenNextLevel: () => void | Promise<void>; onOpenSameGame: (levelOverride?: number) => void | Promise<void>; actionLoading: "recommended" | "repeat" | "nextLevel" | null };
+type Props = { onScheduledTrace?:(input:{answers:number[],retellText:string})=>void|Promise<void>; plan: Recommendation; localizedVariant: MemoryGameVariantContent; gamePrompt: string; cognitiveDomain: CognitiveDomain; userId: string; language: LanguageCode; t: (path: string, fallback?: string) => string; onBack: () => void; showBackButton?: boolean; onOpenRecommended: () => void; onOpenNextLevel: () => void | Promise<void>; onOpenSameGame: (levelOverride?: number) => void | Promise<void>; actionLoading: "recommended" | "repeat" | "nextLevel" | null };
 type StoryCopy = Record<string, string>;
 type Translate = Props["t"];
 
@@ -70,14 +70,14 @@ export function calculateStoryRecallMetrics(params: { level: number; startedAt: 
 
 function factList(indices: number[], facts: string[]) { return indices.map((index) => facts[index - 1]).filter((fact): fact is string => Boolean(fact)); }
 
-export default function StoryRecallGame({ plan, localizedVariant, cognitiveDomain, userId, language, t, onBack, showBackButton = true, onOpenSameGame, actionLoading }: Props) {
+export default function StoryRecallGame({ onScheduledTrace, plan, localizedVariant, cognitiveDomain, userId, language, t, onBack, showBackButton = true, onOpenSameGame, actionLoading }: Props) {
   const [searchParams] = useSearchParams();
   const requestedTheme = searchParams.get("theme");
   const requestedChallenge = searchParams.get("challenge");
   const initialTheme: StoryThemeChoice = requestedTheme === "surprise" || STORY_THEME_IDS.includes(requestedTheme as StoryThemeId) ? requestedTheme as StoryThemeChoice : "surprise";
   const initialDifficulty: StoryDifficultyChoice = requestedChallenge === "gentle" || requestedChallenge === "stretch" ? requestedChallenge : "recommended";
   const copy = uiCopy[language];
-  const [phase, setPhase] = useState<"setup" | "read" | "quiz" | "retell" | "result">("setup");
+  const [phase, setPhase] = useState<"setup" | "read" | "quiz" | "retell" | "result">(onScheduledTrace ? "read" : "setup");
   const [themeChoice, setThemeChoice] = useState<StoryThemeChoice>(initialTheme);
   const [difficultyChoice, setDifficultyChoice] = useState<StoryDifficultyChoice>(initialDifficulty);
   const [activePlan, setActivePlan] = useState(plan);
@@ -94,10 +94,12 @@ export default function StoryRecallGame({ plan, localizedVariant, cognitiveDomai
   const { scoreRetell } = useAIScoring();
   const { speakText, stopTts, playbackStatus, isTtsSpeaking, isTtsSupported } = useTtsReadout();
   const payload = useMemo(() => getStoryPayload(activeContent), [activeContent]);
-  const questions = payload.choiceQuestions;
+  const questions = onScheduledTrace
+    ? activeContent.payload.choiceQuestions as Pick<StoryRecallQuestion,"prompt"|"options">[]
+    : payload.choiceQuestions;
   const selectedAnswer = answers[questionIndex];
   const currentQuestion = questions[questionIndex] ?? null;
-  const correctQuestionCount = questions.reduce((total, question, index) => total + (answers[index] === question.answerIndex ? 1 : 0), 0);
+  const correctQuestionCount = payload.choiceQuestions.reduce((total, question, index) => total + (answers[index] === question.answerIndex ? 1 : 0), 0);
   const previewLevel = applyStoryDifficultyChoice(plan.level, difficultyChoice);
   const displayedBand = getBrainCoachLevelBand(previewLevel);
   const displayedStep = ((previewLevel - 1) % 5) + 1;
@@ -129,13 +131,18 @@ export default function StoryRecallGame({ plan, localizedVariant, cognitiveDomai
   const submitRetell = async (noMoreRecall = false) => {
     const trimmed = noMoreRecall ? "" : retellText.trim();
     setSaving(true);
+    if(onScheduledTrace){
+      try { await onScheduledTrace({answers,retellText:trimmed}); }
+      catch { setSaving(false);setMessage(t("brainCoach.runner.unavailable","Please try again.")); }
+      return;
+    }
     const retellScore: RetellScore = trimmed ? await scoreRetell(trimmed, payload.keyFacts, language) : { covered: [], not_covered: payload.keyFacts.map((_, index) => index + 1), covered_count: 0, total_count: payload.keyFacts.length, error: null };
     const metrics = calculateStoryRecallMetrics({ level: activePlan.level, startedAt, questionCount: questions.length, correctQuestionCount, retellScore });
     const scoringMode = retellScore.error ? "quiz_fallback" : "composite";
     const coveredFacts = retellScore.error ? [] : factList(retellScore.covered, payload.keyFacts);
     const missedFacts = retellScore.error ? [] : factList(retellScore.not_covered, payload.keyFacts);
     try {
-      await saveGameResult({ userId, gameType: activePlan.gameType, cognitiveDomain, variantId: activePlan.variantId, level: activePlan.level, score: metrics.score, accuracy: metrics.accuracy, mistakes: metrics.mistakes, durationSeconds: metrics.durationSeconds, completedAt: new Date().toISOString(), language, metadata: { storyId: payload.storyId, themeId: payload.themeId, adaptiveBaseline: plan.level, playedLevel: activePlan.level, difficultyChoice, questionKinds: questions.map((question, index) => ({ kind: question.kind, correct: answers[index] === question.answerIndex })), recalledFactCount: coveredFacts.length, totalFactCount: payload.keyFacts.length, scoringMode, retellInput: noMoreRecall ? "no_more_recall" : "typed" } });
+      await saveGameResult({ userId, gameType: activePlan.gameType, cognitiveDomain, variantId: activePlan.variantId, level: activePlan.level, score: metrics.score, accuracy: metrics.accuracy, mistakes: metrics.mistakes, durationSeconds: metrics.durationSeconds, completedAt: new Date().toISOString(), language, metadata: { storyId: payload.storyId, themeId: payload.themeId, adaptiveBaseline: plan.level, playedLevel: activePlan.level, difficultyChoice, questionKinds: payload.choiceQuestions.map((question, index) => ({ kind: question.kind, correct: answers[index] === question.answerIndex })), recalledFactCount: coveredFacts.length, totalFactCount: payload.keyFacts.length, scoringMode, retellInput: noMoreRecall ? "no_more_recall" : "typed" } });
       setThemesExplored((current) => Array.from(new Set([...current, payload.themeId])));
       setResult({ ...metrics, correctAnswers: correctQuestionCount, totalQuestions: questions.length, coveredFacts, missedFacts, scoringError: retellScore.error, scoringMode });
       setPhase("result");
@@ -246,7 +253,7 @@ function AudioControls({ copy, story, language, isSpeaking, isLoading, speak, st
 }
 
 function QuizScreen({ header, question, questionIndex, questionCount, selectedAnswer, answers, setAnswers, message, setMessage, accent, surface, t, onContinue }: {
-  header: ReactNode; question: StoryRecallQuestion; questionIndex: number; questionCount: number; selectedAnswer?: number; answers: number[];
+  header: ReactNode; question: Pick<StoryRecallQuestion,"prompt"|"options">; questionIndex: number; questionCount: number; selectedAnswer?: number; answers: number[];
   setAnswers: Dispatch<SetStateAction<number[]>>; message: string | null; setMessage: Dispatch<SetStateAction<string | null>>;
   accent: string; surface: string; t: Translate; onContinue: () => void;
 }) {

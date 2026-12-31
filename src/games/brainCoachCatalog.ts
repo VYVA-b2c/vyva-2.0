@@ -538,7 +538,7 @@ export const BRAIN_COACH_ACTIVITY_CATALOG: BrainCoachActivityDefinition[] = [
     route: "/face-name-match",
     testId: "brain-coach-activity-face-name-match",
     titleKey: "brainGames.faceName.title",
-    title: "Face-Name Match",
+    title: "Faces and Names",
     descriptionKey: "brainGames.faceName.subtitle",
     description: "Learn the names. Then remember them.",
     trainsKey: "brainCoach.activities.faceNameMatch.trains",
