@@ -97,7 +97,7 @@ function writeAllResults(results: GameResult[]) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
 }
 
-const localStorageAdapter: GameStorageAdapter = {
+export const localStorageAdapter: GameStorageAdapter = {
   async saveGameResult(result) {
     const normalized = normalizeResult(result);
     const results = readAllResults();
@@ -125,7 +125,7 @@ const localStorageAdapter: GameStorageAdapter = {
   },
 };
 
-function resultToSessionPayload(result: GameResult) {
+export function resultToSessionPayload(result: GameResult) {
   const normalized = normalizeResult(result);
   return {
     activityType: normalized.gameType,
@@ -149,7 +149,7 @@ function resultToSessionPayload(result: GameResult) {
   };
 }
 
-function sessionToGameResult(session: CognitiveSessionDto, fallbackUserId: string): GameResult {
+export function sessionToGameResult(session: CognitiveSessionDto, fallbackUserId: string): GameResult {
   const metadata = session.metadata ?? {};
   const variantId = typeof metadata.variantId === "string"
     ? metadata.variantId
