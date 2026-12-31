@@ -1,5 +1,5 @@
 // Enable only after the backend, webhook and all Utility templates are ready.
-const wellnessScheduling=false
+const wellnessScheduling=true
 const wellnessCatalog=[
   ['garden','Respiration guidée','voix','Une voix donne le rythme du souffle.','assis'],
   ['relax','Relaxation','voix','Une pause pour relâcher les tensions.','assis'],
