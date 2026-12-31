@@ -346,6 +346,7 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch", unsc
   let play: { expires: number; marks: Record<string, unknown>[] } | undefined;
   let playHash: string | undefined;
   const reports = new Map<string, { expires: number }>();
+  const claims = new Set<string>();
   query.mockImplementation(async (sql: string, args: unknown[]) => {
     if (sql.startsWith("select id,metadata") && sql.includes("metadata->'active'->>'ticket'")) {
       return { rows: schedule.active && schedule.active.ticket === args[1] && schedule.active.expires > Number(args[2])
@@ -371,9 +372,12 @@ function playFixture(language = "en", channel = "whatsapp", mode = "touch", unsc
       return { rows: [{ id: playId }] };
     }
     if (sql.startsWith("select metadata") && args[0] === scheduleId) return { rows: [{ metadata: schedule }] };
-    if (sql.startsWith("insert into communications_log") && args[1] === scheduledReportPurpose) {
-      reports.set(args[0] as string, JSON.parse(args[2] as string));
-      return { rows: [] };
+    if (sql.startsWith("insert into communications_log") && args[2] === scheduledReportPurpose) {
+      const [id, recipient, , metadata] = args as string[];
+      if (claims.has(id)) return { rows: [] };
+      claims.add(id);
+      reports.set(recipient, JSON.parse(metadata));
+      return { rows: [{ id }] };
     }
     if (sql.startsWith("select metadata") && args[0] === scheduledReportPurpose) {
       const metadata = reports.get(args[1] as string);
@@ -447,6 +451,11 @@ describe("demo Brain Coach scheduled reports", () => {
     await readBrainReport({ body: { token } }, report);
     expect(report.json).toHaveBeenCalledWith({ language, date: new Date(now).toISOString(),
       rows: [{ activity: "sequence_memory", level: 4, correct: 100, possible: 100 }] });
+    optedOut.mockResolvedValueOnce(true);
+    const revoked = response();
+    await readBrainReport({ body: { token } }, revoked);
+    expect(revoked.sendStatus).toHaveBeenCalledWith(404);
+    expect(revoked.json).not.toHaveBeenCalled();
     const used = response();
     await previewBrain({ body: { ticket: demoTicket } }, used);
     expect(used.sendStatus).toHaveBeenCalledWith(410);
