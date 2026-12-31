@@ -96,7 +96,12 @@ function RecentSessionRow({ session }: { session: BrainCoachSession }) {
   const dateTime = recentSessionDateLabel(session.playedAt, language, t);
   return (
     <li className="py-3">
-      <p className="text-[18px] font-bold leading-tight">{game ? t(game.titleKey, game.title) : activityLabel(session.activityType)}</p>
+      <p className="text-[18px] font-bold leading-tight">{game ? t(game.titleKey, game.title) : activityLabel(session.activityType, language)}</p>
+      {session.source === "think_touch" && (
+        <p className="mt-1 text-[16px] font-semibold">
+          {t("common.level", "Level")} {session.difficulty} · {session.score} / 5 · {session.accuracyPct}%
+        </p>
+      )}
       <p className="mt-1 text-[16px] font-medium leading-snug opacity-85">
         {dateTime && dateTime + " · "}{translatedArea(t, session.domain)}
       </p>

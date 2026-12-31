@@ -1677,29 +1677,33 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
   }
 
   const data = parsed.data;
+  // Only the server-scored Touch handler may issue these results.
+  if (["odd_one_out_touch", "number_sequence_touch"].includes(data.activityType) ||
+      data.clientResultId?.startsWith("think-touch:") || data.source === "think_touch") {
+    return res.status(400).json({ error: "Server-scored activity." });
+  }
 
   try {
     const ctx = await loadCognitiveSessionDb();
     const { db, cognitiveSessionIndex, and, eq } = ctx;
 
-    if (data.clientResultId) {
-      const [existing] = await db
-        .select()
-        .from(cognitiveSessionIndex)
+    const findExisting = async (clientResultId: string) => {
+      const [existing] = await db.select().from(cognitiveSessionIndex)
         .where(and(
           eq(cognitiveSessionIndex.userId, req.user!.id),
-          eq(cognitiveSessionIndex.clientResultId, data.clientResultId),
-        ))
-        .limit(1);
-
-      if (existing) {
-        return res.json({ session: normalizeProgressSession(existing) });
-      }
+          eq(cognitiveSessionIndex.clientResultId, clientResultId),
+        )).limit(1);
+      return existing;
+    };
+    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory") ? data.clientResultId : null;
+    if (data.clientResultId && !recallRetryKey) {
+      const existing = await findExisting(data.clientResultId);
+      if (existing) return res.json({ session: normalizeProgressSession(existing) });
     }
 
     const completed = data.completed && !data.abandoned;
     const measured = completed && !noPerformance(data.activityType);
-    const [session] = await db
+    const insert = db
       .insert(cognitiveSessionIndex)
       .values({
         userId: req.user!.id,
@@ -1721,8 +1725,20 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         sourceSessionId: data.sourceSessionId ?? null,
         clientResultId: data.clientResultId ?? null,
         metadata: data.metadata,
-      })
-      .returning();
+      });
+    // The unique index arbitrates concurrent deliveries. Only the winner updates the daily plan.
+    const [session] = await (recallRetryKey
+      ? insert.onConflictDoNothing({
+          target: [cognitiveSessionIndex.userId, cognitiveSessionIndex.clientResultId],
+        })
+      : insert).returning();
+    if (!session && recallRetryKey) {
+      const existing = await findExisting(recallRetryKey);
+      if (!existing || existing.activityType !== data.activityType) {
+        return res.status(409).json({ error: "Session identifier conflict." });
+      }
+      return res.json({ session: normalizeProgressSession(existing) });
+    }
 
     await syncSessionToDailyPlan(ctx, req.user!.id, session).catch((error) => {
       console.warn("[games] Daily Brain Coach plan completion sync failed:", error);
@@ -1745,6 +1761,28 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
     const conditions = [eq(cognitiveSessionIndex.userId, req.user!.id)];
     if (days !== null && days > 0) {
       conditions.push(gte(cognitiveSessionIndex.playedAt, new Date(Date.now() - days * 24 * 60 * 60 * 1000)));
+    }
+    // Word Recall and Sequences reconstruct progress from complete histories. Keep the existing
+    // mixed-family response and limits unchanged for every other caller.
+    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory")) {
+      const { sql } = await import("drizzle-orm");
+      const table = cognitiveSessionIndex;
+      conditions.push(eq(table.activityType, req.query.activityType));
+      if (req.query.cursor !== undefined) {
+        const cursor = z.string().uuid().safeParse(req.query.cursor);
+        if (!cursor.success) return res.status(400).json({ error: "Invalid history cursor." });
+        // Preserve PostgreSQL timestamp precision across pages, including tied rows.
+        const [boundary] = await db.select({ time: sql<string>`${table.playedAt}::text` })
+          .from(table).where(and(...conditions, eq(table.id, cursor.data))).limit(1);
+        if (!boundary) return res.status(400).json({ error: "Invalid history cursor." });
+        conditions.push(sql`(${table.playedAt}, ${table.id}) < (${boundary.time}::timestamptz, ${cursor.data}::uuid)`);
+      }
+      const rows = await db.select().from(table).where(and(...conditions))
+        .orderBy(desc(table.playedAt), desc(table.id)).limit(limit + 1);
+      return res.json({
+        sessions: rows.slice(0, limit).map(normalizeProgressSession),
+        nextCursor: rows.length > limit ? rows[limit - 1].id : null,
+      });
     }
     if (family === "memory") {
       conditions.push(inArray(cognitiveSessionIndex.activityType, [...MEMORY_ACTIVITY_TYPES]));

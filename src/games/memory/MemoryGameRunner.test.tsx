@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setLanguage } from "@/i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { recallCopy } from "./WordRecallStatus";
+import { setLanguage, translate } from "@/i18n";
 import { getGameHistory, saveGameResult } from "./gameStorage";
 import type { GameResult } from "./types";
 import MemoryGameRunner, { createWordRecallNumberChallenge, getWordRecallRequiredCount, scoreWordRecallChoices } from "./MemoryGameRunner";
@@ -61,6 +62,7 @@ function renderMemoryGame(initialEntry: string) {
 }
 
 function renderWordRecall() {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({sessions:[]}))));
   return renderMemoryGame("/memory-games/word_recall?level=1&variant=word_recall-l1-v1");
 }
 
@@ -127,11 +129,12 @@ async function completeEightPairVisualMemoryBoard() {
 }
 
 describe("MemoryGameRunner word recall", () => {
-  it("uses achievable whole-word progression targets", () => {
-    expect(getWordRecallRequiredCount(3)).toBe(2);
-    expect(getWordRecallRequiredCount(4)).toBe(3);
-    expect(getWordRecallRequiredCount(5)).toBe(4);
-    expect(getWordRecallRequiredCount(6)).toBe(5);
+  afterEach(() => vi.unstubAllGlobals());
+  it("requires every word to progress", () => {
+    expect(getWordRecallRequiredCount(3)).toBe(3);
+    expect(getWordRecallRequiredCount(4)).toBe(4);
+    expect(getWordRecallRequiredCount(5)).toBe(5);
+    expect(getWordRecallRequiredCount(6)).toBe(6);
   });
 
   it("penalizes selecting distractors instead of awarding full accuracy", () => {
@@ -212,7 +215,59 @@ describe("MemoryGameRunner word recall", () => {
     window.localStorage.clear();
   });
 
-  it("keeps the next-level action available when result persistence is still pending", async () => {
+  it.each([
+    ["en", "Start game", "Blue", "Hide words"],
+    ["es", "Empezar juego", "Azul", "Ocultar palabras"],
+    ["fr", "Commencer", "Bleu", "Masquer les mots"],
+    ["de", "Spiel starten", "Blau", "Wörter ausblenden"],
+    ["it", "Inizia il gioco", "Blu", "Nascondi le parole"],
+    ["pt", "Começar o jogo", "Azul", "Ocultar palavras"],
+  ] as const)("%s restores every earned stage from account history and completes six words", async (language, start, blue, hide) => {
+    setLanguage(language);
+    const t = (key: string) => translate(language, "wordRecall." + key);
+    const heading = (n: number) => t("memorizeLabel").replace("{{count}}", String(n));
+    const sessions: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/auth/me") return Response.json({ id: "user-1" });
+      if (url.startsWith("/api/games/history")) return Response.json({ sessions: [...sessions].reverse() });
+      if (url !== "/api/games/sessions" || init?.method !== "POST") throw Error("Unexpected request");
+      const session = { ...JSON.parse(String(init.body)), userId: "user-1" };
+      sessions.push(session);
+      return Response.json({ session });
+    }));
+    const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+    for (let n = 3; n <= 6; n++) {
+      localStorage.clear();
+      const page = renderMemoryGame("/memory-games/word_recall");
+      const { txt } = recallCopy(language, n);
+      await screen.findByText(txt("stage"));
+      await click(start);
+      for (const [i, streak] of [1, 2, 0, 1, 2, 3].entries()) {
+        await screen.findByRole("heading", { name: heading(n) });
+        const words = Array.from(page.container.querySelectorAll('section span[class*="text-[21px]"]'),
+          node => node.textContent!);
+        expect(words).toHaveLength(n);
+        await click(hide);
+        if (n > 3) await click(n === 5 ? blue : t("continueButton"));
+        for (const word of words.slice(0, i === 2 ? n - 1 : n)) await click(word);
+        await click(t("continueButton"));
+        await screen.findByText(txt("saved"));
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", String(streak));
+        if (i < 5) await click(txt("keepGoing"));
+      }
+      if (n < 6) {
+        await click(txt("advance"));
+        await screen.findByRole("heading", { name: heading(n + 1) });
+      } else {
+        expect(screen.getByText(txt("mastered"))).toBeInTheDocument();
+      }
+      page.unmount();
+    }
+    expect(sessions).toHaveLength(24);
+    expect(new Set(sessions.map(s => s.clientResultId)).size).toBe(24);
+  }, 30000);
+
+  it("shows one earned round and the device-only save while the server is pending", async () => {
     renderWordRecall();
 
     fireEvent.click(await screen.findByRole("button", { name: "Start game" }));
@@ -229,21 +284,18 @@ describe("MemoryGameRunner word recall", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(await screen.findByText("3/3")).toBeInTheDocument();
-    expect(screen.getByText(/building the base/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Another round" })).not.toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Same theme" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New theme" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play another game" })).not.toBeDisabled();
-    expect(screen.queryByText("Themes explored")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Play again" })).not.toBeInTheDocument();
-    expect(saveGameResult).toHaveBeenCalledWith(expect.objectContaining({
-      userId: "user-1",
-      gameType: "word_recall",
-      cognitiveDomain: "episodic_memory",
-      variantId: "word_recall-l1-v1",
-      language: "en",
-      metadata: expect.objectContaining({ themeId: "food", wordCount: 3, correctCount: 3 }),
-    }));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByText(/2 more to level up/)).toBeInTheDocument();
+    expect(screen.getByRole("button", {name:"Play again"})).not.toBeDisabled();
+    expect(screen.getByText(/Sync pending/)).toBeInTheDocument();
+    expect(screen.queryByRole("button",{name:"Move to 4 words"})).not.toBeInTheDocument();
+    expect(screen.queryByText(/Recall all 3 words/)).not.toBeInTheDocument();
+    expect(screen.getByText("New theme")).not.toBeVisible();
+    expect(screen.getByRole("dialog").querySelector("dl")).toBeNull();
+    const key=Object.keys(localStorage).find(key=>key.startsWith("vyva.recall.v1.user-1:pending:"));
+    expect(JSON.parse(localStorage.getItem(key!)!)).toMatchObject({
+      userId:"user-1",gameType:"word_recall",language:"en",metadata:{themeId:"food",wordCount:3,correctCount:3}
+    });
   });
 
   it("runs Connections through study, neutral reset, deferred recall, and review", async () => {
@@ -461,3 +513,47 @@ describe("MemoryGameRunner word recall", () => {
     expect(screen.queryByText(/Level 41/)).not.toBeInTheDocument();
   }, 10_000);
 });
+
+it.each(["en","es","fr","de","it","pt"] as const)("Sequences in %s restores each level, hides future answers and requires perfect rounds",async language=>{
+  setLanguage(language);
+  vi.useFakeTimers();
+  const sessions: Record<string,unknown>[]=[];
+  vi.stubGlobal("fetch",async(url:string,init?:RequestInit)=>{
+    if(url==="/api/auth/me")return Response.json({id:"user-1"});
+    if(url.includes("activityType=sequence_memory"))return Response.json({sessions:[...sessions].reverse(),nextCursor:null});
+    if(url!=="/api/games/sessions")throw Error("Unexpected route");
+    const session={...JSON.parse(String(init?.body)),userId:"user-1"};
+    sessions.push(session);
+    return Response.json({session});
+  });
+  const tick=async(ms=0)=>act(async()=>{await vi.advanceTimersByTimeAsync(ms)});
+  try{
+    for(let n=3;n<=8;n++){
+      localStorage.clear();
+      localStorage.setItem("sequenceMemory:tutorialSeen:v1:user-1","true");
+      const page=renderRhythmTap();
+      await tick();
+      const {txt}=recallCopy(language,n,undefined,true);
+      expect(screen.getByText(txt("stage"))).toBeInTheDocument();
+      for(const streak of [1,2,0,1,2,3]){
+        await tick(3400+1160*(n-1)+100);
+        const tiles=()=>Array.from(page.container.querySelectorAll<HTMLButtonElement>("button[aria-disabled]")).filter(t=>/^[1234]$/.test(t.textContent??""));
+        const pattern=Array.from(page.container.querySelectorAll("section div.border.shadow-sm")).map(e=>Number(e.textContent));
+        expect(pattern).toHaveLength(n);
+        await tick(1500);
+        const buttons=tiles();
+        expect(buttons.length).toBe(4);
+        expect(page.container.querySelector("section div.border.shadow-sm")).toBeNull();
+        for(const pos of streak?pattern:[pattern[0]%4+1])fireEvent.click(buttons[pos-1]);
+        await tick();
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow",String(streak));
+        expect(screen.getByText(txt("saved"))).toBeInTheDocument();
+        if(streak!==3)fireEvent.click(screen.getByRole("button",{name:txt("keepGoing")}));
+      }
+      if(n<8)expect(screen.getByRole("button",{name:txt("advance")})).toBeInTheDocument();
+      else expect(screen.getByText(txt("mastered"))).toBeInTheDocument();
+      page.unmount();
+    }
+    expect(sessions).toHaveLength(36);
+  }finally{vi.useRealTimers();vi.unstubAllGlobals();localStorage.clear()}
+},40000);

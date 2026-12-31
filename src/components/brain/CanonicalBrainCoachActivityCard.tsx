@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { BRAIN_COACH_SHELL_CONTRACT } from "./brainCoachPresentation";
 
 type ActivityCardProps = {
+  lightOnly?: boolean;
   activity: BrainCoachActivityDefinition;
   title?: string;
   featured?: boolean;
@@ -16,9 +17,9 @@ type ActivityCardProps = {
   onClick: () => void;
 };
 
-export function CanonicalBrainCoachActivityCard({ activity, title, featured, buttonRef, onClick }: ActivityCardProps) {
+export function CanonicalBrainCoachActivityCard({ activity, title, featured, buttonRef, onClick, lightOnly }: ActivityCardProps) {
   const { t } = useLanguage();
-  const { isDark } = useHomeMasterTheme();
+  const isDark = useHomeMasterTheme().isDark && !lightOnly;
   const copy = getBrainCoachActivityDisplay(activity, t);
   const descriptionId = useId();
   const testId = featured ? "memory-recommended-card" : activity.testId;

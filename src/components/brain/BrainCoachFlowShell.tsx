@@ -13,6 +13,7 @@ import {
 } from "./brainCoachPresentation";
 
 type BrainCoachFlowShellProps = {
+  lightOnly?: boolean;
   title: ReactNode;
   headerTitle?: ReactNode;
   subtitle?: ReactNode;
@@ -37,6 +38,7 @@ type BrainCoachFlowShellProps = {
 
 export function BrainCoachFlowShell({
   title,
+  lightOnly,
   headerTitle,
   subtitle,
   backLabel = "Back",
@@ -53,7 +55,7 @@ export function BrainCoachFlowShell({
   sceneLayout = "activity_grid",
 }: BrainCoachFlowShellProps) {
   const navigate = useNavigate();
-  const { isDark } = useHomeMasterTheme();
+  const isDark = useHomeMasterTheme().isDark && !lightOnly;
   const { size: readableTextSize } = useReadableTextSize();
   const backAriaLabel = typeof backLabel === "string" ? backLabel : "Back";
   const topbarTitle = headerTitle ?? title;

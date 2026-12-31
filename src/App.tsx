@@ -99,6 +99,7 @@ const MemoryGameRunner = lazy(() => import("./games/memory/MemoryGameRunner"));
 const DualTaskWalk = lazy(() => import("./games/DualTaskWalk"));
 const CategorySort = lazy(() => import("./games/CategorySort"));
 const NumberTrails = lazy(() => import("./games/NumberTrails"));
+const TouchPilot = lazy(() => import("./pages/TouchPilot"));
 const BrainCoachProgramRunner = lazy(() => import("./games/shared/BrainCoachProgramRunner"));
 const RememberLater = lazy(() => import("./games/RememberLater"));
 const CuriousMinds = lazy(() => import("./games/CuriousMinds"));
@@ -1529,7 +1530,9 @@ const App = () => (
                   <Route path="/mind-memory" element={<AppShell><MindMemoryScreen /></AppShell>} />
                   <Route path="/brain-coach/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
                   <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
-                  <Route path="/brain-coach/think" element={<AppShell><ExecutiveFunctionPage /></AppShell>} />
+                  <Route path="/brain-coach/think/tester" element={<Navigate replace to="/brain-coach/think" />} />
+                  <Route path="/brain-coach/think/play/:game" element={<AppShell><TouchPilot /></AppShell>} />
+                  <Route path="/brain-coach/think" element={<AppShell><TouchPilot hub /></AppShell>} />
                   <Route path="/brain-coach/calm" element={<AppShell><SensesPage /></AppShell>} />
                   <Route path="/brain-coach/program/:programKey" element={<AppShell><BrainCoachProgramRoute /></AppShell>} />
                   <Route path="/brain-coach/activity/:activityId" element={<BrainCoachActivityRoute />} />
