@@ -1,3 +1,6 @@
+import { WordRecallStatus, recallCopy, recallResultProps } from "./WordRecallStatus";
+import { freshRecall, legacyLevel, recallPolicy } from "./wordRecallProgress";
+import { useRecallJournal } from "./wordRecallJournal";
 import { CoachIntro, CoachCue } from "../shared/CoachIntro";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,7 +31,6 @@ import {
   getBrainCoachModule,
 } from "../brainCoachCatalog";
 import {
-  getBrainCoachProgressLabel,
   getBrainCoachSupportiveProgressCopy,
 } from "../shared/brainCoachProgression";
 import { getGameHistory, saveGameResult } from "./gameStorage";
@@ -155,6 +157,12 @@ type CompletionDetails = {
   cueLabel?: string;
 };
 
+const recallColors = {
+  en: ["Orange", "Blue", "Green"], es: ["Naranja", "Azul", "Verde"],
+  fr: ["Orange", "Bleu", "Vert"], de: ["Orange", "Blau", "Grün"],
+  it: ["Arancione", "Blu", "Verde"], pt: ["Laranja", "Azul", "Verde"],
+} as const;
+
 type WordRecallDistractionType = "count_backwards" | "choose_blue" | "breathe_continue" | "number_order";
 type WordRecallThemeId = "home" | "garden" | "food" | "travel" | "community";
 type WordRecallThemeChoice = WordRecallThemeId | "surprise";
@@ -174,14 +182,14 @@ const WORD_RECALL_UI: Record<string, Record<string, string>> = {
   it: { theme: "Scegli un tema", surprise: "Sorprendimi", sameTheme: "Stesso tema", newTheme: "Nuovo tema", anotherRound: "Un altro giro", playAnotherGame: "Gioca a un altro gioco", stamp: "Timbro del tema", explored: "temi esplorati", order: "Scegli le parole nell’ordine in cui le hai viste.", first: "Scegli per prima la prima parola che hai visto.", category: "Guarda bene: ora le opzioni sono più simili.", numberOrder: "Tocca i numeri dal più piccolo al più grande.", strong: "Hai ricordato tutto il gruppo.", almost: "Un ottimo inizio: le parole restanti sono pronte per un altro sguardo.", gentle: "Ogni tentativo offre un esercizio utile alla memoria.", milestone: "La tua collezione di temi sta crescendo molto bene.", levelUnlocked: "Hai sbloccato il livello {level}. Tocca Livello {level} per continuare con lo stesso tema.", levelNeeded: "Ricorda almeno {required} parole su {total} per sbloccare il livello {level}. Scegli Un altro giro per riprovare.", masteryComplete: "Hai raggiunto l’ultimo livello. Scegli Un altro giro per continuare ad allenarti." },
   pt: { theme: "Escolha um tema", surprise: "Surpreenda-me", sameTheme: "Mesmo tema", newTheme: "Novo tema", anotherRound: "Outra ronda", playAnotherGame: "Jogar outro jogo", stamp: "Selo do tema", explored: "temas explorados", order: "Escolha as palavras pela ordem em que as viu.", first: "Escolha primeiro a primeira palavra que viu.", category: "Observe com atenção: as opções são agora mais semelhantes.", numberOrder: "Toque nos números do menor para o maior.", strong: "Recordou todo o grupo.", almost: "Um bom começo — as palavras restantes estão prontas para outra tentativa.", gentle: "Cada tentativa oferece uma prática útil para a memória.", milestone: "A sua coleção de temas está a crescer muito bem.", levelUnlocked: "O nível {level} está desbloqueado. Toque em Nível {level} para continuar com o mesmo tema.", levelNeeded: "Recorde pelo menos {required} de {total} palavras para desbloquear o nível {level}. Escolha Outra ronda para tentar novamente.", masteryComplete: "Chegou ao último nível. Escolha Outra ronda para continuar a praticar." },
 };
-const WORD_RECALL_SETUP_UI: Record<string, { hint: string; start: string }> = {
-  en: { hint: "You’ll remember words from this topic.", start: "Start game" },
-  es: { hint: "Elige un tema para esta ronda.", start: "Empezar juego" },
-  fr: { hint: "Choisissez un sujet pour cette partie.", start: "Commencer" },
-  de: { hint: "Wählen Sie ein Thema für diese Runde.", start: "Spiel starten" },
-  it: { hint: "Scegli un argomento per questo giro.", start: "Inizia il gioco" },
-  pt: { hint: "Escolha um tema para esta ronda.", start: "Começar o jogo" },
-};
+const WORD_RECALL_SETUP_UI = {
+  en: { hide: "Hide words", start: "Start game" },
+  es: { hide: "Ocultar palabras", start: "Empezar juego" },
+  fr: { hide: "Masquer les mots", start: "Commencer" },
+  de: { hide: "Wörter ausblenden", start: "Spiel starten" },
+  it: { hide: "Nascondi le parole", start: "Inizia il gioco" },
+  pt: { hide: "Ocultar palavras", start: "Começar o jogo" },
+} as const;
 type MemoryCompanionMessageKind =
   | "start"
   | "keepGoing"
@@ -267,21 +275,9 @@ function normalizeRecallWord(value: string) {
     .trim();
 }
 
-function singularizeWord(value: string) {
-  if (value.length > 4 && value.endsWith("es")) return value.slice(0, -2);
-  if (value.length > 3 && value.endsWith("s")) return value.slice(0, -1);
-  return value;
-}
-
+// Touch choices are exact labels. Substring matching can credit a distractor.
 function wordsMatch(candidate: string, target: string) {
-  const normalizedCandidate = singularizeWord(normalizeRecallWord(candidate));
-  const normalizedTarget = singularizeWord(normalizeRecallWord(target));
-  if (!normalizedCandidate || !normalizedTarget) return false;
-  return (
-    normalizedCandidate === normalizedTarget ||
-    normalizedCandidate.includes(normalizedTarget) ||
-    normalizedTarget.includes(normalizedCandidate)
-  );
+  return candidate === target;
 }
 
 function dedupeWords(words: string[]) {
@@ -323,8 +319,7 @@ export function scoreWordRecallChoices(targetWords: string[], selectedWords: str
 }
 
 export function getWordRecallRequiredCount(wordCount: number) {
-  const total = Math.max(1, Math.round(wordCount));
-  return Math.max(1, Math.round(total * 0.8));
+  return recallPolicy.required(Math.max(1, Math.round(wordCount)));
 }
 
 function getPayloadString(payload: Record<string, unknown>, key: string, fallback = "") {
@@ -613,7 +608,12 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   );
   const initialLevel = Number(searchParams.get("level") ?? "1");
   const initialVariantId = searchParams.get("variant") ?? "";
-  const wordRecallNavigationState = location.state as { wordRecallAutoStart?: boolean; wordRecallThemeChoice?: WordRecallThemeChoice } | null;
+  const journal = useRecallJournal(validGameType === "word_recall" ? user?.id ?? null : null);
+  const recall = journal?.snapshot();
+  const recallLoading = recall?.loading ?? false;
+  const [round, setRound] = useState<ReturnType<typeof freshRecall> | null>(null);
+  const roundIdRef = useRef<string | null>(null);
+  const recallOwner = useRef<string | null>(null);
 
   const [plan, setPlan] = useState<Recommendation | null>(null);
   const [gameHistory, setGameHistory] = useState<GameResult[]>([]);
@@ -713,12 +713,19 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       setLoading(true);
       const directDefinition = getGameDefinition(validGameType);
       const directMaxLevel = directDefinition.levels.reduce((highest, levelConfig) => Math.max(highest, levelConfig.level), 1);
-      const historyPromise = validGameType === "memory_match" || validGameType === "word_recall" ? getGameHistory(userId) : Promise.resolve([]);
+      if (validGameType === "word_recall" && recallLoading) return;
+      const historyPromise = validGameType === "memory_match" ? getGameHistory(userId) : Promise.resolve([]);
       const history = await historyPromise;
       const requestedLevel = Math.min(directMaxLevel, Math.max(1, initialLevel));
       let nextPlan: Recommendation;
 
-      if (initialVariantId && Number.isFinite(initialLevel)) {
+      if (validGameType === "word_recall") {
+        // The hub's legacy URL is only a launch link, never an unlock.
+        const level = legacyLevel(journal?.snapshot().unlocked ?? 3);
+        nextPlan = {gameType: validGameType, level, variantId: getGameLevel(validGameType, level).variants[0].id, reasonLabel: ""};
+        setRound(null);
+        roundIdRef.current = null;
+      } else if (initialVariantId && Number.isFinite(initialLevel)) {
         if (validGameType === "memory_match") {
           const persistedUnlockedLevel = getRecommendedLevelForGame(history, validGameType);
           const unlockedLevel = Math.max(persistedUnlockedLevel, visualUnlockedLevelRef.current);
@@ -787,8 +794,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       setSequenceRun(0);
       setSequenceCountdown(3);
       setSequenceStatus("idle");
-      setWordRecallPhase(nextPlan.gameType === "word_recall" && !wordRecallNavigationState?.wordRecallAutoStart ? "setup" : "memorize");
-      setWordRecallThemeChoice(wordRecallNavigationState?.wordRecallThemeChoice ?? "surprise");
+      setWordRecallPhase(nextPlan.gameType === "word_recall" ? "setup" : "memorize");
+      setWordRecallThemeChoice("surprise");
       setWordRecallSelectedWords([]);
       setWordRecallChoicesSeed((current) => current + 1);
       setWordRecallNumberOrder([]);
@@ -819,7 +826,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       stopTts();
       wordRecallNarrationKeyRef.current = "";
     };
-  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, wordRecallNavigationState?.wordRecallAutoStart, wordRecallNavigationState?.wordRecallThemeChoice]);
+  }, [buildGameRoute, initialLevel, initialVariantId, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading]);
 
   useEffect(() => {
     return () => {
@@ -841,8 +848,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
   const localizedVariant = useMemo(() => {
     if (!variant) return null;
-    return getVariantContent(variant, language);
-  }, [language, variant]);
+    return round && plan?.gameType === "word_recall" ? round.content : getVariantContent(variant, language);
+  }, [language, variant, round, plan?.gameType]);
 
   const wordRecallWords = useMemo(() => {
     if (!plan || plan.gameType !== "word_recall" || !localizedVariant) return [];
@@ -1392,38 +1399,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       return;
     }
 
-    if (plan.gameType === "word_recall" && completionMetrics && !finished) {
-      async function completeGame() {
-        setSaving(true);
-        setFinished(true);
-        try {
-          await saveGameResult({
-            userId,
-            gameType: plan.gameType,
-            cognitiveDomain: definition?.cognitiveDomain ?? "episodic_memory",
-            variantId: plan.variantId,
-            level: plan.level,
-            score: completionMetrics.score,
-            accuracy: completionMetrics.accuracy,
-            mistakes: completionMetrics.mistakes,
-            durationSeconds: completionMetrics.durationSeconds,
-            completedAt: new Date().toISOString(),
-            language,
-            metadata: {
-              themeId: wordRecallThemeId,
-              challengeKind: wordRecallChallengeKind,
-              wordCount: wordRecallWords.length,
-              correctCount: completionDetails?.correctWords?.length ?? 0,
-            },
-          });
-        } finally {
-          if (isMountedRef.current) {
-            setSaving(false);
-          }
-        }
-      }
-      void completeGame();
-    }
   }, [
     completionMetrics,
     completionDetails?.correctWords?.length,
@@ -1451,6 +1426,17 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     if (!finished) return;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [finished]);
+
+  useEffect(() => {
+    if (plan?.gameType !== "word_recall" || loading) return;
+    const target = document.querySelector<HTMLElement>(finished
+      ? "#brain-game-completion-title"
+      : '[data-testid="word-recall-stage"] h2');
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  }, [finished, loading, plan?.gameType, wordRecallPhase]);
 
   const carryCompletedVisualResult = () => {
     const completedResult = completedVisualResultRef.current;
@@ -1495,41 +1481,18 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     }
   };
 
-  const openWordRecallTheme = (choice: WordRecallThemeChoice) => {
+  const startWordRecallRound = (choice: WordRecallThemeChoice, n: number) => {
     if (!plan || plan.gameType !== "word_recall") return;
-    const levelConfig = getGameLevel("word_recall", plan.level);
-    const recentIds = new Set(
-      gameHistory.filter((entry) => entry.gameType === "word_recall").slice(0, 10).map((entry) => entry.variantId),
-    );
-    const matching = levelConfig.variants.filter((candidate) => {
-      const payload = (candidate.content[language] ?? candidate.content.en ?? candidate.content.es).payload;
-      const themeId = payload.themeId as WordRecallThemeId;
-      return choice === "surprise" || themeId === choice;
-    });
-    const unused = matching.filter((candidate) => candidate.id !== plan.variantId && !recentIds.has(candidate.id));
-    const alternatives = matching.filter((candidate) => candidate.id !== plan.variantId);
-    const pool = unused.length ? unused : alternatives.length ? alternatives : matching;
-    const nextVariant = pool[Math.floor(Math.random() * Math.max(1, pool.length))] ?? levelConfig.variants[0];
-    navigate(buildGameRoute({ ...plan, variantId: nextVariant.id }), {
-      state: { sessionToken: Date.now(), wordRecallAutoStart: true, wordRecallThemeChoice: choice },
-    });
-  };
-
-  const startWordRecallRound = () => {
-    if (!plan || plan.gameType !== "word_recall") return;
-    const levelConfig = getGameLevel("word_recall", plan.level);
-    const recentIds = new Set(
-      gameHistory.filter((entry) => entry.gameType === "word_recall").slice(0, 10).map((entry) => entry.variantId),
-    );
-    const matching = levelConfig.variants.filter((candidate) => {
-      const payload = (candidate.content[language] ?? candidate.content.en ?? candidate.content.es).payload;
-      return wordRecallThemeChoice === "surprise" || payload.themeId === wordRecallThemeChoice;
-    });
-    const unused = matching.filter((candidate) => !recentIds.has(candidate.id));
-    const pool = unused.length > 0 ? unused : matching;
-    const nextVariant = pool[Math.floor(Math.random() * Math.max(1, pool.length))] ?? levelConfig.variants[0];
-
-    setPlan({ ...plan, variantId: nextVariant.id });
+    stopWordRecallAudio();
+    const next = freshRecall(getGameDefinition("word_recall").levels, n, choice, language, recall?.history ?? []);
+    recallOwner.current = userId;
+    roundIdRef.current = crypto.randomUUID();
+    setRound(next);
+    setPlan({ ...plan, level: next.variant.level, variantId: next.variant.id });
+    setCompletionMetrics(null);
+    setCompletionDetails(null);
+    setFinished(false);
+    window.scrollTo({top: 0});
     setStartedAt(Date.now());
     setWordRecallSelectedWords([]);
     setWordRecallNumberOrder([]);
@@ -1563,36 +1526,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     stopWordRecallAudio();
     setActionLoading("nextLevel");
     try {
-      if (plan.gameType === "word_recall") {
-        const levelConfig = getGameLevel("word_recall", nextLevel);
-        const recentIds = new Set(
-          gameHistory.filter((entry) => entry.gameType === "word_recall").slice(0, 10).map((entry) => entry.variantId),
-        );
-        const matchingTheme = levelConfig.variants.filter((candidate) => {
-          const payload = (candidate.content[language] ?? candidate.content.en ?? candidate.content.es).payload;
-          return payload.themeId === wordRecallThemeId;
-        });
-        const overlapCount = (candidate: (typeof matchingTheme)[number]) => {
-          const payload = (candidate.content[language] ?? candidate.content.en ?? candidate.content.es).payload;
-          const candidateWords = (payload.words as string[] | undefined) ?? [];
-          return candidateWords.filter((word) => wordRecallWords.includes(word)).length;
-        };
-        const smallestOverlap = Math.min(...matchingTheme.map(overlapCount));
-        const freshest = matchingTheme.filter((candidate) => overlapCount(candidate) === smallestOverlap);
-        const unused = freshest.filter((candidate) => !recentIds.has(candidate.id));
-        const pool = unused.length > 0 ? unused : freshest;
-        const nextVariant = pool[Math.floor(Math.random() * Math.max(1, pool.length))] ?? levelConfig.variants[0];
-
-        navigate(buildGameRoute({ ...plan, level: nextLevel, variantId: nextVariant.id }), {
-          state: {
-            sessionToken: Date.now(),
-            wordRecallAutoStart: true,
-            wordRecallThemeChoice: wordRecallThemeId,
-          },
-        });
-        return;
-      }
-
       const nextRecommendation = await selectNextVariantForSameGame(userId, plan.gameType, language, nextLevel);
       navigate(buildGameRoute(nextRecommendation), {
         state: { sessionToken: Date.now() },
@@ -1655,9 +1588,9 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   const summaryMistakes = plan.gameType === "sequence_memory" ? sequenceTotalMistakes : mistakes;
   const gameTitle = getGameTitle(plan.gameType, language);
   const gamePrompt = localizedVariant?.prompt ?? getGameDescription(plan.gameType, language);
-  const currentLevelLabel = plan.gameType === "memory_match"
-    ? getVisualMemoryProgressLabel(plan.level, language)
-    : getBrainCoachProgressLabel(plan.level);
+  const recallSize = wordRecallPhase === "setup" ? recall?.unlocked ?? 3 : wordRecallWords.length;
+  const recallStatus = () => <WordRecallStatus language={language} n={recallSize} state={recall}
+    setup={wordRecallPhase==="setup"} retry={() => void journal?.refresh()} />;
   const voiceGameContextPanel = (
     <VoiceActionFulfillmentPanel
       domain="brain_coach"
@@ -1666,7 +1599,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       description="VYVA can use the current game, level, progress, and encouragement setting while keeping the user company."
       highlights={[
         { label: "Game", value: gameTitle, tone: "good" as const },
-        { label: "Level", value: plan.level, tone: "neutral" as const },
+        { label: "Level", value: plan.gameType === "word_recall" ? recallSize - 2 : plan.level, tone: "neutral" as const },
         { label: "Companion", value: isMemoryAudioMuted ? "Off" : "On", tone: isMemoryAudioMuted ? "warning" as const : "good" as const },
       ]}
       className="mt-4 hidden sm:block"
@@ -1798,50 +1731,64 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     const finishedAccuracy = completionMetrics?.accuracy ?? summaryAccuracy;
     const finishedMistakes = completionMetrics?.mistakes ?? summaryMistakes;
     const nextPlayableLevel = getNextPlayableLevel();
-    const isWordRecallResult = plan.gameType === "word_recall";
-    const recalledWordCount = completionDetails?.correctWords?.length ?? 0;
-    const requiredWordCount = getWordRecallRequiredCount(wordRecallWords.length);
-    const meetsProgressionRequirement = isWordRecallResult
-      ? recalledWordCount >= requiredWordCount
-      : finishedAccuracy >= 80;
-    const canOpenNextLevel = nextPlayableLevel > plan.level && meetsProgressionRequirement;
+    if (plan.gameType === "word_recall") {
+      return renderBrainRunnerScreen("result", "completion", "modal_actions", (
+        <div className="min-h-[100dvh] bg-[#FFF9F1]">
+          <BrainGameCompletionDialog
+            {...recallResultProps({
+              language, n: recallSize, hits: completionDetails?.correctWords?.length ?? 0,
+              perfect: finishedAccuracy === 100 && finishedMistakes === 0, state: recall,
+              retry: () => void journal?.refresh(), scoreLabel: t("wordRecall.correctWords"),
+              missedLabel: t("wordRecall.missedWords"), missed: completionDetails?.missedWords,
+              themeLabel: wordRecallUi.newTheme, disabled: actionLoading !== null,
+              onPlay: size => startWordRecallRound(wordRecallThemeId, size),
+              onTheme: () => {
+                setRound(null);
+                setFinished(false);
+                setCompletionMetrics(null);
+                setCompletionDetails(null);
+                setWordRecallPhase("setup");
+                setWordRecallThemeChoice("surprise");
+              },
+            })}
+            assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
+            onAssessmentReturn={assessmentPractice ? returnToAssessment : undefined}
+            onClose={backToList}
+            closeLabel={t("common.close", "Close")}
+            disabled={actionLoading !== null}
+          />
+        </div>
+      ));
+    }
+    const canOpenNextLevel = nextPlayableLevel > plan.level && finishedAccuracy >= 80;
     const nextLevelLabel = t("brainGames.resultActions.continueToLevel").replace("{level}", String(nextPlayableLevel));
-    const wordRecallLevelGuidance = nextPlayableLevel <= plan.level
-      ? wordRecallUi.masteryComplete
-      : (canOpenNextLevel ? wordRecallUi.levelUnlocked : wordRecallUi.levelNeeded)
-        .replaceAll("{level}", String(nextPlayableLevel))
-        .replaceAll("{required}", String(requiredWordCount))
-        .replaceAll("{total}", String(wordRecallWords.length));
 
     return renderBrainRunnerScreen("result", "completion", "modal_actions", (
       <div className="min-h-[100dvh] bg-[#FFF9F1]">
         <BrainGameCompletionDialog
           gameName={gameTitle}
           title={t("memory.wellDone")}
-          summary={isWordRecallResult ? `${wordRecallTheme.emoji} ${wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en} · ${getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}` : getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}
-          metrics={isWordRecallResult ? [
-            { label: t("wordRecall.correctWords"), value: `${recalledWordCount}/${wordRecallWords.length}` },
-            { label: t("memory.accuracy"), value: `${finishedAccuracy}%` },
-          ] : [
+          summary={getBrainCoachSupportiveProgressCopy({ advanced: canOpenNextLevel, level: plan.level })}
+          metrics={[
             { label: t("memory.accuracy"), value: `${finishedAccuracy}%` },
             { label: t("memory.score"), value: `${score}` },
             { label: t("memory.mistakes"), value: `${finishedMistakes}` },
             { label: t("memory.duration"), value: `${durationSeconds}s` },
           ]}
-          continueLabel={isWordRecallResult ? wordRecallUi.anotherRound : t("brainGames.resultActions.continue")}
-          nextLevelLabel={canOpenNextLevel ? (isWordRecallResult ? wordRecallUi.anotherRound : nextLevelLabel) : undefined}
-          nextLevelDisplayLabel={canOpenNextLevel && !isWordRecallResult ? t("brainGames.resultActions.nextLevel", "Next level") : undefined}
-          replayLabel={!isWordRecallResult && !canOpenNextLevel ? t("brainGames.resultActions.playAgain") : undefined}
-          anotherLabel={isWordRecallResult ? wordRecallUi.playAnotherGame : t("brainGames.resultActions.moreGames", "More games")}
+          continueLabel={t("brainGames.resultActions.continue")}
+          nextLevelLabel={canOpenNextLevel ? nextLevelLabel : undefined}
+          nextLevelDisplayLabel={canOpenNextLevel ? t("brainGames.resultActions.nextLevel", "Next level") : undefined}
+          replayLabel={!canOpenNextLevel ? t("brainGames.resultActions.playAgain") : undefined}
+          anotherLabel={t("brainGames.resultActions.moreGames", "More games")}
           assessmentReturnLabel={assessmentPractice ? t("brainGames.resultActions.backToResults", "Back to my results") : undefined}
           assessmentReturnHint={
             assessmentPractice
               ? t("brainGames.resultActions.assessmentPracticeComplete", "Good. You practiced the area VYVA noticed.")
               : undefined
           }
-          onContinue={isWordRecallResult ? () => openWordRecallTheme(wordRecallThemeId) : openRecommended}
+          onContinue={openRecommended}
           onNextLevel={canOpenNextLevel ? () => void openNextLevel() : undefined}
-          onReplay={!isWordRecallResult && !canOpenNextLevel ? () => void openSameGame() : undefined}
+          onReplay={!canOpenNextLevel ? () => void openSameGame() : undefined}
           onAnother={backToList}
           onAssessmentReturn={assessmentPractice ? returnToAssessment : undefined}
           onClose={backToList}
@@ -1849,11 +1796,6 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
           disabled={actionLoading !== null}
           details={completionDetails && (
             <div className="grid gap-2">
-                {isWordRecallResult && (
-                  <div className="rounded-[16px] border border-[#D8C7F3] bg-[#FAF7FF] px-4 py-3 text-center text-[15px] font-bold text-vyva-text-1">
-                    <p>{wordRecallLevelGuidance}</p>
-                  </div>
-                )}
                 {completionDetails.incorrectWords && completionDetails.incorrectWords.length > 0 && (
                   <div className="rounded-[16px] border border-[#F3D0D0] bg-[#FFF5F5] p-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-vyva-text-2">{t("wordRecall.incorrectWords", "Choices to review")}</p>
@@ -2018,6 +1960,9 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
   };
 
   const finishWordRecall = () => {
+    if (!roundIdRef.current || recallOwner.current !== userId) return;
+    const clientResultId = roundIdRef.current;
+    roundIdRef.current = null;
     stopWordRecallAudio();
     const { rememberedWords, correctWords, wrongWords, missedWords, accuracy, score, mistakes: recallMistakes } = scoreWordRecallChoices(
       wordRecallWords,
@@ -2025,7 +1970,18 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       wordRecallChallengeKind,
     );
     const nextDurationSeconds = getDurationSeconds(startedAt);
-
+    const completedAt = new Date().toISOString();
+    journal?.record({
+      clientResultId, userId, gameType: "word_recall", cognitiveDomain: "episodic_memory",
+      level: plan.level, variantId: plan.variantId, completedAt, language, accuracy, score, mistakes: recallMistakes,
+      durationSeconds: nextDurationSeconds,
+      metadata: {
+        recallVersion: 2, recallUnlocked: recall?.unlocked ?? recallSize,
+        concepts: round?.content.payload.concepts, themeId: wordRecallThemeId, challengeKind: wordRecallChallengeKind,
+        wordCount: wordRecallWords.length, correctCount: correctWords.length,
+      },
+    });
+    setFinished(true);
     setCompletionDetails({
       correctWords,
       incorrectWords: wrongWords,
@@ -2089,10 +2045,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     return renderBrainRunnerScreen(`word_recall_${wordRecallPhase}`, "playing", `word_recall_${wordRecallPhase}`, (
       <div className="mx-auto w-full max-w-[760px] pb-4">
         <section className="rounded-[26px] border border-[#E7D8F3] bg-white p-4 text-vyva-text-1 shadow-vyva-card sm:p-6" data-testid="word-recall-stage">
-          <div className={wordRecallPhase === "setup" ? "flex flex-wrap items-center gap-3" : "sr-only"}>
-            <span className="rounded-full bg-[#FFF3C4] px-4 py-2 text-[14px] font-bold text-[#92400E]">{currentLevelLabel}</span>
-            {wordRecallPhase !== "setup" ? <span className="rounded-full bg-[#F5EEFF] px-3 py-2 text-[14px] font-bold text-vyva-purple">{wordRecallTheme.emoji} {wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en}</span> : null}
-          </div>
+          {recallStatus()}
+          {wordRecallPhase !== "setup" && <span className="inline-block mt-2 rounded-full bg-[#F5EEFF] px-3 py-2 font-bold text-vyva-purple">{wordRecallTheme.emoji} {wordRecallTheme.labels[language] ?? wordRecallTheme.labels.en}</span>}
 
           <h2 className="mt-3 text-balance font-display text-[24px] font-semibold leading-tight text-vyva-text-1">
             {wordRecallPhase === "setup"
@@ -2103,15 +2057,15 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 ? t("wordRecall.distractionTitle")
                 : t("wordRecall.recallInstruction").replace("{{count}}", String(wordRecallWords.length))}
           </h2>
-          <p className={wordRecallPhase === "setup" || wordRecallPhase === "distraction" ? "mt-2 text-[16px] leading-relaxed text-vyva-text-2" : "sr-only"}>
-            {wordRecallPhase === "setup"
-              ? wordRecallSetupUi.hint
-              : wordRecallPhase === "memorize"
-              ? t("wordRecall.studyHint")
-              : wordRecallPhase === "distraction"
-                ? t("wordRecall.distractionInstruction")
-                : t("wordRecall.selectRememberedWords")}
-          </p>
+          {wordRecallPhase !== "setup" && (
+            <p className={wordRecallPhase === "distraction" ? "mt-2 text-[16px] leading-relaxed text-vyva-text-2" : "sr-only"}>
+              {wordRecallPhase === "memorize"
+                ? t("wordRecall.memorizeInstruction")
+                : wordRecallPhase === "distraction"
+                  ? t("wordRecall.distractionInstruction")
+                  : t("wordRecall.selectRememberedWords")}
+            </p>
+          )}
 
           {wordRecallPhase !== "setup" ? voiceGameContextPanel : null}
 
@@ -2140,11 +2094,17 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
               </div>
               <button
                 type="button"
-                onClick={startWordRecallRound}
+                onClick={() => startWordRecallRound(wordRecallThemeChoice, recallSize)}
                 className="mt-4 min-h-[60px] w-full rounded-full bg-vyva-purple px-5 text-[20px] font-extrabold text-white"
               >
                 {wordRecallSetupUi.start}
               </button>
+              {recallSize > 3 && (
+                <button type="button" className="mt-2 min-h-12 w-full rounded-full border px-4 font-bold text-vyva-purple"
+                  onClick={() => startWordRecallRound(wordRecallThemeChoice, recallSize - 1)}>
+                  {recallCopy(language, recallSize - 1, recall).practice}
+                </button>
+              )}
             </div>
           )}
 
@@ -2170,7 +2130,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                 onClick={continueWordRecall}
                 className="mt-4 min-h-[56px] w-full rounded-full bg-vyva-purple px-5 text-[18px] font-bold text-white shadow-vyva-card disabled:opacity-60 sm:text-[20px]"
               >
-                {t("wordRecall.hideWords", "Hide words")}
+                {wordRecallSetupUi.hide}
               </button>
             </>
           )}
@@ -2192,13 +2152,18 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
                     { key: "other", color: "#F97316" },
                     { key: "blue", color: "#2563EB" },
                     { key: "other-2", color: "#16A34A" },
-                  ].map((choice) => (
+                  ].map((choice, index) => (
                     <button
                       key={choice.key}
+                      type="button"
                       onClick={() => onWordRecallBlueChoice(choice.key === "blue" ? "blue" : "other")}
                       className="min-h-[72px] rounded-[18px] shadow-vyva-card sm:min-h-[86px] sm:rounded-[20px]"
                       style={{ background: choice.color }}
-                    />
+                    >
+                      <span className="rounded-full bg-white px-2 py-1 text-[14px] font-bold text-[#302040]">
+                        {(recallColors[language] ?? recallColors.en)[index]}
+                      </span>
+                    </button>
                   ))}
                 </div>
               ) : wordRecallDistractionType === "number_order" ? (
