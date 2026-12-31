@@ -1,4 +1,4 @@
-import type { LanguageCode } from "@/i18n/languages";
+import type { LanguageCode } from "../../i18n/languages.js";
 
 export type CognitiveDomain =
   | "attention"
