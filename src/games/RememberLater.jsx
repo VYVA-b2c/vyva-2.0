@@ -116,7 +116,7 @@ const RESULT_MESSAGE_VARIANTS = {
       titleKey: "games.rememberLater.resultTitles.counted1",
       title: "Nice work. You held the reminder in mind.",
       summaryKey: "games.rememberLater.resultSummaries.counted1",
-      summary: "Keep that rhythm. {count} more before Level {level}.",
+      summary: "Keep that rhythm. {count} more before Level {nextLevel}.",
       detailKey: "games.rememberLater.resultDetails.counted1",
       detail: "You balanced the matching task with the reminder.",
     },
@@ -908,7 +908,9 @@ export function getRememberLaterResultMessage({
 
   return {
     title: t(variant.titleKey, variant.title, params),
-    summary: t(variant.summaryKey, variant.summary, params),
+    summary: outcome === "counted" && nextTier >= MAX_TIER
+      ? t("games.rememberLater.progressCount", "{count} of 3", { count: progressWins })
+      : t(variant.summaryKey, variant.summary, params),
     detail,
   };
 }

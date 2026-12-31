@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import type { LanguageCode } from "@/i18n/languages";
 import { useAIScoring } from "@/games/shared/useAIScoring";
 import { useTtsReadout } from "@/hooks/useVyvaVoice";
-import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand, getBrainCoachSupportiveProgressCopy } from "@/games/shared/brainCoachProgression";
+import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand } from "@/games/shared/brainCoachProgression";
 import BrainGameCompletionDialog from "../shared/BrainGameCompletionDialog";
 import { getGameHistory, saveGameResult } from "./gameStorage";
 import { getVariantContent } from "./memoryGameRegistry";
@@ -101,7 +101,10 @@ export default function StoryRecallGame({ onScheduledTrace, plan, localizedVaria
   const currentQuestion = questions[questionIndex] ?? null;
   const correctQuestionCount = payload.choiceQuestions.reduce((total, question, index) => total + (answers[index] === question.answerIndex ? 1 : 0), 0);
   const previewLevel = applyStoryDifficultyChoice(plan.level, difficultyChoice);
-  const displayedBand = getBrainCoachLevelBand(previewLevel);
+  const bandLabel = (level: number) => {
+    const band = getBrainCoachLevelBand(level);
+    return t(`brainCoach.progression.bands.${band.id}`, band.label);
+  };
   const displayedStep = ((previewLevel - 1) % 5) + 1;
   const activeTheme = getStoryTheme(payload.themeId);
   useEffect(() => () => stopTts(), [stopTts]);
@@ -149,7 +152,7 @@ export default function StoryRecallGame({ onScheduledTrace, plan, localizedVaria
     } finally { setSaving(false); }
   };
 
-  if (phase === "setup") return <SetupScreen language={language} copy={copy} t={t} themeChoice={themeChoice} setThemeChoice={setThemeChoice} difficultyChoice={difficultyChoice} setDifficultyChoice={setDifficultyChoice} band={displayedBand.label} step={displayedStep} loading={setupLoading} onStart={() => void beginStory()} onBack={showBackButton ? onBack : undefined} />;
+  if (phase === "setup") return <SetupScreen language={language} copy={copy} t={t} themeChoice={themeChoice} setThemeChoice={setThemeChoice} difficultyChoice={difficultyChoice} setDifficultyChoice={setDifficultyChoice} band={bandLabel(previewLevel)} step={displayedStep} loading={setupLoading} onStart={() => void beginStory()} onBack={showBackButton ? onBack : undefined} />;
   if (!payload.story) return <div className="p-6 text-vyva-text-1">{t("memory.exerciseNotFound")}</div>;
 
   if (phase === "result" && result) {
@@ -160,7 +163,7 @@ export default function StoryRecallGame({ onScheduledTrace, plan, localizedVaria
           gameName={t("memoryGames.storyRecall.title")}
           title={t("storyRecall.completionTitle")}
           notice={result.scoringError ? t("storyRecall.scoringFallback") : undefined}
-          summary={`${activeTheme.emoji} ${copy.stamp}. ${getBrainCoachSupportiveProgressCopy({ advanced: canAdvance, level: activePlan.level })}`}
+          summary={`${activeTheme.emoji} ${copy.stamp}.`}
           metrics={[
             !result.scoringError && { label: t("storyRecall.recall"), value: `${result.coveredFacts.length}/${payload.keyFacts.length}` },
             { label: t("storyRecall.questions"), value: `${result.correctAnswers}/${result.totalQuestions}` },
@@ -183,7 +186,7 @@ export default function StoryRecallGame({ onScheduledTrace, plan, localizedVaria
   }
 
   const hint = phase === "read" ? t("storyRecall.readStoryHint", "Read, then hide the story.") : phase === "quiz" ? t("storyRecall.quizHint", "Answer from memory.") : t("storyRecall.retellHint", "Tell the story in your own words.");
-  const header = <div className="sr-only"><span className="rounded-full px-3 py-1.5 text-[13px] font-black" style={{ background: activeTheme.surface, color: activeTheme.accent }}>{activeTheme.emoji} {activeTheme.label[language]} · {getBrainCoachLevelBand(activePlan.level).label} {((activePlan.level - 1) % 5) + 1}/5</span><p className="text-[14px] font-semibold text-vyva-text-2">{hint}</p></div>;
+  const header = <div className="sr-only"><span className="rounded-full px-3 py-1.5 text-[13px] font-black" style={{ background: activeTheme.surface, color: activeTheme.accent }}>{activeTheme.emoji} {activeTheme.label[language]} · {bandLabel(activePlan.level)} {((activePlan.level - 1) % 5) + 1}/5</span><p className="text-[14px] font-semibold text-vyva-text-2">{hint}</p></div>;
 
   return <div className="mx-auto w-full max-w-[760px] pb-8 pt-2">
     {phase === "read" ? <section className="rounded-[28px] border bg-white p-4 shadow-vyva-card sm:p-6" style={{ borderColor: activeTheme.border }}>{header}<h2 className="font-display text-[25px] leading-tight text-vyva-text-1">{activeContent.title}</h2><div className="mt-3 rounded-[20px] p-4" style={{ background: activeTheme.surface }}><p className="text-[19px] font-medium leading-[1.5] text-vyva-text-1">{payload.story}</p></div><AudioControls copy={copy} story={payload.story} language={language} isSpeaking={isTtsSpeaking} isLoading={playbackStatus === "loading"} speak={speakText} stop={stopTts} border={activeTheme.border} accent={activeTheme.accent} />{!isTtsSupported || playbackStatus === "error" ? <p className="mt-2 text-[14px] text-vyva-text-2">{t("storyRecall.audioUnavailable")}</p> : null}<button type="button" onClick={() => { stopTts(); setPhase(questions.length ? "quiz" : "retell"); }} className="mt-4 min-h-[56px] w-full rounded-full bg-vyva-purple px-5 text-[20px] font-black text-white shadow-vyva-card">{questions.length ? t("storyRecall.startQuestions") : t("storyRecall.startRecall", "Hide story and retell")}</button></section> : null}

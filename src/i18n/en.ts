@@ -1739,7 +1739,7 @@ const en = {
         promoted1: "{milestone}. The next round adds a little more to hold in mind.",
         promoted2: "You earned the move into {band}. Take it at your pace.",
         counted0: "{count} to go before the next level.",
-        counted1: "Keep that rhythm. {count} more before Level {level}.",
+        counted1: "Keep that rhythm. {count} more before Level {nextLevel}.",
         counted2: "That added progress. {count} more like this unlocks the next level.",
         reminderOnly0: "Now strengthen the matching side of the round.",
         reminderOnly1: "The future action landed. Next, aim for more target taps.",

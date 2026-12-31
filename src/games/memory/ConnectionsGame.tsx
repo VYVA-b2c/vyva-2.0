@@ -2,7 +2,7 @@ import { useLanguage } from "@/i18n";
 import { useMemo, useRef, useState } from "react";
 import { BriefcaseBusiness, Check, Clock3, ListOrdered, MapPin } from "lucide-react";
 import type { LanguageCode } from "@/i18n/languages";
-import { BRAIN_COACH_MAX_LEVEL, getBrainCoachProgressLabel } from "../shared/brainCoachProgression";
+import { BRAIN_COACH_MAX_LEVEL, getBrainCoachLevelBand } from "../shared/brainCoachProgression";
 import BrainGameCompletionDialog from "../shared/BrainGameCompletionDialog";
 import type { ConnectionsPayload, ConnectionRecord } from "./connectionsData";
 import { saveGameResult } from "./gameStorage";
@@ -102,6 +102,7 @@ export default function ConnectionsGame({
   const { t } = useLanguage();
   const payload = useMemo(() => readPayload(localizedVariant), [localizedVariant]);
   const copy = COPY[language] ?? COPY.en;
+  const band = getBrainCoachLevelBand(plan.level);
   const [phase, setPhase] = useState<"study" | "reset" | "recall" | "review" | "complete">("study");
   const [startedAt] = useState(() => Date.now());
   const [resetProgress, setResetProgress] = useState(0);
@@ -229,7 +230,7 @@ export default function ConnectionsGame({
   return (
     <div className="mx-auto w-full max-w-[760px] pb-5 pt-2">
       <section className="rounded-[26px] border border-[#E8DDF2] bg-white p-4 shadow-vyva-card sm:p-6">
-        <p className="sr-only">{getBrainCoachProgressLabel(plan.level)}</p>
+        <p className="sr-only">{t("common.level", "Level")} {plan.level} - {t(`brainCoach.progression.bands.${band.id}`, band.label)}</p>
 
         {phase === "study" ? (
           <>
