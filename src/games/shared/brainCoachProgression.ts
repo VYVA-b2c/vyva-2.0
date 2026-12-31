@@ -1,4 +1,5 @@
-export const BRAIN_COACH_MAX_LEVEL = 20;
+import { BRAIN_COACH_MAX_LEVEL } from "./brainCoachLevelLimit.js";
+export { BRAIN_COACH_MAX_LEVEL };
 
 export const BRAIN_COACH_LEVEL_BAND_SIZE = 5;
 
