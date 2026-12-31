@@ -87,9 +87,9 @@ describe("MindMemoryScreen", () => {
 
     const expectedCards = [
       ["card-mind-memory-strengthen-memory", "Boost Memory", "8 games", "bridge"],
-      ["card-mind-memory-train-reflexes", "Sharpen Focus", "3 games", "pulse"],
-      ["card-mind-memory-boost-focus", "Think & Plan", "3 games", "knobs"],
-      ["card-mind-memory-sharpen-senses", "Find Calm", "2 games", "signal"],
+      ["card-mind-memory-train-reflexes", "Sharpen Focus", "4 games", "pulse"],
+      ["card-mind-memory-boost-focus", "Think & Plan", "6 games", "knobs"],
+      ["card-mind-memory-sharpen-senses", "Find Calm", "3 games", "signal"],
     ] as const;
 
     for (const [testId, title, count, iconAccent] of expectedCards) {
@@ -131,9 +131,9 @@ describe("MindMemoryScreen", () => {
 
     expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("8 games");
     expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveAccessibleDescription("8 games Last score 840. Played at level 6.");
-    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("3 games Last score 610. Played at level 3.");
-    expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("3 games");
-    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("2 games");
+    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("4 games Last score 610. Played at level 3.");
+    expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("6 games");
+    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("3 games");
   });
 
   it.each([

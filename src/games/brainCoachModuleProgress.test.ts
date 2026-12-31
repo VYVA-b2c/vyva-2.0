@@ -13,6 +13,16 @@ const progress: BrainCoachProgress = {
 };
 
 describe("Brain Coach module progress", () => {
+  it("locates existing results by stable game ID after the moves", () => {
+    const trails = { ...progress.history![3], completed: true };
+    const curious = { ...trails, activityType: "curious_minds", score: null };
+    const previous = { history: [trails, curious] };
+    expect(latestCompletedSessionForModule(previous, "reflexes")).toBe(trails);
+    expect(latestCompletedSessionForModule(previous, "senses")).toBe(curious);
+    expect(latestCompletedSessionForModule(previous, "thinking")).toBeNull();
+    expect(brainCoachSessionBadge(curious)).toBeNull();
+  });
+
   it("does not announce a result for participation or missing scores", () => {
     for (const activityType of ["curious_minds", "scent_memory", "voice_practice", "breath_garden"])
       expect(brainCoachSessionBadge({...progress.history![0], activityType})).toBeNull();
