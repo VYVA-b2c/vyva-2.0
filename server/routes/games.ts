@@ -1690,6 +1690,11 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
       req.body.expectedDualOwner !== req.user!.id) {
     return res.status(409).json({ error: "DUAL_SESSION_CHANGED" });
   }
+  // A queued Connections save may outlive the session that created it.
+  if (data.activityType === "association_memory" && data.metadata.roundVersion === "connections_streak_v1" &&
+      req.body.expectedConnectionsOwner !== req.user!.id) {
+    return res.status(409).json({ error: "CONNECTIONS_PLAYER_CHANGED" });
+  }
   // Only the server-scored Touch handler may issue these results.
   if (thinkKeys.includes(data.activityType) ||
       data.clientResultId?.startsWith("think-touch:") || data.source === "think_touch") {
@@ -1708,7 +1713,7 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         )).limit(1);
       return existing;
     };
-    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match" || data.activityType === "number_memory") ? data.clientResultId : null;
+    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match" || data.activityType === "number_memory" || data.activityType === "association_memory") ? data.clientResultId : null;
     if (data.clientResultId && !recallRetryKey) {
       const existing = await findExisting(data.clientResultId);
       if (existing) return res.json({ session: normalizeProgressSession(existing) });
@@ -1798,7 +1803,7 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
     }
     // Streak-based games reconstruct progress from complete histories. Keep the existing
     // mixed-family response and limits unchanged for every other caller.
-    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match" || req.query.activityType === "number_memory")) {
+    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match" || req.query.activityType === "number_memory" || req.query.activityType === "association_memory")) {
       const { sql } = await import("drizzle-orm");
       const table = cognitiveSessionIndex;
       conditions.push(eq(table.activityType, req.query.activityType));

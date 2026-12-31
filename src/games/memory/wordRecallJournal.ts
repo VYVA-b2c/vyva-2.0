@@ -1,3 +1,4 @@
+import { connectionsProgress } from "./connectionsProgress";
 import { numberProgress } from "./numberProgress";
 import {visualProgress} from "./visualProgress";
 import { useEffect, useMemo, useState } from "react";
@@ -17,7 +18,7 @@ import type { GameResult } from "./types";
 import { sequenceProgress } from "./sequenceProgress";
 
 function makeJournal(
-  activity: "sequence_memory" | "word_recall" | "memory_match" | "number_memory",
+  activity: "sequence_memory" | "word_recall" | "memory_match" | "number_memory" | "association_memory",
   namespace: string,
   recallProgress: typeof words,
 ) {
@@ -115,7 +116,7 @@ function makeJournal(
         if (
           session.userId === owner &&
           session.activityType === activity &&
-          (activity !== "number_memory" || !session.source || session.source === "memory_game" || session.source === "app") &&
+          ((activity !== "number_memory" && activity !== "association_memory") || !session.source || session.source === "memory_game" || session.source === "app") &&
           session.completed &&
           !session.abandoned
         )
@@ -140,7 +141,9 @@ function makeJournal(
     const response = await request(
       activity === "sequence_memory" ? "/api/games/sequences/sessions" : "/api/games/sessions",
       token,
-      resultToSessionPayload(row),
+      activity === "association_memory"
+        ? { ...resultToSessionPayload(row), expectedConnectionsOwner: row.userId }
+        : resultToSessionPayload(row),
     );
     const ack = response.session;
     if (
@@ -347,3 +350,8 @@ export const {
   createRecallJournal: createNumberJournal,
   useRecallJournal: useNumberJournal,
 } = makeJournal("number_memory", "vyva.number.forward.v1.", numberProgress);
+
+export const {
+  createRecallJournal: createConnectionsJournal,
+  useRecallJournal: useConnectionsJournal,
+} = makeJournal("association_memory", "vyva.connections.streak.v1.", connectionsProgress);
