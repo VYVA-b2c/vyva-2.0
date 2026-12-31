@@ -347,3 +347,8 @@ describe("Brain Coach caregiver summary", () => {
     });
   });
 });
+
+it("does not share abandoned results as scores or completions", () => {
+  const summary = buildBrainCoachCaregiverSummary({now: NOW, sessions: [session({abandoned:true})]});
+  expect(summary.recentActivities[0]).toMatchObject({completed:false, score:null});
+});

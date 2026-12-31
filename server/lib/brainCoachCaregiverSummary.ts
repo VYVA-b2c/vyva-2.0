@@ -8,6 +8,10 @@ export type BrainCoachCaregiverSession = {
   activityType: string;
   domain: string;
   completed?: boolean | null;
+  abandoned?: boolean | null;
+  language?: string | null;
+  source?: string | null;
+  metadata?: unknown;
   score?: number | string | null;
   accuracyPct?: number | string | null;
   difficulty?: number | string | null;
@@ -116,8 +120,8 @@ function normalizeSessions(sessions: BrainCoachCaregiverSession[]) {
         id: session.id ?? null,
         activityType: session.activityType,
         domain: session.domain,
-        completed: Boolean(session.completed),
-        score: noPerformance(session.activityType) || session.score == null || !session.completed ? null : Math.max(0, Math.round(numeric(session.score))),
+        completed: Boolean(session.completed && !session.abandoned),
+        score: noPerformance(session.activityType) || session.score == null || !session.completed || session.abandoned ? null : Math.max(0, Math.round(numeric(session.score))),
         durationSeconds: Math.max(0, Math.round(numeric(session.durationSeconds))),
         playedAt: playedAt.toISOString(),
         dayKey,

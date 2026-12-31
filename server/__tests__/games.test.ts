@@ -582,3 +582,10 @@ it("keeps participation but excludes synthetic data and missing measurements", (
     expect(row).toMatchObject({score:null, difficulty:null, accuracyPct:null, speedPct:null});
   expect(result.domains[0].bestScore).toBeNull();
 });
+
+it("does not count contradictory abandoned receipts as completed games", () => {
+  const result = buildBrainCoachProgress([{activityType:"word_recall", domain:"episodic_memory",
+    completed:true, abandoned:true, score:30, accuracyPct:30, playedAt:"2026-01-01T10:00:00Z"}]);
+  expect(result.summary.completedSessions).toBe(0);
+  expect(result.history[0]).toMatchObject({completed:false, score:null, accuracyPct:null});
+});

@@ -267,7 +267,7 @@ function normalizeProgressSession(row: BrainCoachSessionLike) {
     secondaryDomain: row.secondaryDomain ?? null,
     difficulty: noPerformance(row.activityType) ? null : Math.max(1, Math.round(toNumber(row.difficulty, 1))),
     difficultyScale: row.difficultyScale ?? "level",
-    completed: Boolean(row.completed),
+    completed: Boolean(row.completed && !row.abandoned),
     abandoned: Boolean(row.abandoned),
     score: measured && row.score != null ? Math.max(0, Math.round(toNumber(row.score, 0))) : null,
     accuracyPct: measured ? toNullableNumber(row.accuracyPct) : null,
@@ -1697,6 +1697,8 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
       }
     }
 
+    const completed = data.completed && !data.abandoned;
+    const measured = completed && !noPerformance(data.activityType);
     const [session] = await db
       .insert(cognitiveSessionIndex)
       .values({
@@ -1706,11 +1708,11 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         secondaryDomain: data.secondaryDomain ?? null,
         difficulty: data.difficulty,
         difficultyScale: data.difficultyScale,
-        completed: data.completed,
+        completed,
         abandoned: data.abandoned,
-        score: noPerformance(data.activityType) ? null : data.score ?? null,
-        accuracyPct: noPerformance(data.activityType) ? null : data.accuracyPct?.toString() ?? null,
-        speedPct: noPerformance(data.activityType) ? null : data.speedPct?.toString() ?? null,
+        score: measured ? data.score ?? null : null,
+        accuracyPct: measured ? data.accuracyPct?.toString() ?? null : null,
+        speedPct: measured ? data.speedPct?.toString() ?? null : null,
         durationSeconds: data.durationSeconds,
         playedAt: coerceDate(data.playedAt),
         language: data.language,
