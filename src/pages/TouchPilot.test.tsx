@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import TouchPilot from "./TouchPilot";
@@ -34,8 +35,8 @@ vi.mock("@/lib/queryClient", () => ({
   queryClient: { invalidateQueries: vi.fn() },
 }));
 vi.mock("@/components/brain/BrainCoachFlowShell", () => ({
-  BrainCoachFlowShell: ({ children }: any) => children,
-  BrainCoachActivityShell: ({ children }: any) => children,
+  BrainCoachFlowShell: ({ children }: { children: ReactNode }) => children,
+  BrainCoachActivityShell: ({ children }: { children: ReactNode }) => children,
 }));
 afterEach(() => {
   cleanup();
@@ -78,7 +79,7 @@ it.each(additions.filter((p) => p.level === 3))(
           },
         });
       correct = b.trace.choices.filter(
-        (x: any, i: number) => x.choice_id === payload.rounds[i].answer,
+        (x: { choice_id: string }, i: number) => x.choice_id === payload.rounds[i].answer,
       ).length;
       return response({
         saved: true,
