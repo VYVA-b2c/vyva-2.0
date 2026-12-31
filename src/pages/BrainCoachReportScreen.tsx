@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { GameHistory, historyCopy } from "./GameHistory";
+import { useAuth } from "@/contexts/AuthContext";
+import { ExerciseHistory } from "./ExerciseHistory";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -121,16 +123,37 @@ export default function BrainCoachReportScreen() {
   const accent = isDark ? "text-[#E0CEFF]" : "text-vyva-purple";
   const divider = isDark ? "divide-white/15" : "divide-[#EEE6F5]";
   const { toast } = useToast();
+  const { user } = useAuth();
+  const personal = Boolean(user && !user.needsProfileSelection && !user.needsProfileSetup &&
+    (!user.activeProfileId || user.activeProfileId === user.id) &&
+    (!user.activeProfileRole || user.activeProfileRole === "elder"));
   const { data: progress, isLoading, isError, refetch } = useQuery<BrainCoachProgress>({
-    queryKey: ["/api/games/progress"],
+    queryKey: [personal ? "/api/games/progress?exercises=1" : "/api/games/progress",
+      user?.id, user?.activeProfileId, user?.activeProfileRole],
+    enabled: Boolean(user),
+    gcTime: 0,
     retry: false,
   });
 
+  const hasExercises = personal && Boolean(progress?.exercises?.rows.length || progress?.exercisesUnavailable);
   const summary = progress?.summary;
   const hasData = hasBrainCoachData(progress);
   const nextStep = hasData ? buildBrainCoachNextSteps(progress, t, language)[0] : null;
   const mostPracticed = strongestBrainCoachDomain(progress);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const history = (
+    <details className={`${disclosure} ${card}`} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
+      <summary className={heading}>
+        <VyvaIcon icon={History} accent="dot" tone={isDark ? "inverse" : "brand"} size={24} />
+        <span className="min-w-0">{historyCopy(language)[0]}</span>
+        <ChevronDown className={chevron} size={21} aria-hidden="true" />
+      </summary>
+      {historyOpen && (hasExercises ? (
+        <ExerciseHistory key={user?.id} data={progress?.exercises} language={language} retry={() => refetch()}
+          divider={divider} sessions={hasData} />
+      ) : <GameHistory language={language} divider={divider} />)}
+    </details>
+  );
   const recentSessions = (progress?.history ?? []).slice(0, 3);
   const performance = progress?.performance;
   const seconds = summary?.totalDurationSeconds ?? 0;
@@ -206,7 +229,7 @@ export default function BrainCoachReportScreen() {
               {t("reports.brainCoach.retry", "Try again")}
             </button>
           </section>
-        ) : !hasData ? (
+        ) : !hasData && hasExercises ? history : !hasData ? (
           <section className={`rounded-[28px] border px-5 py-7 text-center shadow-sm ${card}`}>
             <span className="relative mx-auto grid size-20 place-items-center rounded-full bg-[#F5F3FF]">
               <VyvaIcon icon={Brain} size={44} accent="spark" />
@@ -305,14 +328,7 @@ export default function BrainCoachReportScreen() {
               </details>
             )}
 
-            <details className={`${disclosure} ${card}`} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
-              <summary className={heading}>
-                <VyvaIcon icon={History} accent="dot" tone={isDark ? "inverse" : "brand"} size={24} />
-                <span className="min-w-0">{historyCopy(language)[0]}</span>
-                <ChevronDown className={chevron} size={21} aria-hidden="true" />
-              </summary>
-              {historyOpen && <GameHistory language={language} divider={divider} />}
-            </details>
+            {history}
 
             <button type="button" onClick={() => void shareSummary()} data-testid="button-copy-brain-coach-report"
               className={`vyva-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-[18px] font-bold ${accent}`}>

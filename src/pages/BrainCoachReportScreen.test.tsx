@@ -4,6 +4,12 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BrainCoachReportScreen from "./BrainCoachReportScreen";
 
+vi.mock("@/lib/queryClient", () => ({ apiFetch: async () => Response.json({
+  sessions:[], games:[], levels:[], total:0, size:10,
+}) }));
+const viewer = vi.hoisted(() => ({ id: "fixture", activeProfileId: "fixture", activeProfileRole: "elder" }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: viewer }) }));
+
 const translationState = vi.hoisted(() => ({ language: "en" }));
 
 vi.mock("@/i18n", () => ({
@@ -108,7 +114,7 @@ function renderReport(data: unknown = progress) {
       },
     },
   });
-  queryClient.setQueryData(["/api/games/progress"], data);
+  queryClient.setQueryData(["/api/games/progress?exercises=1", viewer.id, viewer.activeProfileId, viewer.activeProfileRole], data);
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -228,10 +234,11 @@ describe("BrainCoachReportScreen", () => {
   it("shares with the device share sheet when available", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "share", { configurable: true, value: share });
-    renderReport();
+    renderReport({...progress,exercises});
 
     fireEvent.click(await screen.findByTestId("button-copy-brain-coach-report"));
     await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining("VYVA Brain Coach report") })));
+    expect(JSON.stringify(share.mock.calls)).not.toMatch(/76%|92%|1 [/] 3|Exercise results/);
   });
 
   it("does not copy the report when native sharing is cancelled", async () => {
@@ -275,4 +282,57 @@ it("shows server-scored Touch results separately from Voice, including zero scor
   expect(recent).toHaveTextContent("Level 2 · 0 / 5 · 0%");
   expect(recent).toHaveTextContent("Level 2 · 4 / 5 · 80%");
   expect(recent).toHaveTextContent("Voice practice");
+});
+
+const exercises = { truncated:true, rows:[
+  {activity:"word_recall",mode:"touch",level:3,metric:"percent",value:76,at:"2026-03-02T12:00:00Z"},
+  {activity:"number_memory",mode:"touch",level:2,metric:"percent",value:92,at:"2026-03-02T11:00:00Z"},
+  {activity:"number_memory",mode:"voice",level:2,metric:"points",value:1,possible:3,at:"2026-03-01T12:00:00Z",
+    previous:{at:"2026-02-01T12:00:00Z",value:0}},
+  {activity:"curious_minds",mode:"voice",level:null,metric:"participation",at:"2026-02-28T12:00:00Z"},
+  {activity:"number_memory",mode:"mixed",level:2,metric:"unscored",at:"2026-02-27T12:00:00Z"},
+]};
+
+describe("my exercise results",()=>{
+  it("filters by exercise and keeps each input mode separate",async()=>{
+    renderReport({...progress,exercises});
+    fireEvent.click(screen.getByText("Full history"));
+    fireEvent.click(await screen.findByText("Exercise results"));
+    expect(screen.getByText("76%")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox"),{target:{value:"number_memory"}});
+    expect(screen.queryByText("76%")).toBeNull();
+    expect(screen.getByText("92%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Voice"}));
+    expect(screen.queryByText("92%")).toBeNull();
+    expect(screen.getByText("1 / 3")).toBeTruthy();
+    expect(screen.getByText(/Previous comparable round.*0 \/ 3/)).toBeTruthy();
+    expect(screen.getByText("Participation only")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Mixed"}));
+    expect(screen.getByText("No score")).toBeTruthy();
+    expect(screen.getByText("Recent results only")).toBeTruthy();
+  });
+  it("localizes exercise results",async()=>{
+    translationState.language="es";
+    renderReport({...progress,exercises});
+    fireEvent.click(screen.getByText("Historial completo"));
+    fireEvent.click(await screen.findByText("Resultados por ejercicio"));
+    expect(screen.getByRole("button",{name:"Voz"})).toBeTruthy();
+  });
+  it("keeps details off a family profile even with a populated response",async()=>{
+    viewer.activeProfileId="relative";
+    try {
+      renderReport({...progress,exercises});
+      await screen.findByTestId("button-copy-brain-coach-report");
+      fireEvent.click(screen.getByText("Full history"));
+      await screen.findByText("No games match these filters.");
+      expect(screen.queryByText("Exercise results")).toBeNull();
+    } finally { viewer.activeProfileId="fixture"; }
+  });
+  it("keeps the existing report available on a details error",async()=>{
+    renderReport({...progress,exercisesUnavailable:true});
+    fireEvent.click(screen.getByText("Full history"));
+    fireEvent.click(await screen.findByText("Exercise results"));
+    expect(screen.getByText(/Results unavailable/)).toBeTruthy();
+    expect(screen.getByTestId("button-copy-brain-coach-report")).toBeTruthy();
+  });
 });
