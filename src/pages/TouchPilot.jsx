@@ -128,6 +128,7 @@ function Practice({ user, lang, hub, game }) {
     [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0),
     [level, setLevel] = useState(1);
+  const [highest, setHighest] = useState(1);
   const [active, setActive] = useState(null),
     [result, setResult] = useState(null);
   const focus = useRef(null),
@@ -141,10 +142,15 @@ function Practice({ user, lang, hub, game }) {
       return;
     }
     const n = ++generation.current;
-    request({ action: "list" })
-      .then((rows) => {
+    Promise.all([
+      request({ action: "list" }),
+      hub ? { level: 1 } : request({ action: "resume", activityKey: info.key }),
+    ]).then(([rows, progress]) => {
         if (n !== generation.current) return;
-        if (!Array.isArray(rows)) throw Error();
+        if (!Array.isArray(rows) || !Number.isInteger(progress.level) ||
+            progress.level < 1 || progress.level > 5) throw Error();
+        setLevel(progress.level);
+        setHighest(progress.level);
         setItems(
           rows.filter(
             (i) =>
@@ -267,7 +273,10 @@ function Practice({ user, lang, hub, game }) {
     setActive(null);
     setResult(null);
     setAttempt(up ? 0 : attempt + 1);
-    if (up) setLevel(level + 1);
+    if (up) {
+      setLevel(level + 1);
+      setHighest(previous => Math.max(previous, level + 1));
+    }
   }
   const promote =
     result?.accuracy >= 0.75 &&
@@ -315,6 +324,23 @@ function Practice({ user, lang, hub, game }) {
             action={t("common.start", "Start")}
             onStart={start}
             startTestId="touch-start"
+            secondary={highest > 1 && (
+              <div role="group" aria-label={t("common.level", "Level")} className="mt-4 flex flex-wrap justify-center gap-2">
+                {Array.from({ length: highest }, (_, index) => index + 1).map(value => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={t("common.level", "Level") + " " + value}
+                    aria-pressed={value === level}
+                    onClick={() => { setLevel(value); setAttempt(0); }}
+                    className={"min-h-12 min-w-12 rounded-full border border-[#6B21A8] text-lg font-bold focus-visible:ring-4 " +
+                      (value === level ? "bg-[#6B21A8] text-white" : "bg-white text-[#6B21A8]")}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            )}
           >
             <CoachCue icon={<Icon aria-hidden="true" />}>{desc}</CoachCue>
             <CoachCue icon={<Hand aria-hidden="true" />} gold>

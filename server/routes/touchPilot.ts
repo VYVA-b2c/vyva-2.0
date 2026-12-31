@@ -86,6 +86,30 @@ router.post("/", async (req, res) => {
     );
     return;
   }
+  if (isDeepStrictEqual(body, { action: "resume", activityKey: body.activityKey })) {
+    const key = body.activityKey;
+    if (key !== "odd_one_out_touch" && key !== "number_sequence_touch") return deny();
+    try {
+      const [{ db }, { cognitiveSessionIndex: sessions }, { and, between, desc, eq }] = await Promise.all([
+        import("../db.js"), import("../../shared/schema.js"), import("drizzle-orm"),
+      ]);
+      // A passed level unlocks one more. A lower replay never erases an unlock.
+      const [best] = await db.select({ level: sessions.difficulty, correct: sessions.score })
+        .from(sessions)
+        .where(and(
+          eq(sessions.userId, user.id), eq(sessions.activityType, key),
+          eq(sessions.source, "think_touch"), eq(sessions.completed, true),
+          eq(sessions.abandoned, false), between(sessions.difficulty, 1, 5),
+          between(sessions.score, 0, 5),
+        ))
+        .orderBy(desc(sessions.difficulty), desc(sessions.score)).limit(1);
+      const level = best ? Math.min(5, best.level + (best.correct >= 4 ? 1 : 0)) : 1;
+      res.json({ level });
+    } catch {
+      res.status(503).json({ error: "Could not load progress" });
+    }
+    return;
+  }
   const pack = packs.find((x) => x.id === body.id);
   if (
     !pack ||
