@@ -1675,6 +1675,11 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
   }
 
   const data = parsed.data;
+  // Only the server-scored Touch handler may issue these results.
+  if (["odd_one_out_touch", "number_sequence_touch"].includes(data.activityType) ||
+      data.clientResultId?.startsWith("think-touch:") || data.source === "think_touch") {
+    return res.status(400).json({ error: "Server-scored activity." });
+  }
 
   try {
     const ctx = await loadCognitiveSessionDb();

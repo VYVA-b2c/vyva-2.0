@@ -2,7 +2,7 @@ import { Router } from "express";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { brotliDecompressSync } from "node:zlib";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 type Pack = {
   id: string;
@@ -41,10 +41,10 @@ function loadBank(): Pack[] {
 const packs = loadBank();
 import { choicePublic } from "../lib/touchPilot/project.js";
 
-// Signed-in pilot, stateless. No planner, enrollment, sessions, events or reports.
+// Old open/score clients promised unsaved practice. Only start/finish records a session.
 const router = Router();
 const lifetime = 30 * 60 * 1000;
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const {
     TOUCH_PILOT_ENABLED: flag,
@@ -97,15 +97,18 @@ router.post("/", (req, res) => {
   const { id, language, activityKey, contentVersion, payload, level } = pack;
   const view = choicePublic(activityKey, payload);
   if (!view || payload.rounds.length !== 5) return deny();
-  const sign = (expires: number) =>
+  const sign = (expires: number, attempt?: string) =>
     createHmac("sha256", secret)
-      .update(JSON.stringify(["touch-pilot-1", scope, pack, expires]))
+      .update(JSON.stringify(attempt ? ["touch-result-1", scope, pack, expires, attempt] : ["touch-pilot-1", scope, pack, expires]))
       .digest();
-  if (isDeepStrictEqual(body, { action: "open", id })) {
+  const start = isDeepStrictEqual(body, { action: "start", id });
+  if (start || isDeepStrictEqual(body, { action: "open", id })) {
+    const attempt = start ? randomUUID() : undefined;
     const expires = now + lifetime;
     res.json({
       expires,
-      proof: sign(expires).toString("hex"),
+      ...(start ? { attempt } : {}),
+      proof: sign(expires, attempt).toString("hex"),
       step: {
         step_index: 0,
         level,
@@ -120,15 +123,17 @@ router.post("/", (req, res) => {
     });
     return;
   }
-  const { expires, proof, trace } = body;
+  const { expires, proof, trace, attempt } = body;
+  const finish = body.action === "finish";
+  if (finish && (typeof attempt !== "string" || !/^[a-f0-9-]{36}$/.test(attempt))) return deny();
   if (
-    !isDeepStrictEqual(body, { action: "score", id, expires, proof, trace }) ||
+    !isDeepStrictEqual(body, finish ? { action: "finish", id, expires, proof, trace, attempt } : { action: "score", id, expires, proof, trace }) ||
     !Number.isSafeInteger(expires) ||
     expires <= now ||
     expires > now + lifetime ||
     typeof proof !== "string" ||
     !/^[a-f0-9]{64}$/.test(proof) ||
-    !timingSafeEqual(sign(expires), Buffer.from(proof, "hex")) ||
+    !timingSafeEqual(sign(expires, attempt), Buffer.from(proof, "hex")) ||
     !Array.isArray(trace?.choices) ||
     trace.choices.length !== 5
   )
@@ -150,9 +155,38 @@ router.post("/", (req, res) => {
     })
   )
     return deny();
+  if (finish) {
+    if (!["odd_one_out_touch", "number_sequence_touch"].includes(activityKey)) return deny();
+    try {
+      const [{ db }, { cognitiveSessionIndex: sessions }, { and, eq }] = await Promise.all([
+        import("../db.js"), import("../../shared/schema.js"), import("drizzle-orm"),
+      ]);
+      const clientResultId = "think-touch:" + attempt;
+      const [created] = await db.insert(sessions).values({
+        userId: user.id, clientResultId, activityType: activityKey,
+        domain: "executive_function", difficulty: level, difficultyScale: "level",
+        completed: true, abandoned: false, score: correct, accuracyPct: String(correct * 20),
+        durationSeconds: Math.max(0, Math.round((now - (expires - lifetime)) / 1000)),
+        playedAt: new Date(now), language, source: "think_touch",
+        metadata: { mode: "touch", contentId: id, contentVersion, correct, total: 5 },
+      }).onConflictDoNothing({ target: [sessions.userId, sessions.clientResultId] })
+        .returning({ id: sessions.id });
+      if (!created) {
+        const [prior] = await db.select({ score: sessions.score, activity: sessions.activityType })
+          .from(sessions).where(and(eq(sessions.userId, user.id), eq(sessions.clientResultId, clientResultId))).limit(1);
+        if (!prior || prior.activity !== activityKey || prior.score !== correct) {
+          res.status(409).json({ error: "Result already submitted" });
+          return;
+        }
+      }
+    } catch {
+      res.status(503).json({ error: "Could not confirm save" });
+      return;
+    }
+  }
   res.json({
     mode: "touch",
-    pilot: true,
+    ...(finish ? { saved: true } : { pilot: true }),
     activityKey,
     language,
     level,

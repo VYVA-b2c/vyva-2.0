@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { Shapes, ListOrdered, Hand } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrainCoachNavigate } from "@/hooks/useBrainCoachNavigate";
-import { apiFetch } from "@/lib/queryClient";
+import { apiFetch, queryClient } from "@/lib/queryClient";
 import { useLanguage } from "@/i18n";
 import { BrainCoachActivityShell } from "@/components/brain/BrainCoachFlowShell";
 import ExecutiveFunctionPage from "@/games/ExecutiveFunctionPage";
@@ -35,7 +35,7 @@ const words = {
     "Find the word that doesn’t fit.",
     "Find the pattern and tap the next number.",
     "Five rounds. Take your time.",
-    "Practice only. Your results won’t be saved.",
+    "Result saved to your Brain Coach report.",
     "Round complete",
     "Correct",
     "Next level",
@@ -48,7 +48,7 @@ const words = {
     "Finde das Wort, das nicht passt.",
     "Erkenne das Muster und tippe auf die nächste Zahl.",
     "Fünf Runden. Lass dir Zeit.",
-    "Nur zum Üben. Deine Ergebnisse werden nicht gespeichert.",
+    "Ergebnis im Brain-Coach-Bericht gespeichert.",
     "Runde beendet",
     "Richtig",
     "Nächste Stufe",
@@ -61,7 +61,7 @@ const words = {
     "Encuentra la palabra que no encaja.",
     "Descubre el patrón y toca el número siguiente.",
     "Cinco rondas. Tómate tu tiempo.",
-    "Es una práctica. No se guardarán los resultados.",
+    "Resultado guardado en tu informe de Brain Coach.",
     "Ronda completada",
     "Aciertos",
     "Siguiente nivel",
@@ -74,7 +74,7 @@ const words = {
     "Trouvez le mot qui ne va pas avec les autres.",
     "Repérez la règle et touchez le nombre suivant.",
     "Cinq manches. Prenez votre temps.",
-    "Entraînement sans enregistrement des résultats.",
+    "Résultat enregistré dans votre rapport Brain Coach.",
     "Partie terminée",
     "Bonnes réponses",
     "Niveau suivant",
@@ -87,7 +87,7 @@ const words = {
     "Encontre a palavra que não combina com as outras.",
     "Descubra o padrão e toque no número seguinte.",
     "Cinco rondas. Jogue ao seu ritmo.",
-    "Treino sem registo de resultados.",
+    "Resultado guardado no seu relatório do Brain Coach.",
     "Ronda concluída",
     "Respostas certas",
     "Nível seguinte",
@@ -226,10 +226,10 @@ function Practice({ user, lang, hub, game }) {
     const n = ++generation.current;
     setActive("loading");
     try {
-      const x = await request({ action: "open", id: item.id });
+      const x = await request({ action: "start", id: item.id });
       if (n !== generation.current) return;
       if (
-        x.step.content.id !== item.id ||
+        !x.attempt || x.step.content.id !== item.id ||
         x.step.content.language !== lang ||
         x.step.activity_key !== info.key ||
         x.step.level !== level
@@ -244,12 +244,16 @@ function Practice({ user, lang, hub, game }) {
     const n = generation.current;
     try {
       const x = await request({
-        action: "score",
+        action: "finish",
+        attempt: active.attempt,
         id: item.id,
         proof: active.proof,
         expires: active.expires,
         trace,
       });
+      if (!x.saved) throw Error();
+      void queryClient.invalidateQueries({ queryKey: ["/api/games/progress"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/games/sessions"] });
       if (n === generation.current) setResult(x);
     } catch (e) {
       if (e.status === 401 || e.status === 404) {
@@ -310,7 +314,6 @@ function Practice({ user, lang, hub, game }) {
             level={level}
             action={t("common.start", "Start")}
             onStart={start}
-            notice={notice}
             startTestId="touch-start"
           >
             <CoachCue icon={<Icon aria-hidden="true" />}>{desc}</CoachCue>
@@ -343,7 +346,14 @@ function Practice({ user, lang, hub, game }) {
   );
 }
 function Questions({ engineStep: s, onEngineTrace }) {
-  const { rounds, prompt, retry } = s.content.payload;
+  const { rounds, prompt } = s.content.payload;
+  const retry = ({
+    en: "Save unconfirmed. Tap to retry.",
+    de: "Speichern nicht bestätigt. Erneut versuchen.",
+    es: "No se pudo confirmar el guardado. Reintentar.",
+    fr: "Enregistrement non confirmé. Réessayer.",
+    pt: "Não foi possível confirmar o registo. Tentar novamente.",
+  })[s.content.language];
   const [choices, setChoices] = useState([]);
   const [status, setStatus] = useState("open");
   const pending = useRef(false);

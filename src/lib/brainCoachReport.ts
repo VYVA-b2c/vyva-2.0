@@ -110,7 +110,19 @@ export function domainLabel(value?: string | null) {
   return area ? domainLabels[area] ?? humanizeKey(area) : "Brain Coach";
 }
 
-export function activityLabel(value?: string | null) {
+const touchTitles: Record<string, [string, string]> = {
+  en: ["Odd One Out", "Number Sequences"],
+  de: ["Was passt nicht?", "Zahlenfolgen"],
+  es: ["¿Cuál sobra?", "Series numéricas"],
+  fr: ["Trouvez l’intrus", "Suites de nombres"],
+  pt: ["Qual é o intruso?", "Sequências numéricas"],
+};
+
+export function activityLabel(value?: string | null, language = "en") {
+  if (value === "odd_one_out_touch" || value === "number_sequence_touch") {
+    const titles = touchTitles[language] ?? touchTitles.en;
+    return titles[value === "odd_one_out_touch" ? 0 : 1] + " · Touch";
+  }
   return value ? activityLabels[value] ?? humanizeKey(value) : "Brain Coach activity";
 }
 

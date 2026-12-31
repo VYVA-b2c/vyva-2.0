@@ -257,3 +257,22 @@ describe("BrainCoachReportScreen", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("VYVA Brain Coach report")));
   });
 });
+
+it("shows server-scored Touch results separately from Voice, including zero scores", async () => {
+  translationState.language = "es";
+  const base = { ...progress.history[0], source: "think_touch", domain: "executive_function", difficulty: 2 };
+  renderReport({
+    ...progress,
+    history: [
+      { ...base, id: "odd", activityType: "odd_one_out_touch", score: 0, accuracyPct: 0 },
+      { ...base, id: "numbers", activityType: "number_sequence_touch", score: 4, accuracyPct: 80 },
+      { ...base, id: "voice", activityType: "voice_practice", source: "voice" },
+    ],
+  });
+  const recent = await screen.findByTestId("brain-coach-recent-sessions");
+  expect(recent).toHaveTextContent("¿Cuál sobra? · Touch");
+  expect(recent).toHaveTextContent("Series numéricas · Touch");
+  expect(recent).toHaveTextContent("Level 2 · 0 / 5 · 0%");
+  expect(recent).toHaveTextContent("Level 2 · 4 / 5 · 80%");
+  expect(recent).toHaveTextContent("Voice practice");
+});
