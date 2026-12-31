@@ -890,7 +890,7 @@ export default function FaceNameMatch({ userId, onExit, engineStep = null, onEng
       consecutiveWins = 0;
       consecutiveLosses = 0;
     } else if (consecutiveLosses >= 3 && currentTierValue > 1) {
-      currentTierValue -= 1;
+      // Reset the loss streak without revoking an earned level.
       sessionsAtTier = 0;
       consecutiveWins = 0;
       consecutiveLosses = 0;

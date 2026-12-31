@@ -593,7 +593,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
       consecutiveLosses = 0;
       sessionsAtTier = 0;
     } else if (consecutiveLosses >= 3 && currentTier > 1) {
-      currentTier -= 1;
+      // Reset the loss streak without revoking an earned level.
       consecutiveWins = 0;
       consecutiveLosses = 0;
       sessionsAtTier = 0;

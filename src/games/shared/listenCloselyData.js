@@ -355,7 +355,7 @@ export function getNextListenCloselyStateAfterSession(previousState, result, now
     consecutiveWins = 0;
     consecutiveLosses = 0;
   } else if (consecutiveLosses >= 3) {
-    currentTier = clamp(currentTier - 1, 1, MAX_TIER);
+    // Reset the loss streak without revoking an earned level.
     sessionsAtTier = 0;
     consecutiveWins = 0;
     consecutiveLosses = 0;
