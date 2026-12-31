@@ -1,46 +1,100 @@
-import React, { useEffect, useRef, useState } from "react";
-import { apiFetch } from "@/lib/queryClient";
+import React, { useState, useEffect, useRef } from "react";
+import { useParams } from "react-router-dom";
+import { Shapes, ListOrdered, Hand } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBrainCoachNavigate } from "@/hooks/useBrainCoachNavigate";
+import { apiFetch } from "@/lib/queryClient";
+import { useLanguage } from "@/i18n";
 import { BrainCoachActivityShell } from "@/components/brain/BrainCoachFlowShell";
+import ExecutiveFunctionPage from "@/games/ExecutiveFunctionPage";
+import { getBrainCoachActivity } from "@/games/brainCoachCatalog";
+import {
+  CoachIntro,
+  CoachCue,
+  coachActionClass,
+} from "@/games/shared/CoachIntro";
+import BrainGameCompletionDialog from "@/games/shared/BrainGameCompletionDialog";
 
-const languages = {
-  en: "English",
-  de: "Deutsch",
-  es: "Español",
-  fr: "Français",
-  pt: "Português",
-};
-const cta = {
+const hubPath = "/brain-coach/think";
+const games = [
+  {
+    key: "odd_one_out_touch",
+    slug: "odd-one-out",
+    icon: Shapes,
+    accent: "dot",
+  },
+  {
+    key: "number_sequence_touch",
+    slug: "number-sequences",
+    icon: ListOrdered,
+    accent: "step",
+  },
+];
+const words = {
   en: [
-    "Test only · Results are not saved",
-    "Level",
-    "Back",
-    "Unavailable or expired",
+    "Find the word that doesn’t fit.",
+    "Find the pattern and tap the next number.",
+    "Five rounds. Take your time.",
+    "Practice only. Your results won’t be saved.",
+    "Round complete",
+    "Correct",
+    "Next level",
+    "Play again",
+    "Choose another game",
+    "This activity is unavailable.",
+    "Try again",
   ],
   de: [
-    "Test · Ergebnisse werden nicht gespeichert",
-    "Stufe",
-    "Zurück",
-    "Nicht verfügbar oder abgelaufen",
+    "Finde das Wort, das nicht passt.",
+    "Erkenne das Muster und tippe auf die nächste Zahl.",
+    "Fünf Runden. Lass dir Zeit.",
+    "Nur zum Üben. Deine Ergebnisse werden nicht gespeichert.",
+    "Runde beendet",
+    "Richtig",
+    "Nächste Stufe",
+    "Noch einmal spielen",
+    "Anderes Spiel wählen",
+    "Diese Aktivität ist nicht verfügbar.",
+    "Erneut versuchen",
   ],
   es: [
-    "Prueba · No se guardan los resultados",
-    "Nivel",
-    "Volver",
-    "No disponible o caducado",
+    "Encuentra la palabra que no encaja.",
+    "Descubre el patrón y toca el número siguiente.",
+    "Cinco rondas. Tómate tu tiempo.",
+    "Es una práctica. No se guardarán los resultados.",
+    "Ronda completada",
+    "Aciertos",
+    "Siguiente nivel",
+    "Volver a jugar",
+    "Elegir otro juego",
+    "Esta actividad no está disponible.",
+    "Reintentar",
   ],
   fr: [
-    "Test · Résultats non enregistrés",
-    "Niveau",
-    "Retour",
-    "Indisponible ou expiré",
+    "Trouvez le mot qui ne va pas avec les autres.",
+    "Repérez la règle et touchez le nombre suivant.",
+    "Cinq manches. Prenez votre temps.",
+    "Entraînement sans enregistrement des résultats.",
+    "Partie terminée",
+    "Bonnes réponses",
+    "Niveau suivant",
+    "Rejouer",
+    "Choisir un autre jeu",
+    "Cette activité est indisponible.",
+    "Réessayer",
   ],
   pt: [
-    "Teste · Os resultados não são guardados",
-    "Nível",
-    "Voltar",
-    "Indisponível ou expirado",
+    "Encontre a palavra que não combina com as outras.",
+    "Descubra o padrão e toque no número seguinte.",
+    "Cinco rondas. Jogue ao seu ritmo.",
+    "Treino sem registo de resultados.",
+    "Ronda concluída",
+    "Respostas certas",
+    "Nível seguinte",
+    "Jogar novamente",
+    "Escolher outro jogo",
+    "Esta atividade não está disponível.",
+    "Tentar novamente",
   ],
 };
 async function request(body) {
@@ -49,134 +103,240 @@ async function request(body) {
     cache: "no-store",
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw Error("Unavailable");
+  if (!res.ok)
+    throw Object.assign(Error("Unavailable"), { status: res.status });
   return res.json();
 }
-export default function TouchPilot() {
-  const { user } = useAuth();
-  return user?.id ? <Tester key={user.id} /> : null;
-}
-function Tester() {
-  const navigate = useBrainCoachNavigate();
-  const [lang, setLang] = useState(
-    languages[navigator.language.slice(0, 2)]
-      ? navigator.language.slice(0, 2)
-      : "en",
+export default function TouchPilot({ hub = false }) {
+  const { language } = useLanguage(),
+    { user } = useAuth(),
+    { game } = useParams();
+  return (
+    <Practice
+      key={JSON.stringify([user?.id, language, hub, game])}
+      user={user}
+      lang={language}
+      hub={hub}
+      game={game}
+    />
   );
+}
+function Practice({ user, lang, hub, game }) {
+  const navigate = useBrainCoachNavigate(),
+    { t } = useLanguage();
   const [items, setItems] = useState(null),
-    [active, setActive] = useState(null),
-    [result, setResult] = useState(null),
-    [error, setError] = useState(false),
-    [busy, setBusy] = useState(false);
-  const generation = useRef(0),
-    heading = useRef(null);
-  const [notice, level, back, fail] = cta[lang];
+    [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0),
+    [level, setLevel] = useState(1);
+  const [active, setActive] = useState(null),
+    [result, setResult] = useState(null);
+  const focus = useRef(null),
+    generation = useRef(0);
+  const info = games.find((g) => g.slug === game);
+  const copy = words[lang];
+  const exit = () => navigate(hubPath, { replace: true });
   useEffect(() => {
-    let mounted = true;
+    if (!user?.id || !copy || (!hub && !info)) {
+      setError(true);
+      return;
+    }
+    const n = ++generation.current;
     request({ action: "list" })
-      .then((x) => {
-        if (mounted && Array.isArray(x)) setItems(x);
-        else if (mounted) setError(true);
+      .then((rows) => {
+        if (n !== generation.current) return;
+        if (!Array.isArray(rows)) throw Error();
+        setItems(
+          rows.filter(
+            (i) =>
+              i.language === lang && games.some((g) => g.key === i.activityKey),
+          ),
+        );
       })
       .catch(() => {
-        if (mounted) setError(true);
+        if (n === generation.current) setError(true);
       });
     return () => {
-      mounted = false;
       generation.current++;
     };
-  }, []);
+  }, [user?.id, lang, hub, info, copy]);
+  const available = (g, l) =>
+    items?.filter((i) => i.activityKey === g?.key && i.level === l) || [];
+  const options = available(info, level),
+    item = options[attempt % options.length];
+  const title =
+    item?.title ?? t("mindMemory.cards.improveThinking", "Think & Plan");
+  const [
+    odd,
+    numeric,
+    rounds,
+    notice,
+    done,
+    right,
+    next,
+    replay,
+    another,
+    failed,
+  ] = copy || words.en;
+  const desc = info === games[0] ? odd : numeric;
+  const phase = error
+    ? "error"
+    : result
+      ? "result"
+      : active === "loading"
+        ? "loading"
+        : active
+          ? "play"
+          : !items
+            ? "loading"
+            : !item
+              ? "error"
+              : "intro";
   useEffect(() => {
-    if (!active || result || error) heading.current?.focus();
-  }, [active, result, error]);
-  function close() {
-    generation.current++;
-    setActive(null);
-    setResult(null);
-    setError(false);
-    setBusy(false);
+    if (!hub && phase !== "play") focus.current?.focus();
+  }, [phase, hub, level, attempt]);
+  if (hub) {
+    const extra = games.flatMap((g, i) => {
+      const first = available(g, 1)[0];
+      if (!first) return [];
+      const prefix = "touchPilot." + g.slug;
+      return [
+        {
+          ...getBrainCoachActivity("category_sort"),
+          id: g.key,
+          runner: { type: "component", componentId: g.slug },
+          route: hubPath + "/play/" + g.slug,
+          testId: "brain-coach-activity-" + g.slug,
+          titleKey: prefix + ".name",
+          title: first.title,
+          descriptionKey: prefix + ".description",
+          description: i ? numeric : odd,
+          trainsKey: prefix + ".skill",
+          trains: i ? numeric : odd,
+          durationKey: prefix + ".duration",
+          duration: "2 min",
+          icon: g.icon,
+          iconAccent: g.accent,
+          progression: { kind: "levels", maxLevel: 5 },
+        },
+      ];
+    });
+    return <ExecutiveFunctionPage extra={extra} />;
   }
-  async function open(id) {
+  async function start() {
     const n = ++generation.current;
-    setBusy(true);
+    setActive("loading");
     try {
-      const x = await request({ action: "open", id });
-      if (n === generation.current) setActive(x);
+      const x = await request({ action: "open", id: item.id });
+      if (n !== generation.current) return;
+      if (
+        x.step.content.id !== item.id ||
+        x.step.content.language !== lang ||
+        x.step.activity_key !== info.key ||
+        x.step.level !== level
+      )
+        throw Error();
+      setActive(x);
     } catch {
       if (n === generation.current) setError(true);
-    } finally {
-      if (n === generation.current) setBusy(false);
     }
   }
   async function score(trace) {
     const n = generation.current;
-    const x = await request({
-      action: "score",
-      id: active.step.content.id,
-      proof: active.proof,
-      expires: active.expires,
-      trace,
-    });
-    if (n === generation.current) setResult(x);
+    try {
+      const x = await request({
+        action: "score",
+        id: item.id,
+        proof: active.proof,
+        expires: active.expires,
+        trace,
+      });
+      if (n === generation.current) setResult(x);
+    } catch (e) {
+      if (e.status === 401 || e.status === 404) {
+        if (n === generation.current) setError(true);
+        return;
+      }
+      throw e;
+    }
   }
+  function restart(up) {
+    setActive(null);
+    setResult(null);
+    setAttempt(up ? 0 : attempt + 1);
+    if (up) setLevel(level + 1);
+  }
+  const promote =
+    result?.accuracy >= 0.75 &&
+    level < 5 &&
+    available(info, level + 1).length > 0;
+  const scene =
+    "brain_coach.activity_session.improve_thinking." +
+    (info?.key ?? "practice");
+  const Icon = info?.icon || Shapes;
   return (
     <BrainCoachActivityShell
-      title={active?.step.content.payload.title ?? "Problem Solving · Touch"}
-      backLabel={back}
-      onBack={
-        active || (error && items)
-          ? close
-          : () => navigate("/brain-coach/think")
-      }
+      title={title}
+      backLabel={t("common.back", "Back")}
+      onBack={exit}
+      appearance="light"
+      action={<span />}
+      presentationId={scene + "." + phase + ".touch"}
+      sceneId={scene}
+      sceneKind={phase === "intro" ? "intro" : "activity"}
+      sceneLayout={phase === "intro" ? "rule_preview" : "game"}
+      frameClassName="[&_h1]:whitespace-normal [&_h1]:break-words"
     >
-      <div className="mx-auto max-w-lg p-4 space-y-4" lang={lang}>
-        <h2 tabIndex={-1} ref={heading} className="text-center font-semibold">
-          {notice}
-        </h2>
-        {error ? (
-          <p role="alert">{fail}</p>
-        ) : result ? (
-          <div className="space-y-4 text-center">
-            <p role="status" className="text-3xl">
-              {result.correct} / {result.total}
-            </p>
-            <button className="min-h-14 w-full underline" onClick={close}>
-              {back}
+      <div
+        lang={lang}
+        ref={focus}
+        tabIndex={-1}
+        className="outline-none"
+        aria-label={phase === "result" ? done : title}
+        role="group"
+      >
+        {phase === "loading" ? (
+          <p role="status" className="text-center">
+            …
+          </p>
+        ) : phase === "error" ? (
+          <div className="mx-auto max-w-md space-y-5 text-center">
+            <p role="alert">{failed}</p>
+            <button className={coachActionClass} onClick={exit}>
+              {t("common.back", "Back")}
             </button>
           </div>
-        ) : active ? (
-          <Questions engineStep={active.step} onEngineTrace={score} />
-        ) : items ? (
-          <>
-            <select
-              aria-label="Language"
-              className="w-full min-h-14 rounded-xl p-3 text-slate-950 bg-white"
-              disabled={busy}
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-            >
-              {Object.entries(languages).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            {items
-              .filter((i) => i.language === lang)
-              .map((i) => (
-                <button
-                  key={i.id}
-                  disabled={busy}
-                  className="block rounded-2xl w-full min-h-14 bg-purple-50 p-4 text-purple-950 text-left border border-purple-300"
-                  onClick={() => open(i.id)}
-                >
-                  {i.title} · {level} {i.level} ·{" "}
-                  {i.id.split("-").pop().slice(1)}
-                </button>
-              ))}
-          </>
+        ) : phase === "intro" ? (
+          <CoachIntro
+            level={level}
+            action={t("common.start", "Start")}
+            onStart={start}
+            notice={notice}
+            startTestId="touch-start"
+          >
+            <CoachCue icon={<Icon aria-hidden="true" />}>{desc}</CoachCue>
+            <CoachCue icon={<Hand aria-hidden="true" />} gold>
+              {rounds}
+            </CoachCue>
+          </CoachIntro>
+        ) : phase === "result" ? (
+          <BrainGameCompletionDialog
+            embedded
+            appearance="light"
+            gameName={title}
+            title={done}
+            metrics={[
+              { label: right, value: result.correct + " / " + result.total },
+            ]}
+            nextLevelLabel={next}
+            onNextLevel={promote ? () => restart(true) : null}
+            replayLabel={replay}
+            onReplay={() => restart(false)}
+            anotherLabel={another}
+            onAnother={exit}
+            notice={notice}
+          />
         ) : (
-          <p role="status">…</p>
+          <Questions engineStep={active.step} onEngineTrace={score} />
         )}
       </div>
     </BrainCoachActivityShell>
@@ -218,22 +378,42 @@ function Questions({ engineStep: s, onEngineTrace }) {
   }
   return (
     <div
-      className="mx-auto w-full max-w-md space-y-4 p-4 text-center text-xl"
+      className="mx-auto w-full max-w-[500px] space-y-4 text-center text-xl"
       lang={s.content.language}
     >
-      <div aria-live="polite" aria-atomic="true">
+      <div
+        className="h-2 overflow-hidden rounded-full bg-[#EDE6F4]"
+        aria-hidden="true"
+      >
+        <div
+          className="h-full bg-[#6B21A8]"
+          style={{
+            width:
+              (Math.min(choices.length + 1, rounds.length) / rounds.length) *
+                100 +
+              "%",
+          }}
+        />
+      </div>
+      <div
+        className="rounded-[22px] border border-[#E7D8F3] bg-[#F3E8FF] p-4 shadow-vyva-card"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         <p>
           {Math.min(choices.length + 1, rounds.length)} / {rounds.length}
         </p>
         <h2
           ref={heading}
           tabIndex={-1}
-          className="font-semibold [overflow-wrap:anywhere]"
+          className="font-display text-[22px] font-bold leading-tight [overflow-wrap:anywhere]"
         >
           {round.question ?? prompt}
         </h2>
         {round.series && (
-          <p className="text-2xl tabular-nums">{round.series.join(", ")} …</p>
+          <p className="mt-3 text-2xl font-extrabold tabular-nums">
+            {round.series.join(", ")} …
+          </p>
         )}
       </div>
       {status === "retry" ? (
@@ -253,7 +433,7 @@ function Questions({ engineStep: s, onEngineTrace }) {
               key={round.id + ":" + c.id}
               disabled={status !== "open"}
               onClick={() => choose(c.id)}
-              className="min-h-14 min-w-0 w-full [overflow-wrap:anywhere] rounded-2xl border-2 border-purple-300 bg-purple-50 p-3 text-purple-950 focus-visible:ring-4 disabled:opacity-60"
+              className="min-h-14 min-w-0 w-full [overflow-wrap:anywhere] rounded-2xl border border-[#E7D8F3] bg-white p-4 font-bold text-[#6B21A8] shadow-vyva-card active:bg-[#F3E8FF] focus-visible:ring-4 disabled:opacity-60"
             >
               {c.value}
             </button>
