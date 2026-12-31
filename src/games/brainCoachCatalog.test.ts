@@ -23,9 +23,9 @@ describe("brainCoachCatalog", () => {
     expect(activeActivities).toHaveLength(16);
     expect(new Set(ids).size).toBe(ids.length);
     expect(getBrainCoachActivitiesForModule("memory")).toHaveLength(8);
-    expect(getBrainCoachActivitiesForModule("reflexes")).toHaveLength(3);
-    expect(getBrainCoachActivitiesForModule("thinking")).toHaveLength(3);
-    expect(getBrainCoachActivitiesForModule("senses")).toHaveLength(2);
+    expect(getBrainCoachActivitiesForModule("reflexes")).toHaveLength(4);
+    expect(getBrainCoachActivitiesForModule("thinking")).toHaveLength(1);
+    expect(getBrainCoachActivitiesForModule("senses")).toHaveLength(3);
   });
 
   it("keeps user grouping separate from clinical domain and implementation runner", () => {
@@ -49,15 +49,15 @@ describe("brainCoachCatalog", () => {
       "dual_task_walk",
       "sequence_memory",
       "listen_closely",
+      "number_trails",
     ]);
     expect(getBrainCoachActivitiesForModule("thinking").map(({ id }) => id)).toEqual([
-      "curious_minds",
-      "number_trails",
       "category_sort",
     ]);
     expect(getBrainCoachActivitiesForModule("senses").map(({ id }) => id)).toEqual([
       "breath_garden",
       "scent_memory",
+      "curious_minds",
     ]);
     expect(BRAIN_COACH_ACTIVITY_CATALOG.find(({ id }) => id === "routine_memory")?.progression).toEqual({
       kind: "levels",

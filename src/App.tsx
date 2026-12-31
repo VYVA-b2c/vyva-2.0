@@ -510,7 +510,7 @@ function RememberLaterPreviewRoute() {
 
 function CuriousMindsRoute() {
   const { user } = useAuth();
-  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/think");
+  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/calm");
 
   return (
     <CuriousMinds
@@ -801,7 +801,7 @@ function CategorySortRoute() {
 
 function NumberTrailsRoute() {
   const { user } = useAuth();
-  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/think");
+  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/focus");
 
   return (
     <NumberTrails

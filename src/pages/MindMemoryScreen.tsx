@@ -1,3 +1,5 @@
+import { thinkKeys, thinkCopy } from "../../shared/thinkTouch";
+import { useLanguage } from "@/i18n";
 import { StudioVoicePractice } from "@/components/brain/StudioVoicePractice";
 import { ArrowLeft, BarChart3, Play, Plus, Sparkle } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +29,7 @@ import {
 
 export default function MindMemoryScreen() {
   const { t } = useTranslation();
+  const { language } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isDark } = useHomeMasterTheme();
@@ -146,7 +149,9 @@ export default function MindMemoryScreen() {
           aria-label={t("mindMemory.library.chooseSkill", "Choose a skill")}
         >
           {BRAIN_COACH_MODULES.map((module) => {
-            const count = getBrainCoachActivitiesForModule(module.id).length;
+            // TouchPilot adds its localized games alongside the static catalog.
+            const extraCount = module.id === "thinking" && language in thinkCopy ? thinkKeys.length : 0;
+            const count = getBrainCoachActivitiesForModule(module.id).length + extraCount;
             const latestSession = latestCompletedSessionForModule(brainCoachProgress, module.id);
             const progress = latestSession ? brainCoachSessionBadge(latestSession) : null;
             const title = t(module.titleKey, module.title);
