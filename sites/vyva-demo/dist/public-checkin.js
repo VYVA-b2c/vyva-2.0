@@ -20,16 +20,16 @@ const checkinInvite=(()=>{
  const names={es:'espagnol',fr:'français',de:'allemand',en:'anglais',pt:'portugais'}
  if(/^#checkin(-once)?=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)
  const medText={
-  en:['Med Manager includes up to 28 reminders, 4 per day. Confirming replaces your reminder schedule. STOP MED stops reminders.',
-   'I want Med Manager reminders on WhatsApp.','Request confirmation','Check WhatsApp','Med Manager is awaiting confirmation. Tap Confirm within 24 hours to start or update reminders, or Cancel to keep your current settings.','Confirm each activity separately.','Review my choices','Other activities'],
-  fr:['Med Manager comprend jusqu’à 28 rappels, 4 par jour. La confirmation remplace vos horaires. STOP MED arrête les rappels.',
-   'Je souhaite recevoir mes rappels Med Manager sur WhatsApp.','Recevoir la confirmation','Vérifiez WhatsApp','Med Manager attend votre confirmation. Appuyez sur Confirmer sous 24 h pour activer ou modifier vos rappels, ou sur Annuler pour conserver vos réglages.','Confirmez chaque activité séparément.','Revoir mes choix','Autres activités'],
-  es:['Med Manager incluye hasta 28 recordatorios, 4 al día. Al confirmar sustituyes tu horario. STOP MED detiene los recordatorios.',
-   'Quiero recibir recordatorios de Med Manager por WhatsApp.','Solicitar confirmación','Revisa WhatsApp','Med Manager espera tu confirmación. Pulsa Confirmar en 24 horas para activar o cambiar tus recordatorios, o Cancelar para conservar tu configuración.','Confirma cada actividad por separado.','Revisar mis opciones','Otras actividades'],
-  de:['Med Manager umfasst bis zu 28 Erinnerungen, 4 pro Tag. Mit der Bestätigung ersetzen Sie Ihren Zeitplan. STOP MED beendet die Erinnerungen.',
-   'Ich möchte Med Manager-Erinnerungen per WhatsApp erhalten.','Bestätigung anfordern','WhatsApp prüfen','Die Bestätigung für Med Manager steht aus. Tippen Sie innerhalb von 24 Stunden auf Bestätigen, um Erinnerungen zu starten oder zu ändern, oder auf Abbrechen, um Ihre Einstellungen zu behalten.','Bestätigen Sie jede Aktivität einzeln.','Auswahl prüfen','Andere Aktivitäten'],
-  pt:['O Med Manager inclui até 28 lembretes, 4 por dia. A confirmação substitui o horário. STOP MED interrompe os lembretes.',
-   'Quero receber lembretes do Med Manager pelo WhatsApp.','Pedir confirmação','Verifique o WhatsApp','O Med Manager aguarda confirmação. Toque em Confirmar em 24 horas para ativar ou alterar os lembretes ou em Cancelar para manter as definições.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
+  en:['Confirming replaces your schedule. Send STOP MED to stop reminders.',
+   'I want medicine reminders on WhatsApp','Request confirmation','Check WhatsApp','Tap Confirm in WhatsApp within 24 hours.','Confirm each activity separately.','Review my choices','Other activities'],
+  fr:['La confirmation remplace vos horaires. Envoyez STOP MED pour arrêter les rappels.',
+   'Je souhaite recevoir mes rappels sur WhatsApp','Recevoir la confirmation','Vérifiez WhatsApp','Appuyez sur Confirmer dans WhatsApp sous 24 h.','Confirmez chaque activité séparément.','Revoir mes choix','Autres activités'],
+  es:['Al confirmar, se sustituye tu horario. Envía STOP MED para detener los recordatorios.',
+   'Quiero recibir recordatorios por WhatsApp','Solicitar confirmación','Revisa WhatsApp','Pulsa Confirmar en WhatsApp en las próximas 24 horas.','Confirma cada actividad por separado.','Revisar mis opciones','Otras actividades'],
+  de:['Die Bestätigung ersetzt Ihren Zeitplan. Mit STOP MED beenden Sie die Erinnerungen.',
+   'Ich möchte Erinnerungen per WhatsApp erhalten','Bestätigung anfordern','WhatsApp prüfen','Tippen Sie in WhatsApp innerhalb von 24 Stunden auf Bestätigen.','Bestätigen Sie jede Aktivität einzeln.','Auswahl prüfen','Andere Aktivitäten'],
+  pt:['A confirmação substitui o horário. Envie STOP MED para parar os lembretes.',
+   'Quero receber lembretes pelo WhatsApp','Pedir confirmação','Verifique o WhatsApp','Toque em Confirmar no WhatsApp nas próximas 24 horas.','Confirme cada atividade separadamente.','Rever escolhas','Outras atividades']
  }
  const medHelp={
   en:['Nothing sent. Tick the reminder box, then request confirmation.','Nothing sent. Your choices changed. Review the summary again.','Nothing sent. Edit the medicine and check its start date.','Connection interrupted. Check WhatsApp before trying again.'],
@@ -39,11 +39,11 @@ const checkinInvite=(()=>{
   pt:['Nada enviado. Marque a caixa dos lembretes e peça a confirmação.','Nada enviado. As suas escolhas mudaram. Reveja o resumo.','Nada enviado. Edite o medicamento e verifique a data de início.','Ligação interrompida. Verifique o WhatsApp antes de tentar novamente.']
  }
  const medStatus={
-  en:['One more step before we send your request. Tick the box and request confirmation below.','Check your mobile number, dates and reminder times.','Request declined. If you stopped reminders, send START MED in your VYVA WhatsApp chat, then request confirmation again. Otherwise, check your trial and reminder settings.','Please wait a minute before trying again.','Delivery unconfirmed. Check WhatsApp before trying again.','Requesting confirmation…'],
-  fr:['Nouveau programme à confirmer. Cochez la case et demandez la confirmation ci-dessous.','Vérifiez votre mobile, les dates et les horaires.','Demande refusée. Si vous avez arrêté les rappels, envoyez START MED à VYVA sur WhatsApp, puis redemandez la confirmation. Sinon, vérifiez votre essai et vos rappels.','Attendez une minute avant de réessayer.','Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.','Demande en cours…'],
-  es:['Nuevo horario pendiente. Marca la casilla y solicita la confirmación abajo.','Revisa el móvil, las fechas y las horas.','Solicitud rechazada. Si desactivaste los recordatorios, envía START MED a VYVA por WhatsApp y vuelve a solicitar la confirmación. Si no, revisa tu prueba y tus recordatorios.','Espera un minuto antes de volver a intentarlo.','Envío sin confirmar. Revisa WhatsApp antes de reintentar.','Solicitando confirmación…'],
-  de:['Neuer Zeitplan noch nicht bestätigt. Kästchen ankreuzen und unten die Bestätigung anfordern.','Prüfen Sie Mobilnummer, Datum und Uhrzeiten.','Anfrage abgelehnt. Falls Sie Erinnerungen gestoppt haben, senden Sie START MED per WhatsApp an VYVA und fordern Sie die Bestätigung erneut an. Prüfen Sie sonst den Testzeitraum und die Erinnerungen.','Bitte warten Sie eine Minute vor dem nächsten Versuch.','Versand unbestätigt. Prüfen Sie zuerst WhatsApp.','Bestätigung wird angefordert…'],
-  pt:['Novo horário por confirmar. Marque a caixa e peça a confirmação abaixo.','Verifique o telemóvel, as datas e as horas.','Pedido recusado. Se desativou os lembretes, envie START MED à VYVA pelo WhatsApp e volte a pedir a confirmação. Caso contrário, verifique o período de teste e os lembretes.','Aguarde um minuto antes de tentar novamente.','Envio por confirmar. Verifique o WhatsApp antes de tentar novamente.','A pedir confirmação…']
+  en:['','Check your mobile number, dates and reminder times.','Request declined. If you stopped reminders, send START MED to VYVA and try again.','Please wait a minute before trying again.','Delivery unconfirmed. Check WhatsApp before trying again.','Requesting confirmation…'],
+  fr:['','Vérifiez votre mobile, les dates et les horaires.','Demande refusée. Si vous avez arrêté les rappels, envoyez START MED à VYVA et réessayez.','Attendez une minute avant de réessayer.','Envoi non confirmé. Vérifiez WhatsApp avant de réessayer.','Demande en cours…'],
+  es:['','Revisa el móvil, las fechas y las horas.','Solicitud rechazada. Si desactivaste los recordatorios, envía START MED a VYVA y vuelve a intentarlo.','Espera un minuto antes de volver a intentarlo.','Envío sin confirmar. Revisa WhatsApp antes de reintentar.','Solicitando confirmación…'],
+  de:['','Prüfen Sie Mobilnummer, Datum und Uhrzeiten.','Anfrage abgelehnt. Falls Sie Erinnerungen gestoppt haben, senden Sie START MED an VYVA und versuchen Sie es erneut.','Bitte warten Sie eine Minute vor dem nächsten Versuch.','Versand unbestätigt. Prüfen Sie zuerst WhatsApp.','Bestätigung wird angefordert…'],
+  pt:['','Verifique o telemóvel, as datas e as horas.','Pedido recusado. Se desativou os lembretes, envie START MED à VYVA e tente novamente.','Aguarde um minuto antes de tentar novamente.','Envio por confirmar. Verifique o WhatsApp antes de tentar novamente.','A pedir confirmação…']
  }
  let sending=false
  function render(box){
@@ -67,10 +67,8 @@ const checkinInvite=(()=>{
    const el=document.createElement(tag);el.textContent=copy;panel.append(el);return el
   }
   if(location.hash!=='#account-activities'){
-   line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui])
-   if(hasMed)line('p',words[0])
-   if(hasMed&&total>1)line('strong',words[7])
-   if(!hasMed||total>1)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui])
+   if(!hasMed)line('p',{"en": "One free 7-day VYVA trial per number starts with your first WhatsApp confirmation. Adding a service does not restart it. All eligible services share the same end date. No automatic charge.", "fr": "Un seul essai gratuit VYVA de 7 jours par numéro dès la première confirmation WhatsApp. Ajouter un service ne prolonge pas l’essai. Tous les services éligibles ont la même date de fin. Aucun débit automatique.", "es": "Una sola prueba gratuita de VYVA de 7 días por número desde la primera confirmación por WhatsApp. Añadir servicios no reinicia la prueba. Todos los servicios incluidos terminan el mismo día. Sin cobro automático.", "de": "Eine kostenlose VYVA-Testphase von 7 Tagen pro Nummer ab der ersten WhatsApp-Bestätigung. Weitere Dienste starten sie nicht neu. Alle enthaltenen Dienste enden am selben Tag. Keine automatische Abbuchung.", "pt": "Um único período experimental gratuito da VYVA de 7 dias por número a partir da primeira confirmação no WhatsApp. Adicionar serviços não reinicia o período. Todos os serviços incluídos terminam no mesmo dia. Sem cobrança automática."}[ui])
+   if(!hasMed)line('p',{"en": "10 voice minutes (up to 5 per call) and 50 outgoing WhatsApp messages, excluding confirmations and Med Manager reminders.", "fr": "10 minutes d’appel (5 par appel) et 50 messages WhatsApp sortants, hors confirmations et rappels Med Manager.", "es": "10 minutos de llamadas (5 por llamada) y 50 mensajes de WhatsApp, sin contar confirmaciones ni recordatorios de Med Manager.", "de": "10 Gesprächsminuten (5 pro Anruf) und 50 WhatsApp-Nachrichten ohne Bestätigungen und Med Manager-Erinnerungen.", "pt": "10 minutos de chamadas (5 por chamada) e 50 mensagens WhatsApp, sem contar confirmações e lembretes do Med Manager."}[ui])
    if([...topicsChosen].some(id=>![0,1,2,5].includes(id)))return true
   }
   if(!phone||contacts.availability()){
@@ -120,19 +118,16 @@ const checkinInvite=(()=>{
    info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
    enhanced=true
   }
-  let consent,trialOffers,step
+  let consent,trialOffers
   const firstName=contacts.firstName()
   if(hasMed){
-   step=line('p',status[0])
-   step.dataset.verbatim=''
-   step.style.fontWeight='bold'
    const label=line('label','')
    label.dataset.verbatim=''
    consent=document.createElement('input')
    consent.type='checkbox'
    label.append(consent,' '+words[1]+' · •••• '+phone.slice(-4))
   }else line('p','Confirmez votre programme sur WhatsApp au •••• '+phone.slice(-4)+'.')
-  if(location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
+  if(!hasMed&&location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
     const opt=line('label','')
     trialOffers=document.createElement('input')
     trialOffers.type='checkbox'
@@ -220,7 +215,7 @@ const checkinInvite=(()=>{
     }
     if(hasMed&&!medSent){
      const result=await confirmMed({
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true,...(trialOffers?.checked?{firstName,trialOffers:true}:{})}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
      })
      if(!result.pending){
@@ -228,8 +223,8 @@ const checkinInvite=(()=>{
       note.scrollIntoView({block:'nearest'})
       return
      }
-     medSent=true;step.remove()
-     line('small',words[4])
+     medSent=true
+     if(total>1)line('small',words[4]+' '+words[0])
     }
     if(hasCheck){
     const res=await confirmActivity('checkin',{
@@ -247,6 +242,7 @@ const checkinInvite=(()=>{
     panel.replaceChildren();panel.className='nextSteps'
     if(hasMed){
      line('p',words[4])
+     line('small',words[0])
      if(total>1)line('p',words[5])
     }else{
     line('p','VYVA a envoyé '+(total>1?total+' demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')

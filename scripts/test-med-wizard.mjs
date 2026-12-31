@@ -40,9 +40,7 @@ try {
         await click();
         if(sent.length)throw Error("Missing consent");
         $("article input").click();
-        const opt=document.querySelectorAll("article input")[1];
-        if(!opt||opt.checked)throw Error("Offer consent must be optional");
-        if(interval)opt.click();
+        if(box.querySelectorAll("input[type=checkbox]").length!==1)throw Error("Unexpected offer in Med Manager");
         const zone=vyvaZone.id;
         vyvaZone.id="UTC";
         await click();
@@ -57,19 +55,22 @@ try {
         box.replaceChildren();
         checkinInvite.render(box);
         if(box.querySelector("input[type=checkbox]"))throw Error("Account upgrade offer");
+        location.hash="";
+        box.replaceChildren();
+        checkinInvite.render(box);
+        const offer=box.querySelector("input[type=checkbox]");
+        if(!offer||offer.checked)throw Error("Non-Med offer must remain optional");
         return {initial,final,invalid,sent,active};
       },interval);
       assert.match(result.invalid,/HH:MM/);
-      assert.match(result.initial,/28/);
-      assert.match(result.initial,/VYVA/);
-      assert.doesNotMatch(result.initial,/own 7 days|propre essai|propia prueba|eigene Testphase|experimental próprio/);
-      if (interval) assert.equal(result.sent[1][1].trialOfferName,"Camille");
-      assert.match(result.initial,/STOP MED/);
-      assert.equal(result.initial.includes("50"),interval);
+      assert.match(result.initial,/WhatsApp/);
+      assert.doesNotMatch(result.initial,/28|50|trial|essai|\bprueba\b|Testphase|Testzeitraum|período de teste|experimental/i);
+      if(interval) assert.equal(Object.hasOwn(result.sent[1][1],"trialOfferName"),false);
+      assert.match(result.final,/STOP MED/);
       assert.equal(result.sent.length,interval?2:1);
       assert.deepEqual(result.sent[0],["https://v2.vyva.life/api/public/med/confirm",{
         consent:true,language,times:["08:15","17:10"],
-        ...(interval?{trialOffers:true,firstName:"Camille",interval:3,start:"2027-01-02",phone:"+34600000000",timeZone:"Europe/Madrid"}:
+        ...(interval?{interval:3,start:"2027-01-02",phone:"+34600000000",timeZone:"Europe/Madrid"}:
           {days:"15",phone:"+33600000000",timeZone:"Europe/Paris"})
       }]);
       assert.match(result.final,/24/);
