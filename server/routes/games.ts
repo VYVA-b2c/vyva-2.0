@@ -1695,7 +1695,7 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         )).limit(1);
       return existing;
     };
-    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match") ? data.clientResultId : null;
+    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match" || data.activityType === "number_memory") ? data.clientResultId : null;
     if (data.clientResultId && !recallRetryKey) {
       const existing = await findExisting(data.clientResultId);
       if (existing) return res.json({ session: normalizeProgressSession(existing) });
@@ -1764,7 +1764,7 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
     }
     // Streak-based games reconstruct progress from complete histories. Keep the existing
     // mixed-family response and limits unchanged for every other caller.
-    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match")) {
+    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match" || req.query.activityType === "number_memory")) {
       const { sql } = await import("drizzle-orm");
       const table = cognitiveSessionIndex;
       conditions.push(eq(table.activityType, req.query.activityType));
@@ -1804,7 +1804,7 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
         sql`${t.metadata}->>'scoringMode'`, sql`${t.metadata}->>'adaptiveBaseline'`];
       const unlocks = await db.selectDistinctOn(keys).from(t)
         .where(and(eq(t.userId, req.user!.id), eq(t.completed, true), eq(t.abandoned, false),
-          eq(t.source, "memory_game"), inArray(t.activityType, ["association_memory", "story_recall", "number_memory", "routine_memory"])))
+          eq(t.source, "memory_game"), sql`(${t.activityType} <> 'number_memory' or ${t.metadata}->>'roundVersion' is distinct from 'number_memory_forward_v1')`, inArray(t.activityType, ["association_memory", "story_recall", "number_memory", "routine_memory"])))
         .orderBy(...keys, sql`${t.accuracyPct} desc nulls last`, desc(t.playedAt));
       return res.json({ sessions: rows.filter(row => !synthetic(row)).map(normalizeProgressSession), unlocks: unlocks.filter(row => !synthetic(row)).map(normalizeProgressSession) });
     }

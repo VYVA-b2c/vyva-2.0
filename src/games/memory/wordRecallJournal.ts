@@ -1,3 +1,4 @@
+import { numberProgress } from "./numberProgress";
 import {visualProgress} from "./visualProgress";
 import { useEffect, useMemo, useState } from "react";
 import { getToken } from "@/lib/auth";
@@ -16,7 +17,7 @@ import type { GameResult } from "./types";
 import { sequenceProgress } from "./sequenceProgress";
 
 function makeJournal(
-  activity: "sequence_memory" | "word_recall" | "memory_match",
+  activity: "sequence_memory" | "word_recall" | "memory_match" | "number_memory",
   namespace: string,
   recallProgress: typeof words,
 ) {
@@ -108,6 +109,7 @@ function makeJournal(
         if (
           session.userId === owner &&
           session.activityType === activity &&
+          (activity !== "number_memory" || !session.source || session.source === "memory_game" || session.source === "app") &&
           session.completed &&
           !session.abandoned
         )
@@ -313,3 +315,9 @@ export const {
   useRecallJournal: useSequenceJournal,
 } = makeJournal("sequence_memory", "vyva.sequence.v1.", sequenceProgress);
 export const {useRecallJournal:useVisualJournal, createRecallJournal:createVisualJournal,postRecall:postVisual,loadRecallHistory:loadVisualHistory}=makeJournal("memory_match","vyva.visual.v1.",visualProgress);
+export const {
+  postRecall: postNumber,
+  loadRecallHistory: loadNumberHistory,
+  createRecallJournal: createNumberJournal,
+  useRecallJournal: useNumberJournal,
+} = makeJournal("number_memory", "vyva.number.forward.v1.", numberProgress);
