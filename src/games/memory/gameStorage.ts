@@ -19,6 +19,8 @@ type CognitiveSessionDto = {
   domain: string;
   difficulty: number;
   completed: boolean;
+  abandoned?: boolean;
+  source?: string;
   score: number;
   accuracyPct?: number | null;
   durationSeconds: number;
@@ -207,12 +209,15 @@ const serverAdapter: GameStorageAdapter = {
   },
 
   async getGameHistory(userId) {
-    const response = await apiFetch("/api/games/history?family=memory&limit=200");
+    const response = await apiFetch("/api/games/history?family=memory&limit=200&includeUnlocks=1");
     if (!response.ok) {
       throw new Error(`Memory game history load failed with ${response.status}`);
     }
-    const payload = await response.json() as { sessions?: CognitiveSessionDto[] };
-    return (payload.sessions ?? [])
+    const payload = await response.json() as { sessions?: CognitiveSessionDto[]; unlocks?: CognitiveSessionDto[] };
+    const recent = payload.sessions ?? [];
+    const ids = new Set(recent.map(row => row.id));
+    return [...recent, ...(payload.unlocks ?? []).filter(row => !ids.has(row.id))]
+      .filter(row => (!row.userId || row.userId === userId) && row.completed && !row.abandoned && (!row.source || row.source === "memory_game" || row.source === "app"))
       .map((session) => sessionToGameResult(session, userId))
       .sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
   },

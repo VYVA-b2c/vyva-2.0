@@ -500,7 +500,7 @@ export default function SpatialNavigator({ userId, onExit }) {
       consecutiveWins = 0;
       consecutiveLosses = 0;
     } else if (consecutiveLosses >= 3 && currentTier > 1) {
-      currentTier -= 1;
+      // Reset the loss streak without revoking an earned level.
       sessionsAtTier = 0;
       consecutiveWins = 0;
       consecutiveLosses = 0;

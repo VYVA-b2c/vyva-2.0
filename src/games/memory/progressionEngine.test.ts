@@ -185,3 +185,23 @@ describe("memory game progression", () => {
     expect(getRecommendedLevelForGame([fallback], "story_recall")).toBe(8);
   });
 });
+
+
+describe("highest unlocked level", () => {
+  it("keeps earlier wins after losses and easier replays", () => {
+    for (const gameType of ["number_memory", "association_memory", "routine_memory"] as const) {
+      const rows = [numberResult(1, 0), numberResult(3, 30), numberResult(3, 80)].map(r => ({ ...r, gameType }));
+      expect(getRecommendedLevelForGame(rows, gameType)).toBe(4);
+    }
+  });
+  it("requires the Number Memory exact-round pass and caps at 30", () => {
+    const row = { ...numberResult(9, 90), metadata: { roundVersion: "number_memory_v2", levelPassed: false } };
+    expect(getRecommendedLevelForGame([row], "number_memory")).toBe(9);
+    expect(getRecommendedLevelForGame([numberResult(30, 100)], "number_memory")).toBe(30);
+  });
+  it("ignores fallback story scores and keeps the best composite unlock", () => {
+    const row = { ...numberResult(8, 100), gameType: "story_recall" as const, metadata: { scoringMode: "quiz_fallback", adaptiveBaseline: 7 } };
+    expect(getRecommendedLevelForGame([row], "story_recall")).toBe(7);
+    expect(getRecommendedLevelForGame([row, { ...row, metadata: { scoringMode: "composite" } }], "story_recall")).toBe(9);
+  });
+});

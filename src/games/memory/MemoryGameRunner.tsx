@@ -606,6 +606,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       {children}
     </BrainCoachActivityShell>
   );
+  const replayVariant = useRef<string | null>(null);
   const initialLevel = Number(searchParams.get("level") ?? "1");
   const initialVariantId = searchParams.get("variant") ?? "";
   const journal = useRecallJournal(validGameType === "word_recall" ? user?.id ?? null : null);
@@ -762,7 +763,12 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       } else if (validGameType === "memory_match") {
         nextPlan = newBoard();
       } else if (initialVariantId && Number.isFinite(initialLevel)) {
-        nextPlan = {gameType:validGameType,level:requestedLevel,variantId:initialVariantId,reasonLabel:""};
+        // Old launch links can point below an unlock. Honour deliberate in-session
+        // replays, but resolve ordinary entries and page reloads from saved history.
+        const resume = assessmentPractice || replayVariant.current === initialVariantId
+          ? null : await selectGamePlan(userId, validGameType, language);
+        nextPlan = resume && resume.level > requestedLevel ? resume :
+          {gameType:validGameType,level:requestedLevel,variantId:initialVariantId,reasonLabel:""};
       } else {
         nextPlan = await selectGamePlan(userId, validGameType, language);
       }
@@ -1394,6 +1400,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       const requestedLevel = typeof levelOverride === "number" ? levelOverride : undefined;
       const repeatLevel = requestedLevel ?? plan.level;
       const sameGameRecommendation = await selectNextVariantForSameGame(userId, plan.gameType, language, repeatLevel, plan.variantId);
+      replayVariant.current = sameGameRecommendation.variantId;
       navigate(buildGameRoute(sameGameRecommendation), {
         state: { sessionToken: Date.now() },
       });

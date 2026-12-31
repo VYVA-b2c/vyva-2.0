@@ -150,20 +150,22 @@ export function getRecommendedLevelForGame(history: GameResult[], gameType: Memo
     return clampVisualMemoryLevel(highestCompletedLevel + 1);
   }
 
-  if (gameType === "story_recall") {
-    const latest = gameHistory[0];
-    const latestMetadata = storyMetadata(latest);
-    const adaptiveBaseline = Number.isFinite(latestMetadata.adaptiveBaseline)
-      ? clampGameLevel(latestMetadata.adaptiveBaseline, gameType)
-      : clampGameLevel(latest.level, gameType);
-    const eligible = gameHistory
-      .filter((entry) => storyMetadata(entry).scoringMode !== "quiz_fallback")
-      .slice(0, 3);
-    if (eligible.length === 0) return adaptiveBaseline;
-    const averageAccuracy = eligible.reduce((sum, entry) => sum + entry.accuracy, 0) / eligible.length;
-    if (averageAccuracy >= MEMORY_LEVEL_UP_ACCURACY) return clampGameLevel(adaptiveBaseline + 1, gameType);
-    if (averageAccuracy < 50) return clampGameLevel(adaptiveBaseline - 1, gameType);
-    return adaptiveBaseline;
+  if (gameType === "story_recall" || gameType === "number_memory" ||
+      gameType === "association_memory" || gameType === "routine_memory") {
+    const maximum = getMaximumLevel(gameType);
+    return gameHistory.reduce((highest, entry) => {
+      if (!Number.isInteger(entry.level) || entry.level < 1 || entry.level > maximum) return highest;
+      const story = storyMetadata(entry);
+      // A voluntary stretch or gentle story does not move the saved baseline.
+      const baseline = gameType === "story_recall" && Number.isInteger(story.adaptiveBaseline) &&
+        story.adaptiveBaseline >= 1 && story.adaptiveBaseline <= maximum
+        ? story.adaptiveBaseline : entry.level;
+      const passed = entry.accuracy >= MEMORY_LEVEL_UP_ACCURACY &&
+        (gameType !== "story_recall" || story.scoringMode === "composite") &&
+        (gameType !== "number_memory" || (entry.metadata?.levelPassed ??
+          (entry.metadata?.roundVersion !== "number_memory_v2")));
+      return Math.max(highest, baseline, passed ? Math.min(maximum, entry.level + 1) : 1);
+    }, 1);
   }
 
   const recent = gameHistory.slice(0, 3);

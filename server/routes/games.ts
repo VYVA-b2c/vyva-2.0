@@ -1791,6 +1791,19 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
       .orderBy(desc(cognitiveSessionIndex.playedAt))
       .limit(limit);
 
+    if (family === "memory" && req.query.includeUnlocks === "1" && days === null) {
+      // Preserve older unlocks even after the rolling history window fills up.
+      // Keep at most one qualifying record per game, difficulty and scoring mode.
+      const { sql } = await import("drizzle-orm");
+      const t = cognitiveSessionIndex;
+      const keys = [t.activityType, t.difficulty, sql`${t.metadata}->>'levelPassed'`,
+        sql`${t.metadata}->>'scoringMode'`, sql`${t.metadata}->>'adaptiveBaseline'`];
+      const unlocks = await db.selectDistinctOn(keys).from(t)
+        .where(and(eq(t.userId, req.user!.id), eq(t.completed, true), eq(t.abandoned, false),
+          eq(t.source, "memory_game"), inArray(t.activityType, ["association_memory", "story_recall", "number_memory", "routine_memory"])))
+        .orderBy(...keys, sql`${t.accuracyPct} desc nulls last`, desc(t.playedAt));
+      return res.json({ sessions: rows.map(normalizeProgressSession), unlocks: unlocks.map(normalizeProgressSession) });
+    }
     return res.json({ sessions: rows.map(normalizeProgressSession) });
   } catch (error) {
     console.error("[games] Cognitive session history failed:", error);
@@ -2442,6 +2455,25 @@ async function insertSupabaseCompatRows(
   return result.rows;
 }
 
+// Standalone games keep an earned tier per member. Scheduled sessions have
+// their own progression and never read or write these state tables.
+const tierGames = new Map<string, string>([
+  ["category_sort_user_state", "category_sort"],
+  ["dual_task_user_state", "dual_task_walk"],
+  ["face_name_user_state", "face_name_match"],
+  ["listen_closely_user_state", "listen_closely"],
+  ["number_trails_user_state", "number_trails"],
+  ["remember_later_user_state", "remember_later"],
+  ["spatial_nav_user_state", "spatial_navigator"],
+]);
+
+function tierAssignment(table: string, column: string, incoming: string) {
+  const name = quoteIdentifier(column);
+  return column === "current_tier" && tierGames.has(table)
+    ? `${name} = GREATEST(${quoteIdentifier(table)}.${name}, ${incoming})`
+    : `${name} = ${incoming}`;
+}
+
 async function updateSupabaseCompatRows(
   pool: { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> },
   table: string,
@@ -2457,7 +2489,7 @@ async function updateSupabaseCompatRows(
   const values: unknown[] = [];
   const setSql = writeColumns.map((column) => {
     values.push(row[column] ?? null);
-    return `${quoteIdentifier(column)} = $${values.length}`;
+    return tierAssignment(table, column, `$${values.length}`);
   });
   const clauses = filterSql(payload.filters, columns, values);
   if (access === "user" && columns.has("user_id")) {
@@ -2507,7 +2539,7 @@ async function upsertSupabaseCompatRows(
   });
   const updates = insertColumns
     .filter((column) => !conflictColumns.includes(column))
-    .map((column) => `${quoteIdentifier(column)} = EXCLUDED.${quoteIdentifier(column)}`);
+    .map((column) => tierAssignment(table, column, `EXCLUDED.${quoteIdentifier(column)}`));
 
   const sql = `INSERT INTO public.${quoteIdentifier(table)} (${insertColumns.map(quoteIdentifier).join(", ")})
     VALUES ${tuples.join(", ")}
@@ -2555,6 +2587,26 @@ async function runGameDataRequest(req: Request, res: Response, table: string, pa
 
     if (rows === null) {
       return res.status(405).json({ error: "Method is not supported." });
+    }
+    const activity = tierGames.get(table);
+    if (activity && rows.length && (rows as Record<string, unknown>[]).some(row => row.current_tier != null)) {
+      // Recover played levels from before tiers became monotonic. Do not mix
+      // assessment, voice, or other users' history into this game's unlocks.
+      const peak = await pool.query(
+        `SELECT max(difficulty) AS tier FROM cognitive_session_index
+         WHERE user_id = $1 AND activity_type = $2 AND source = $2
+           AND completed AND NOT abandoned AND difficulty BETWEEN 1 AND $3`,
+        [req.user!.id, activity, activity === "spatial_navigator" ? 10 : 20],
+      );
+      const tier = Number(peak.rows[0]?.tier);
+      for (const row of rows as Record<string, unknown>[]) {
+        if (row.current_tier != null && tier > Number(row.current_tier)) {
+          row.current_tier = tier;
+          for (const key of ["consecutive_wins", "consecutive_losses", "sessions_at_tier"]) {
+            if (key in row) row[key] = 0;
+          }
+        }
+      }
     }
     return res.json({ data: rows });
   } catch (error) {
