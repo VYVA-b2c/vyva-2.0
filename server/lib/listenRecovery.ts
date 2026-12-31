@@ -46,7 +46,7 @@ export async function saveListen(pool:Pool, owner:string, scope:string, input:un
       return {attempt:a.attempt,id:prior.source_session_id,state:current,replayed:true};
     }
     const practice=a.item.startsWith("local-listen-");
-    const raw=practice ? LISTEN_CLOSELY_FALLBACK_SOUNDSCAPES.find((r:any)=>r.id===a.item)
+    const raw=practice ? LISTEN_CLOSELY_FALLBACK_SOUNDSCAPES.find((r:{id:string})=>r.id===a.item)
       :(await db.query("SELECT * FROM public.listen_closely_soundscapes WHERE id=$1",[a.item])).rows[0];
     check(raw && raw.difficulty_tier===a.tier);
     const row=revise(raw);
@@ -56,7 +56,7 @@ export async function saveListen(pool:Pool, owner:string, scope:string, input:un
       [row.target_sound_character,row.second_target_sound_character].includes(a.choice)) :
       a.choice===null && a.taps.every(t=>t<=row.duration_seconds*1000+1000));
     const r=computeListenCloselyResult({soundscape:row,tapTimesMs:a.taps,comparisonChoice:a.choice,
-      abandoned:a.abandoned,durationSeconds:row.duration_seconds} as any);
+      abandoned:a.abandoned,durationSeconds:row.duration_seconds} as Parameters<typeof computeListenCloselyResult>[0]);
     const score=r.score;
     const speed=r.avg_reaction_time_ms===null?null:Math.max(0,Math.min(100,100-r.avg_reaction_time_ms/row.response_window_ms*100));
     const {id}=(await db.query(`INSERT INTO public.listen_closely_sessions
