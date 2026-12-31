@@ -1,5 +1,5 @@
 // Enable only after the backend, webhook and all Utility templates are ready.
-const wellnessScheduling=true
+const wellnessScheduling=false
 const wellnessCatalog=[
   ['garden','Respiration guidée','voix','Une voix donne le rythme du souffle.','assis'],
   ['relax','Relaxation','voix','Une pause pour relâcher les tensions.','assis'],
@@ -134,22 +134,25 @@ function groupedWellness(core){
   const session=firstSession(date,selectedDays)
   return session?wellnessText('Première séance : {0}',wellnessDate(session)):''
  }
+ function startDateDetails(date,selectedDays){
+  const start=wellnessText('Date de début : {0}',wellnessDate(date))
+  const session=firstSessionText(date,selectedDays)
+  return '<span data-start-date>'+start+'</span>'+
+   (session?'<br><span data-first-session>'+session+'</span>':'')
+ }
  function dates(x){
   const first=earliestStart(x),today=tomorrow(0)
   const presets=[[1,'Demain'],[2,'Après-demain'],[7,'Dans une semaine']]
   if(first===today)presets.unshift([0,'Aujourd’hui'])
   const startPresets=presets.map(([n,label])=>{
    const date=tomorrow(n)
-   return chip('debut',date,label,x.debut===date)
+   return chip('debut',date,label,x.debut===date,startDateDetails(date,x.jours))
   }).join('')
   const customStart=custom.has('debut')||Boolean(x.debut&&!presets.some(([n])=>tomorrow(n)===x.debut))
-  const session=x.debut&&firstSession(x.debut,x.jours)
-  const preview=session?wellnessText('Première séance : {0}',new Date(session+'T12:00:00Z').toLocaleDateString(wellnessLocale(),{
-   weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'
-  })):''
+  const preview=customStart&&x.debut?startDateDetails(x.debut,x.jours):''
   const start=group('Date de début',grid(startPresets+action('debut','Autre date'))+
    field('debut','Autre date de début','date',x.debut,first,customStart)+
-   (preview?'<p data-first-session role="status">'+preview+'</p>':''))
+   (preview?'<p data-custom-start-preview role="status">'+preview+'</p>':''))
   if(!x.debut)return start
   const endPresets=Object.entries(durations).map(([n,label])=>chip('fin',n,label,x.fin===plus(x.debut,Number(n)-1))).join('')
   const customEnd=x.fin&&x.fin!==ongoing&&!Object.keys(durations).some(n=>x.fin===plus(x.debut,Number(n)-1))
@@ -311,7 +314,7 @@ function groupedWellness(core){
   const error=apply(changes)
   if(error){
    invalidKey=key;inputError=error
-   if(key==='debut')box.querySelector('[data-first-session]')?.remove()
+   if(key==='debut')box.querySelector('[data-custom-start-preview]')?.remove()
    box.querySelector('[role=alert]').textContent=error
    box.querySelector('[data-next]').disabled=true
    return false

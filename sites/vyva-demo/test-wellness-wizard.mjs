@@ -48,7 +48,7 @@ const origin = "http://127.0.0.1:"+server.address().port;
 const browser = await chromium.launch();
 const errors = [];
 
-async function pageAt(width=1280, old=false, onDemandOnly=false) {
+async function pageAt(width=1280, old=false) {
   const context = await browser.newContext({viewport:{width,height:900},locale:"fr-FR",timezoneId:"Europe/Paris",serviceWorkers:"block"});
   await context.routeWebSocket("**/*",route => route.close());
   await context.route("**/*",route => {
@@ -59,14 +59,6 @@ async function pageAt(width=1280, old=false, onDemandOnly=false) {
     }
     return url.origin===origin ? route.continue() : route.abort();
   });
-  // Keep the existing unscheduled fallback checks separate from the shipped configuration.
-  if(onDemandOnly){
-    const script=await readFile(resolve(root,"wellness.js"),"utf8");
-    assert.match(script,/^const wellnessScheduling=true$/m);
-    await context.route(origin+"/wellness.js*",route=>route.fulfill({
-      contentType:"application/javascript",body:script.replace("const wellnessScheduling=true","const wellnessScheduling=false"),
-    }));
-  }
   const page = await context.newPage();
   page.setDefaultTimeout(4500);
   page.on("pageerror",error => errors.push(error.message));
@@ -104,13 +96,11 @@ async function welcome(page,language="fr") {
   await landing.locator("#lang").selectOption(language);
   await landing.locator("#explore").click();
 }
-async function pick(page,{withBrain=false,withTrips=false}={}) {
+async function pick(page,{withBrain=false}={}) {
   await welcome(page);
   const picker = page.frameLocator("#activities56");
   if (withBrain) await selectName(page,"Jeux de mémoire").click();
-  await picker.locator("#back").click();
-  if(withTrips) await selectName(page,"trajet|voyage|monde|sortie|week-end").click();
-  await selectName(page,"Bien-être").click();
+  await picker.locator('button[data-id="wellness"]').click();
   await picker.locator("#next").click();
 }
 async function open(page) {
@@ -239,18 +229,17 @@ try {
     pt:"A VYVA orienta os seus exercícios por telefone.",
   };
   const dateLabels={
-    fr:["fr-FR","Première séance : "],
-    en:["en-GB","First session: "],
-    es:["es-ES","Primera sesión: "],
-    de:["de-DE","Erste Einheit: "],
-    pt:["pt-PT","Primeira sessão: "],
+    fr:["fr-FR","Date de début : ","Première séance : "],
+    en:["en-GB","Start date: ","First session: "],
+    es:["es-ES","Fecha de inicio: ","Primera sesión: "],
+    de:["de-DE","Startdatum: ","Erste Einheit: "],
+    pt:["pt-PT","Data de início: ","Primeira sessão: "],
   };
   for(const [language,voiceDescription] of Object.entries(descriptions)){
     const localized=await pageAt(390);
     await welcome(localized,language);
     const picker=localized.frameLocator("#activities56");
-    await picker.locator("#back").click();
-    await selectName(localized,"Bien-être|Wellness|bienestar|Wohlfühl|bem-estar").click();
+    await picker.locator('button[data-id="wellness"]').click();
     await picker.locator("#next").click();
     const cardCopy=box(localized).locator(".wellChoice small");
     const modeCopy=await cardCopy.allTextContents();
@@ -276,31 +265,33 @@ try {
     await choose(localized,"jours","weekend");
     await choose(localized,"heure","10:00");
     await proceed(localized);
-    const [locale,sessionLabel]=dateLabels[language];
+    const [locale,startLabel,sessionLabel]=dateLabels[language];
     // Compare against the browser's locale rules. Node may ship a different ICU version.
-    const formatDate=(iso,style='long')=>localized.evaluate(([locale,date,style])=>
-      new Intl.DateTimeFormat(locale,{weekday:style,day:"numeric",month:style,year:"numeric",timeZone:"UTC"})
-        .format(new Date(date+"T12:00:00Z")),[locale,iso,style]);
+    const formatDate=iso=>localized.evaluate(([locale,date])=>
+      new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+        .format(new Date(date+"T12:00:00Z")),[locale,iso]);
+    async function assertDates(container,start,session){
+      assert.equal(await container.locator("[data-start-date]").textContent(),startLabel+await formatDate(start));
+      assert.equal(await container.locator("[data-first-session]").textContent(),sessionLabel+await formatDate(session));
+    }
     assert.equal(await box(localized).locator('button[data-key="debut"][data-v="2029-01-17"]').count(),0);
     const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
-    const preview=box(localized).locator("[data-first-session]");
-    assert.equal(await box(localized).locator('[data-key="debut"] small, [data-start-date]').count(),0);
-    assert.equal(await preview.count(),0);
+    await assertDates(tomorrowCard,"2029-01-04","2029-01-06");
+    const preview=box(localized).locator("[data-custom-start-preview]");
     await tomorrowCard.click();
-    assert.equal(await preview.count(),1);
-    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-06","short"));
+    assert.equal(await preview.count(),0);
     assert.equal((await settings(localized)).debut,"2029-01-04");
     await box(localized).locator('[data-custom="debut"]').click();
     const customDate=box(localized).locator('input[data-key="debut"]');
     await customDate.fill("2029-01-17");
     assert.equal((await settings(localized)).debut,"2029-01-17");
-    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-20","short"));
+    await assertDates(preview,"2029-01-17","2029-01-20");
     await customDate.fill("2029-01-06");
-    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-06","short"));
+    await assertDates(preview,"2029-01-06","2029-01-06");
     await customDate.fill("2029-01-08");
-    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2029-01-13","short"));
+    await assertDates(preview,"2029-01-08","2029-01-13");
     await customDate.fill("2029-12-31");
-    assert.equal(await preview.textContent(),sessionLabel+await formatDate("2030-01-05","short"));
+    await assertDates(preview,"2029-12-31","2030-01-05");
     await customDate.fill("");
     assert.equal(await preview.count(),0);
     await tomorrowCard.click();
@@ -322,20 +313,13 @@ try {
     assert.doesNotMatch(warning,/\b(15|112)\b/);
     assert.ok(warning.includes({fr:"services d’urgence locaux",en:"local emergency services",es:"servicios de emergencia locales",de:"örtliche Notrufnummer",pt:"serviços de emergência locais"}[language]));
     if(language==="de")assert.match(await box(localized).locator(".wellRecap").textContent(),/im Sitzen oder im Stehen mit Halt/);
-    assert.equal(await localized.evaluate(()=>wellnessScheduling && checkinInvite.active()),true);
-    assert.equal(await box(localized).locator(".wellnessNote").count(),0);
+    assert.deepEqual(await localized.evaluate(()=>[wellnessScheduling,checkinInvite.active()]),[false,false]);
+    assert.ok(await box(localized).locator(".wellnessNote").isVisible());
     await proceed(localized);
-    const contact=localized.locator('#journey [data-contact="telephone"]');
-    await contact.waitFor({timeout:5000});
-    assert.equal(await localized.locator(".prefs").count(),0);
-    await localized.evaluate(()=>journey.profileAction({action:"ouvrir",section:"profil"}));
-    assert.ok(await contact.isVisible());
-    assert.equal(await localized.locator(".practiceLinks a").count(),0);
-    await localized.evaluate(()=>contacts.update({telephone:"+34600000000"}));
-    assert.equal(await localized.evaluate(()=>!!window.accountProfile||personal.hasProfile),false);
-    assert.ok(!calls.includes("/api/profile/companion"));
-    await localized.locator('#journey [data-activity="5"]').waitFor({state:"attached",timeout:5000});
-    assert.equal(await localized.locator("#journey .prefCard").count(),0);
+    await localized.locator(".practiceLinks a").first().waitFor();
+    assert.equal(await localized.locator("#journey .publicSchedule").count(),0);
+    assert.equal(await localized.locator(".prefs, #journey .prefCard").count(),0);
+    assert.equal(await localized.evaluate(()=>wellness.done && checkinInvite.active()),false);
     // Companion added alongside Wellness still gets its optional profile, once.
     await localized.evaluate(()=>{
       journey.voiceUpdate(0,{canal:"whatsapp",jours:"1",heure:"10:00"});
@@ -347,12 +331,12 @@ try {
     await localized.locator('.prefs [data-pickpref="musique"]').click();
     await profile.click();
     assert.deepEqual(await localized.evaluate(()=>personal.forCheckin().profil.sujets),["musique"]);
-    assert.equal(await localized.locator("#journey .prefCard").count(),1);
+    assert.equal(await localized.evaluate(()=>checkinInvite.active()),true);
     assert.equal(await localized.locator(".prefs").count(),0);
     await localized.evaluate(()=>journey.voiceUpdate(0,{action:"fermer"}));
     assert.equal(await localized.locator("#journey .prefCard").count(),0);
     assert.equal(await localized.locator('#journey [data-activity="5"]').count(),1);
-    assert.equal(await localized.evaluate(()=>wellness.done && checkinInvite.active()),true);
+    assert.equal(await localized.evaluate(()=>wellness.done && !checkinInvite.active()),true);
     await localized.context().close();
   }
 
@@ -424,7 +408,7 @@ try {
   await recapMode.context().close();
 
   for(const width of [1280,390,320,768]){
-    const page=await pageAt(width,false,true);
+    const page=await pageAt(width);
     await open(page);
     let portraitHeight;
     await walkthrough(page,{position:width===1280?"mixte":"appui",capture:async step=>{
@@ -510,7 +494,7 @@ try {
     }
   }
 
-  const zoned=await pageAt(390,false,true);
+  const zoned=await pageAt(390);
   await open(zoned);
   await choose(zoned,"mode","voix");
   await proceed(zoned);
@@ -549,7 +533,7 @@ try {
   })});
   await desktopVoice.context().close();
 
-  const late=await pageAt(390,false,true);
+  const late=await pageAt(390);
   await open(late);
   await hear(late,"par la voix");
   assert.equal((await settings(late)).position,"assis");
@@ -636,8 +620,8 @@ try {
   assert.deepEqual(brainScreens[1],brainScreens[0]);
 
   const mixed=await pageAt(390);
-  await pick(mixed,{withBrain:true,withTrips:true});
-  assert.deepEqual(await mixed.evaluate(()=>({brain:topicsChosen.has(1),wellness:topicsChosen.has(5),trips:window.tripSelected})),{brain:true,wellness:true,trips:true});
+  await pick(mixed,{withBrain:true});
+  assert.deepEqual(await mixed.evaluate(()=>[...topicsChosen].sort()),[1,5]);
   assert.ok(await mixed.locator("#brain").isVisible());
   assert.equal(await mixed.locator("#speak").count(),1);
   await mixed.evaluate(()=>brain.update({
@@ -648,7 +632,8 @@ try {
   await box(mixed).waitFor();
   await walkthrough(mixed,{mode:"voix",channel:"whatsapp"});
   await proceed(mixed);
-  await mixed.locator('iframe[title="VYVA · Extraordinary Journeys"]').waitFor();
+  await mixed.locator('#journey [data-contact="telephone"]').waitFor();
+  assert.equal(await mixed.evaluate(()=>checkinInvite.active()),true);
   await mixed.context().close();
 
   assert.ok(!calls.includes("/api/public/wellness/confirm"));
