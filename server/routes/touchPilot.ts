@@ -49,7 +49,6 @@ router.post("/", (req, res) => {
   const {
     TOUCH_PILOT_ENABLED: flag,
     TOUCH_PILOT_SIGNING_KEY: secret,
-    TOUCH_PILOT_UNTIL: until,
   } = process.env;
   const user = req.user,
     provider = user?.authProvider;
@@ -57,13 +56,10 @@ router.post("/", (req, res) => {
   const deny = () => {
     res.sendStatus(404);
   };
-  const now = Date.now(),
-    end = Date.parse(until ?? "");
+  const now = Date.now();
   if (
     packs.length !== 100 ||
     flag !== "1" ||
-    !Number.isFinite(end) ||
-    now >= end ||
     !secret ||
     secret.length < 32 ||
     !user?.id ||
@@ -106,7 +102,7 @@ router.post("/", (req, res) => {
       .update(JSON.stringify(["touch-pilot-1", scope, pack, expires]))
       .digest();
   if (isDeepStrictEqual(body, { action: "open", id })) {
-    const expires = Math.min(end, now + lifetime);
+    const expires = now + lifetime;
     res.json({
       expires,
       proof: sign(expires).toString("hex"),
@@ -129,7 +125,6 @@ router.post("/", (req, res) => {
     !isDeepStrictEqual(body, { action: "score", id, expires, proof, trace }) ||
     !Number.isSafeInteger(expires) ||
     expires <= now ||
-    expires > end ||
     expires > now + lifetime ||
     typeof proof !== "string" ||
     !/^[a-f0-9]{64}$/.test(proof) ||
