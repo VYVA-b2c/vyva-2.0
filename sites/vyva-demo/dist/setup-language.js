@@ -610,6 +610,7 @@ const wellnessCopy={
  "Votre heure locale":["Your local time","Su hora local","Ihre Ortszeit","A sua hora local"],
  "Date de début":["Start date","Fecha de inicio","Startdatum","Data de início"],
  "Date de début : {0}":["Start date: {0}","Fecha de inicio: {0}","Startdatum: {0}","Data de início: {0}"],
+ "Date de début et première séance : {0}":["Start date and first session: {0}","Fecha de inicio y primera sesión: {0}","Startdatum und erste Einheit: {0}","Data de início e primeira sessão: {0}"],
  "Première séance : {0}":["First session: {0}","Primera sesión: {0}","Erste Einheit: {0}","Primeira sessão: {0}"],
  "Entre deux appels":["Between calls","Entre llamadas","Zwischen Anrufen","Entre chamadas"],
  "Rappels":["Retries","Reintentos","Weitere Anrufe","Novas tentativas"],

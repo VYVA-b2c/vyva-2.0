@@ -229,11 +229,11 @@ try {
     pt:"A VYVA orienta os seus exercícios por telefone.",
   };
   const dateLabels={
-    fr:["fr-FR","Date de début : ","Première séance : "],
-    en:["en-GB","Start date: ","First session: "],
-    es:["es-ES","Fecha de inicio: ","Primera sesión: "],
-    de:["de-DE","Startdatum: ","Erste Einheit: "],
-    pt:["pt-PT","Data de início: ","Primeira sessão: "],
+    fr:["fr-FR","Date de début : ","Première séance : ","Date de début et première séance : "],
+    en:["en-GB","Start date: ","First session: ","Start date and first session: "],
+    es:["es-ES","Fecha de inicio: ","Primera sesión: ","Fecha de inicio y primera sesión: "],
+    de:["de-DE","Startdatum: ","Erste Einheit: ","Startdatum und erste Einheit: "],
+    pt:["pt-PT","Data de início: ","Primeira sessão: ","Data de início e primeira sessão: "],
   };
   for(const [language,voiceDescription] of Object.entries(descriptions)){
     const localized=await pageAt(390);
@@ -265,7 +265,7 @@ try {
     await choose(localized,"jours","weekend");
     await choose(localized,"heure","10:00");
     await proceed(localized);
-    const [locale,startLabel,sessionLabel]=dateLabels[language];
+    const [locale,startLabel,sessionLabel,sharedLabel]=dateLabels[language];
     // Compare against the browser's locale rules. Node may ship a different ICU version.
     const formatDate=iso=>localized.evaluate(([locale,date])=>
       new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
@@ -276,10 +276,11 @@ try {
     }
     assert.equal(await box(localized).locator('button[data-key="debut"][data-v="2029-01-17"]').count(),0);
     const tomorrowCard=box(localized).locator('[data-key="debut"][data-v="2029-01-04"]');
-    await assertDates(tomorrowCard,"2029-01-04","2029-01-06");
-    const preview=box(localized).locator("[data-custom-start-preview]");
-    await tomorrowCard.click();
+    const preview=box(localized).locator("[data-start-preview]");
+    assert.equal(await box(localized).locator('button[data-key="debut"] small').count(),0);
     assert.equal(await preview.count(),0);
+    await tomorrowCard.click();
+    await assertDates(preview,"2029-01-04","2029-01-06");
     assert.equal((await settings(localized)).debut,"2029-01-04");
     await box(localized).locator('[data-custom="debut"]').click();
     const customDate=box(localized).locator('input[data-key="debut"]');
@@ -287,7 +288,11 @@ try {
     assert.equal((await settings(localized)).debut,"2029-01-17");
     await assertDates(preview,"2029-01-17","2029-01-20");
     await customDate.fill("2029-01-06");
-    await assertDates(preview,"2029-01-06","2029-01-06");
+    assert.equal(await preview.textContent(),sharedLabel+await formatDate("2029-01-06"));
+    assert.equal(await preview.locator("[data-shared-date]").count(),1);
+    await box(localized).locator('button[data-key="debut"][data-v="2029-01-10"]').click();
+    await assertDates(preview,"2029-01-10","2029-01-13");
+    await box(localized).locator('[data-custom="debut"]').click();
     await customDate.fill("2029-01-08");
     await assertDates(preview,"2029-01-08","2029-01-13");
     await customDate.fill("2029-12-31");
