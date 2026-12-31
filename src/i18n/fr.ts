@@ -1581,7 +1581,7 @@ const fr = {
         title: "Concentration et attention",
         subtitle: "Choisissez un exercice pour travailler concentration, réaction et rythme.",
       dualTask: {
-        title: "Double Tache",
+        title: "Double tâche",
         description: "Comptez à rebours tout en réagissant aux symboles.",
         badge: "Nouveau",
       },
@@ -1658,7 +1658,7 @@ const fr = {
     },
     dualTask: {
       loading: "Préparation de votre exercice...",
-      title: "Double Tache",
+      title: "Double tâche",
       subtitle: "Comptez et réagissez en même temps.",
       example: "Voir l'exemple",
       countBack: "Retirez 7 à chaque fois. Touchez ✓ pour valider.",

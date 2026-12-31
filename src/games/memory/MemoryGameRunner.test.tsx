@@ -549,8 +549,11 @@ it.each(["en","es","fr","de","it","pt"] as const)("Sequences in %s restores each
   vi.stubGlobal("fetch",async(url:string,init?:RequestInit)=>{
     if(url==="/api/auth/me")return Response.json({id:"user-1"});
     if(url.includes("activityType=sequence_memory"))return Response.json({sessions:[...sessions].reverse(),nextCursor:null});
-    if(url!=="/api/games/sessions")throw Error("Unexpected route");
-    const session={...JSON.parse(String(init?.body)),userId:"user-1"};
+    if(url!=="/api/games/sequences/sessions" || init?.method!=="POST")throw Error("Unexpected route");
+    const payload=JSON.parse(String(init.body));
+    if(payload.expectedSequenceOwner!=="user-1" || payload.activityType!=="sequence_memory")
+      return Response.json({error:"SEQUENCE_PLAYER_CHANGED"},{status:409});
+    const session={...payload,userId:"user-1"};
     sessions.push(session);
     return Response.json({session});
   });
