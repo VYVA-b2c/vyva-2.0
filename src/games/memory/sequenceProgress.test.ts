@@ -89,3 +89,40 @@ it("retains a pending sequence only for its owner and reconciles the acknowledgm
   expect(reload.snapshot().pending).toBe(0);
   expect(reload.snapshot().counts[3]).toBe(1);
 });
+
+it("retains the original Sequences receipt across profile conflicts and mismatched acknowledgements", async () => {
+  let player = "A";
+  let outcome = "changed";
+  const posts: { path:string; owner:string; id:string }[] = [];
+  vi.stubGlobal("fetch", async (path:string, init:RequestInit) => {
+    if (path === "/api/auth/me") return Response.json({ id:player });
+    if (path.includes("history")) return Response.json({sessions:[], nextCursor:null});
+    const body = JSON.parse(String(init.body));
+    posts.push({path, owner:body.expectedSequenceOwner, id:body.clientResultId});
+    if (outcome === "changed") return Response.json({error:"SEQUENCE_PLAYER_CHANGED"}, {status:409});
+    return Response.json({session:{...body, userId:outcome}});
+  });
+  const a = createSequenceJournal("A", () => {});
+  a.record(row(71));
+  await a.flush();
+  expect(a.snapshot().pending).toBe(1);
+  const attempts = posts.length;
+  expect(attempts).toBeGreaterThan(0);
+  player = "B";
+  await a.flush();
+  expect(posts).toHaveLength(attempts);
+  const b = createSequenceJournal("B", () => {});
+  expect(b.snapshot().pending).toBe(0);
+  b.stop();
+  player = "A";
+  outcome = "B";
+  await a.flush();
+  expect(a.snapshot().pending).toBe(1);
+  outcome = "A";
+  await a.flush();
+  expect(a.snapshot().pending).toBe(0);
+  expect(a.snapshot().counts[3]).toBe(1);
+  expect(posts.length).toBeGreaterThanOrEqual(attempts + 2);
+  for (const post of posts) expect(post).toEqual({path:"/api/games/sequences/sessions", owner:"A", id:"id71"});
+  a.stop();
+});

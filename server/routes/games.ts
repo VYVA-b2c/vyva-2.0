@@ -7,6 +7,10 @@ import type { Pool } from "pg";
 import { NON_GAME_ACTIVITY_TYPES, areaForDomain } from "../../shared/brainCoachAreas.js";
 import { buildBrainCoachPerformance } from "../lib/brainCoachPerformance.js";
 import { isBrainCoachPerformanceEnabled } from "../brainCoach/brainCoachFeatureFlag.js";
+import {directProfile} from "../lib/attentionProfile.js";
+import { dualPublicKeys, matchLegacy, openDual } from "../lib/brainCoach/dualEnvelope.js";
+import { finishDual, DualConflict } from "../lib/brainCoach/finishDual.js";
+import { pairedAttention } from "../lib/brainCoach/pairedAttention.js";
 import OpenAI from "openai";
 import { z } from "zod";
 import { buildBrainCoachCaregiverSummary } from "../lib/brainCoachCaregiverSummary.js";
@@ -1680,6 +1684,17 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
   }
 
   const data = parsed.data;
+  if (["dual:atomic:v1:", "vyva.trails.v1.", "vyva.listen.v1."].some(prefix => data.clientResultId?.startsWith(prefix))) return res.sendStatus(400);
+  if (data.activityType === "dual_task_walk") delete data.metadata.dualCommit;
+  if (data.activityType === "dual_task_walk" && req.body.expectedDualOwner !== undefined &&
+      req.body.expectedDualOwner !== req.user!.id) {
+    return res.status(409).json({ error: "DUAL_SESSION_CHANGED" });
+  }
+  // A queued Connections save may outlive the session that created it.
+  if (data.activityType === "association_memory" && data.metadata.roundVersion === "connections_streak_v1" &&
+      req.body.expectedConnectionsOwner !== req.user!.id) {
+    return res.status(409).json({ error: "CONNECTIONS_PLAYER_CHANGED" });
+  }
   // Only the server-scored Touch handler may issue these results.
   if (thinkKeys.includes(data.activityType) ||
       data.clientResultId?.startsWith("think-touch:") || data.source === "think_touch") {
@@ -1698,15 +1713,17 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         )).limit(1);
       return existing;
     };
-    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match" || data.activityType === "number_memory") ? data.clientResultId : null;
+    const recallRetryKey = (data.activityType === "word_recall" || data.activityType === "sequence_memory" || data.activityType === "memory_match" || data.activityType === "number_memory" || data.activityType === "association_memory") ? data.clientResultId : null;
     if (data.clientResultId && !recallRetryKey) {
       const existing = await findExisting(data.clientResultId);
       if (existing) return res.json({ session: normalizeProgressSession(existing) });
     }
 
+    if (["dual_task_walk","sequence_memory","number_trails","listen_closely"].includes(data.activityType)) delete data.metadata.attentionComparison;
     const completed = data.completed && !data.abandoned;
     const measured = completed && !noPerformance(data.activityType);
-    const insert = db
+    type SessionWriter = Pick<typeof db, "insert">;
+    const insert = (writer: SessionWriter) => writer
       .insert(cognitiveSessionIndex)
       .values({
         userId: req.user!.id,
@@ -1730,11 +1747,30 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
         metadata: data.metadata,
       });
     // The unique index arbitrates concurrent deliveries. Only the winner updates the daily plan.
-    const [session] = await (recallRetryKey
-      ? insert.onConflictDoNothing({
+    const insertSession = (writer: SessionWriter) => (recallRetryKey
+      ? insert(writer).onConflictDoNothing({
           target: [cognitiveSessionIndex.userId, cognitiveSessionIndex.clientResultId],
         })
-      : insert).returning();
+      : insert(writer)).returning();
+
+    // Only a direct player's own profile can receive a standalone Sequences round.
+    // Lock the selection through insert so a concurrent switch cannot change attribution.
+    const saved = data.activityType === "sequence_memory"
+      ? await db.transaction(async tx => {
+          const owner = req.user!.id;
+          if (req.body?.expectedSequenceOwner !== owner) return null;
+          const { sql } = await import("drizzle-orm");
+          const self = await tx.execute(sql`
+            SELECT u.id FROM users u JOIN profiles p ON p.id = u.active_profile_id
+            WHERE u.id = ${owner} AND p.id = u.id
+            FOR UPDATE OF u
+          `);
+          if (self.rows.length !== 1) return null;
+          return insertSession(tx);
+        })
+      : await insertSession(db);
+    if (!saved) return res.status(409).json({ error: "SEQUENCE_PLAYER_CHANGED" });
+    const [session] = saved;
     if (!session && recallRetryKey) {
       const existing = await findExisting(recallRetryKey);
       if (!existing || existing.activityType !== data.activityType) {
@@ -1767,7 +1803,7 @@ export async function cognitiveSessionHistoryHandler(req: Request, res: Response
     }
     // Streak-based games reconstruct progress from complete histories. Keep the existing
     // mixed-family response and limits unchanged for every other caller.
-    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match" || req.query.activityType === "number_memory")) {
+    if (family === "memory" && (req.query.activityType === "word_recall" || req.query.activityType === "sequence_memory" || req.query.activityType === "memory_match" || req.query.activityType === "number_memory" || req.query.activityType === "association_memory")) {
       const { sql } = await import("drizzle-orm");
       const table = cognitiveSessionIndex;
       conditions.push(eq(table.activityType, req.query.activityType));
@@ -2576,6 +2612,12 @@ async function runGameDataRequest(req: Request, res: Response, table: string, pa
   }
 
   const method = String(payload.method ?? "GET").toUpperCase();
+  // Compare before cleanWriteRow assigns the signed-in ID to the write.
+  if ((table === "dual_task_sessions" || table === "dual_task_user_state") &&
+      method !== "GET" && rowsFromBody(payload.body).some(row =>
+        row.user_id !== undefined && row.user_id !== req.user!.id)) {
+    return res.status(409).json({ error: "DUAL_SESSION_CHANGED" });
+  }
   const needsAdmin = access === "adminContent" && method !== "GET";
   if (access === "content" && method !== "GET") {
     return res.status(403).json({ error: "Content tables are read-only through the backend adapter." });
@@ -2656,6 +2698,46 @@ const router = Router();
 function routeParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
+router.get("/direct/dual/recovery-key", async (req:Request,res:Response)=>{
+  res.set("Cache-Control","private, no-store");
+  if(!req.user?.id) return res.sendStatus(401);
+  try {
+    const {pool}=await import("../db.js");
+    if(!await directProfile(pool,req.user.id)) return res.sendStatus(409);
+    return res.json({owner:req.user.id,...dualPublicKeys(req.user.id)});
+  } catch { return res.sendStatus(503); }
+});
+router.post("/direct/dual/legacy-owner", (req:Request,res:Response)=>{
+  res.set("Cache-Control","private, no-store");
+  if(!req.user?.id) return res.sendStatus(401);
+  try { return res.json({matches:matchLegacy(req.user.id,req.body)}); }
+  catch(error){ return res.sendStatus(error instanceof z.ZodError ? 400 : 503); }
+});
+router.post("/direct/dual/finish", async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  if (!req.user?.id) return res.sendStatus(401);
+  try {
+    const { pool } = await import("../db.js");
+    const receipt = req.body?.sealed !== undefined ? openDual(req.user.id,req.body) : req.body;
+    if(!receipt) return res.sendStatus(400);
+    const result = await finishDual(pool, req.user.id, receipt);
+    return res.status(result.created ? 201 : 200).json(result);
+  } catch (error) {
+    if (error instanceof DualConflict) return res.sendStatus(409);
+    if (error instanceof z.ZodError) return res.sendStatus(400);
+    return res.sendStatus(503);
+  }
+});
+router.post("/direct/attention/prepare", async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  if (!req.user?.id) return res.sendStatus(401);
+  try {
+    const { pool } = await import("../db.js");
+    return res.json(await pairedAttention(pool).prepare(req.user.id, req.body));
+  } catch {
+    return res.sendStatus(204);
+  }
+});
 router.post("/data/:table/query", gameDataQueryHandler);
 router.post("/data/:table", gameDataCreateHandler);
 router.patch("/data/:table", gameDataUpdateHandler);
@@ -2666,6 +2748,45 @@ router.get("/scent-memory/content", scentMemoryContentHandler);
 router.post("/scent-memory/sessions", scentMemorySessionHandler);
 router.get("/breath-garden/state", breathGardenStateHandler);
 router.post("/breath-garden/sessions", breathGardenSessionHandler);
+import {InvalidAttempt, recoveryKeys, saveTrail} from "../lib/trailRecovery.js";
+import {InvalidAttempt as InvalidListen, recoveryKeys as listenKeys, saveListen} from "../lib/listenRecovery.js";
+router.post("/listen-closely/recovery", async(req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  const owner=req.user?.id, secret=process.env.LISTEN_RECOVERY_SECRET;
+  if (!owner) return res.sendStatus(401);
+  if(process.env.LISTEN_RECOVERY!=="true" || !secret || secret.length<32) return res.sendStatus(404);
+  try {
+    const keys=listenKeys(secret,owner);
+    const {pool}=await import("../db.js");
+    if(req.body?.action==="open") {
+      if(!await directProfile(pool,owner)) return res.sendStatus(409);
+      return res.json(keys);
+    }
+    return res.json(await saveListen(pool,owner,keys.scope,req.body));
+  } catch(e) {return res.sendStatus(e instanceof InvalidListen?409:503);}
+});
+
+router.post("/number-trails/recovery", async(req,res)=>{
+  res.set("Cache-Control","private, no-store");
+  const owner=req.user?.id, secret=process.env.TRAILS_RECOVERY_SECRET;
+  if (!owner) return res.sendStatus(401);
+  if(process.env.TRAILS_RECOVERY!=="true" || !secret || secret.length<32) return res.sendStatus(404);
+  try {
+    const keys=recoveryKeys(secret,owner);
+    const {pool}=await import("../db.js");
+    if(req.body?.action==="open") {
+      if(!await directProfile(pool,owner)) return res.sendStatus(409);
+      return res.json(keys);
+    }
+    return res.json(await saveTrail(pool,owner,keys.scope,req.body));
+  } catch(e) {return res.sendStatus(e instanceof InvalidAttempt?409:503);}
+});
+
+// Older servers lack this route. Keep a new round pending rather than downgrade it.
+router.post("/sequences/sessions", (req, res) => {
+  if (req.body?.activityType !== "sequence_memory") return res.sendStatus(400);
+  return createCognitiveSessionHandler(req, res);
+});
 router.post("/sessions", createCognitiveSessionHandler);
 router.get("/history", cognitiveSessionHistoryHandler);
 router.get("/activity-history", async (req, res) => {

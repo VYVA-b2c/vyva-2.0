@@ -358,9 +358,9 @@ describe("MemoryGameRunner word recall", () => {
     expect(screen.queryByRole("dialog", { name: "Connections complete" })).not.toBeInTheDocument();
   });
 
-  it("makes the next level explicit after reaching the 80 percent threshold", async () => {
+  it("keeps the legacy Connections 80 percent threshold on the dev route", async () => {
     vi.mocked(saveGameResult).mockResolvedValueOnce();
-    renderMemoryGame("/memory-games/association_memory?level=3&variant=association_memory-l3-v1");
+    renderMemoryGame("/dev/connections?level=3&variant=association_memory-l3-v1");
 
     fireEvent.click(await screen.findByRole("button", { name: "Start recall" }));
     fireEvent.click(screen.getByRole("button", { name: "11" }));
@@ -549,8 +549,11 @@ it.each(["en","es","fr","de","it","pt"] as const)("Sequences in %s restores each
   vi.stubGlobal("fetch",async(url:string,init?:RequestInit)=>{
     if(url==="/api/auth/me")return Response.json({id:"user-1"});
     if(url.includes("activityType=sequence_memory"))return Response.json({sessions:[...sessions].reverse(),nextCursor:null});
-    if(url!=="/api/games/sessions")throw Error("Unexpected route");
-    const session={...JSON.parse(String(init?.body)),userId:"user-1"};
+    if(url!=="/api/games/sequences/sessions" || init?.method!=="POST")throw Error("Unexpected route");
+    const payload=JSON.parse(String(init.body));
+    if(payload.expectedSequenceOwner!=="user-1" || payload.activityType!=="sequence_memory")
+      return Response.json({error:"SEQUENCE_PLAYER_CHANGED"},{status:409});
+    const session={...payload,userId:"user-1"};
     sessions.push(session);
     return Response.json({session});
   });

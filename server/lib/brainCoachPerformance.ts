@@ -68,7 +68,9 @@ export function buildBrainCoachPerformance(rows: BrainCoachPerformanceRow[], now
     const mode = metadata && typeof metadata === "object" && "mode" in metadata ? metadata.mode : null;
     // Keep legacy games in their own series. An undivided Dual receipt cannot establish a baseline.
     if (mode != null && (typeof mode !== "string" || !["screen", "touch", "voice", "audio"].includes(mode))) return [];
-    const series = JSON.stringify([row.language, row.source, mode, row.difficultyScale]);
+    const variant = row.activityType==="listen_closely" && mode==="touch" && metadata && typeof metadata==="object" && "listenMode" in metadata
+      ? metadata.listenMode : null;
+    const series = JSON.stringify([row.language, row.source, mode, row.difficultyScale, variant]);
     const playedAt = dateValue(row.playedAt);
     const area = areaForDomain(row.domain);
     const rawAccuracy = row.accuracyPct === null || row.accuracyPct === undefined

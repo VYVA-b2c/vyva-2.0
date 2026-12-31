@@ -130,6 +130,7 @@ export const localStorageAdapter: GameStorageAdapter = {
 export function resultToSessionPayload(result: GameResult) {
   const normalized = normalizeResult(result);
   return {
+    ...(normalized.gameType === "sequence_memory" ? { expectedSequenceOwner: normalized.userId } : {}),
     activityType: normalized.gameType,
     domain: normalized.cognitiveDomain,
     difficulty: normalized.level,
@@ -198,7 +199,8 @@ async function withTimeout<T>(
 const serverAdapter: GameStorageAdapter = {
   async saveGameResult(result) {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const response = await withTimeout(apiFetch("/api/games/sessions", {
+    const path = result.gameType === "sequence_memory" ? "/api/games/sequences/sessions" : "/api/games/sessions";
+    const response = await withTimeout(apiFetch(path, {
       method: "POST",
       body: JSON.stringify(resultToSessionPayload(result)),
       signal: controller?.signal,

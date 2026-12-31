@@ -55,6 +55,7 @@ import type { GameResult, MemoryGameType, Recommendation } from "./types";
 import { useSpeechRecognition } from "./useSpeechRecognition";
 import { isSequenceTileMatch } from "./sequenceScoring";
 import StoryRecallGame from "./StoryRecallGame";
+import StreakConnections from "./StreakConnections";
 import ConnectionsGame from "./ConnectionsGame";
 import NumberMemoryGame from "./NumberMemoryGame";
 import ForwardNumberGame from "./ForwardNumberGame";
@@ -542,6 +543,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
 
   const routeGameType = forcedGameType ?? gameType;
   const validGameType = routeGameType && routeGameType in memoryGameRegistry ? (routeGameType as MemoryGameType) : null;
+  const directConnections = validGameType === "association_memory" && user?.id && !isAssessmentPractice && location.pathname !== "/dev/connections";
   const catalogActivity = validGameType ? getBrainCoachActivityByMemoryGame(validGameType) : undefined;
   const resolvedReturnPath = returnPath ?? getBrainCoachModule(catalogActivity?.moduleId ?? "memory").route;
   const brainSceneId = getMemoryRunnerBrainSceneId(validGameType);
@@ -737,6 +739,8 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
     let active = true;
 
     async function resolvePlan() {
+      // The signed-in game reads its own complete paginated history, ignoring stale hub links.
+      if (directConnections) return;
       if (!validGameType) {
         setLoading(false);
         return;
@@ -827,7 +831,7 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
       stopTts();
       wordRecallNarrationKeyRef.current = "";
     };
-  }, [buildGameRoute, initialLevel, initialVariantId, isAssessmentPractice, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading, newBoard, visualLoading]);
+  }, [directConnections, buildGameRoute, initialLevel, initialVariantId, isAssessmentPractice, language, location.key, navigate, stopTts, userId, validGameType, journal, recallLoading, newSequence, sequences, seqLoading, newBoard, visualLoading]);
 
   useEffect(() => {
     return () => {
@@ -1487,6 +1491,10 @@ const MemoryGameRunner = ({ forcedGameType, returnPath }: MemoryGameRunnerProps)
         </div>
       </div>
     ));
+  }
+
+  if (directConnections && user?.id) {
+    return <StreakConnections key={JSON.stringify([user.id, language])} owner={user.id} lang={language} onBack={backToList} />;
   }
 
   if (loading || !plan || !definition || !variant || !localizedVariant) {

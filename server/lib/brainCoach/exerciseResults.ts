@@ -52,6 +52,8 @@ type Step = {
 type Fact = { result: ExerciseResult; session: string; match?: string; evidence?: Evidence };
 const memory = new Set(["association_memory","memory_match","number_memory","routine_memory","sequence_memory","story_recall","word_recall"]);
 const standalone = new Set(["category_sort","dual_task_walk","face_name_match","listen_closely","number_trails","remember_later","spatial_navigator","scent_memory","curious_minds"]);
+const nativeAttention = new Set(["dual_task_walk", "listen_closely", "number_trails"]);
+const listeningVariants = new Set(["find_it", "oddball", "count_compare"]);
 const percent = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
 
 function result(activity: string, mode: ExerciseMode, at: Date, level: number): ExerciseResult {
@@ -95,7 +97,10 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
   const think = s.source === "think_touch" && thinkKeys.includes(activity);
   if (!think && !(s.source === "memory_game" && memory.has(activity)) &&
       !(s.source === activity && standalone.has(activity))) return null;
-  const response = meta?.responseMode ?? meta?.response_mode ?? meta?.mode;
+  // Older Listen Closely sessions used mode for the sound task, not the input channel.
+  const legacyListening = activity === "listen_closely" && typeof meta?.mode === "string" &&
+    listeningVariants.has(meta.mode);
+  const response = meta?.responseMode ?? meta?.response_mode ?? (legacyListening ? "touch" : meta?.mode);
   if (response != null && !["mixed","voice","audio","touch","screen","keypad"].includes(String(response))) return null;
   const mode = response === "mixed" ? "mixed" : response === "voice" || response === "audio" ? "voice" : "touch";
   const row = result(activity, mode, s.playedAt, s.difficulty);
@@ -106,7 +111,12 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
     !meta?.fatigue && !meta?.frustration && !meta?.technicalStop && !meta?.hintUsed &&
     !meta?.hintsUsed && !meta?.assisted && !meta?.voiceAssisted && meta?.baselineEligible !== false &&
     (meta?.quality == null || meta.quality === "valid");
-  if (think) {
+  if (mode === "touch" && nativeAttention.has(activity) && typeof s.score === "number" &&
+      Number.isInteger(s.score) && s.score >= 0 && s.score <= 1000) {
+    // The game awards points for speed or other factors. Accuracy is independent.
+    Object.assign(row, {metric:"points", value:s.score, possible:1000});
+    if (percent(accuracy)) row.accuracyPct = accuracy;
+  } else if (think) {
     if (mode === "touch" && s.score != null && Number.isInteger(s.score) && s.score >= 0 && s.score <= 5 &&
         meta?.total === 5 && meta.correct === s.score && accuracy === s.score * 20) {
       Object.assign(row, {metric:"points", value:s.score, possible:5});

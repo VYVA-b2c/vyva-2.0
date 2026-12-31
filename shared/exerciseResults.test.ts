@@ -135,3 +135,34 @@ describe("personal practice baseline v1", () => {
     expect(JSON.stringify(result)).not.toMatch(/rotated|private|scorer|ordered_tokens/);
   });
 });
+
+describe("Attention results from standalone games", () => {
+  const listen = {...game, activityType:"listen_closely", source:"listen_closely", score:300, accuracyPct:"0"};
+  it.each(["find_it", "oddball", "count_compare"])("keeps historical %s and newer Touch results", mode => {
+    for (const metadata of [{mode}, {mode:"touch", listenMode:mode}]) {
+      const row = rows([], [{...listen, metadata}])[0];
+      expect(row).toMatchObject({mode:"touch", metric:"points", value:300, possible:1000, accuracyPct:0});
+      expect(row.previous).toBeUndefined();
+    }
+  });
+  it.each(["dual_task_walk", "number_trails", "listen_closely"])("preserves native points for %s", activityType => {
+    const sample = {...game, activityType, source:activityType, metadata:{mode:"touch"}};
+    for (const score of [0,820,1000]) {
+      expect(rows([], [{...sample, score}])[0]).toMatchObject({value:score, possible:1000, accuracyPct:72.5});
+    }
+    for (const score of [null, -1, 1001, 1.5]) {
+      expect(rows([], [{...sample,score}])[0]).toMatchObject({metric:"percent", value:72.5});
+    }
+    expect(rows([], [{...sample,score:0,accuracyPct:null}])[0].accuracyPct).toBeUndefined();
+    expect(rows([], [{...sample, abandoned:true}])).toEqual([]);
+    expect(rows([], [{...sample, userId:"another"}])).toEqual([]);
+  });
+  it("keeps the input channel authoritative and rejects unknown modes", () => {
+    expect(rows([], [{...listen,metadata:{mode:"find_it",responseMode:"voice"}}])[0])
+      .toMatchObject({mode:"voice",metric:"percent",value:0});
+    expect(rows([], [{...listen,metadata:{mode:"unknown"}}])).toEqual([]);
+    expect(rows([], [{...game,metadata:{mode:"oddball"}}])).toEqual([]);
+    expect(rows([], [{...game,activityType:"sequence_memory",score:75,accuracyPct:"75",metadata:{}}])[0])
+      .toMatchObject({metric:"percent",value:75,possible:null});
+  });
+});

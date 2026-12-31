@@ -83,6 +83,7 @@ function normalizeRecord(record: CognitiveSessionRecord) {
 }
 
 function saveFallback(record: CognitiveSessionRecord, reason: string) {
+  if(record.activityType==="dual_task_walk") return;
   const entries = readFallbackEntries();
   entries.push({
     ...record,
@@ -93,23 +94,29 @@ function saveFallback(record: CognitiveSessionRecord, reason: string) {
 }
 
 export function readBrainCoachSessionFallback(): CognitiveSessionFallbackEntry[] {
-  return readFallbackEntries();
+  return readFallbackEntries().filter(entry=>entry?.activityType!=="dual_task_walk");
 }
 
-export async function recordCognitiveSession(record: CognitiveSessionRecord): Promise<{ persisted: boolean }> {
+export async function recordCognitiveSession(record: CognitiveSessionRecord, attentionReview?: unknown): Promise<{ persisted: boolean; sessionChanged?: boolean }> {
   if (!record.userId) {
     saveFallback(record, "missing_user");
     return { persisted: false };
   }
 
-  const payload = normalizeRecord(record);
+  const payload = record.activityType === "dual_task_walk"
+    ? { ...normalizeRecord(record), expectedDualOwner: record.userId }
+    : normalizeRecord(record);
   const response = await apiFetch("/api/games/sessions", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify(attentionReview ? { ...payload, attentionReview } : payload),
   });
 
   if (!response.ok) {
     const detail = await response.json().catch(() => null) as { error?: string } | null;
+    if (record.activityType === "dual_task_walk" && response.status === 409 && detail?.error === "DUAL_SESSION_CHANGED") {
+      return { persisted: false, sessionChanged: true };
+    }
+    if(record.activityType==="dual_task_walk") return {persisted:false};
     const message = detail?.error ?? "Session index could not be saved.";
     console.warn("[brain-coach] Session index fallback:", message);
     saveFallback(record, message);

@@ -88,6 +88,11 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
                   ? numbers.format(row.value!) + " / " + numbers.format(row.possible!)
                   : row.metric === "percent" ? numbers.format(row.value!) + "%" : statuses[row.metric]}</span>
               </div>
+              {row.metric === "points" && row.accuracyPct != null && (
+                <p className="text-[16px] tabular-nums">
+                  {t("memory.accuracy", "Accuracy")} {numbers.format(row.accuracyPct)}%
+                </p>
+              )}
               <p className="text-[16px] opacity-85">
                 {row.level != null && <>{level} {row.level} · </>}
                 <time dateTime={row.at}>{dates.format(new Date(row.at))}</time>

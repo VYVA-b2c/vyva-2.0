@@ -7,6 +7,7 @@ export type ExerciseResult = {
   metric: "points" | "percent" | "participation" | "unscored" | "pending";
   value: number | null;
   possible: number | null;
+  accuracyPct?: number;
   // Only for equivalent rounds in separate sessions, never an overall score.
   trend?: PracticeTrend;
   previous?: { at: string; value: number };

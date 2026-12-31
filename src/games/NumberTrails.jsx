@@ -1,3 +1,4 @@
+import {openJournal} from "./shared/trailJournal";
 import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MousePointer2, Smile, Sparkles, Timer, Zap } from "lucide-react";
@@ -504,7 +505,10 @@ function TrailCanvas({
   );
 }
 
-export default function NumberTrails({
+export default function NumberTrails(props) {
+  return <TrailsRound key={JSON.stringify([props.userId,!!props.engineStep,props.engineStep?.content?.id])} {...props}/>;
+}
+function TrailsRound({
   userId,
   onExit = undefined,
   engineStep = null,
@@ -574,6 +578,13 @@ export default function NumberTrails({
   const [tutorialCanTry, setTutorialCanTry] = useState(false);
   const [tutorialFlash, setTutorialFlash] = useState(null);
 
+  const atomic=Boolean(userId && !engineStep && import.meta.env.VITE_TRAILS_RECOVERY==="true");
+  const [volatileOnly,setVolatileOnly]=useState(false);
+  const journal=useRef(null);
+  const retry=useRef(null);
+  const busy=useRef(false);
+  const mounted=useRef(false);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const startTimeRef = useRef(null);
   const timerRef = useRef(null);
   const idleTimerRef = useRef(null);
@@ -683,6 +694,7 @@ export default function NumberTrails({
 
     if (existing.error) throw existing.error;
     if (existing.data) return existing.data;
+    if (atomic) return fallback;
 
     const created = await gameData
       .table("number_trails_user_state")
@@ -691,7 +703,7 @@ export default function NumberTrails({
 
     if (created.error) throw created.error;
     return created.data ?? fallback;
-  }, [userId]);
+  }, [userId,atomic]);
 
   const loadConfig = useCallback(async (state) => {
     if (!userId) return withFallbackTier(state?.current_tier, gameLanguage);
@@ -796,6 +808,21 @@ export default function NumberTrails({
     setScreen("loading");
     setLoadNote("");
 
+    if(atomic){
+      setVolatileOnly(false);
+      try{
+        const channel=await openJournal(userId);
+        if(!mounted.current)return;
+        journal.current=channel;
+        await channel.recover();
+        if(!mounted.current)return;
+        overrideState=null;
+      }catch{
+        retry.current=()=>loadGame();
+        setScreen("pending");
+        return;
+      }
+    }
     let attemptedState = overrideState;
     try {
       // On the engine path the legacy per-game state table is not consulted.
@@ -823,6 +850,11 @@ export default function NumberTrails({
         console.warn("Number Trails could not render the step the engine served.", error);
         setLoadNote("");
         setScreen("unavailable");
+        return;
+      }
+      if(atomic && !attemptedState){
+        retry.current=()=>loadGame();
+        setScreen("pending");
         return;
       }
       console.warn("Number Trails is using a local practice trail.", error);
@@ -985,6 +1017,37 @@ export default function NumberTrails({
     return next;
   }, [loadUserState, userId, userState]);
 
+  const persist=useCallback(async(result,abandoned)=>{
+    const record={attempt:crypto.randomUUID(), played:new Date().toISOString(),offset:new Date().getTimezoneOffset(),
+      language:gameLanguage,config:result.config_id,tier:result.difficulty_tier,kind:result.trail_type,
+      total:result.nodes_total,par:result.par_time_ms,elapsed:result.completion_time_ms,
+      errors:result.errors,correct:result.nodes_correct,abandoned};
+    sessionSavedRef.current=true;
+    const run=async()=>{
+      if(busy.current)return false;
+      busy.current=true;
+      setSavingResult(true);
+      try{
+        const state=await journal.current.commit(record);
+        if(!mounted.current)return false;
+        retry.current=null;
+        if(!abandoned){
+          setUserState(state);
+          setSessionResult({...result,userState:state});
+          setScreen("result");
+        }
+      }catch(error){
+        setVolatileOnly(Boolean(error.volatileOnly));
+        retry.current=async()=>{if(await run() && abandoned)onExit?.();};
+        setScreen("pending");
+        return false;
+      }finally{busy.current=false;setSavingResult(false);}
+      if(!abandoned)onAssessmentPracticeComplete?.({score:result.score,accuracyPct:result.combined_accuracy_pct,practiceTitle:assessmentPractice?.practiceTitle});
+      return true;
+    };
+    return run();
+  },[gameLanguage,onExit,onAssessmentPracticeComplete,assessmentPractice]);
+
   const finishRound = useCallback(async (abandoned = false, overrideCorrect = null, overrideCompletionMs = null) => {
     if (finalizingRef.current) return null;
     finalizingRef.current = true;
@@ -1008,6 +1071,7 @@ export default function NumberTrails({
       errors: errorsRef.current,
     };
 
+    if(atomic) return (await persist(result,abandoned))?result:null;
     if (abandoned) {
       await saveSession(result);
       return result;
@@ -1032,12 +1096,12 @@ export default function NumberTrails({
     setScreen("result");
     setSavingResult(false);
     return result;
-  }, [assessmentPractice, config, currentTargetIndex, engineStep, nodes.length, onAssessmentPracticeComplete, saveSession, stopTimer, updateUserState]);
+  }, [atomic,persist,assessmentPractice, config, currentTargetIndex, engineStep, nodes.length, onAssessmentPracticeComplete, saveSession, stopTimer, updateUserState]);
 
   const saveAbandonedSnapshot = useCallback(async () => {
     const latest = latestRef.current;
     if (sessionSavedRef.current || finalizingRef.current || latest.screen !== "playing") return;
-    if (!userId || !latest.config) return;
+    if (engineStep || !userId || !latest.config) return;
 
     const totalNodes = latest.nodes.length || Number(latest.config.node_count ?? 0);
     const completionMs = startTimeRef.current ? Math.max(1, Date.now() - startTimeRef.current) : null;
@@ -1047,6 +1111,13 @@ export default function NumberTrails({
     };
 
     sessionSavedRef.current = true;
+    if(atomic){
+      await journal.current.commit({attempt:crypto.randomUUID(),played:new Date().toISOString(),
+        offset:new Date().getTimezoneOffset(),language:gameLanguage,config:latest.config.id??null,
+        tier:latest.config.difficulty_tier,kind:latest.config.trail_type,total:totalNodes,
+        par:result.par_time_ms,elapsed:completionMs,errors:result.errors,correct:result.nodes_correct,abandoned:true}).catch(()=>{});
+      return;
+    }
     const payload = {
       user_id: userId,
       config_id: latest.config.id ?? null,
@@ -1094,7 +1165,7 @@ export default function NumberTrails({
         parTimeMs: result.par_time_ms,
       },
     });
-  }, [computeScore, gameLanguage, userId]);
+  }, [computeScore, gameLanguage, userId,atomic,!!engineStep]);
 
   useEffect(() => {
     void loadGame();
@@ -1258,16 +1329,25 @@ export default function NumberTrails({
 
   const handleExit = useCallback(async () => {
     if (screen === "playing") {
-      await finishRound(true);
+      if(atomic && finalizingRef.current)return;
+      const finished=await finishRound(true);
+      if(atomic && !finished)return;
     }
     onExit?.();
-  }, [finishRound, onExit, screen]);
+  }, [finishRound, onExit, screen,atomic]);
 
   const nextNode = nodes[currentTargetIndex] ?? null;
   const progress = nodes.length ? currentTargetIndex / nodes.length : 0;
   const parSeconds = Number(config?.par_time_seconds ?? 30);
   const currentTier = Number(config?.difficulty_tier ?? userState?.current_tier ?? 1);
 
+  if(screen==="pending"){
+    return <section role="alert" className="p-6 text-center">
+      <p>{volatileOnly?t("games.numberTrails.keepOpen","Keep this tab open. Your round is only in memory. Try saving again."):t("games.numberTrails.pending","We couldn’t confirm your progress. Try again on this device.")}</p>
+      <button className="p-4" disabled={savingResult} onClick={()=>retry.current?.()}>{t("games.numberTrails.retry","Try again")}</button>
+      <button className="p-4" disabled={savingResult} onClick={onExit}>{t("brainCoach.runner.back","Go back")}</button>
+    </section>;
+  }
   if (screen === "loading") {
     return (
       <BrainCoachLoadingState
