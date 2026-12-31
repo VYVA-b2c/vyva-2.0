@@ -9,7 +9,7 @@ export const recallPolicy = {
 export const legacyLevel = (words: number) => (words - 3) * 5 + 1;
 export const sizeOf = (row: GameResult) => 3 + Math.floor((row.level - 1) / 5);
 export const roundId = (row: GameResult) => row.clientResultId || row.variantId + "@" + row.completedAt;
-export function recallRows(owner: string, rows: GameResult[], activity: "word_recall" | "sequence_memory" | "memory_match" | "number_memory" = "word_recall") {
+export function recallRows(owner: string, rows: GameResult[], activity: "word_recall" | "sequence_memory" | "memory_match" | "number_memory" | "association_memory" = "word_recall") {
   const valid = rows.filter(
     (r) =>
       r?.userId === owner &&

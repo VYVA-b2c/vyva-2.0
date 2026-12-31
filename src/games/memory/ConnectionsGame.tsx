@@ -28,7 +28,7 @@ type ConnectionsGameProps = {
   actionLoading: "recommended" | "repeat" | "nextLevel" | null;
 };
 
-const COPY: Record<LanguageCode, {
+export const COPY: Record<LanguageCode, {
   study: string; studyHint: string; startRecall: string; reset: string; resetHint: string; resetTry: string;
   recall: string; question: string; notSure: string; review: string; remembered: string; missed: string;
   yourAnswer: string; correctAnswer: string; noAnswer: string; seeResults: string; nextRound: string; nextLevel: string; tryAgain: string;
