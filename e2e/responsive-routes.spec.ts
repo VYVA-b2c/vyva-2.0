@@ -1113,6 +1113,17 @@ async function expectResponsiveRoute(
     }
   }
 
+  // The compact Think & Plan grid has one permanent card after the category moves.
+  // Check its action and the two exclusions explicitly on every viewport.
+  if (["/executive-function", "/dev/brain/think", "/brain-coach/think"].includes(route.path)) {
+    const sort = page.getByTestId("brain-coach-activity-category-sort");
+    await expect(sort).toBeVisible();
+    await expect(sort).toBeEnabled();
+    await expect(sort).toHaveAccessibleName(/\S/);
+    await expect(page.getByTestId("brain-coach-activity-number-trails")).toHaveCount(0);
+    await expect(page.getByTestId("brain-coach-activity-curious-minds")).toHaveCount(0);
+  }
+
   const minimumTextLength = route.minTextLength ?? 80;
   await page
     .waitForFunction(
@@ -1356,7 +1367,7 @@ const protectedUtilityRoutes: ResponsiveRoute[] = [
 const protectedGameIndexRoutes: ResponsiveRoute[] = [
   { name: "learn something new", path: "/learn", expectedLayout: "wide" },
   { name: "attention boosters", path: "/attention-boosters", expectedLayout: "wide" },
-  { name: "executive function", path: "/executive-function", expectedLayout: "wide" },
+  { name: "executive function", path: "/executive-function", expectedLayout: "wide", minTextLength: 60 },
   { name: "memory games", path: "/memory-games", expectedLayout: "wide", minTextLength: 50 },
 ];
 
@@ -1366,7 +1377,7 @@ const protectedSecondaryRoutes: ResponsiveRoute[] = [
   { name: "benefits navigator", path: "/benefits", expectedLayout: "wide" },
   { name: "remember hub", path: "/brain-coach/remember", expectedLayout: "wide" },
   { name: "focus hub", path: "/brain-coach/focus", expectedLayout: "wide" },
-  { name: "think hub", path: "/brain-coach/think", expectedLayout: "wide" },
+  { name: "think hub", path: "/brain-coach/think", expectedLayout: "wide", minTextLength: 60 },
   { name: "calm hub", path: "/brain-coach/calm", expectedLayout: "wide" },
   { name: "cognitive assessment hub", path: "/mind-memory/cognitive-assessment", expectedLayout: "wide", wideMaxWidth: 1182 },
   { name: "cognitive assessment start", path: "/mind-memory/cognitive-assessment/start", expectedLayout: "wide", wideMaxWidth: 1182 },
@@ -1452,7 +1463,7 @@ const remainingStaticRoutes: ResponsiveRoute[] = [
   { name: "calm preview", path: "/dev/brain/calm" },
   { name: "focus preview", path: "/dev/brain/focus" },
   { name: "remember preview", path: "/dev/brain/remember" },
-  { name: "think preview", path: "/dev/brain/think" },
+  { name: "think preview", path: "/dev/brain/think", minTextLength: 60 },
   { name: "breath garden preview", path: "/dev/breath-garden" },
   { name: "concierge canonical preview", path: "/dev/concierge-canonical-preview" },
   { name: "connections preview", path: "/dev/connections" },

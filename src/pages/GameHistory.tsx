@@ -134,6 +134,10 @@ const copy = {
     "di",
   ],
 };
+export function mixedLabel(language: string) {
+  const labels: Record<string,string> = { es:"Mixto", fr:"Mixte", de:"Gemischt", pt:"Misto", it:"Misto" };
+  return labels[language.split("-")[0]] ?? "Mixed";
+}
 export function historyCopy(language: string) {
   return copy[language.split("-")[0] as keyof typeof copy] ?? copy.en;
 }
@@ -145,7 +149,7 @@ type HistoryPage = {
   sessions: {
     id: string;
     game: string;
-    mode: "touch" | "voice";
+    mode: "touch" | "voice" | "mixed";
     level: number | null;
     played: string;
     finished: boolean;
@@ -193,6 +197,7 @@ export function GameHistory({
     mode,
     of,
   ] = historyCopy(language);
+  const mixed = mixedLabel(language);
   const [filters, setFilters] = useState(reset);
   const [page, setPage] = useState(1);
   const results = useRef<HTMLDivElement>(null);
@@ -283,6 +288,7 @@ export function GameHistory({
         {select("mode", mode, [
           ["touch", "Touch"],
           ["voice", voice],
+          ["mixed", mixed],
         ])}
         {(["from", "to"] as const).map((key) => (
           <label key={key} className="min-w-0">
@@ -340,7 +346,7 @@ export function GameHistory({
               {data.sessions.map((s) => (
                 <li key={s.id} className="py-3">
                   <p className="text-[18px] font-bold leading-tight">
-                    {label(s.game)} · {s.mode === "voice" ? voice : "Touch"}
+                    {label(s.game)} · {s.mode === "voice" ? voice : s.mode === "mixed" ? mixed : "Touch"}
                   </p>
                   <p className="mt-1 font-semibold">
                     {[

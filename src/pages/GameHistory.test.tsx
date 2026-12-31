@@ -118,3 +118,11 @@ it("recovers after a failed request", async () => {
   fireEvent.click(await screen.findByText("Try again"));
   expect(await screen.findByText("Riddles · Touch")).toBeVisible();
 });
+it("keeps mixed input individually filterable", async () => {
+  vi.mocked(apiFetch).mockImplementation(async () =>
+    Response.json({...data,sessions:[{...data.sessions[0],mode:"mixed",game:"number_memory"}]}));
+  setup();
+  await screen.findByText(/ · Mixed/);
+  fireEvent.change(screen.getByRole("combobox",{name:"Mode"}),{target:{value:"mixed"}});
+  await waitFor(()=>expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toContain("mode=mixed"));
+});

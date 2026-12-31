@@ -27,6 +27,8 @@ export type BrainCoachGroupSummary = {
 };
 
 export type BrainCoachProgress = {
+  exercises?: import("../../shared/exerciseResults").ExerciseResults | null;
+  exercisesUnavailable?: boolean;
   summary?: {
     totalSessions: number;
     completedSessions: number;

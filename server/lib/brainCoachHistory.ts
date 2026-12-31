@@ -6,7 +6,7 @@ export const historyFilters = z
   .object({
     path: z.unknown().optional(), // Vercel catch-all routing parameter, never used for filtering.
     game: z.string().min(1).max(120).optional(),
-    mode: z.enum(["voice", "touch"]).optional(),
+    mode: z.enum(["voice", "touch", "mixed"]).optional(),
     level: z.coerce.number().int().positive().max(2147483647).optional(),
     from: z.string().datetime().optional(),
     until: z.string().datetime().optional(),
@@ -29,7 +29,8 @@ export async function readGameHistory(
     `
     with games as (
       select id::text as id, activity_type as game,
-        case when source in ('voice','voice_program') or metadata->>'mode' in ('voice','audio')
+        case when coalesce(metadata->>'responseMode',metadata->>'response_mode',metadata->>'mode')='mixed' then 'mixed'
+          when source in ('voice','voice_program') or coalesce(metadata->>'responseMode',metadata->>'response_mode',metadata->>'mode') in ('voice','audio')
           then 'voice' else 'touch' end as mode,
         case when difficulty_scale in ('level','tier') and difficulty>0
           and activity_type not in ('curious_minds','scent_memory','voice_practice') then difficulty end as level,

@@ -1,4 +1,5 @@
 import { historyFilters, readGameHistory } from "../lib/brainCoachHistory.js";
+import { personalExercises } from "../lib/brainCoach/exerciseResults.js";
 import { thinkKeys } from "../../shared/thinkTouch.js";
 import { noPerformance, synthetic } from "../../shared/brain-reporting.mjs";
 import { Router, type Request, type Response } from "express";
@@ -1838,7 +1839,19 @@ export async function brainCoachProgressHandler(req: Request, res: Response) {
       loadVoiceProgressRows(pool, req.user!.id, { limit, days: days ?? undefined }),
     ]);
 
-    return res.json(buildBrainCoachProgress([...rows, ...voiceRows]));
+    const progress = buildBrainCoachProgress([...rows, ...voiceRows]);
+    if (req.query.exercises !== "1") return res.json(progress);
+    res.set("Cache-Control", "private, no-store");
+    // Only the signed-in personal view requests the extra projection. Keep summary
+    // and caregiver/share callers on their existing contracts.
+    try {
+      const exercises = await personalExercises(pool, req.user!.id, rows, limit,
+        days && days > 0 ? new Date(Date.now() - days * 86400000) : undefined);
+      return res.json({ ...progress, exercises });
+    } catch {
+      console.warn("[games] Personal exercise details unavailable");
+      return res.json({ ...progress, exercisesUnavailable: true });
+    }
   } catch (error) {
     console.error("[games] Brain Coach progress failed:", error);
     return res.status(500).json({ error: "Brain Coach progress could not be loaded." });
