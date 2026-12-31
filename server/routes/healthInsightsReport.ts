@@ -1,3 +1,4 @@
+import type {} from "../types/express.js";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";

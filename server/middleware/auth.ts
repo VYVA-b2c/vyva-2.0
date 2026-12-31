@@ -1,3 +1,4 @@
+import type {} from "../types/express.js";
 import type { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { verifyToken } from "../lib/jwt.js";
@@ -72,22 +73,6 @@ async function getLegacyAuthenticatedAccount(userId: string): Promise<{
     console.error("[auth] legacy token account lookup failed:", error);
     // An unavailable database does not establish that the credential is invalid.
     throw error;
-  }
-}
-
-declare global {
-  namespace Express {
-    interface User {
-      id: string;
-      email?: string | null;
-      role?: string;
-      authProvider?: "legacy" | "supabase";
-      [key: string]: unknown;
-    }
-
-    interface Request {
-      user?: User;
-    }
   }
 }
 

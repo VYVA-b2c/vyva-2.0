@@ -1,3 +1,4 @@
+import type {} from "../types/express.js";
 import { LinkedInCampaignAssociationError, publishLinkedInCampaignVariant } from "../services/linkedinCampaignPublication.js";
 import { Router, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
