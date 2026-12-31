@@ -19,7 +19,7 @@ export function validNumberItem(item:ContentItem,language:string,level:number){
 }
 export const scoreNumberMemory:ActivityScorer=({payload},raw)=>{
  const answer=(raw as {answer?:unknown})?.answer;
- if(typeof answer!=="string"||!/^\d{4}$/.test(answer)||Object.keys(raw as object).length!==1||
+ if(typeof answer!=="string"||(answer!==""&&!/^\d{4}$/.test(answer))||Object.keys(raw as object).length!==1||
     typeof payload.digits!=="string"||!digits.has(payload.digits))return unscoreable("Invalid Number response");
  const result=scoreNumberMemoryRounds([{id:"forward",mode:"forward",digits:payload.digits,presentationMsPerDigit:0}],[answer]);
  return {accuracyPct:result.accuracy,score:result.accuracy};

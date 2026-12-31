@@ -27,5 +27,7 @@ it("serves four digits at level two and accepts one forward answer",()=>{
  expect(eligible('number_memory',item,'en',2)).toBe(true);
  expect(payload.digits.length).toBe(4);
  expect(grade(item,{answer:payload.digits}).accuracyPct).toBe(100);
+ expect(grade(item,{answer:""}).accuracyPct).toBe(0);
+ expect(()=>grade(item,{answer:"12"})).toThrow();
  expect(()=>grade(item,{answers:[payload.digits]})).toThrow();
 });
