@@ -1,5 +1,3 @@
-import { thinkKeys, thinkCopy } from "../../shared/thinkTouch";
-import { useLanguage } from "@/i18n";
 import { StudioVoicePractice } from "@/components/brain/StudioVoicePractice";
 import { ArrowLeft, BarChart3, Play, Plus, Sparkle } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +11,7 @@ import {
   getBrainCoachPresentationAttributes,
 } from "@/components/brain/brainCoachPresentation";
 import { useScreenPresentation } from "@/design/screenPresentation";
-import { BRAIN_COACH_MODULES, getBrainCoachActivitiesForModule } from "@/games/brainCoachCatalog";
+import { BRAIN_COACH_MODULES, type BrainCoachModuleId } from "@/games/brainCoachCatalog";
 import { useReadableTextSize } from "@/hooks/useReadableTextSize";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { cn } from "@/lib/utils";
@@ -27,9 +25,18 @@ import {
   type BrainCoachEnrollmentResponse,
 } from "@/lib/brainCoachEnrollment";
 
+const bankCategory = {
+  memory: "memory", reflexes: "focus", thinking: "logic", senses: "growth",
+} as const satisfies Record<BrainCoachModuleId, string>;
+type BankCounts = Record<(typeof bankCategory)[BrainCoachModuleId], number>;
+
 export default function MindMemoryScreen() {
   const { t } = useTranslation();
-  const { language } = useLanguage();
+  const bank = useQuery<BankCounts>({
+    queryKey: ["/api/games/bank-counts"],
+    retry: 1,
+    refetchOnWindowFocus: true,
+  });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isDark } = useHomeMasterTheme();
@@ -149,9 +156,7 @@ export default function MindMemoryScreen() {
           aria-label={t("mindMemory.library.chooseSkill", "Choose a skill")}
         >
           {BRAIN_COACH_MODULES.map((module) => {
-            // TouchPilot adds its localized games alongside the static catalog.
-            const extraCount = module.id === "thinking" && language in thinkCopy ? thinkKeys.length : 0;
-            const count = getBrainCoachActivitiesForModule(module.id).length + extraCount;
+            const count = bank.data?.[bankCategory[module.id]];
             const latestSession = latestCompletedSessionForModule(brainCoachProgress, module.id);
             const progress = latestSession ? brainCoachSessionBadge(latestSession) : null;
             const title = t(module.titleKey, module.title);
@@ -189,7 +194,9 @@ export default function MindMemoryScreen() {
                     {title}
                   </span>
                   <span id={statusId} data-testid={statusId} className={cn("mt-1 block text-[15px] font-semibold leading-tight", isDark ? "text-[#DCCFEF]" : "text-[#695975]")}>
-                    {t("reports.brainCoach.gamesCount", "{{count}} games", { count }).replace("{{count}}", String(count))}
+                    {!bank.isError && typeof count === "number" && Number.isSafeInteger(count) && count >= 0
+                      ? t("reports.brainCoach.gamesCount", count === 1 ? "{{count}} game" : "{{count}} games", { count }).replace("{{count}}", String(count))
+                      : bank.isLoading ? "…" : "—"}
                   </span>
                   {progress && <span id={`${statusId}-progress`} className="sr-only">{progress.accessible}</span>}
                 </span>

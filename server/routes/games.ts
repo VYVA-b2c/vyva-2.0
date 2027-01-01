@@ -1,3 +1,4 @@
+import { bankCounts } from "../lib/brainCoach/bankCounts.js";
 import { readAuthSessionCookie } from "../lib/sessionCookie.js";
 import { reserveExpired } from "../lib/sequenceKeys.js";
 import { historyFilters, readGameHistory } from "../lib/brainCoachHistory.js";
@@ -2840,6 +2841,16 @@ router.post("/sequences/sessions", (req, res) => {
 });
 router.post("/sessions", createCognitiveSessionHandler);
 router.get("/history", cognitiveSessionHistoryHandler);
+router.get("/bank-counts", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (!req.user?.id) return res.sendStatus(401);
+  try {
+    const { pool } = await loadCognitiveSessionDb();
+    return res.json(await bankCounts(pool));
+  } catch {
+    return res.status(503).json({ error: "Game counts unavailable" });
+  }
+});
 router.get("/activity-history", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const filters = historyFilters.safeParse(req.query);

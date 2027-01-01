@@ -42,7 +42,7 @@ function LocationProbe() {
   return <div data-testid="current-route">{location.pathname}</div>;
 }
 
-function renderMindMemory(progress?: BrainCoachProgress, enrollment?: BrainCoachEnrollmentResponse) {
+function renderMindMemory(progress?: BrainCoachProgress, enrollment?: BrainCoachEnrollmentResponse, counts: Record<string,number> = { memory:11, focus:6, logic:6, growth:1 }) {
   enrollmentMocks.get.mockResolvedValue(enrollment ?? { enrollment: null, self_enrollable: false });
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -53,6 +53,7 @@ function renderMindMemory(progress?: BrainCoachProgress, enrollment?: BrainCoach
       },
     },
   });
+  queryClient.setQueryData(["/api/games/bank-counts"], counts);
   if (progress) queryClient.setQueryData(["/api/games/progress"], progress);
   return render(
     <QueryClientProvider client={queryClient}>
@@ -74,7 +75,7 @@ describe("MindMemoryScreen", () => {
     window.localStorage.setItem(HOME_MASTER_THEME_STORAGE_KEY, "light");
   });
 
-  it("shows four Brain Coach categories and their available game counts", () => {
+  it("shows four Brain Coach categories and their central bank counts", () => {
     renderMindMemory();
 
     expect(screen.getByTestId("mind-memory-canonical-topbar")).toHaveTextContent("Brain Coach");
@@ -86,10 +87,10 @@ describe("MindMemoryScreen", () => {
     expect(screen.queryByText("Cognitive Assessment")).not.toBeInTheDocument();
 
     const expectedCards = [
-      ["card-mind-memory-strengthen-memory", "Boost Memory", "8 games", "bridge"],
-      ["card-mind-memory-train-reflexes", "Sharpen Focus", "4 games", "pulse"],
+      ["card-mind-memory-strengthen-memory", "Boost Memory", "11 games", "bridge"],
+      ["card-mind-memory-train-reflexes", "Sharpen Focus", "6 games", "pulse"],
       ["card-mind-memory-boost-focus", "Think & Plan", "6 games", "knobs"],
-      ["card-mind-memory-sharpen-senses", "Find Calm", "3 games", "signal"],
+      ["card-mind-memory-sharpen-senses", "Find Calm", "1 game", "signal"],
     ] as const;
 
     for (const [testId, title, count, iconAccent] of expectedCards) {
@@ -121,6 +122,20 @@ describe("MindMemoryScreen", () => {
     expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveClass("border-white/15", "bg-white/[0.065]");
   });
 
+  it("uses changed bank totals including zero, without substituting menu sizes", () => {
+    renderMindMemory(undefined, undefined, { memory: 0, focus: 9, logic: 3, growth: 2 });
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("0 games");
+    expect(screen.getByTestId("card-mind-memory-train-reflexes-status")).toHaveTextContent("9 games");
+    expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("3 games");
+    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("2 games");
+  });
+
+  it("keeps navigation available without inventing counts on missing data", () => {
+    renderMindMemory(undefined, undefined, {});
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("—");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toBeEnabled();
+  });
+
   it("keeps game counts visible and includes recent scores in the accessible descriptions", () => {
     renderMindMemory({
       history: [
@@ -129,11 +144,11 @@ describe("MindMemoryScreen", () => {
       ],
     });
 
-    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("8 games");
-    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveAccessibleDescription("8 games Last score 840. Played at level 6.");
-    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("4 games Last score 610. Played at level 3.");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory-status")).toHaveTextContent("11 games");
+    expect(screen.getByTestId("card-mind-memory-strengthen-memory")).toHaveAccessibleDescription("11 games Last score 840. Played at level 6.");
+    expect(screen.getByTestId("card-mind-memory-train-reflexes")).toHaveAccessibleDescription("6 games Last score 610. Played at level 3.");
     expect(screen.getByTestId("card-mind-memory-boost-focus-status")).toHaveTextContent("6 games");
-    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("3 games");
+    expect(screen.getByTestId("card-mind-memory-sharpen-senses-status")).toHaveTextContent("1 game");
   });
 
   it.each([
