@@ -1,0 +1,62 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "retrieve_visual_references",
+    "description": "Ask for one curated, rights-cleared image for the current scene, only when the participant would like to see something. Refer to a picture on screen only if displayed is true. Otherwise describe with words and do not mention the attempt.",
+    "response_timeout_secs": 8,
+    "pre_tool_speech": "auto",
+    "api_schema": {
+      "url": "{{env:VYVA_B2C_JOURNEYS_PUBLIC_BASE_URL}}/api/extraordinary-journeys/provider/visuals",
+      "method": "POST",
+      "request_headers": {
+        "x-vyva-tool-secret": {
+          "secret_id": "{{env:ELEVENLABS_B2C_JOURNEYS_TOOL_SECRET_ID}}"
+        },
+        "x-vyva-session-token": {
+          "variable_name": "secret__time_machine_session"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Ask for one curated, rights-cleared image for the current scene, only when the participant would like to see something.",
+        "required": [
+          "conversation_id",
+          "subject"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "participant_id": {
+            "type": "string",
+            "dynamic_variable": "participant_id"
+          },
+          "appointment_id": {
+            "type": "string",
+            "dynamic_variable": "appointment_id"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The artwork, building, object, map or person to show, in English. Maximum 80 characters."
+          },
+          "period": {
+            "type": "string",
+            "description": "Approximate date or period, in English. Maximum 80 characters. Leave out if not known."
+          },
+          "language": {
+            "type": "string",
+            "description": "Active session language for the caption.",
+            "enum": [
+              "en",
+              "fr",
+              "es",
+              "de",
+              "pt"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

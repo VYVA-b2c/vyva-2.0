@@ -36,6 +36,12 @@ import ServiceGateRoute from "./components/ServiceGateRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
 import OnboardingGuard from "./components/OnboardingGuard";
 import MenuScreen from "./pages/MenuScreen";
+import {
+  EXTRAORDINARY_JOURNEYS_PATH,
+  EXTRAORDINARY_JOURNEYS_PREVIEW_PATH,
+  HOME_EXPERIENCES_PREVIEW_PATH,
+  ExtraordinaryJourneysPreview,
+} from "./pages/HomeExperiencesPreview";
 import VyvaDemoEntry, {
   VyvaCaregiverDashboard,
   VyvaCaregiverSeniorDetail,
@@ -250,6 +256,7 @@ const BasicsStep = lazy(() => import("./pages/onboarding/BasicsStep"));
 const ChannelStep = lazy(() => import("./pages/onboarding/ChannelStep"));
 const DataConsentStep = lazy(() => import("./pages/onboarding/DataConsentStep"));
 const ModulesPage = lazy(() => import("./pages/ModulesPage"));
+const ExtraordinaryJourneysPage = lazy(() => import("./pages/ExtraordinaryJourneysPage"));
 const LifeBookPage = lazy(() => import("./pages/LifeBookPage"));
 const ActivationStep = lazy(() => import("./pages/onboarding/ActivationStep"));
 const ProfileOverview = lazy(() => import("./pages/onboarding/ProfileOverview"));
@@ -1370,6 +1377,14 @@ const App = () => (
                   <>
                     <Route path="/dev/home-master" element={<HomeMasterPreviewRoute />} />
                     <Route path="/dev/home-master/menu" element={<HomeMasterMenuPreviewRoute />} />
+                    <Route
+                      path={HOME_EXPERIENCES_PREVIEW_PATH}
+                      element={<AppShell><MenuScreen backPath="/dev/home-master" showExperiencesPreview /></AppShell>}
+                    />
+                    <Route
+                      path={EXTRAORDINARY_JOURNEYS_PREVIEW_PATH}
+                      element={<AppShell><ExtraordinaryJourneysPreview /></AppShell>}
+                    />
                     <Route path="/dev/home-master/health" element={<HomeMasterHealthPreviewRoute />} />
                     <Route path="/dev/home-master/brain" element={<HomeMasterBrainPreviewRoute />} />
                     <Route path="/dev/brain/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
@@ -1480,6 +1495,7 @@ const App = () => (
                   <Route path="/onboarding/modules" element={<ModulesPage onboarding />} />
                   <Route path="/settings/modules" element={<ModulesPage />} />
                   <Route path="/life-book" element={<LifeBookPage />} />
+                  <Route path={EXTRAORDINARY_JOURNEYS_PATH} element={<AppShell><ExtraordinaryJourneysPage /></AppShell>} />
                   <Route path="/onboarding/activation" element={<ActivationStep />} />
                   <Route path="/onboarding/profile" element={<ProfileOverview />} />
                   <Route path="/onboarding/profile/group/:groupId" element={<ProfileGroupPage />} />

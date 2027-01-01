@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HOME_MASTER_THEME_STORAGE_KEY } from "@/hooks/useHomeMasterTheme";
 import { setLanguage } from "@/i18n";
 import MenuScreen, { MENU_TILES } from "./MenuScreen";
+
+// Drag and layout are covered in Chromium. jsdom has no slide geometry.
+vi.mock("embla-carousel-react", () => ({ default: () => [() => {}, undefined] }));
 
 function LocationProbe() {
   const location = useLocation();
@@ -54,6 +57,23 @@ describe("MenuScreen", () => {
     expect(screen.getByTestId("menu-tile-brain").querySelector('[data-vyva-accent="bridge"]')).toBeInTheDocument();
     expect(screen.getByTestId("menu-tile-community").querySelector('[data-vyva-accent="link"]')).toBeInTheDocument();
     expect(screen.getByTestId("menu-tile-concierge").querySelector('[data-vyva-accent="clapper"]')).toBeInTheDocument();
+  });
+
+  it("keeps the carousel out of the regular menu", () => {
+    renderMenu();
+
+    expect(screen.queryByRole("region", { name: "Explore and tell your story" })).not.toBeInTheDocument();
+  });
+
+  it("adds the two feature choices under the four tiles in the preview", () => {
+    renderMenu({ showExperiencesPreview: true });
+
+    expect(within(screen.getByTestId("menu-tile-grid")).getAllByRole("button")).toHaveLength(4);
+    const carousel = screen.getByRole("region", { name: "Explore and tell your story" });
+    expect(within(carousel).getByRole("button", { name: "Extraordinary Journeys" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(carousel).getByRole("button", { name: "My Life, My Stories" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(within(carousel).getByRole("link", { name: /Extraordinary Journeys/ }));
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/dev/extraordinary-journeys");
   });
 
   it("routes each Menu tile to the existing app destination", () => {

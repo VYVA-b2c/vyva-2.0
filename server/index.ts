@@ -57,6 +57,7 @@ import {
 import { drAiVoiceFeatureHandler } from "./routes/drAiVoiceFeature.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import { modulesRouter } from "./routes/modules.js";
+import { extraordinaryJourneysProviderRouter, extraordinaryJourneysRouter } from "./routes/extraordinaryJourneys.js";
 import callbackOnboardingRouter from "./routes/callbackOnboarding.js";
 import billingRouter from "./routes/billing.js";
 import { packageBillingRouter, packageBillingWebhook,packageBillingAdminRouter } from "./routes/packageBilling.js";
@@ -440,6 +441,7 @@ app.post(
   express.json({ limit: "2kb" }),
   legacyConciergeToolAuthHandler,
 );
+app.use("/api/extraordinary-journeys/provider", extraordinaryJourneysProviderRouter);
 app.use(express.json({ limit: "20mb" }));
 app.use("/api/health/scheduled-checkins", scheduledCheckinsRouter);
 
@@ -512,6 +514,7 @@ app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
 app.use("/api/onboarding", authMiddleware, onboardingRouter);
 app.use("/api/modules", moduleRateLimiter, authMiddleware, modulesRouter);
+app.use("/api/extraordinary-journeys", authMiddleware, requireUser, extraordinaryJourneysRouter);
 app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
 app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
 app.use("/api/billing", authMiddleware, billingRouter);

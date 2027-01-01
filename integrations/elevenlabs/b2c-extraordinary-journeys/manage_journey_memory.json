@@ -1,0 +1,66 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "manage_journey_memory",
+    "description": "Erase the names of journeys already taken, or stop keeping them, when the participant asks. Confirm once first. Say it is done only when status is applied.",
+    "response_timeout_secs": 8,
+    "pre_tool_speech": "auto",
+    "api_schema": {
+      "url": "{{env:VYVA_B2C_JOURNEYS_PUBLIC_BASE_URL}}/api/extraordinary-journeys/provider/memory",
+      "method": "POST",
+      "request_headers": {
+        "x-vyva-tool-secret": {
+          "secret_id": "{{env:ELEVENLABS_B2C_JOURNEYS_TOOL_SECRET_ID}}"
+        },
+        "x-vyva-session-token": {
+          "variable_name": "secret__time_machine_session"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Erase journey names, or stop keeping them, when the participant asks.",
+        "required": [
+          "conversation_id",
+          "request_id",
+          "action",
+          "confirmed"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "participant_id": {
+            "type": "string",
+            "dynamic_variable": "participant_id"
+          },
+          "appointment_id": {
+            "type": "string",
+            "dynamic_variable": "appointment_id"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Unique short alphanumeric id for this action, such as save-001. Reuse only to retry the same action. No personal data."
+          },
+          "action": {
+            "type": "string",
+            "description": "stop_keeping_names erases them all and keeps none from now on. forget_all erases every name, any interrupted journey and the chosen next journey. forget_journey erases one.",
+            "enum": [
+              "stop_keeping_names",
+              "forget_all",
+              "forget_journey"
+            ]
+          },
+          "journey_title": {
+            "type": "string",
+            "description": "Only for forget_journey: the title as VYVA returned it. Leave out for the other two actions."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "true only after a clear yes to the confirmation question."
+          }
+        }
+      }
+    }
+  }
+}
