@@ -1916,7 +1916,8 @@ export async function brainCoachProgressHandler(req: Request, res: Response) {
     // and caregiver/share callers on their existing contracts.
     try {
       const exercises = await personalExercises(pool, req.user!.id, rows, limit,
-        days && days > 0 ? new Date(Date.now() - days * 86400000) : undefined);
+        days && days > 0 ? new Date(Date.now() - days * 86400000) : undefined,
+        req.query.history === '1' ? voiceRows : undefined);
       return res.json({ ...progress, exercises });
     } catch {
       console.warn("[games] Personal exercise details unavailable");

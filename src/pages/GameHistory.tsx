@@ -352,8 +352,8 @@ export function GameHistory({
                     {[
                       s.level != null ? level + " " + s.level : null,
                       !s.finished ? incomplete : null,
-                      s.correct != null ? s.correct + " / 5" : null,
-                      s.accuracy != null ? s.accuracy + "%" : null,
+                      s.correct != null ? Math.ceil(s.correct) + " / 5" : null,
+                      s.accuracy != null ? Math.ceil(s.accuracy) + "%" : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

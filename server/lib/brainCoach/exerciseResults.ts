@@ -1,3 +1,4 @@
+import { NON_GAME_ACTIVITY_TYPES } from "../../../shared/brainCoachAreas.js";
 import { attachTrends, type Evidence } from "./practiceTrend.js";
 import type { Pool } from "pg";
 import type { CognitiveSessionIndexRow } from "../../../shared/schema.js";
@@ -155,7 +156,12 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
   return fact;
 }
 
-export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexRow[], owner: string, limit: number, now = Date.now(), partial = false): ExerciseResults {
+type VoiceSummary = {
+  sourceSessionId?: string | null; userId?: string; playedAt?: Date | string | null;
+  completed?: boolean | null; abandoned?: boolean | null; source?: string | null;
+};
+
+export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexRow[], owner: string, limit: number, now = Date.now(), partial = false, history?: VoiceSummary[]): ExerciseResults {
   const facts: Fact[] = [];
   const seen = new Set<string>();
   const engineIds = new Set<string>();
@@ -171,16 +177,43 @@ export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexR
   for (const s of sessions) {
     const sourceId = s.sourceSessionId && JSON.stringify([s.sourceTable ?? s.source,s.sourceSessionId]);
     if (standaloneIds.has(s.id) || (sourceId && standaloneIds.has(sourceId))) continue;
-    if (s.userId !== owner || !s.completed || s.abandoned || synthetic(s) ||
+    if (s.userId !== owner || synthetic(s) || NON_GAME_ACTIVITY_TYPES.has(s.activityType) ||
+        (!history && (!s.completed || s.abandoned)) ||
         s.sourceTable === "bc_sessions" || s.sourceTable === "bc_session_steps" ||
         (s.sourceSessionId && (engineIds.has(s.sourceSessionId) || seen.has(s.sourceSessionId))) ||
         (s.clientResultId && clientIds.has(s.clientResultId))) continue;
-    const fact = standaloneFact(s);
-    if (!fact) continue;
+    let fact = standaloneFact(s);
+    if (!fact && !history) continue;
+    // Unfinished sessions never supply a score, evidence or a comparable round.
+    if (!fact || !s.completed || s.abandoned) {
+      const metadata = s.metadata as Record<string, unknown> | null;
+      const response = metadata?.responseMode ?? metadata?.response_mode ?? metadata?.mode;
+      const mode = response === "mixed" ? "mixed" : response === "voice" || response === "audio" ||
+        s.source === "voice" || s.source === "voice_program" ? "voice" : "touch";
+      const level = s.difficultyScale === "level" || s.difficultyScale === "tier" ? s.difficulty : 0;
+      const row = result(s.activityType, fact?.result.mode ?? mode, s.playedAt, fact?.result.level ?? level);
+      if (!s.completed || s.abandoned) Object.assign(row, { incomplete:true, metric:"unscored" });
+      fact = { result:row, session:s.id };
+    } else if (history && s.source === "think_touch" && fact.result.metric === "points") {
+      fact.result.accuracyPct = Number(s.accuracyPct);
+    }
     standaloneIds.add(s.id);
     if (sourceId) standaloneIds.add(sourceId);
     if (s.clientResultId) clientIds.add(s.clientResultId);
     facts.push(fact);
+  }
+  // A voice session can contain several exercises. Show its summary only
+  // when no exercise in this projection already represents it.
+  for (const voice of history ?? []) {
+    const id = voice.sourceSessionId;
+    if (!id || voice.userId !== owner || voice.source !== "voice_program" || !voice.playedAt ||
+        engineIds.has(id) || synthetic(voice)) continue;
+    const at = new Date(voice.playedAt);
+    if (!Number.isFinite(at.getTime())) continue;
+    const row = result("voice_practice","voice",at,0);
+    if (!voice.completed || voice.abandoned) row.incomplete = true;
+    facts.push({result:row, session:id});
+    engineIds.add(id);
   }
   facts.sort((a,b) => a.result.at.localeCompare(b.result.at));
   const prior = new Map<string,Fact>();
@@ -192,12 +225,12 @@ export function projectExercises(steps: Step[], sessions: CognitiveSessionIndexR
     }
     prior.set(fact.match,fact);
   }
-  const truncated = partial || steps.length > limit || sessions.length >= limit;
+  const truncated = partial || (history?.length ?? 0) >= limit || steps.length > limit || sessions.length >= limit;
   if (!truncated) attachTrends(facts, now);
   return {rows:facts.reverse().map(f=>f.result),truncated};
 }
 
-export async function personalExercises(pool: Pool, owner: string, sessions: CognitiveSessionIndexRow[], limit: number, since?: Date) {
+export async function personalExercises(pool: Pool, owner: string, sessions: CognitiveSessionIndexRow[], limit: number, since?: Date, history?: VoiceSummary[]) {
   // A selected family profile cannot grant access to this personal-only projection.
   const scope = await pool.query(`select 1 from public.users u where u.id=$1
     and (u.active_profile_id is null or u.active_profile_id=$1)
@@ -205,5 +238,5 @@ export async function personalExercises(pool: Pool, owner: string, sessions: Cog
       and (m.role <> 'elder' or m.status <> 'active'))`, [owner]);
   if (!scope.rows.length) return null;
   const {rows} = await pool.query<Step>(exerciseQuery,[owner,limit+1,since ?? null]);
-  return projectExercises(rows,sessions,owner,limit,Date.now(),Boolean(since));
+  return projectExercises(rows,sessions,owner,limit,Date.now(),Boolean(since),history);
 }
