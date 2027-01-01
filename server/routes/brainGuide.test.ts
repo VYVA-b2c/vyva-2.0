@@ -54,3 +54,13 @@ it("fails closed before provider access", async () => {
     expect([401, 403, 503]).toContain(result);
   }
 });
+
+it("uses the reviewed bilingual guide for English on the same authenticated account", async () => {
+  const { request, result } = await run("a", "en");
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith(
+    expect.stringContaining("agent_id=" + agent + "&"),
+    expect.anything(),
+  );
+  expect(result).toEqual({ signed_url: signed("a") });
+});
