@@ -1,10 +1,10 @@
 import { createHash, randomInt } from "node:crypto";
 
 export const wellbeingKeys = new Set(["breath_garden","curious_minds_touch","scent_memory"]);
-type Row = Record<string,any>;
-type Read = (sql:string,params:string[])=>Promise<Row[]>;
+type Row = Record<string,unknown>;
+type Read = (sql:string,params:string[])=>Promise<Array<Row & {id:string}>>;
 const gate = " where language=$1 and is_active and reviewed_at is not null and length(trim(reviewed_by))>0 and trim(reviewed_by) !~* '^rejected:' ";
-export async function wellbeingSlot(read:Read, language:string, slot:Row, action:string, index:number) {
+export async function wellbeingSlot(read:Read, language:string, slot:Row & {activity:string;level:number}, action:string, index:number) {
   const {activity,level}=slot;
   if (!wellbeingKeys.has(activity) || !["check","prepare","pin","catalog"].includes(action)) throw Error();
   const base={language,mode:"touch",contractVersion:1};
