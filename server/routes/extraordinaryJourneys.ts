@@ -127,7 +127,7 @@ extraordinaryJourneysRouter.post("/session", safeRoute(async (req, res, next) =>
       adventure: journey?.adventure ?? (settings.adventure === "surprise" ? "none" : settings.adventure),
       surprise_journey: journey?.hidden === true ? "yes" : "no",
       historical_period: variables?.historical_period ?? "none", destination: variables?.destination ?? "none",
-      historical_personality: "none", journey_theme: variables?.journey_theme ?? "none",
+      historical_personality: variables?.historical_personality ?? "none", journey_theme: variables?.journey_theme ?? "none",
       journey_mode: variables?.journey_mode ?? "none", previous_journeys: titles.slice(0, 5).join(", ") || "none",
       current_journey: "none", last_scene: "none", journeys_notice: "none", journeys_end_date: "none",
       preferred_detail_level: settings.detail_level, interactive_preference: settings.playful_questions ? "yes" : "no",

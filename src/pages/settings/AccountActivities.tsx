@@ -1,3 +1,4 @@
+import { LinkService } from "./LinkService";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -221,6 +222,7 @@ function ActivityFrame({id, labels, language}: {language:string; id: string | nu
   }, [id,language]);
   return <main style={{display:"flex", flexDirection:"column", height:"100dvh"}}>
     <Link style={{padding:"1rem", color:"#6022ad"}} to="/settings/scheduled-support">← {back}</Link>
+    {id && import.meta.env?.VITE_B2C_SERVICE_LINKS === "true" && <LinkService key={id+"-"+language} id={id} language={language}/>}
     {status !== "ready" && <p role="status">{status === "error" ? error : title + "…"}</p>}
     {status !== "error" && id && <iframe key={id} ref={frame} title={title} referrerPolicy="no-referrer" allow="microphone 'none'; camera 'none'"
       style={{flex:1, width:"100%", border:0, visibility: status === "ready" ? "visible" : "hidden"}} />}

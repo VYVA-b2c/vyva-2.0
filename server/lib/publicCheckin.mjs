@@ -497,7 +497,7 @@ export function inviteBody(phone,p,nonce){
 export async function invite(db,key,route,phone,p,send,now=Date.now()){
   if(!matchesRoute(route,phone))throw Error('Check-in market mismatch');
   const id=invitationId(key,phone),{recipient}=identity(key,phone);
-  const nonce=randomUUID(),fingerprint=createHmac("sha256",key).update(JSON.stringify(p)).digest("hex");
+  const nonce=randomUUID(),fingerprint=createHmac("sha256",key).update(JSON.stringify({...p,guestProof:undefined})).digest("hex");
   const pending={nonce,fingerprint,created:now,expires:now+86400000,phase:"sending",sealed:protect(key,JSON.stringify(p)),sender:route.phoneId};
   const claim=await db.query(`insert into communications_log(id,channel,recipient,purpose,status,metadata)
     values ($1,'whatsapp',$2,$3,'accepted',$4::jsonb)
@@ -508,7 +508,7 @@ export async function invite(db,key,route,phone,p,send,now=Date.now()){
   if(!claim.rows.length){
     const row=await db.query("select metadata from communications_log where id=$1 and purpose=$2",[id,invitePurpose]);
     const old=row.rows[0]?.metadata;
-    return old?.phase==="pending"&&old.fingerprint===fingerprint?"pending":"busy";
+    return old?.phase==="pending"&&old.fingerprint===fingerprint?(p.guestProof?"alreadyPending":"pending"):"busy";
   }
   const receipt=await send(inviteBody(phone,p,nonce));
   if(!receipt?.startsWith("wamid."))throw Error("Missing confirmation receipt");

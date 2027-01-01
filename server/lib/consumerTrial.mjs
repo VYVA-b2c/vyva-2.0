@@ -40,8 +40,9 @@ export async function accountBooking(db, actor, profile, phone, initial = true) 
   if (rows.length !== 1) return null;
   const row=rows[0];
   const number=String(row.phone ?? "").replace(/[\s().-]/g,"").replace(/^00/,"+");
+  if (number !== phone) return null;
   if (!row.stripe_subscription_id && (row.subscription_tier === "free" || row.subscription_status==="trial")) return {};
-  if (number !== phone || row.subscription_status !== "active" ||
+  if (row.subscription_status !== "active" ||
       !["essential","plus","premium","unlimited"].includes(row.subscription_tier) ||
       !/^sub_[A-Za-z0-9]+$/.test(row.stripe_subscription_id ?? "")) return null;
   if (["essential","plus"].includes(row.subscription_tier)) {

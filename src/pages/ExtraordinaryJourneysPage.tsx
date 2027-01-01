@@ -7,7 +7,7 @@ import { useLanguage } from "@/i18n";
 import { apiFetch } from "@/lib/queryClient";
 import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
 import {
-  journeyLanguages, journeySettings, journeyTopics, type JourneySettings, type JourneyState,
+  journeyLanguages, journeySettings, journeyTopics, type JourneyChoice, type JourneySettings, type JourneyState,
 } from "../../shared/extraordinaryJourneys/settings";
 import { journeyCardCopy } from "./HomeExperiencesPreview";
 
@@ -21,8 +21,8 @@ const translations = {
   en: {
     loading: "Loading journeys…", unavailable: "Extraordinary Journeys is temporarily unavailable.",
     setup: "Choose your preferences", save: "Save preferences", saving: "Saving…", cancel: "Cancel", next: "Continue", back: "Back", summary: "Review your choices", choose: "Choose an adventure",
-    adventure: "Which adventure appeals to you?", first: "Where shall we go first?", surprise: "VYVA surprises me",
-    kinds: { past: "Travel through time", world: "Explore the world", wonders: "Discover wonders" },
+    adventure: "Which adventure appeals to you?", first: "Where shall we go first?", firstPerson: "Who would you like to meet?", surprise: "VYVA surprises me",
+    kinds: { past: "Travel through time", people: "Meet someone", world: "Explore the world", wonders: "Discover wonders" },
     style: "Storytelling", light: "Short and light", rich: "More detail", questions: "Include playful questions",
     avoid: "Subjects to avoid", topics: { war: "War", illness: "Illness", death: "Death", religion: "Religion", politics: "Politics" },
     from: "Start date (optional)", until: "End date (optional)", language: "Journey language",
@@ -35,8 +35,8 @@ const translations = {
   fr: {
     loading: "Chargement des voyages…", unavailable: "Les voyages sont momentanément indisponibles.",
     setup: "Choisir mes préférences", save: "Enregistrer mes choix", saving: "Enregistrement…", cancel: "Annuler", next: "Continuer", back: "Retour", summary: "Vérifier mes choix", choose: "Choisir une aventure",
-    adventure: "Quelle aventure vous tente ?", first: "Où partons-nous en premier ?", surprise: "VYVA me surprend",
-    kinds: { past: "Remonter le temps", world: "Explorer le monde", wonders: "S’émerveiller" },
+    adventure: "Quelle aventure vous tente ?", first: "Où partons-nous en premier ?", firstPerson: "Qui aimeriez-vous rencontrer ?", surprise: "VYVA me surprend",
+    kinds: { past: "Remonter le temps", people: "Rencontrer quelqu’un", world: "Explorer le monde", wonders: "S’émerveiller" },
     style: "Façon de raconter", light: "Court et léger", rich: "Plus de détails", questions: "Inclure des questions ludiques",
     avoid: "Sujets à éviter", topics: { war: "Guerre", illness: "Maladie", death: "Mort", religion: "Religion", politics: "Politique" },
     from: "Date de début (facultative)", until: "Date de fin (facultative)", language: "Langue du voyage",
@@ -50,8 +50,8 @@ const translations = {
     loading: "Cargando los viajes…", unavailable: "Los viajes extraordinarios no están disponibles en este momento.",
     setup: "Elegir mis preferencias", save: "Guardar preferencias", saving: "Guardando…", cancel: "Cancelar",
     next: "Continuar", back: "Atrás", summary: "Revisar mis elecciones", choose: "Elija una aventura",
-    adventure: "¿Qué aventura le apetece?", first: "¿Adónde vamos primero?", surprise: "VYVA me sorprende",
-    kinds: { past: "Viajar en el tiempo", world: "Explorar el mundo", wonders: "Descubrir maravillas" },
+    adventure: "¿Qué aventura le apetece?", first: "¿Adónde vamos primero?", firstPerson: "¿A quién le gustaría conocer?", surprise: "VYVA me sorprende",
+    kinds: { past: "Viajar en el tiempo", people: "Conocer a alguien", world: "Explorar el mundo", wonders: "Descubrir maravillas" },
     style: "Estilo de narración", light: "Breve y ligero", rich: "Más detalles", questions: "Incluir preguntas divertidas",
     avoid: "Temas que evitar", topics: { war: "Guerra", illness: "Enfermedad", death: "Muerte", religion: "Religión", politics: "Política" },
     from: "Fecha de inicio (opcional)", until: "Fecha de fin (opcional)", language: "Idioma del viaje",
@@ -65,8 +65,8 @@ const translations = {
     loading: "Reisen werden geladen…", unavailable: "Außergewöhnliche Reisen sind vorübergehend nicht verfügbar.",
     setup: "Meine Einstellungen wählen", save: "Einstellungen speichern", saving: "Wird gespeichert…", cancel: "Abbrechen",
     next: "Weiter", back: "Zurück", summary: "Auswahl prüfen", choose: "Wählen Sie ein Abenteuer",
-    adventure: "Welches Abenteuer reizt Sie?", first: "Wohin reisen wir zuerst?", surprise: "VYVA überrascht mich",
-    kinds: { past: "Durch die Zeit reisen", world: "Die Welt entdecken", wonders: "Wunder entdecken" },
+    adventure: "Welches Abenteuer reizt Sie?", first: "Wohin reisen wir zuerst?", firstPerson: "Wen möchten Sie treffen?", surprise: "VYVA überrascht mich",
+    kinds: { past: "Durch die Zeit reisen", people: "Jemanden treffen", world: "Die Welt entdecken", wonders: "Wunder entdecken" },
     style: "Erzählstil", light: "Kurz und leicht", rich: "Mehr Details", questions: "Spielerische Fragen einbauen",
     avoid: "Themen vermeiden", topics: { war: "Krieg", illness: "Krankheit", death: "Tod", religion: "Religion", politics: "Politik" },
     from: "Startdatum (optional)", until: "Enddatum (optional)", language: "Sprache der Reise",
@@ -80,8 +80,8 @@ const translations = {
     loading: "A carregar as viagens…", unavailable: "As viagens extraordinárias estão temporariamente indisponíveis.",
     setup: "Escolher as minhas preferências", save: "Guardar preferências", saving: "A guardar…", cancel: "Cancelar",
     next: "Continuar", back: "Voltar", summary: "Rever as minhas escolhas", choose: "Escolha uma aventura",
-    adventure: "Que aventura lhe apetece?", first: "Para onde vamos primeiro?", surprise: "A VYVA surpreende-me",
-    kinds: { past: "Viajar no tempo", world: "Explorar o mundo", wonders: "Descobrir maravilhas" },
+    adventure: "Que aventura lhe apetece?", first: "Para onde vamos primeiro?", firstPerson: "Quem gostaria de conhecer?", surprise: "A VYVA surpreende-me",
+    kinds: { past: "Viajar no tempo", people: "Conhecer alguém", world: "Explorar o mundo", wonders: "Descobrir maravilhas" },
     style: "Estilo da narrativa", light: "Curto e leve", rich: "Mais pormenores", questions: "Incluir perguntas divertidas",
     avoid: "Temas a evitar", topics: { war: "Guerra", illness: "Doença", death: "Morte", religion: "Religião", politics: "Política" },
     from: "Data de início (opcional)", until: "Data de fim (opcional)", language: "Idioma da viagem",
@@ -95,8 +95,8 @@ const translations = {
     loading: "Caricamento dei viaggi…", unavailable: "I viaggi straordinari sono temporaneamente non disponibili.",
     setup: "Scegliere le preferenze", save: "Salva le preferenze", saving: "Salvataggio…", cancel: "Annulla",
     next: "Continua", back: "Indietro", summary: "Rivedere le scelte", choose: "Scelga un’avventura",
-    adventure: "Quale avventura le interessa?", first: "Dove andiamo prima?", surprise: "VYVA mi sorprende",
-    kinds: { past: "Viaggiare nel tempo", world: "Esplorare il mondo", wonders: "Scoprire meraviglie" },
+    adventure: "Quale avventura le interessa?", first: "Dove andiamo prima?", firstPerson: "Chi le piacerebbe incontrare?", surprise: "VYVA mi sorprende",
+    kinds: { past: "Viaggiare nel tempo", people: "Incontrare qualcuno", world: "Esplorare il mondo", wonders: "Scoprire meraviglie" },
     style: "Stile del racconto", light: "Breve e leggero", rich: "Più dettagli", questions: "Includere domande divertenti",
     avoid: "Argomenti da evitare", topics: { war: "Guerra", illness: "Malattia", death: "Morte", religion: "Religione", politics: "Politica" },
     from: "Data di inizio (facoltativa)", until: "Data di fine (facoltativa)", language: "Lingua del viaggio",
@@ -170,6 +170,8 @@ function Journeys() {
     };
   }, [refresh]);
 
+  const choiceName = ({ title, labels }: JourneyChoice) => (language === "en" ? undefined : labels?.[language]) ?? title;
+  const remembered = state?.choices.find(({ title }) => title === state.nextDestination);
   const firstChoice = state?.choices.find(({ key }) => key === draft?.first_journey);
 
   async function save(event: FormEvent) {
@@ -264,7 +266,7 @@ function Journeys() {
         {state && !draft && (
           <section className={`mt-5 grid gap-4 rounded-[26px] border p-5 ${surface}`}>
             <div className="flex items-center gap-3"><Compass aria-hidden="true" /> <p>{card.detail}</p></div>
-            {state.nextDestination && <p>{copy.destination} <strong className="block">{state.nextDestination}</strong></p>}
+            {state.nextDestination && <p>{copy.destination} <strong className="block">{remembered ? choiceName(remembered) : state.nextDestination}</strong></p>}
             {state.lastResult && <p>{copy.latest} <strong className="block">{copy.results[state.lastResult.status]}</strong></p>}
             {phase !== "idle" && <p role="status">{phase === "connecting" ? copy.connecting : copy.onCall}</p>}
             {phase !== "idle" ? (
@@ -297,11 +299,11 @@ function Journeys() {
             </label>
             <button type="button" className={primary} disabled={!chosen} onClick={() => setStep(draft.adventure === "surprise" ? "review" : "destination")}>{copy.next}</button>
             </>}
-            {step === "destination" && <><label>{copy.first}
+            {step === "destination" && <><label>{draft.adventure === "people" ? copy.firstPerson : copy.first}
               <select className={inputStyle} value={draft.first_journey ?? "surprise"} onChange={(event) => setDraft({ ...draft, first_journey: event.target.value })}>
                 <option value="surprise">{copy.surprise}</option>
-                {state.choices.filter(({ adventure }) => adventure === draft.adventure).map(({ key, title, label_fr }) =>
-                  <option key={key} value={key}>{language === "fr" ? label_fr ?? title : title}</option>)}
+                {state.choices.filter(({ adventure }) => adventure === draft.adventure).map((choice) =>
+                  <option key={choice.key} value={choice.key}>{choiceName(choice)}</option>)}
               </select>
             </label>
             <button type="button" className={primary} onClick={() => setStep("review")}>{copy.next}</button>
@@ -310,7 +312,7 @@ function Journeys() {
             {step === "review" && <>
             <h2 className="text-xl font-semibold">{copy.summary}</h2>
             <p>{draft.adventure === "surprise" ? copy.surprise : copy.kinds[draft.adventure]}{firstChoice && (
-              <strong className="block">{language === "fr" ? firstChoice.label_fr ?? firstChoice.title : firstChoice.title}</strong>
+              <strong className="block">{choiceName(firstChoice)}</strong>
             )}</p>
             <fieldset>
               <legend>{copy.avoid}</legend>
