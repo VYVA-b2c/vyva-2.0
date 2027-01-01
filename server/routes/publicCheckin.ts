@@ -1,3 +1,4 @@
+import { acceptsBooking } from "../lib/bookingOrigin.mjs";
 import {validName} from "../lib/medNotices.mjs";
 import {protect} from "../lib/publicCheckin.mjs";
 import {inboundMed} from "./publicMed.mjs";
@@ -191,7 +192,7 @@ export async function voiceChange(header:string|undefined,body:unknown){
 }
 export async function requestWeeklyCheckin(req:Request,res:Response){
   res.set("Cache-Control","no-store");
-  if((!res.locals?.accountBooking&&req.get("origin")!=="https://vyva-demo.mokadigital.chatgpt.site")||!req.is("application/json"))return res.sendStatus(403);
+  if (!acceptsBooking(req, res)) return res.sendStatus(403);
   const p=schedule(req.body);
   const name=req.body?.trialOfferName;
   if(name!==undefined && (!validName(name)||res.locals?.accountBooking))return res.sendStatus(400);
