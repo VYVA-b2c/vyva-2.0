@@ -21,9 +21,20 @@ export function TrendNote({ trend, locale }: { trend: PracticeTrend; locale: key
       <summary className="cursor-pointer py-2 font-semibold">{title} · {message}</summary>
       <p>{sessions} · {trend.sessions}</p>
       {trend.reference != null && trend.recent != null && (
-        <p className="tabular-nums">
-          {first} · {wholePercent(trend.reference)} · {recent} ({trend.recentCount}) · {wholePercent(trend.recent)}
-        </p>
+        <div className="mt-2 space-y-3 rounded-2xl bg-purple-400/10 p-3 tabular-nums">
+          {[trend.reference, trend.recent].map((value, i) => (
+            <div key={i}>
+              <p className="mb-1 flex flex-wrap justify-between font-semibold">
+                <span>{i === 0 ? first : recent + " (" + trend.recentCount + ")"}</span>
+                <span>{wholePercent(value)}</span>
+              </p>
+              <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-purple-300/30">
+                <div className={i === 0 ? "h-full rounded-full bg-[#9070d8]" : "h-full rounded-full bg-[#098c89]"}
+                  style={{width: value * 100 + "%"}} />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </details>
   );

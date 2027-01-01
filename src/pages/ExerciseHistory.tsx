@@ -1,7 +1,8 @@
 import { TrendNote } from "./TrendNote";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Mic, Hand, Layers } from "lucide-react";
+import { GameChart, SessionDays, chartCopy } from "./SessionDays";
+import { Mic, Hand, Layers, SlidersHorizontal } from "lucide-react";
 import { GameHistory, historyCopy } from "./GameHistory";
 import { getBrainCoachActivity } from "@/games/brainCoachCatalog";
 import { activityLabel } from "@/lib/brainCoachReport";
@@ -31,6 +32,7 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
   const [,gameLabel,,fromLabel,toLabel,all,clear,empty,,,,,,invalid,incomplete,voicePractice] = historyCopy(language);
   const initial = { mode:"", activity:"", level:"", from:"", to:"" };
   const [filters, setFilters] = useState(initial);
+  const [expanded, setExpanded] = useState(false);
   const [archive, setArchive] = useState(false);
   const [count, setCount] = useState(10);
   function update(patch: Partial<typeof initial>) {
@@ -54,7 +56,19 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
   const history = invalidRange ? [] : selected.filter(row =>
     (!filters.level || String(row.level) === filters.level) &&
     Date.parse(row.at) >= start && (!filters.to || Date.parse(row.at) < end.getTime()));
+  const games = new Map<string,number>();
+  for (const row of history) games.set(row.activity,(games.get(row.activity) ?? 0)+1);
+  const chart = {
+    total:history.length,
+    breakdown:Array.from(games,([game,count])=>({game,count})).sort((a,b)=>b.count-a.count),
+    sessions:history.slice(0,count).map((row,i)=>({
+      id:String(i),game:row.activity,mode:row.mode,level:row.level,played:row.at,
+      finished:!row.incomplete,correct:null,accuracy:null,
+    })),
+  };
+  const filterCount=[filters.activity,filters.level,filters.from,filters.to].filter(Boolean).length;
   const control = "mt-1 block min-h-12 w-full min-w-0 max-w-full rounded-xl border border-[#CAB3DF] bg-transparent px-2 text-base font-medium";
+  const clock = new Intl.DateTimeFormat(locale,{timeStyle:"short"});
   const dates = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const numbers = new Intl.NumberFormat(locale, {maximumFractionDigits: 0});
   const whole = (value: number) => numbers.format(Math.ceil(value));
@@ -69,7 +83,7 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
   }
   return (
     <div className="pb-3" data-testid="exercise-history">
-      <h3 className="mb-2 text-lg font-bold">{title}</h3>
+
       <div role="group" aria-label={title} className="flex flex-wrap gap-1 rounded-[20px] bg-purple-400/10 p-1">
         <button type="button" aria-pressed={!filters.mode} onClick={() => update({mode:"",activity:"",level:""})}
           className="min-h-12 flex-auto rounded-[17px] px-3 font-bold aria-pressed:bg-[#6B21A8] aria-pressed:text-white">{all}</button>
@@ -82,7 +96,15 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
           </button>;
         })}
       </div>
-      <div className="my-3 grid grid-cols-2 gap-3 text-base font-semibold">
+      <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#CAB3DF] px-4 font-bold"
+          aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+          <SlidersHorizontal size={18} aria-hidden="true"/>{chartCopy(language)[3]}{filterCount ? " ("+filterCount+")" : ""}
+        </button>
+        {filters.activity && !expanded && <span className="font-semibold">{name(filters.activity)}</span>}
+        {(filterCount>0 || filters.mode) && <button type="button" className="min-h-12 font-bold underline" onClick={()=>update(initial)}>{clear}</button>}
+      </div>
+      {expanded && <div className="my-3 grid grid-cols-2 gap-3 text-base font-semibold [@media(max-width:390px)]:grid-cols-1">
         <label className="min-w-0">{gameLabel}
           <select className={control} value={filters.activity} onChange={e => update({activity:e.target.value,level:""})}>
             <option value="">{all}</option>
@@ -101,22 +123,19 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
         <label className="min-w-0">{toLabel}
           <input className={control} type="date" value={filters.to} onChange={e => update({to:e.target.value})}/>
         </label>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span role="status">{title} · {numbers.format(history.length)}</span>
-        <button type="button" className="min-h-12 font-bold underline" onClick={() => update(initial)}>{clear}</button>
-      </div>
+      </div>}
+      <span role="status" className="sr-only">{title} · {numbers.format(history.length)}</span>
+      <GameChart data={chart} language={language} label={name} heading={data.truncated ? title+" · "+truncated : title}
+        choose={activity=>{update({activity});setExpanded(false);}} />
       <div>
         {invalidRange ? <p role="alert">{invalid}</p> : !history.length && <p className="py-4">{empty}</p>}
-        <ol className="space-y-3">
-          {history.slice(0,count).map((row, i) => (
-            <li key={[row.activity,row.mode,row.at,i].join(":")} className="rounded-[20px] border border-purple-400/25 bg-purple-400/5 p-4 leading-snug">
-              <p className="mb-1 flex flex-wrap items-center gap-2 text-base">
-                <span className="rounded-full bg-purple-400/15 px-3 py-1 font-semibold">{names[row.mode]}</span>
+        <SessionDays key={JSON.stringify(filters)} data={chart} language={language} label={name}
+          level={level} voice={voice} mixed={mixed} touch={touch} divider={divider} incomplete={incomplete}
+          renderRound={item=>{
+            const row = history[Number(item.id)];
+            return <div className="py-2 leading-snug">
+              <div className="flex flex-wrap items-baseline justify-between gap-1">
                 {row.level != null && <span>{level} {row.level}</span>}
-              </p>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                <strong className="text-[18px]">{name(row.activity)}</strong>
                 <span className="text-xl font-bold tabular-nums">{row.incomplete ? incomplete : row.metric === "points"
                   ? whole(row.value!) + " / " + whole(row.possible!)
                   : row.metric === "percent" ? whole(row.value!) + "%" : statuses[row.metric]}</span>
@@ -127,15 +146,14 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
                 </p>
               )}
               <p className="text-[16px] opacity-85">
-                <time dateTime={row.at}>{dates.format(new Date(row.at))}</time>
+                <time dateTime={row.at}>{clock.format(new Date(row.at))}</time>
               </p>
               {row.previous && <p className="mt-3 border-t border-purple-400/20 pt-2 text-[16px] font-medium">
                 {previous} · {dates.format(new Date(row.previous.at))} · {whole(row.previous.value)}{row.metric === "percent" ? "%" : " / " + whole(row.possible!)}
               </p>}
               {row.trend && <TrendNote trend={row.trend} locale={locale} />}
-            </li>
-          ))}
-        </ol>
+            </div>;
+          }} />
       </div>
       {count < history.length && <button type="button" className="my-3 min-h-12 w-full rounded-full border font-bold"
         onClick={() => setCount(n => n + 10)}>{more}</button>}

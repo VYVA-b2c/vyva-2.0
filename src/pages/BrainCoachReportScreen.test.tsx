@@ -300,6 +300,7 @@ describe("my exercise results",()=>{
     renderReport({...progress,exercises});
     fireEvent.click(screen.getByText("Full history"));
     expect(await screen.findByText("76%")).toBeTruthy();
+    fireEvent.click(screen.getByText("Filters"));
     fireEvent.change(screen.getByRole("combobox",{name:"Game"}),{target:{value:"number_memory"}});
     expect(screen.queryByText("76%")).toBeNull();
     expect(screen.getByText("92%")).toBeTruthy();
@@ -307,13 +308,14 @@ describe("my exercise results",()=>{
     expect(screen.queryByText("92%")).toBeNull();
     expect(screen.getByText("1 / 3")).toBeTruthy();
     fireEvent.click(screen.getByText(/Higher in the last 3/));
-    expect(screen.getByText(/First 5.*40%.*80%/)).toBeTruthy();
+    expect(screen.getByText("First 5").parentElement).toHaveTextContent("40%");
+  expect(screen.getByText("Recent (3)").parentElement).toHaveTextContent("80%");
     expect(screen.getByText(/Previous comparable round.*0 \/ 3/)).toBeTruthy();
     expect(screen.getByText("Participation only")).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Mixed"}));
     expect(screen.queryByText(/Higher in the last 3/)).toBeNull();
     expect(screen.getByText("No score")).toBeTruthy();
-    expect(screen.getByText(/Recent results only/)).toBeTruthy();
+    expect(screen.getByText(/Recent results only/,{selector:"summary"})).toBeTruthy();
   });
   it("localizes exercise results",async()=>{
     translationState.language="es";
@@ -360,7 +362,8 @@ it("rounds exercise results, comparisons and trends upward for display", async (
   expect(screen.getByText("Accuracy 91%")).toBeTruthy();
   expect(screen.getByText("87%")).toBeTruthy();
   expect(screen.getByText(/Previous comparable round.*80%/)).toBeTruthy();
-  expect(screen.getByText(/First 5.*7%.*81%/)).toBeTruthy();
+  expect(screen.getByText("First 5").parentElement).toHaveTextContent("7%");
+  expect(screen.getByText("Recent (3)").parentElement).toHaveTextContent("81%");
 });
 
 it("keeps missing values absent and rounds recent accuracy up", async () => {
@@ -386,6 +389,7 @@ it("uses one result list with local dates, level, mode and reset", async () => {
   await screen.findByText("76%");
   expect(screen.queryByRole("button",{name:"Sessions"})).toBeNull();
   expect(screen.queryByRole("button",{name:"Exercise results"})).toBeNull();
+  fireEvent.click(screen.getByText("Filters"));
   fireEvent.change(screen.getByRole("combobox",{name:"Level"}),{target:{value:"3"}});
   expect(screen.queryByText("92%")).toBeNull();
   fireEvent.change(screen.getByLabelText("From"),{target:{value:"2026-03-05"}});
@@ -395,4 +399,23 @@ it("uses one result list with local dates, level, mode and reset", async () => {
   fireEvent.click(screen.getByRole("button",{name:"Clear filters"}));
   expect(screen.getByText("92%")).toBeVisible();
   expect(screen.getByText("1 / 3")).toBeVisible();
+});
+
+it("filters the unified chart and keeps every rounded result in a repeated group", async () => {
+  const item = {activity:"sequence_memory",mode:"touch",level:6,metric:"percent",value:87.5,at:"2026-03-02T11:00:00Z"};
+  renderReport({...progress,exercises:{truncated:false,rows:[
+    item,{...item,level:5,value:71.4,at:"2026-03-02T10:59:00Z"},
+    {...item,activity:"number_memory",mode:"voice",value:0},
+  ]}});
+  fireEvent.click(screen.getByText("Full history"));
+  const chart = await screen.findByRole("figure");
+  expect(chart).toHaveTextContent("3");
+  expect(screen.queryByRole("combobox")).toBeNull();
+  fireEvent.click(screen.getByText(/2 rounds/));
+  expect(screen.getByText("88%")).toBeVisible();
+  expect(screen.getByText("72%")).toBeVisible();
+  expect(screen.getByText("0%")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Touch"}));
+  expect(screen.queryByText("0%")).toBeNull();
+  expect(chart).toHaveTextContent("2");
 });

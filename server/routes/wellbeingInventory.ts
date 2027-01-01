@@ -1,7 +1,7 @@
 import { createHash, randomInt } from "node:crypto";
 
 export const wellbeingKeys = new Set(["breath_garden","curious_minds_touch","scent_memory"]);
-type Row = Record<string,any>;
+type Row = Record<string, unknown> & { activity?: string; id?: string; level?: number };
 type Read = (sql:string,params:string[])=>Promise<Row[]>;
 const gate = " where language=$1 and is_active and reviewed_at is not null and length(trim(reviewed_by))>0 and trim(reviewed_by) !~* '^rejected:' ";
 export async function wellbeingSlot(read:Read, language:string, slot:Row, action:string, index:number) {

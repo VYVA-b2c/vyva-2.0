@@ -101,12 +101,12 @@ export function authenticatedGuide(
       try {
         s.setVolume({ volume: 0 });
       } catch {
-        /* Already closed. */
+        // Still attempt to mute and close a session that lost its audio output.
       }
       try {
         s.setMicMuted(true);
       } catch {
-        /* Already closed. */
+        // Always close the session even if the microphone is unavailable.
       }
       void s.endSession().catch(() => {});
     }
