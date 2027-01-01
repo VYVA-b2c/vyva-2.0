@@ -3,7 +3,13 @@
     "key": "egypt",
     "adventure": "past",
     "title": "Egypt with Merer’s crew",
-    "label_fr": "L’Égypte",
+    "labels": {
+      "fr": "L’Égypte",
+      "es": "Egipto",
+      "de": "Ägypten",
+      "pt": "O Egito",
+      "it": "L’Egitto"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "Ancient Egypt, reign of Khufu",
@@ -14,7 +20,13 @@
     "key": "athens",
     "adventure": "past",
     "title": "Ancient Athens",
-    "label_fr": "Athènes",
+    "labels": {
+      "fr": "Athènes",
+      "es": "La antigua Atenas",
+      "de": "Das antike Athen",
+      "pt": "A antiga Atenas",
+      "it": "L’antica Atene"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "Ancient Greece",
@@ -25,7 +37,13 @@
     "key": "rome",
     "adventure": "past",
     "title": "Rome by night, about AD 100",
-    "label_fr": "Rome, la nuit",
+    "labels": {
+      "fr": "Rome, la nuit",
+      "es": "Roma de noche",
+      "de": "Rom bei Nacht",
+      "pt": "Roma à noite",
+      "it": "Roma di notte"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "about AD 100",
@@ -36,7 +54,13 @@
     "key": "china",
     "adventure": "past",
     "title": "Imperial China",
-    "label_fr": "La Chine",
+    "labels": {
+      "fr": "La Chine",
+      "es": "La China imperial",
+      "de": "Das kaiserliche China",
+      "pt": "A China imperial",
+      "it": "La Cina imperiale"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "Imperial China, Song dynasty",
@@ -47,7 +71,13 @@
     "key": "pompeii",
     "adventure": "past",
     "title": "Pompeii, AD 79",
-    "label_fr": "Pompéi",
+    "labels": {
+      "fr": "Pompéi",
+      "es": "Pompeya",
+      "de": "Pompeji",
+      "pt": "Pompeia",
+      "it": "Pompei"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "AD 79",
@@ -58,7 +88,13 @@
     "key": "vikings",
     "adventure": "past",
     "title": "The Vikings, about 1000",
-    "label_fr": "Les Vikings",
+    "labels": {
+      "fr": "Les Vikings",
+      "es": "Los vikingos",
+      "de": "Die Wikinger",
+      "pt": "Os vikings",
+      "it": "I vichinghi"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "about 1000",
@@ -69,7 +105,13 @@
     "key": "columbus",
     "adventure": "past",
     "title": "Columbus, 1492",
-    "label_fr": "Christophe Colomb",
+    "labels": {
+      "fr": "Christophe Colomb",
+      "es": "Cristóbal Colón",
+      "de": "Christoph Kolumbus",
+      "pt": "Cristóvão Colombo",
+      "it": "Cristoforo Colombo"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1492",
@@ -80,7 +122,13 @@
     "key": "eiffel",
     "adventure": "past",
     "title": "The Eiffel Tower, 1889",
-    "label_fr": "La tour Eiffel",
+    "labels": {
+      "fr": "La tour Eiffel",
+      "es": "La torre Eiffel",
+      "de": "Der Eiffelturm",
+      "pt": "A Torre Eiffel",
+      "it": "La Torre Eiffel"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1889",
@@ -91,7 +139,13 @@
     "key": "paris_1920s",
     "adventure": "past",
     "title": "Paris in the 1920s",
-    "label_fr": "Paris",
+    "labels": {
+      "fr": "Paris",
+      "es": "París en los años veinte",
+      "de": "Paris in den Zwanzigern",
+      "pt": "Paris nos anos 20",
+      "it": "Parigi negli anni Venti"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1920s",
@@ -102,7 +156,13 @@
     "key": "berlin_1928",
     "adventure": "past",
     "title": "Berlin, about 1928",
-    "label_fr": "Berlin",
+    "labels": {
+      "fr": "Berlin",
+      "es": "Berlín hacia 1928",
+      "de": "Berlin um 1928",
+      "pt": "Berlim por volta de 1928",
+      "it": "Berlino intorno al 1928"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "about 1928",
@@ -113,7 +173,13 @@
     "key": "london_1960s",
     "adventure": "past",
     "title": "London in the 1960s",
-    "label_fr": "Londres",
+    "labels": {
+      "fr": "Londres",
+      "es": "Londres en los años sesenta",
+      "de": "London in den Sechzigern",
+      "pt": "Londres nos anos 60",
+      "it": "Londra negli anni Sessanta"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1960s",
@@ -124,7 +190,13 @@
     "key": "eighties",
     "adventure": "past",
     "title": "The 1980s",
-    "label_fr": "Les années 80",
+    "labels": {
+      "fr": "Les années 80",
+      "es": "Los años ochenta",
+      "de": "Die Achtzigerjahre",
+      "pt": "Os anos 80",
+      "it": "Gli anni Ottanta"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1980s"
@@ -134,7 +206,13 @@
     "key": "florence",
     "adventure": "world",
     "title": "Florence, 1504",
-    "label_fr": "Florence",
+    "labels": {
+      "fr": "Florence",
+      "es": "Florencia, 1504",
+      "de": "Florenz, 1504",
+      "pt": "Florença, 1504",
+      "it": "Firenze, 1504"
+    },
     "variables": {
       "journey_mode": "place",
       "historical_period": "1504",
@@ -145,7 +223,13 @@
     "key": "versailles",
     "adventure": "world",
     "title": "Versailles, about 1685",
-    "label_fr": "Versailles",
+    "labels": {
+      "fr": "Versailles",
+      "es": "Versalles",
+      "de": "Versailles",
+      "pt": "Versalhes",
+      "it": "Versailles"
+    },
     "variables": {
       "journey_mode": "place",
       "historical_period": "about 1685",
@@ -156,7 +240,13 @@
     "key": "constantinople",
     "adventure": "world",
     "title": "Constantinople, 537",
-    "label_fr": "Constantinople",
+    "labels": {
+      "fr": "Constantinople",
+      "es": "Constantinopla",
+      "de": "Konstantinopel",
+      "pt": "Constantinopla",
+      "it": "Costantinopoli"
+    },
     "variables": {
       "journey_mode": "place",
       "historical_period": "537",
@@ -167,7 +257,13 @@
     "key": "granada",
     "adventure": "world",
     "title": "Granada and the Alhambra, about 1380",
-    "label_fr": "Grenade",
+    "labels": {
+      "fr": "Grenade",
+      "es": "Granada y la Alhambra",
+      "de": "Granada und die Alhambra",
+      "pt": "Granada e a Alhambra",
+      "it": "Granada e l’Alhambra"
+    },
     "variables": {
       "journey_mode": "place",
       "historical_period": "about 1380",
@@ -178,7 +274,13 @@
     "key": "kyoto",
     "adventure": "world",
     "title": "Kyoto today",
-    "label_fr": "Kyoto",
+    "labels": {
+      "fr": "Kyoto",
+      "es": "Kioto",
+      "de": "Kyoto",
+      "pt": "Quioto",
+      "it": "Kyoto"
+    },
     "variables": {
       "journey_mode": "today",
       "historical_period": "present day",
@@ -189,7 +291,13 @@
     "key": "istanbul",
     "adventure": "world",
     "title": "Istanbul today",
-    "label_fr": "Istanbul",
+    "labels": {
+      "fr": "Istanbul",
+      "es": "Estambul",
+      "de": "Istanbul",
+      "pt": "Istambul",
+      "it": "Istanbul"
+    },
     "variables": {
       "journey_mode": "today",
       "historical_period": "present day",
@@ -200,7 +308,13 @@
     "key": "marrakesh",
     "adventure": "world",
     "title": "Marrakesh today",
-    "label_fr": "Marrakech",
+    "labels": {
+      "fr": "Marrakech",
+      "es": "Marrakech",
+      "de": "Marrakesch",
+      "pt": "Marraquexe",
+      "it": "Marrakech"
+    },
     "variables": {
       "journey_mode": "today",
       "historical_period": "present day",
@@ -211,7 +325,13 @@
     "key": "buenos_aires",
     "adventure": "world",
     "title": "Buenos Aires today",
-    "label_fr": "Buenos Aires",
+    "labels": {
+      "fr": "Buenos Aires",
+      "es": "Buenos Aires",
+      "de": "Buenos Aires",
+      "pt": "Buenos Aires",
+      "it": "Buenos Aires"
+    },
     "variables": {
       "journey_mode": "today",
       "historical_period": "present day",
@@ -222,7 +342,13 @@
     "key": "marco_polo",
     "adventure": "world",
     "title": "The road of Marco Polo",
-    "label_fr": "La route de Marco Polo",
+    "labels": {
+      "fr": "La route de Marco Polo",
+      "es": "La ruta de Marco Polo",
+      "de": "Die Reise des Marco Polo",
+      "pt": "A rota de Marco Polo",
+      "it": "La via di Marco Polo"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "from 1271",
@@ -233,7 +359,13 @@
     "key": "magellan",
     "adventure": "world",
     "title": "Magellan and Elcano around the world",
-    "label_fr": "Le tour du monde",
+    "labels": {
+      "fr": "Le tour du monde",
+      "es": "La vuelta al mundo de Magallanes y Elcano",
+      "de": "Magellan und Elcano: rund um die Welt",
+      "pt": "A volta ao mundo de Magalhães e Elcano",
+      "it": "Il giro del mondo di Magellano ed Elcano"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1519 to 1522",
@@ -244,7 +376,13 @@
     "key": "south_pole",
     "adventure": "world",
     "title": "The South Pole, 1911",
-    "label_fr": "Le pôle Sud",
+    "labels": {
+      "fr": "Le pôle Sud",
+      "es": "El Polo Sur, 1911",
+      "de": "Der Südpol, 1911",
+      "pt": "O Polo Sul, 1911",
+      "it": "Il Polo Sud, 1911"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "1911",
@@ -255,7 +393,13 @@
     "key": "moon",
     "adventure": "world",
     "title": "The Moon, 20 July 1969",
-    "label_fr": "La Lune",
+    "labels": {
+      "fr": "La Lune",
+      "es": "La Luna, 1969",
+      "de": "Der Mond, 1969",
+      "pt": "A Lua, 1969",
+      "it": "La Luna, 1969"
+    },
     "variables": {
       "journey_mode": "time",
       "historical_period": "20 July 1969",
@@ -266,7 +410,13 @@
     "key": "stonehenge",
     "adventure": "wonders",
     "title": "Stonehenge",
-    "label_fr": "Stonehenge",
+    "labels": {
+      "fr": "Stonehenge",
+      "es": "Stonehenge",
+      "de": "Stonehenge",
+      "pt": "Stonehenge",
+      "it": "Stonehenge"
+    },
     "variables": {
       "journey_mode": "mystery",
       "journey_theme": "Stonehenge"
@@ -276,7 +426,13 @@
     "key": "nazca",
     "adventure": "wonders",
     "title": "The Nazca lines",
-    "label_fr": "Les lignes de Nazca",
+    "labels": {
+      "fr": "Les lignes de Nazca",
+      "es": "Las líneas de Nazca",
+      "de": "Die Nazca-Linien",
+      "pt": "As linhas de Nazca",
+      "it": "Le linee di Nazca"
+    },
     "variables": {
       "journey_mode": "mystery",
       "journey_theme": "Nazca lines"
@@ -286,7 +442,13 @@
     "key": "mary_celeste",
     "adventure": "wonders",
     "title": "The Mary Celeste",
-    "label_fr": "La Mary Celeste",
+    "labels": {
+      "fr": "La Mary Celeste",
+      "es": "El Mary Celeste",
+      "de": "Die Mary Celeste",
+      "pt": "O Mary Celeste",
+      "it": "La Mary Celeste"
+    },
     "variables": {
       "journey_mode": "mystery",
       "journey_theme": "Mary Celeste",
@@ -297,7 +459,13 @@
     "key": "voynich",
     "adventure": "wonders",
     "title": "The Voynich manuscript",
-    "label_fr": "Le manuscrit de Voynich",
+    "labels": {
+      "fr": "Le manuscrit de Voynich",
+      "es": "El manuscrito Voynich",
+      "de": "Das Voynich-Manuskript",
+      "pt": "O manuscrito Voynich",
+      "it": "Il manoscritto Voynich"
+    },
     "variables": {
       "journey_mode": "mystery",
       "journey_theme": "Voynich manuscript"
@@ -307,7 +475,13 @@
     "key": "printing",
     "adventure": "wonders",
     "title": "The first printed books",
-    "label_fr": "L’imprimerie",
+    "labels": {
+      "fr": "L’imprimerie",
+      "es": "Los primeros libros impresos",
+      "de": "Die ersten gedruckten Bücher",
+      "pt": "Os primeiros livros impressos",
+      "it": "I primi libri stampati"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Printing",
@@ -318,7 +492,13 @@
     "key": "rainhill",
     "adventure": "wonders",
     "title": "The Rainhill trials, 1829",
-    "label_fr": "La course des trains",
+    "labels": {
+      "fr": "La course des trains",
+      "es": "La carrera de trenes de Rainhill",
+      "de": "Das Lokomotivrennen von Rainhill",
+      "pt": "A corrida de comboios de Rainhill",
+      "it": "La gara dei treni di Rainhill"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Rainhill trials",
@@ -329,7 +509,13 @@
     "key": "cinema",
     "adventure": "wonders",
     "title": "The first days of cinema, 1895",
-    "label_fr": "Les débuts du cinéma",
+    "labels": {
+      "fr": "Les débuts du cinéma",
+      "es": "Los inicios del cine",
+      "de": "Die Anfänge des Kinos",
+      "pt": "Os primórdios do cinema",
+      "it": "Gli inizi del cinema"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Early cinema",
@@ -340,7 +526,13 @@
     "key": "first_flight",
     "adventure": "wonders",
     "title": "The first flight, 1903",
-    "label_fr": "Le premier vol",
+    "labels": {
+      "fr": "Le premier vol",
+      "es": "El primer vuelo",
+      "de": "Der erste Flug",
+      "pt": "O primeiro voo",
+      "it": "Il primo volo"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "First flight",
@@ -351,7 +543,13 @@
     "key": "mona_lisa",
     "adventure": "wonders",
     "title": "The Mona Lisa",
-    "label_fr": "La Joconde",
+    "labels": {
+      "fr": "La Joconde",
+      "es": "La Gioconda",
+      "de": "Die Mona Lisa",
+      "pt": "A Mona Lisa",
+      "it": "La Gioconda"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Mona Lisa"
@@ -361,7 +559,13 @@
     "key": "sunflowers",
     "adventure": "wonders",
     "title": "Van Gogh’s Sunflowers",
-    "label_fr": "Les Tournesols",
+    "labels": {
+      "fr": "Les Tournesols",
+      "es": "Los girasoles de Van Gogh",
+      "de": "Van Goghs Sonnenblumen",
+      "pt": "Os Girassóis de Van Gogh",
+      "it": "I Girasoli di Van Gogh"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Sunflowers",
@@ -372,7 +576,13 @@
     "key": "cathedrals",
     "adventure": "wonders",
     "title": "Gothic cathedrals",
-    "label_fr": "Les cathédrales",
+    "labels": {
+      "fr": "Les cathédrales",
+      "es": "Las catedrales góticas",
+      "de": "Die gotischen Kathedralen",
+      "pt": "As catedrais góticas",
+      "it": "Le cattedrali gotiche"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Gothic cathedrals"
@@ -382,11 +592,209 @@
     "key": "impressionism",
     "adventure": "wonders",
     "title": "The Impressionists, 1874",
-    "label_fr": "L’impressionnisme",
+    "labels": {
+      "fr": "L’impressionnisme",
+      "es": "Los impresionistas",
+      "de": "Die Impressionisten",
+      "pt": "Os impressionistas",
+      "it": "Gli impressionisti"
+    },
     "variables": {
       "journey_mode": "theme",
       "journey_theme": "Impressionism",
       "historical_period": "1874"
+    }
+  },
+  {
+    "key": "cleopatra",
+    "adventure": "people",
+    "title": "Cleopatra",
+    "labels": {
+      "fr": "Cléopâtre",
+      "es": "Cleopatra",
+      "de": "Kleopatra",
+      "pt": "Cleópatra",
+      "it": "Cleopatra"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Cleopatra VII"
+    }
+  },
+  {
+    "key": "joan_of_arc",
+    "adventure": "people",
+    "title": "Joan of Arc",
+    "labels": {
+      "fr": "Jeanne d’Arc",
+      "es": "Juana de Arco",
+      "de": "Johanna von Orléans",
+      "pt": "Joana d’Arc",
+      "it": "Giovanna d’Arco"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Joan of Arc"
+    }
+  },
+  {
+    "key": "napoleon",
+    "adventure": "people",
+    "title": "Napoleon Bonaparte",
+    "labels": {
+      "fr": "Napoléon",
+      "es": "Napoleón",
+      "de": "Napoleon",
+      "pt": "Napoleão",
+      "it": "Napoleone"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Napoleon Bonaparte"
+    }
+  },
+  {
+    "key": "gandhi",
+    "adventure": "people",
+    "title": "Mahatma Gandhi",
+    "labels": {
+      "fr": "Gandhi",
+      "es": "Mahatma Gandhi",
+      "de": "Mahatma Gandhi",
+      "pt": "Mahatma Gandhi",
+      "it": "Mahatma Gandhi"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Mahatma Gandhi"
+    }
+  },
+  {
+    "key": "marie_curie",
+    "adventure": "people",
+    "title": "Marie Curie",
+    "labels": {
+      "fr": "Marie Curie",
+      "es": "Marie Curie",
+      "de": "Marie Curie",
+      "pt": "Marie Curie",
+      "it": "Marie Curie"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Marie Curie"
+    }
+  },
+  {
+    "key": "einstein",
+    "adventure": "people",
+    "title": "Albert Einstein",
+    "labels": {
+      "fr": "Albert Einstein",
+      "es": "Albert Einstein",
+      "de": "Albert Einstein",
+      "pt": "Albert Einstein",
+      "it": "Albert Einstein"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Albert Einstein"
+    }
+  },
+  {
+    "key": "galileo",
+    "adventure": "people",
+    "title": "Galileo Galilei",
+    "labels": {
+      "fr": "Galilée",
+      "es": "Galileo",
+      "de": "Galileo Galilei",
+      "pt": "Galileu",
+      "it": "Galileo"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Galileo Galilei"
+    }
+  },
+  {
+    "key": "newton",
+    "adventure": "people",
+    "title": "Isaac Newton",
+    "labels": {
+      "fr": "Isaac Newton",
+      "es": "Isaac Newton",
+      "de": "Isaac Newton",
+      "pt": "Isaac Newton",
+      "it": "Isaac Newton"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Isaac Newton"
+    }
+  },
+  {
+    "key": "leonardo",
+    "adventure": "people",
+    "title": "Leonardo da Vinci",
+    "labels": {
+      "fr": "Léonard de Vinci",
+      "es": "Leonardo da Vinci",
+      "de": "Leonardo da Vinci",
+      "pt": "Leonardo da Vinci",
+      "it": "Leonardo da Vinci"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Leonardo da Vinci"
+    }
+  },
+  {
+    "key": "shakespeare",
+    "adventure": "people",
+    "title": "William Shakespeare",
+    "labels": {
+      "fr": "William Shakespeare",
+      "es": "William Shakespeare",
+      "de": "William Shakespeare",
+      "pt": "William Shakespeare",
+      "it": "William Shakespeare"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "William Shakespeare"
+    }
+  },
+  {
+    "key": "van_gogh",
+    "adventure": "people",
+    "title": "Vincent van Gogh",
+    "labels": {
+      "fr": "Vincent van Gogh",
+      "es": "Vincent van Gogh",
+      "de": "Vincent van Gogh",
+      "pt": "Vincent van Gogh",
+      "it": "Vincent van Gogh"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Vincent van Gogh"
+    }
+  },
+  {
+    "key": "kahlo",
+    "adventure": "people",
+    "title": "Frida Kahlo",
+    "labels": {
+      "fr": "Frida Kahlo",
+      "es": "Frida Kahlo",
+      "de": "Frida Kahlo",
+      "pt": "Frida Kahlo",
+      "it": "Frida Kahlo"
+    },
+    "variables": {
+      "journey_mode": "personality",
+      "historical_personality": "Frida Kahlo"
     }
   },
   {

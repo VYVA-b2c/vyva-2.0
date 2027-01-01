@@ -1,22 +1,36 @@
 import catalogue from "../../../shared/extraordinaryJourneys/catalogue.json" with { type: "json" };
-import type { JourneySettings } from "../../../shared/extraordinaryJourneys/settings.js";
+import type { JourneyLabels, JourneySettings } from "../../../shared/extraordinaryJourneys/settings.js";
 
-// A release explicitly names the reviewed keys. Unreviewed material does not become a destination.
+type CatalogueEntry = {
+  key: string;
+  adventure: string;
+  title: string;
+  hidden?: boolean;
+  labels?: JourneyLabels;
+  variables: JourneyVariables;
+};
+type JourneyVariables = {
+  journey_mode: string; historical_period?: string; destination?: string;
+  historical_personality?: string; journey_theme?: string;
+};
+const entries: CatalogueEntry[] = catalogue;
+
+// A release explicitly names the keys it switches on. Anything else does not become a destination.
 export function reviewedJourneys(env: NodeJS.ProcessEnv = process.env) {
   const keys = new Set(env.VYVA_B2C_JOURNEYS_REVIEWED_KEYS?.split(",").map((key) => key.trim()));
-  return catalogue.filter(({ key }) => keys.has(key));
+  return entries.filter(({ key }) => keys.has(key));
 }
 
 export function publicJourneyChoices() {
   return reviewedJourneys().filter((journey) => !journey.hidden)
-    .map(({ key, adventure, title, label_fr }) => ({ key, adventure, title, label_fr }));
+    .map(({ key, adventure, title, labels }) => ({ key, adventure, title, labels }));
 }
 
 type OpeningJourney = {
   title: string;
   adventure?: string;
   hidden?: boolean;
-  variables: { journey_mode: string; historical_period?: string; destination?: string; journey_theme?: string };
+  variables: JourneyVariables;
 };
 
 export function initialJourney(settings: JourneySettings, next: string | null, taken: string[]): OpeningJourney | undefined {
@@ -28,7 +42,7 @@ export function initialJourney(settings: JourneySettings, next: string | null, t
   const available = reviewed.filter(({ variables, title }) => suits(`${title} ${Object.values(variables).join(" ")}`));
   if (next) {
     const name = next.toLowerCase();
-    const known = catalogue.find(({ title, key, variables }) =>
+    const known = entries.find(({ title, key, variables }) =>
       name === title.toLowerCase() || name === key || name === variables.destination?.toLowerCase());
     if (known) {
       const match = available.find(({ key }) => key === known.key);

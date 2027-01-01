@@ -54,6 +54,14 @@ type Request = {
   timer: number;
   navigating: boolean;
 };
+const retry = {
+  en: "Try again",
+  es: "Reintentar",
+  fr: "Réessayer",
+  de: "Erneut versuchen",
+  it: "Riprova",
+  pt: "Tentar novamente",
+} as const;
 const Destination = createContext<Game | undefined>(undefined);
 export function GuideRoutes({
   connect,
@@ -368,9 +376,9 @@ function Session({ connect }: { connect: Connect }) {
           className="fixed inset-x-2 top-4 z-[200] mx-auto max-w-md rounded-xl bg-white p-3 text-center text-purple-950 shadow-lg"
         >
           {ui[7]}{" "}
-          {hub && !busy && (language === "en" || language === "es") && (
+          {hub && !busy && (
             <button type="button" className={control} onClick={start}>
-              {language === "es" ? "Reintentar" : "Try again"}
+              {retry[language]}
             </button>
           )}
           <button className={control} onClick={() => setError(false)}>

@@ -99,3 +99,22 @@ test("skips the session request when microphone access is denied", async () => {
   expect(mocks.apiFetch.mock.calls.some(([path]) => path.endsWith("/session"))).toBe(false);
   expect(mocks.startSession).not.toHaveBeenCalled();
 });
+
+test("offers people to meet under their name in the app language", async () => {
+  setLanguage("de");
+  state.choices = [
+    { key: "cleopatra", adventure: "people", title: "Cleopatra", labels: { de: "Kleopatra" } },
+    { key: "florence", adventure: "world", title: "Florence, 1504", labels: { de: "Florenz, 1504" } },
+  ];
+  state.nextDestination = "Florence, 1504";
+  renderPage();
+  expect(await screen.findByText("Florenz, 1504")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Meine Einstellungen wählen" }));
+  fireEvent.change(screen.getByLabelText("Welches Abenteuer reizt Sie?"), { target: { value: "people" } });
+  fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+  fireEvent.change(screen.getByLabelText("Wen möchten Sie treffen?"), { target: { value: "cleopatra" } });
+  fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+  expect(screen.getByText("Kleopatra")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+  await waitFor(() => expect(state.settings).toMatchObject({ adventure: "people", first_journey: "cleopatra" }));
+});

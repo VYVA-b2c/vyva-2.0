@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PoolClient } from "pg";
 import { journeyLanguages } from "../../../shared/extraordinaryJourneys/settings.js";
+import { enabledPerson, findPassages, type JourneyPassage } from "./notes.js";
 import { hash, providerId } from "./provider.js";
 
 const envelope = z.object({
@@ -71,7 +72,9 @@ export async function runJourneyTool(db: Pick<PoolClient, "query">, input: ToolI
     : { code: 409, status: "invalid_request" };
   if (session.tool_calls >= 40) return { code: 429, status: "rate_limited" };
 
-  let result: { status: string; titles?: string[] } = { status: "not_found" };
+  let result: {
+    status: string; titles?: string[]; name?: string; encounter_enabled?: boolean; passages?: JourneyPassage[];
+  } = { status: "not_found" };
   switch (input.path) {
     case "journeys/previous": {
       const titles = input.scope === "all_titles" && session.keep_names
@@ -80,25 +83,30 @@ export async function runJourneyTool(db: Pick<PoolClient, "query">, input: ToolI
       result = titles.length ? { status: "found", titles } : { status: "empty" };
       break;
     }
-    case "interests":
-      if (input.kind === "personality") {
+    case "interests": {
+      const person = input.kind === "personality" ? enabledPerson(input.label) : undefined;
+      if (input.kind === "personality" && !person) {
         result = { status: "unavailable" };
         break;
       }
       await db.query("update public.b2c_journey_preferences set next_destination = $2 where profile_id = $1",
-        [session.profile_id, input.label]);
+        [session.profile_id, person?.name ?? input.label]);
       result = { status: "saved" };
       break;
-    case "journeys/progress":
-      // Keep public journey titles only. Conversation text and unreviewed encounters are never saved.
-      if (input.journey_mode === "personality" || input.status !== "completed" || !session.keep_names) {
+    }
+    case "journeys/progress": {
+      // Keep public journey titles only. Conversation text and meetings outside this release are never saved.
+      const person = input.journey_mode === "personality"
+        ? enabledPerson(input.personality ?? input.title) ?? enabledPerson(input.title) : undefined;
+      if ((input.journey_mode === "personality" && !person) || input.status !== "completed" || !session.keep_names) {
         result = { status: "unavailable" };
         break;
       }
       await db.query(`insert into public.b2c_journey_titles (profile_id, title) values ($1, $2)
-        on conflict (profile_id, title) do update set taken_at = now()`, [session.profile_id, input.title]);
+        on conflict (profile_id, title) do update set taken_at = now()`, [session.profile_id, person?.name ?? input.title]);
       result = { status: "saved" };
       break;
+    }
     case "memory":
       if ((input.action === "forget_journey") !== Boolean(input.journey_title)) {
         return { code: 400, status: "invalid_request" };
@@ -116,8 +124,17 @@ export async function runJourneyTool(db: Pick<PoolClient, "query">, input: ToolI
       }
       result = { status: "applied" };
       break;
-    // The release has no approved excerpts or image assets to return.
-    case "documents":
+    case "documents": {
+      if (input.kind === "personality") {
+        const person = enabledPerson(input.query);
+        if (person) result = { status: "found", encounter_enabled: true, ...person };
+        break;
+      }
+      const passages = findPassages(input.query);
+      if (passages.length) result = { status: "found", encounter_enabled: false, passages };
+      break;
+    }
+    // The release has no approved image assets to return.
     case "visuals":
       break;
   }

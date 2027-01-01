@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const journeyLanguages = ["en", "fr", "es", "de", "pt"] as const;
-export const journeyAdventures = ["past", "world", "wonders", "surprise"] as const;
+export const journeyAdventures = ["past", "people", "world", "wonders", "surprise"] as const;
 export const journeyTopics = ["war", "illness", "death", "religion", "politics"] as const;
 export const journeyOutcomes = ["completed", "paused", "declined", "not_started", "unknown"] as const;
 
@@ -15,7 +15,7 @@ export const journeySettings = z.object({
   start_channel: z.literal("app"),
   language: z.enum(journeyLanguages),
   adventure: z.enum(journeyAdventures),
-  first_journey: z.string().regex(/^[a-z0-9-]{1,80}$/).nullable(),
+  first_journey: z.string().regex(/^[a-z0-9_-]{1,80}$/).nullable(),
   avoid_topics: z.array(z.enum(journeyTopics)).max(journeyTopics.length)
     .refine((topics) => new Set(topics).size === topics.length),
   detail_level: z.enum(["light", "rich"]),
@@ -36,7 +36,8 @@ export const journeySettings = z.object({
 
 export type JourneySettings = z.infer<typeof journeySettings>;
 export type JourneyOutcome = typeof journeyOutcomes[number];
-export type JourneyChoice = { key: string; adventure: string; title: string; label_fr?: string };
+export type JourneyLabels = Partial<Record<"fr" | "es" | "de" | "pt" | "it", string>>;
+export type JourneyChoice = { key: string; adventure: string; title: string; labels?: JourneyLabels };
 export type JourneyState = {
   enabled: true;
   settings: JourneySettings | null;

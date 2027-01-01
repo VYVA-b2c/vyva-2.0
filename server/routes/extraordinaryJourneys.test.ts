@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { JourneySettings } from "../../shared/extraordinaryJourneys/settings.js";
+import { journeySettings, type JourneySettings } from "../../shared/extraordinaryJourneys/settings.js";
 
 const fake = vi.hoisted(() => ({ query: vi.fn(), profile: "profile-a", role: "elder" }));
 vi.mock("../db.js", () => ({
@@ -18,6 +18,8 @@ vi.mock("../middleware/entitlements.js", () => ({
   },
 }));
 
+import catalogue from "../../shared/extraordinaryJourneys/catalogue.json" with { type: "json" };
+import { enabledPerson, findPassages } from "../lib/extraordinaryJourneys/notes.js";
 import { extraordinaryJourneysProviderRouter, extraordinaryJourneysRouter } from "./extraordinaryJourneys.js";
 
 const endpoint = "/api/extraordinary-journeys";
@@ -205,4 +207,51 @@ test("binds failed starts to an existing conversation without creating unknown r
   await callback({ ...event, data: { ...event.data, conversation_id: "conv_123" } }).expect(204);
   expect((await request(app).get(endpoint)).body.lastResult).toEqual({ status: "not_started", durationSeconds: 0 });
   expect(JSON.stringify([...sessions])).not.toContain("do not store");
+});
+
+const toolHeaders = (token: string) => ({ "x-vyva-tool-secret": "synthetic-tool-secret", "x-vyva-session-token": token });
+
+test("holds a meeting only with an exactly named person who is switched on", async () => {
+  await request(app).put(`${endpoint}/preferences`).send({ ...settings, adventure: "people", first_journey: "joan_of_arc" }).expect(400);
+  vi.stubEnv("VYVA_B2C_JOURNEYS_REVIEWED_KEYS", "kyoto,joan_of_arc");
+  await request(app).put(`${endpoint}/preferences`).send({ ...settings, adventure: "people", first_journey: "joan_of_arc" }).expect(200);
+  const { body: voice } = await request(app).post(`${endpoint}/session`).expect(200);
+  expect(voice.dynamic_variables).toMatchObject({
+    adventure: "people", historical_personality: "Joan of Arc", journey_mode: "personality", destination: "none",
+  });
+  const call = (path: string, body: object) => request(app).post(`${endpoint}/provider/${path}`)
+    .set(toolHeaders(voice.dynamic_variables.secret__time_machine_session)).send({ conversation_id: "conv_123", ...body });
+
+  const { body: dossier } = await call("documents", { query: "Jeanne d’Arc", kind: "personality" }).expect(200);
+  expect(dossier).toMatchObject({ status: "found", name: "Joan of Arc", encounter_enabled: true });
+  expect(dossier.passages.map(({ title }: { title: string }) => title)).toContain("opening scene for an encounter");
+  for (const query of ["Marie Curie", "Joan", "Jules Verne"]) {
+    await call("documents", { query, kind: "personality" }).expect(200, { status: "not_found" });
+  }
+  const { body: place } = await call("documents", { query: "Kyoto", kind: "place" }).expect(200);
+  expect(place).toMatchObject({ status: "found", encounter_enabled: false });
+  expect(place.passages[0].title).toBe("Today: Kyoto, Japan");
+
+  const interest = { kind: "personality", participant_asked: true };
+  await call("interests", { ...interest, request_id: "save-1", label: "Marie Curie" }).expect(200, { status: "unavailable" });
+  await call("interests", { ...interest, request_id: "save-2", label: "Jeanne d’Arc" }).expect(200, { status: "saved" });
+  expect(preferences.get("profile-a")!.next_destination).toBe("Joan of Arc");
+});
+
+test("every catalogue journey can be found in the notes", () => {
+  vi.stubEnv("VYVA_B2C_JOURNEYS_REVIEWED_KEYS", catalogue.map(({ key }) => key).join(","));
+  const people = catalogue.filter(({ adventure }) => adventure === "people");
+  expect(people).toHaveLength(12);
+  for (const entry of people) {
+    for (const name of [entry.title, entry.variables.historical_personality!, ...Object.values(entry.labels!)]) {
+      expect(enabledPerson(name)?.name, name).toBe(entry.title);
+    }
+  }
+  const missing = catalogue.filter(({ adventure }) => adventure !== "people").filter(({ title }) => !findPassages(title).length).map(({ key }) => key);
+  expect(missing).toEqual([]);
+  expect(findPassages("quantum computing")).toEqual([]);
+  for (const { key, hidden, labels } of catalogue) {
+    expect(journeySettings.safeParse({ ...settings, first_journey: key }).success, key).toBe(true);
+    if (!hidden) expect(Object.keys(labels!), key).toEqual(["fr", "es", "de", "pt", "it"]);
+  }
 });
