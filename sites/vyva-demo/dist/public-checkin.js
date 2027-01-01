@@ -5,12 +5,12 @@ const checkinInvite=(()=>{
   return window.accountProfile.confirm(activity,JSON.parse(options.body),options.signal)
  }
  // Older embedded browsers can support fetch cancellation without AbortSignal.timeout.
- async function confirmMed(options){
+ async function confirmMed(options,readPending){
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),30000)
   try {
    const res=await confirmActivity('med',{...options,signal:controller.signal})
-   const pending=res.status===202&&(await res.json()).status==='pending'
+   const pending=await readPending(res,'med')
    return {status:res.status,pending}
   } finally {clearTimeout(timer)}
  }
@@ -120,6 +120,39 @@ const checkinInvite=(()=>{
    summary.textContent='Gérer ma mémoire VYVA'
    info.append(summary,'Pour suspendre la mémoire, envoyez PAUSE MEMORY VYVA. Pour retirer votre accord et effacer vos souvenirs, envoyez FORGET VYVA.')
    enhanced=true
+  }
+  const linkCodes=new Map()
+  async function readPending(response,service){
+   if(response.status!==202)return false
+   const result=await response.json()
+   if(result.status!=='pending')return false
+   if(typeof result.linkCode==='string'&&/^[a-zA-Z0-9_-]{24}$/.test(result.linkCode))linkCodes.set(service,result.linkCode)
+   return true
+  }
+  function showLinks(){
+   if(!linkCodes.size)return
+   const labels={
+    en:['Link to my account','After WhatsApp confirmation, use this private code within 30 minutes. Do not share it.','Companion'],
+    fr:['Associer à mon compte','Après confirmation WhatsApp, utilisez ce code privé sous 30 minutes. Ne le partagez pas.','Compagnon'],
+    es:['Vincular a mi cuenta','Tras confirmar en WhatsApp, usa el código privado en 30 minutos. No lo compartas.','Compañía'],
+    de:['Mit meinem Konto verknüpfen','Nach WhatsApp-Bestätigung privaten Code innerhalb von 30 Minuten verwenden. Nicht weitergeben.','Begleitung'],
+    pt:['Associar à minha conta','Após confirmar no WhatsApp, use o código privado em 30 minutos. Não o partilhe.','Companhia']
+   }
+   const [label,help,companion]=labels[language]||labels.en
+   const details=line('details','')
+   details.dataset.verbatim=''
+   const summary=document.createElement('summary')
+   summary.textContent=label
+   details.append(summary,help)
+   for(const [service,code] of linkCodes){
+    const row=document.createElement('p'),value=document.createElement('code')
+    value.textContent=code;value.style.userSelect='all';value.style.overflowWrap='anywhere'
+    row.append(({med:'Med Manager',brain:'Brain Coach',wellness:'Wellness Coach',checkin:companion})[service]+' ',value)
+    details.append(row)
+   }
+   const a=document.createElement('a')
+   a.href='https://v2.vyva.life/settings/activities';a.target='_blank';a.rel='noopener noreferrer'
+   a.textContent=label;details.append(a)
   }
   let consent,trialOffers,step
   const firstName=contacts.firstName()
@@ -256,7 +289,7 @@ const checkinInvite=(()=>{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...brainPayload,...offers()}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
-     if(result.status!==202||(await result.json()).status!=='pending'){
+     if(!await readPending(result,'brain')){
       note.textContent=result.status===400?'Vérifiez les dates et les horaires de Brain Coach.':result.status===429?'Vérifiez WhatsApp ou réessayez dans une minute.':'Brain Coach indisponible pour ce programme. Aucune séance activée.'
       return
      }
@@ -267,7 +300,7 @@ const checkinInvite=(()=>{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,...offers(),phone,language,timeZone,consent:true}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
-     if(result.status!==202||(await result.json()).status!=='pending'){
+     if(!await readPending(result,'wellness')){
       note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+(result.status===400?'Vérifiez votre programme bien-être.':'Confirmation bien-être indisponible. Vérifiez WhatsApp avant de réessayer.')
       return
      }
@@ -277,7 +310,7 @@ const checkinInvite=(()=>{
      const result=await confirmMed({
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...reminder,phone,language,timeZone,consent:true,...(trialOffers?.checked?{firstName,trialOffers:true}:{})}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
-     })
+     },readPending)
      if(!result.pending){
       note.textContent=status[({400:1,409:2,429:3})[result.status]||4]
       note.scrollIntoView({block:'nearest'})
@@ -293,7 +326,7 @@ const checkinInvite=(()=>{
     })
     if(res.status===422){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Impossible d’activer les alertes. Vérifiez les coordonnées de votre proche et vos choix.';return}
     if(res.status===429){note.textContent=(requested?'Demande Brain Coach envoyée. ':'')+(wellnessSent?'Demande bien-être envoyée. ':'')+'Vérifiez WhatsApp ou réessayez dans une minute.';return}
-    if(res.status!==202||(await res.json()).status!=='pending')throw Error()
+    if(!await readPending(res,'checkin'))throw Error()
     }
     if(!box.contains(panel))return
     const title=document.createElement('h2')
@@ -310,6 +343,7 @@ const checkinInvite=(()=>{
     }
     if(topicsChosen.has(5)){if(!w)line('p','Les séances bien-être ne sont pas programmées automatiquement.');practice.links(panel)}
     if(!hasMed)line('small','La demande expire dans 24 h.')
+    showLinks()
     const back=line('button',words?.[6]||'Revoir mes choix')
     back.onclick=()=>journey.start(false)
     title.tabIndex=-1;title.focus()
