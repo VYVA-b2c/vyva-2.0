@@ -165,3 +165,10 @@ it("charts all matches and filters from the legend without hiding individual att
     ),
   );
 });
+
+it("rounds fractional accuracy upward in session history", async () => {
+  vi.mocked(apiFetch).mockImplementation(async () =>
+    Response.json({...data, sessions: [{...data.sessions[0], accuracy: 90.01}]}));
+  setup();
+  expect(await screen.findByText("Level 5 · 0 / 5 · 91%")).toBeVisible();
+});

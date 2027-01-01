@@ -16,6 +16,7 @@ import fs from "fs/promises";
 import "dotenv/config";
 import { orchestratorRouterHandler } from "./orchestrator/orchestrator.js";
 import { liveChatHandler } from "./routes/chat.js";
+import { guideEndpoint } from "./routes/brainGuide.js";
 import { conversationReadinessHandler, conversationTokenHandler } from "./routes/conversationToken.js";
 import { legacyConciergeToolAuthHandler } from "./routes/legacyConciergeToolAuth.js";
 import { scheduledMemory } from "./memory/scheduled.mjs";
@@ -469,6 +470,7 @@ app.post("/api/voice/recommendations/feedback", authMiddleware, requireUser, req
 app.get("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitlement("voice_assistant"), listOwnVoiceTimelineEventsHandler);
 app.post("/api/voice/timeline-events", authMiddleware, requireUser, requireEntitlement("voice_assistant"), recordVoiceTimelineEventsHandler);
 app.post("/api/voice-readiness", authMiddleware, requireUser, requireEntitlement("voice_assistant"), conversationReadinessHandler);
+app.post("/api/brain-coach/guide-token", authMiddleware, requireUser, requireEntitlement("voice_assistant"), rateLimit({windowMs:60000,limit:8,keyGenerator:req=>String(req.user?.id)}), guideEndpoint(process.env, fetch));
 app.post("/api/elevenlabs-conversation-token", authMiddleware, requireUser, requireEntitlement("voice_assistant"), conversationTokenHandler);
 app.get("/api/config/features/dr-ai-voice", authMiddleware, requireUser, requireEntitlement("voice_assistant"), drAiVoiceFeatureHandler);
 app.post("/api/elevenlabs/tools/retrieve-medical-profile", retrieveMedicalProfileToolHandler);

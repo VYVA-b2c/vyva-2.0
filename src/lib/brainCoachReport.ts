@@ -137,11 +137,11 @@ export function hasBrainCoachData(progress?: BrainCoachProgress | null) {
 }
 
 export function formatBrainCoachDuration(seconds?: number | null) {
-  const safeSeconds = Math.max(0, Math.round(safeNumber(seconds)));
+  const safeSeconds = Math.max(0, safeNumber(seconds));
   if (safeSeconds === 0) return "0 min";
   if (safeSeconds < 60) return "<1 min";
 
-  const minutes = Math.max(1, Math.round(safeSeconds / 60));
+  const minutes = Math.max(1, Math.ceil(safeSeconds / 60));
   if (minutes < 60) return `${minutes} min`;
 
   const hours = Math.floor(minutes / 60);

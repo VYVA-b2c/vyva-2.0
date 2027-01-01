@@ -103,7 +103,9 @@ function RecentSessionRow({ session }: { session: BrainCoachSession }) {
       <p className="text-[18px] font-bold leading-tight">{game ? t(game.titleKey, game.title) : activityLabel(session.activityType, language)}</p>
       {session.source === "think_touch" && (
         <p className="mt-1 text-[16px] font-semibold">
-          {t("common.level", "Level")} {session.difficulty} · {session.score} / 5 · {session.accuracyPct}%
+          {t("common.level", "Level")} {session.difficulty}
+          {session.score != null && ` · ${Math.ceil(session.score)} / 5`}
+          {session.accuracyPct != null && ` · ${Math.ceil(session.accuracyPct)}%`}
         </p>
       )}
       <p className="mt-1 text-[16px] font-medium leading-snug opacity-85">
@@ -128,7 +130,7 @@ export default function BrainCoachReportScreen() {
     (!user.activeProfileId || user.activeProfileId === user.id) &&
     (!user.activeProfileRole || user.activeProfileRole === "elder"));
   const { data: progress, isLoading, isError, refetch } = useQuery<BrainCoachProgress>({
-    queryKey: [personal ? "/api/games/progress?exercises=1" : "/api/games/progress",
+    queryKey: [personal ? "/api/games/progress?exercises=1&history=1" : "/api/games/progress",
       user?.id, user?.activeProfileId, user?.activeProfileRole],
     enabled: Boolean(user),
     gcTime: 0,
@@ -157,7 +159,7 @@ export default function BrainCoachReportScreen() {
   const recentSessions = (progress?.history ?? []).slice(0, 3);
   const performance = progress?.performance;
   const seconds = summary?.totalDurationSeconds ?? 0;
-  const minutes = seconds > 0 && seconds < 60 ? "<1" : Math.max(0, Math.round(seconds / 60));
+  const minutes = seconds > 0 && seconds < 60 ? "<1" : Math.max(0, Math.ceil(seconds / 60));
   const performanceByArea = new Map((performance?.areas ?? []).map((item) => [item.area, item]));
   const orderedAreas = (progress?.domains ?? [])
     .map((domain) => {

@@ -19,7 +19,7 @@ export function chartCopy(language: string) {
 }
 const colors = ["#7341ce", "#098c89", "#ed9451", "#3974cc", "#9f91b8"];
 type Props = {
-  data: HistoryPage;
+  data: Pick<HistoryPage, "sessions" | "total" | "breakdown">;
   language: string;
   label: (game: string) => string;
 };
@@ -30,7 +30,8 @@ export function GameChart({
   language,
   label,
   choose,
-}: Props & { choose: (key: string) => void }) {
+  heading,
+}: Props & { heading?:string; choose: (key: string) => void }) {
   const [title, sessions, other] = chartCopy(language);
   const [selected, setSelected] = useState<number | null>(null);
   const items = data.breakdown ?? [];
@@ -51,7 +52,7 @@ export function GameChart({
   const number = new Intl.NumberFormat(language);
   return (
     <figure className="mb-4 rounded-[22px] bg-[#f6f2ff] p-4 text-[#2c2046]">
-      <figcaption className="mb-3 text-lg font-bold">{title}</figcaption>
+      <figcaption className="mb-3 text-lg font-bold">{heading ?? title}</figcaption>
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:gap-x-6">
         <div
           className="relative grid aspect-square w-[36%] min-w-[110px] max-w-[174px] place-items-center"
@@ -87,7 +88,7 @@ export function GameChart({
             <strong className="block text-[24px] sm:text-[30px] leading-tight">
               {number.format(data.total)}
             </strong>
-            <span className="text-[14px] font-medium">{sessions}</span>
+            <span className="text-[14px] font-medium">{heading ? "" : sessions}</span>
           </div>
         </div>
         <ul className="min-w-[min(100%,174px)] flex-1">
@@ -141,12 +142,16 @@ export function SessionDays({
   incomplete,
   voice,
   mixed,
+  touch = "Touch",
+  renderRound,
 }: Props & {
   divider: string;
   level: string;
   incomplete: string;
   voice: string;
   mixed: string;
+  touch?:string;
+  renderRound?:(s:Round)=>React.ReactNode;
 }) {
   const [, , , , rounds] = chartCopy(language);
   const date = new Intl.DateTimeFormat(language, { dateStyle: "full" });
@@ -168,6 +173,7 @@ export function SessionDays({
     days.set(key, groups);
   }
   function detail(s: Round) {
+    if(renderRound) return <div key={s.id}>{renderRound(s)}</div>;
     return (
       <div
         key={s.id}
@@ -177,8 +183,8 @@ export function SessionDays({
           {[
             s.level != null ? level + " " + s.level : null,
             !s.finished ? incomplete : null,
-            s.correct != null ? s.correct + " / 5" : null,
-            s.accuracy != null ? s.accuracy + "%" : null,
+            s.correct != null ? Math.ceil(s.correct) + " / 5" : null,
+            s.accuracy != null ? Math.ceil(s.accuracy) + "%" : null,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -215,7 +221,7 @@ export function SessionDays({
                   ? voice
                   : s.mode === "mixed"
                     ? mixed
-                    : "Touch";
+                    : touch;
               const title = (
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <strong className="text-[18px] leading-tight">

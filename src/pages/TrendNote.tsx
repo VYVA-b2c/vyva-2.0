@@ -13,7 +13,9 @@ export function TrendNote({ trend, locale }: { trend: PracticeTrend; locale: key
   const [title, sessions, first, recent, higher, lower, within, building, variable, awaiting, stale, wait] = labels[locale];
   const message = { higher, lower, within, building, variable, awaiting, stale,
     isolated: wait, watch: wait, collecting: wait }[trend.status];
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  // Remove binary noise (e.g. 0.07 * 100) before rounding upward.
+  const wholePercent = (ratio: number) => percent.format(Math.ceil(Number((ratio * 100).toFixed(12))) / 100);
   return (
     <details className="mt-1 text-[16px]">
       <summary className="cursor-pointer py-2 font-semibold">{title} · {message}</summary>
@@ -24,7 +26,7 @@ export function TrendNote({ trend, locale }: { trend: PracticeTrend; locale: key
             <div key={i}>
               <p className="mb-1 flex flex-wrap justify-between font-semibold">
                 <span>{i === 0 ? first : recent + " (" + trend.recentCount + ")"}</span>
-                <span>{percent.format(value)}</span>
+                <span>{wholePercent(value)}</span>
               </p>
               <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-purple-300/30">
                 <div className={i === 0 ? "h-full rounded-full bg-[#9070d8]" : "h-full rounded-full bg-[#098c89]"}

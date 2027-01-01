@@ -8,6 +8,7 @@ export type ExerciseResult = {
   value: number | null;
   possible: number | null;
   accuracyPct?: number;
+  incomplete?: true;
   // Only for equivalent rounds in separate sessions, never an overall score.
   trend?: PracticeTrend;
   previous?: { at: string; value: number };
