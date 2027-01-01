@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useRef,
   useState,
   useLayoutEffect,
@@ -96,14 +97,14 @@ function Session({ connect }: { connect: Connect }) {
   const hub =
     location.pathname === "/mind-memory" ||
     BRAIN_COACH_MODULES.some((m) => m.route === location.pathname);
-  function finish(status: string) {
+  const finish = useCallback((status: string) => {
     const p = req.current;
     if (!p) return;
     req.current = undefined;
     window.clearTimeout(p.timer);
     p.resolve({ status, id: p.id, ...(status === "landed" ? p.result : {}) });
-  }
-  function stop() {
+  }, []);
+  const stop = useCallback(() => {
     const r = current.current;
     current.current = undefined;
     finish("cancelled");
@@ -113,12 +114,12 @@ function Session({ connect }: { connect: Connect }) {
     setRun(undefined);
     setMuted(false);
     setError(false);
-  }
-  function notify(r: Run, phase: string) {
+  }, [finish]);
+  const notify = useCallback((r: Run, phase: string) => {
     if (current.current !== r) return;
     const path = route.current.pathname;
     r.channel?.update({ screen: screen(path, r.games), phase, language });
-  }
+  }, [language]);
   async function start() {
     if (current.current || busy || !hub) return;
     setError(false);
@@ -268,7 +269,7 @@ function Session({ connect }: { connect: Connect }) {
       document.removeEventListener("visibilitychange", hide);
       stop();
     };
-  }, []);
+  }, [stop]);
   useLayoutEffect(() => {
     if (!run || ready) return;
     const timeout = window.setTimeout(() => {
@@ -278,7 +279,7 @@ function Session({ connect }: { connect: Connect }) {
       }
     }, 20000);
     return () => window.clearTimeout(timeout);
-  }, [run, ready]);
+  }, [run, ready, stop]);
   useLayoutEffect(() => {
     route.current = location;
     const r = current.current;
@@ -340,7 +341,7 @@ function Session({ connect }: { connect: Connect }) {
       observer.disconnect();
       document.removeEventListener("click", beforePlay, true);
     };
-  }, [location.key, game, busy]);
+  }, [location, game, busy, hub, notify, stop, finish]);
   function toggle() {
     if (!run?.channel) return;
     run.muted = !run.muted;
