@@ -135,7 +135,7 @@ export async function canDeliver(c, phone, p, initial, wellness) {
       linkNeeded(p) &&
       !p.attempt &&
       (await templates(c, wellness.templateName(p))).filter((t) =>
-        wellness.approved(t, p),
+        wellness.approved(t, p, c.route),
       ).length !== 1
     )
       return false;

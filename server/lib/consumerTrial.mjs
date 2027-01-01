@@ -115,7 +115,8 @@ export async function reserve(db, plan, phone, event, seconds = 0) {
 
 // Reserve the provider-enforced maximum. Do not rely on a prompt or a
 // post-call callback to disconnect live calls.
-export async function trialVoice(db, plan, phone, call, agent, info, clientData) {
+// Callers can reject a calculated limit before reserving any trial minutes.
+export async function trialVoice(db, plan, phone, call, agent, info, clientData, acceptLimit) {
   if (plan.subscriber) return !plan.trial && stillPaid(db,plan.subscriber,phone);
   if (!plan.trial) return true;
   if (!call || !agent || plan.trial !== subject(phone)) return false;
@@ -138,7 +139,8 @@ export async function trialVoice(db, plan, phone, call, agent, info, clientData)
   const allowed = info.platform_settings?.overrides?.conversation_config_override
     ?.conversation?.max_duration_seconds === true;
   if (!clientData || !allowed)
-    return cap <= 300 && reserve(db, plan, phone, "call:" + call, cap);
+    return cap <= 300 && (!acceptLimit || acceptLimit(cap)) &&
+      reserve(db, plan, phone, "call:" + call, cap);
   if ((clientData.branch_id ?? null) !== (branchId ?? null)) return false;
 
   // This read only sizes the request. reserve() enforces both limits atomically.
@@ -148,7 +150,7 @@ export async function trialVoice(db, plan, phone, call, agent, info, clientData)
     [plan.trial],
   );
   const limit = Math.min(cap, rows[0]?.available);
-  if (!Number.isInteger(limit) || limit < 60 ||
+  if (!Number.isInteger(limit) || limit < 60 || (acceptLimit && !acceptLimit(limit)) ||
       !await reserve(db, plan, phone, "call:" + call, limit)) return false;
   const overrides = clientData.conversation_config_override ?? {};
   clientData.conversation_config_override = {
