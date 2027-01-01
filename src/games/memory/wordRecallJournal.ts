@@ -1,4 +1,5 @@
 import { connectionsProgress } from "./connectionsProgress";
+import { importReserveKeys, sequenceVault } from "./sequenceVault";
 import { numberProgress } from "./numberProgress";
 import {visualProgress} from "./visualProgress";
 import { useEffect, useMemo, useState } from "react";
@@ -70,6 +71,7 @@ function makeJournal(
     return Array.isArray(rows) ? recallRows(owner, rows) : [];
   };
 
+  class ReserveExpired extends Error {}
   async function request(url: string, token: string | null, body?: unknown) {
     if (token !== getToken()) throw Error("Session changed");
     const controller = new AbortController();
@@ -86,6 +88,9 @@ function makeJournal(
         },
         body: body ? JSON.stringify(body) : undefined,
       });
+      if (response.status === 410 && url === "/api/games/sequences/sessions" &&
+          (body as {sequenceReserveUntil?:number})?.sequenceReserveUntil !== undefined &&
+          (await response.json()).error === "SEQUENCE_RESERVE_EXPIRED") throw new ReserveExpired();
       if (!response.ok) throw Error("Recall sync unavailable");
       return await response.json();
     } finally {
@@ -133,17 +138,18 @@ function makeJournal(
       seen.add(cursor);
     }
   }
-  async function postRecall(row: GameResult) {
+  async function postRecall(row: GameResult, guard?: () => number | undefined) {
     const token = getToken();
     const account = await request("/api/auth/me", token);
     if (!row.userId || account.id !== row.userId || token !== getToken())
       throw Error("Wrong account");
+    const until = guard?.();
     const response = await request(
       activity === "sequence_memory" ? "/api/games/sequences/sessions" : "/api/games/sessions",
       token,
       activity === "association_memory"
         ? { ...resultToSessionPayload(row), expectedConnectionsOwner: row.userId }
-        : resultToSessionPayload(row),
+        : until === undefined ? resultToSessionPayload(row) : { ...resultToSessionPayload(row), sequenceReserveUntil: until },
     );
     const ack = response.session;
     if (
@@ -156,11 +162,11 @@ function makeJournal(
       throw Error("Unconfirmed round");
   }
   const inflight = new Map<string, Promise<void>>();
-  function send(owner: string, row: GameResult) {
+  function send(owner: string, row: GameResult, guard?: () => number | undefined) {
     const key = pendingKey(owner, row);
     const existing = inflight.get(key);
     if (existing) return existing;
-    const promise = postRecall(row).finally(() => inflight.delete(key));
+    const promise = postRecall(row, guard).finally(() => inflight.delete(key));
     inflight.set(key, promise);
     return promise;
   }
@@ -173,6 +179,80 @@ function makeJournal(
       offline = false,
       active = true;
 
+    let cleanupPending = false;
+    const vault = owner && activity === "sequence_memory" &&
+      import.meta.env.VITE_SEQUENCE_RESERVE === "true"
+      ? sequenceVault(owner, flag => {
+          if (cleanupPending !== flag) {
+            cleanupPending = flag;
+            if (active) notify();
+          }
+        }) : null;
+    let sweepTimer: number | undefined;
+    const saving = new Map<string, Promise<void>>();
+    let generation = 0;
+    let keyRequest: Promise<void> | undefined;
+    let keyToken: string | null | undefined;
+    function ensureKeys(force=false) {
+      const target=vault;
+      if(!target || !active)return Promise.reject(Error("Inactive journal"));
+      const token=getToken();
+      if(keyToken!==token){generation++;target.stop();keyToken=token;keyRequest=undefined;}
+      if(keyRequest)return keyRequest;
+      if(!force && target.canWrite())return Promise.resolve();
+      const start=generation;
+      const next=(async()=>{
+        const reply=await request("/api/games/sequences/reserve-key",token);
+        const keys=await importReserveKeys(owner,reply);
+        if(!active||start!==generation||getToken()!==token)throw Error("Session changed");
+        target.setKeys(keys);
+      })().catch(error=>{
+        if(start===generation)target.stop();
+        throw error;
+      }).finally(()=>{if(keyRequest===next)keyRequest=undefined});
+      keyRequest=next;
+      return next;
+    }
+    function persist(row: GameResult) {
+      if (!vault) return store(pendingKey(owner, row), row);
+      const id = roundId(row);
+      vault.track(id);
+      if (!active || vault.expired(id)) return false;
+      if (!saving.has(id)) {
+        const write = ensureKeys().then(()=>{
+          if (!active || keyToken!==getToken() || vault.expired(id)) throw Error("Expired or inactive");
+          return vault.save(row);
+        }).then(async () => {
+          if (vault.expired(id)) { await vault.expire(id); return; }
+          if (!failed.some(r => roundId(r) === id)) {
+            await vault.acknowledge(id);
+            return;
+          }
+          failed = failed.filter(r => roundId(r) !== id);
+          queue = recallRows(owner, [row, ...queue]);
+          if (active) notify();
+        }).catch(() => { /* Memory only. Keep the existing retry warning. */ })
+          .finally(() => { saving.delete(id); });
+        saving.set(id, write);
+      }
+      return false;
+    }
+    function discardExpired(){
+      if(!vault)return;
+      const keep=(r:GameResult)=>!vault.expired(roundId(r));
+      const count=failed.length+queue.length;
+      queue=queue.filter(keep);
+      failed=failed.filter(keep);
+      if(active && count!==queue.length+failed.length)notify();
+    }
+    async function sweepReserve(){
+      if(!vault)return;
+      discardExpired();
+      await vault.sweep();
+    }
+    function focusRetry(){
+      if(active && vault && document.visibilityState!=="hidden")void refresh();
+    }
     function warnBeforeClose(event: BeforeUnloadEvent) {
       if (!active || !failed.length) return;
       event.preventDefault();
@@ -190,7 +270,8 @@ function makeJournal(
     }
     function acknowledge(row: GameResult) {
       confirmed = recallRows(owner, [...confirmed, ...cache(owner), row]);
-      store(cacheKey(owner), confirmed);
+      if (!vault) store(cacheKey(owner), confirmed);
+      else void vault.acknowledge(roundId(row));
       queue = queue.filter((r) => roundId(r) !== roundId(row));
       failed = failed.filter((r) => roundId(r) !== roundId(row));
       try {
@@ -204,8 +285,11 @@ function makeJournal(
     }
     async function flush() {
       queue = recallRows(owner, [...pending(owner), ...queue]);
+      if(vault && [...queue,...failed].some(r=>vault.expired(roundId(r)))) {
+        try { await sweepReserve(); } catch { cleanupPending=true; if(active)notify(); }
+      }
       for (const row of [...failed]) {
-        if (store(pendingKey(owner, row), row)) {
+        if (persist(row)) {
           queue = recallRows(owner, [row, ...queue]);
           failed = failed.filter((entry) => roundId(entry) !== roundId(row));
           if (active) notify();
@@ -214,10 +298,22 @@ function makeJournal(
       for (const row of [...failed, ...queue]) {
         if (!active) return;
         try {
-          await send(owner, row);
+          const id=roundId(row);
+          if(vault?.expired(id))continue;
+          const start=generation;
+          await send(owner, row, vault ? () => {
+            if(!active || start!==generation || vault.expired(id))throw Error("Expired or inactive");
+            return vault.deadline(id);
+          } : undefined);
           acknowledge(row);
-        } catch {
-          /* Retain for manual retry or reconnect. */
+        } catch (error) {
+          if (vault && error instanceof ReserveExpired) {
+            await vault.expire(roundId(row));
+            discardExpired();
+          } else if(vault?.expired(roundId(row))){
+            discardExpired();
+            void vault.sweep().catch(()=>{cleanupPending=true;if(active)notify()});
+          }
         }
       }
     }
@@ -228,6 +324,18 @@ function makeJournal(
         return;
       }
       try {
+        if (vault) {
+          // Prune even when the account key cannot be refreshed.
+          try { await sweepReserve(); } catch { cleanupPending = true; }
+          try {
+            const token = getToken();
+            await ensureKeys(true);
+            if (!active || getToken() !== token) return;
+            const restored = await vault.restore();
+            if (!active || token !== getToken()) return;
+            queue = recallRows(owner, [...queue, ...restored]);
+          } catch { /* A key outage must not prevent an authenticated online save. */ }
+        }
         const old = await localStorageAdapter
           .getGameHistory(owner)
           .catch(() => []);
@@ -241,7 +349,7 @@ function makeJournal(
           ...cache(owner),
           ...remote,
         ]);
-        store(cacheKey(owner), confirmed);
+        if (!vault) store(cacheKey(owner), confirmed);
         const ids = new Set(remote.map(roundId));
         for (const row of [...queue, ...failed])
           if (ids.has(roundId(row))) acknowledge(row);
@@ -260,10 +368,28 @@ function makeJournal(
       flush,
       stop() {
         active = false;
+        if (vault) {
+          generation++;
+          keyRequest=undefined;
+          window.removeEventListener("focus", focusRetry);
+          window.removeEventListener("pageshow", focusRetry);
+          document.removeEventListener("visibilitychange", focusRetry);
+          window.clearInterval(sweepTimer);
+          vault.stop();
+        }
         syncWarning();
       },
       start() {
         active = true;
+        if (vault) {
+          window.addEventListener("focus", focusRetry);
+          window.addEventListener("pageshow", focusRetry);
+          document.addEventListener("visibilitychange", focusRetry);
+          window.clearInterval(sweepTimer);
+          sweepTimer = window.setInterval(() => {
+            void sweepReserve().catch(() => { cleanupPending = true; if (active) notify(); });
+          }, 60000);
+        }
         syncWarning();
         void refresh();
       },
@@ -275,7 +401,8 @@ function makeJournal(
           row.gameType !== activity
         )
           return;
-        if (store(pendingKey(owner, row), row))
+        if (vault?.expired(roundId(row))) return;
+        if (persist(row))
           queue = recallRows(owner, [row, ...queue]);
         else failed = recallRows(owner, [row, ...failed]);
         notify();
@@ -286,7 +413,8 @@ function makeJournal(
         return {
           ...progress,
           loading,
-          offline,
+          offline: offline || cleanupPending,
+          cleanupPending,
           pending: queue.length,
           failed: failed.length,
           confirmed,
