@@ -392,7 +392,7 @@ const groups: (Tool & { tools: Tool[] })[] = [
         label: "API documentation",
         icon: BookOpen,
         description: "Console developer resources",
-        path: "https://console.vyva.life/app/admin#api-documentation",
+        path: "https://console.vyva.life/api-documentation",
       },
     ],
   },
