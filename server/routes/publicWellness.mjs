@@ -85,7 +85,7 @@ async function dial(id, c, phone, p, deadline) {
   );
 }
 async function notify(id, c, phone, old, p, deadline) {
-  const { state, body } = offer(p, phone, Date.now());
+  const { state, body } = offer(p, phone, Date.now(), c.route, c.key);
   if (!(await store.change(pool, id, old, { ...old, active: state })))
     return false;
   if (!(await current(id, state)) || Date.now() >= deadline) return true;
@@ -182,7 +182,7 @@ export async function finishWellness(event) {
         env.META_VYVA_HEALTH_SEND_ENABLED &&
         ["true", "1"].includes(env.META_VYVA_HEALTH_SEND_ENABLED) &&
         !(await scheduledContactOptedOut(relay, phone)) &&
-        (await templates(c, templateName(p))).filter((t) => approved(t, p))
+        (await templates(c, templateName(p))).filter((t) => approved(t, p, c.route))
           .length === 1
       ) {
         if (!(await notify(id, c, phone, old, state, Date.now() + 120000)))

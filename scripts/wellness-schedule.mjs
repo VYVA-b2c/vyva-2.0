@@ -21,7 +21,7 @@ import {
   read,
   request,
 } from "../server/lib/brainSchedule.mjs";
-import { receive } from "../server/lib/publicCheckin.mjs";
+import { protect, receive } from "../server/lib/publicCheckin.mjs";
 const now = Date.parse("2029-01-03T11:00Z"),
   phone = "+34600000000",
   route = { phoneId: "sender", line: "line", digits: "34800000000" },
@@ -44,6 +44,55 @@ const raw = {
   delai: "10",
 };
 const plan = (b) => wellnessPlan({ ...raw, ...b }, now);
+const france = { ...route, country: "FR" };
+const frenchPhone = "+33612345678";
+const firstName = "Camille";
+const personalised = plan({ phone: frenchPhone, firstName });
+assert.equal(personalised.firstName, firstName);
+assert.equal(plan({ firstName }).firstName, undefined);
+assert.equal(plan({ phone: frenchPhone, firstName: "{{1}}" }).firstName, undefined);
+const sealedFirstName = protect(key, firstName);
+const locales = {
+  en: ["Hello Camille.", "gentle movement", "varied exercises"],
+  fr: ["Bonjour Camille.", "mouvements doux", "exercices variés"],
+  es: ["Hola Camille.", "movimientos suaves", "ejercicios variados"],
+  de: ["Hallo Camille.", "sanfte Bewegung", "abwechslungsreiche Übungen"],
+  pt: ["Olá Camille.", "movimentos suaves", "exercícios variados"],
+};
+for (const [language, [greeting, movement, varied]] of Object.entries(locales)) {
+  const { firstName: _, ...schedule } = plan({ phone: frenchPhone, language, firstName });
+  const active = { ...schedule, sealedFirstName };
+  const button = { type: "URL", url: "https://v2.vyva.life/wellness/scheduled#{{1}}" };
+  const template = {
+    name: templateName(active),
+    status: "APPROVED",
+    category: "UTILITY",
+    language: locale(language),
+    components: [{ type: "BUTTONS", buttons: [button] }],
+  };
+  assert.equal(approved(template, active, france), false);
+  assert.equal(approved(template, active, { ...route, country: "ES" }), true);
+  assert.equal(approved({
+    ...template,
+    components: [...template.components, { type: "BODY", text: "VYVA. {{1}} Activity: {{2}}. Continue." }],
+  }, active, france), true);
+  const video = offer(active, frenchPhone, now, france, key);
+  assert.deepEqual(video.body.template.components[0], {
+    type: "body",
+    parameters: [greeting, movement].map((text) => ({ type: "text", text })),
+  });
+  assert.equal(video.body.template.components[1].index, "0");
+  assert.equal(JSON.stringify(video.state).includes(firstName), false);
+  const both = offer({ ...active, channel: "whatsapp" }, frenchPhone, now, france, key);
+  assert.equal(both.body.template.components[0].parameters[1].text, varied);
+  assert.deepEqual(both.body.template.components.slice(1).map(({ sub_type, index }) => [sub_type,index]), [
+    ["quick_reply", "0"], ["url", "1"],
+  ]);
+  assert.equal(offer(schedule, frenchPhone, now, france, key).body.template.components[0].parameters[0].text,
+    greeting.replace(" " + firstName, ""));
+  assert.equal(offer(active, phone, now, { ...route, country: "ES" }, key).body.template.components[0].type, "button");
+}
+
 for (const id of [
   "tai-chi",
   "sit-to-stand",

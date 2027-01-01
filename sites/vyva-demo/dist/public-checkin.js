@@ -169,7 +169,7 @@ const checkinInvite=(()=>{
   action.onclick=async()=>{
    if(sending||action.disabled)return
    if(hasMed&&!consent.checked){consent.focus();explain(0);return}
-   if(trialOffers?.checked&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if(trialOffers?.checked&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||w&&phone.startsWith('+33')&&firstName!==contacts.firstName()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     if(hasMed&&total===1){explain(1);return}
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
@@ -209,7 +209,7 @@ const checkinInvite=(()=>{
     }
     if(w&&!wellnessSent){
      const result=await confirmActivity('wellness',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,...offers(),phone,language,timeZone,consent:true}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,...offers(),phone,language,timeZone,consent:true,...(phone.startsWith('+33')&&firstName?{firstName}:{})}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
      if(result.status!==202||(await result.json()).status!=='pending'){

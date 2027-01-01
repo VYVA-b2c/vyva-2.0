@@ -657,7 +657,8 @@ try {
   await walkthrough(scheduled,{mode:"duo",channel:"appel"});
   assert.equal(await scheduled.evaluate(()=>wellnessScheduling),true);
   await proceed(scheduled);
-  await scheduled.locator("#userPhone").fill("+34600000000");
+  await scheduled.locator('input[data-contact="nom"]').fill("Camille Exemple");
+  await scheduled.locator("#userPhone").fill("+33612345678");
   await scheduled.locator("#journey .contactNav .medok").click();
   const schedulePanel=scheduled.locator("#journey .publicSchedule");
   const preview=scheduled.locator("#journey details").filter({has:scheduled.locator(".practiceLinks")});
@@ -670,8 +671,8 @@ try {
   await schedulePanel.locator("button.primary").click();
   await scheduled.getByRole("heading",{name:"Vérifiez WhatsApp"}).waitFor();
   assert.equal(confirmations.length,1);
-  assert.deepEqual(confirmations.map(({mode,canal,consent})=>({mode,canal,consent})),[
-    {mode:"duo",canal:"appel",consent:true},
+  assert.deepEqual(confirmations.map(({mode,canal,consent,firstName})=>({mode,canal,consent,firstName})),[
+    {mode:"duo",canal:"appel",consent:true,firstName:"Camille"},
   ]);
   assert.match(await scheduled.locator("#journey .nextSteps").textContent(),/Confirmez le message pour activer/);
   assert.equal(await scheduled.locator("#journey .practiceLinks a").first().isVisible(),false);
