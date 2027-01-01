@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "codex/phase1-scheduling-v2-8bf4a614": false, "main": false, "codex/v2-practice-trends-review": false, "release/attention-v2-8bf4a614": false, "release/attention-v2-runtime-bd30fdc": false, "codex/brain-reporting-p0": false, "codex/admin-console-sso": false, "codex/demo-bien-etre-wizard": false } },
+  "git": { "deploymentEnabled": { "release/wellbeing-manual-3c4375a4c": false, "codex/phase1-scheduling-v2-8bf4a614": false, "main": false, "codex/v2-practice-trends-review": false, "release/attention-v2-8bf4a614": false, "release/attention-v2-runtime-bd30fdc": false, "codex/brain-reporting-p0": false, "codex/admin-console-sso": false, "codex/demo-bien-etre-wizard": false } },
   "framework": "vite",
   "buildCommand": "node --import tsx scripts/verify-shared-memory.mjs && npm run build:client && node scripts/check-whatsapp-release.mjs",
   "installCommand": "npm ci",
