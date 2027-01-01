@@ -61,7 +61,7 @@ function harness(service) {
   const transport=async()=>{calls.push(service);return 'wamid.synthetic'};
   const route={phoneId:'fake',accountId:'fake'};
   const c={key:'a'.repeat(64),route};
-  const deps={...plans,db,pool:db,acceptsBooking,randomUUID,createHmac,enabled:()=>true,
+  const deps={guestReceipt:()=>({}),...plans,db,pool:db,acceptsBooking,randomUUID,createHmac,enabled:()=>true,
     purpose:service,invitePurpose:'invite',protect:()=> 'sealed',allowed:(phone,r)=>phone===common.phone&&r===route,invitation:phone=>({to:phone.slice(1)}),inviteBody:()=>({}),
     invitationId:()=> 'invite',matchesRoute:()=>true,inviteFor:()=>'',readyInvite:()=>true,
     checkinMarket:()=> 'ES',active:()=>c,forPhone:()=>c,nextDue:()=>1,eligible:async()=>true,

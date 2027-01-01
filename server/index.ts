@@ -1,4 +1,3 @@
-import { bookingPaths, bookingCors } from "./lib/bookingOrigin.mjs";
 import { medLog } from "./routes/medLog.mjs";
 import { resolveDomainAccess as medAccess } from "./lib/caregiverDomainAccess.js";
 import { scanGate, scanMedicine } from "./routes/medScan.mjs";
@@ -10,6 +9,8 @@ import express from "express";
 import { activityRateLimit } from "./lib/activityRateLimit.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import cors from "cors";
+import { accountLink } from "./lib/serviceLink.mjs";
+import { bookingPaths, bookingCors } from "./lib/bookingOrigin.mjs";
 import { sql } from "drizzle-orm";
 import path from "path";
 import fs from "fs/promises";
@@ -324,6 +325,10 @@ app.post(
   express.raw({ type: "application/json", limit: "32kb" }),
   brainWhatsAppResults,
 );
+app.post("/api/account/service-link", activityRateLimit(10),
+  express.json({limit:"1kb"}), authMiddleware, requireUser,
+  (req,res) => accountLink(req,res,pool));
+
 // Same-origin account bookings. The frame never receives a session token or an entitlement.
 app.post("/api/account/activities/:activity/confirm",
   activityRateLimit(10), (req,res,next)=>express.json({limit:req.params.activity==="med"?"48kb":"2kb"})(req,res,next), authMiddleware, requireUser,

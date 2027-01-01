@@ -1,3 +1,4 @@
+import { guestReceipt, consumeLink } from "../lib/serviceLink.mjs";
 import { acceptsBooking } from "../lib/bookingOrigin.mjs";
 import {validName} from "../lib/medNotices.mjs";
 import {protect} from "../lib/publicCheckin.mjs";
@@ -93,6 +94,7 @@ export async function receiveCheckins(payload:unknown,secret:string,handled:Set<
       if(!response.messages?.[0]?.id)throw Error("Missing check-in receipt");
     };
     for(const m of healthInboundMessages(payload,c.route.phoneId,c.route.accountId)){
+      if(await consumeLink(pool,c.route,m)){handled.add(m.id);continue;}
       if(await receive(pool,c.key,c.route,m,allowed,reply))handled.add(m.id);
     }
     for(const status of healthDeliveryStatuses(payload,c.route.phoneId,c.route.accountId)){
@@ -197,6 +199,7 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
   const name=req.body?.trialOfferName;
   if(name!==undefined && (!validName(name)||res.locals?.accountBooking))return res.sendStatus(400);
   if(!p)return res.sendStatus(400);
+  const receipt=guestReceipt(req,res,p);
   Reflect.deleteProperty(p,"subscriber");
   if(res.locals?.accountBooking?.subscriber) Object.assign(p,{subscriber:res.locals.accountBooking.subscriber});
   const c=active(checkinMarket(req.body.phone));
@@ -218,7 +221,7 @@ export async function requestWeeklyCheckin(req:Request,res:Response){
       return result.messages?.[0]?.id;
     });
     if(status==="busy")return res.sendStatus(429);
-    return res.status(202).json({status});
+    return res.status(202).json(status==="alreadyPending"?{status:"pending"}:{status,...receipt});
   }catch{
     return res.sendStatus(503);
   }

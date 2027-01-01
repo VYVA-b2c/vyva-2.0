@@ -1,3 +1,4 @@
+import { guestReceipt } from "../lib/serviceLink.mjs";
 import { acceptsBooking } from "../lib/bookingOrigin.mjs";
 import { reportBinding, currentPermission, saveReport, touchState, finishTouch } from "../lib/brainCoach/scheduledReport.mjs";
 import { noPerformance, reportFact, synthetic } from "../../shared/brain-reporting.mjs";
@@ -218,6 +219,7 @@ export async function confirmSchedule(req, res, plan, eligible, request) {
     p.firstName=trialOfferName;
   }
   if (!p) return res.sendStatus(400);
+  const receipt = guestReceipt(req,res,p);
   delete p.subscriber;
   if (res.locals?.accountBooking?.subscriber) p.subscriber = res.locals.accountBooking.subscriber;
   const phone = req.body.phone,
@@ -228,7 +230,7 @@ export async function confirmSchedule(req, res, plan, eligible, request) {
       !(await request(pool, c.key, c.route, phone, p, (body) => send(c, body)))
     )
       return res.sendStatus(429);
-    return res.status(202).json({ status: "pending" });
+    return res.status(202).json({ status: "pending", ...receipt });
   } catch {
     return res.sendStatus(503);
   }
