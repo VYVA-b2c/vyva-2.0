@@ -1,3 +1,5 @@
+import { readAuthSessionCookie } from "../lib/sessionCookie.js";
+import { reserveExpired } from "../lib/sequenceKeys.js";
 import { historyFilters, readGameHistory } from "../lib/brainCoachHistory.js";
 import { personalExercises } from "../lib/brainCoach/exerciseResults.js";
 import { thinkKeys } from "../../shared/thinkTouch.js";
@@ -1684,6 +1686,12 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
   }
 
   const data = parsed.data;
+  if (data.activityType === "sequence_memory" && reserveExpired(req.body?.sequenceReserveUntil)) {
+    if (req.body?.expectedSequenceOwner === req.user?.id && typeof req.body.sequenceReserveUntil === "number"
+        && req.body.sequenceReserveUntil <= Date.now())
+      return res.status(410).json({error:"SEQUENCE_RESERVE_EXPIRED"});
+    return res.sendStatus(400);
+  }
   if (["dual:atomic:v1:", "vyva.trails.v1.", "vyva.listen.v1."].some(prefix => data.clientResultId?.startsWith(prefix))) return res.sendStatus(400);
   if (data.activityType === "dual_task_walk") delete data.metadata.dualCommit;
   if (data.activityType === "dual_task_walk" && req.body.expectedDualOwner !== undefined &&
@@ -1755,6 +1763,7 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
 
     // Only a direct player's own profile can receive a standalone Sequences round.
     // Lock the selection through insert so a concurrent switch cannot change attribution.
+    const rejectedReserve = new Error("Sequence reserve no longer eligible");
     const saved = data.activityType === "sequence_memory"
       ? await db.transaction(async tx => {
           const owner = req.user!.id;
@@ -1765,10 +1774,35 @@ export async function createCognitiveSessionHandler(req: Request, res: Response)
             WHERE u.id = ${owner} AND p.id = u.id
             FOR UPDATE OF u
           `);
-          if (self.rows.length !== 1) return null;
-          return insertSession(tx);
+          if (self.rows.length !== 1 || reserveExpired(req.body?.sequenceReserveUntil)) return null;
+          const until = req.body?.sequenceReserveUntil;
+          if (until === undefined) return insertSession(tx);
+          // A separate statement sees membership changes committed during the owner lock wait.
+          const eligible = async () => {
+            const result = await tx.execute(sql`
+              SELECT u.id FROM users u JOIN profiles p ON p.id = u.active_profile_id
+              WHERE u.id = ${owner} AND p.id = u.id
+                AND u.password_hash NOT LIKE 'revoked:%'
+                AND u.onboarding_intent IS DISTINCT FROM 'admin_deleted_login'
+                AND NOT EXISTS (SELECT 1 FROM profile_memberships m
+                  WHERE m.user_id = u.id AND m.profile_id = p.id
+                    AND m.status = 'active' AND m.role <> 'elder')
+            `);
+            return result.rows.length === 1 && !reserveExpired(until);
+          };
+          if (!await eligible()) return null;
+          const rows = await insertSession(tx);
+          // Throw inside the transaction so a blocked insert cannot leave a late row.
+          if (!await eligible()) throw rejectedReserve;
+          return rows;
+        }).catch(error => {
+          if (error === rejectedReserve) return null;
+          throw error;
         })
       : await insertSession(db);
+    if (!saved && data.activityType === "sequence_memory" && req.body?.expectedSequenceOwner === req.user?.id
+        && typeof req.body.sequenceReserveUntil === "number" && req.body.sequenceReserveUntil <= Date.now())
+      return res.status(410).json({error:"SEQUENCE_RESERVE_EXPIRED"});
     if (!saved) return res.status(409).json({ error: "SEQUENCE_PLAYER_CHANGED" });
     const [session] = saved;
     if (!session && recallRetryKey) {
@@ -2698,6 +2732,22 @@ const router = Router();
 function routeParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
+router.get("/sequences/reserve-key", async (req:Request,res:Response)=>{
+  res.removeHeader("Access-Control-Allow-Origin");
+  res.set("Cross-Origin-Resource-Policy", "same-origin");
+  res.set("Cache-Control","private, no-store");
+  if(process.env.SEQUENCE_RESERVE !== "true") return res.sendStatus(404);
+  const site = req.get("Sec-Fetch-Site");
+  if ((site && site !== "same-origin") || req.get("Sec-Fetch-Mode") === "navigate") return res.sendStatus(403);
+  if (req.get("Authorization") && readAuthSessionCookie(req)) return res.sendStatus(403);
+  if(!req.user?.id) return res.sendStatus(401);
+  try {
+    const {pool}=await import("../db.js");
+    if(!await directProfile(pool,req.user.id)) return res.sendStatus(409);
+    const {sequenceKeys}=await import("../lib/sequenceKeys.js");
+    return res.json(sequenceKeys(req.user.id));
+  } catch { return res.sendStatus(503); }
+});
 router.get("/direct/dual/recovery-key", async (req:Request,res:Response)=>{
   res.set("Cache-Control","private, no-store");
   if(!req.user?.id) return res.sendStatus(401);
