@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { Controls } from "@/voice/guide/controls";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Hand, Mic, type LucideIcon } from "lucide-react";
@@ -108,14 +110,18 @@ export function CanonicalVoiceButton({
 }: CanonicalVoiceButtonProps) {
   const { t } = useTranslation();
   const voice = useOptionalVyvaVoice();
-  const active = voice?.status === "connected" || voice?.isConnecting;
+  const guide = useContext(Controls);
+  const control = agentSlug === "brain-coach" ? guide : null;
+  const active = control ? control.active : voice?.status === "connected" || voice?.isConnecting;
 
   return (
     <button
       type="button"
-      aria-label={active ? t("canonicalControls.touch", "Return to touch mode") : label ?? t("canonicalControls.talk", "Talk to VYVA")}
+      disabled={control?.disabled}
+      aria-label={control ? control.label : active ? t("canonicalControls.touch", "Return to touch mode") : label ?? t("canonicalControls.talk", "Talk to VYVA")}
       data-testid={testId}
       onClick={() => {
+        if (control) return control.click();
         if (!voice) return;
         if (active) {
           voice.stopVoice();

@@ -1,3 +1,4 @@
+import { GuideRoutes, GuideIntro } from "@/voice/guide/GuideRoutes";
 import ScheduledWellness from "./pages/ScheduledWellness";
 import MemberLink from "./pages/MemberLink";
 import ScheduledTouch from "./pages/ScheduledTouch";
@@ -414,6 +415,13 @@ function BrainCoachProgramRoute() {
       onExit={() => navigate("/mind-memory")}
     />
   );
+}
+
+function GuideIntroRoute() {
+  const { activityId } = useParams();
+  const activity = activityId ? getBrainCoachActivity(activityId) : undefined;
+  if (activity?.status !== "active") return <Navigate to="/mind-memory" replace />;
+  return <GuideIntro key={activityId}><BrainCoachActivityRoute /></GuideIntro>;
 }
 
 function BrainCoachActivityRoute({ preview = false }: { preview?: boolean }) {
@@ -1527,15 +1535,17 @@ const App = () => (
                   <Route path="/meds/interactions" element={<AppShell><ServiceGateRoute service="medications"><MedsScreen /></ServiceGateRoute></AppShell>} />
                   <Route path="/meds/refills" element={<AppShell><ServiceGateRoute service="medications"><MedicationRefillsScreen /></ServiceGateRoute></AppShell>} />
                   <Route path="/meds/adherence-report" element={<AppShell><ServiceGateRoute service="adherenceReport"><AdherenceReportScreen /></ServiceGateRoute></AppShell>} />
-                  <Route path="/mind-memory" element={<AppShell><MindMemoryScreen /></AppShell>} />
-                  <Route path="/brain-coach/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
-                  <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
-                  <Route path="/brain-coach/think/tester" element={<Navigate replace to="/brain-coach/think" />} />
-                  <Route path="/brain-coach/think/play/:game" element={<AppShell><TouchPilot /></AppShell>} />
-                  <Route path="/brain-coach/think" element={<AppShell><TouchPilot hub /></AppShell>} />
-                  <Route path="/brain-coach/calm" element={<AppShell><SensesPage /></AppShell>} />
+                  <Route element={<GuideRoutes enabled />}>
+                    <Route path="/mind-memory" element={<AppShell><MindMemoryScreen /></AppShell>} />
+                    <Route path="/brain-coach/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
+                    <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
+                    <Route path="/brain-coach/think/tester" element={<Navigate replace to="/brain-coach/think" />} />
+                    <Route path="/brain-coach/think/play/:game" element={<AppShell><TouchPilot /></AppShell>} />
+                    <Route path="/brain-coach/think" element={<AppShell><TouchPilot hub /></AppShell>} />
+                    <Route path="/brain-coach/calm" element={<AppShell><SensesPage /></AppShell>} />
+                    <Route path="/brain-coach/activity/:activityId" element={<GuideIntroRoute />} />
+                  </Route>
                   <Route path="/brain-coach/program/:programKey" element={<AppShell><BrainCoachProgramRoute /></AppShell>} />
-                  <Route path="/brain-coach/activity/:activityId" element={<BrainCoachActivityRoute />} />
                   <Route path="/mind-memory/cognitive-assessment" element={<AppShell><CognitiveAssessmentHubPage /></AppShell>} />
                   <Route path="/mind-memory/cognitive-assessment/start" element={<AppShell><CognitiveAssessmentRunnerPage /></AppShell>} />
                   <Route path="/mind-memory/cognitive-assessment/report" element={<AppShell><CognitiveAssessmentReportPage /></AppShell>} />
