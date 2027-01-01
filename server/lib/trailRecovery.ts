@@ -14,7 +14,7 @@ const schema=z.object({
   trailScoreVersion:z.literal(2).optional(),
   attempt:z.string().uuid(), scope:z.string(), played:z.string().datetime(),
   offset:int.min(-840).max(840), language:z.enum(["en","es","it","fr","de","pt"]),
-  config:z.string().uuid().nullable(), tier:int.min(1).max(20),
+  config:z.guid().nullable(), tier:int.min(1).max(20),
   kind:z.enum(["numeric","alternating"]), total:int.min(5).max(25),
   par:int.positive().max(600000), elapsed:int.positive().max(2147483647).nullable(),
   correct:int.nonnegative(), errors:int.nonnegative().max(2147483647), abandoned:z.boolean()

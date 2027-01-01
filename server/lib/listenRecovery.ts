@@ -14,7 +14,7 @@ const int=z.number().int();
 const schema=z.object({
   attempt:z.string().uuid(), scope:z.string(), played:z.string().datetime(),
   offset:int.min(-840).max(840), language:z.enum(["en","es","it","fr","de","pt"]),
-  item:z.union([z.string().uuid(),z.string().regex(/^local-listen-[0-9]{1,2}-[0-9]{2}$/)]),
+  item:z.union([z.guid(),z.string().regex(/^local-listen-[0-9]{1,2}-[0-9]{2}$/)]),
   signature:z.string().max(4096),revision:z.literal("listen.mobile.v2"),
   tier:int.min(1).max(20),taps:z.array(z.number().finite().nonnegative()).max(2500),
   choice:z.string().max(20).nullable(),abandoned:z.boolean()

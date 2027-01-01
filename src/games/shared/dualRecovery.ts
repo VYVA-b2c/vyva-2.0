@@ -6,6 +6,11 @@ export const atomicDual = import.meta.env.VITE_DUAL_ATOMIC === "true";
 export function hasDualReceiptId(value: unknown): boolean {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+// Seeded content uses PostgreSQL UUIDs with arbitrary version bits.
+// Keep strict validation for players, attempts and saved session IDs.
+export function hasDualContentId(value: unknown): boolean {
+  return typeof value === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+}
 const prefix = "vyva:dual:pending:v2:";
 const legacy = "vyva:dual:pending:v1:";
 const memory = new Map<string,string>();
@@ -127,7 +132,7 @@ function collect(owner:string,accepted:Uint8Array[]){
       let row=JSON.parse(value);
       if(!key.startsWith(v3)){
         if(!row || !hasDualReceiptId(row.owner) || !hasDualReceiptId(row.resultId) ||
-           !hasDualReceiptId(row.sequenceId) || !Number.isFinite(Date.parse(row.finished)) ||
+           !hasDualContentId(row.sequenceId) || !Number.isFinite(Date.parse(row.finished)) ||
            !fields.every(k=>Object.hasOwn(row,k)) ||
            (key!==legacy+row.owner && key!==prefix+row.owner+":"+row.resultId)) throw Error();
         if(Date.parse(row.finished)+ttl<Date.now()){
@@ -227,7 +232,7 @@ export function protectLegacyDual(publicKey=import.meta.env.VITE_DUAL_LEGACY_PUB
         if(key.startsWith(legacy)||key.startsWith(prefix)){
           const id=row?.resultId;
           const owner=row?.owner;
-          if(!hasDualReceiptId(owner)||!hasDualReceiptId(id)||!hasDualReceiptId(row?.sequenceId)||
+          if(!hasDualReceiptId(owner)||!hasDualReceiptId(id)||!hasDualContentId(row?.sequenceId)||
              !fields.every(k=>Object.hasOwn(row,k))||!Number.isFinite(Date.parse(row.finished))||
              (key!==legacy+owner && key!==prefix+owner+":"+id)||
              JSON.stringify(row,[...fields]).length>512||/[^ -~]/.test(JSON.stringify(row,[...fields]))){
