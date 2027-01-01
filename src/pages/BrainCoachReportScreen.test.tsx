@@ -1,3 +1,4 @@
+import { formatBrainCoachDuration } from "@/lib/brainCoachReport";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -114,7 +115,7 @@ function renderReport(data: unknown = progress) {
       },
     },
   });
-  queryClient.setQueryData(["/api/games/progress?exercises=1", viewer.id, viewer.activeProfileId, viewer.activeProfileRole], data);
+  queryClient.setQueryData(["/api/games/progress?exercises=1&history=1", viewer.id, viewer.activeProfileId, viewer.activeProfileRole], data);
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -298,9 +299,8 @@ describe("my exercise results",()=>{
   it("filters by exercise and keeps each input mode separate",async()=>{
     renderReport({...progress,exercises});
     fireEvent.click(screen.getByText("Full history"));
-    fireEvent.click(await screen.findByText("Exercise results"));
-    expect(screen.getByText("76%")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox"),{target:{value:"number_memory"}});
+    expect(await screen.findByText("76%")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox",{name:"Game"}),{target:{value:"number_memory"}});
     expect(screen.queryByText("76%")).toBeNull();
     expect(screen.getByText("92%")).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Voice"}));
@@ -313,14 +313,13 @@ describe("my exercise results",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Mixed"}));
     expect(screen.queryByText(/Higher in the last 3/)).toBeNull();
     expect(screen.getByText("No score")).toBeTruthy();
-    expect(screen.getByText("Recent results only")).toBeTruthy();
+    expect(screen.getByText(/Recent results only/)).toBeTruthy();
   });
   it("localizes exercise results",async()=>{
     translationState.language="es";
     renderReport({...progress,exercises});
     fireEvent.click(screen.getByText("Historial completo"));
-    fireEvent.click(await screen.findByText("Resultados por ejercicio"));
-    expect(screen.getByRole("button",{name:"Voz"})).toBeTruthy();
+    expect(await screen.findByRole("button",{name:"Voz"})).toBeTruthy();
   });
   it("keeps details off a family profile even with a populated response",async()=>{
     viewer.activeProfileId="relative";
@@ -335,8 +334,7 @@ describe("my exercise results",()=>{
   it("keeps the existing report available on a details error",async()=>{
     renderReport({...progress,exercisesUnavailable:true});
     fireEvent.click(screen.getByText("Full history"));
-    fireEvent.click(await screen.findByText("Exercise results"));
-    expect(screen.getByText(/Results unavailable/)).toBeTruthy();
+    expect(await screen.findByText(/Results unavailable/)).toBeTruthy();
     expect(screen.getByTestId("button-copy-brain-coach-report")).toBeTruthy();
   });
 });
@@ -346,7 +344,55 @@ it("shows Listen Closely points separately from zero accuracy", async () => {
     {activity:"listen_closely",mode:"touch",level:5,metric:"points",value:300,possible:1000,accuracyPct:0,at:"2026-03-02T12:00:00Z"},
   ]}});
   fireEvent.click(screen.getByText("Full history"));
-  fireEvent.click(await screen.findByText("Exercise results"));
-  expect(screen.getByText("300 / 1,000")).toBeTruthy();
+  expect(await screen.findByText("300 / 1,000")).toBeTruthy();
   expect(screen.getByText("Accuracy 0%")).toBeTruthy();
+});
+
+it("rounds exercise results, comparisons and trends upward for display", async () => {
+  renderReport({...progress, exercises:{truncated:false, rows:[
+    {activity:"number_trails",mode:"touch",level:3,metric:"points",value:945,possible:1000,accuracyPct:90.91,at:"2026-03-02T12:00:00Z"},
+    {activity:"word_recall",mode:"touch",level:3,metric:"percent",value:86.01,at:"2026-03-02T11:00:00Z",
+      previous:{at:"2026-02-01T12:00:00Z",value:79.1},
+      trend:{version:"practice-baseline-v1",status:"higher",reference:0.07,recent:0.801,recentCount:3,sessions:8}},
+  ]}});
+  fireEvent.click(screen.getByText("Full history"));
+  expect(await screen.findByText("945 / 1,000")).toBeTruthy();
+  expect(screen.getByText("Accuracy 91%")).toBeTruthy();
+  expect(screen.getByText("87%")).toBeTruthy();
+  expect(screen.getByText(/Previous comparable round.*80%/)).toBeTruthy();
+  expect(screen.getByText(/First 5.*7%.*81%/)).toBeTruthy();
+});
+
+it("keeps missing values absent and rounds recent accuracy up", async () => {
+  const base = { ...progress.history[0], source: "think_touch", difficulty: 2 };
+  renderReport({...progress, history:[
+    {...base, id:"odd", activityType:"odd_one_out_touch", score:null, accuracyPct:null},
+    {...base, id:"seq", activityType:"number_sequence_touch", score:4, accuracyPct:80.01},
+  ]});
+  const recent = await screen.findByTestId("brain-coach-recent-sessions");
+  expect(recent).toHaveTextContent("Level 2 · 4 / 5 · 81%");
+  expect(recent).not.toHaveTextContent("0 / 5");
+  expect(recent).not.toHaveTextContent("0%");
+});
+
+it("rounds partial minutes upward in the report summary", () => {
+  expect(formatBrainCoachDuration(61)).toBe("2 min");
+  expect(formatBrainCoachDuration(3601)).toBe("1 hr 1 min");
+});
+
+it("uses one result list with local dates, level, mode and reset", async () => {
+  renderReport({...progress,exercises});
+  fireEvent.click(screen.getByText("Full history"));
+  await screen.findByText("76%");
+  expect(screen.queryByRole("button",{name:"Sessions"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"Exercise results"})).toBeNull();
+  fireEvent.change(screen.getByRole("combobox",{name:"Level"}),{target:{value:"3"}});
+  expect(screen.queryByText("92%")).toBeNull();
+  fireEvent.change(screen.getByLabelText("From"),{target:{value:"2026-03-05"}});
+  expect(screen.getByText("No games match these filters.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("To"),{target:{value:"2026-03-01"}});
+  expect(screen.getByRole("alert")).toHaveTextContent("Choose an end date");
+  fireEvent.click(screen.getByRole("button",{name:"Clear filters"}));
+  expect(screen.getByText("92%")).toBeVisible();
+  expect(screen.getByText("1 / 3")).toBeVisible();
 });

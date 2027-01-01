@@ -116,10 +116,13 @@ async function transition(db,service,user,input) {
 async function transact(pool,service,actor,profile,from,input){
   if(!enabled() || !Object.hasOwn(purposes,service))return;
   // Retry only aborted transactions. The callback has no external side effects.
-  for(let attempt=0;attempt<3;attempt++){
+  const maxAttempts=5;
+  for(let attempt=0;attempt<maxAttempts;attempt++){
     try{return await attemptLink(pool,service,actor,profile,from,input)}
     catch(err){
-      if(attempt===2 || !['40001','40P01'].includes(err?.code))throw err;
+      if(attempt+1===maxAttempts || !['40001','40P01'].includes(err?.code))throw err;
+      // Release the connection first and let competing confirmations commit.
+      await new Promise(resolve=>setTimeout(resolve, (20+Math.floor(Math.random()*20))*2**attempt));
     }
   }
 }

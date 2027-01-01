@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { Controls } from "@/voice/guide/controls";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +10,7 @@ import { apiFetch } from "@/lib/queryClient";
 function PracticeControls({ profileId, language }: { profileId: string; language: string }) {
   const { t } = useTranslation();
   const voice = useVyvaVoice();
+  const guide = useContext(Controls);
   const { stopPracticeForProfile } = voice;
   useEffect(() => () => stopPracticeForProfile(profileId), [profileId, stopPracticeForProfile]);
   const owns = voice.practiceProfileId === profileId;
@@ -38,7 +41,10 @@ function PracticeControls({ profileId, language }: { profileId: string; language
         {t("voicePractice.controlEnd", "End practice")}
       </button>
     </> : <button type="button" className="vyva-tap rounded-full bg-vyva-purple px-4 text-white" disabled={busy}
-      onClick={() => void voice.startVoice(undefined, undefined, { agentSlug: "brain-coach", practiceProfileId: profileId })}>
+      onClick={() => {
+        guide?.stop();
+        void voice.startVoice(undefined, undefined, { agentSlug: "brain-coach", practiceProfileId: profileId });
+      }}>
       {t("voicePractice.controlStart", "Start voice practice")}
     </button>}
     <p role="status">{status}</p>

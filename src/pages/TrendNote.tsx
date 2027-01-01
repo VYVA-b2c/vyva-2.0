@@ -13,14 +13,16 @@ export function TrendNote({ trend, locale }: { trend: PracticeTrend; locale: key
   const [title, sessions, first, recent, higher, lower, within, building, variable, awaiting, stale, wait] = labels[locale];
   const message = { higher, lower, within, building, variable, awaiting, stale,
     isolated: wait, watch: wait, collecting: wait }[trend.status];
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  // Remove binary noise (e.g. 0.07 * 100) before rounding upward.
+  const wholePercent = (ratio: number) => percent.format(Math.ceil(Number((ratio * 100).toFixed(12))) / 100);
   return (
     <details className="mt-1 text-[16px]">
       <summary className="cursor-pointer py-2 font-semibold">{title} · {message}</summary>
       <p>{sessions} · {trend.sessions}</p>
       {trend.reference != null && trend.recent != null && (
         <p className="tabular-nums">
-          {first} · {percent.format(trend.reference)} · {recent} ({trend.recentCount}) · {percent.format(trend.recent)}
+          {first} · {wholePercent(trend.reference)} · {recent} ({trend.recentCount}) · {wholePercent(trend.recent)}
         </p>
       )}
     </details>

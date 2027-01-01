@@ -65,7 +65,7 @@ const fixture=(service,accountFirst=false)=>{
    return accountLink(req,res,pool);
  };
  const inbound=(text,extra={},route=line)=>consumeLink(pool,route,{text,type:'text',receivedAt:new Date().toISOString(),from:tel,...extra});
- return {p,request,inbound,state,owner,baseline};
+ return {p,request,inbound,state,owner,baseline,pool};
 };
 for(const service of Object.keys(names)){
  for(const accountFirst of [false,true]){
@@ -110,6 +110,29 @@ for(const service of Object.keys(names)){
  await stale.inbound(waiting.message);assert.equal(stale.state.changes,1);
  console.log(service,'demo-first + V2-first OK');
 }
+// Three consecutive serialization aborts used to return HTTP 503.
+for(const code of ['40001','40P01','23505']){
+ const f=fixture('checkin',true);
+ f.state.active=true;
+ const connect=f.pool.connect.bind(f.pool);
+ let count=0,rollbacks=0,released=0;
+ f.pool.connect=async()=>{
+   if(++count>3)return connect();
+   return {release(){released++},async query(sql){
+     if(sql==='rollback'){rollbacks++;return}
+     if(sql.startsWith('begin'))return;
+     throw Object.assign(new Error('synthetic'),{code});
+   }};
+ };
+ const result=await f.request();
+ if(code==='23505'){
+   assert.equal(result,503);assert.equal(count,1);assert.equal(f.state.changes,0);
+ }else{
+   assert.equal(result.state,'waiting');assert.equal(count,4);assert.equal(f.state.changes,1);
+ }
+ assert.equal(rollbacks,Math.min(count,3));assert.equal(released,rollbacks);
+}
+console.log('Bounded retry, rollback and non-retryable errors OK');
 const db={query:async()=>({rows:[{phone:tel,subscription_tier:'free'}]})};
 assert.equal(await accountBooking(db,actor,actor,'+33600000000'),null);
 assert.deepEqual(await accountBooking(db,actor,actor,tel),{});
