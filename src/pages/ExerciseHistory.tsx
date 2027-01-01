@@ -1,3 +1,4 @@
+import { TrendNote } from "./TrendNote";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Mic, Hand, Layers } from "lucide-react";
@@ -99,6 +100,7 @@ export function ExerciseHistory({ data, language, retry, divider, sessions }: Pr
               {row.previous && <p className="mt-1 text-[16px] font-medium">
                 {previous} · {dates.format(new Date(row.previous.at))} · {numbers.format(row.previous.value)}{row.metric === "percent" ? "%" : " / " + row.possible}
               </p>}
+              {row.trend && <TrendNote trend={row.trend} locale={locale} />}
             </li>
           ))}
         </ol>
