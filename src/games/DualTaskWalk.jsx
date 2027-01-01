@@ -255,6 +255,33 @@ function getTapStats(tapLog, sequence) {
   };
 }
 
+// Keep timer updates out of the input and symbol trees. Scoring uses its own clock.
+function RoundBar({ duration, finished }) {
+  const bar = useRef(null);
+  useEffect(() => {
+    const node = bar.current;
+    if (!node || finished || !(duration > 0)) return;
+    if (typeof node.animate === "function") {
+      const animation = node.animate(
+        [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+        { duration, fill: "forwards" },
+      );
+      return () => animation.cancel();
+    }
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, 1 - (Date.now() - start) / duration);
+      node.style.transform = "scaleX(" + remaining + ")";
+      if (!remaining) window.clearInterval(timer);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [duration, finished]);
+  return (
+    <div ref={bar} aria-hidden="true" className="h-full origin-left"
+      style={{ background: BRAND.purple, transform: finished ? "scaleX(0)" : "scaleX(1)" }} />
+  );
+}
+
 function NumberPicker({ value, min, max, onChange, ariaLabel, increaseLabel, decreaseLabel }) {
   const safeValue = Number.isFinite(value) ? value : min;
   const setNext = (nextValue) => onChange(clamp(nextValue, min, max));
@@ -267,32 +294,41 @@ function NumberPicker({ value, min, max, onChange, ariaLabel, increaseLabel, dec
         event.preventDefault();
         setNext(safeValue + (event.deltaY > 0 ? -1 : 1));
       }}
+      role="group"
       aria-label={ariaLabel}
-      role="spinbutton"
-      aria-valuenow={safeValue}
-      aria-valuemin={min}
-      aria-valuemax={max}
     >
       <button
         type="button"
         onClick={() => setNext(safeValue - 1)}
-        className="flex items-center justify-center text-vyva-purple"
+        className="flex touch-manipulation select-none items-center justify-center text-vyva-purple"
         style={{ color: BRAND.purple }}
         aria-label={decreaseLabel}
       >
-        <Minus size={25} strokeWidth={2.5} />
+        <Minus aria-hidden="true" className="pointer-events-none" size={25} strokeWidth={2.5} />
       </button>
-      <div className="flex items-center justify-center border-x text-[30px] font-bold sm:text-[36px]" style={{ borderColor: BRAND.border, color: BRAND.ink }}>
+      <div
+        role="spinbutton"
+        tabIndex={0}
+        aria-label={ariaLabel}
+        aria-valuenow={safeValue}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          setNext(safeValue + (event.key === "ArrowUp" ? 1 : -1));
+        }}
+        className="flex items-center justify-center border-x text-[30px] font-bold sm:text-[36px]" style={{ borderColor: BRAND.border, color: BRAND.ink }}>
         {safeValue}
       </div>
       <button
         type="button"
         onClick={() => setNext(safeValue + 1)}
-        className="flex items-center justify-center text-vyva-purple"
+        className="flex touch-manipulation select-none items-center justify-center text-vyva-purple"
         style={{ color: BRAND.purple }}
         aria-label={increaseLabel}
       >
-        <Plus size={25} strokeWidth={2.5} />
+        <Plus aria-hidden="true" className="pointer-events-none" size={25} strokeWidth={2.5} />
       </button>
     </div>
   );
@@ -379,12 +415,10 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
   const [lastTapResult, setLastTapResult] = useState(null);
   const [symbolsComplete, setSymbolsComplete] = useState(false);
 
-  const [roundProgress, setRoundProgress] = useState(1);
   const [sessionResult, setSessionResult] = useState(previewResult ? RESULT_PREVIEW : null);
   const [isFinalizing, setIsFinalizing] = useState(false);
 
   const symbolIntervalRef = useRef(null);
-  const roundTimerRef = useRef(null);
   const tapWindowRef = useRef(false);
   const roundStartedAtRef = useRef(null);
   const sequenceRef = useRef(null);
@@ -651,9 +685,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
 
   const clearRoundTimers = useCallback(() => {
     if (symbolIntervalRef.current) window.clearInterval(symbolIntervalRef.current);
-    if (roundTimerRef.current) window.clearInterval(roundTimerRef.current);
     symbolIntervalRef.current = null;
-    roundTimerRef.current = null;
   }, []);
 
   const evaluateTapWindow = useCallback((index) => {
@@ -797,7 +829,6 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     setSymbolsComplete(false);
     setLastTapResult(null);
     setSerialFeedback(null);
-    setRoundProgress(1);
     setSessionResult(null);
     setPickerValue(seq.start_number);
     setPickerTouched(false);
@@ -805,10 +836,6 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
 
     const intervalMs = seq.round_duration_ms / seq.symbol_count;
     symbolIntervalRef.current = window.setInterval(advanceSymbol, intervalMs);
-    roundTimerRef.current = window.setInterval(() => {
-      const elapsed = Date.now() - roundStartedAtRef.current;
-      setRoundProgress(clamp(1 - elapsed / seq.round_duration_ms, 0, 1));
-    }, 100);
   }, [advanceSymbol, clearRoundTimers, finishRound]);
 
   const handleContinue = useCallback(async () => {
@@ -1084,7 +1111,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
           <header className="flex shrink-0 items-center gap-4 px-1">
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EDE6F4]">
-              <div className="h-full transition-[width] duration-100" style={{ width: `${roundProgress * 100}%`, background: BRAND.purple }} />
+              <RoundBar duration={Number(currentSequence.round_duration_ms)} finished={symbolsComplete || isFinalizing} />
             </div>
             <p className="shrink-0 text-[15px] font-bold text-[#5B4B71] sm:text-[17px]">
               {Math.min(serial7sStep + 1, serialSteps)}/{serialSteps}
