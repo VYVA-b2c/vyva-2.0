@@ -107,7 +107,7 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
   const fact: Fact = { result: row, session:s.id };
   if (noPerformance(activity)) return fact;
   const accuracy = s.accuracyPct == null || !String(s.accuracyPct).trim() ? null : Number(s.accuracyPct);
-  const eligible = s.difficultyScale === "level" && s.difficulty > 0 && s.difficulty <= 6 &&
+  const eligible = s.difficultyScale === "level" && Number.isInteger(s.difficulty) && s.difficulty > 0 &&
     !meta?.fatigue && !meta?.frustration && !meta?.technicalStop && !meta?.hintUsed &&
     !meta?.hintsUsed && !meta?.assisted && !meta?.voiceAssisted && meta?.baselineEligible !== false &&
     (meta?.quality == null || meta.quality === "valid");
@@ -122,7 +122,7 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
       Object.assign(row, {metric:"points", value:s.score, possible:5});
       if (meta.contentId && meta.contentVersion && s.language && s.clientResultId?.startsWith("think-touch:")) {
         fact.match = JSON.stringify(["think-touch-v1",activity,s.language,s.difficulty,meta.contentId,meta.contentVersion,5]);
-        if (eligible && meta.mode === "touch" && typeof meta.contentVersion === "string")
+        if (eligible && s.difficulty <= 5 && meta.mode === "touch" && typeof meta.contentVersion === "string")
           fact.evidence = { key: JSON.stringify(["think-touch-v1",activity,s.language,s.difficulty,meta.contentVersion]),
             time:s.playedAt.getTime(), correct:s.score, possible:5 };
       }
@@ -141,7 +141,9 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
         typeof correct === "number" && Number.isSafeInteger(correct) && correct >= 0 && correct <= count &&
         Math.round(correct / count * 100) === accuracy) {
       fact.match = JSON.stringify(["memory-touch-v1",activity,s.language,s.difficulty,count,sequence && meta.reverse]);
-      if (eligible) fact.evidence = { key:fact.match, time:s.playedAt.getTime(), correct, possible:count };
+      // Sequence stages 3–8 persist as levels 1, 4, 7, 10, 13, 16 (sequenceProgress.ts).
+      const validStage = forward || (sequence && count >= 3 && count <= 8 && s.difficulty === 1 + (count - 3) * 3);
+      if (eligible && validStage) fact.evidence = { key:fact.match, time:s.playedAt.getTime(), correct, possible:count };
     }
   }
   return fact;

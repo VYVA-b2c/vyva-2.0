@@ -166,3 +166,19 @@ describe("Attention results from standalone games", () => {
       .toMatchObject({metric:"percent",value:75,possible:null});
   });
 });
+
+describe("Sequence trend eligibility", () => {
+  it.each([3,4,5,6,7,8])("matches the recorded level for %i steps", steps => {
+    const samples = Array.from({length:8}, (_,i) => ({
+      ...game, id:"sequence-"+i, clientResultId:"round-"+i,
+      activityType:"sequence_memory", difficulty:1 + 3*(steps-3),
+      playedAt:new Date(now.getTime() - (8-i)*86400000),
+      score:100, accuracyPct:"100",
+      metadata:{sequenceVersion:1,reverse:false,steps,correctCount:steps},
+    }));
+    const read = (input:Session[]) => projectExercises([],input,"self",500,now.getTime()).rows;
+    expect(read(samples)[0].trend).toMatchObject({sessions:8,status:"within"});
+    expect(read(samples.map(s=>({...s,difficulty:s.difficulty+1}))).some(r=>r.trend)).toBe(false);
+    expect(read(samples.map(s=>({...s,activityType:"number_memory"}))).some(r=>r.trend)).toBe(false);
+  });
+});
