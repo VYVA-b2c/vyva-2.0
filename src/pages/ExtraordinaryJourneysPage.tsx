@@ -1,17 +1,20 @@
 import { ArrowLeft, Compass, Mic } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useOptionalProfile } from "@/contexts/ProfileContext";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useLanguage } from "@/i18n";
 import { apiFetch } from "@/lib/queryClient";
 import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
 import {
-  journeyLanguages, journeySettings, journeyTopics, type JourneyChoice, type JourneySettings, type JourneyState,
+  defaultJourneySettings, journeyLanguages, journeySettings, journeyTopics, type JourneyChoice, type JourneySettings, type JourneyState,
 } from "../../shared/extraordinaryJourneys/settings";
+import { VYVA_VOICE_APP_ACTION_EVENT, VYVA_VOICE_FORCE_STOP_EVENT, type VoiceAppAction } from "@/lib/voiceNavigation";
 import { journeyCardCopy } from "./HomeExperiencesPreview";
 
 const endpoint = "/api/extraordinary-journeys";
+const voiceOwner = "extraordinary-journeys";
+const startAction = "voice_journeys_start";
 const languages = { en: "English", fr: "Français", es: "Español", de: "Deutsch", pt: "Português" };
 const inputStyle = "mt-1 min-h-11 w-full rounded-xl border border-current/20 bg-transparent px-3 py-2";
 const primary = "vyva-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 py-3 font-semibold text-white disabled:opacity-60";
@@ -115,15 +118,6 @@ type VoiceStart = {
   conversation_config_override: { agent: { language: JourneySettings["language"] } };
 };
 
-function defaultSettings(language: string): JourneySettings {
-  return {
-    mode_policy: "voice", start_channel: "app",
-    language: journeyLanguages.find((entry) => entry === language) ?? "en",
-    adventure: "surprise", first_journey: null, avoid_topics: [], detail_level: "light",
-    playful_questions: true, schedule: { kind: "on_demand", start_date: null, end_date: null },
-  };
-}
-
 function Journeys() {
   const { language, t } = useLanguage();
   const copy = translations[language] ?? translations.en;
@@ -196,7 +190,7 @@ function Journeys() {
   }
 
   async function start() {
-    if (stop.current || !state?.settings) return;
+    if (stop.current || !state) return;
     let ended = false;
     let granted = false;
     let voice: VoiceSession | undefined;
@@ -214,6 +208,7 @@ function Journeys() {
       }
     };
     stop.current = end;
+    window.dispatchEvent(new CustomEvent(VYVA_VOICE_FORCE_STOP_EVENT, { detail: { requester: voiceOwner } }));
     setNotice("");
     setPhase("connecting");
     try {
@@ -250,6 +245,36 @@ function Journeys() {
     }
   }
 
+  // Someone who asked for a journey by voice carries on by voice. Opening the page by touch waits for the button.
+  const startRef = useRef(start);
+  startRef.current = start;
+  const ready = Boolean(state);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const askedByVoice = (location.state as { voiceActionId?: string } | null)?.voiceActionId === startAction;
+  useEffect(() => {
+    if (!ready || !askedByVoice) return;
+    navigate(location.pathname, { replace: true, state: null });
+    void startRef.current();
+  }, [ready, askedByVoice, navigate, location.pathname]);
+
+  useEffect(() => {
+    const begin = (event: Event) => {
+      if ((event as CustomEvent<VoiceAppAction>).detail?.id !== startAction) return;
+      setDraft(null);
+      void startRef.current();
+    };
+    const yieldVoice = (event: Event) => {
+      if ((event as CustomEvent<{ requester?: string }>).detail?.requester !== voiceOwner) stop.current?.();
+    };
+    window.addEventListener(VYVA_VOICE_APP_ACTION_EVENT, begin);
+    window.addEventListener(VYVA_VOICE_FORCE_STOP_EVENT, yieldVoice);
+    return () => {
+      window.removeEventListener(VYVA_VOICE_APP_ACTION_EVENT, begin);
+      window.removeEventListener(VYVA_VOICE_FORCE_STOP_EVENT, yieldVoice);
+    };
+  }, []);
+
   return (
     <main className={`min-h-[calc(100svh-112px)] ${isDark ? "bg-[#160D1C] text-[#F7F0FF]" : "vyva-light-surface text-[#241C30]"}`}>
       <div className="vyva-home-master-fixed-type mx-auto max-w-[760px] px-4 pb-8 pt-5 sm:px-7">
@@ -271,12 +296,12 @@ function Journeys() {
             {phase !== "idle" && <p role="status">{phase === "connecting" ? copy.connecting : copy.onCall}</p>}
             {phase !== "idle" ? (
               <button type="button" className={primary} onClick={() => stop.current?.()}>{copy.end}</button>
-            ) : state.settings && (
+            ) : (
               <button type="button" className={primary} onClick={start}><Mic size={18} aria-hidden="true" />{card.start}</button>
             )}
-            {phase === "idle" && <button type="button" className={state.settings ? secondary : primary} onClick={() => {
+            {phase === "idle" && <button type="button" className={secondary} onClick={() => {
               setNotice("");
-              setDraft(state.settings ?? defaultSettings(language));
+              setDraft(state.settings ?? defaultJourneySettings(language));
               setChosen(Boolean(state.settings));
               setStep("adventure");
             }}>{state.settings ? card.edit : copy.setup}</button>}

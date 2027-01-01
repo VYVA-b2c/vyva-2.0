@@ -38,6 +38,7 @@ const app = express();
 app.use(`${endpoint}/provider`, extraordinaryJourneysProviderRouter);
 app.use(express.json(), (req, _res, next) => {
   req.user = { id: req.get("x-test-account") ?? "owner" };
+  req.language = req.get("x-vyva-language");
   next();
 });
 app.use(endpoint, extraordinaryJourneysRouter);
@@ -69,6 +70,10 @@ beforeEach(() => {
   fake.query.mockReset().mockImplementation(async (sql: string, values: string[] = []) => {
     const [key, a, b] = values;
     if (/^(begin|commit|rollback|set local)/.test(sql)) return { rows: [] };
+    if (sql.includes("insert into public.b2c_journey_preferences") && sql.includes("do nothing")) {
+      if (!preferences.has(key)) preferences.set(key, { settings: {} as JourneySettings, next_destination: null, keep_names: true });
+      return { rows: [] };
+    }
     if (sql.includes("insert into public.b2c_journey_preferences")) {
       preferences.set(key, { next_destination: null, keep_names: true, ...preferences.get(key), settings: a as unknown as JourneySettings });
       return { rows: [] };
@@ -254,4 +259,20 @@ test("every catalogue journey can be found in the notes", () => {
     expect(journeySettings.safeParse({ ...settings, first_journey: key }).success, key).toBe(true);
     if (!hidden) expect(Object.keys(labels!), key).toEqual(["fr", "es", "de", "pt", "it"]);
   }
+});
+
+test("starts without setup so VYVA asks where to go, and still remembers a destination", async () => {
+  vi.stubEnv("VYVA_B2C_JOURNEYS_TEST_OWNER", "newcomer");
+  const start = () => request(app).post(`${endpoint}/session`)
+    .set({ "x-vyva-language": "es", "x-test-account": "newcomer" }).expect(200);
+  const { body: voice } = await start();
+  expect(voice.conversation_config_override.agent.language).toBe("es");
+  expect(voice.dynamic_variables).toMatchObject({
+    adventure: "none", surprise_journey: "no", destination: "none", historical_personality: "none", avoid_topics: "none",
+  });
+  expect((await request(app).get(endpoint).set("x-test-account", "newcomer")).body).toMatchObject({ enabled: true, settings: null });
+  await request(app).post(`${endpoint}/provider/interests`).set(toolHeaders(voice.dynamic_variables.secret__time_machine_session))
+    .send({ conversation_id: "conv_123", request_id: "save-1", kind: "place", label: "Kyoto", participant_asked: true })
+    .expect(200, { status: "saved" });
+  expect((await start()).body.dynamic_variables).toMatchObject({ destination: "Kyoto", surprise_journey: "no" });
 });

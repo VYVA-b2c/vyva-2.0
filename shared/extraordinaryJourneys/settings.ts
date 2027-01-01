@@ -46,6 +46,15 @@ export type JourneyState = {
   lastResult: { status: JourneyOutcome; durationSeconds: number } | null;
 };
 
+export function defaultJourneySettings(language?: string): JourneySettings {
+  return {
+    mode_policy: "voice", start_channel: "app",
+    language: journeyLanguages.find((entry) => entry === language) ?? "en",
+    adventure: "surprise", first_journey: null, avoid_topics: [], detail_level: "light",
+    playful_questions: true, schedule: { kind: "on_demand", start_date: null, end_date: null },
+  };
+}
+
 export function journeyDateEligible(schedule: JourneySettings["schedule"], today: string) {
   return (!schedule.start_date || today >= schedule.start_date) &&
     (!schedule.end_date || today <= schedule.end_date);

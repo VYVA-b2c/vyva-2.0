@@ -469,3 +469,20 @@ describe("voice navigation actions", () => {
     expect(refill?.requiresConfirmation).toBe(true);
   });
 });
+
+describe("Extraordinary Journeys by voice", () => {
+  it.each([
+    "Take me to Extraordinary Journeys", "I'd like to travel through time",
+    "Abre Viajes extraordinarios", "Quiero viajar en el tiempo", "Ouvre les Voyages extraordinaires", "Je veux remonter le temps",
+    "Öffne Außergewöhnliche Reisen", "Aussergewöhnliche Reisen bitte", "Abre Viagens extraordinárias", "Apri Viaggi straordinari",
+  ])("opens journeys for %s", (text) => {
+    expect(actionForVoiceUtterance(text)).toMatchObject({ id: "voice_journeys_start", route: "/extraordinary-journeys" });
+    expect(homeSubflowForVoiceUtterance(text)).toBeNull();
+    expect(homeIntentForVoiceUtterance(text)).toBeNull();
+  });
+
+  it("leaves real trips and social requests alone", () => {
+    expect(routeForVoiceUtterance("I need a taxi for my trip to the hospital")).toBe("/concierge");
+    expect(actionForVoiceToolCall({ domain: "social" })?.route).toBe("/social-rooms");
+  });
+});

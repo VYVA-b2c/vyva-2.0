@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { JourneySettings, JourneyState } from "../../shared/extraordinaryJourneys/settings";
 import { setLanguage } from "@/i18n";
+import { VYVA_VOICE_FORCE_STOP_EVENT } from "@/lib/voiceNavigation";
 import ExtraordinaryJourneysPage from "./ExtraordinaryJourneysPage";
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), startSession: vi.fn() }));
@@ -19,8 +20,8 @@ let state: JourneyState;
 let microphone: ReturnType<typeof vi.fn>;
 const originalMedia = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
 
-function renderPage() {
-  return render(<MemoryRouter><ExtraordinaryJourneysPage /></MemoryRouter>);
+function renderPage(state?: object) {
+  return render(<MemoryRouter initialEntries={[{ pathname: "/extraordinary-journeys", state }]}><ExtraordinaryJourneysPage /></MemoryRouter>);
 }
 
 beforeEach(() => {
@@ -117,4 +118,30 @@ test("offers people to meet under their name in the app language", async () => {
   expect(screen.getByText("Kleopatra")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
   await waitFor(() => expect(state.settings).toMatchObject({ adventure: "people", first_journey: "cleopatra" }));
+});
+
+test("by touch, offers the journey and the preferences without setup and waits for the button", async () => {
+  mocks.startSession.mockResolvedValue({ endSession: vi.fn(async () => {}) });
+  const others = vi.fn();
+  window.addEventListener(VYVA_VOICE_FORCE_STOP_EVENT, others);
+  renderPage();
+  const start = await screen.findByRole("button", { name: "Start a journey" });
+  expect(screen.getByRole("button", { name: "Choose your preferences" })).toBeInTheDocument();
+  expect(microphone).not.toHaveBeenCalled();
+  fireEvent.click(start);
+  await screen.findByText("Journey in progress");
+  expect(others).toHaveBeenCalledOnce();
+  expect(mocks.apiFetch.mock.calls.some(([path]) => path.endsWith("/preferences"))).toBe(false);
+  window.removeEventListener(VYVA_VOICE_FORCE_STOP_EVENT, others);
+});
+
+test("by voice, starts once on arrival and gives way when another voice starts", async () => {
+  const endSession = vi.fn(async () => {});
+  mocks.startSession.mockResolvedValue({ endSession });
+  renderPage({ voiceActionId: "voice_journeys_start" });
+  await screen.findByText("Journey in progress");
+  act(() => void window.dispatchEvent(new CustomEvent(VYVA_VOICE_FORCE_STOP_EVENT, { detail: { requester: "companion" } })));
+  await screen.findByRole("button", { name: "Start a journey" });
+  expect(endSession).toHaveBeenCalledOnce();
+  expect(mocks.startSession).toHaveBeenCalledOnce();
 });

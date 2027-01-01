@@ -5,7 +5,7 @@ import { pool } from "../db.js";
 import { getActiveProfileContext } from "../lib/profileAccess.js";
 import { requireEntitlement } from "../middleware/entitlements.js";
 import {
-  journeyDateEligible, journeySettings, type JourneySettings,
+  defaultJourneySettings, journeyDateEligible, journeySettings, type JourneySettings,
 } from "../../shared/extraordinaryJourneys/settings.js";
 import { initialJourney, publicJourneyChoices } from "../lib/extraordinaryJourneys/catalogue.js";
 import { hash, journeyProviderConfig, providerToken, readJourneyCallback, secretMatches, signedJourneySession } from "../lib/extraordinaryJourneys/provider.js";
@@ -34,7 +34,8 @@ function safeRoute(handler: RequestHandler): RequestHandler {
   };
 }
 
-type PreferenceRow = { settings: JourneySettings; next_destination: string | null; keep_names: boolean };
+// Settings stay empty until the person saves their own, so VYVA asks where to go.
+type PreferenceRow = { settings: JourneySettings | Record<string, never>; next_destination: string | null; keep_names: boolean };
 async function preferences(profileId: string) {
   const { rows: [row] } = await pool.query<PreferenceRow>(
     "select settings, next_destination, keep_names from public.b2c_journey_preferences where profile_id = $1", [profileId],
@@ -68,7 +69,7 @@ extraordinaryJourneysRouter.get("/", safeRoute(async (req, res) => {
       order by created_at desc limit 1`, [profileId]),
   ]);
   res.json({
-    enabled: true, settings: record?.settings ?? null, choices: publicJourneyChoices(),
+    enabled: true, settings: journeySettings.safeParse(record?.settings).data ?? null, choices: publicJourneyChoices(),
     nextDestination: record?.next_destination ?? null, lastResult: lastResult ?? null,
   });
 }));
@@ -104,17 +105,21 @@ extraordinaryJourneysRouter.post("/session", safeRoute(async (req, res, next) =>
   const [record, { rows: [profile] }] = await Promise.all([
     preferences(profileId), pool.query<{ timezone: string | null }>("select timezone from public.profiles where id = $1", [profileId]),
   ]);
-  const checked = journeySettings.safeParse(record?.settings);
-  if (!checked.success) return void res.status(409).json({ code: "preferences_required" });
-  const settings = checked.data;
+  const saved = journeySettings.safeParse(record?.settings).data;
+  const settings = saved ?? defaultJourneySettings(req.language);
   if (!journeyDateEligible(settings.schedule, profileDate(profile?.timezone))) {
     return void res.status(409).json({ code: "outside_dates" });
   }
-  const titles = record.keep_names ? await listJourneyTitles(pool, profileId) : [];
-  const journey = initialJourney(settings, record.next_destination, titles);
+  const titles = record?.keep_names ? await listJourneyTitles(pool, profileId) : [];
+  const next = record?.next_destination ?? null;
+  const journey = saved || next ? initialJourney(settings, next, titles) : undefined;
   const connection = await signedJourneySession(config);
   if (!connection) return void res.status(503).json({ code: "journeys_unavailable" });
   const token = randomBytes(32).toString("base64url");
+  if (!record) {
+    await pool.query(`insert into public.b2c_journey_preferences (profile_id, settings) values ($1, '{}'::jsonb)
+      on conflict (profile_id) do nothing`, [profileId]);
+  }
   await pool.query(`insert into public.b2c_journey_sessions (conversation_id, profile_id, token_hash, expires_at)
     values ($1, $2, $3, now() + interval '75 minutes')`, [connection.conversationId, profileId, hash(token)]);
   const variables = journey?.variables;
