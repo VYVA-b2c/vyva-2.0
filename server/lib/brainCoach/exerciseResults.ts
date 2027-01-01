@@ -103,7 +103,13 @@ function standaloneFact(s: CognitiveSessionIndexRow): Fact | null {
   const response = meta?.responseMode ?? meta?.response_mode ?? (legacyListening ? "touch" : meta?.mode);
   if (response != null && !["mixed","voice","audio","touch","screen","keypad"].includes(String(response))) return null;
   const mode = response === "mixed" ? "mixed" : response === "voice" || response === "audio" ? "voice" : "touch";
-  const row = result(activity, mode, s.playedAt, s.difficulty);
+  // Display only. Keep the stored difficulty in comparison keys and trend eligibility.
+  const steps = meta?.steps;
+  const staged = activity === "sequence_memory" && s.source === "memory_game" &&
+    mode === "touch" && s.difficultyScale === "level" && meta?.sequenceVersion === 1 &&
+    typeof steps === "number" && Number.isInteger(steps) && steps >= 3 && steps <= 8 &&
+    s.difficulty === 1 + 3 * (steps - 3);
+  const row = result(activity, mode, s.playedAt, staged ? steps - 2 : s.difficulty);
   const fact: Fact = { result: row, session:s.id };
   if (noPerformance(activity)) return fact;
   const accuracy = s.accuracyPct == null || !String(s.accuracyPct).trim() ? null : Number(s.accuracyPct);
