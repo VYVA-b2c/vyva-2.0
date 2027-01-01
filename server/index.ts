@@ -1,3 +1,4 @@
+import { bookingPaths, bookingCors } from "./lib/bookingOrigin.mjs";
 import { medLog } from "./routes/medLog.mjs";
 import { resolveDomainAccess as medAccess } from "./lib/caregiverDomainAccess.js";
 import { scanGate, scanMedicine } from "./routes/medScan.mjs";
@@ -265,7 +266,10 @@ app.post(medScanPath, medScanCors, scanGate,
     if (error) { res.sendStatus(413); return; }
     next();
   }), (req,res) => scanMedicine(req,res,pool));
-app.use(cors());
+app.all(bookingPaths, bookingCors);
+const defaultCors = cors();
+app.use((req, res, next) => res.locals.publicBookingCors
+  ? next() : defaultCors(req, res, next));
 app.use(languageMiddleware);
 
 // ElevenLabs signs the exact request bytes, so this must run before the global JSON parser.

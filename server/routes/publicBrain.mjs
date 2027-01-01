@@ -1,3 +1,4 @@
+import { acceptsBooking } from "../lib/bookingOrigin.mjs";
 import { reportBinding, currentPermission, saveReport, touchState, finishTouch } from "../lib/brainCoach/scheduledReport.mjs";
 import { noPerformance, reportFact, synthetic } from "../../shared/brain-reporting.mjs";
 import { validName } from "../lib/medNotices.mjs";
@@ -208,13 +209,7 @@ export async function confirmBrain(req, res) {
 }
 export async function confirmSchedule(req, res, plan, eligible, request) {
   res.set("Cache-Control", "no-store");
-  if (
-    (!res.locals?.accountBooking &&
-      req.get("origin") !== "https://vyva-demo.mokadigital.chatgpt.site" &&
-      !(req.path === "/api/public/med/confirm" && req.get("origin") === "https://start.vyva.life")) ||
-    !req.is("application/json")
-  )
-    return res.sendStatus(403);
+  if (!acceptsBooking(req, res)) return res.sendStatus(403);
   const {trialOfferName,...body} = req.body ?? {};
   const p = plan(body);
   if (trialOfferName !== undefined) {
