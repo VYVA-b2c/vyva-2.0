@@ -1,3 +1,4 @@
+import { reservedGuide } from "./brainGuide.js";
 import type { Request, Response } from "express";
 import { getSocialRoomBySlug, resolveSocialRoomSlug } from "../lib/socialRoomsSeed.js";
 import { isDrAiAgentSlug, resolveDrAiVoiceAccess } from "../lib/drAiVoiceFeature.js";
@@ -386,6 +387,7 @@ export async function conversationReadinessHandler(req: Request, res: Response) 
 
   if (sendDrAiDisabledResponse(req, res, resolved.resolvedSlug)) return;
 
+  if (reservedGuide(resolved.agentId)) return res.sendStatus(403);
   if (!resolved.agentId) {
     return sendMissingAgentResponse(res, { agentSlug, roomSlug, resolved });
   }
@@ -423,6 +425,7 @@ export async function conversationTokenHandler(req: Request, res: Response) {
 
   if (sendDrAiDisabledResponse(req, res, resolved.resolvedSlug)) return;
 
+  if (reservedGuide(resolved.agentId)) return res.sendStatus(403);
   if (!resolved.agentId) {
     return sendMissingAgentResponse(res, { agentSlug: agent_slug, roomSlug: room_slug, resolved });
   }
