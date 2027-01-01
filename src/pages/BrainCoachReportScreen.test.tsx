@@ -307,7 +307,8 @@ describe("my exercise results",()=>{
     expect(screen.queryByText("92%")).toBeNull();
     expect(screen.getByText("1 / 3")).toBeTruthy();
     fireEvent.click(screen.getByText(/Higher in the last 3/));
-    expect(screen.getByText(/First 5.*40%.*80%/)).toBeTruthy();
+    expect(screen.getByText("First 5").parentElement).toHaveTextContent("40%");
+    expect(screen.getByText("Recent (3)").parentElement).toHaveTextContent("80%");
     expect(screen.getByText(/Previous comparable round.*0 \/ 3/)).toBeTruthy();
     expect(screen.getByText("Participation only")).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Mixed"}));

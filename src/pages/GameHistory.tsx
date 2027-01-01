@@ -1,3 +1,5 @@
+import { SlidersHorizontal, X } from "lucide-react";
+import { GameChart, SessionDays, chartCopy } from "./SessionDays";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -135,13 +137,20 @@ const copy = {
   ],
 };
 export function mixedLabel(language: string) {
-  const labels: Record<string,string> = { es:"Mixto", fr:"Mixte", de:"Gemischt", pt:"Misto", it:"Misto" };
+  const labels: Record<string, string> = {
+    es: "Mixto",
+    fr: "Mixte",
+    de: "Gemischt",
+    pt: "Misto",
+    it: "Misto",
+  };
   return labels[language.split("-")[0]] ?? "Mixed";
 }
 export function historyCopy(language: string) {
   return copy[language.split("-")[0] as keyof typeof copy] ?? copy.en;
 }
-type HistoryPage = {
+export type HistoryPage = {
+  breakdown?: { game: string; count: number }[];
   games: string[];
   levels: number[];
   size: number;
@@ -267,51 +276,85 @@ export function GameHistory({
     results.current?.focus();
     results.current?.scrollIntoView?.({ block: "start" });
   }
+  const [expanded, setExpanded] = useState(false);
+  const filterCount = Object.values(filters).filter(Boolean).length;
   const start = (page - 1) * (data?.size ?? 0);
   return (
-    <div className="pb-4 text-base">
-      <div className="grid grid-cols-2 gap-3 font-semibold [@media(max-width:390px)]:grid-cols-1">
-        <div className="col-span-full min-w-0">
-          {select(
-            "game",
-            game,
-            (data?.games ?? [])
-              .map((k) => [k, label(k)] as [string, string])
-              .sort((a, b) => a[1].localeCompare(b[1], language)),
-          )}
-        </div>
-        {select(
-          "level",
-          level,
-          (data?.levels ?? []).map((n) => [String(n), String(n)]),
+    <div className="pb-4 text-base [overflow-wrap:anywhere]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className={action + " inline-flex items-center gap-2"}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          {chartCopy(language)[3]}
+          {filterCount ? " (" + filterCount + ")" : ""}
+        </button>
+        {data && !invalidRange && !isError && !isPlaceholderData && data.sessions.length > 0 && (
+          <span role="status" className="font-medium tabular-nums opacity-80">
+            {start + 1}–{start + data.sessions.length} {of} {data.total}
+          </span>
         )}
-        {select("mode", mode, [
-          ["touch", "Touch"],
-          ["voice", voice],
-          ["mixed", mixed],
-        ])}
-        {(["from", "to"] as const).map((key) => (
-          <label key={key} className="min-w-0">
-            {key === "from" ? from : to}
-            <input
-              type="date"
-              className={control}
-              value={filters[key]}
-              onChange={(e) => update(key, e.target.value)}
-            />
-          </label>
-        ))}
+        {filters.game && !expanded && (
+          <button
+            type="button"
+            className="flex min-h-11 items-center gap-2 rounded-full bg-purple-400/10 px-3 font-semibold"
+            onClick={() => update("game", "")}
+            aria-label={clear + " · " + label(filters.game)}
+          >
+            {label(filters.game)}
+            <X size={17} aria-hidden="true" />
+          </button>
+        )}
+        {filterCount > 0 && (
+          <button
+            type="button"
+            className="min-h-11 font-bold underline"
+            onClick={() => {
+              setFilters(reset);
+              setPage(1);
+            }}
+          >
+            {clear}
+          </button>
+        )}
       </div>
-      <button
-        type="button"
-        className="min-h-12 font-bold underline"
-        onClick={() => {
-          setFilters(reset);
-          setPage(1);
-        }}
-      >
-        {clear}
-      </button>
+      {expanded && (
+        <div className="mb-4 grid grid-cols-2 gap-3 font-semibold [@media(max-width:390px)]:grid-cols-1">
+          <div className="col-span-full min-w-0">
+            {select(
+              "game",
+              game,
+              (data?.games ?? [])
+                .map((k) => [k, label(k)] as [string, string])
+                .sort((a, b) => a[1].localeCompare(b[1], language)),
+            )}
+          </div>
+          {select(
+            "level",
+            level,
+            (data?.levels ?? []).map((n) => [String(n), String(n)]),
+          )}
+          {select("mode", mode, [
+            ["touch", "Touch"],
+            ["voice", voice],
+            ["mixed", mixed],
+          ])}
+          {(["from", "to"] as const).map((key) => (
+            <label key={key} className="min-w-0">
+              {key === "from" ? from : to}
+              <input
+                type="date"
+                className={control}
+                value={filters[key]}
+                onChange={(e) => update(key, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      )}
       <div ref={results} tabIndex={-1} className="scroll-mt-24">
         {invalidRange ? (
           <p role="alert">{invalid}</p>
@@ -330,43 +373,26 @@ export function GameHistory({
           <p role="status">{loading}</p>
         ) : (
           <>
-            <p className="font-semibold" role="status">
-              {data.total
-                ? start +
-                  1 +
-                  "–" +
-                  (start + data.sessions.length) +
-                  " " +
-                  of +
-                  " " +
-                  data.total
-                : empty}
-            </p>
-            <ul className={"divide-y " + divider}>
-              {data.sessions.map((s) => (
-                <li key={s.id} className="py-3">
-                  <p className="text-[18px] font-bold leading-tight">
-                    {label(s.game)} · {s.mode === "voice" ? voice : s.mode === "mixed" ? mixed : "Touch"}
-                  </p>
-                  <p className="mt-1 font-semibold">
-                    {[
-                      s.level != null ? level + " " + s.level : null,
-                      !s.finished ? incomplete : null,
-                      s.correct != null ? s.correct + " / 5" : null,
-                      s.accuracy != null ? s.accuracy + "%" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  <time className="font-medium opacity-85" dateTime={s.played}>
-                    {new Date(s.played).toLocaleString(language, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </time>
-                </li>
-              ))}
-            </ul>
+            <GameChart
+              data={data}
+              language={language}
+              label={label}
+              choose={(key) => {
+                update("game", key);
+                setExpanded(false);
+              }}
+            />
+            {data.total === 0 && <p role="status">{empty}</p>}
+            <SessionDays
+              data={data}
+              language={language}
+              label={label}
+              divider={divider}
+              level={level}
+              voice={voice}
+              mixed={mixed}
+              incomplete={incomplete}
+            />
             {data.total > data.size && (
               <div className="flex flex-wrap justify-between gap-2">
                 <button

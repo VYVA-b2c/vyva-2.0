@@ -58,10 +58,13 @@ export async function readGameHistory(
         and ($5::int is null or level=$5)
         and ($6::timestamptz is null or played>=$6)
         and ($7::timestamptz is null or played<$7)
+    ), distribution as (
+      select game, count(*)::int as count from matches group by game
     ), page_rows as (
       select * from matches order by played desc,id desc limit $8 offset $9
     )
     select (select count(*)::int from matches) as total,
+      coalesce((select json_agg(d order by d.count desc,d.game) from distribution d),'[]') as breakdown,
       coalesce((select json_agg(p order by played desc,id desc) from page_rows p),'[]') as sessions,
       coalesce((select json_agg(distinct game order by game) from games),'[]') as games,
       coalesce((select json_agg(distinct level order by level) from games where level is not null),'[]') as levels

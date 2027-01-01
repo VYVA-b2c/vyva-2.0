@@ -69,12 +69,13 @@ it("shows zero, pages older results and resets the page when filtering", async (
   setup();
   expect(await screen.findByText("Level 5 · 0 / 5 · 0%")).toBeVisible();
   fireEvent.click(screen.getByText("Next"));
-  expect(await screen.findByText("Voice practice · Voice")).toBeVisible();
+  expect(await screen.findByText("Voice practice")).toBeVisible();
   expect(screen.queryByText(/0%/)).toBeNull();
+  fireEvent.click(screen.getByText("Filters"));
   fireEvent.change(screen.getByRole("combobox", { name: "Game" }), {
     target: { value: "riddles_touch" },
   });
-  await screen.findByText("Riddles · Touch");
+  await screen.findByText("Riddles", { selector: "strong" });
   fireEvent.change(screen.getByRole("combobox", { name: "Level" }), {
     target: { value: "5" },
   });
@@ -90,6 +91,7 @@ it("validates the local date range and clears empty filters", async () => {
   );
   setup();
   await screen.findByText("No games match these filters.");
+  fireEvent.click(screen.getByText("Filters"));
   fireEvent.change(screen.getByLabelText("From"), {
     target: { value: "2026-03-29" },
   });
@@ -116,13 +118,50 @@ it("recovers after a failed request", async () => {
     .mockResolvedValueOnce(Response.json(data));
   setup();
   fireEvent.click(await screen.findByText("Try again"));
-  expect(await screen.findByText("Riddles · Touch")).toBeVisible();
+  expect(await screen.findByText("Riddles")).toBeVisible();
 });
 it("keeps mixed input individually filterable", async () => {
   vi.mocked(apiFetch).mockImplementation(async () =>
-    Response.json({...data,sessions:[{...data.sessions[0],mode:"mixed",game:"number_memory"}]}));
+    Response.json({
+      ...data,
+      sessions: [{ ...data.sessions[0], mode: "mixed", game: "number_memory" }],
+    }),
+  );
   setup();
-  await screen.findByText(/ · Mixed/);
-  fireEvent.change(screen.getByRole("combobox",{name:"Mode"}),{target:{value:"mixed"}});
-  await waitFor(()=>expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toContain("mode=mixed"));
+  await screen.findByText("Mixed");
+  fireEvent.click(screen.getByText("Filters"));
+  fireEvent.change(screen.getByRole("combobox", { name: "Mode" }), {
+    target: { value: "mixed" },
+  });
+  await waitFor(() =>
+    expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toContain("mode=mixed"),
+  );
+});
+it("charts all matches and filters from the legend without hiding individual attempts", async () => {
+  vi.mocked(apiFetch).mockImplementation(async () =>
+    Response.json({
+      ...data,
+      total: 80,
+      breakdown: [
+        { game: "riddles_touch", count: 63 },
+        { game: "voice_practice", count: 17 },
+      ],
+      sessions: [
+        data.sessions[0],
+        { ...data.sessions[0], id: "retry", level: 3 },
+      ],
+    }),
+  );
+  setup();
+  const chart = await screen.findByRole("figure");
+  expect(chart).toHaveTextContent("80");
+  expect(screen.queryByRole("combobox")).toBeNull();
+  fireEvent.click(screen.getByText("2 rounds"));
+  expect(screen.getByText(/Level 3/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Voice practice.*17/ }));
+  await waitFor(() =>
+    expect(vi.mocked(apiFetch).mock.calls.at(-1)?.[0]).toContain(
+      "game=voice_practice",
+    ),
+  );
 });
