@@ -3,8 +3,22 @@ import type {
   Conversation as Session,
 } from "@elevenlabs/client";
 import { apiFetch } from "@/lib/queryClient";
+import type { LanguageCode } from "@/i18n/languages";
 import { draftConnector } from "./transport";
 import type { Connect } from "./GuideRoutes";
+
+// The published agent greets people for a scheduled call. In the app, the guide
+// opens with its own greeting and says it is an AI assistant, like every session.
+export const greetings: Record<LanguageCode, string> = {
+  en: "Hello! I'm your VYVA Brain Coach, an AI assistant. What would you like to explore today?",
+  es: "¡Hola! Soy tu Brain Coach de VYVA, un asistente de inteligencia artificial. ¿Qué te apetece ejercitar hoy?",
+  fr: "Bonjour ! Je suis votre Brain Coach VYVA, un assistant d’intelligence artificielle. Qu’aimeriez-vous découvrir aujourd’hui ?",
+  de: "Hallo! Ich bin dein Brain Coach von VYVA, ein KI-Assistent. Worauf hast du heute Lust?",
+  it: "Ciao! Sono il tuo Brain Coach di VYVA, un assistente di intelligenza artificiale. Cosa ti va di allenare oggi?",
+  pt: "Olá! Sou o seu Brain Coach da VYVA, um assistente de inteligência artificial. O que gostaria de exercitar hoje?",
+};
+// The shared agent allows hour-long scheduled sessions. Keep a guide visit short.
+export const GUIDE_LIMIT_MS = 15 * 60000;
 
 type Start = (options: PartialOptions) => Promise<Session>;
 async function startSDK(options: PartialOptions) {
@@ -52,7 +66,14 @@ export function authenticatedGuide(
       response = await authorize();
     }
     if (!response.ok) throw new Error("unavailable");
-    const { signed_url } = await response.json();
+    const { signed_url, mode } = await response.json();
+    const shared = mode === "in_app_guide";
+    if (
+      (mode !== undefined && !shared) ||
+      (shared && !Object.hasOwn(greetings, language))
+    )
+      throw new Error("unavailable");
+    const spoken = language as LanguageCode;
     const target = new URL(signed_url);
     if (
       target.origin !== "wss://api.elevenlabs.io" ||
@@ -71,21 +92,27 @@ export function authenticatedGuide(
       throw new Error("unavailable");
     let active: Session | undefined,
       closed = false,
-      muted = false;
+      muted = false,
+      limit: ReturnType<typeof setTimeout> | undefined;
     const ended = new WeakSet<Session>();
     function silence(s: Session) {
       if (ended.has(s)) return;
       ended.add(s);
       try {
         s.setVolume({ volume: 0 });
-      } catch {}
+      } catch {
+        /* Already closed. */
+      }
       try {
         s.setMicMuted(true);
-      } catch {}
+      } catch {
+        /* Already closed. */
+      }
       void s.endSession().catch(() => {});
     }
     function close() {
       closed = true;
+      clearTimeout(limit);
       signal.removeEventListener("abort", close);
       if (active) silence(active);
     }
@@ -109,9 +136,20 @@ export function authenticatedGuide(
     try {
       const session = await start({
         signedUrl: signed_url,
-        ...(language === "en"
-          ? { overrides: { agent: { language: "en" as const } } }
-          : {}),
+        ...(shared
+          ? {
+              overrides: {
+                agent: { language: spoken, firstMessage: greetings[spoken] },
+              },
+              dynamicVariables: {
+                session_mode: mode,
+                scheduled_whatsapp: "false",
+                preferred_language: spoken,
+              },
+            }
+          : language === "en"
+            ? { overrides: { agent: { language: "en" as const } } }
+            : {}),
         textOnly: false,
         onConversationCreated: bind,
         onDisconnect: lost,
@@ -123,6 +161,7 @@ export function authenticatedGuide(
       });
       bind(session);
       if (closed || signal.aborted) throw new Error("cancelled");
+      if (shared) limit = setTimeout(lost, GUIDE_LIMIT_MS);
       return {
         close,
         mute(value) {

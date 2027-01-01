@@ -1551,7 +1551,7 @@ const App = () => (
                   <Route path="/meds/interactions" element={<AppShell><ServiceGateRoute service="medications"><MedsScreen /></ServiceGateRoute></AppShell>} />
                   <Route path="/meds/refills" element={<AppShell><ServiceGateRoute service="medications"><MedicationRefillsScreen /></ServiceGateRoute></AppShell>} />
                   <Route path="/meds/adherence-report" element={<AppShell><ServiceGateRoute service="adherenceReport"><AdherenceReportScreen /></ServiceGateRoute></AppShell>} />
-                  <Route element={<GuideRoutes enabled />}>
+                  <Route element={<GuideRoutes enabled reviewedLanguage={import.meta.env.VITE_GUIDE_LANGUAGES || "es,en"} />}>
                     <Route path="/mind-memory" element={<AppShell><MindMemoryScreen /></AppShell>} />
                     <Route path="/brain-coach/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
                     <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
