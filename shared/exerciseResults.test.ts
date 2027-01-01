@@ -177,8 +177,32 @@ describe("Sequence trend eligibility", () => {
       metadata:{sequenceVersion:1,reverse:false,steps,correctCount:steps},
     }));
     const read = (input:Session[]) => projectExercises([],input,"self",500,now.getTime()).rows;
+    expect(read(samples)[0].level).toBe(steps - 2);
     expect(read(samples)[0].trend).toMatchObject({sessions:8,status:"within"});
     expect(read(samples.map(s=>({...s,difficulty:s.difficulty+1}))).some(r=>r.trend)).toBe(false);
     expect(read(samples.map(s=>({...s,activityType:"number_memory"}))).some(r=>r.trend)).toBe(false);
+  });
+});
+
+describe("Sequences report boundaries", () => {
+  const seq = {...game,activityType:"sequence_memory",difficulty:16,score:88,accuracyPct:"88"};
+  const view = (metadata: Record<string, unknown>, difficulty = 16, difficultyScale = "level") =>
+    projectExercises([], [{...seq,difficulty,difficultyScale,metadata}], "self", 1).rows[0];
+  it("keeps all historical levels, including old levels that coincide with anchors", () => {
+    for(let level=1;level<=20;level++){
+      expect(view({steps:8},level).level).toBe(level);
+      expect(view({sequenceVersion:2,steps:8},level).level).toBe(level);
+      expect(view({sequenceVersion:1,steps:8},level).level).toBe(level===16 ? 6 : level);
+    }
+  });
+  it("only projects verified direct touch rows, including partial and reverse practice",()=>{
+    const meta = {sequenceVersion:1,steps:8,correctCount:7};
+    for(const reverse of [true,false])
+      expect(view({...meta,reverse})).toMatchObject({level:6,value:88,mode:"touch"});
+    for(const change of [{steps:9},{steps:7},{steps:8.1},{steps:"8"},{sequenceVersion:"1"},
+      {mode:"voice"},{responseMode:"audio"},{response_mode:"mixed"}])
+      expect(view({...meta,...change}).level).toBe(16);
+    expect(view(meta,16,"tier").level).toBe(16);
+    expect(projectExercises([], [{...seq,metadata:meta,activityType:"number_memory"}],"self",1).rows[0].level).toBe(16);
   });
 });

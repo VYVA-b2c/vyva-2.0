@@ -1,3 +1,4 @@
+import { trailScore } from "../../shared/trailScore.js";
 import {directProfile} from "./attentionProfile.js";
 import type { Pool } from "pg";
 import { createHash, createHmac } from "node:crypto";
@@ -10,9 +11,10 @@ export function recoveryKeys(secret:string,owner:string) {
 }
 const int=z.number().int();
 const schema=z.object({
+  trailScoreVersion:z.literal(2).optional(),
   attempt:z.string().uuid(), scope:z.string(), played:z.string().datetime(),
   offset:int.min(-840).max(840), language:z.enum(["en","es","it","fr","de","pt"]),
-  config:z.string().uuid().nullable(), tier:int.min(1).max(20),
+  config:z.guid().nullable(), tier:int.min(1).max(20),
   kind:z.enum(["numeric","alternating"]), total:int.min(5).max(25),
   par:int.positive().max(600000), elapsed:int.positive().max(2147483647).nullable(),
   correct:int.nonnegative(), errors:int.nonnegative().max(2147483647), abandoned:z.boolean()
@@ -50,10 +52,13 @@ export async function saveTrail(pool:Pool, owner:string, scope:string, input:unk
       const expected=practice[a.tier-1];
       check(expected.nodeCount===a.total && expected.parSeconds*1000===a.par && expected.trailType===a.kind);
     }
-    const acc=a.correct/a.total*100;
+    // Preserve the formula and receipt fingerprint of unversioned queued attempts.
+    const v2=a.trailScoreVersion===2
+      ? trailScore(a.correct,a.total,a.elapsed,a.par,a.abandoned,a.errors) : null;
+    const acc=v2?.accuracy_pct ?? a.correct/a.total*100;
     const speed=a.abandoned?0:Math.min(100,Math.max(0,100*(1-(a.elapsed!/a.par-1))));
-    const score=a.abandoned?0:Math.round(acc*6+speed*4);
-    const combined=Number(((acc+speed)/2).toFixed(2));
+    const score=v2?.score ?? (a.abandoned?0:Math.round(acc*6+speed*4));
+    const combined=v2?.combined_accuracy_pct ?? Number(((acc+speed)/2).toFixed(2));
     const {id}=(await db.query(`INSERT INTO public.number_trails_sessions
       (user_id,played_at,config_id,difficulty_tier,trail_type,node_count,nodes_correct,nodes_total,errors,completion_time_ms,par_time_ms,accuracy_pct,speed_pct,completed,abandoned,score)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
@@ -61,8 +66,8 @@ export async function saveTrail(pool:Pool, owner:string, scope:string, input:unk
     await db.query(`INSERT INTO public.cognitive_session_index
       (user_id,activity_type,domain,secondary_domain,difficulty,difficulty_scale,completed,abandoned,score,accuracy_pct,speed_pct,duration_seconds,played_at,language,source,source_table,source_session_id,client_result_id,metadata)
       VALUES ($1,'number_trails','processing_speed','executive_function',$2,'tier',$3,$4,$5,$6,$7,$8,$9,$10,'number_trails','number_trails_sessions',$11,$12,$13)`,
-      [owner,a.tier,!a.abandoned,a.abandoned,score,combined,speed.toFixed(2),a.elapsed?Math.max(1,Math.round(a.elapsed/1000)):0,a.played,a.language,id,key,
-        {mode:"touch",configId:a.config,trailType:a.kind,nodeCount:a.total,nodesCorrect:a.correct,nodesTotal:a.total,errors:a.errors,parTimeMs:a.par,attemptHash:fingerprint}]);
+      [owner,a.tier,!a.abandoned,a.abandoned,score,v2?.accuracy_pct ?? combined,speed.toFixed(2),a.elapsed?Math.max(1,Math.round(a.elapsed/1000)):0,a.played,a.language,id,key,
+        {...(v2 ? {trailScoreVersion:2} : {}),mode:"touch",configId:a.config,trailType:a.kind,nodeCount:a.total,nodesCorrect:a.correct,nodesTotal:a.total,errors:a.errors,parTimeMs:a.par,attemptHash:fingerprint}]);
     if(!a.abandoned){
       await db.query("INSERT INTO public.number_trails_user_state(user_id) VALUES ($1) ON CONFLICT DO NOTHING",[owner]);
       const old=await state();
@@ -72,7 +77,8 @@ export async function saveTrail(pool:Pool, owner:string, scope:string, input:unk
       let losses=current?(combined<45?old.consecutive_losses+1:0):old.consecutive_losses;
       let tier=old.current_tier, count=old.sessions_at_tier+Number(current);
       if(current && ((wins>=3 && tier<20)||(losses>=3 && tier>1))){
-        tier+=wins>=3?1:-1; wins=losses=count=0;
+        if(wins>=3) tier++;
+        wins=losses=count=0;
       }
       const streak=old.day>=today?old.streak_days:old.day===day(local-86400000)?old.streak_days+1:1;
       await db.query(`UPDATE public.number_trails_user_state SET current_tier=$2,sessions_at_tier=$3,

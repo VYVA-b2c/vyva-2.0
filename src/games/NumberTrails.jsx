@@ -1,3 +1,4 @@
+import { trailScore } from "../../shared/trailScore.js";
 import {openJournal} from "./shared/trailJournal";
 import { CoachIntro } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -921,7 +922,7 @@ function TrailsRound({
       completed: result.completed,
       abandoned: result.abandoned,
       score: result.score,
-      accuracyPct: result.combined_accuracy_pct,
+      accuracyPct: result.accuracy_pct,
       speedPct: result.speed_pct,
       durationSeconds: result.completion_time_ms ? Math.max(1, Math.round(result.completion_time_ms / 1000)) : 0,
       language: gameLanguage,
@@ -929,6 +930,7 @@ function TrailsRound({
       sourceTable: "number_trails_sessions",
       sourceSessionId: savedSession?.id ?? null,
       metadata: {
+        trailScoreVersion: 2,
         configId: config.id ?? null,
         trailType: config.trail_type,
         nodeCount: payload.node_count,
@@ -1018,7 +1020,7 @@ function TrailsRound({
   }, [loadUserState, userId, userState]);
 
   const persist=useCallback(async(result,abandoned)=>{
-    const record={attempt:crypto.randomUUID(), played:new Date().toISOString(),offset:new Date().getTimezoneOffset(),
+    const record={trailScoreVersion:2,attempt:crypto.randomUUID(), played:new Date().toISOString(),offset:new Date().getTimezoneOffset(),
       language:gameLanguage,config:result.config_id,tier:result.difficulty_tier,kind:result.trail_type,
       total:result.nodes_total,par:result.par_time_ms,elapsed:result.completion_time_ms,
       errors:result.errors,correct:result.nodes_correct,abandoned};
@@ -1063,7 +1065,9 @@ function TrailsRound({
       : overrideCompletionMs;
     const parMs = Number(currentConfig.par_time_seconds ?? 30) * 1000;
     const result = {
-      ...computeScore(correctCount, totalNodes, completionMs, parMs, abandoned),
+      ...(engineStep
+        ? computeScore(correctCount, totalNodes, completionMs, parMs, abandoned)
+        : trailScore(correctCount, totalNodes, completionMs, parMs, abandoned, errorsRef.current)),
       config_id: currentConfig.id ?? null,
       difficulty_tier: Number(currentConfig.difficulty_tier ?? 1),
       trail_type: currentConfig.trail_type,
@@ -1106,13 +1110,13 @@ function TrailsRound({
     const totalNodes = latest.nodes.length || Number(latest.config.node_count ?? 0);
     const completionMs = startTimeRef.current ? Math.max(1, Date.now() - startTimeRef.current) : null;
     const result = {
-      ...computeScore(latest.currentTargetIndex, totalNodes, completionMs, Number(latest.config.par_time_seconds ?? 30) * 1000, true),
+      ...trailScore(latest.currentTargetIndex, totalNodes, completionMs, Number(latest.config.par_time_seconds ?? 30) * 1000, true, latest.errors),
       errors: latest.errors,
     };
 
     sessionSavedRef.current = true;
     if(atomic){
-      await journal.current.commit({attempt:crypto.randomUUID(),played:new Date().toISOString(),
+      await journal.current.commit({trailScoreVersion:2,attempt:crypto.randomUUID(),played:new Date().toISOString(),
         offset:new Date().getTimezoneOffset(),language:gameLanguage,config:latest.config.id??null,
         tier:latest.config.difficulty_tier,kind:latest.config.trail_type,total:totalNodes,
         par:result.par_time_ms,elapsed:completionMs,errors:result.errors,correct:result.nodes_correct,abandoned:true}).catch(()=>{});
@@ -1148,7 +1152,7 @@ function TrailsRound({
       completed: false,
       abandoned: true,
       score: 0,
-      accuracyPct: result.combined_accuracy_pct,
+      accuracyPct: result.accuracy_pct,
       speedPct: result.speed_pct,
       durationSeconds: result.completion_time_ms ? Math.max(1, Math.round(result.completion_time_ms / 1000)) : 0,
       language: gameLanguage,
@@ -1156,6 +1160,7 @@ function TrailsRound({
       sourceTable: "number_trails_sessions",
       sourceSessionId: savedSession?.id ?? null,
       metadata: {
+        trailScoreVersion: 2,
         configId: latest.config.id ?? null,
         trailType: latest.config.trail_type,
         nodeCount: totalNodes,

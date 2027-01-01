@@ -1,4 +1,4 @@
-import { atomicDual, hasDualReceiptId, recoverDual, DualPending, pendingWarnings, pendingCopy } from "./shared/dualRecovery";
+import { atomicDual, hasDualContentId, hasDualReceiptId, recoverDual, DualPending, pendingWarnings, pendingCopy } from "./shared/dualRecovery";
 import { CoachIntro, CoachCue } from "./shared/CoachIntro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -731,7 +731,7 @@ export default function DualTaskWalk({ userId, onExit, previewResult = false, en
     setSessionResult(result);
 
     const preparationStartedAt = Date.now();
-    if (atomicDual && direct && hasDualReceiptId(userId) && hasDualReceiptId(seq.id) && result.completed && !abandoned) {
+    if (atomicDual && direct && hasDualReceiptId(userId) && hasDualContentId(seq.id) && result.completed && !abandoned) {
       try {
         const state = await recoverDual(userId, {
           sequenceId: seq.id, tier: result.difficulty_tier, language: lang,

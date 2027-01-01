@@ -32,7 +32,13 @@ export async function readGameHistory(
         case when coalesce(metadata->>'responseMode',metadata->>'response_mode',metadata->>'mode')='mixed' then 'mixed'
           when source in ('voice','voice_program') or coalesce(metadata->>'responseMode',metadata->>'response_mode',metadata->>'mode') in ('voice','audio')
           then 'voice' else 'touch' end as mode,
-        case when difficulty_scale in ('level','tier') and difficulty>0
+        -- Project before filtering and pagination. Legacy difficulties stay on their recorded scale.
+        case when activity_type='sequence_memory' and source='memory_game' and difficulty_scale='level'
+          and coalesce(metadata->>'responseMode',metadata->>'response_mode',metadata->>'mode','touch') in ('touch','screen','keypad')
+          and metadata->'sequenceVersion'='1'::jsonb and difficulty in (1,4,7,10,13,16)
+          and metadata->'steps'=to_jsonb(3 + (difficulty - 1) / 3)
+          then 1 + (difficulty - 1) / 3
+        when difficulty_scale in ('level','tier') and difficulty>0
           and activity_type not in ('curious_minds','scent_memory','voice_practice') then difficulty end as level,
         played_at as played, completed and not abandoned as finished,
         case when source='think_touch' and completed and not abandoned then score end as correct,

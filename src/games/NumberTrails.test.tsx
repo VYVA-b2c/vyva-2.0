@@ -1,3 +1,4 @@
+import { recordCognitiveSession } from "./shared/brainCoachSessions";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "@/i18n";
@@ -133,7 +134,7 @@ describe("NumberTrails", () => {
     expect(nodePosition("1")).not.toBe(firstTrailPosition);
   }, 10_000);
 
-  it("does not show next-next level progress when a level is unlocked", async () => {
+  it.each([0,1])("saves consistent scores with %i mistakes and shows the correct unlock", async (errors) => {
     setLanguage("en");
     window.localStorage.setItem("numberTrails:tutorialSeen:v1", "true");
     const userState = {
@@ -177,9 +178,17 @@ describe("NumberTrails", () => {
 
     expect(await screen.findByTestId("number-trails-intro")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    if (errors) fireEvent.click(screen.getByRole("button", { name: "2" }));
     tapCurrentTrail();
 
     expect(await screen.findByRole("button", { name: "Continue to Level 2" })).toBeInTheDocument();
+    const score = errors ? 900 : 1000;
+    const accuracy = errors ? 83.33 : 100;
+    expect(recordCognitiveSession).toHaveBeenLastCalledWith(expect.objectContaining({
+      score, accuracyPct: accuracy, metadata: expect.objectContaining({errors,trailScoreVersion:2}),
+    }));
+    const calls = gameDataMock.from.mock.results.flatMap(r=>vi.mocked(r.value.insert).mock.calls);
+    expect(calls).toContainEqual([expect.objectContaining({score,errors,accuracy_pct:accuracy})]);
     expect(screen.queryByText("Next level: 3")).not.toBeInTheDocument();
   }, 10_000);
 

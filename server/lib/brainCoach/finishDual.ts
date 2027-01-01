@@ -5,7 +5,7 @@ import { pairedAttention } from "./pairedAttention.js";
 
 const count = z.number().int().min(0).max(256);
 const body = z.strictObject({
-  owner: z.string().uuid(), resultId: z.string().uuid(), sequenceId: z.string().uuid(),
+  owner: z.string().uuid(), resultId: z.string().uuid(), sequenceId: z.guid(),
   tier: z.number().int().min(1).max(20), language: z.enum(["en","es","de","fr","it","pt"]),
   attempts: count.min(1), correct: count, hits: count, misses: count, falseAlarms: count,
   points: z.number().int().min(0).max(1000), accuracy: z.number().min(0).max(100),

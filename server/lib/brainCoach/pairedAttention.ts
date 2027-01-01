@@ -131,10 +131,11 @@ function grade(key:Key, item:Item, round:Round, input:unknown) {
   const verdict=scoreStep({activityKey:key,payload,params,assets:[],language:round.language,raw});
   assert(verdict.accuracyPct!==null && verdict.score!==null);
   const policy=policies[key];
+  const trailV2 = key==="number_trails" && round.metadata.trailScoreVersion===2;
   return {
     schema:"attention.paired.v1", status:"scored", mode:"touch", activity:key,
     purpose:"review_only", progressionSource:"mobile", attempts, limitations,
-    mobile:{metric:policy.legacy,accuracyMetric:{
+    mobile:{metric:trailV2?"v2.trails.tap-speed.v2":policy.legacy,accuracyMetric:trailV2?"v2.trails.tap-accuracy.v2":{
       sequence_memory:"v2.sequence.steps-over-steps-plus-mistakes.v1",
       dual_task_walk:"v2.dual.mean-serial-f1.v1",
       number_trails:"v2.trails.mean-completion-speed.v1",
