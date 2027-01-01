@@ -1,3 +1,4 @@
+import { wellbeingKeys, wellbeingSlot } from "./wellbeingInventory.js";
 import {memorySpan,eligible,present,grade} from "./memoryScheduled.js";
 import { createHmac, timingSafeEqual, randomInt } from "node:crypto";
 import type { Request, Response } from "express";
@@ -30,7 +31,7 @@ export function exposurePayload(activity: string, payload: Record<string, unknow
 }
 
 // Stateless content and scoring only. No consumer profiles, sessions or enrolment writes.
-const touch = new Set("number_trails face_name_match memory_match number_memory association_memory story_recall spatial_navigator word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
+const touch = new Set("breath_garden curious_minds_touch scent_memory number_trails face_name_match memory_match number_memory association_memory story_recall spatial_navigator word_recall sequence_memory category_sort remember_later listen_closely dual_task_walk".split(" "));
 const voice = new Set("reverse_digits immediate_story_recall word_order target_count opposites instruction_follow odd_one_out number_sequence remaining_items spoken_riddles curious_minds".split(" "));
 
 /** A reviewed answer for only the question that has just been scored. */
@@ -81,6 +82,14 @@ export async function sharedCoach(req: Request, res: Response) {
       const span=memorySpan(activity);
       if(span && (process.env.BC_MEMORY_SCHEDULED!=="true"||mode!=="touch"||language!=="en"||level!==2))throw Error();
       const entry = {activity,level};
+      if (mode==="touch" && wellbeingKeys.has(activity)) {
+        // Manual synthetic tour only. Retain the signed engine allowlist and registry checks.
+        if (slots.length!==1 || action!=="prepare" || level!==1 || language!=="en") throw Error();
+        const definition=await storage.getActivity(activity);
+        if (!definition?.isActive || !definition.supportsScreen) throw Error();
+        output.push(await wellbeingSlot(async (sql,args)=>(await pool.query(sql,args)).rows,language,slot,action,index));
+        continue;
+      }
       if(action==="demand"){
         const {stock,remaining}=slot;
         if(!Number.isSafeInteger(stock)||!Number.isInteger(remaining)||remaining<0||remaining>=100||remaining>stock)throw Error();

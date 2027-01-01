@@ -1,3 +1,4 @@
+import { stagedWellbeingRenderers } from "./WellbeingTouch";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { WIRED as existing } from "./BrainCoachProgramRunner";
 import type { EngineStep } from "./engineSession";
@@ -12,6 +13,7 @@ const WIRED:typeof existing={...existing,
  association_memory:p=><Connections {...p}/>,number_memory:p=><NumberGame {...p}/>,
  spatial_navigator:p=><Spatial {...p}/>,story_recall:p=><Story {...p}/>
 };
+const frameRenderers: typeof WIRED = { ...WIRED, ...stagedWellbeingRenderers };
 // This frame only renders a single presented step. It cannot start a consumer session.
 const parentOrigin = import.meta.env.VITE_BRAIN_COACH_CONSOLE_ORIGIN;
 export default function SharedFrame() {
@@ -23,7 +25,7 @@ export default function SharedFrame() {
     if (!parentOrigin || !parentOrigin.startsWith("https://") || window.parent === window) return;
     function receive(event: MessageEvent) {
       if (started.current || event.source !== window.parent || event.origin !== parentOrigin ||
-          event.data?.type !== "coach.step" || !Object.hasOwn(WIRED,event.data.step?.activity_key)) return;
+          event.data?.type !== "coach.step" || !Object.hasOwn(frameRenderers,event.data.step?.activity_key)) return;
       started.current = true;
       setStep(event.data.step);
     }
@@ -48,7 +50,7 @@ export default function SharedFrame() {
     return () => observer.disconnect();
   }, [step]);
   if (!step) return null;
-  const render = WIRED[step.activity_key];
+  const render = frameRenderers[step.activity_key];
   if (!render) return null;
   function submit(raw?:unknown) {
     if (sent.current) return;

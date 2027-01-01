@@ -1,0 +1,517 @@
+import { CoachIntro } from "./shared/CoachIntro";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Info, RefreshCw } from "lucide-react";
+import { useLanguage } from "@/i18n";
+import { BrainCoachActivityShell, BrainCoachLoadingState } from "@/components/brain/BrainCoachFlowShell";
+import foodImage from "@/assets/scent-memory/food.jpg";
+import breadImage from "@/assets/scent-memory/fresh-bread.jpg";
+import homeImage from "@/assets/scent-memory/home.jpg";
+import natureImage from "@/assets/scent-memory/nature.jpg";
+import occasionImage from "@/assets/scent-memory/occasion.jpg";
+import placeImage from "@/assets/scent-memory/place.jpg";
+import seasonImage from "@/assets/scent-memory/season.jpg";
+import { apiFetch } from "@/lib/queryClient";
+import PrivateInput, { ConsentChoice, reviewed, useWellbeingCopy } from "./Wellbeing";
+import BrainGameCompletionDialog from "./shared/BrainGameCompletionDialog";
+import { normalizeGameLanguage } from "./shared/language";
+
+const BRAND = {
+  purple: "#6B21A8",
+  gold: "#F59E0B",
+  bg: "#FAF9F6",
+  ink: "#2B2233",
+  muted: "#5B4A61",
+  border: "#E7D8F3",
+  softPurple: "#F3E8FF",
+  softGold: "#FFF7ED",
+  teal: "#0F766E",
+  tealPale: "#DDF7F1",
+};
+
+const DEFAULT_STREAK_STATE = {
+  total_sessions: 0,
+  streak_days: 0,
+  last_streak_date: null,
+  last_played_at: null,
+};
+
+const SCENT_VISUAL_IMAGES = {
+  bread: breadImage,
+  food: foodImage,
+  nature: natureImage,
+  home: homeImage,
+  season: seasonImage,
+  place: placeImage,
+  occasion: occasionImage,
+};
+
+const SCENT_VISUAL_DEFAULTS = {
+  bread: "Warm from the oven.",
+  food: "A familiar kitchen smell.",
+  nature: "Fresh air, leaves, and flowers.",
+  home: "A smell from home.",
+  season: "A scent from a season.",
+  place: "A place you can almost visit again.",
+  occasion: "A scent from a special day.",
+};
+
+const BREAD_TERMS = ["bread", "sourdough", "loaf", "oven", "bakery", "baked", "pan", "brot", "pain", "pane", "pao"];
+
+const FALLBACK_PROMPTS = {
+  es: {
+    id: "local-es-bread",
+    scent_name: "pan recien hecho",
+    scent_description: "Imagina ese olor calido y un poco dulce que sale del horno recien apagado.",
+    guiding_question: "Te recuerda a algun momento, lugar o costumbre?",
+    category: "food",
+    language: "es",
+  },
+  de: {
+    id: "local-de-bread",
+    scent_name: "frisch gebackenes Brot",
+    scent_description: "Stell dir diesen warmen, leicht suessen Duft vor, der aus einem gerade geoeffneten Ofen kommt.",
+    guiding_question: "Erinnert dich das an einen Ort, einen Moment oder eine Gewohnheit?",
+    category: "food",
+    language: "de",
+  },
+  en: {
+    id: "local-en-bread",
+    scent_name: "fresh bread",
+    scent_description: "Imagine that warm, slightly sweet smell coming from an oven that has just been opened.",
+    guiding_question: "Does it bring back a place, a moment, or a small habit?",
+    category: "food",
+    language: "en",
+  },
+  fr: {
+    id: "local-fr-bread",
+    scent_name: "pain tout juste cuit",
+    scent_description: "Imagine cette odeur chaude et legerement sucree qui sort d'un four que l'on vient d'ouvrir.",
+    guiding_question: "Cela te rappelle-t-il un lieu, un moment ou une habitude?",
+    category: "food",
+    language: "fr",
+  },
+  it: {
+    id: "local-it-bread",
+    scent_name: "pane appena sfornato",
+    scent_description: "Immagina quel profumo caldo e leggermente dolce che arriva da un forno appena aperto.",
+    guiding_question: "Ti fa tornare in mente un luogo, un momento o una piccola abitudine?",
+    category: "food",
+    language: "it",
+  },
+  pt: {
+    id: "local-pt-bread",
+    scent_name: "pao acabado de fazer",
+    scent_description: "Imagina esse cheiro quente e ligeiramente doce que sai de um forno acabado de abrir.",
+    guiding_question: "Isto faz-te lembrar algum lugar, momento ou costume?",
+    category: "food",
+    language: "pt",
+  },
+};
+
+const SECONDARY_FALLBACK_PROMPTS = {
+  es: {
+    id: "local-es-rain", scent_name: "tierra mojada después de la lluvia",
+    scent_description: "Imagina el aroma fresco de la tierra cuando acaba de llover.",
+    guiding_question: "¿Te recuerda a un jardín, un paseo o algún lugar especial?", category: "nature", language: "es",
+  },
+  de: {
+    id: "local-de-rain", scent_name: "Erde nach dem Regen",
+    scent_description: "Stell dir den frischen Duft der Erde direkt nach einem Regenschauer vor.",
+    guiding_question: "Erinnert dich das an einen Garten, einen Spaziergang oder einen besonderen Ort?", category: "nature", language: "de",
+  },
+  en: {
+    id: "local-en-rain", scent_name: "earth after rain",
+    scent_description: "Imagine the fresh scent of the ground just after a rain shower.",
+    guiding_question: "Does it bring back a garden, a walk, or somewhere special?", category: "nature", language: "en",
+  },
+  fr: {
+    id: "local-fr-rain", scent_name: "la terre après la pluie",
+    scent_description: "Imagine l'odeur fraîche de la terre juste après une averse.",
+    guiding_question: "Cela te rappelle-t-il un jardin, une promenade ou un lieu particulier ?", category: "nature", language: "fr",
+  },
+  it: {
+    id: "local-it-rain", scent_name: "terra dopo la pioggia",
+    scent_description: "Immagina il profumo fresco della terra subito dopo un acquazzone.",
+    guiding_question: "Ti ricorda un giardino, una passeggiata o un luogo speciale?", category: "nature", language: "it",
+  },
+  pt: {
+    id: "local-pt-rain", scent_name: "terra depois da chuva",
+    scent_description: "Imagina o aroma fresco da terra logo depois de uma chuvada.",
+    guiding_question: "Faz-te lembrar um jardim, um passeio ou um lugar especial?", category: "nature", language: "pt",
+  },
+};
+
+export function getDefaultScentMemoryUserState(userId) {
+  return {
+    user_id: userId,
+    ...DEFAULT_STREAK_STATE,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function useLatestRef(value) {
+  const ref = useRef(value);
+  useEffect(() => {
+    ref.current = value;
+  }, [value]);
+  return ref;
+}
+
+function fallbackPromptFor(language, previousPromptId = null) {
+  const normalized = normalizeGameLanguage(language);
+  const primary = FALLBACK_PROMPTS[normalized] ?? FALLBACK_PROMPTS.es;
+  const secondary = SECONDARY_FALLBACK_PROMPTS[normalized] ?? SECONDARY_FALLBACK_PROMPTS.es;
+  return previousPromptId === primary.id ? secondary : primary;
+}
+
+function normalizeScentText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function getScentVisualKey(prompt) {
+  const searchable = normalizeScentText(`${prompt?.scent_name ?? ""} ${prompt?.scent_description ?? ""}`);
+  if (BREAD_TERMS.some((term) => searchable.includes(term))) return "bread";
+  return SCENT_VISUAL_IMAGES[prompt?.category] ? prompt.category : "home";
+}
+
+function getScentVisual(prompt, t) {
+  const key = getScentVisualKey(prompt);
+  const scent = prompt?.scent_name ?? t("games.scentMemory.scentFallback", "this scent");
+  return {
+    image: SCENT_VISUAL_IMAGES[key] ?? homeImage,
+    cue: t(`games.scentMemory.visualCues.${key}`, SCENT_VISUAL_DEFAULTS[key] ?? SCENT_VISUAL_DEFAULTS.home),
+    alt: t("games.scentMemory.visualAlt", "{scent} visual cue", { scent }),
+  };
+}
+
+function getMemoryAngle(prompt, t) {
+  const category = prompt?.category;
+
+  if (category === "nature" || category === "place") {
+    return {
+      label: t("games.scentMemory.memoryAngles.placeLabel", "Place memory"),
+      question: prompt?.guiding_question || t("games.scentMemory.memoryAngles.placeQuestion", "Where does this scent take you?"),
+      hint: t("games.scentMemory.memoryAngles.placeHint", "A garden, a street, or somewhere familiar."),
+    };
+  }
+
+  if (category === "home") {
+    return {
+      label: t("games.scentMemory.memoryAngles.peopleLabel", "People & routines"),
+      question: prompt?.guiding_question || t("games.scentMemory.memoryAngles.peopleQuestion", "Who or what does this remind you of?"),
+      hint: t("games.scentMemory.memoryAngles.peopleHint", "A person, a room, or a familiar routine."),
+    };
+  }
+
+  if (category === "season" || category === "occasion") {
+    return {
+      label: t("games.scentMemory.memoryAngles.occasionLabel", "Special moment"),
+      question: prompt?.guiding_question || t("games.scentMemory.memoryAngles.occasionQuestion", "What was happening around you?"),
+      hint: t("games.scentMemory.memoryAngles.occasionHint", "A season, a celebration, or an ordinary day."),
+    };
+  }
+
+  return {
+    label: t("games.scentMemory.memoryAngles.momentLabel", "Moment memory"),
+    question: prompt?.guiding_question || t("games.scentMemory.memoryAngles.momentQuestion", "What moment comes back?"),
+    hint: t("games.scentMemory.memoryAngles.momentHint", "A meal, a kitchen, or someone nearby."),
+  };
+}
+
+function ScentTutorialVisual({ visual }) {
+  return (
+    <div className="relative mx-auto h-[150px] w-full max-w-[560px] overflow-hidden rounded-[22px] border sm:h-[180px]" style={{ borderColor: "#F3D9B7", background: BRAND.softGold }}>
+      <img src={visual.image} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#2B2233]/45 via-transparent to-white/10" />
+      <div className="absolute bottom-3 left-3 right-3 rounded-full bg-white/95 px-4 py-2 text-[14px] font-extrabold leading-tight shadow-vyva-card sm:text-[15px]" style={{ color: BRAND.purple }}>
+        {visual.cue}
+      </div>
+    </div>
+  );
+}
+
+export default function ScentMemory({ userId, onExit, pinnedPrompt = null, participation = null }) {
+  const copy = useWellbeingCopy();
+  const [consent, setConsent] = useState(false);
+  const { language, t } = useLanguage();
+  const gameLanguage = normalizeGameLanguage(language);
+  const [screen, setScreen] = useState("loading");
+  const [prompt, setPrompt] = useState(null);
+  const [questionRevealed, setQuestionRevealed] = useState(false);
+  const [responseText, setResponseText] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [saveWarning, setSaveWarning] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const sessionStartRef = useRef(Date.now());
+  const sessionSavedRef = useRef(false);
+  const promptRef = useLatestRef(prompt);
+  const scentVisual = useMemo(() => getScentVisual(prompt, t), [prompt, t]);
+  const memoryAngle = useMemo(() => getMemoryAngle(prompt, t), [prompt, t]);
+
+  const loadTodaysPrompt = useCallback(async (excludedPrompt = null) => {
+    if (pinnedPrompt) {
+      setPrompt(pinnedPrompt);
+      return;
+    }
+    if (!userId) {
+      setPrompt(fallbackPromptFor(gameLanguage, excludedPrompt?.id ?? null));
+      return;
+    }
+
+    const query = new URLSearchParams({ language: gameLanguage });
+    if (excludedPrompt?.id) query.set("excludePromptId", excludedPrompt.id);
+    if (excludedPrompt?.category) query.set("excludeCategory", excludedPrompt.category);
+    const response = await apiFetch(`/api/games/scent-memory/content?${query.toString()}`);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !reviewed(payload?.prompt, gameLanguage, ["scent_name", "scent_description", "guiding_question"]) ||
+        payload.prompt.rejected !== false) throw new Error();
+    setPrompt(payload.prompt);
+  }, [gameLanguage, pinnedPrompt, userId]);
+
+  const loadGame = useCallback(async () => {
+    setConsent(false);
+    setScreen("loading");
+    setLoadError("");
+    setSaveWarning("");
+    setQuestionRevealed(false);
+    setResponseText("");
+    sessionStartRef.current = Date.now();
+    sessionSavedRef.current = false;
+
+    try {
+      await loadTodaysPrompt();
+      setScreen("tutorial");
+    } catch {
+      setLoadError(copy.retry);
+      setScreen("error");
+    }
+  }, [loadTodaysPrompt, t, userId]);
+
+  useEffect(() => {
+    void loadGame();
+  }, [loadGame]);
+
+  useEffect(() => {
+    if (screen !== "scent") return undefined;
+    if (questionRevealed) return undefined;
+    const timeout = window.setTimeout(() => setQuestionRevealed(true), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [questionRevealed, screen, prompt?.id]);
+
+  const reviewMemory = (text = "") => {
+    setSaveWarning("");
+    setResponseText(text);
+    setScreen("close");
+  };
+
+  const handleAnotherMemory = async () => {
+    setSaving(true);
+    setSaveWarning("");
+    try {
+      setScreen("loading");
+      setQuestionRevealed(false);
+      setConsent(false);
+      await loadTodaysPrompt(promptRef.current);
+      setResponseText("");
+      sessionSavedRef.current = false;
+      sessionStartRef.current = Date.now();
+      setScreen("tutorial");
+    } catch {
+      setScreen("error");
+      setLoadError(copy.retry);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFinishSession = async () => {
+    if (sessionSavedRef.current) return;
+    sessionSavedRef.current = true;
+    setSaving(true);
+    setSaveWarning("");
+    try {
+      if (!consent) {
+        onExit?.();
+        return;
+      }
+      if (participation) participation();
+      else if (userId) {
+        const response = await apiFetch("/api/games/scent-memory/sessions", {
+          method: "POST",
+          body: JSON.stringify({
+            consent: true, clientResultId: crypto.randomUUID(),
+            completed: true, language: gameLanguage,
+            durationSeconds: Math.round((Date.now() - sessionStartRef.current) / 1000),
+          }),
+        });
+        if (!response.ok || (await response.json())?.participated !== true) throw new Error();
+      }
+      onExit?.();
+    } catch {
+      setSaveWarning(copy.unconfirmed);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = (text, method) => {
+    reviewMemory(text, method);
+  };
+
+  const handleSkip = () => {
+    reviewMemory("", null);
+  };
+
+  const closeTutorial = () => {
+    setScreen("scent");
+  };
+
+  const openInstructions = () => {
+    setScreen("tutorial");
+  };
+
+  const exitGame = () => onExit?.();
+
+  if (screen === "loading") {
+    return (
+      <BrainCoachLoadingState
+        title={t("games.scentMemory.title", "Scent Memory")}
+        label={t("games.scentMemory.preparing", "Preparing a memory...")}
+        testId="scent-memory-flow-shell"
+        presentationId="brain_coach.activity_session.sharpen_senses.scent_memory.loading.touch"
+        sceneId="brain_coach.activity_session.sharpen_senses.scent_memory"
+      />
+    );
+  }
+
+  return (
+    <BrainCoachActivityShell
+      title={t("games.scentMemory.title", "Scent Memory")}
+      backLabel={t("common.exit", "Exit")}
+      onBack={() => void exitGame()}
+      showHeader={screen !== "close"}
+      action={false}
+      testId="scent-memory-flow-shell"
+      presentationId={`brain_coach.activity_session.sharpen_senses.scent_memory.${screen}.touch`}
+      sceneId="brain_coach.activity_session.sharpen_senses.scent_memory"
+      sceneKind={screen === "close" ? "completion" : screen}
+      sceneLayout={screen === "scent" ? "reflection_prompt" : screen === "close" ? "modal_actions" : "activity_panel"}
+      state={screen === "close" ? "complete" : "default"}
+    >
+      <div className="mx-auto w-full max-w-[780px]" style={{ color: BRAND.ink }}>
+        {screen === "error" ? (
+          <section className="rounded-[28px] border bg-white p-5 text-center shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-6" style={{ borderColor: "#EEE8F1" }}>
+            <h1 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.03em] sm:text-[32px]">{t("games.scentMemory.unavailable", "This memory could not open")}</h1>
+            <p className="mt-3 text-[16px] font-semibold leading-relaxed" style={{ color: BRAND.muted }}>{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadGame()}
+              className="mt-5 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 text-[17px] font-extrabold text-white shadow-vyva-card"
+              style={{ background: BRAND.purple }}
+            >
+              <RefreshCw size={20} aria-hidden="true" />
+              {t("games.scentMemory.tryAgain", "Try again")}
+            </button>
+          </section>
+        ) : null}
+
+        {screen === "tutorial" ? (
+          <CoachIntro
+            title={t("games.scentMemory.tutorialSubtitle", "Look. Remember. Share if you want.")}
+            action={t("common.continue", "Continue")}
+            onStart={closeTutorial}
+          >
+            <ScentTutorialVisual visual={scentVisual} />
+            <p className="text-balance text-center text-[17px] font-semibold text-[#5B4A61]">
+              {t("games.scentMemory.tutorialPace", "There is no right answer. A small memory is enough.")}
+            </p>
+            <ConsentChoice checked={consent} onChange={setConsent} />
+          </CoachIntro>
+        ) : null}
+
+        {screen === "scent" ? (
+          <section className="rounded-[26px] border bg-white p-3 text-center text-[#2B2233] shadow-[0_18px_46px_rgba(54,35,78,0.10)] sm:p-6" style={{ borderColor: "#EEE8F1" }}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h1 className="text-left font-display text-[22px] font-semibold capitalize leading-tight">{prompt?.scent_name}</h1>
+              <button
+                type="button"
+                onClick={openInstructions}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border bg-white px-3 text-[14px] font-extrabold"
+                style={{ borderColor: BRAND.border, color: BRAND.purple }}
+              >
+                <Info size={18} aria-hidden="true" />
+                {t("games.scentMemory.instructions", "Guidance")}
+              </button>
+            </div>
+            <div>
+              <div className="overflow-hidden rounded-[18px] bg-[#F7EFE7]">
+                <img
+                  src={scentVisual.image}
+                  alt={scentVisual.alt}
+                  className="h-[clamp(116px,22dvh,184px)] w-full object-cover sm:h-[240px]"
+                />
+                <p className="px-2 py-2 text-base font-semibold text-[#814113]">{scentVisual.cue}</p>
+              </div>
+
+              <div
+                hidden={!questionRevealed}
+                className="mx-auto mt-3 max-w-[560px]"
+                aria-live="polite"
+              >
+                <p className="sr-only">
+                  {prompt?.scent_description} {prompt?.guiding_question}
+                </p>
+                <span className="sr-only" style={{ background: BRAND.tealPale, color: BRAND.teal }}>
+                  {memoryAngle.label}
+                </span>
+                <p className="text-balance text-[21px] font-extrabold leading-tight" style={{ color: BRAND.teal }}>
+                  {memoryAngle.question}
+                </p>
+                <p className="sr-only" style={{ color: BRAND.muted }}>
+                  {memoryAngle.hint}
+                </p>
+                <div className="mt-3">
+                  <PrivateInput
+                    compact
+                    value={responseText}
+                    onChange={setResponseText}
+                    onSubmit={handleSubmit}
+                    placeholder={t("games.scentMemory.placeholder", "Tell me what you remember...")}
+                    skipLabel={t("common.skip", "Skip")}
+                    onSkip={handleSkip}
+                    submitLabel={t("common.continue", "Continue")}
+                    disabled={saving || !questionRevealed}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {screen === "close" ? (
+          <BrainGameCompletionDialog
+            gameName={t("games.scentMemory.title", "Scent Memory")}
+            title={t("games.scentMemory.title", "Scent Memory")}
+            summary={
+              responseText.trim()
+                ? t("games.scentMemory.gentleReflection", "A memory worth keeping close.")
+                : t("games.scentMemory.skipReflection", "Some memories come quietly. That is fine.")
+            }
+            notice={saveWarning}
+            continueLabel={saveWarning ? t("common.close", "Close") : t("common.finish", "Finish")}
+            anotherLabel={participation || saveWarning ? undefined : t("games.scentMemory.doAnother", "Do another")}
+            onContinue={saveWarning ? onExit : () => void handleFinishSession()}
+            onAnother={participation || saveWarning ? undefined : () => void handleAnotherMemory()}
+            onClose={onExit}
+            closeLabel={t("common.close", "Close")}
+            disabled={saving}
+          />
+        ) : null}
+      </div>
+    </BrainCoachActivityShell>
+  );
+}
