@@ -82,6 +82,60 @@ describe("personal exercise history",()=>{
   });
 });
 
+describe("personal practice baseline v1", () => {
+  const day = 86400000;
+  const clock = now.getTime();
+  function series(scores: number[], ages = scores.map((_,i) => scores.length-i)): Session[] {
+    return scores.map((score,i) => ({...touch,id:"round"+i,clientResultId:"think-touch:"+i,
+      playedAt:new Date(clock - ages[i]*day),score,accuracyPct:String(score*20),
+      metadata:{...touch.metadata,contentId:"rotated"+i,correct:score}}));
+  }
+  const trend = (sessions: Session[]) => projectExercises([],sessions,"self",500,clock).rows.find(r=>r.trend)?.trend;
+  const base = [2,2,2,2,2];
+  it("uses at most two sessions per UTC date, and a separate recent window",()=>{
+    expect(trend(series(base,[5,5,5,4,3]))?.status).toBe("building");
+    expect(trend(series(base))?.status).toBe("awaiting");
+    expect(trend(series([...base,3,3,3],[7,6,5,4,3,1,1,1]))?.status).toBe("watch");
+    expect(trend(series([...base,3,3,3],[50,49,48,47,46,3,2,1]))?.status).toBe("stale");
+    expect(trend(series(base,[91,5,4,3,-1]))?.sessions).toBe(3);
+  });
+  it("uses sample variation, the minimum change and three consistent recent observations",()=>{
+    expect(trend(series([...base,3,3,3]))).toMatchObject({status:"higher",sessions:8,reference:0.4,recentCount:3});
+    expect(trend(series([...base,1,1,1]))?.status).toBe("lower");
+    expect(trend(series([...base,3]))?.status).toBe("isolated");
+    expect(trend(series([...base,2]))?.status).toBe("collecting");
+    expect(trend(series([...base,3,1,3]))?.status).toBe("watch");
+    expect(trend(series([0,5,0,5,0,3,3,3]))?.status).toBe("variable");
+    expect(trend(series([1,2,3,2,2,3,3,3]))?.status).toBe("within");
+  });
+  it("gives no trend from incomplete history, retries or incompatible rounds",()=>{
+    const s = series([...base,3,3,3]);
+    expect(projectExercises([],s,"self",8,clock).rows.some(x=>x.trend)).toBe(false);
+    expect(projectExercises([],s,"self",500,clock,true).rows.some(x=>x.trend)).toBe(false);
+    expect(trend([...s,...s])?.sessions).toBe(8);
+    expect(trend([{...s[0],language:"fr"},{...s[1],difficulty:3},...s.slice(2)])?.sessions).toBe(6);
+    for(const flags of [{fatigue:true},{technicalStop:true},{hintsUsed:1},{assisted:true},{baselineEligible:false}]){
+      expect(trend(s.map(r=>({...r,metadata:{...(r.metadata as object),...flags}})))).toBeUndefined();
+    }
+    expect(trend([game,{...game,activityType:"memory_match"}])).toBeUndefined();
+  });
+  it("counts independent confirmed Voice once per session and separates versions, level and channel",()=>{
+    const steps = series([...base,3,3,3]).map((s,i)=>({...voice,id:s.id,step_id:"st"+i,eligible:true,
+      completed_at:s.playedAt,created_at:s.playedAt,unit_items:true,content_item_id:"rotated"+i,
+      points:i<5?1:0,client_result_id:null}));
+    const read = (items: Step[]) => projectExercises(items,[],"self",500,clock).rows.find(x=>x.trend)?.trend;
+    expect(read(steps)).toMatchObject({status:"lower",reference:1,recent:0,sessions:8});
+    expect(read(steps.flatMap(x=>[x,{...x,step_id:x.step_id+"b"}]))?.sessions).toBe(8);
+    for (const change of [{level:3},{language:"de"},{scorer_version:2},{channel:"phone"},{content_version:"v2"},
+      {eligible:false},{unit_items:false},{valid:false},{pending:true},{activity_key:"curious_minds"}]){
+      expect(read([{...steps[0],...change},...steps.slice(1)])?.sessions).toBe(7);
+    }
+    const result = projectExercises(steps,series(base),"self",500,clock);
+    expect(result.rows.filter(x=>x.trend)).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toMatch(/rotated|private|scorer|ordered_tokens/);
+  });
+});
+
 describe("Attention results from standalone games", () => {
   const listen = {...game, activityType:"listen_closely", source:"listen_closely", score:300, accuracyPct:"0"};
   it.each(["find_it", "oddball", "count_compare"])("keeps historical %s and newer Touch results", mode => {
@@ -110,5 +164,21 @@ describe("Attention results from standalone games", () => {
     expect(rows([], [{...game,metadata:{mode:"oddball"}}])).toEqual([]);
     expect(rows([], [{...game,activityType:"sequence_memory",score:75,accuracyPct:"75",metadata:{}}])[0])
       .toMatchObject({metric:"percent",value:75,possible:null});
+  });
+});
+
+describe("Sequence trend eligibility", () => {
+  it.each([3,4,5,6,7,8])("matches the recorded level for %i steps", steps => {
+    const samples = Array.from({length:8}, (_,i) => ({
+      ...game, id:"sequence-"+i, clientResultId:"round-"+i,
+      activityType:"sequence_memory", difficulty:1 + 3*(steps-3),
+      playedAt:new Date(now.getTime() - (8-i)*86400000),
+      score:100, accuracyPct:"100",
+      metadata:{sequenceVersion:1,reverse:false,steps,correctCount:steps},
+    }));
+    const read = (input:Session[]) => projectExercises([],input,"self",500,now.getTime()).rows;
+    expect(read(samples)[0].trend).toMatchObject({sessions:8,status:"within"});
+    expect(read(samples.map(s=>({...s,difficulty:s.difficulty+1}))).some(r=>r.trend)).toBe(false);
+    expect(read(samples.map(s=>({...s,activityType:"number_memory"}))).some(r=>r.trend)).toBe(false);
   });
 });
