@@ -5,6 +5,7 @@ import {
   outcome,
   isMissed,
   scheduleStore,
+  scheduledBrainFirstName,
 } from "./brainSchedule.mjs";
 import { hash } from "./privateAppointment.mjs";
 export const wellnessAgent = "agent_8801mad47e4fed6sn8b1f57ekb76";
@@ -122,6 +123,7 @@ export function wellnessPlan(b, now = Date.now()) {
       channel,
       mode,
       games: b.jeux,
+      firstName: typeof b.phone === "string" && b.phone.startsWith("+33") ? b.firstName : undefined,
       retries,
       delay: retries ? Number(b.delai) : 0,
     },
@@ -196,7 +198,8 @@ export const sessionData = (p) => ({
 export const kind = (p) => (p.channel === "phone" ? "touch" : p.mode);
 export const templateName = (p) => "vyva_wellness_" + kind(p) + "_v1";
 export const locale = (l) => ({ en: "en_GB", pt: "pt_PT" })[l] || l;
-export function approved(t, p) {
+const frenchSender = (route) => route?.country === "FR";
+export function approved(t, p, route) {
   const buttons =
     t.components?.find((x) => x.type === "BUTTONS")?.buttons || [];
   const types = buttons.map((b) =>
@@ -212,14 +215,39 @@ export function approved(t, p) {
     t.status === "APPROVED" &&
     t.category === "UTILITY" &&
     t.language === locale(p.language) &&
+    (!frenchSender(route) ||
+      t.components?.find((x) => x.type === "BODY")?.text?.match(/{{\w+}}/g)?.join(",") === "{{1}},{{2}}") &&
     types.join(",") ===
       { touch: "link", voice: "call", dual: "call,link" }[kind(p)]
   );
 }
-export function offer(p, phone, now) {
+const notificationCopy = {
+  en: ["Hello", "breathing", "relaxation", "gentle movement", "varied exercises"],
+  fr: ["Bonjour", "respiration", "relaxation", "mouvements doux", "exercices variés"],
+  es: ["Hola", "respiración", "relajación", "movimientos suaves", "ejercicios variados"],
+  de: ["Hallo", "Atemübungen", "Entspannung", "sanfte Bewegung", "abwechslungsreiche Übungen"],
+  pt: ["Olá", "respiração", "relaxamento", "movimentos suaves", "exercícios variados"],
+};
+const breathing = new Set(["garden", "calm-breathing", "hand-breathing"]);
+const relaxation = new Set(["relax", "ground", "evening"]);
+
+function notificationParameters(p, key) {
+  const [greeting, ...categories] = notificationCopy[p.language];
+  const name = scheduledBrainFirstName(p, key);
+  const deliveryKind = kind(p);
+  const games = deliveryKind === "dual" ? p.games :
+    subset(p, deliveryKind === "touch" ? touchKeys : voiceKeys);
+  const types = new Set(games.map((id) => breathing.has(id) ? 0 : relaxation.has(id) ? 1 : 2));
+  const activityType = types.size === 1 ? categories[types.values().next().value] : categories[3];
+  return [name ? greeting + " " + name + "." : greeting + ".", activityType]
+    .map((text) => ({ type: "text", text }));
+}
+export function offer(p, phone, now, route, key) {
   const video = kind(p) !== "voice",
     callback = kind(p) !== "touch",
     components = [];
+  if (frenchSender(route))
+    components.push({ type: "body", parameters: notificationParameters(p, key) });
   const ticket = video ? "acad52" + randomBytes(29).toString("hex") : null;
   const tap = callback ? "wellness:call:" + randomUUID() : null;
   if (tap)
@@ -233,7 +261,7 @@ export function offer(p, phone, now) {
     components.push({
       type: "button",
       sub_type: "url",
-      index: String(components.length),
+      index: callback ? "1" : "0",
       parameters: [{ type: "text", text: ticket }],
     });
   return {

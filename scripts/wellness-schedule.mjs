@@ -21,7 +21,7 @@ import {
   read,
   request,
 } from "../server/lib/brainSchedule.mjs";
-import { receive } from "../server/lib/publicCheckin.mjs";
+import { protect, receive } from "../server/lib/publicCheckin.mjs";
 const now = Date.parse("2029-01-03T11:00Z"),
   phone = "+34600000000",
   route = { phoneId: "sender", line: "line", digits: "34800000000" },
@@ -44,6 +44,87 @@ const raw = {
   delai: "10",
 };
 const plan = (b) => wellnessPlan({ ...raw, ...b }, now);
+const france = { ...route, country: "FR" };
+const frenchPhone = "+33612345678";
+const firstName = "Camille";
+const personalised = plan({ phone: frenchPhone, firstName });
+assert.equal(personalised.firstName, firstName);
+assert.equal(plan({ firstName }).firstName, undefined);
+assert.equal(plan({ phone: frenchPhone, firstName: "{{1}}" }).firstName, undefined);
+const sealedFirstName = protect(key, firstName);
+const locales = {
+  en: ["Hello", "gentle movement", "breathing", "varied exercises"],
+  fr: ["Bonjour", "mouvements doux", "respiration", "exercices variés"],
+  es: ["Hola", "movimientos suaves", "respiración", "ejercicios variados"],
+  de: ["Hallo", "sanfte Bewegung", "Atemübungen", "abwechslungsreiche Übungen"],
+  pt: ["Olá", "movimentos suaves", "respiração", "exercícios variados"],
+};
+const spain = { ...route, country: "ES" };
+const link = { type: "URL", url: "https://v2.vyva.life/wellness/scheduled#{{1}}" };
+const call = { type: "QUICK_REPLY" };
+for (const [language, [greeting, movement, breathing, varied]] of Object.entries(locales)) {
+  const schedule = plan({ phone: frenchPhone, language });
+  for (const [mode, games, category, buttons] of [
+    ["touch", ["tai-chi"], movement, [link]],
+    ["voice", ["garden"], breathing, [call]],
+    ["dual", ["garden", "tai-chi"], varied, [call, link]],
+  ]) {
+    const active = { ...schedule, mode, games, channel: "whatsapp" };
+    const template = {
+      name: templateName(active),
+      status: "APPROVED",
+      category: "UTILITY",
+      language: locale(language),
+      components: [{ type: "BUTTONS", buttons }],
+    };
+    assert.equal(approved(template, active, france), false);
+    assert.equal(approved(template, active, spain), true);
+    assert.equal(approved({
+      ...template,
+      components: [...template.components, { type: "BODY", text: "VYVA. {{1}} Activity: {{2}}. Continue." }],
+    }, active, france), true);
+    const outboundButtons = buttons.map(({ type }, index) => {
+      const callback = type === "QUICK_REPLY";
+      return {
+        type: "button", sub_type: callback ? "quick_reply" : "url", index: String(index),
+        parameters: [callback
+          ? { type: "payload", payload: "<callback>" }
+          : { type: "text", text: "<ticket>" }],
+      };
+    });
+    const stableComponents = (body) => body.template.components.map(component => {
+      if (component.type === "body") return component;
+      const callback = component.sub_type === "quick_reply";
+      const [parameter] = component.parameters;
+      assert.match(callback ? parameter.payload : parameter.text,
+        callback ? /^wellness:call:[0-9a-f-]{36}$/ : /^acad52[0-9a-f]{58}$/);
+      return { ...component, parameters: [{ ...parameter,
+        ...(callback ? { payload: "<callback>" } : { text: "<ticket>" }) }] };
+    });
+    for (const [sealed, expectedGreeting] of [
+      [sealedFirstName, greeting + " " + firstName + "."],
+      [undefined, greeting + "."],
+      ["unreadable", greeting + "."],
+    ]) {
+      const p = { ...active, sealedFirstName: sealed };
+      const french = offer(p, frenchPhone, now, france, key);
+      assert.deepEqual(stableComponents(french.body), [
+        { type: "body", parameters: [expectedGreeting, category].map(text => ({ type: "text", text })) },
+        ...outboundButtons,
+      ]);
+      assert.equal(JSON.stringify(french.state).includes(firstName), false);
+      const spanish = offer(p, phone, now, spain, key);
+      assert.deepEqual({ ...spanish.body, template: {
+        ...spanish.body.template, components: stableComponents(spanish.body),
+      } }, {
+        messaging_product: "whatsapp", to: phone.slice(1), type: "template",
+        template: { name: "vyva_wellness_" + mode + "_v1",
+          language: { code: locale(language) }, components: outboundButtons },
+      });
+    }
+  }
+}
+
 for (const id of [
   "tai-chi",
   "sit-to-stand",

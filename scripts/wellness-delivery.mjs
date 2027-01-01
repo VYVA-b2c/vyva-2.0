@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { hash } from "../server/lib/privateAppointment.mjs";
+import { subject } from "../server/lib/consumerTrial.mjs";
+import { protect } from "../server/lib/publicCheckin.mjs";
 import {
   wellnessAgent,
   branch,
   store,
+  wellnessPlan,
 } from "../server/lib/wellnessSchedule.mjs";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
@@ -34,7 +37,7 @@ const mocks = {
     marketSender: () => null,
     registeredSenders: () => [],
   },
-  "../lib/vyvaHealthInbound.js": { healthInboundMessages: (p) => p },
+  "../lib/vyvaHealthInbound.js": { healthInboundMessages: (p) => p, healthDeliveryStatuses: () => [] },
   "../lib/contactPolicyStore.js": {
     getContactPolicyForDeployment: async () => ({}),
   },
@@ -267,5 +270,88 @@ for (const mode of ["voix", "ecran", "duo"])
       assert.equal(await open(), 410);
     }
   }
-await db.close();
 console.log("Wizard through six scheduled delivery paths passed");
+
+await db.exec(`
+  create schema vyva_private;
+  create table vyva_private.consumer_trial (
+    subject text primary key, ends_at timestamptz not null, seconds int not null,
+    messages int not null default 0, claims jsonb not null default '{}'
+  );
+`);
+process.env.B2C_TRIAL_KEY = "b".repeat(64);
+const trial = subject(phone);
+const protectedPhone = protect(key, phone);
+let hasDurationOverride = true;
+let providerLimit = 2400;
+globalThis.fetch = async (url, options) => {
+  assert.equal(url, "https://api.elevenlabs.io/v1/convai/agents/" + wellnessAgent + "?branch_id=" + branch);
+  assert.equal(options.method, undefined);
+  return {
+    ok: true,
+    json: async () => ({
+      agent_id: wellnessAgent,
+      branch_id: branch,
+      conversation_config: { conversation: { max_duration_seconds: providerLimit } },
+      platform_settings: { overrides: { conversation_config_override: {
+        conversation: { max_duration_seconds: hasDurationOverride },
+      } } },
+    }),
+  };
+};
+for (const canal of ["appel", "whatsapp"]) {
+  for (const [secondsLeft, sessionSeconds, callSeconds, plannedMinutes = 20, defaultProviderLimit] of [
+    [600, 240, 300],
+    [300, 240, 300],
+    [120, 60, 120],
+    [30, null, null],
+    [600, 150, 300, 5],
+    [300, 120, undefined, 20, 180],
+    [null, 600, undefined],
+  ]) {
+    hasDurationOverride = defaultProviderLimit === undefined;
+    providerLimit = defaultProviderLimit ?? 2400;
+    now = Date.parse("2029-01-03T11:02Z");
+    log.length = 0;
+    await db.exec("delete from pg_temp.communications_log; delete from vyva_private.consumer_trial");
+    const plan = wellnessPlan({
+      phone, consent: true, language: "fr", mode: "duo", canal,
+      position: "mixte", rythme: "doux", duree: String(plannedMinutes), jours: "13",
+      debut: "2029-01-03", fin: "sans_fin", heure: "12:02", jeux: ["garden", "tai-chi"],
+      ...(canal === "appel" ? { tentatives: "1" } : {}),
+    }, now - 120000);
+    assert.ok(plan);
+    if (secondsLeft !== null) {
+      await db.query(
+        "insert into vyva_private.consumer_trial(subject, ends_at, seconds) values ($1, clock_timestamp() + interval '1 hour', $2)",
+        [trial, 600 - secondsLeft],
+      );
+    }
+    const scheduled = { ...plan, due: now, sender: route.phoneId, line: route.line,
+      number: protectedPhone, ...(secondsLeft !== null ? { trial } : {}) };
+    await db.query(
+      "insert into pg_temp.communications_log(id,purpose,metadata) values ($1,$2,$3)",
+      [id, "vyva_b2c_wellness_weekly_v1", JSON.stringify({ active: scheduled })],
+    );
+    await api.runWellness();
+    if (canal === "whatsapp") {
+      const payload = log[0].template.components[0].parameters[0].payload;
+      const tap = { type: "button", from: phone, replyTo: "wamid.1", payload,
+        receivedAt: new Date(now).toISOString() };
+      await Promise.all([api.inboundWellness(tap), api.inboundWellness(tap)]);
+    }
+    const calls = log.filter(entry => entry.agent_id === wellnessAgent);
+    assert.equal(calls.length, sessionSeconds === null ? 0 : 1, canal + ": " + secondsLeft);
+    if (calls.length) {
+      const clientData = calls[0].conversation_initiation_client_data;
+      assert.equal(clientData.dynamic_variables.duration_seconds, sessionSeconds);
+      assert.equal(clientData.conversation_config_override.conversation?.max_duration_seconds, callSeconds);
+    }
+    if (secondsLeft !== null) {
+      const { rows: [usage] } = await db.query("select seconds from vyva_private.consumer_trial");
+      assert.equal(usage.seconds, 600 - secondsLeft + (callSeconds ?? defaultProviderLimit ?? 0));
+    }
+  }
+}
+await db.close();
+console.log("Wellness trial limits passed for scheduled calls and WhatsApp callbacks");
