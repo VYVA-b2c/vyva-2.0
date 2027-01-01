@@ -22,7 +22,8 @@ export function guideEndpoint(env: Env, request: typeof fetch) {
     if (!owner) return res.sendStatus(401);
     if (
       env.VYVA_GUIDE_ENABLED === "0" ||
-      (env.VYVA_GUIDE_PROFILES !== undefined && !listed(env.VYVA_GUIDE_PROFILES, owner))
+      (env.VYVA_GUIDE_PROFILES !== undefined &&
+        !listed(env.VYVA_GUIDE_PROFILES, owner))
     )
       return res.sendStatus(403);
     const body = req.body;
@@ -37,9 +38,10 @@ export function guideEndpoint(env: Env, request: typeof fetch) {
     )
       return res.sendStatus(403);
     const lang: string = body.language;
-    if (!listed(env.VYVA_GUIDE_REVIEWED_LOCALES ?? "es", lang))
+    if (!listed(env.VYVA_GUIDE_REVIEWED_LOCALES ?? "es,en", lang))
       return res.sendStatus(403);
-    const key = binding(lang),
+    // English is a server-managed language preset on the same dedicated guide.
+    const key = binding(lang === "en" ? "es" : lang),
       agent = env[key]?.trim(),
       secret = env.ELEVENLABS_API_KEY;
     if (
@@ -54,13 +56,14 @@ export function guideEndpoint(env: Env, request: typeof fetch) {
     try {
       const result = await request(
         "https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=" +
-          encodeURIComponent(agent) + "&include_conversation_id=true",
+          encodeURIComponent(agent) +
+          "&include_conversation_id=true",
         {
           headers: { "xi-api-key": secret },
           signal: AbortSignal.timeout(7000),
           redirect: "error",
           cache: "no-store",
-        },
+        } as RequestInit & { cache: "no-store" },
       );
       if (!result.ok) return res.sendStatus(502);
       const data = (await result.json()) as { signed_url?: string };

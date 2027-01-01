@@ -57,7 +57,7 @@ const Destination = createContext<Game | undefined>(undefined);
 export function GuideRoutes({
   connect,
   enabled = false,
-  reviewedLanguage = "es",
+  reviewedLanguage = "es,en",
 }: {
   connect?: Connect;
   enabled?: boolean;
@@ -65,7 +65,12 @@ export function GuideRoutes({
 }) {
   const { user, isLoading } = useAuth();
   const { language, profileId } = useLanguage();
-  if (!user?.id || isLoading || (!connect && (!enabled || language !== reviewedLanguage))) return <Outlet />;
+  if (
+    !user?.id ||
+    isLoading ||
+    (!connect && (!enabled || !reviewedLanguage.split(",").includes(language)))
+  )
+    return <Outlet />;
   return (
     <Session
       key={JSON.stringify([user.id, profileId, language])}
@@ -357,8 +362,16 @@ function Session({ connect }: { connect: Connect }) {
       }}
     >
       {error && (
-        <div role="alert" className="p-3 text-center">
+        <div
+          role="alert"
+          className="fixed inset-x-2 top-4 z-[200] mx-auto max-w-md rounded-xl bg-white p-3 text-center text-purple-950 shadow-lg"
+        >
           {ui[7]}{" "}
+          {hub && !busy && (language === "en" || language === "es") && (
+            <button type="button" className={control} onClick={start}>
+              {language === "es" ? "Reintentar" : "Try again"}
+            </button>
+          )}
           <button className={control} onClick={() => setError(false)}>
             {ui[5]}
           </button>

@@ -18,13 +18,39 @@ export function authenticatedGuide(
 ): Connect {
   return draftConnector(async ({ signal, language, clientTools, onEnd }) => {
     if (!profile || signal.aborted) throw new Error("inactive");
-    const response = await post("/api/brain-coach/guide-token", {
-      method: "POST",
-      body: JSON.stringify({ language, profile }),
-      cache: "no-store",
-      signal,
-      redirect: "error",
-    });
+    const authorize = () =>
+      post("/api/brain-coach/guide-token", {
+        method: "POST",
+        body: JSON.stringify({ language, profile }),
+        cache: "no-store",
+        signal,
+        redirect: "error",
+      });
+    let response = await authorize();
+    // Only retry a confirmed auth lookup failure, before any provider request.
+    if (
+      response.status === 503 &&
+      (await response.json().catch(() => null))?.code ===
+        "AUTH_DATABASE_UNAVAILABLE"
+    ) {
+      signal.throwIfAborted();
+      await new Promise<void>((resolve, reject) => {
+        const cancel = () => {
+          clearTimeout(timer);
+          reject(new Error("cancelled"));
+        };
+        const timer = setTimeout(
+          () => {
+            signal.removeEventListener("abort", cancel);
+            resolve();
+          },
+          5200 + Math.floor(Math.random() * 400),
+        );
+        signal.addEventListener("abort", cancel, { once: true });
+      });
+      signal.throwIfAborted();
+      response = await authorize();
+    }
     if (!response.ok) throw new Error("unavailable");
     const { signed_url } = await response.json();
     const target = new URL(signed_url);
@@ -83,6 +109,9 @@ export function authenticatedGuide(
     try {
       const session = await start({
         signedUrl: signed_url,
+        ...(language === "en"
+          ? { overrides: { agent: { language: "en" as const } } }
+          : {}),
         textOnly: false,
         onConversationCreated: bind,
         onDisconnect: lost,
