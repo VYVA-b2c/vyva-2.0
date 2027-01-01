@@ -78,10 +78,14 @@ export function authenticatedGuide(
       ended.add(s);
       try {
         s.setVolume({ volume: 0 });
-      } catch {}
+      } catch {
+        // Still attempt to mute and close a session that lost its audio output.
+      }
       try {
         s.setMicMuted(true);
-      } catch {}
+      } catch {
+        // Always close the session even if the microphone is unavailable.
+      }
       void s.endSession().catch(() => {});
     }
     function close() {

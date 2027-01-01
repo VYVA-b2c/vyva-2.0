@@ -63,7 +63,7 @@ export function guideEndpoint(env: Env, request: typeof fetch) {
           signal: AbortSignal.timeout(7000),
           redirect: "error",
           cache: "no-store",
-        },
+        } as Parameters<typeof request>[1] & { cache: "no-store" },
       );
       if (!result.ok) return res.sendStatus(502);
       const data = (await result.json()) as { signed_url?: string };
