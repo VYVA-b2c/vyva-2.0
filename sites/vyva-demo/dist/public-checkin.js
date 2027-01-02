@@ -335,6 +335,7 @@ const checkinInvite=(()=>{
     panel.replaceChildren();panel.className='nextSteps'
     if(hasMed){
      line('p',words[4])
+     line('small',words[0])
      if(total>1)line('p',words[5])
     }else{
     line('p','VYVA a envoyé '+(total>1?total+' demandes de confirmation':'une demande de confirmation')+' en '+names[language]+' au •••• '+phone.slice(-4)+'.')
