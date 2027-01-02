@@ -175,7 +175,7 @@ const checkinInvite=(()=>{
    number.textContent='•••• '+phone.slice(-4)
    target.append(caption,number)
   }
-  if(location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
+  if(!hasMed&&location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
     const opt=line('label','');opt.className='memoryChoice trialConsent'
     opt.dataset.verbatim=''
     trialOffers=document.createElement('input')
