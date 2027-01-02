@@ -1371,7 +1371,7 @@ const App = () => (
                     <Route path="/dev/home-master/menu" element={<HomeMasterMenuPreviewRoute />} />
                     <Route
                       path={HOME_EXPERIENCES_PREVIEW_PATH}
-                      element={<AppShell><MenuScreen backPath="/dev/home-master" showExperiencesPreview /></AppShell>}
+                      element={<AppShell><ExtraordinaryJourneysPreview /></AppShell>}
                     />
                     <Route
                       path={EXTRAORDINARY_JOURNEYS_PREVIEW_PATH}

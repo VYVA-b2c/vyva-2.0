@@ -55,6 +55,13 @@ function profileDate(timeZone: string | null, now = new Date()) {
 
 export const extraordinaryJourneysRouter = express.Router();
 
+const journeyUserRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  keyGenerator: (req) => req.user?.id ?? req.ip ?? "anonymous",
+});
+extraordinaryJourneysRouter.use(journeyUserRateLimit);
+
 extraordinaryJourneysRouter.get("/availability", safeRoute(async (req, res) => {
   res.json({ enabled: Boolean(await ownProfile(req)) });
 }));
@@ -143,6 +150,13 @@ extraordinaryJourneysRouter.post("/session", safeRoute(async (req, res, next) =>
 }));
 
 export const extraordinaryJourneysProviderRouter = express.Router();
+
+const journeyProviderRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  keyGenerator: (req) => req.ip ?? "anonymous",
+});
+extraordinaryJourneysProviderRouter.use(journeyProviderRateLimit);
 extraordinaryJourneysProviderRouter.use((_, res, next) => {
   if (!enabled()) return void res.sendStatus(404);
   next();
