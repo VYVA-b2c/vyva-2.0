@@ -1,9 +1,12 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { JourneySettings, JourneyState } from "../../shared/extraordinaryJourneys/settings";
 import { setLanguage } from "@/i18n";
 import { VYVA_VOICE_FORCE_STOP_EVENT } from "@/lib/voiceNavigation";
+import { existsSync } from "node:fs";
+import catalogue from "../../shared/extraordinaryJourneys/catalogue.json";
+import { journeyNote } from "./extraordinaryJourneys/journeyNotes";
 import ExtraordinaryJourneysPage from "./ExtraordinaryJourneysPage";
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), startSession: vi.fn() }));
@@ -54,10 +57,14 @@ test("saves explicit wizard choices and reloads them from the signed-in profile"
   const page = renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Choose your preferences" }));
   expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Which adventure appeals to you?"), { target: { value: "surprise" } });
+  fireEvent.click(screen.getByRole("button", { name: /VYVA/ }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.change(screen.getByLabelText("Journey language"), { target: { value: "fr" } });
+  fireEvent.click(screen.getByRole("button", { name: "Edit: Journey language" }));
+  fireEvent.click(screen.getByRole("button", { name: "Français" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit: Dates" }));
   fireEvent.change(screen.getByLabelText("End date (optional)"), { target: { value: "2099-12-01" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByRole("button", { name: "Save preferences" }));
   await screen.findByRole("button", { name: "Start a journey" });
   expect(state.settings).toMatchObject({ language: "fr", schedule: { end_date: "2099-12-01" } });
@@ -67,8 +74,8 @@ test("saves explicit wizard choices and reloads them from the signed-in profile"
   renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Edit preferences" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(screen.getByLabelText("Journey language")).toHaveValue("fr");
-  expect(screen.getByLabelText("End date (optional)")).toHaveValue("2099-12-01");
+  expect(screen.getByText("Français")).toBeInTheDocument();
+  expect(screen.getByText("until 1 December 2099")).toBeInTheDocument();
 });
 
 test("only starts on tap and reloads the destination and post-call result after ending", async () => {
@@ -111,11 +118,11 @@ test("offers people to meet under their name in the app language", async () => {
   renderPage();
   expect(await screen.findByText("Florenz, 1504")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Meine Einstellungen wählen" }));
-  fireEvent.change(screen.getByLabelText("Welches Abenteuer reizt Sie?"), { target: { value: "people" } });
+  fireEvent.click(within(screen.getByRole("group", { name: "Welches Abenteuer reizt Sie?" })).getAllByRole("button")[0]);
   fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-  fireEvent.change(screen.getByLabelText("Wen möchten Sie treffen?"), { target: { value: "cleopatra" } });
+  fireEvent.click(within(screen.getByRole("group", { name: "Wen möchten Sie treffen?" })).getByRole("button", { name: /Kleopatra/ }));
   fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-  expect(screen.getByText("Kleopatra")).toBeInTheDocument();
+  expect(screen.getAllByText("Kleopatra")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
   await waitFor(() => expect(state.settings).toMatchObject({ adventure: "people", first_journey: "cleopatra" }));
 });
@@ -144,4 +151,55 @@ test("by voice, starts once on arrival and gives way when another voice starts",
   await screen.findByRole("button", { name: "Start a journey" });
   expect(endSession).toHaveBeenCalledOnce();
   expect(mocks.startSession).toHaveBeenCalledOnce();
+});
+
+test("reaches every journey in the catalogue, each with its picture, note and credit", async () => {
+  const entries = catalogue.filter((entry) => !("hidden" in entry && entry.hidden))
+    .map(({ key, adventure, title }) => ({ key, adventure, title }));
+  state.choices = entries;
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Choose your preferences" }));
+  const seen = new Set<string>();
+  for (const index of [0, 1, 2, 3]) {
+    const group = screen.getByRole("group", { name: "Which adventure appeals to you?" });
+    fireEvent.click(within(group).getAllByRole("button")[index]);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    for (const tab of within(screen.getByRole("group", { name: "Themes" })).getAllByRole("button")) {
+      fireEvent.click(tab);
+      for (const image of document.querySelectorAll<HTMLImageElement>("form button img")) {
+        seen.add(image.getAttribute("src")!.replace("/assets/journeys/", "").replace(".webp", ""));
+      }
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  }
+  expect([...seen].sort()).toEqual(entries.map(({ key }) => key).sort());
+  for (const { key } of entries) {
+    expect(existsSync(`public/assets/journeys/${key}.webp`), key).toBe(true);
+    for (const code of ["en", "fr", "es", "de", "pt", "it"] as const) expect(journeyNote(key, code), key).not.toBe("");
+  }
+});
+
+test("saves topics, style and dates, and refuses an end date before the start", async () => {
+  state.settings = config;
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit preferences" }));
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  next();
+  fireEvent.click(screen.getByRole("button", { name: /^Edit: .*avoid/i }));
+  fireEvent.click(screen.getByRole("button", { name: "War" }));
+  next();
+  fireEvent.click(screen.getByRole("button", { name: /^Edit: .*(style|stor)/i }));
+  fireEvent.click(screen.getByRole("button", { name: "No" }));
+  next();
+  fireEvent.click(screen.getByRole("button", { name: "Edit: Dates" }));
+  fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: "2099-12-02" } });
+  fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: "2099-12-01" } });
+  next();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: "2099-12-03" } });
+  next();
+  fireEvent.click(screen.getByRole("button", { name: "Save preferences" }));
+  await waitFor(() => expect(state.settings).toMatchObject({
+    avoid_topics: ["war"], playful_questions: false, schedule: { start_date: "2099-12-02", end_date: "2099-12-03" },
+  }));
 });

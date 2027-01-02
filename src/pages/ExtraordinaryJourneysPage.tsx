@@ -1,5 +1,5 @@
 import { ArrowLeft, Compass, Mic } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useOptionalProfile } from "@/contexts/ProfileContext";
 import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
@@ -7,23 +7,22 @@ import { useLanguage } from "@/i18n";
 import { apiFetch } from "@/lib/queryClient";
 import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
 import {
-  defaultJourneySettings, journeyLanguages, journeySettings, journeyTopics, type JourneyChoice, type JourneySettings, type JourneyState,
+  defaultJourneySettings, journeySettings, type JourneyChoice, type JourneySettings, type JourneyState,
 } from "../../shared/extraordinaryJourneys/settings";
 import { VYVA_VOICE_APP_ACTION_EVENT, VYVA_VOICE_FORCE_STOP_EVENT, type VoiceAppAction } from "@/lib/voiceNavigation";
 import { journeyCardCopy } from "./HomeExperiencesPreview";
+import JourneyWizard from "./extraordinaryJourneys/JourneyWizard";
 
 const endpoint = "/api/extraordinary-journeys";
 const voiceOwner = "extraordinary-journeys";
 const startAction = "voice_journeys_start";
-const languages = { en: "English", fr: "Français", es: "Español", de: "Deutsch", pt: "Português" };
-const inputStyle = "mt-1 min-h-11 w-full rounded-xl border border-current/20 bg-transparent px-3 py-2";
 const primary = "vyva-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-vyva-purple px-4 py-3 font-semibold text-white disabled:opacity-60";
 const secondary = "vyva-tap min-h-12 w-full rounded-full border border-current/20 px-4 py-3 font-semibold disabled:opacity-60";
 
 const translations = {
   en: {
     loading: "Loading journeys…", unavailable: "Extraordinary Journeys is temporarily unavailable.",
-    setup: "Choose your preferences", save: "Save preferences", saving: "Saving…", cancel: "Cancel", next: "Continue", back: "Back", summary: "Review your choices", choose: "Choose an adventure",
+    setup: "Choose your preferences", save: "Save preferences", saving: "Saving…", cancel: "Cancel", next: "Continue", back: "Back", summary: "Review your choices",
     adventure: "Which adventure appeals to you?", first: "Where shall we go first?", firstPerson: "Who would you like to meet?", surprise: "VYVA surprises me",
     kinds: { past: "Travel through time", people: "Meet someone", world: "Explore the world", wonders: "Discover wonders" },
     style: "Storytelling", light: "Short and light", rich: "More detail", questions: "Include playful questions",
@@ -37,7 +36,7 @@ const translations = {
   },
   fr: {
     loading: "Chargement des voyages…", unavailable: "Les voyages sont momentanément indisponibles.",
-    setup: "Choisir mes préférences", save: "Enregistrer mes choix", saving: "Enregistrement…", cancel: "Annuler", next: "Continuer", back: "Retour", summary: "Vérifier mes choix", choose: "Choisir une aventure",
+    setup: "Choisir mes préférences", save: "Enregistrer mes choix", saving: "Enregistrement…", cancel: "Annuler", next: "Continuer", back: "Retour", summary: "Vérifier mes choix",
     adventure: "Quelle aventure vous tente ?", first: "Où partons-nous en premier ?", firstPerson: "Qui aimeriez-vous rencontrer ?", surprise: "VYVA me surprend",
     kinds: { past: "Remonter le temps", people: "Rencontrer quelqu’un", world: "Explorer le monde", wonders: "S’émerveiller" },
     style: "Façon de raconter", light: "Court et léger", rich: "Plus de détails", questions: "Inclure des questions ludiques",
@@ -52,7 +51,7 @@ const translations = {
   es: {
     loading: "Cargando los viajes…", unavailable: "Los viajes extraordinarios no están disponibles en este momento.",
     setup: "Elegir mis preferencias", save: "Guardar preferencias", saving: "Guardando…", cancel: "Cancelar",
-    next: "Continuar", back: "Atrás", summary: "Revisar mis elecciones", choose: "Elija una aventura",
+    next: "Continuar", back: "Atrás", summary: "Revisar mis elecciones",
     adventure: "¿Qué aventura le apetece?", first: "¿Adónde vamos primero?", firstPerson: "¿A quién le gustaría conocer?", surprise: "VYVA me sorprende",
     kinds: { past: "Viajar en el tiempo", people: "Conocer a alguien", world: "Explorar el mundo", wonders: "Descubrir maravillas" },
     style: "Estilo de narración", light: "Breve y ligero", rich: "Más detalles", questions: "Incluir preguntas divertidas",
@@ -67,7 +66,7 @@ const translations = {
   de: {
     loading: "Reisen werden geladen…", unavailable: "Außergewöhnliche Reisen sind vorübergehend nicht verfügbar.",
     setup: "Meine Einstellungen wählen", save: "Einstellungen speichern", saving: "Wird gespeichert…", cancel: "Abbrechen",
-    next: "Weiter", back: "Zurück", summary: "Auswahl prüfen", choose: "Wählen Sie ein Abenteuer",
+    next: "Weiter", back: "Zurück", summary: "Auswahl prüfen",
     adventure: "Welches Abenteuer reizt Sie?", first: "Wohin reisen wir zuerst?", firstPerson: "Wen möchten Sie treffen?", surprise: "VYVA überrascht mich",
     kinds: { past: "Durch die Zeit reisen", people: "Jemanden treffen", world: "Die Welt entdecken", wonders: "Wunder entdecken" },
     style: "Erzählstil", light: "Kurz und leicht", rich: "Mehr Details", questions: "Spielerische Fragen einbauen",
@@ -82,7 +81,7 @@ const translations = {
   pt: {
     loading: "A carregar as viagens…", unavailable: "As viagens extraordinárias estão temporariamente indisponíveis.",
     setup: "Escolher as minhas preferências", save: "Guardar preferências", saving: "A guardar…", cancel: "Cancelar",
-    next: "Continuar", back: "Voltar", summary: "Rever as minhas escolhas", choose: "Escolha uma aventura",
+    next: "Continuar", back: "Voltar", summary: "Rever as minhas escolhas",
     adventure: "Que aventura lhe apetece?", first: "Para onde vamos primeiro?", firstPerson: "Quem gostaria de conhecer?", surprise: "A VYVA surpreende-me",
     kinds: { past: "Viajar no tempo", people: "Conhecer alguém", world: "Explorar o mundo", wonders: "Descobrir maravilhas" },
     style: "Estilo da narrativa", light: "Curto e leve", rich: "Mais pormenores", questions: "Incluir perguntas divertidas",
@@ -97,7 +96,7 @@ const translations = {
   it: {
     loading: "Caricamento dei viaggi…", unavailable: "I viaggi straordinari sono temporaneamente non disponibili.",
     setup: "Scegliere le preferenze", save: "Salva le preferenze", saving: "Salvataggio…", cancel: "Annulla",
-    next: "Continua", back: "Indietro", summary: "Rivedere le scelte", choose: "Scelga un’avventura",
+    next: "Continua", back: "Indietro", summary: "Rivedere le scelte",
     adventure: "Quale avventura le interessa?", first: "Dove andiamo prima?", firstPerson: "Chi le piacerebbe incontrare?", surprise: "VYVA mi sorprende",
     kinds: { past: "Viaggiare nel tempo", people: "Incontrare qualcuno", world: "Esplorare il mondo", wonders: "Scoprire meraviglie" },
     style: "Stile del racconto", light: "Breve e leggero", rich: "Più dettagli", questions: "Includere domande divertenti",
@@ -126,8 +125,6 @@ function Journeys() {
   const surface = isDark ? "border-white/15 bg-white/5" : "border-[#eadff4] bg-white";
   const [state, setState] = useState<JourneyState | null>();
   const [draft, setDraft] = useState<JourneySettings | null>(null);
-  const [step, setStep] = useState<"adventure" | "destination" | "review">("adventure");
-  const [chosen, setChosen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [phase, setPhase] = useState<"idle" | "connecting" | "active">("idle");
   const [notice, setNotice] = useState("");
@@ -166,21 +163,19 @@ function Journeys() {
 
   const choiceName = ({ title, labels }: JourneyChoice) => (language === "en" ? undefined : labels?.[language]) ?? title;
   const remembered = state?.choices.find(({ title }) => title === state.nextDestination);
-  const firstChoice = state?.choices.find(({ key }) => key === draft?.first_journey);
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!draft || saving || step !== "review") return;
-    if (!journeySettings.safeParse(draft).success) return setNotice(copy.saveFailed);
+  async function save(settings: JourneySettings) {
+    if (saving) return;
+    if (!journeySettings.safeParse(settings).success) return setNotice(copy.saveFailed);
     setSaving(true);
     setNotice("");
     try {
-      const response = await apiFetch(`${endpoint}/preferences`, { method: "PUT", body: JSON.stringify(draft) });
+      const response = await apiFetch(`${endpoint}/preferences`, { method: "PUT", body: JSON.stringify(settings) });
       if (!response.ok) throw new Error("save failed");
-      const { settings }: { settings: JourneySettings } = await response.json();
+      const saved: { settings: JourneySettings } = await response.json();
       if (!mounted.current) return;
       refreshVersion.current++;
-      setState((current) => current && { ...current, settings });
+      setState((current) => current && { ...current, settings: saved.settings });
       setDraft(null);
     } catch {
       if (mounted.current) setNotice(copy.saveFailed);
@@ -278,16 +273,16 @@ function Journeys() {
   return (
     <main className={`min-h-[calc(100svh-112px)] ${isDark ? "bg-[#160D1C] text-[#F7F0FF]" : "vyva-light-surface text-[#241C30]"}`}>
       <div className="vyva-home-master-fixed-type mx-auto max-w-[760px] px-4 pb-8 pt-5 sm:px-7">
-        <header className="grid grid-cols-[44px_1fr_44px] items-center gap-3">
+        {!draft && <header className="grid grid-cols-[44px_1fr_44px] items-center gap-3">
           <Link to="/menu" aria-label={t("common.back", "Back")} className={`vyva-tap grid size-11 place-items-center rounded-full border ${surface}`}>
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
           <h1 className={`min-w-0 text-balance text-center [overflow-wrap:anywhere] ${CANONICAL_MENU_HEADER_CLASS}`}>{card.title}</h1>
-        </header>
+        </header>}
 
         {state === undefined && <p role="status" className="mt-5 text-center">{copy.loading}</p>}
         {state === null && <p role="status" className="mt-5 text-center">{copy.unavailable}</p>}
-        {notice && <p role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-900">{notice}</p>}
+        {notice && !draft && <p role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-900">{notice}</p>}
         {state && !draft && (
           <section className={`mt-5 grid gap-4 rounded-[26px] border p-5 ${surface}`}>
             <div className="flex items-center gap-3"><Compass aria-hidden="true" /> <p>{card.detail}</p></div>
@@ -302,79 +297,13 @@ function Journeys() {
             {phase === "idle" && <button type="button" className={secondary} onClick={() => {
               setNotice("");
               setDraft(state.settings ?? defaultJourneySettings(language));
-              setChosen(Boolean(state.settings));
-              setStep("adventure");
             }}>{state.settings ? card.edit : copy.setup}</button>}
           </section>
         )}
         {state && draft && (
-          <form onSubmit={save} className={`mt-5 grid gap-4 rounded-[26px] border p-5 ${surface}`}>
-            {step === "adventure" && <>
-            <label>{copy.adventure}
-              <select className={inputStyle} value={chosen ? draft.adventure : ""} onChange={(event) => {
-                const adventure = event.target.value as JourneySettings["adventure"];
-                setChosen(true);
-                if (adventure !== draft.adventure) setDraft({ ...draft, adventure, first_journey: adventure === "surprise" ? null : "surprise" });
-              }}>
-                <option value="" disabled>{copy.choose}</option>
-                {Object.entries(copy.kinds).filter(([key]) => state.choices.some(({ adventure }) => adventure === key))
-                  .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                <option value="surprise">{copy.surprise}</option>
-              </select>
-            </label>
-            <button type="button" className={primary} disabled={!chosen} onClick={() => setStep(draft.adventure === "surprise" ? "review" : "destination")}>{copy.next}</button>
-            </>}
-            {step === "destination" && <><label>{draft.adventure === "people" ? copy.firstPerson : copy.first}
-              <select className={inputStyle} value={draft.first_journey ?? "surprise"} onChange={(event) => setDraft({ ...draft, first_journey: event.target.value })}>
-                <option value="surprise">{copy.surprise}</option>
-                {state.choices.filter(({ adventure }) => adventure === draft.adventure).map((choice) =>
-                  <option key={choice.key} value={choice.key}>{choiceName(choice)}</option>)}
-              </select>
-            </label>
-            <button type="button" className={primary} onClick={() => setStep("review")}>{copy.next}</button>
-            <button type="button" className={secondary} onClick={() => setStep("adventure")}>{copy.back}</button>
-            </>}
-            {step === "review" && <>
-            <h2 className="text-xl font-semibold">{copy.summary}</h2>
-            <p>{draft.adventure === "surprise" ? copy.surprise : copy.kinds[draft.adventure]}{firstChoice && (
-              <strong className="block">{choiceName(firstChoice)}</strong>
-            )}</p>
-            <fieldset>
-              <legend>{copy.avoid}</legend>
-              <div className="flex flex-wrap gap-x-4">
-                {journeyTopics.map((topic) => <label key={topic} className="inline-flex min-h-11 items-center gap-2">
-                  <input type="checkbox" checked={draft.avoid_topics.includes(topic)} onChange={(event) => setDraft({
-                    ...draft, avoid_topics: event.target.checked ? [...draft.avoid_topics, topic] : draft.avoid_topics.filter((entry) => entry !== topic),
-                  })} />{copy.topics[topic]}
-                </label>)}
-              </div>
-            </fieldset>
-            <label>{copy.style}
-              <select className={inputStyle} value={draft.detail_level} onChange={(event) => setDraft({ ...draft, detail_level: event.target.value as JourneySettings["detail_level"] })}>
-                <option value="light">{copy.light}</option><option value="rich">{copy.rich}</option>
-              </select>
-            </label>
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={draft.playful_questions} onChange={(event) => setDraft({ ...draft, playful_questions: event.target.checked })} />
-              {copy.questions}
-            </label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label>{copy.from}<input className={inputStyle} type="date" value={draft.schedule.start_date ?? ""}
-                onChange={(event) => setDraft({ ...draft, schedule: { ...draft.schedule, start_date: event.target.value || null } })} /></label>
-              <label>{copy.until}<input className={inputStyle} type="date" value={draft.schedule.end_date ?? ""}
-                min={draft.schedule.start_date ?? undefined}
-                onChange={(event) => setDraft({ ...draft, schedule: { ...draft.schedule, end_date: event.target.value || null } })} /></label>
-            </div>
-            <label>{copy.language}
-              <select className={inputStyle} value={draft.language} onChange={(event) => setDraft({ ...draft, language: event.target.value as JourneySettings["language"] })}>
-                {journeyLanguages.map((code) => <option key={code} value={code}>{languages[code]}</option>)}
-              </select>
-            </label>
-            <button type="submit" className={primary} disabled={saving}>{saving ? copy.saving : copy.save}</button>
-            <button type="button" className={secondary} disabled={saving} onClick={() => setStep(draft.adventure === "surprise" ? "adventure" : "destination")}>{copy.back}</button>
-            </>}
-            <button type="button" className={secondary} disabled={saving} onClick={() => { setNotice(""); setDraft(null); }}>{copy.cancel}</button>
-          </form>
+          <JourneyWizard initial={draft} started={Boolean(state.settings)} choices={state.choices} choiceName={choiceName} isDark={isDark}
+            copy={copy} saving={saving} notice={notice} title={card.title} onNotice={setNotice} onSave={save}
+            onCancel={() => { setNotice(""); setDraft(null); }} />
         )}
       </div>
     </main>
