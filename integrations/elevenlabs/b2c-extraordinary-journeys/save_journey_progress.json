@@ -1,0 +1,116 @@
+{
+  "tool_config": {
+    "type": "webhook",
+    "name": "save_journey_progress",
+    "description": "Save progress in the current journey only. A request to remember a destination for next time belongs to record_future_interest. Save where the journey stands: at a natural pause, when they stop partway, and when it ends. After completed, only the journey's name is kept. Public historical content only. Never health, family, money, beliefs, opinions, answers to quizzes or personal memories. Do not claim it is saved unless status is saved.",
+    "response_timeout_secs": 8,
+    "pre_tool_speech": "auto",
+    "api_schema": {
+      "url": "{{env:VYVA_B2C_JOURNEYS_PUBLIC_BASE_URL}}/api/extraordinary-journeys/provider/journeys/progress",
+      "method": "POST",
+      "request_headers": {
+        "x-vyva-tool-secret": {
+          "secret_id": "{{env:ELEVENLABS_B2C_JOURNEYS_TOOL_SECRET_ID}}"
+        },
+        "x-vyva-session-token": {
+          "variable_name": "secret__time_machine_session"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "description": "Save where the journey stands.",
+        "required": [
+          "conversation_id",
+          "request_id",
+          "status",
+          "journey_mode",
+          "title"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "dynamic_variable": "system__conversation_id"
+          },
+          "participant_id": {
+            "type": "string",
+            "dynamic_variable": "participant_id"
+          },
+          "appointment_id": {
+            "type": "string",
+            "dynamic_variable": "appointment_id"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Unique short alphanumeric id for this action, such as save-001. Reuse only to retry the same action. No personal data."
+          },
+          "status": {
+            "type": "string",
+            "description": "in_progress at a natural pause, paused when they stop partway, completed when the journey ends.",
+            "enum": [
+              "in_progress",
+              "paused",
+              "completed"
+            ]
+          },
+          "journey_mode": {
+            "type": "string",
+            "description": "Way of travelling. today is a place in the present day.",
+            "enum": [
+              "time",
+              "place",
+              "personality",
+              "theme",
+              "mystery",
+              "today",
+              "conversation"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The Journey title from today's session, exactly as written, if this is that journey. For a person, only their usual English name, such as Cleopatra. Otherwise a short English title. One date at most, never a range. Maximum 80 characters."
+          },
+          "historical_period": {
+            "type": "string",
+            "description": "Period explored, in English. present day for today. Maximum 80 characters. Leave out if not known."
+          },
+          "destination": {
+            "type": "string",
+            "description": "Place explored, in English. Maximum 80 characters. Leave out if not known."
+          },
+          "personality": {
+            "type": "string",
+            "description": "Personality met, if any. Maximum 80 characters. Leave out if not known."
+          },
+          "theme": {
+            "type": "string",
+            "description": "Theme or series, if any. Maximum 80 characters. Leave out if not known."
+          },
+          "last_scene": {
+            "type": "string",
+            "description": "One neutral sentence on where the story stands, in English, maximum 200 characters. No personal information. Kept for 24 hours at most, and only if the journey is not completed. Write about \"the traveller\", never \"you\", \"your\" or \"my\"."
+          },
+          "facts_shared": {
+            "type": "array",
+            "description": "Up to five fun facts told, to avoid repeating them when an interrupted journey is resumed. Kept for 24 hours at most.",
+            "items": {
+              "type": "string",
+              "description": "A short English label, maximum 120 characters, such as David paraded for four days."
+            }
+          },
+          "preferred_detail_level": {
+            "type": "string",
+            "description": "Only if the participant asked to change it. Updates their settings.",
+            "enum": [
+              "light",
+              "rich"
+            ]
+          },
+          "interactive_questions": {
+            "type": "boolean",
+            "description": "Only if the participant asked for more or fewer questions and games. Updates their settings."
+          }
+        }
+      }
+    }
+  }
+}

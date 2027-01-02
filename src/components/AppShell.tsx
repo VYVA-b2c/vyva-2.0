@@ -455,7 +455,8 @@ const AppShell = ({ children }: { children: ReactNode }) => {
   const voiceActionRouteMatches = activeVoiceAction
     ? location.pathname === activeVoiceAction.route || location.pathname.startsWith(`${activeVoiceAction.route}/`)
     : false;
-  const visibleVoiceAction = activeVoiceAction?.domain === "health" ? null : activeVoiceAction;
+  const voiceActionNeedsNoCard = activeVoiceAction?.domain === "health" || activeVoiceAction?.actionType === "journeys.start";
+  const visibleVoiceAction = voiceActionNeedsNoCard ? null : activeVoiceAction;
   const visibleVoiceActionRouteMatches = visibleVoiceAction
     ? location.pathname === visibleVoiceAction.route || location.pathname.startsWith(`${visibleVoiceAction.route}/`)
     : false;
