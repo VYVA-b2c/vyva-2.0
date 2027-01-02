@@ -122,18 +122,28 @@ function postConfirmation(input: {
     });
 }
 
-function expectSingleFlowStart(responses: Array<{ status: number; body: { status?: string; reason?: string; callAttemptId?: string } }>) {
-  const starts = responses.filter((response) => response.status === 200 && response.body.status === "flow_started");
-  expect(starts).toHaveLength(1);
-  // A concurrent request may arrive after the winner has committed. Its
-  // successful replay is not a second flow entry.
+// Concurrent requests can reach the locked row before or after the winning
+// request finalizes. Both pending conflicts and idempotent successes are valid,
+// but exactly one response may report that a new flow actually started.
+function expectSingleFlowStart(
+  responses: readonly { status: number; body: Record<string, unknown> }[],
+  attemptId: string,
+) {
+  expect(responses.filter((response) =>
+    response.status === 200 && response.body.status === "flow_started",
+  )).toHaveLength(1);
   for (const response of responses) {
     if (response.status === 409) {
-      expect(response.body.reason).toBe("flow_entry_pending");
+      expect(response.body).toMatchObject({ ok: false, reason: "flow_entry_pending" });
     } else {
       expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        ok: true,
+        callAttemptId: attemptId,
+        flowId: "health.preventive_check",
+        flowVersion: "1.0.0",
+      });
       expect(["flow_started", "already_started"]).toContain(response.body.status);
-      expect(response.body.callAttemptId).toBe(starts[0].body.callAttemptId);
     }
   }
 }
@@ -222,7 +232,7 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
       const stage4 = stage4Success({ delayMs: 50 });
       const route = app({ store, stage4 });
       const firstToken = "j".repeat(43);
-      await prepareAttempt({
+      const firstAttempt = await prepareAttempt({
         store,
         userId: "user.route.pg",
         profileId: "profile.route.pg",
@@ -274,8 +284,8 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
             confirmed: true,
           }),
       ]);
-      expectSingleFlowStart(concurrentConfirmations);
       expect(stage4).toHaveBeenCalledTimes(1);
+      expectSingleFlowStart(concurrentConfirmations, firstAttempt.attemptId);
 
       await request(route)
         .post("/api/preventive-outbound-call/elevenlabs/confirm")
@@ -355,7 +365,7 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
       const stage4 = stage4Success({ delayMs: 250 });
       const route = app({ store, stage4 });
       const token = "l".repeat(43);
-      await prepareAttempt({
+      const attempt = await prepareAttempt({
         store,
         userId: "user.route.pg.ten",
         profileId: "profile.route.pg.ten",
@@ -378,8 +388,8 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
         })),
       );
 
-      expectSingleFlowStart(responses);
       expect(stage4).toHaveBeenCalledTimes(1);
+      expectSingleFlowStart(responses, attempt.attemptId);
 
       const recreatedStore = new PostgresPreventiveOutboundCallStore(new TestPostgresConnection(task11PostgresUrl));
       const recreatedStage4 = stage4Success();
@@ -389,7 +399,13 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
         token,
         providerConversationId: "conv.route.pg.ten",
         twilioCallSid: tenConcurrentTwilioCallSid,
-      }).expect(200);
+      }).expect(200).expect((response) => {
+        expect(response.body).toMatchObject({
+          ok: true,
+          status: "already_started",
+          callAttemptId: attempt.attemptId,
+        });
+      });
       expect(recreatedStage4).not.toHaveBeenCalled();
 
       const rows = await new pg.Client({ connectionString: task11PostgresUrl });
