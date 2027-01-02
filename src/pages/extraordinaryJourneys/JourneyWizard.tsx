@@ -25,12 +25,11 @@ function ChoiceMark({ className }: { className: string }) {
   );
 }
 
-export default function JourneyWizard({ initial, started, choices, choiceName, isDark, copy, saving, notice, title, onSave, onCancel, onNotice }: {
+export default function JourneyWizard({ initial, started, choices, choiceName, copy, saving, notice, title, onSave, onCancel, onNotice }: {
   initial: JourneySettings;
   started: boolean;
   choices: JourneyChoice[];
   choiceName: (choice: JourneyChoice) => string;
-  isDark: boolean;
   copy: WizardPageCopy;
   saving: boolean;
   notice: string;
@@ -83,16 +82,16 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
     } else onSave(draft);
   }
 
-  const card = isDark ? "bg-white/10 text-[#F7F0FF]" : "bg-white text-[#241C30] shadow-[0_2px_10px_rgba(53,19,66,0.08)]";
-  const cardOn = isDark ? "bg-[#4A2A68] text-white ring-[3px] ring-[#C9A6EE]" : "bg-[#f2e8fc] text-[#241C30] ring-[3px] ring-vyva-purple";
-  const quiet = isDark ? "text-[#D9CBE6]" : "text-[#5c4a69]";
-  const link = isDark ? "text-[#DCC2F7]" : "text-vyva-purple";
+  const card = "bg-white text-[#241C30] shadow-[0_2px_10px_rgba(53,19,66,0.08)]";
+  const cardOn = "bg-[#f2e8fc] text-[#241C30] ring-[3px] ring-vyva-purple";
+  const quiet = "text-[#5c4a69]";
+  const link = "text-vyva-purple";
   const focus = "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-vyva-purple";
 
   const pictureCard = (key: string, label: string, note: string, src: string | undefined, selected: boolean, select: () => void) => (
     <button key={key} type="button" aria-pressed={selected} onClick={select}
       className={`relative flex min-h-[80px] w-full items-stretch overflow-hidden rounded-[20px] text-left ${focus} ${selected ? cardOn : card}`}>
-      <span aria-hidden="true" className={`relative grid w-24 shrink-0 place-items-center overflow-hidden ${isDark ? "bg-white/10" : "bg-[#f2e8fc]"}`}>
+      <span aria-hidden="true" className="relative grid w-24 shrink-0 place-items-center overflow-hidden bg-[#f2e8fc]">
         {src ? <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_28%]" /> : <Compass />}
       </span>
       <span className="min-w-0 self-center px-3.5 py-2">
@@ -104,7 +103,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
   );
   const surpriseCard = (selected: boolean, select: () => void) => (
     <button type="button" aria-pressed={selected} onClick={select}
-      className={`relative flex min-h-[80px] w-full items-center overflow-hidden rounded-[20px] bg-[#4c158d] text-left text-white ${focus} ${selected ? `ring-[3px] ${isDark ? "ring-[#C9A6EE]" : "ring-vyva-purple"} ring-offset-2 ${isDark ? "ring-offset-[#160D1C]" : "ring-offset-white"}` : ""}`}>
+      className={`relative flex min-h-[80px] w-full items-center overflow-hidden rounded-[20px] bg-[#4c158d] text-left text-white ${focus} ${selected ? "ring-[3px] ring-vyva-purple ring-offset-2 ring-offset-white" : ""}`}>
       <span aria-hidden="true" className="grid w-24 shrink-0 place-items-center">
         <span className="grid size-[52px] place-items-center rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={27} strokeWidth={1.8} /></span>
       </span>
@@ -118,7 +117,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
   const option = (key: string, label: string, selected: boolean, select: () => void) => (
     <button key={key} type="button" aria-pressed={selected} onClick={select}
       className={`flex min-h-[58px] items-center justify-center gap-2 rounded-[18px] border-2 px-3 py-2 text-[17px] font-semibold leading-tight ${focus} ${selected
-        ? "border-vyva-purple bg-vyva-purple text-white" : isDark ? "border-white/30 bg-white/5" : "border-[#d9cde6] bg-white"}`}>
+        ? "border-vyva-purple bg-vyva-purple text-white" : "border-[#d9cde6] bg-white"}`}>
       {selected && <Check aria-hidden="true" size={18} strokeWidth={3} className="shrink-0" />}{label}
     </button>
   );
@@ -139,7 +138,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
   }[step];
   const shown = step === "adventure" ? adventures.map((key) => covers[key]) : step === "destination" ? destinations.map(({ key }) => key) : step === "review" && firstChoice ? [firstChoice.key] : [];
   const shownCredits = shown.filter((key) => picture(key));
-  const field = `mt-1.5 min-h-[58px] w-full rounded-[18px] border-2 px-4 text-[18px] ${isDark ? "border-white/40 bg-white/5 [color-scheme:dark]" : "border-[#8c7a9b] bg-white"}`;
+  const field = "mt-1.5 min-h-[58px] w-full rounded-[18px] border-2 px-4 text-[18px] border-[#8c7a9b] bg-white";
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto w-full max-w-[520px] pb-24">
@@ -165,7 +164,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
       )}
 
       {step === "destination" && <>
-        <div role="group" aria-label={words.themes} className={`mb-3 grid grid-cols-3 gap-1 rounded-[20px] p-1 ${isDark ? "bg-white/10" : "bg-[#efe6f8]"}`}>
+        <div role="group" aria-label={words.themes} className="mb-3 grid grid-cols-3 gap-1 rounded-[20px] p-1 bg-[#efe6f8]">
           {tabNames.map((name, index) => (
             <button key={name} type="button" aria-pressed={tab === index} onClick={() => setTab(index)}
               className={`min-h-[48px] rounded-[16px] px-1 text-[15px] font-semibold leading-tight [overflow-wrap:anywhere] ${focus} ${tab === index ? "bg-vyva-purple text-white" : link}`}>{name}</button>
@@ -179,19 +178,19 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
       </>}
 
       {step === "review" && <>
-        <section className={`overflow-hidden rounded-[24px] ${isDark ? "bg-white/10" : "bg-[#fff0d6]"}`}>
+        <section className="overflow-hidden rounded-[24px] bg-[#fff0d6]">
           {firstChoice && picture(firstChoice.key)
             ? <img src={picture(firstChoice.key)} alt="" className="h-40 w-full object-cover object-[50%_35%]" />
             : <span aria-hidden="true" className="grid h-28 place-items-center bg-[#4c158d]"><span className="grid size-16 place-items-center rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={34} /></span></span>}
-          <div className={`border-t-[3px] border-dashed px-5 py-4 ${isDark ? "border-white/30" : "border-[#e3c48c]"}`}>
-            <p className={`font-display text-[22px] font-semibold leading-tight ${isDark ? "text-white" : "text-[#4c158d]"}`}>{firstChoice ? choiceName(firstChoice) : copy.surprise}</p>
+          <div className="border-t-[3px] border-dashed px-5 py-4 border-[#e3c48c]">
+            <p className="font-display text-[22px] font-semibold leading-tight text-[#4c158d]">{firstChoice ? choiceName(firstChoice) : copy.surprise}</p>
             <p className="mt-1 text-[16px] leading-snug">{firstChoice ? journeyNote(firstChoice.key, language) : words.surpriseNote}</p>
             <p className="mt-2 text-[16px] leading-snug">{words.stopAnytime}</p>
           </div>
         </section>
         <dl className={`mt-4 rounded-[22px] px-4 py-1 ${card}`}>
           {rows.map(([target, label, value], index) => (
-            <div key={target} className={`flex items-center justify-between gap-3 py-2 ${index ? `border-t ${isDark ? "border-white/15" : "border-[#e6deef]"}` : ""}`}>
+            <div key={target} className={`flex items-center justify-between gap-3 py-2 ${index ? "border-t border-[#e6deef]" : ""}`}>
               <div className="min-w-0">
                 <dt className={`text-[15px] ${quiet}`}>{label}</dt>
                 <dd className="text-[17px] font-semibold leading-snug">{value}</dd>
@@ -256,7 +255,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, i
         </details>
       )}
 
-      <div className={`fixed left-1/2 w-full max-w-[520px] -translate-x-1/2 bottom-[calc(88px+env(safe-area-inset-bottom))] z-20 border-t ${isDark ? "border-white/15 bg-[#160D1C]" : "border-[#eadff4] bg-white"}`}>
+      <div className="fixed left-1/2 w-full max-w-[520px] -translate-x-1/2 bottom-[calc(88px+env(safe-area-inset-bottom))] z-20 border-t border-[#eadff4] bg-white">
         <div className="mx-auto flex max-w-[520px] items-center gap-3 px-4 py-2.5">
           <button type="button" disabled={saving} className={`min-h-[56px] shrink-0 px-2 text-[17px] font-semibold ${focus} ${link}`}
             onClick={() => {

@@ -2,7 +2,6 @@ import { ArrowLeft, Compass, Mic } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useOptionalProfile } from "@/contexts/ProfileContext";
-import { useHomeMasterTheme } from "@/hooks/useHomeMasterTheme";
 import { useLanguage } from "@/i18n";
 import { apiFetch } from "@/lib/queryClient";
 import { CANONICAL_MENU_HEADER_CLASS } from "@/design/canonicalMenuTypography";
@@ -121,8 +120,7 @@ function Journeys() {
   const { language, t } = useLanguage();
   const copy = translations[language] ?? translations.en;
   const card = journeyCardCopy[language] ?? journeyCardCopy.en;
-  const { isDark } = useHomeMasterTheme();
-  const surface = isDark ? "border-white/15 bg-white/5" : "border-[#eadff4] bg-white";
+  const surface = "border-[#eadff4] bg-white";
   const [state, setState] = useState<JourneyState | null>();
   const [draft, setDraft] = useState<JourneySettings | null>(null);
   const [saving, setSaving] = useState(false);
@@ -271,7 +269,7 @@ function Journeys() {
   }, []);
 
   return (
-    <main className={`min-h-[calc(100svh-112px)] ${isDark ? "bg-[#160D1C] text-[#F7F0FF]" : "vyva-light-surface text-[#241C30]"}`}>
+    <main className="min-h-[calc(100svh-112px)] vyva-light-surface text-[#241C30]">
       <div className="vyva-home-master-fixed-type mx-auto max-w-[760px] px-4 pb-8 pt-5 sm:px-7">
         {!draft && <header className="grid grid-cols-[44px_1fr_44px] items-center gap-3">
           <Link to="/menu" aria-label={t("common.back", "Back")} className={`vyva-tap grid size-11 place-items-center rounded-full border ${surface}`}>
@@ -301,7 +299,7 @@ function Journeys() {
           </section>
         )}
         {state && draft && (
-          <JourneyWizard initial={draft} started={Boolean(state.settings)} choices={state.choices} choiceName={choiceName} isDark={isDark}
+          <JourneyWizard initial={draft} started={Boolean(state.settings)} choices={state.choices} choiceName={choiceName}
             copy={copy} saving={saving} notice={notice} title={card.title} onNotice={setNotice} onSave={save}
             onCancel={() => { setNotice(""); setDraft(null); }} />
         )}
