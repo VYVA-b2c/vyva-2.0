@@ -1,0 +1,242 @@
+{
+  "egypt": {
+    "author": "Douwe C. van der Zee",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg"
+  },
+  "athens": {
+    "author": "Steve Swayne",
+    "licence": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Parthenon_in_Athens.jpg"
+  },
+  "rome": {
+    "author": "Jebulon",
+    "licence": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Arch_Titus,_Forum_Romanum,_Rome,_Italy.jpg"
+  },
+  "china": {
+    "author": "Zhang Zeduan",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Bianjing_city_gate.JPG"
+  },
+  "pompeii": {
+    "author": "Christen Købke",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Christen_Schjellerup_K%C3%B8bke_%28Danish_-_The_Forum_at_Pompeii_with_Vesuvius_in_the_Background_-_Google_Art_Project.jpg"
+  },
+  "vikings": {
+    "author": "Larry Lamsa",
+    "licence": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Oseberg_Ship_-_Viking_Ship_Museum_%28Oslo%29.jpg"
+  },
+  "columbus": {
+    "author": "Possibly by Edward H. Hart",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Kolumbus-Santa-Maria.jpg"
+  },
+  "eiffel": {
+    "author": "GTC",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:L%27Exposition_universelle_de_Paris%2C_1889.jpg"
+  },
+  "paris_1920s": {
+    "author": "Benh LIEU SONG",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons_%28cropped%29.jpg"
+  },
+  "berlin_1928": {
+    "author": null,
+    "licence": "CC BY-SA 3.0 de",
+    "source": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_102-13681,_Berlin,_Stresemannstra%C3%9Fe_bei_Nacht.jpg"
+  },
+  "london_1960s": {
+    "author": "The National Archives UK",
+    "licence": "No restrictions",
+    "source": "https://commons.wikimedia.org/wiki/File:Londons_Carnaby_Street,_1966.jpg"
+  },
+  "eighties": {
+    "author": "Mike Gonzalez (TheCoffee)",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rubiks_cube_solved.jpg"
+  },
+  "cleopatra": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Kleopatra-VII.-Altes-Museum-Berlin1.jpg"
+  },
+  "joan_of_arc": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Joan_of_Arc_miniature_graded.jpg"
+  },
+  "napoleon": {
+    "author": "Jacques-Louis David",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg"
+  },
+  "gandhi": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahatma-Gandhi,_studio,_1931.jpg"
+  },
+  "marie_curie": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Marie_Curie_c1920.jpg"
+  },
+  "einstein": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Einstein_1921_by_F_Schmutzer_-_restoration.jpg"
+  },
+  "galileo": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Justus_Sustermans_-_Portrait_of_Galileo_Galilei,_1636.jpg"
+  },
+  "newton": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:GodfreyKneller-IsaacNewton-1689.jpg"
+  },
+  "leonardo": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Francesco_Melzi_-_Portrait_of_Leonardo.png"
+  },
+  "shakespeare": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Shakespeare.jpg"
+  },
+  "van_gogh": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project.jpg"
+  },
+  "kahlo": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Frida_Kahlo,_by_Guillermo_Kahlo.jpg"
+  },
+  "florence": {
+    "author": "Gary Campbell-Hall",
+    "licence": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cattedrale_di_Santa_Maria_del_Fiore_%E2%80%93_Il_Duomo_di_Firenze.jpg"
+  },
+  "versailles": {
+    "author": "Luis Miguel Bugallo Sánchez (Lmbuga)",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2017_Cour_de_Marbre_du_Ch%C3%A2teau_de_Versailles_P22.jpg"
+  },
+  "constantinople": {
+    "author": "Arild Vågen",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Mars_2013.jpg"
+  },
+  "granada": {
+    "author": "Jebulon",
+    "licence": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fountain_patio_de_los_Leones_Alhambra_Granada_Spain.jpg"
+  },
+  "kyoto": {
+    "author": "Nacaru",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Golden_Pavilion_Kinkaku-ji_water_mirror_2024.jpg"
+  },
+  "istanbul": {
+    "author": "Rrburke",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Galata_Bridge_from_Galata_Tower.JPG"
+  },
+  "marrakesh": {
+    "author": "Boris Macek",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Djemaa_el_Fna.jpg"
+  },
+  "buenos_aires": {
+    "author": "Gonzabar77",
+    "licence": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Caminito_in_2026.jpg"
+  },
+  "marco_polo": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Caravane_Marco_Polo.jpg"
+  },
+  "magellan": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Detail_from_a_map_of_Ortelius_-_Magellan%27s_ship_Victoria.png"
+  },
+  "south_pole": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Aan_de_Zuidpool_-_p1913-160.jpg"
+  },
+  "moon": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Aldrin_Apollo_11_original.jpg"
+  },
+  "stonehenge": {
+    "author": "garethwiscombe",
+    "licence": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Stonehenge2007_07_30.jpg"
+  },
+  "nazca": {
+    "author": "Diego Delso",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:L%C3%ADneas_de_Nazca,_Nazca,_Per%C3%BA,_2015-07-29,_DD_49.JPG"
+  },
+  "mary_celeste": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Mary_Celeste_as_Amazon_in_1861.jpg"
+  },
+  "voynich": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_%2832%29.jpg"
+  },
+  "printing": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Buchdrucker-1568.png"
+  },
+  "rainhill": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Stephenson%27s_Rocket_drawing.jpg"
+  },
+  "cinema": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Cinematograph_Lumiere_advertisement_1895.jpg"
+  },
+  "first_flight": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Wright_First_Flight_1903Dec17_%28full_restore_115%29.jpg"
+  },
+  "mona_lisa": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_Mona_Lisa.jpg"
+  },
+  "sunflowers": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_128.jpg"
+  },
+  "cathedrals": {
+    "author": "Olvr",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Notre_Dame_de_Chartres.jpg"
+  },
+  "impressionism": {
+    "author": null,
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg"
+  }
+}

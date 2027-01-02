@@ -26,6 +26,8 @@ export const VYVA_VOICE_USER_MESSAGE_EVENT = "vyva:voice-user-message";
 export const VYVA_VOICE_APP_ACTION_EVENT = "vyva:voice-app-action";
 export const VYVA_VOICE_APP_ACTION_RESULT_EVENT = "vyva:voice-app-action-result";
 export const VYVA_VOICE_SPECIALIST_TRANSFER_EVENT = "vyva:voice-specialist-transfer";
+// Ends every other voice session, so two voices never talk at once.
+export const VYVA_VOICE_FORCE_STOP_EVENT = "vyva:voice-force-stop";
 export const VYVA_VOICE_HOME_INTENT_EVENT = "vyva:voice-home-intent";
 export const VYVA_VOICE_HOME_SUBFLOW_EVENT = "vyva:voice-home-subflow";
 
@@ -818,9 +820,18 @@ export function specialistTransferFromToolCall(parameters: Record<string, unknow
   };
 }
 
+const JOURNEY_UTTERANCES = [
+  /\bextraordinary journeys?\b/, /\bvoyages? extraordinaires?\b/, /\bviajes? extraordinarios?\b/,
+  /\bau(?:ß|ss)ergewohnlichen? reisen?\b/, /\bviage(?:m|ns) extraordinarias?\b/, /\b(?:viaggi|viaggio) straordinar(?:i|io)\b/,
+  /\b(?:travel|journey|trip) (?:through|back in) time\b/, /\b(?:voyager dans|remonter) le temps\b/,
+  /\b(?:viajar|viaje) en el tiempo\b/, /\b(?:viajar|viagem) no tempo\b/,
+  /\b(?:durch die zeit reisen|zeitreise)\b/, /\b(?:viaggiare|viaggio) nel tempo\b/,
+];
+
 export function actionForVoiceUtterance(text: string): VoiceAppAction | null {
   const normalized = normalizeIntentText(text);
   if (!isActionableVoiceText(text)) return null;
+  if (hasAny(normalized, JOURNEY_UTTERANCES)) return actionFromRegistry("journeys.start", text);
 
   const mentionsMedication = hasAny(normalized, [
     "medication",

@@ -23,6 +23,7 @@ import {
   specialistTransferFromToolCall,
   toolResultForVoiceHomeIntent,
   toolResultForVoiceHomeSubflow,
+  VYVA_VOICE_FORCE_STOP_EVENT,
 } from "@/lib/voiceNavigation";
 import {
   readActiveVoiceCanvasSceneProvenance,
@@ -349,7 +350,6 @@ type ActiveVoiceRecommendation = {
 
 const VYVA_AGENT_ID = import.meta.env.VITE_ELEVENLABS_AGENT_ID ?? "agent_0401knfndsypfmqa31ssw82h364m";
 const FALLBACK_USER_ID = "vyva-local-user";
-const VOICE_FORCE_STOP_EVENT = "vyva:voice-force-stop";
 const ALLOW_PUBLIC_AGENT_FALLBACK =
   import.meta.env.DEV && import.meta.env.VITE_ELEVENLABS_ALLOW_PUBLIC_FALLBACK === "true";
 
@@ -684,7 +684,7 @@ function createVoiceInstanceId() {
 
 function claimVoiceInstance(instanceId: string) {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(VOICE_FORCE_STOP_EVENT, { detail: { requester: instanceId } }));
+    window.dispatchEvent(new CustomEvent(VYVA_VOICE_FORCE_STOP_EVENT, { detail: { requester: instanceId } }));
   }
   activeVoiceInstanceId = instanceId;
 }
@@ -1268,8 +1268,8 @@ function useVyvaVoiceController() {
       setLastErrorCode(null);
     };
 
-    window.addEventListener(VOICE_FORCE_STOP_EVENT, handleForceStop);
-    return () => window.removeEventListener(VOICE_FORCE_STOP_EVENT, handleForceStop);
+    window.addEventListener(VYVA_VOICE_FORCE_STOP_EVENT, handleForceStop);
+    return () => window.removeEventListener(VYVA_VOICE_FORCE_STOP_EVENT, handleForceStop);
   }, [setVoicePreparing, setVoiceStatus, teardown]);
 
   useEffect(() => {
