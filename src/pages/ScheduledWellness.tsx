@@ -1,5 +1,18 @@
 import { useRef, useState } from "react";
 import WellnessPlayer from "@/social/WellnessPlayer";
+import { upright } from "@/lib/wellnessControl";
+import {
+  getMovementExerciseCards,
+  getMovementExerciseLanguage,
+} from "@/social/movementExercises";
+
+const activitiesHeading = {
+  en: "Your activities",
+  fr: "Vos activités",
+  es: "Tus actividades",
+  de: "Ihre Aktivitäten",
+  pt: "As suas atividades",
+};
 const copy = {
   en: [
     "Do you feel pain, dizziness or discomfort today?",
@@ -62,7 +75,15 @@ export default function ScheduledWellness() {
       go("expired");
     }
   }
-  const t = copy[session?.language || locale] || copy.en;
+  const language = session?.language || locale;
+  const t = copy[language] || copy.en;
+  const activities = session
+    ? getMovementExerciseCards(getMovementExerciseLanguage(language)).filter(
+        ({ id }) =>
+          session.exercises.includes(id) &&
+          (session.position !== "seated" || !upright.has(id)),
+      )
+    : [];
   return (
     <main className="max-w-xl mx-auto p-6 text-xl space-y-5">
       <h1 className="font-bold text-3xl">VYVA · Wellness</h1>
@@ -95,6 +116,18 @@ export default function ScheduledWellness() {
       )}
       {stage === "safety" && (
         <>
+          {activities.length > 0 && (
+            <section aria-labelledby="wellness-activities" className="space-y-2">
+              <h2 id="wellness-activities" className="font-semibold">
+                {activitiesHeading[language] || activitiesHeading.en}
+              </h2>
+              <ul className="list-disc space-y-1 pl-6">
+                {activities.map(({ id, title }) => (
+                  <li key={id}>{title}</li>
+                ))}
+              </ul>
+            </section>
+          )}
           <p>{t[0]}</p>
           <button
             className="rounded-xl p-4 bg-violet-100"
