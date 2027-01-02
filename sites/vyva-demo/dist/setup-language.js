@@ -568,6 +568,8 @@ const copy={
  "Choisissez une activité.": ["Choose an activity.","Elija una actividad.","Aktivität auswählen.","Escolha uma atividade."]
 }
 const wellnessCopy={
+ "Confirmez votre programme dans WhatsApp pour activer les séances.": ["Confirm your programme in WhatsApp to activate your sessions.","Confirma tu programa en WhatsApp para activar las sesiones.","Bestätigen Sie Ihr Programm in WhatsApp, um die Einheiten zu aktivieren.","Confirme o seu programa no WhatsApp para ativar as sessões."],
+ "Essayer les exercices": ["Try the exercises","Probar los ejercicios","Übungen ausprobieren","Experimentar os exercícios"],
  "VYVA vous guide au téléphone.":["VYVA guides you by phone.","VYVA le guía por teléfono.","VYVA leitet Sie am Telefon an.","A VYVA orienta os seus exercícios por telefone."],
  "Vous suivez de courtes vidéos, reçues sur WhatsApp.":["Follow short videos sent via WhatsApp.","Siga vídeos cortos que recibirá por WhatsApp.","Folgen Sie kurzen Videos, die Sie über WhatsApp erhalten.","Siga vídeos curtos enviados pelo WhatsApp."],
  "D’abord la voix, puis les vidéos.":["Voice guidance first, then videos.","Primero, la guía por voz. Después, los vídeos.","Zuerst die Sprachanleitung, dann die Videos.","Primeiro, a orientação por voz. Depois, os vídeos."],
