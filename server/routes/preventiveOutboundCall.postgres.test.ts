@@ -122,6 +122,22 @@ function postConfirmation(input: {
     });
 }
 
+function expectSingleFlowStart(responses: Array<{ status: number; body: { status?: string; reason?: string; callAttemptId?: string } }>) {
+  const starts = responses.filter((response) => response.status === 200 && response.body.status === "flow_started");
+  expect(starts).toHaveLength(1);
+  // A concurrent request may arrive after the winner has committed. Its
+  // successful replay is not a second flow entry.
+  for (const response of responses) {
+    if (response.status === 409) {
+      expect(response.body.reason).toBe("flow_entry_pending");
+    } else {
+      expect(response.status).toBe(200);
+      expect(["flow_started", "already_started"]).toContain(response.body.status);
+      expect(response.body.callAttemptId).toBe(starts[0].body.callAttemptId);
+    }
+  }
+}
+
 async function prepareAttempt(input: {
   store: PostgresPreventiveOutboundCallStore;
   userId: string;
@@ -258,7 +274,7 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
             confirmed: true,
           }),
       ]);
-      expect(concurrentConfirmations.map((response) => response.status).sort()).toEqual([200, 409]);
+      expectSingleFlowStart(concurrentConfirmations);
       expect(stage4).toHaveBeenCalledTimes(1);
 
       await request(route)
@@ -362,8 +378,7 @@ describe("Task 11 real PostgreSQL preventive outbound call route", () => {
         })),
       );
 
-      expect(responses.every((response) => response.status === 200 || response.status === 409)).toBe(true);
-      expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+      expectSingleFlowStart(responses);
       expect(stage4).toHaveBeenCalledTimes(1);
 
       const recreatedStore = new PostgresPreventiveOutboundCallStore(new TestPostgresConnection(task11PostgresUrl));

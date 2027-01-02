@@ -232,9 +232,10 @@ export async function runPreventiveOutboundCallEntry(
     });
   }
 
-  const provider = dependencies.provider === undefined
-    ? createDefaultPreventiveOutboundCallProvider(env)
-    : dependencies.provider;
+  // Twilio is retired for new Task 11 dispatches. Only explicitly injected
+  // providers are supported here (e.g. isolated test doubles). Keep the
+  // default cancellation adapter below for previously recorded calls.
+  const provider = dependencies.provider ?? null;
   if (!provider) {
     return result("provider_config_unavailable", {
       auditOnlyTask8Evaluated: true,

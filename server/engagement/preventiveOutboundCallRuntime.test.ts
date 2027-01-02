@@ -42,6 +42,29 @@ async function consentedStore() {
 }
 
 describe("Task 11 preventive outbound call runtime", () => {
+  it("does not start the retired default Twilio provider even with valid pilot configuration", async () => {
+    const store = await consentedStore();
+    const claim = vi.spyOn(store, "acquireCallClaim");
+    const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network disabled"));
+    try {
+      const result = await runPreventiveOutboundCallEntry({
+        userId: "user.test",
+        profileId: "profile.test.elder",
+        evaluationInput: basePreventiveOutboundCallEvaluationInput(),
+      }, {
+        auditStore: new InMemoryProactiveEngagementAuditStore(),
+        callStore: store,
+        env: validPreventiveOutboundCallEnv(),
+        currentTime: () => validPreventiveOutboundCallNow,
+      });
+      expect(result).toMatchObject({ outcome: "provider_config_unavailable", providerStarted: false });
+      expect(claim).not.toHaveBeenCalled();
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
+  });
+
   it("does not place a call when Task 8 blocks or does not choose voice_call", async () => {
     const callProvider = provider({
       outcome: "started",
