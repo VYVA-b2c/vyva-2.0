@@ -35,6 +35,7 @@ const databaseFreeBrainCoachProjects = !process.env.DATABASE_URL
         environment: "node",
         include: [
           "server/routes/consoleHandoff.test.ts",
+          "server/routes/companionPreferences.test.ts",
           "server/memory/callerBrief.test.ts",
           "server/memory/concierge.test.ts",
           "server/lib/brainCoach/qa.test.ts",

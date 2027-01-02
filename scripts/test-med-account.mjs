@@ -39,24 +39,28 @@ try {
   });
   for(const lang of ["free","en","fr","es","pt","de"]){
     await page.goto(app);
-    await page.evaluate(lang=>{
+    // The catalogue follows the active profile, independently of interface language or paid access.
+    const medicineCountry = ({free:"FR", en:"DE", fr:"ES", es:"FR", pt:"", de:"ES"})[lang];
+    await page.evaluate(({lang, medicineCountry})=>{
       window.lang=lang;
       window.sent=[];
       window.apiFetch=async (path,options)=>{
         if(options.headers["X-VYVA-Profile"]!=="profile")throw Error("profile");
-        if(path==="/api/profile/companion")return Response.json({revision:"interests",language:lang});
+        if(path==="/api/profile/companion")return Response.json({revision:"interests",language:lang,medicineCountry});
         if(path!==(options.method==="POST"?"/api/account/activities/med/confirm":"/api/profile/med")||lang==="free")return new Response(null,{status:403});
         if(options.method!=="POST")return Response.json({revision:"c".repeat(64),lastFour:"1234"});
         sent.push(JSON.parse(options.body));
         return Response.json({status:"pending"},{status:202});
       };
-    },lang);
+    },{lang, medicineCountry});
     await page.addScriptTag({content:outputFiles[0].text});
     const frame=page.frameLocator("iframe");
     await frame.locator("main").waitFor({state:"attached"});
     const childFrame=page.frames().find(f=>new URL(f.url()).origin===child);
     await childFrame.waitForFunction(()=>window.accountProfile);
     assert.equal(await childFrame.evaluate(()=>window.accountProfile.paidMed),lang!=="free");
+    assert.equal(await childFrame.evaluate(()=>window.accountProfile.medicineCountry),
+      ["ES","FR"].includes(medicineCountry) ? medicineCountry : "");
     if(lang==="free")continue;
     await childFrame.evaluate(()=>{
       if(JSON.stringify(window.loaded).includes("c".repeat(64)))throw Error("Leaked subscription binding");

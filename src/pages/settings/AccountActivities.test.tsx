@@ -43,6 +43,18 @@ it("limits disclosure to the exact wizard and keeps consent out of explicit save
   expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({revision:"opaque",topics:["sport"]});
 });
 
+it.each(["ES", "FR", "DE", "France", "", null])("only sends supported catalogue codes to the wizard (%s)", async medicineCountry => {
+  api.mockResolvedValueOnce({ok:true, json:async()=>({...result, medicineCountry, country_code:"raw"})})
+    .mockResolvedValueOnce({ok:true,json:async()=>({revision:"d".repeat(64),lastFour:"1234"})});
+  const {send,post} = open();
+  await send("ready");
+  expect(post).toHaveBeenCalledWith({
+    type:"activities:load", nickname:"Alex", topics:["lecture"], completed:true,
+    language:"fr", phone:"", medLog:true, medLastFour:"1234",
+    ...(medicineCountry === "ES" || medicineCountry === "FR" ? {medicineCountry} : {}),
+  },origin);
+});
+
 it("clears an open frame after access is revoked without waiting for focus",async()=>{
   const {send}=open();
   await send("ready");
