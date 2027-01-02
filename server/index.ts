@@ -515,7 +515,8 @@ app.use("/api/auth", authRouter);
 app.use("/api/admin/console-handoff", consoleHandoff);
 app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
-app.use("/api/onboarding", authMiddleware, rateLimit(accountRouteRateLimitOptions(120)), onboardingRouter);
+// Coarse IP burst protection runs before authorization; separate per-account limits remain after authentication.
+app.use("/api/onboarding", rateLimit({ windowMs: 60000, limit: 1200, standardHeaders: false, legacyHeaders: false }), authMiddleware, rateLimit(accountRouteRateLimitOptions(120)), onboardingRouter);
 app.use("/api/modules", moduleRateLimiter, authMiddleware, modulesRouter);
 app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
 app.use("/api/admin/package-billing", packageBillingRateLimiter, authMiddleware, requireAdminUser, packageBillingAdminRouter);
@@ -558,11 +559,11 @@ app.get("/api/health", async (_req, res) => {
     return res.status(503).json({ ok: false, build: SERVER_BUILD_ID, database: "unavailable" });
   }
 });
-app.get("/api/health/db", authMiddleware, requireAdminUser, rateLimit(accountRouteRateLimitOptions(30)), dbHealthHandler);
+app.get("/api/health/db", rateLimit({ windowMs: 60000, limit: 300, standardHeaders: false, legacyHeaders: false }), authMiddleware, requireAdminUser, rateLimit(accountRouteRateLimitOptions(30)), dbHealthHandler);
 app.get("/api/admin/advisor/readiness", rateLimit({ windowMs: 60000, limit: 30 }), authMiddleware, requireAdminUser, advisorReadinessHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
-app.use("/api/activity", authMiddleware, rateLimit(accountRouteRateLimitOptions(240)), activityRouter);
+app.use("/api/activity", rateLimit({ windowMs: 60000, limit: 2400, standardHeaders: false, legacyHeaders: false }), authMiddleware, rateLimit(accountRouteRateLimitOptions(240)), activityRouter);
 app.get("/api/profile/med", rateLimit({ windowMs:60000,limit:30 }), authMiddleware, requireUser, accountMed);
 app.route("/api/profile/med/log")
   .all(rateLimit({ windowMs:60000,limit:30 }),authMiddleware,requireUser,requireEntitlement("medication_tracking"))

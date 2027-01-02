@@ -30,10 +30,27 @@ describe("authenticated route rate limits", () => {
     await request(app).get("/").set("X-VYVA-Profile", "b").expect(429);
   });
 
-  it("mounts the three audited routes after their existing authentication gates", () => {
+  it("rejects IP bursts before attempting authorization while retaining individual limits", async () => {
+    const app = express();
+    let authenticationCalls = 0;
+    app.get("/", rateLimit({ windowMs: 60000, limit: 3, standardHeaders: false, legacyHeaders: false }),
+      (req, _res, next) => {
+        authenticationCalls++;
+        Object.assign(req, { user: { id: req.get("x-test-account") } });
+        next();
+      },
+      rateLimit(accountRouteRateLimitOptions(1)), (_req, res) => res.sendStatus(204));
+    await request(app).get("/").set("x-test-account", "a").expect(204);
+    await request(app).get("/").set("x-test-account", "a").expect(429);
+    await request(app).get("/").set("x-test-account", "b").expect(204);
+    await request(app).get("/").set("x-test-account", "c").expect(429);
+    expect(authenticationCalls).toBe(3);
+  });
+
+  it("mounts coarse IP limits before auth and account limits after auth", () => {
     const source = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
-    expect(source).toContain('app.use("/api/onboarding", authMiddleware, rateLimit(accountRouteRateLimitOptions(120)), onboardingRouter);');
-    expect(source).toContain('app.get("/api/health/db", authMiddleware, requireAdminUser, rateLimit(accountRouteRateLimitOptions(30)), dbHealthHandler);');
-    expect(source).toContain('app.use("/api/activity", authMiddleware, rateLimit(accountRouteRateLimitOptions(240)), activityRouter);');
+    expect(source).toContain('app.use("/api/onboarding", rateLimit({ windowMs: 60000, limit: 1200, standardHeaders: false, legacyHeaders: false }), authMiddleware, rateLimit(accountRouteRateLimitOptions(120)), onboardingRouter);');
+    expect(source).toContain('app.get("/api/health/db", rateLimit({ windowMs: 60000, limit: 300, standardHeaders: false, legacyHeaders: false }), authMiddleware, requireAdminUser, rateLimit(accountRouteRateLimitOptions(30)), dbHealthHandler);');
+    expect(source).toContain('app.use("/api/activity", rateLimit({ windowMs: 60000, limit: 2400, standardHeaders: false, legacyHeaders: false }), authMiddleware, rateLimit(accountRouteRateLimitOptions(240)), activityRouter);');
   });
 });
