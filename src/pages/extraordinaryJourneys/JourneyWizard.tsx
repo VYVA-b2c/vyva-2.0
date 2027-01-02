@@ -6,6 +6,7 @@ import {
 } from "../../../shared/extraordinaryJourneys/settings";
 import { journeyNote, journeyTab, journeyTabs } from "./journeyNotes";
 import pictureCredits from "./pictureCredits.json";
+import pictureFocus from "./pictureFocus.json";
 import { wizardCopy } from "./wizardCopy";
 
 export type WizardStep = "adventure" | "destination" | "review" | "avoid" | "style" | "dates" | "language";
@@ -15,6 +16,8 @@ const covers = { past: "egypt", people: "marie_curie", world: "kyoto", wonders: 
 const adventures = Object.keys(covers) as (keyof typeof covers)[];
 const stops = ["adventure", "destination", "review"] as const;
 const credits: Record<string, { author: string | null; licence: string; source: string }> = pictureCredits;
+const focusPoints: Record<string, number> = pictureFocus;
+const framing = (key: string) => ({ objectPosition: `50% ${focusPoints[key] ?? 28}%` });
 const picture = (key: string) => (Object.hasOwn(credits, key) ? `/assets/journeys/${key}.webp` : undefined);
 
 function ChoiceMark({ className }: { className: string }) {
@@ -44,6 +47,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
   const [chosen, setChosen] = useState(started);
   const [step, setStep] = useState<WizardStep>("adventure");
   const [tab, setTab] = useState<number>(() => journeyTab(initial.first_journey ?? ""));
+  const [listOpen, setListOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstChoice = choices.find(({ key }) => key === draft.first_journey);
   const surprise = draft.adventure === "surprise";
@@ -92,11 +96,11 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
     <button key={key} type="button" aria-pressed={selected} onClick={select}
       className={`relative flex min-h-[60px] w-full items-stretch sm:min-h-[80px] overflow-hidden rounded-[20px] text-left ${focus} ${selected ? cardOn : card}`}>
       <span aria-hidden="true" className="relative grid w-[76px] shrink-0 sm:w-24 place-items-center overflow-hidden bg-[#f2e8fc]">
-        {src ? <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_28%]" /> : <Compass />}
+        {src ? <img src={src} alt="" loading="lazy" decoding="async" style={framing(src.slice(src.lastIndexOf("/") + 1, -5))} className="absolute inset-0 size-full object-cover" /> : <Compass />}
       </span>
       <span className="min-w-0 self-center px-3.5 py-2">
         <span className="block text-balance font-display text-[20px] font-semibold leading-tight tracking-[-0.02em]">{label}</span>
-        {note && <span className={`mt-0.5 block text-[16px] leading-snug max-sm:hidden ${quiet}`}>{note}</span>}
+        {note && <span className={`mt-0.5 block text-[16px] leading-snug ${selected && step === "destination" ? "" : "max-sm:hidden"} ${quiet}`}>{note}</span>}
       </span>
       {selected && <ChoiceMark className="left-1.5 top-1.5" />}
     </button>
@@ -180,15 +184,22 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
       {step === "review" && <>
         <section className="overflow-hidden rounded-[24px] bg-[#fff0d6]">
           {firstChoice && picture(firstChoice.key)
-            ? <img src={picture(firstChoice.key)} alt="" className="h-28 w-full object-cover sm:h-40 object-[50%_35%]" />
-            : <span aria-hidden="true" className="grid h-28 place-items-center bg-[#4c158d]"><span className="grid size-16 place-items-center rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={34} /></span></span>}
+            ? <img src={picture(firstChoice.key)} alt="" style={framing(firstChoice.key)} className="h-40 w-full object-cover" />
+            : <span aria-hidden="true" className="grid h-40 place-items-center bg-[#4c158d] sm:h-28"><span className="grid size-16 place-items-center rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={34} /></span></span>}
           <div className="border-t-[3px] border-dashed px-5 py-3 sm:py-4 border-[#e3c48c]">
             <p className="font-display text-[22px] font-semibold leading-tight text-[#4c158d]">{firstChoice ? choiceName(firstChoice) : copy.surprise}</p>
             <p className="mt-1 text-[16px] leading-snug max-sm:hidden">{firstChoice ? journeyNote(firstChoice.key, language) : words.surpriseNote}</p>
+            {(from || until) && <p className="mt-1 text-[17px] leading-snug sm:hidden">{dates}</p>}
             <p className="mt-2 text-[16px] leading-snug max-sm:hidden">{words.stopAnytime}</p>
           </div>
         </section>
-        <dl className={`mt-4 rounded-[22px] px-4 py-1 ${card}`}>
+        <button type="button" aria-expanded={listOpen} className={`mt-4 min-h-[56px] w-full scroll-mt-[88px] rounded-[18px] border-2 border-vyva-purple bg-white px-4 text-[18px] font-semibold sm:hidden ${focus} ${link}`}
+          onClick={(event) => {
+            const button = event.currentTarget;
+            setListOpen(!listOpen);
+            if (!listOpen) window.setTimeout(() => button.scrollIntoView?.({ block: "start", behavior: "smooth" }), 60);
+          }}>{listOpen ? words.hideAll : words.editAll}</button>
+        <dl className={`mt-4 rounded-[22px] px-4 py-1 ${listOpen ? "" : "max-sm:hidden"} ${card}`}>
           {rows.map(([target, label, value], index) => (
             <div key={target} className={`flex items-center justify-between gap-3 py-2 ${index ? "border-t border-[#e6deef]" : ""}`}>
               <div className="min-w-0">

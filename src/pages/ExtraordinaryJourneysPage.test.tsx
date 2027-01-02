@@ -6,6 +6,7 @@ import { setLanguage } from "@/i18n";
 import { VYVA_VOICE_FORCE_STOP_EVENT } from "@/lib/voiceNavigation";
 import { existsSync } from "node:fs";
 import catalogue from "../../shared/extraordinaryJourneys/catalogue.json";
+import pictureFocus from "./extraordinaryJourneys/pictureFocus.json";
 import { journeyNote } from "./extraordinaryJourneys/journeyNotes";
 import ExtraordinaryJourneysPage from "./ExtraordinaryJourneysPage";
 
@@ -75,7 +76,7 @@ test("saves explicit wizard choices and reloads them from the signed-in profile"
   fireEvent.click(await screen.findByRole("button", { name: "Edit preferences" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.getByText("Français")).toBeInTheDocument();
-  expect(screen.getByText("until 1 December 2099")).toBeInTheDocument();
+  expect(within(document.querySelector<HTMLElement>("form dl")!).getByText("until 1 December 2099")).toBeInTheDocument();
 });
 
 test("only starts on tap and reloads the destination and post-call result after ending", async () => {
@@ -202,4 +203,37 @@ test("saves topics, style and dates, and refuses an end date before the start", 
   await waitFor(() => expect(state.settings).toMatchObject({
     avoid_topics: ["war"], playful_questions: false, schedule: { start_date: "2099-12-02", end_date: "2099-12-03" },
   }));
+});
+
+test("keeps the phone summary short: the list of choices opens and closes with one button", async () => {
+  state.settings = config;
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit preferences" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const toggle = screen.getByRole("button", { name: "Change my choices" });
+  const list = document.querySelector("form dl")!;
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(list).toHaveClass("max-sm:hidden");
+  fireEvent.click(toggle);
+  expect(screen.getByRole("button", { name: "Hide my choices" })).toHaveAttribute("aria-expanded", "true");
+  expect(list).not.toHaveClass("max-sm:hidden");
+  fireEvent.click(screen.getByRole("button", { name: "Edit: Dates" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("button", { name: "Hide my choices" })).toBeInTheDocument();
+});
+
+test("shows the detail of a destination on phones only once it is chosen, and frames every adjusted picture", async () => {
+  state.choices = catalogue.filter((entry) => !("hidden" in entry && entry.hidden)).map(({ key, adventure, title }) => ({ key, adventure, title }));
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Choose your preferences" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Which adventure appeals to you?" })).getAllByRole("button")[2]);
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const note = () => screen.getByText(journeyNote("florence", "en"));
+  expect(note()).toHaveClass("max-sm:hidden");
+  fireEvent.click(screen.getByRole("button", { name: /^Florence/ }));
+  expect(note()).not.toHaveClass("max-sm:hidden");
+  for (const [key, point] of Object.entries(pictureFocus)) {
+    expect(catalogue.some((entry) => entry.key === key), key).toBe(true);
+    expect(point >= 0 && point <= 100, key).toBe(true);
+  }
 });
