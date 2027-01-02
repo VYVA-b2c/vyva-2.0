@@ -283,9 +283,9 @@ function Journeys() {
         {notice && !draft && <p role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-900">{notice}</p>}
         {state && !draft && (
           <section className={`mt-5 grid gap-4 rounded-[26px] border p-5 ${surface}`}>
-            <div className="flex items-center gap-3"><Compass aria-hidden="true" /> <p>{card.detail}</p></div>
+            <div className="flex items-center gap-3 max-sm:hidden"><Compass aria-hidden="true" /> <p>{card.detail}</p></div>
             {state.nextDestination && <p>{copy.destination} <strong className="block">{remembered ? choiceName(remembered) : state.nextDestination}</strong></p>}
-            {state.lastResult && <p>{copy.latest} <strong className="block">{copy.results[state.lastResult.status]}</strong></p>}
+            {state.lastResult && <p className="max-sm:hidden">{copy.latest} <strong className="block">{copy.results[state.lastResult.status]}</strong></p>}
             {phase !== "idle" && <p role="status">{phase === "connecting" ? copy.connecting : copy.onCall}</p>}
             {phase !== "idle" ? (
               <button type="button" className={primary} onClick={() => stop.current?.()}>{copy.end}</button>

@@ -90,26 +90,26 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
 
   const pictureCard = (key: string, label: string, note: string, src: string | undefined, selected: boolean, select: () => void) => (
     <button key={key} type="button" aria-pressed={selected} onClick={select}
-      className={`relative flex min-h-[80px] w-full items-stretch overflow-hidden rounded-[20px] text-left ${focus} ${selected ? cardOn : card}`}>
-      <span aria-hidden="true" className="relative grid w-24 shrink-0 place-items-center overflow-hidden bg-[#f2e8fc]">
+      className={`relative flex min-h-[60px] w-full items-stretch sm:min-h-[80px] overflow-hidden rounded-[20px] text-left ${focus} ${selected ? cardOn : card}`}>
+      <span aria-hidden="true" className="relative grid w-[76px] shrink-0 sm:w-24 place-items-center overflow-hidden bg-[#f2e8fc]">
         {src ? <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_28%]" /> : <Compass />}
       </span>
       <span className="min-w-0 self-center px-3.5 py-2">
         <span className="block text-balance font-display text-[20px] font-semibold leading-tight tracking-[-0.02em]">{label}</span>
-        {note && <span className={`mt-0.5 block text-[16px] leading-snug ${quiet}`}>{note}</span>}
+        {note && <span className={`mt-0.5 block text-[16px] leading-snug max-sm:hidden ${quiet}`}>{note}</span>}
       </span>
       {selected && <ChoiceMark className="left-1.5 top-1.5" />}
     </button>
   );
   const surpriseCard = (selected: boolean, select: () => void) => (
     <button type="button" aria-pressed={selected} onClick={select}
-      className={`relative flex min-h-[80px] w-full items-center overflow-hidden rounded-[20px] bg-[#4c158d] text-left text-white ${focus} ${selected ? "ring-[3px] ring-vyva-purple ring-offset-2 ring-offset-white" : ""}`}>
-      <span aria-hidden="true" className="grid w-24 shrink-0 place-items-center">
-        <span className="grid size-[52px] place-items-center rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={27} strokeWidth={1.8} /></span>
+      className={`relative flex min-h-[60px] w-full items-center sm:min-h-[80px] overflow-hidden rounded-[20px] bg-[#4c158d] text-left text-white ${focus} ${selected ? "ring-[3px] ring-vyva-purple ring-offset-2 ring-offset-white" : ""}`}>
+      <span aria-hidden="true" className="grid w-[76px] shrink-0 place-items-center sm:w-24">
+        <span className="grid size-11 place-items-center sm:size-[52px] rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={27} strokeWidth={1.8} /></span>
       </span>
       <span className="my-2 min-w-0 border-l-2 border-dashed border-[#a780d1] px-3.5">
         <span className="block font-display text-[20px] font-semibold leading-tight tracking-[-0.02em]">{copy.surprise}</span>
-        <span className="mt-0.5 block text-[16px] leading-snug text-[#efe2fb]">{words.surpriseNote}</span>
+        <span className="mt-0.5 block text-[16px] leading-snug text-[#efe2fb] max-sm:hidden">{words.surpriseNote}</span>
       </span>
       {selected && <ChoiceMark className="left-1.5 top-1.5" />}
     </button>
@@ -142,8 +142,8 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto w-full max-w-[520px] pb-24">
-      <p className={`text-[16px] font-semibold ${link}`}>{title}</p>
-      <div role="progressbar" aria-label={words.progress} aria-valuemin={1} aria-valuemax={3} aria-valuenow={stop + 1} className="mt-2 flex h-8 items-center">
+      <p className={`text-[16px] font-semibold max-sm:hidden ${link}`}>{title}</p>
+      <div role="progressbar" aria-label={words.progress} aria-valuemin={1} aria-valuemax={3} aria-valuenow={stop + 1} className="flex h-8 items-center sm:mt-2">
         {stops.map((name, index) => (
           <span key={name} className={`flex items-center ${index ? "flex-1" : ""}`}>
             {index > 0 && <span className={`h-0 flex-1 border-t-[3px] ${index <= stop ? "border-solid border-[#8a4fcb]" : "border-dashed border-[#b9a3d0]"}`} />}
@@ -153,10 +153,10 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
           </span>
         ))}
       </div>
-      <h2 ref={heading} tabIndex={-1} className="mb-3 mt-3 text-balance font-display text-[25px] font-semibold leading-tight tracking-[-0.03em] outline-none">{question}</h2>
+      <h2 ref={heading} tabIndex={-1} className="mb-2 mt-1 text-balance sm:my-3 font-display text-[25px] font-semibold leading-tight tracking-[-0.03em] outline-none">{question}</h2>
 
       {step === "adventure" && (
-        <div role="group" aria-label={question} className="grid gap-2.5">
+        <div role="group" aria-label={question} className="grid gap-2 sm:gap-2.5">
           {adventures.filter((key) => choices.some(({ adventure }) => adventure === key)).map((key) =>
             pictureCard(key, copy.kinds[key], words.kindNotes[key], picture(covers[key]), chosen && draft.adventure === key, () => chooseAdventure(key)))}
           {surpriseCard(chosen && surprise, () => chooseAdventure("surprise"))}
@@ -170,7 +170,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
               className={`min-h-[48px] rounded-[16px] px-1 text-[15px] font-semibold leading-tight [overflow-wrap:anywhere] ${focus} ${tab === index ? "bg-vyva-purple text-white" : link}`}>{name}</button>
           ))}
         </div>
-        <div role="group" aria-label={question} className="grid gap-2.5">
+        <div role="group" aria-label={question} className="grid gap-2 sm:gap-2.5">
           {destinations.filter(({ key }) => journeyTab(key) === tab).map((choice) =>
             pictureCard(choice.key, choiceName(choice), journeyNote(choice.key, language), picture(choice.key), draft.first_journey === choice.key, () => change({ first_journey: choice.key })))}
           {surpriseCard(draft.first_journey === "surprise", () => change({ first_journey: "surprise" }))}
@@ -180,12 +180,12 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
       {step === "review" && <>
         <section className="overflow-hidden rounded-[24px] bg-[#fff0d6]">
           {firstChoice && picture(firstChoice.key)
-            ? <img src={picture(firstChoice.key)} alt="" className="h-40 w-full object-cover object-[50%_35%]" />
+            ? <img src={picture(firstChoice.key)} alt="" className="h-28 w-full object-cover sm:h-40 object-[50%_35%]" />
             : <span aria-hidden="true" className="grid h-28 place-items-center bg-[#4c158d]"><span className="grid size-16 place-items-center rounded-full bg-[#f1c74e] text-[#4c158d]"><Gift size={34} /></span></span>}
-          <div className="border-t-[3px] border-dashed px-5 py-4 border-[#e3c48c]">
+          <div className="border-t-[3px] border-dashed px-5 py-3 sm:py-4 border-[#e3c48c]">
             <p className="font-display text-[22px] font-semibold leading-tight text-[#4c158d]">{firstChoice ? choiceName(firstChoice) : copy.surprise}</p>
-            <p className="mt-1 text-[16px] leading-snug">{firstChoice ? journeyNote(firstChoice.key, language) : words.surpriseNote}</p>
-            <p className="mt-2 text-[16px] leading-snug">{words.stopAnytime}</p>
+            <p className="mt-1 text-[16px] leading-snug max-sm:hidden">{firstChoice ? journeyNote(firstChoice.key, language) : words.surpriseNote}</p>
+            <p className="mt-2 text-[16px] leading-snug max-sm:hidden">{words.stopAnytime}</p>
           </div>
         </section>
         <dl className={`mt-4 rounded-[22px] px-4 py-1 ${card}`}>
@@ -208,7 +208,7 @@ export default function JourneyWizard({ initial, started, choices, choiceName, c
             avoid_topics: draft.avoid_topics.includes(topic) ? draft.avoid_topics.filter((entry) => entry !== topic) : [...draft.avoid_topics, topic],
           })))}
         </div>
-        <p className={`mt-4 text-[16px] ${quiet}`}>{words.optional}</p>
+        <p className={`mt-4 text-[16px] max-sm:hidden ${quiet}`}>{words.optional}</p>
       </>}
 
       {step === "style" && <>
