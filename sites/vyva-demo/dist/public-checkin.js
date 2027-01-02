@@ -198,7 +198,7 @@ const checkinInvite=(()=>{
   if(brainPayload?.whatsappVoiceCall)line('small','À l’heure choisie, ouvrez le message Brain Coach et touchez le bouton pour appeler sur WhatsApp.')
   if(b)line('small',(b.canal==='appel'&&b.mode!=='voix'?'Le lien des jeux sur écran arrive aussi sur WhatsApp. ':'')+'Pour arrêter Brain Coach, envoyez STOP BRAIN.')
   if(hasCheck)line('small','Pour tout arrêter, envoyez STOP VYVA.')
-  if(location.hash!=='#account-activities'){
+  if(!hasMed&&location.hash!=='#account-activities'){
    const [title,close]={
     en:['Trial details & updates','Done'],fr:['Essai et notifications','Terminé'],
     es:['Prueba y avisos','Listo'],de:['Testphase und Hinweise','Fertig'],
