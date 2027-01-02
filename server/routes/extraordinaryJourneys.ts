@@ -62,11 +62,11 @@ const journeyUserRateLimit = rateLimit({
 });
 extraordinaryJourneysRouter.use(journeyUserRateLimit);
 
-extraordinaryJourneysRouter.get("/availability", safeRoute(async (req, res) => {
+extraordinaryJourneysRouter.get("/availability", journeyUserRateLimit, safeRoute(async (req, res) => {
   res.json({ enabled: Boolean(await ownProfile(req)) });
 }));
 
-extraordinaryJourneysRouter.get("/", safeRoute(async (req, res) => {
+extraordinaryJourneysRouter.get("/", journeyUserRateLimit, safeRoute(async (req, res) => {
   const profileId = await ownProfile(req);
   if (!profileId) return void res.sendStatus(404);
   const [record, { rows: [lastResult] }] = await Promise.all([
@@ -81,7 +81,7 @@ extraordinaryJourneysRouter.get("/", safeRoute(async (req, res) => {
   });
 }));
 
-extraordinaryJourneysRouter.put("/preferences", safeRoute(async (req, res) => {
+extraordinaryJourneysRouter.put("/preferences", journeyUserRateLimit, safeRoute(async (req, res) => {
   const profileId = await ownProfile(req);
   if (!profileId) return void res.sendStatus(404);
   const checked = journeySettings.safeParse(req.body);
@@ -97,7 +97,7 @@ extraordinaryJourneysRouter.put("/preferences", safeRoute(async (req, res) => {
   res.json({ settings });
 }));
 
-extraordinaryJourneysRouter.post("/session", safeRoute(async (req, res, next) => {
+extraordinaryJourneysRouter.post("/session", journeyUserRateLimit, safeRoute(async (req, res, next) => {
   const profileId = await ownProfile(req);
   if (!profileId) return void res.sendStatus(404);
   res.locals.journeyProfileId = profileId;
@@ -162,7 +162,7 @@ extraordinaryJourneysProviderRouter.use((_, res, next) => {
   next();
 });
 
-extraordinaryJourneysProviderRouter.post("/post-call", express.raw({
+extraordinaryJourneysProviderRouter.post("/post-call", journeyProviderRateLimit, express.raw({
   type: "application/json", limit: "48kb", inflate: false,
 }), safeRoute(async (req, res) => {
   const config = journeyProviderConfig();
@@ -179,7 +179,7 @@ extraordinaryJourneysProviderRouter.post("/post-call", express.raw({
   res.status(204).end();
 }));
 
-extraordinaryJourneysProviderRouter.post("/{*path}", express.json({
+extraordinaryJourneysProviderRouter.post("/{*path}", journeyProviderRateLimit, express.json({
   limit: "16kb", inflate: false,
 }), safeRoute(async (req, res) => {
   const config = journeyProviderConfig();
