@@ -1,4 +1,3 @@
-import { GuideRoutes, GuideIntro } from "@/voice/guide/GuideRoutes";
 import ScheduledWellness from "./pages/ScheduledWellness";
 import MemberLink from "./pages/MemberLink";
 import ScheduledTouch from "./pages/ScheduledTouch";
@@ -106,7 +105,6 @@ const MemoryGameRunner = lazy(() => import("./games/memory/MemoryGameRunner"));
 const DualTaskWalk = lazy(() => import("./games/DualTaskWalk"));
 const CategorySort = lazy(() => import("./games/CategorySort"));
 const NumberTrails = lazy(() => import("./games/NumberTrails"));
-const TouchPilot = lazy(() => import("./pages/TouchPilot"));
 const BrainCoachProgramRunner = lazy(() => import("./games/shared/BrainCoachProgramRunner"));
 const RememberLater = lazy(() => import("./games/RememberLater"));
 const CuriousMinds = lazy(() => import("./games/CuriousMinds"));
@@ -307,6 +305,7 @@ const SocialRoomsOnlyScreen = lazy(() => import("./social/SocialRoomsOnlyScreen"
 const CommunityActivitiesScreen = lazy(() => import("./social/CommunityActivitiesScreen"));
 const ShareStoriesScreen = lazy(() => import("./social/ShareStoriesScreen"));
 const AdvisorHub = lazy(() => import("./social/AdvisorHub"));
+const PersonalAdvisorPage = lazy(() => import("./pages/PersonalAdvisorPage"));
 const AdvisorChat = lazy(() => import("./social/AdvisorChat"));
 const BenefitsNavigatorScreen = lazy(() => import("./benefits/BenefitsNavigatorScreen"));
 const MovementExerciseGuideScreen = lazy(() => import("./social/MovementExerciseGuideScreen"));
@@ -424,13 +423,6 @@ function BrainCoachProgramRoute() {
   );
 }
 
-function GuideIntroRoute() {
-  const { activityId } = useParams();
-  const activity = activityId ? getBrainCoachActivity(activityId) : undefined;
-  if (activity?.status !== "active") return <Navigate to="/mind-memory" replace />;
-  return <GuideIntro key={activityId}><BrainCoachActivityRoute /></GuideIntro>;
-}
-
 function BrainCoachActivityRoute({ preview = false }: { preview?: boolean }) {
   const { activityId } = useParams<{ activityId: string }>();
   const activity = activityId ? getBrainCoachActivity(activityId) : undefined;
@@ -525,7 +517,7 @@ function RememberLaterPreviewRoute() {
 
 function CuriousMindsRoute() {
   const { user } = useAuth();
-  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/calm");
+  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/think");
 
   return (
     <CuriousMinds
@@ -816,7 +808,7 @@ function CategorySortRoute() {
 
 function NumberTrailsRoute() {
   const { user } = useAuth();
-  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/focus");
+  const handoff = useCognitiveAssessmentPracticeHandoff("/brain-coach/think");
 
   return (
     <NumberTrails
@@ -1540,6 +1532,7 @@ const App = () => (
                   <Route path="/social-rooms/morning-movement" element={<AppShell><MovementLibraryScreen /></AppShell>} />
                   <Route path="/social-rooms/join-in" element={<AppShell><SocialRoomsOnlyScreen /></AppShell>} />
                   <Route path="/social-rooms/participate" element={<Navigate to="/social-rooms/experts" replace />} />
+                  <Route path="/personal-advisor" element={<AppShell><PersonalAdvisorPage /></AppShell>} />
                   <Route path="/social-rooms/experts" element={<AppShell><AdvisorHub /></AppShell>} />
                   <Route path="/social-rooms/experts/:agentSlug" element={<AppShell><AdvisorChat /></AppShell>} />
                   <Route path="/benefits" element={<AppShell><BenefitsNavigatorScreen /></AppShell>} />
@@ -1551,17 +1544,13 @@ const App = () => (
                   <Route path="/meds/interactions" element={<AppShell><ServiceGateRoute service="medications"><MedsScreen /></ServiceGateRoute></AppShell>} />
                   <Route path="/meds/refills" element={<AppShell><ServiceGateRoute service="medications"><MedicationRefillsScreen /></ServiceGateRoute></AppShell>} />
                   <Route path="/meds/adherence-report" element={<AppShell><ServiceGateRoute service="adherenceReport"><AdherenceReportScreen /></ServiceGateRoute></AppShell>} />
-                  <Route element={<GuideRoutes enabled reviewedLanguage={import.meta.env.VITE_GUIDE_LANGUAGES || "es,en"} />}>
-                    <Route path="/mind-memory" element={<AppShell><MindMemoryScreen /></AppShell>} />
-                    <Route path="/brain-coach/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
-                    <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
-                    <Route path="/brain-coach/think/tester" element={<Navigate replace to="/brain-coach/think" />} />
-                    <Route path="/brain-coach/think/play/:game" element={<AppShell><TouchPilot /></AppShell>} />
-                    <Route path="/brain-coach/think" element={<AppShell><TouchPilot hub /></AppShell>} />
-                    <Route path="/brain-coach/calm" element={<AppShell><SensesPage /></AppShell>} />
-                    <Route path="/brain-coach/activity/:activityId" element={<GuideIntroRoute />} />
-                  </Route>
+                  <Route path="/mind-memory" element={<AppShell><MindMemoryScreen /></AppShell>} />
+                  <Route path="/brain-coach/remember" element={<AppShell><MemoryGamesPage /></AppShell>} />
+                  <Route path="/brain-coach/focus" element={<AppShell><AttentionBoostersPage /></AppShell>} />
+                  <Route path="/brain-coach/think" element={<AppShell><ExecutiveFunctionPage /></AppShell>} />
+                  <Route path="/brain-coach/calm" element={<AppShell><SensesPage /></AppShell>} />
                   <Route path="/brain-coach/program/:programKey" element={<AppShell><BrainCoachProgramRoute /></AppShell>} />
+                  <Route path="/brain-coach/activity/:activityId" element={<BrainCoachActivityRoute />} />
                   <Route path="/mind-memory/cognitive-assessment" element={<AppShell><CognitiveAssessmentHubPage /></AppShell>} />
                   <Route path="/mind-memory/cognitive-assessment/start" element={<AppShell><CognitiveAssessmentRunnerPage /></AppShell>} />
                   <Route path="/mind-memory/cognitive-assessment/report" element={<AppShell><CognitiveAssessmentReportPage /></AppShell>} />
