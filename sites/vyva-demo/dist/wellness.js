@@ -161,6 +161,18 @@ function groupedWellness(core){
   return grid(choices,'wellFull')+group('Si vous ne répondez pas',group('Rappels',grid(retries))+
    (x.tentatives==='1'?'':group('Entre deux appels',grid(waits))))
  }
+ function retryDetails(x){
+  if(x.canal!=='appel')return ''
+  return x.tentatives==='1'?wellnessText('Un seul appel.'):
+   wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai)
+ }
+ function journeyRows(){
+  const rows=recapRows()
+  if(!wellnessScheduling)return rows
+  const detail=retryDetails(data())
+  return rows.filter(row=>row.key!=='tentatives'&&row.key!=='delai')
+   .map(row=>row.key==='canal'?{...row,detail}:row)
+ }
  function review(x){
   const edit=(screen,label,group)=>'<button type="button" data-edit="'+screen+'" aria-label="'+
    wellnessText('{0}\u00a0: {1}',wellnessText(label),wellnessText(group))+'">'+label+'</button>'
@@ -181,14 +193,13 @@ function groupedWellness(core){
   const format=wellnessText(x.mode==='duo'?'Voix et écran':modes[x.mode])
   const activityNames=mode=>selected(x).filter(g=>g[2]===mode).map(g=>wellnessText(g[1])).join(', ')
   const activities=x.mode==='duo'?wellnessText('{0} (voix). {1} (écran)',activityNames('voix'),activityNames('ecran')):activityNames(x.mode)
-  const retry=x.canal!=='appel'?'':' '+(x.tentatives==='1'?wellnessText('Un seul appel.'):
-   wellnessText('Réessayer {0} fois si vous ne répondez pas, après {1} minutes.',Number(x.tentatives)-1,x.delai))
+  const delivery=[wellnessText(wellnessContact[x.mode][x.canal]),retryDetails(x)].filter(Boolean).join(' ')
   return '<div class="wellRecap">'+
    row('Quand',wellnessText('{0}, à {1}',daysText,wellnessHour(x.heure)),
     '<span data-first-session>'+firstSessionLine+'</span><br>'+dateText,[['horaire','Modifier'],['dates','Dates']])+
    row('Votre séance',wellnessText(format),sessionDetail,[['mode','Modifier'],...(x.mode==='voix'?[]:[['position','Position']])])+
    row('Vos exercices',activities,'',[['jeux','Modifier']])+
-   row('Pour vous prévenir',channels[x.canal],wellnessText(wellnessContact[x.mode][x.canal])+retry,[['contact','Modifier']])+
+   row('Pour vous prévenir',channels[x.canal],delivery,[['contact','Modifier']])+
    '</div><p class="wellSafety">'+wellnessSafety+'</p>'
  }
  function body(x){
@@ -398,7 +409,7 @@ function groupedWellness(core){
  }
  window.setInterval(refreshStart,10000)
  document.addEventListener('visibilitychange',refreshStart)
- return {recapRows,settings,recapItem:()=>[5,data().jours,[data().heure]],revise(){setDone(false);screen=firstIncomplete();editing=false},
+ return {recapRows:journeyRows,settings,recapItem:()=>[5,data().jours,[data().heure]],revise(){setDone(false);screen=firstIncomplete();editing=false},
   open,hide,reset,update,info,recap,connect:fn=>notify=fn,get visible(){return !box.hidden},get done(){return isDone()}}
 }
 

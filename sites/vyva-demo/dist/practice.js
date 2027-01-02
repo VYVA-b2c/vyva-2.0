@@ -20,7 +20,13 @@ const practice=(()=>{
    }
    grid.append(link)
   }
-  parent.append(grid)
+  if(!wellnessScheduling){parent.append(grid);return}
+  const details=document.createElement('details')
+  details.className='fold practicePreview'
+  const summary=document.createElement('summary')
+  summary.textContent=wellnessText('Essayer les exercices')
+  details.append(summary,grid)
+  parent.append(details)
  }
  function leave(){
   dispose()
