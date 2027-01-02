@@ -198,8 +198,16 @@ function includesNormalized(list: string[] | undefined, value: string | undefine
   return list.some((entry) => entry.toLowerCase() === normalized);
 }
 
-function appUrl(config: RideAppConfig, request: TransportOptionsRequest, pickupLabel: string, destinationLabel: string): string {
-  if (!config.url.includes("uber.com")) return config.url;
+function appUrl(config: RideAppConfig, request: TransportOptionsRequest, pickupLabel: string, destinationLabel: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(config.url);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  if (url.hostname === "www.free-now.com") return config.url;
+  if (url.hostname !== "m.uber.com") return null;
   const params = new URLSearchParams({ action: "setPickup" });
   if (pickupLabel) params.set("pickup[formatted_address]", pickupLabel);
   if (request.pickup?.lat != null && request.pickup?.lng != null) {
@@ -211,7 +219,8 @@ function appUrl(config: RideAppConfig, request: TransportOptionsRequest, pickupL
     params.set("dropoff[latitude]", String(request.destination.lat));
     params.set("dropoff[longitude]", String(request.destination.lng));
   }
-  return `${config.url}?${params.toString()}`;
+  params.forEach((value, key) => url.searchParams.set(key, value));
+  return url.toString();
 }
 
 function rideAppsForMarket(market: TransportMarket, request: TransportOptionsRequest, pickupLabel: string, destinationLabel: string): TransportOption[] {
@@ -220,16 +229,20 @@ function rideAppsForMarket(market: TransportMarket, request: TransportOptionsReq
     .filter((config) => config.countries.includes(market.countryCode ?? ""))
     .filter((config) => includesNormalized(config.regions, market.region))
     .filter((config) => includesNormalized(config.cities, market.city))
-    .slice(0, 1)
-    .map((config) => ({
-      id: `ride-app-${config.id}`,
-      kind: "ride_app" as const,
-      label: `Open ${config.providerName}`,
-      description: "Use the provider app or website. Availability depends on your exact pickup area.",
-      providerName: config.providerName,
-      url: appUrl(config, request, pickupLabel, destinationLabel),
-      actions: ["open_url"],
-    }));
+    .flatMap((config) => {
+      const url = appUrl(config, request, pickupLabel, destinationLabel);
+      if (!url) return [];
+      return [{
+        id: `ride-app-${config.id}`,
+        kind: "ride_app" as const,
+        label: `Open ${config.providerName}`,
+        description: "Use the provider app or website. Availability depends on your exact pickup area.",
+        providerName: config.providerName,
+        url,
+        actions: ["open_url" as const],
+      }];
+    })
+    .slice(0, 1);
 }
 
 function savedProviderOption(provider: SavedTransportProvider): TransportOption {
