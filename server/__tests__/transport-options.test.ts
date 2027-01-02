@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveTransportOptions, type TransportResolverDeps } from "../services/transportOptions.js";
+import { resolveTransportOptions, transportMarketRegistry, type TransportResolverDeps } from "../services/transportOptions.js";
+
+// All resolver dependencies are injected. Fail closed if a database path is used.
+vi.mock("../db.js", () => ({ pool: { query: vi.fn(() => { throw new Error("Unexpected database access"); }) } }));
 
 const madridProfile = {
   address_line_1: "Calle Luna 1",
@@ -74,6 +77,42 @@ describe("transport options resolver", () => {
         actions: ["open_url"],
       }),
     ]));
+  });
+
+  it("adds trip coordinates only to the exact approved Uber HTTPS host", async () => {
+    const result = await resolveTransportOptions("user-1", {
+      pickup: { lat: 10, lng: 20 },
+      destination: { address: "Example clinic" },
+    }, deps({
+      loadProfile: vi.fn(async () => ({ ...madridProfile, country_code: "US" })),
+    }));
+    const url = new URL(result.options.find((item) => item.kind === "ride_app")!.url!);
+    expect(url.origin).toBe("https://m.uber.com");
+    expect(url.searchParams.get("pickup[latitude]")).toBe("10");
+    expect(url.searchParams.get("dropoff[formatted_address]")).toBe("Example clinic");
+  });
+
+  it.each([
+    "https://m.uber.com.example.test/ul/",
+    "https://example.test/uber.com",
+    "https://m.uber.com@example.test/ul/",
+    "http://m.uber.com/ul/",
+    "https://m.uber.com:444/ul/",
+  ])("rejects unapproved transport URL %s without losing fallback", async (url) => {
+    const config = transportMarketRegistry.find((item) => item.id === "uber-us")!;
+    const original = config.url;
+    config.url = url;
+    try {
+      const result = await resolveTransportOptions("user-1", {
+        destination: { address: "Example clinic" },
+      }, deps({
+        loadProfile: vi.fn(async () => ({ ...madridProfile, country_code: "US" })),
+      }));
+      expect(result.options.some((item) => item.kind === "ride_app")).toBe(false);
+      expect(result.options.some((item) => item.kind === "concierge_manual")).toBe(true);
+    } finally {
+      config.url = original;
+    }
   });
 
   it("falls back to manual Concierge help in an unknown market", async () => {
