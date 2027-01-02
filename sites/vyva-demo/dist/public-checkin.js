@@ -156,6 +156,8 @@ const checkinInvite=(()=>{
   }
   let consent,trialOffers,step
   const firstName=contacts.firstName()
+  const frenchWellness=w&&phone.startsWith('+33')
+  const validFirstName=typeof firstName==='string'&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)
   if(hasMed){
    step=line('p',status[0])
    step.dataset.verbatim=''
@@ -175,7 +177,7 @@ const checkinInvite=(()=>{
    number.textContent='•••• '+phone.slice(-4)
    target.append(caption,number)
   }
-  if(!hasMed&&location.hash!=="#account-activities"&&/^[\p{L}][\p{L}\p{M}’'-]{0,39}$/u.test(firstName)){
+  if(!hasMed&&location.hash!=="#account-activities"&&validFirstName){
     const opt=line('label','');opt.className='memoryChoice trialConsent'
     opt.dataset.verbatim=''
     trialOffers=document.createElement('input')
@@ -257,7 +259,7 @@ const checkinInvite=(()=>{
   action.onclick=async()=>{
    if(sending||action.disabled)return
    if(hasMed&&!consent.checked){consent.focus();explain(0);return}
-   if(trialOffers?.checked&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
+   if((trialOffers?.checked||frenchWellness)&&contacts.firstName()!==firstName||hasMed!==medSelected()||hasMed&&(!med.done||JSON.stringify(reminder)!==JSON.stringify(med.schedule()))||timeZone!==vyvaZone.id||hasCheck&&JSON.stringify(snapshot)!==JSON.stringify(personal.forCheckin())||w&&JSON.stringify(w)!==JSON.stringify(wellness.settings())||phone!==contacts.phone()||language!==contacts.language()||hasCheck&&JSON.stringify(p)!==JSON.stringify(checkin.settings())||hasBrain&&JSON.stringify(b)!==JSON.stringify(brain.settings())){
     if(hasMed&&total===1){explain(1);return}
     note.textContent='Vos choix ont changé. Vérifiez le récapitulatif.';return
    }
@@ -297,7 +299,8 @@ const checkinInvite=(()=>{
     }
     if(w&&!wellnessSent){
      const result=await confirmActivity('wellness',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,...offers(),phone,language,timeZone,consent:true}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...w,...offers(),phone,language,timeZone,consent:true,
+       ...(frenchWellness&&validFirstName?{firstName}:{})}),
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)
      })
      if(!await readPending(result,'wellness')){
