@@ -6,7 +6,7 @@ import {confirmWellness,playWellness} from "./routes/publicWellness.mjs";
 import { sharedCoach } from "./routes/sharedCoach.js";
 import contactPolicyRouter from "./routes/contactPolicy.js";
 import express from "express";
-import { activityRateLimit } from "./lib/activityRateLimit.js";
+import { activityClientKey, activityRateLimit } from "./lib/activityRateLimit.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import cors from "cors";
 import { accountLink } from "./lib/serviceLink.mjs";
@@ -517,7 +517,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/admin/console-handoff", consoleHandoff);
 app.use("/api/admin/account-audit", accountAuditRouter);
 app.use("/api/vyva-demo", vyvaDemoRouter);
-app.use("/api/onboarding", rateLimit({ windowMs: 60_000, limit: 120 }), authMiddleware, onboardingRouter);
+app.use("/api/onboarding", rateLimit({ windowMs: 60_000, limit: 120, keyGenerator: activityClientKey }), authMiddleware, onboardingRouter);
 app.use("/api/modules", moduleRateLimiter, authMiddleware, modulesRouter);
 app.use("/api/extraordinary-journeys", authMiddleware, requireUser, extraordinaryJourneysRouter);
 app.use("/api/billing/packages", packageBillingRateLimiter, authMiddleware, packageBillingRouter);
@@ -561,10 +561,10 @@ app.get("/api/health", async (_req, res) => {
     return res.status(503).json({ ok: false, build: SERVER_BUILD_ID, database: "unavailable" });
   }
 });
-app.get("/api/health/db", rateLimit({ windowMs: 60_000, limit: 30 }), authMiddleware, requireAdminUser, dbHealthHandler);
+app.get("/api/health/db", rateLimit({ windowMs: 60_000, limit: 30, keyGenerator: activityClientKey }), authMiddleware, requireAdminUser, dbHealthHandler);
 app.use("/api/admin", authMiddleware, requireAdminUser, adminRouter);
 app.use("/api/hero-messages", heroMessagesRouter);
-app.use("/api/activity", rateLimit({ windowMs: 60_000, limit: 120 }), authMiddleware, activityRouter);
+app.use("/api/activity", rateLimit({ windowMs: 60_000, limit: 120, keyGenerator: activityClientKey }), authMiddleware, activityRouter);
 app.get("/api/profile/med", activityRateLimit(30), authMiddleware, requireUser, accountMed);
 app.route("/api/profile/med/log")
   .all(rateLimit({ windowMs:60000,limit:30 }),authMiddleware,requireUser,requireEntitlement("medication_tracking"))
