@@ -76,7 +76,7 @@ function ActivityFrame({id, labels, language}: {language:string; id: string | nu
           connected = true;
           const response = await apiFetch(endpoint, {headers, cache:"no-store", redirect:"error", signal:controller.signal});
           if (!response.ok) return fail();
-          const {revision: version, topics, completed, nickname, phone, language} = await response.json();
+          const {revision: version, topics, completed, nickname, phone, language, medicineCountry} = await response.json();
           if (controller.signal.aborted || getToken() !== token || !version) return;
           // Keep the subscription binding in the authenticated parent.
           try {
@@ -92,7 +92,9 @@ function ActivityFrame({id, labels, language}: {language:string; id: string | nu
           } catch { /* Optional feature. Keep the existing interests flow available. */ }
           if (controller.signal.aborted || getToken()!==token) return;
           revision = version;
-          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, medLog:true, ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
+          child.postMessage({type:"activities:load", topics, completed, nickname, phone, language, medLog:true,
+            ...(medicineCountry === "ES" || medicineCountry === "FR" ? {medicineCountry} : {}),
+            ...(lastFour ? {medLastFour:lastFour} : {})}, wizard);
         } else if (event.data?.type === "activities:loaded" && revision) {
           window.clearTimeout(timer);
           setStatus("ready");
